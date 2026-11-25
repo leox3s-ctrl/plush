@@ -1,0 +1,13 @@
+# Teamwerk hinter HTTPS. Caddy holt das Zertifikat selbst (Let's Encrypt, braucht Port 80 und 443).
+# Domain kommt aus /etc/default/caddy: TEAMWERK_DOMAIN=teamwerk.example.com
+# WebSockets (Live-Ansicht) und Server-Sent Events (/api/events) reicht reverse_proxy ohne Zusatz durch.
+{$TEAMWERK_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:4321
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}

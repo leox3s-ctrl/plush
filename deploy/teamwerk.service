@@ -1,0 +1,19 @@
+[Unit]
+Description=Teamwerk
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=teamwerk
+Group=teamwerk
+WorkingDirectory=/opt/teamwerk
+EnvironmentFile=/etc/teamwerk.env
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=4321 TEAMWERK_DATA=/var/lib/teamwerk
+ExecStart=/opt/teamwerk/node_modules/.bin/tsx server/index.ts
+Restart=on-failure
+RestartSec=3
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
