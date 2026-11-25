@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { call, useOffline, type State } from './api';
-import { desk, inDesktop } from './desktop';
+import { deskTry, inDesktop } from './desktop';
+import './desktopset.css';
 import { Bot, Icon, Sheet } from './ui';
 import { go, toast, act, typing } from './bus';
 import { modeLabel } from './freiraum';
@@ -179,22 +180,74 @@ export function Settings({ s, section, onKeys }: { s: State; section?: string; o
   );
 }
 
-/** Verbindung der Mac-App. Wechseln und Hinzufügen laufen in den App-Einstellungen, die auch ohne Server gehen. */
+type DeskStatus = { server: string | null; servers: string[]; autostart: boolean; keepInTray: boolean; online: boolean | null };
+const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u; } };
+
+/** Mac-App: Verbindung, Server wechseln und hinzufügen, App-Schalter. Alles hier, ohne eigenes Fenster. */
 function DesktopSection() {
   const offline = useOffline();
+  const [st, setSt] = useState<DeskStatus | null>(null);
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const load = () => deskTry<DeskStatus>('get_status').then(setSt, (e) => setNote({ ok: false, text: e.message }));
+  useEffect(() => { void load(); }, []);
+
+  const here = location.origin;
+  const others = (st?.servers ?? []).filter((u) => u !== here && u !== st?.server);
+  const live = !offline;
+  const connect = async (u: string) => {
+    if (busy) return;
+    setBusy(u); setNote(null);
+    // Klappt es, lädt die App gleich den anderen Server. Diese Seite verschwindet dann.
+    try { const info = await deskTry<{ url: string }>('connect_server', { url: u }); setNote({ ok: true, text: `Wechsle zu ${hostOf(info.url)} …` }); }
+    catch (e) { setNote({ ok: false, text: (e as Error).message }); setBusy(null); }
+  };
+  const forget = (u: string) => deskTry('forget_server', { url: u }).then(load, (e) => setNote({ ok: false, text: e.message }));
+  const prefs = (p: Partial<Pick<DeskStatus, 'autostart' | 'keepInTray'>>) => st &&
+    deskTry('save_prefs', { autostart: p.autostart ?? st.autostart, keepInTray: p.keepInTray ?? st.keepInTray }).then(load, (e) => toast(e.message));
+
   return (
-    <section className="card">
-      <h3>Verbindung</h3>
-      <Row title="Server" sub={<code className="mono">{location.host}</code>}>
-        {offline ? <span className="pill waiting">getrennt</span> : <span className="pill idle">verbunden</span>}
-      </Row>
-      <Row title="Server wechseln oder hinzufügen" sub="Gespeicherte Server, neue Adresse, Autostart und Menüleiste. Auch über das Menü Teamwerk → Einstellungen (⌘,).">
-        <button className="btn small" onClick={() => void desk('open_settings')}>Öffnen</button>
-      </Row>
-      <Row title="Trennen" sub="Die App zeigt danach wieder die Einrichtung. Der Server bleibt in der Liste, deine Agenten laufen dort weiter.">
-        <button className="btn ghost small" onClick={() => void desk('disconnect')}>Trennen</button>
-      </Row>
-    </section>
+    <>
+      <section className={'card dconn' + (live ? ' live' : ' off')}>
+        <div className="dconn-main">
+          <span className="dconn-ic" aria-hidden="true"><Icon n="server" size={18} /><i className="dconn-dot" /></span>
+          <span className="grow dconn-text">
+            <b className="mono">{location.host}</b>
+            <small>{live ? 'Verbunden, Live-Verbindung steht' : 'Getrennt, neuer Versuch läuft …'}</small>
+          </span>
+          <button className="btn ghost small" onClick={() => void deskTry('disconnect').catch((e) => toast(e.message))}>Trennen</button>
+        </div>
+      </section>
+
+      <section className="card">
+        <h3>Server</h3>
+        <p className="mut">Wechseln lädt den anderen Server hier im Fenster. Deine Agenten laufen auf jedem Server weiter.</p>
+        <ul className="dsrv">
+          <li className="on"><span className="dsrv-dot" /><code className="grow">{location.host}</code><small className="faint">aktiv</small></li>
+          {others.map((u) => (
+            <li key={u}>
+              <span className="dsrv-dot" /><code className="grow" title={u}>{hostOf(u)}</code>
+              <button className="btn ghost small" disabled={!!busy} onClick={() => void connect(u)}>{busy === u ? 'Wechsle …' : 'Wechseln'}</button>
+              <button className="mini" aria-label={`${hostOf(u)} entfernen`} title="Aus der Liste entfernen" onClick={() => void forget(u)}><Icon n="trash" size={14} /></button>
+            </li>
+          ))}
+        </ul>
+        <form className="keyrow flat" onSubmit={(e) => { e.preventDefault(); if (url.trim()) void connect(url.trim()); }}>
+          <input value={url} onChange={(e) => { setUrl(e.target.value); setNote(null); }} placeholder="Weiterer Server, z. B. https://teamwerk.firma.de" aria-label="Server-Adresse" spellCheck={false} autoCapitalize="off" />
+          <button className="btn small" disabled={!url.trim() || !!busy}>{busy && busy === url.trim() ? 'Prüfe …' : 'Hinzufügen'}</button>
+        </form>
+        {note && <p className={note.ok ? 'dnote ok' : 'dnote err'} role={note.ok ? 'status' : 'alert'}><Icon n={note.ok ? 'check' : 'x'} size={14} />{note.text}</p>}
+      </section>
+
+      {st && (
+        <section className="card">
+          <h3>App auf diesem Mac</h3>
+          <Toggle on={st.autostart} icon="laptop" title="Beim Anmelden am Mac starten" sub="Freigaben kommen auch an, wenn du Teamwerk nicht geöffnet hast." onClick={() => void prefs({ autostart: !st.autostart })} />
+          <Toggle on={st.keepInTray} icon="board" title="In der Menüleiste bleiben" sub="Fenster schließen versteckt es nur, das Symbol oben bleibt." onClick={() => void prefs({ keepInTray: !st.keepInTray })} />
+        </section>
+      )}
+    </>
   );
 }
 

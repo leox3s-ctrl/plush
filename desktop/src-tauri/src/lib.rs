@@ -56,8 +56,16 @@ const TRAY_PERMISSIONS: &[&str] = &[
     "allow-quit",
 ];
 
-/// Was die Server-Seite im Hauptfenster aufrufen darf: nur Einstellungen öffnen und Trennen.
-const MAIN_PERMISSIONS: &[&str] = &["allow-open-settings", "allow-disconnect"];
+/// Was die Server-Seite im Hauptfenster aufrufen darf: Bereich „Desktop-App“ in den Einstellungen
+/// (Status und Serverliste lesen, wechseln, entfernen, trennen, die zwei Schalter).
+const MAIN_PERMISSIONS: &[&str] = &[
+    "allow-get-status",
+    "allow-connect-server",
+    "allow-forget-server",
+    "allow-disconnect",
+    "allow-save-prefs",
+    "allow-open-settings",
+];
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase", default)]
@@ -300,7 +308,7 @@ fn grant(app: &AppHandle, origin: &str) {
     for p in TRAY_PERMISSIONS {
         cap = cap.permission(*p);
     }
-    // Hauptfenster: nur Einstellungen öffnen und Trennen (Bereich „Desktop-App“ in den Einstellungen der Web-App).
+    // Hauptfenster: Bereich „Desktop-App“ in den Einstellungen der Web-App.
     let mut main = CapabilityBuilder::new(format!("server-main-{}", granted.len())).remote(format!("{origin}/*")).window("main");
     for p in MAIN_PERMISSIONS {
         main = main.permission(*p);

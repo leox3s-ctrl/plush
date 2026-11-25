@@ -6,7 +6,7 @@ Dünner Client (Tauri 2) für einen laufenden Teamwerk-Server. Die Agenten bleib
 - **Menüleiste:** Klick aufs Symbol (oder ⌥⌘T) öffnet `<server>/app/tray` (`web/src/tray.tsx`): wer gerade arbeitet, die neueste offene Freigabe als echte Karte, schneller Auftrag an die Teamleitung. Das Fenster bleibt versteckt offen, hält die Live-Verbindung, setzt die Zahl offener Freigaben neben das Symbol und aufs Dock-Symbol und schickt bei neuen Anfragen eine Mitteilung.
 - **Eigene Seiten** (`ui/`): Einrichtung, Einstellungen (Rechtsklick aufs Symbol), „Server nicht erreichbar“ mit automatischem neuen Versuch.
 - **Mitteilungen mit Knöpfen:** Freigaben haben direkt in der Mitteilung ihr Verb (etwa „Senden“) und „Ablehnen“, Fragen ihre Antwortvorschläge und ein Antwortfeld. Die Antwort schickt das Menüleisten-Fenster mit seiner Anmeldung an den Server, die App kennt keine Zugangsdaten. Löscht oder überschreibt eine Freigabe etwas, gibt es dort nur „Ablehnen“: Freigeben erst nach dem Ansehen. Wird eine Freigabe anderswo erledigt, verschwindet ihre Mitteilung. Die Knöpfe gibt es nur in der gebauten App (`src-tauri/src/mac_notify.rs`), im Entwicklungsmodus kommen Mitteilungen ohne Knöpfe. Bei Bannern erscheinen sie beim Darüberfahren. Sollen sie stehen bleiben: Systemeinstellungen → Mitteilungen → Teamwerk → Stil „Hinweise“.
-- **Verbindungen** (Menü Teamwerk → Einstellungen ⌘, oder in Teamwerk unter Einstellungen → Desktop-App): Status (verbunden, verbindet, nicht erreichbar), Trennen, gespeicherte Server zum Wechseln oder Entfernen, neuen Server hinzufügen. Der verbundene Server steht außerdem im Fenstertitel, im Tooltip und im Menüleisten-Fenster unter dem Workspace-Namen.
+- **Verbindungen** (in Teamwerk unter Einstellungen → Desktop-App, ohne Server über Menü Teamwerk → Einstellungen ⌘,): Status (verbunden, verbindet, nicht erreichbar), Trennen, gespeicherte Server zum Wechseln oder Entfernen, neuen Server hinzufügen. Der verbundene Server steht außerdem im Fenstertitel, im Tooltip und im Menüleisten-Fenster unter dem Workspace-Namen.
 - Schließen versteckt das Fenster (abschaltbar). Autostart beim Anmelden am Mac (abschaltbar, nur in der gebauten App).
 - Links nach außen und die Google-Anmeldung gehen im Standardbrowser auf. Das klappt, weil der Server die Tokens selbst speichert.
 
@@ -14,7 +14,7 @@ Gespeichert wird nur `~/Library/Application Support/app.teamwerk.desktop/config.
 
 ## Sicherheit
 
-Die Server-Seite darf nur im Menüleisten-Fenster und nur für die eingetragene Adresse Befehle der App aufrufen (Zahl setzen, Mitteilung, Fenster öffnen/schließen). Das Hauptfenster darf nur die Einstellungen öffnen und trennen (`MAIN_PERMISSIONS`). Siehe `TRAY_PERMISSIONS` in `src-tauri/src/lib.rs` und `src-tauri/build.rs`. Andere Adressen öffnet die App nicht in ihren Fenstern.
+Die Server-Seite darf nur im Menüleisten-Fenster und nur für die eingetragene Adresse Befehle der App aufrufen (Zahl setzen, Mitteilung, Fenster öffnen/schließen). Das Hauptfenster darf nur, was der Bereich „Desktop-App“ in den Einstellungen braucht: Status und Serverliste lesen, Server wechseln oder entfernen, trennen, die zwei Schalter (`MAIN_PERMISSIONS`). Eine Server-Seite kann die App damit nur zu einem anderen Teamwerk-Server schicken, nicht zu beliebigen Seiten. Siehe `TRAY_PERMISSIONS` in `src-tauri/src/lib.rs` und `src-tauri/build.rs`. Andere Adressen öffnet die App nicht in ihren Fenstern.
 
 ## Bauen
 

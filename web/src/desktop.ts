@@ -8,3 +8,6 @@ const T = (globalThis as { __TAURI__?: Tauri }).__TAURI__;
 export const inDesktop = !!T?.core;
 export const desk = (cmd: string, args?: Record<string, unknown>) =>
   T?.core ? T.core.invoke(cmd, args).catch((e) => { console.warn('Desktop-Befehl fehlgeschlagen:', cmd, e); }) : Promise.resolve(undefined);
+/** Wie desk, aber Fehler kommen als Ausnahme mit lesbarem Text an (für Formulare). */
+export const deskTry = <R = unknown>(cmd: string, args?: Record<string, unknown>): Promise<R> =>
+  T?.core ? (T.core.invoke(cmd, args) as Promise<R>).catch((e) => { throw new Error(typeof e === 'string' ? e : e?.message ?? String(e)); }) : Promise.reject(new Error('Das geht nur in der Desktop-App.'));
