@@ -3,6 +3,8 @@ import { ago, clock, dur, type AgentT, type RunT, type State } from './api';
 import { Bot, Icon } from './ui';
 import { go } from './bus';
 import { saveSynced } from './sync';
+import { Stats } from './stats';
+import './stats.css';
 import './activity.css';
 
 /* Aktivität: a live heatmap (one row per agent, one column per time slot),
@@ -38,7 +40,7 @@ function agentOrder(s: State) {
   return [...chief, ...s.settings.boxes.flatMap((b) => s.agents.filter((a) => !a.isChief && a.box === b)), ...s.agents.filter((a) => !a.isChief && !s.settings.boxes.includes(a.box))];
 }
 
-export function Activity({ s }: { s: State }) {
+export function Activity({ s, view = 'live' }: { s: State; view?: 'live' | 'stats' }) {
   const any = s.runs.some(live);
   const now = useNow(any);
   const [range, setRange] = useState<RangeId>(() => {
@@ -71,10 +73,18 @@ export function Activity({ s }: { s: State }) {
             <span>· aktualisiert live</span>
           </p>
         </div>
-        <div className="seg" role="tablist" aria-label="Zeitraum">
-          {RANGES.map((x) => <button key={x.id} role="tab" className={x.id === range ? "on" : ""} aria-selected={x.id === range} onClick={() => pick(x.id)}>{x.label}</button>)}
+        <div className="act-views" role="tablist" aria-label="Ansicht">
+          <button role="tab" className={view === 'live' ? 'on' : ''} aria-selected={view === 'live'} onClick={() => go('runs')}>Live</button>
+          <button role="tab" className={view === 'stats' ? 'on' : ''} aria-selected={view === 'stats'} onClick={() => go('runs/statistik')}>Statistik</button>
         </div>
+        {view === 'live' && (
+          <div className="seg" role="tablist" aria-label="Zeitraum">
+            {RANGES.map((x) => <button key={x.id} role="tab" className={x.id === range ? "on" : ""} aria-selected={x.id === range} onClick={() => pick(x.id)}>{x.label}</button>)}
+          </div>
+        )}
       </header>
+
+      {view === 'stats' ? <Stats s={s} now={now} /> : <>
 
       <Heatmap s={s} now={now} R={R} only={only} setOnly={setOnly} />
 
@@ -88,6 +98,7 @@ export function Activity({ s }: { s: State }) {
       </div>
 
       <RunList s={s} now={now} only={only} setOnly={setOnly} />
+      </>}
     </div>
   );
 }

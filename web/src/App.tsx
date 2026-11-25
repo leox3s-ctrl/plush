@@ -891,7 +891,7 @@ const plus = (ms: number) => (ms < 1000 ? '+0 s' : '+' + dur(ms));
 function Runs({ s, id }: { s: State; id?: string }) {
   const one = id && s.runs.find((r) => r.id === id);
   if (one) return <RunView s={s} r={one} />;
-  return <Activity s={s} />;
+  return <Activity s={s} view={id === 'statistik' ? 'stats' : 'live'} />;
 }
 
 function RunView({ s, r }: { s: State; r: RunT }) {

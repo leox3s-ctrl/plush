@@ -93,6 +93,14 @@ const P: Record<string, string> = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   laptop: 'M5 5h14v10H5zM2.5 19h19M10 17.5h4',
   server: 'M4 4h16v6H4zM4 14h16v6H4zM7.5 7h.01M7.5 17h.01M11 7h5M11 17h5',
+  flame: 'M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.2 2.2-5.3 3.6-7.4.3 1.9 1.3 3 2.4 3.5C11.3 7.6 12.6 5 15 3c-.2 2.9.9 4.5 2 6 1 1.4 1.5 2.9 1.5 5 0 4-2.7 7-6.5 7zM12 21c-1.6 0-2.7-1.1-2.7-2.6 0-1.6 1.3-2.6 2.7-4.4 1.4 1.8 2.7 2.8 2.7 4.4 0 1.5-1.1 2.6-2.7 2.6z',
+  trophy: 'M8 4h8v5a4 4 0 01-8 0zM8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8.5 20h7M9.5 17h5v3h-5z',
+  target: 'M12 21a9 9 0 110-18 9 9 0 010 18zM12 16a4 4 0 110-8 4 4 0 010 8zM12 12h.01',
+  zap: 'M13 3L5 13.5h6L10 21l8-10.5h-6z',
+  cal: 'M5 6h14v14H5zM5 10h14M9 4v4M15 4v4M9 14h2M13 14h2M9 17h2',
+  wrench: 'M14.5 6.5a4 4 0 015.2 5.2l-2.4-.6-1.6-1.6-.6-2.4zM15.3 11.3L6 20.6a1.8 1.8 0 01-2.6-2.6l9.3-9.3a4 4 0 012.6 2.6z',
+  hourglass: 'M7 3h10M7 21h10M8 3c0 4 8 5 8 9s-8 5-8 9M16 3c0 4-8 5-8 9s8 5 8 9',
+  trend: 'M4 17l5-5 4 4 7-7M15 9h5v5',
   cpu: 'M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4',
 };
 /** Ref for a dialog popover (.hd-pop): opens upward when the dialog has no room below, and caps the height to the room it gets. */
