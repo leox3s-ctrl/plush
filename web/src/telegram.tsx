@@ -18,6 +18,8 @@ export function TelegramCard({ s }: { s: State }) {
   const chat = st.telegramChat ?? { on: false, links: [] };
   const has = !!st.hasTelegramToken;
   const live = has && chat.on;
+  /** Ein anderes Teamwerk (oder Programm) fragt denselben Bot ab und bekommt die Nachrichten. */
+  const clash = live && !!st.telegramConflict;
   const [open, setOpen] = useState(false);
   const [tok, setTok] = useState('');
   const [invite, setInvite] = useState<Invite | null>(null);
@@ -49,9 +51,16 @@ export function TelegramCard({ s }: { s: State }) {
             <b>Telegram</b>
             <small className="faint">{live ? (count ? `${count} ${count === 1 ? 'Person' : 'Personen'} verbunden` : 'Noch niemand verbunden') : 'Mit deinem Team per Telegram schreiben'}</small>
           </button>
-          <span className={'cx-light ' + (live ? 'ok' : has ? '' : 'warn')}><i />{live ? 'bereit' : has ? 'aus' : 'Bot fehlt'}</span>
+          <span className={'cx-light ' + (clash ? 'warn' : live ? 'ok' : has ? '' : 'warn')}><i />{clash ? 'Konflikt' : live ? 'bereit' : has ? 'aus' : 'Bot fehlt'}</span>
           <button className="mini cx-chev" title="Details" aria-label="Telegram Details" onClick={() => setOpen(!open)}><Icon n="chev" size={15} /></button>
         </div>
+        {clash && (
+          <p className="hint tg-clash" role="alert">
+            <b>Ein anderes Programm benutzt diesen Bot.</b> Telegram gibt jede Nachricht nur einem davon, „Starten“ und Antworten landen dann womöglich dort statt hier.
+            Meist ist es ein zweites Teamwerk mit demselben Bot-Token, etwa lokal auf deinem Rechner. Stopp es oder gib ihm einen eigenen Bot (bei <code>@BotFather</code> mit <code>/newbot</code>).
+            {st.telegramConflict ? <small className="faint"> Erkannt {ago(st.telegramConflict)}</small> : null}
+          </p>
+        )}
         {open && (
           <div className="cx-more tg-more">
             <div className="tg-step">

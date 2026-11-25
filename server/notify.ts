@@ -149,6 +149,17 @@ export async function testTelegram(): Promise<{ ok: boolean; error?: string }> {
 
 let lastPrivateChat: { chatId: string; name: string } | null = null;
 let poll: { token: string; abort: AbortController } | null = null;
+/** Seit wann Telegram meldet, dass ein anderes Programm denselben Bot abfragt (409). 0 = kein Konflikt. */
+let conflictSince = 0;
+let onConflict: () => void = () => {};
+export const telegramConflict = () => conflictSince;
+export const onTelegramConflict = (f: () => void) => { onConflict = f; };
+const setConflict = (on: boolean) => {
+  if (on === !!conflictSince) return;
+  conflictSince = on ? Date.now() : 0;
+  if (on) console.error('[telegram] Ein anderes Programm fragt denselben Bot ab. Nachrichten gehen dann nur dort ein.');
+  onConflict();
+};
 let offset = 0;
 let lastToken = '';
 /** A new bot starts with a fresh update offset and no remembered chat. */
@@ -202,6 +213,7 @@ async function loop(tok: string, signal: AbortSignal) {
     try {
       const updates: any[] = await tg('getUpdates', { offset, timeout: 25, allowed_updates: ['message', 'callback_query'] }, { token: tok, signal, timeoutMs: 35000 });
       backoff = 0;
+      setConflict(false);
       for (const u of updates) {
         offset = Math.max(offset, Number(u.update_id) + 1);
         if (u.message) { rememberChat(u.message); await onTgMessage(u.message).catch((e) => console.error('[telegram] Chat-Fehler:', e)); }
@@ -209,6 +221,7 @@ async function loop(tok: string, signal: AbortSignal) {
       }
     } catch (e) {
       if (signal.aborted) break;
+      if (e instanceof TgError && e.code === 409) setConflict(true);
       backoff = backoff ? Math.min(backoff * 2, 60000) : 5000;
       console.error(`[telegram] Abfrage fehlgeschlagen (${e instanceof Error ? e.message : e}), neuer Versuch in ${backoff / 1000}s`);
       await sleep(backoff, signal);
@@ -221,6 +234,7 @@ export function syncTelegram() {
   const tok = config().telegram || db.settings.telegramChat?.on ? token() : '';
   if (poll && poll.token === tok) return;
   if (poll) { poll.abort.abort(); poll = null; }
+  setConflict(false);
   if (!tok) return;
   useToken(tok);
   const abort = new AbortController();

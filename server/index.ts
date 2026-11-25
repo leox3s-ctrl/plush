@@ -9,7 +9,7 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, PROVIDERS, createRoutine, fixRoutine, HHMM, DATA, isMode, MODE_LABEL, actor, isAdmin, me, type Mode, type Routine, type Page, type Connector, type Member } from './store.ts';
 import { startRun, stopRun, decide, createAgent, liveText, isBusy, quick, parseJson, providerStatus, recover, workspaceOf } from './runtime.ts';
-import { syncTelegram, testTelegram, findTelegramChat } from './notify.ts';
+import { syncTelegram, testTelegram, findTelegramChat, telegramConflict, onTelegramConflict } from './notify.ts';
 import { createLink, setLinkAgent, unlink, ensureCommands } from './telegram.ts';
 import { createEntry, updateEntry, deleteEntry, forgetAgent } from './vault.ts';
 import { startAutobuild } from './autobuild.ts';
@@ -42,7 +42,7 @@ api.use('*', async (c, next) => {
 const publicSettings = () => {
   const s = secrets();
   return { ...db.settings, hasApiKey: !!s.anthropicKey, apiKeyTail: tail(s.anthropicKey), hasToken: !!s.oauthToken, tokenTail: tail(s.oauthToken),
-    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), hasCustomKey: !!s.customKey, customKeyTail: tail(s.customKey) };
+    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, hasCustomKey: !!s.customKey, customKeyTail: tail(s.customKey) };
 };
 const state = () => ({
   settings: publicSettings(), models: MODELS,
@@ -53,6 +53,7 @@ const state = () => ({
 });
 const whoAmI = () => { const m = actor(); return m ? { id: m.id, email: m.email, name: m.name, role: m.role } : { id: '', email: '', name: 'Du', role: 'admin' as const }; };
 const pushSettings = () => { save(); emit({ type: 'settings', item: publicSettings() }); };
+onTelegramConflict(() => emit({ type: 'settings', item: publicSettings() }));
 
 api.get('/state', (c) => c.json(state()));
 api.get('/events', (c) =>
