@@ -7,6 +7,7 @@ import { go, act, toast, modelOpts, modelShown, typing, calm, markSeen } from '.
 import { newThread } from './threads';
 import { saveSynced } from './sync';
 import { useRecorder, RecordBar, VoiceNote, canRecord } from './voice';
+import './chatbg.css';
 import { ActionCards, DecidedCard, decidedApproval, fileNote, stepIcon } from './widgets';
 
 /* ---------------- helpers ---------------- */
@@ -434,7 +435,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
   const steps = cur?.steps ?? [];
   return (
     <>
-      <div className="msgs" ref={box} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }}>
+      <div className={'msgs c-' + agent.color} data-state={openAp.length ? 'wait' : busy ? 'work' : undefined} ref={box} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }}>
         <div className="msgs-in">
           {!msgs.length && !busy && (
             <div className="empty"><BotLink agent={agent} size={64} /><h2>{agent.name}</h2><p>{agent.role}</p><p className="mut">Gib den ersten Auftrag. {agent.name} arbeitet selbstständig und fragt, bevor etwas nach außen geht. Mit @ holst du Kollegen dazu.</p>

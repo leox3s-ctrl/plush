@@ -242,7 +242,7 @@ export function GroupView({ s, g }: { s: State; g: GroupT }) {
         })}
         {members.length < 2 && <span className="hint">Die Gruppe braucht mindestens zwei Agenten. <button className="linkish" onClick={() => setEdit(true)}>Mitglieder wählen</button></span>}
       </div>
-      <div className="msgs" ref={box} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }}>
+      <div className={'msgs' + (speaker ? ' c-' + speaker.agent.color : '')} data-state={openAp.length ? 'wait' : running ? 'work' : undefined} ref={box} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }}>
         <div className="msgs-in">
           {!msgs.length && !running && (
             <div className="empty">
