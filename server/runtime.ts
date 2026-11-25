@@ -10,7 +10,7 @@ import { promptSection, referenced, wrapCommand, redactor, redactDeep, scrub, ma
 import { connectorHeaders } from './oauth.ts';
 import { catalogEntry } from './catalog.ts';
 import { nativeServer } from './native.ts';
-import { mailServer, mailPromptLine, mailPassword, MAIL_TOOLS } from './mail.ts';
+import { mailServer, mailPromptLine, mailReady, MAIL_TOOLS } from './mail.ts';
 import { humanize, toolInfo, readableInput } from './toolinfo.ts';
 import { computerServer, computerPrompt, setBusyCheck, isPcTool, PC, PC_SHELL, PC_SAFE } from './computer.ts';
 
@@ -605,7 +605,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     let key = c.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || c.id;
     if (key === 'team' || mcpServers[key]) key += '_' + c.id.slice(-4);
     if (c.kind === 'imap') {
-      if (!c.mail || !mailPassword(c.id)) { offline.push(c.name); continue; }
+      if (!mailReady(c)) { offline.push(c.name); continue; }
       mcpServers[key] = mailServer(c, {
         workspace: cwd,
         resolve: (rel) => (insideWorkspace(agent.id, rel) ? realish(path.resolve(workspaceOf(agent.id), rel)) : null),

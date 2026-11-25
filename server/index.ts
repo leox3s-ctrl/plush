@@ -18,7 +18,8 @@ import { CATALOG, CATEGORIES, catalogEntry } from './catalog.ts';
 import { remove as removeComputer, status as computerStatus, stop as stopComputer, ensure as startComputer } from './computer.ts';
 import { handleUpgrade } from './vnc.ts';
 import { startLogin, finishLogin, setClient, forget, originOf } from './oauth.ts';
-import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender } from './mail.ts';
+import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender, mailAuth } from './mail.ts';
+import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, revoke as revokeGoogle } from './google.ts';
 
 recover();
 const app = new Hono();
@@ -44,7 +45,7 @@ const publicSettings = () => {
 const state = () => ({
   settings: publicSettings(), models: MODELS,
   agents: db.agents.map(publicAgent), messages: db.messages.slice(-1500), runs: db.runs.slice(-200),
-  approvals: db.approvals.slice(-200), routines: db.routines, pages: db.pages, connectors: db.connectors, catalog: CATALOG, categories: CATEGORIES, vault: db.vault, threads: db.threads.map(publicThread), groups: db.groups,
+  approvals: db.approvals.slice(-200), routines: db.routines, pages: db.pages, connectors: db.connectors, catalog: withGoogleClient(CATALOG), categories: CATEGORIES, vault: db.vault, threads: db.threads.map(publicThread), groups: db.groups,
   log: db.log.slice(-300), live: liveText(),
   members: db.members, fixedIds: db.members.filter((m) => isFixed(m.email)).map((m) => m.id), authOn, me: whoAmI(),
 });
@@ -552,7 +553,12 @@ api.delete('/telegram/links/:chatId', (c) => (unlink(c.req.param('chatId')) ? c.
 /** Own MCP address, or a catalog entry (catalogId). Catalog entries with OAuth need a login afterwards. */
 api.post('/connectors', async (c) => {
   const b = await c.req.json();
-  const entry = catalogEntry(b.catalogId);
+  const entry = withGoogleClient([catalogEntry(b.catalogId)].filter((e) => !!e))[0];
+  // Gmail per Google-Login: no connector yet, it is created in the callback after a working login.
+  if (entry?.auth === 'google') {
+    try { return c.json({ url: startGoogleLogin(originOf(c.req.url, (n) => c.req.header(n))) }); }
+    catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); }
+  }
   if (b.kind === 'imap' || entry?.auth === 'mailbox') return createMailbox(c, b);
   const token = String(b.token ?? '').trim();
   const url = entry?.url ?? String(b.url || '').trim();
@@ -572,6 +578,7 @@ api.patch('/connectors/:id', async (c) => {
   const con = db.connectors.find((x) => x.id === c.req.param('id'));
   if (!con) return c.json({ error: 'Nicht gefunden' }, 404);
   const b = await c.req.json();
+  if (isGoogleMail(con)) return c.json({ error: 'Gmail meldet sich über Google an, nicht mit Passwort. Nimm „Neu anmelden“.' }, 400);
   if (con.kind === 'imap') return updateMailbox(c, con, b);
   const entry = catalogEntry(con.catalogId);
   if (entry?.fields && b.fields && typeof b.fields === 'object') {
@@ -604,8 +611,10 @@ api.patch('/connectors/:id', async (c) => {
 api.post('/connectors/:id/login', async (c) => {
   const con = db.connectors.find((x) => x.id === c.req.param('id'));
   if (!con) return c.json({ error: 'Nicht gefunden' }, 404);
+  const origin = originOf(c.req.url, (n) => c.req.header(n));
+  if (isGoogleMail(con)) { try { return c.json({ url: startGoogleLogin(origin, con.id) }); } catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); } }
   if (con.kind === 'imap') return c.json({ error: 'Ein Postfach meldet sich mit Benutzername und Passwort an, nicht per Login-Seite.' }, 400);
-  try { return c.json({ url: await startLogin(con, originOf(c.req.url, (n) => c.req.header(n))) }); }
+  try { return c.json({ url: await startLogin(con, origin) }); }
   catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); }
 });
 /** The service sends the browser back here after the login. */
@@ -614,19 +623,31 @@ api.get('/oauth/callback', async (c) => {
   let ok = false, msg = '';
   if (q.error) msg = q.error_description || q.error;
   else {
-    try { const con = await finishLogin(String(q.state ?? ''), String(q.code ?? '')); ok = true; msg = `${con.name} ist verbunden.`; }
+    try {
+      const state = String(q.state ?? ''), code = String(q.code ?? '');
+      const con = isGoogleState(state) ? await finishGoogleLogin(state, code) : await finishLogin(state, code);
+      ok = true; msg = `${con.name} ist verbunden.`;
+    }
     catch (e: any) { msg = String(e.message ?? e); }
   }
   const esc = (t: string) => t.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
   return c.html(`<!doctype html><meta charset="utf-8"><title>Teamwerk</title><body style="font:15px system-ui;background:#121110;color:#f2efea;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center;max-width:420px"><p style="font-size:17px">${ok ? '✓ ' : ''}${esc(msg || 'Anmeldung abgebrochen.')}</p><p style="color:#a39d95">Du kannst dieses Fenster schließen.</p></div><script>try{window.opener&&window.opener.postMessage({type:'teamwerk-oauth',ok:${ok}},location.origin)}catch(e){}setTimeout(()=>{window.close();if(!window.closed)location.href='/#/connections'},${ok ? 900 : 4000})</script>`);
 });
-api.delete('/connectors/:id', (c) => {
+api.delete('/connectors/:id', async (c) => {
   const id = c.req.param('id');
+  const con = db.connectors.find((x) => x.id === id);
+  // Google: disconnecting also revokes the access there (Gmail per Google-Login and Google's MCP services).
+  let warning: string | undefined;
+  if (isGoogleMail(con)) warning = await disconnectGoogle(id);
+  else if (catalogEntry(con?.catalogId)?.google) {
+    const rt = secrets().connectorOAuth?.[id]?.refreshToken;
+    if (rt && !(await revokeGoogle(rt))) warning = 'Google war nicht erreichbar, der Zugriff ist dort noch nicht widerrufen. Entferne Teamwerk unter myaccount.google.com/permissions.';
+  }
   forget(id);
   if (secrets().mailPasswords?.[id]) setMailPassword(id, null);
   for (const a of db.agents) if (a.connectors.includes(id)) { a.connectors = a.connectors.filter((x) => x !== id); upsert('agents', a); }
   remove('connectors', id);
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(warning ? { warning } : {}) });
 });
 
 // ---- e-mail accounts (IMAP/SMTP): the password goes in, never comes out; saved only after a working login ----
@@ -641,7 +662,7 @@ async function createMailbox(c: any, b: any) {
   const base = String(b.name ?? '').trim().slice(0, 40) || sender(m);
   let name = base;
   for (let i = 2; taken(name); i++) name = `${base} ${i}`;
-  const con: Connector = { id: uid('c_'), name, url: mailUrl(m), hasToken: false, kind: 'imap', mail: m, catalogId: catalogEntry('imap') ? 'imap' : undefined,
+  const con: Connector = { id: uid('c_'), name, url: mailUrl(m), hasToken: false, kind: 'imap', mail: m, catalogId: catalogEntry(b.catalogId)?.auth === 'mailbox' ? b.catalogId : catalogEntry('imap') ? 'imap' : undefined,
     auth: 'none', status: 'ready', account: sender(m), connectedAt: Date.now() };
   setMailPassword(con.id, pass);
   upsert('connectors', con);
@@ -665,8 +686,8 @@ async function updateMailbox(c: any, con: Connector, b: any) {
 api.post('/connectors/:id/test', async (c) => {
   const con = db.connectors.find((x) => x.id === c.req.param('id'));
   if (!con || con.kind !== 'imap' || !con.mail) return c.json({ error: 'Nicht gefunden' }, 404);
-  const pass = mailPassword(con.id);
-  const err = pass ? await testMail(con.mail, pass) : 'Das Passwort fehlt.';
+  let err: string | null;
+  try { err = await testMail(con.mail, await mailAuth(con)); } catch (e: any) { err = String(e.message ?? e); }
   Object.assign(con, { status: err ? 'login' : 'ready', error: err ?? undefined });
   upsert('connectors', con);
   return err ? c.json({ error: err }, 400) : c.json(con);

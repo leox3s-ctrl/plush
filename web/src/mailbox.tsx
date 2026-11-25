@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { call, type ConnectorT, type MailT } from './api';
+import { call, type CatalogT, type ConnectorT, type MailT } from './api';
 import { Icon } from './ui';
 import { act, toast } from './bus';
 
@@ -10,7 +10,7 @@ const PRESETS: [RegExp, Preset][] = [
   [/^gmx\.(de|net|at|ch|com)$/, { host: 'imap.gmx.net', port: 993, smtpHost: 'mail.gmx.net', smtpPort: 465, hint: 'IMAP muss bei GMX unter E-Mail › Einstellungen › POP3/IMAP Abruf eingeschaltet sein.' }],
   [/^web\.de$/, { host: 'imap.web.de', port: 993, smtpHost: 'smtp.web.de', smtpPort: 587, hint: 'IMAP muss bei Web.de unter Einstellungen › POP3/IMAP Abruf eingeschaltet sein.' }],
   [/^t-online\.de$/, { host: 'secureimap.t-online.de', port: 993, smtpHost: 'securesmtp.t-online.de', smtpPort: 465, hint: 'Nimm das E-Mail-Passwort aus dem Telekom-Kundencenter, nicht das Login-Passwort.' }],
-  [/^(gmail|googlemail)\.com$/, { host: 'imap.gmail.com', port: 993, smtpHost: 'smtp.gmail.com', smtpPort: 465, hint: APP_PW + ' Ohne Passwort geht es über die Verbindung „Gmail“.' }],
+  [/^(gmail|googlemail)\.com$/, { host: 'imap.gmail.com', port: 993, smtpHost: 'smtp.gmail.com', smtpPort: 465, hint: 'Einfacher geht es mit dem Eintrag „Gmail“: ein Klick mit deinem Google-Konto, kein Passwort.' }],
   [/^(icloud|me|mac)\.com$/, { host: 'imap.mail.me.com', port: 993, smtpHost: 'smtp.mail.me.com', smtpPort: 587, hint: APP_PW }],
   [/^yahoo\.(com|de)$/, { host: 'imap.mail.yahoo.com', port: 993, smtpHost: 'smtp.mail.yahoo.com', smtpPort: 465, hint: APP_PW }],
   [/^posteo\.(de|net)$/, { host: 'posteo.de', port: 993, smtpHost: 'posteo.de', smtpPort: 465 }],
@@ -26,8 +26,9 @@ function guess(email: string): Preset | null {
 /**
  * Add an e-mail account, or change one (con). The server only saves it after a working login,
  * so a wrong password shows up here and never as a broken connection later.
+ * Gmail has its own entry with Google-Login (server/google.ts); this form is for every other provider.
  */
-export function MailForm({ con, done, cancel }: { con?: ConnectorT; done: (c: ConnectorT) => void; cancel?: () => void }) {
+export function MailForm({ con, entry, done, cancel }: { con?: ConnectorT; entry?: CatalogT; done: (c: ConnectorT) => void; cancel?: () => void }) {
   const m = con?.mail;
   const [user, setUser] = useState(m?.user ?? '');
   const [server, setServer] = useState<MailT>(m ?? { host: '', port: 993, user: '', smtpHost: '', smtpPort: 465 });
@@ -47,7 +48,9 @@ export function MailForm({ con, done, cancel }: { con?: ConnectorT; done: (c: Co
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-    const body = { kind: 'imap', name: f.name, user: user.trim(), password: f.password, host: server.host, port: server.port,
+    // Google shows app passwords in groups of four ("abcd efgh ijkl mnop"); the spaces are not part of it.
+    const password = /gmail\.com$/.test(server.host) ? (f.password ?? '').replace(/\s+/g, '') : f.password;
+    const body = { kind: 'imap', catalogId: entry?.id, name: f.name, user: user.trim(), password, host: server.host, port: server.port,
       smtpHost: send ? server.smtpHost : '', smtpPort: server.smtpPort, from: send ? f.from ?? '' : '' };
     setBusy(true);
     const r = await act(call<ConnectorT>(con ? 'PATCH' : 'POST', con ? `/connectors/${con.id}` : '/connectors', body));

@@ -61,6 +61,54 @@ bestätigt, ist drin. Die Liste liegt in `data/db.json`.
 Wer in `TEAMWERK_ALLOWED_EMAILS` steht, ist immer Admin und lässt sich nur dort entfernen. Die Rechte prüft
 der Server; Log, Chat und Freigaben zeigen mit Anmeldung den Namen statt „Du“.
 
+## Google-Dienste per Google-Login
+
+Gmail, Google Kalender, Google Drive und Gmail (Google-MCP) verbinden sich mit einem Klick: Google-Konto
+wählen, Zugriff erlauben, fertig. Dafür hat Teamwerk einen eigenen OAuth-Client bei Google. Ohne ihn
+fällt Teamwerk auf „eigene App eintragen“ zurück und der Gmail-Eintrag meldet, dass er fehlt.
+
+- **Gmail** (`server/google.ts`) läuft über IMAP/SMTP mit XOAUTH2, also mit denselben Werkzeugen wie jedes
+  andere Postfach (`server/mail.ts`): lesen, verschieben, Entwürfe, senden nach Freigabe.
+- **Kalender, Drive, Gmail-MCP** laufen über Googles MCP-Server (`server/oauth.ts`) mit demselben Client.
+- Refresh-Tokens liegen in `data/secrets.json` (`googleTokens` bzw. `connectorOAuth`), nie im Browser.
+  Access-Tokens werden kurz vor Ablauf erneuert. „Entfernen“ widerruft den Zugriff bei Google.
+
+### Einrichten in der Google Cloud Console (einmal pro Teamwerk-Installation)
+
+1. Auf [console.cloud.google.com](https://console.cloud.google.com) ein Projekt anlegen, z. B. „Teamwerk“.
+2. Unter „APIs & Dienste › Bibliothek“ aktivieren: Gmail API, Google Calendar API, Google Drive API.
+   Meldet ein Dienst später „API not enabled“, steht in der Meldung, was noch fehlt.
+3. „Google Auth Platform › Branding“: App-Name, Support-Adresse. „Zielgruppe“: Extern, Status „Testen“,
+   eigene Google-Adressen als Testnutzer eintragen.
+4. „Datenzugriff“: Bereiche hinzufügen: `https://mail.google.com/`, `openid`, `email`,
+   `calendar.readonly`, `calendar.events`, `drive.readonly`, `drive.file`
+   und für Gmail-MCP `gmail.readonly`, `gmail.compose`, `gmail.labels`.
+5. „Clients › Client erstellen“, Typ **Webanwendung**. Autorisierte Weiterleitungs-URIs:
+   - lokal: `http://localhost:4321/api/oauth/callback` (genau so, `127.0.0.1` ist für Google eine andere Adresse)
+   - Server: `https://<deine-server-domain>/api/oauth/callback`
+   - `https://teamwerk.vercel.app/api/oauth/callback` nur, falls `/api` dort einmal zum Server weitergeleitet
+     wird. Heute hostet Vercel nur die Oberfläche, die Anmeldung muss auf der Adresse des Servers landen.
+6. Client-ID und Secret auf dem Server als Umgebungsvariablen setzen und neu starten:
+   `GOOGLE_CLIENT_ID=…` und `GOOGLE_CLIENT_SECRET=…` (lokal in `.env` oder beim Start, auf dem VPS in
+   `/etc/teamwerk.env`). Das Secret gehört nie in die Oberfläche oder ins Repo.
+
+### Haken vor dem Livegang
+
+- **Testmodus**: höchstens 100 eingetragene Testnutzer, alle sehen den Warnbildschirm „Google hat diese App
+  nicht überprüft“. Refresh-Tokens laufen im Testmodus nach **7 Tagen** ab: Die Verbindung steht dann auf
+  „Anmeldung“ und braucht einen Klick auf „Anmelden“.
+- **Verifizierung**: `https://mail.google.com/`, `drive.readonly` und `gmail.readonly` sind bei Google
+  *eingeschränkte* Bereiche. Für echte Kunden braucht die App die Verifizierung (Datenschutzerklärung,
+  verifizierte Domain, Demo-Video) und zusätzlich ein jährliches Sicherheitsaudit (CASA) bei einem
+  zugelassenen Prüfer. Das kostet Geld und dauert Wochen. Kalender ist nur *sensibel* (Verifizierung ohne Audit),
+  `drive.file` ist unkritisch.
+- **Breiter Gmail-Bereich**: IMAP/SMTP geht nur mit `https://mail.google.com/` (voller Zugriff, auch
+  endgültiges Löschen; Teamwerk-Agenten löschen trotzdem nichts). Google fragt bei der Prüfung nach dem
+  engsten Bereich. Verlangen sie `gmail.modify` + `gmail.send`, muss `server/mail.ts` für Gmail auf die
+  Gmail-API umgebaut werden. Am Audit ändert das nichts, auch diese Bereiche sind eingeschränkt.
+- **Google Workspace**: Der Admin kann Drittanbieter-Apps oder IMAP sperren, dann scheitert die Anmeldung
+  mit einer Meldung in Teamwerk.
+
 ## Befehle und eigener Rechner
 
 **Befehle** (Werkzeug `shell`): Bash läuft in der Sandbox von Claude Code (macOS: Seatbelt, Linux: bubblewrap).

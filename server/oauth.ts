@@ -7,6 +7,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { db, upsert, secrets, saveSecrets, log, type Connector, type OAuthGrant } from './store.ts';
 import { catalogEntry } from './catalog.ts';
+import { googleClient } from './google.ts';
 
 const UA = { 'user-agent': 'Teamwerk' };
 const TIMEOUT = 15000;
@@ -96,8 +97,11 @@ export async function startLogin(con: Connector, origin: string): Promise<string
     : await discover(con.url);
   const pkce = entry?.endpoints?.pkce ?? true;
   const g: OAuthGrant = { ...(secrets().connectorOAuth?.[con.id] ?? {}) };
+  // Google services use Teamwerk's own Google client if the server has one (unless you entered your own app).
+  const gc = entry?.google && !g.manual ? googleClient() : null;
+  if (gc) Object.assign(g, { clientId: gc.id, clientSecret: gc.secret, authMethod: 'client_secret_post' });
   // A client registered for another redirect address (e.g. local vs. VPS) or another issuer can't be reused.
-  const dynamic = g.clientId && !g.manual;
+  const dynamic = g.clientId && !g.manual && !gc;
   if (dynamic && (g.redirectUri !== redirectUri || g.issuer !== d.issuer)) { delete g.clientId; delete g.clientSecret; delete g.authMethod; }
   if (!g.clientId) {
     if (!d.as.registration_endpoint) {

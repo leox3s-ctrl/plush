@@ -98,8 +98,11 @@ export type Connector = {
   /** Non-secret settings of built-in connectors (e.g. WhatsApp phone number ID). */
   config?: Record<string, string>;
 };
-/** E-mail account of a kind 'imap' connector. The password lives in secrets().mailPasswords[connector id]. */
-export type MailSettings = { host: string; port: number; user: string; smtpHost?: string; smtpPort?: number; from?: string };
+/**
+ * E-mail account of a kind 'imap' connector. The password lives in secrets().mailPasswords[connector id].
+ * oauth 'google': no password, IMAP/SMTP log in with XOAUTH2, tokens in secrets().googleTokens (server/google.ts).
+ */
+export type MailSettings = { host: string; port: number; user: string; smtpHost?: string; smtpPort?: number; from?: string; oauth?: 'google' };
 export type Settings = {
   workspace: string; provider: 'subscription' | 'token' | 'apikey'; defaultModel: string;
   /** Freiraum des Teams; Agenten können einen eigenen haben. rules: woran sich der Prüfer im Modus „auto“ hält. */
@@ -287,7 +290,10 @@ export type Secrets = {
   vault?: Record<string, { value: string }>;
   /** Passwords of e-mail connectors. Kept apart from connectorTokens, which go out as Bearer headers. */
   mailPasswords?: Record<string, string>;
+  /** Gmail per Google-Login (server/google.ts), keyed by connector id. */
+  googleTokens?: Record<string, GoogleGrant>;
 };
+export type GoogleGrant = { refreshToken: string; accessToken?: string; expiresAt?: number; scope?: string };
 export function secrets(): Secrets {
   try { return JSON.parse(fs.readFileSync(SECRETS, 'utf8')); } catch { return {}; }
 }

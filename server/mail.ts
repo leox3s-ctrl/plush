@@ -9,6 +9,7 @@ import type Mail from 'nodemailer/lib/mailer';
 import { tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { secrets, saveSecrets, type Connector, type MailSettings } from './store.ts';
+import { googleAccessToken } from './google.ts';
 
 /**
  * E-Mail-Postfach per IMAP (lesen, sortieren, Entwürfe) und optional SMTP (senden).
@@ -16,6 +17,9 @@ import { secrets, saveSecrets, type Connector, type MailSettings } from './store
  * Das Passwort liegt in secrets.json unter mailPasswords, nicht bei den Verbindungs-Tokens:
  * connectorHeaders() schickt Tokens als Bearer-Header an die Adresse der Verbindung, das darf
  * mit einem Postfach-Passwort nie passieren. Das Modell sieht es nie; jede Ausgabe wird geschwärzt.
+ *
+ * Gmail per Google-Login (mail.oauth 'google', server/google.ts) hat kein Passwort: IMAP und SMTP melden sich
+ * mit XOAUTH2 und einem Access-Token an, den google.ts bei Bedarf erneuert.
  *
  * Verbindungen laufen immer verschlüsselt: Port 993 mit TLS, jeder andere Port nur mit STARTTLS.
  * Gelöscht wird nichts. Wer aufräumen will, verschiebt in den Papierkorb.
@@ -27,6 +31,20 @@ const MAX_ATTACH = 20 * 1024 * 1024;
 const short = (s: unknown, n = 200) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
 
 export const mailPassword = (conId: string) => secrets().mailPasswords?.[conId];
+/** Login for IMAP/SMTP: a password, or an OAuth access token (XOAUTH2). */
+export type MailAuth = { pass: string } | { accessToken: string };
+const readable = (msg: string) => Object.assign(new Error(msg), { readable: true });
+/** Credentials of a mailbox connector. Throws a sentence for person and agent if there are none. */
+export async function mailAuth(con: Connector): Promise<MailAuth> {
+  if (con.mail?.oauth === 'google') {
+    try { return { accessToken: await googleAccessToken(con) }; } catch (e: any) { throw readable(e.message); }
+  }
+  const pass = mailPassword(con.id);
+  if (!pass) throw readable('Für dieses Postfach ist kein Passwort hinterlegt. Der Mensch muss es unter „Verbindungen“ eintragen.');
+  return { pass };
+}
+/** Can an agent use this mailbox right now (without asking the network)? */
+export const mailReady = (con: Connector) => !!con.mail && (con.mail.oauth === 'google' ? !!secrets().googleTokens?.[con.id]?.refreshToken && con.status !== 'login' : !!mailPassword(con.id));
 export function setMailPassword(conId: string, pass: string | null) {
   const s = secrets();
   const all = { ...(s.mailPasswords ?? {}) };
@@ -73,10 +91,10 @@ export function mailError(e: any): string {
   return short(e?.responseText || e?.response || e?.message || String(e), 200) || 'Unbekannter Fehler.';
 }
 
-async function withImap<T>(m: MailSettings, pass: string, fn: (c: ImapFlow) => Promise<T>): Promise<T> {
+async function withImap<T>(m: MailSettings, cred: MailAuth, fn: (c: ImapFlow) => Promise<T>): Promise<T> {
   const c = new ImapFlow({
     host: m.host, port: m.port, secure: m.port === 993, ...(m.port === 993 ? {} : { doSTARTTLS: true }),
-    auth: { user: m.user, pass }, logger: false, emitLogs: false, disableAutoIdle: true, ...TIMEOUTS,
+    auth: 'pass' in cred ? { user: m.user, pass: cred.pass } : { user: m.user, accessToken: cred.accessToken }, logger: false, emitLogs: false, disableAutoIdle: true, ...TIMEOUTS,
   });
   c.on('error', () => {}); // a dropped socket must not crash the server; the pending call rejects on its own
   await c.connect();
@@ -84,18 +102,21 @@ async function withImap<T>(m: MailSettings, pass: string, fn: (c: ImapFlow) => P
   finally { await c.logout().catch(() => c.close()); }
 }
 
-const smtp = (m: MailSettings, pass: string) => nodemailer.createTransport({
+const smtp = (m: MailSettings, cred: MailAuth) => nodemailer.createTransport({
   host: m.smtpHost, port: m.smtpPort, secure: m.smtpPort === 465, requireTLS: m.smtpPort !== 465,
-  auth: { user: m.user, pass }, logger: false, connectionTimeout: 20_000, greetingTimeout: 15_000, socketTimeout: 60_000,
+  auth: 'pass' in cred ? { user: m.user, pass: cred.pass } : { type: 'OAuth2', user: m.user, accessToken: cred.accessToken }, logger: false, connectionTimeout: 20_000, greetingTimeout: 15_000, socketTimeout: 60_000,
 });
 
 /** Logs in once (IMAP and, if set, SMTP). null = works. */
-export async function testMail(m: MailSettings, pass: string): Promise<string | null> {
+export async function testMail(m: MailSettings, login: string | MailAuth): Promise<string | null> {
+  const pass = typeof login === 'string' ? { pass: login } : login;
+  // With a token there is no password to get wrong: a refusal means the account doesn't allow IMAP/SMTP for it.
+  const why = (e: any) => { const t = mailError(e); return 'accessToken' in pass && t.startsWith('Anmeldung abgelehnt') ? 'Der Server lehnt die Anmeldung mit dem Google-Zugriff ab.' : t; };
   try { await withImap(m, pass, async (c) => { await c.list(); }); }
-  catch (e) { return 'IMAP: ' + mailError(e); }
+  catch (e) { return 'IMAP: ' + why(e); }
   if (m.smtpHost) {
     const t = smtp(m, pass);
-    try { await t.verify(); } catch (e) { return 'SMTP: ' + mailError(e); } finally { t.close(); }
+    try { await t.verify(); } catch (e) { return 'SMTP: ' + why(e); } finally { t.close(); }
   }
   return null;
 }
@@ -162,12 +183,8 @@ export function mailTools(con: Connector, hooks: MailHooks) {
   const m = con.mail!;
   const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] });
   const fail = (t: string) => ({ content: [{ type: 'text' as const, text: t }], isError: true });
-  const run = async <T>(fn: (c: ImapFlow) => Promise<T>) => {
-    const pass = mailPassword(con.id);
-    if (!pass) throw new Error('Für dieses Postfach ist kein Passwort hinterlegt. Der Mensch muss es unter „Verbindungen“ eintragen.');
-    return withImap(m, pass, fn);
-  };
-  const guard = (fn: (a: any) => Promise<any>) => async (a: any) => { try { return await fn(a); } catch (e: any) { return fail(e?.message?.startsWith('Für dieses Postfach') ? e.message : mailError(e)); } };
+  const run = async <T>(fn: (c: ImapFlow) => Promise<T>) => withImap(m, await mailAuth(con), fn);
+  const guard = (fn: (a: any) => Promise<any>) => async (a: any) => { try { return await fn(a); } catch (e: any) { return fail(e?.readable ? e.message : mailError(e)); } };
 
   /** Full message, parsed. Read-only (EXAMINE), so nothing gets marked as read. */
   const load = (c: ImapFlow, folder: string, uid: number) => (async () => {
@@ -339,8 +356,7 @@ export function mailTools(con: Connector, hooks: MailHooks) {
           detail: `Geht raus über ${m.smtpHost} als ${sender(m)}.`,
         });
         if (!ok.ok) return fail(`Nicht freigegeben, nichts verschickt.${ok.note ? ' Hinweis: ' + ok.note : ''}`);
-        const pass = mailPassword(con.id);
-        if (!pass) return fail('Für dieses Postfach ist kein Passwort hinterlegt.');
+        const pass = await mailAuth(con);
         const t = smtp(m, pass);
         try { await t.sendMail(r.opts); } finally { t.close(); }
         // Copy to "Gesendet"; Gmail and Microsoft do that themselves, a second copy would be a duplicate.

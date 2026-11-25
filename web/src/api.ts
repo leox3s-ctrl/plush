@@ -13,8 +13,8 @@ export type RoutineT = { id: string; name: string; agentId: string; prompt: stri
 export type PageT = { id: string; title: string; body: string; updatedAt: number; notes: { id: string; by: string; text: string; ts: number }[] };
 export type ConnectorT = { id: string; name: string; url: string; hasToken: boolean; catalogId?: string; auth?: 'token' | 'oauth' | 'app' | 'none' | 'fields'; status?: 'ready' | 'login' | 'app' | 'setup'; account?: string; connectedAt?: number; error?: string; config?: Record<string, string>;
   kind?: 'mcp' | 'imap'; mail?: MailT };
-export type MailT = { host: string; port: number; user: string; smtpHost?: string; smtpPort?: number; from?: string };
-export type CatalogT = { id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox'; native?: 'linkedin' | 'whatsapp'; fields?: { key: string; label: string; secret?: boolean; optional?: boolean }[]; short: string; does: string; for: ('business' | 'creator' | 'life')[]; note?: string; setup?: string };
+export type MailT = { host: string; port: number; user: string; smtpHost?: string; smtpPort?: number; from?: string; oauth?: 'google' };
+export type CatalogT = { id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox' | 'google'; google?: boolean; native?: 'linkedin' | 'whatsapp'; fields?: { key: string; label: string; secret?: boolean; optional?: boolean }[]; short: string; does: string; for: ('business' | 'creator' | 'life')[]; note?: string; setup?: string };
 export type VaultT = { id: string; kind: 'secret' | 'login'; name: string; key: string; description: string; url?: string; username?: string; sharedWithAll: boolean; agentIds: string[]; createdAt: number; updatedAt: number; lastUsedAt?: number; lastUsedBy?: string };
 export const varNames = (e: Pick<VaultT, 'kind' | 'key'>) => (e.kind === 'login' ? [`${e.key}_USER`, `${e.key}_PASSWORD`] : [e.key]);
 export const suggestKey = (name: string) =>

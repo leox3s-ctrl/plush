@@ -25,20 +25,22 @@ function Glyph({ name, tone, logo }: { name: string; tone: string; logo?: string
 const ready = (c: ConnectorT) => (c.status ?? 'ready') === 'ready';
 
 /** Opens the service's login in a popup. The popup is opened synchronously so blockers let it through. */
-async function login(con: ConnectorT) {
+async function popup(getUrl: () => Promise<{ url: string }>) {
   const w = window.open('', 'tw-oauth', 'width=560,height=760');
   try {
-    const { url } = await call<{ url: string }>('POST', `/connectors/${con.id}/login`);
+    const { url } = await getUrl();
     if (w) w.location.href = url; else location.href = url;
   } catch (e: any) { w?.close(); toast(e.message); }
 }
+const login = (con: ConnectorT) => popup(() => call<{ url: string }>('POST', `/connectors/${con.id}/login`));
 
 export function Connections({ s }: { s: State }) {
   const [q, setQ] = useState('');
   const [aud, setAud] = useState<(typeof AUD)[number][0]>('all');
   const [open, setOpen] = useState<string | null>(null);
   const [custom, setCustom] = useState(false);
-  const [mailNew, setMailNew] = useState(false);
+  /** Catalog entry of the mailbox being added (imap), or null. */
+  const [mailNew, setMailNew] = useState<CatalogT | null>(null);
   useEffect(() => {
     const f = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.type === 'teamwerk-oauth' && e.data.ok) toast('Verbunden. Gib die Verbindung jetzt einem Agenten frei.'); };
     addEventListener('message', f); return () => removeEventListener('message', f);
@@ -52,13 +54,15 @@ export function Connections({ s }: { s: State }) {
     .filter((c) => !n || c.name.toLowerCase().includes(n))
     .sort((a, b) => Number(ready(a)) - Number(ready(b))), [s.connectors, n]);
   /** The catalog only offers what is not connected yet; connected services live in the list above. */
-  const list = useMemo(() => s.catalog.filter((e) => (!mine.has(e.id) || e.auth === 'mailbox') // any number of mailboxes
+  const list = useMemo(() => s.catalog.filter((e) => (!mine.has(e.id) || e.auth === 'mailbox' || e.auth === 'google') // any number of mailboxes
     && (aud === 'all' || e.for.includes(aud))
     && (!n || `${e.name} ${e.short} ${e.does} ${e.cat}`.toLowerCase().includes(n))), [s.catalog, s.connectors, n, aud]);
   const groups = s.categories.map((c) => [c, list.filter((e) => e.cat === c)] as const).filter(([, l]) => l.length);
 
   const pick = async (e: CatalogT) => {
-    if (e.auth === 'mailbox') { setMailNew(true); setTimeout(() => document.getElementById('cx-mailnew')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); return; }
+    // Gmail per Google-Login: straight to Google; the connection appears once the login worked.
+    if (e.auth === 'google') return popup(() => call<{ url: string }>('POST', '/connectors', { catalogId: e.id }));
+    if (e.auth === 'mailbox') { setMailNew(e); setTimeout(() => document.getElementById('cx-mailnew')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); return; }
     const con = await act(call<ConnectorT>('POST', '/connectors', { catalogId: e.id }));
     if (!con) return;
     setOpen(con.id);
@@ -97,7 +101,7 @@ export function Connections({ s }: { s: State }) {
         {mailNew && (
           <section className="cx-group" id="cx-mailnew">
             <h3 className="cx-gh"><span className="cx-ghic c-sky"><Icon n="inbox" size={13} /></span>E-Mail-Postfach verbinden</h3>
-            <MailForm done={(con) => { setMailNew(false); setOpen(con.id); scrollTo({ top: 0, behavior: 'smooth' }); }} cancel={() => setMailNew(false)} />
+            <MailForm key={mailNew.id} entry={mailNew} done={(con) => { setMailNew(null); setOpen(con.id); scrollTo({ top: 0, behavior: 'smooth' }); }} cancel={() => setMailNew(null)} />
           </section>
         )}
 
@@ -169,6 +173,8 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
   const canLogin = c.auth === 'oauth' || c.auth === 'app';
   const native = !!entry?.native;
   const mailbox = c.kind === 'imap';
+  /** Gmail per Google-Login: a mailbox, but it logs in at Google instead of with a password. */
+  const gmail = mailbox && c.mail?.oauth === 'google';
   const [mailEdit, setMailEdit] = useState(false);
   const [testing, setTesting] = useState(false);
   const test = async () => { setTesting(true); const r = await act(call('POST', `/connectors/${c.id}/test`)); setTesting(false); if (r) toast('Zugang funktioniert.'); };
@@ -205,8 +211,8 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
             ? <span className="cx-crew">{users.slice(0, 5).map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={18} />)}<small>{users.length === 1 ? users[0].name : `${users.length} Agenten`}</small></span>
             : <small className="faint">für keinen Agenten frei</small>}
         </button>
-        <span className={'cx-light ' + (ok ? 'ok' : 'warn')}><i />{ok ? 'bereit' : mailbox ? 'Zugang prüfen' : c.status === 'app' ? 'App fehlt' : c.status === 'setup' ? 'Einrichtung' : 'Anmeldung'}</span>
-        {c.status === 'login' && !mailbox && <button className="btn small" onClick={() => login(c)}>Anmelden</button>}
+        <span className={'cx-light ' + (ok ? 'ok' : 'warn')}><i />{ok ? 'bereit' : mailbox && !gmail ? 'Zugang prüfen' : c.status === 'app' ? 'App fehlt' : c.status === 'setup' ? 'Einrichtung' : 'Anmeldung'}</span>
+        {c.status === 'login' && (!mailbox || gmail) && <button className="btn small" onClick={() => login(c)}>Anmelden</button>}
         <button className="mini cx-chev" title="Details" aria-label={`${c.name} Details`} onClick={toggle}><Icon n="chev" size={15} /></button>
       </div>
       {open && (
@@ -245,7 +251,7 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
             </form>
           )}
           {mailbox && mailEdit && <MailForm con={c} done={() => setMailEdit(false)} cancel={() => setMailEdit(false)} />}
-          {entry?.note && c.auth !== 'app' && c.auth !== 'fields' && !mailbox && <p className="cx-hint">{entry.note}</p>}
+          {entry?.note && c.auth !== 'app' && c.auth !== 'fields' && (!mailbox || gmail) && <p className="cx-hint">{entry.note}</p>}
           {c.error && <p className="cx-hint bad">{c.error}</p>}
 
           {tokOpen && (
@@ -255,12 +261,12 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
             </form>
           )}
           <div className="cx-foot">
-            <code className="grow">{mailbox ? `${c.mail?.user} · ${c.mail?.host}${c.mail?.smtpHost ? ` · sendet über ${c.mail.smtpHost}` : ' · nur lesen und Entwürfe'}` : native ? 'eingebaut · offizielle API' : c.url}</code>
+            <code className="grow">{gmail ? `${c.mail?.user} · Google-Login · sendet nach deinem Ja` : mailbox ? `${c.mail?.user} · ${c.mail?.host}${c.mail?.smtpHost ? ` · sendet über ${c.mail.smtpHost}` : ' · nur lesen und Entwürfe'}` : native ? 'eingebaut · offizielle API' : c.url}</code>
             {mailbox && <button className="btn ghost small" disabled={testing} onClick={test}>{testing ? 'Prüfe…' : 'Testen'}</button>}
-            {mailbox && !mailEdit && <button className="btn ghost small" onClick={() => setMailEdit(true)}><Icon n="key" size={13} />Zugang ändern</button>}
+            {mailbox && !gmail && !mailEdit && <button className="btn ghost small" onClick={() => setMailEdit(true)}><Icon n="key" size={13} />Zugang ändern</button>}
             {!tokOpen && !native && !mailbox && <button className="btn ghost small" onClick={() => setTokOpen(true)}><Icon n="key" size={13} />{c.hasToken ? 'Neuer Token' : 'Token statt Login'}</button>}
             {ok && canLogin && !c.hasToken && <button className="btn ghost small" onClick={() => login(c)}>Neu anmelden</button>}
-            <button className={'btn small ' + (sure ? 'danger' : 'ghost')} onBlur={() => setSure(false)} onClick={() => (sure ? act(call('DELETE', `/connectors/${c.id}`)) : setSure(true))}>
+            <button className={'btn small ' + (sure ? 'danger' : 'ghost')} onBlur={() => setSure(false)} onClick={() => (sure ? act(call<{ warning?: string }>('DELETE', `/connectors/${c.id}`)).then((r) => r?.warning && toast(r.warning)) : setSure(true))}>
               <Icon n="trash" size={13} />{sure ? 'Wirklich?' : 'Entfernen'}
             </button>
           </div>

@@ -9,11 +9,15 @@
  * - fields: a few values from the service's developer portal (e.g. WhatsApp: phone number ID and token).
  * Every remote connection also accepts a token (API key) instead, for services that take one as a Bearer header.
  * - mailbox: an e-mail account via IMAP/SMTP, server, user and password (server/mail.ts). Any number of them.
+ * - google: Gmail per Google-Login, IMAP/SMTP with XOAUTH2 (server/google.ts). One click, any number of accounts.
+ * google: true = Google service. With Teamwerk's own Google client (GOOGLE_CLIENT_ID/SECRET) it is one click instead of your own app.
  * native: built into Teamwerk (server/native.ts) because the service has no MCP server of its own.
  */
 export type Audience = 'business' | 'creator' | 'life';
 export type CatalogEntry = {
-  id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox';
+  id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox' | 'google';
+  /** Google service: uses Teamwerk's Google client when the server has one (server/google.ts). */
+  google?: boolean;
   /** A few words for the tile. */
   short: string;
   /** One sentence for the agent: what it can take off your plate. */
@@ -36,21 +40,24 @@ export const CATEGORIES = [
 ] as const;
 
 const GOOGLE_SETUP = 'https://console.cloud.google.com/apis/credentials';
-const GOOGLE_NOTE = 'Google erlaubt keine Selbstregistrierung. Leg in der Google Cloud Console einen OAuth-Client vom Typ „Webanwendung“ an und trag die Weiterleitungsadresse ein.';
+const GOOGLE_NOTE = 'Auf diesem Server ist noch kein Google-Client für Teamwerk eingerichtet (GOOGLE_CLIENT_ID, siehe README). Bis dahin: eigenen OAuth-Client vom Typ „Webanwendung“ in der Google Cloud Console anlegen und die Weiterleitungsadresse eintragen.';
 const GOOGLE_PARAMS = { access_type: 'offline', prompt: 'consent' };
 
 export const CATALOG: CatalogEntry[] = [
   // Büro & Kalender
-  { id: 'gmail', name: 'Gmail', short: 'Posteingang sortieren, Antworten entwerfen', cat: 'Büro & Kalender', url: 'https://gmailmcp.googleapis.com/mcp/v1', auth: 'app', for: ['business', 'creator', 'life'],
+  { id: 'gmail-imap', name: 'Gmail', short: 'Ein Klick mit deinem Google-Konto', cat: 'Büro & Kalender', url: '', auth: 'google', google: true, for: ['business', 'creator', 'life'],
+    does: 'Liest und sortiert dein Gmail-Postfach, speichert Anhänge, legt Antworten als Entwurf an und verschickt nach deinem Ja.',
+    note: 'Anmeldung über Google, kein Passwort. Teamwerk bekommt vollen Zugriff auf das Postfach (IMAP/SMTP); Agenten löschen trotzdem nichts und senden nur nach deinem Ja. Bei Google-Workspace-Konten muss der Admin IMAP und Drittanbieter-Apps erlauben.' },
+  { id: 'gmail', name: 'Gmail (Google-MCP)', short: 'Lesen und Entwürfe über Googles MCP-Server', cat: 'Büro & Kalender', url: 'https://gmailmcp.googleapis.com/mcp/v1', auth: 'app', google: true, for: ['business', 'creator', 'life'],
     does: 'Sortiert den Posteingang, fasst lange Verläufe zusammen und legt Antworten als Entwurf an.', note: GOOGLE_NOTE, setup: GOOGLE_SETUP, authParams: GOOGLE_PARAMS,
     scopes: ['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/gmail.compose', 'https://www.googleapis.com/auth/gmail.labels'] },
   { id: 'imap', name: 'E-Mail-Postfach', short: 'Jedes Postfach per IMAP, z. B. GMX, Web.de, IONOS', cat: 'Büro & Kalender', url: '', auth: 'mailbox', for: ['business', 'creator', 'life'],
     does: 'Liest und sortiert dein Postfach, speichert Anhänge, legt Antworten als Entwurf an und verschickt nach deinem Ja.',
     note: 'Viele Anbieter verlangen ein App-Passwort statt deines normalen Passworts, oder dass IMAP in den Einstellungen eingeschaltet ist. Outlook.com und Microsoft 365 erlauben keine Anmeldung per Passwort mehr.' },
-  { id: 'gcal', name: 'Google Kalender', short: 'Termine vorbereiten und eintragen', cat: 'Büro & Kalender', url: 'https://calendarmcp.googleapis.com/mcp/v1', auth: 'app', for: ['business', 'creator', 'life'],
+  { id: 'gcal', name: 'Google Kalender', short: 'Termine vorbereiten und eintragen', cat: 'Büro & Kalender', url: 'https://calendarmcp.googleapis.com/mcp/v1', auth: 'app', google: true, for: ['business', 'creator', 'life'],
     does: 'Bereitet Termine vor, findet freie Zeiten und trägt Termine nach deinem Ja ein.', note: GOOGLE_NOTE, setup: GOOGLE_SETUP, authParams: GOOGLE_PARAMS,
     scopes: ['https://www.googleapis.com/auth/calendar.readonly', 'https://www.googleapis.com/auth/calendar.events'] },
-  { id: 'gdrive', name: 'Google Drive', short: 'Dokumente finden und ablegen', cat: 'Büro & Kalender', url: 'https://drivemcp.googleapis.com/mcp/v1', auth: 'app', for: ['business', 'creator', 'life'],
+  { id: 'gdrive', name: 'Google Drive', short: 'Dokumente finden und ablegen', cat: 'Büro & Kalender', url: 'https://drivemcp.googleapis.com/mcp/v1', auth: 'app', google: true, for: ['business', 'creator', 'life'],
     does: 'Findet Dokumente, liest Verträge und Angebote und legt Ergebnisse als Datei ab.', note: GOOGLE_NOTE, setup: GOOGLE_SETUP, authParams: GOOGLE_PARAMS,
     scopes: ['https://www.googleapis.com/auth/drive.readonly', 'https://www.googleapis.com/auth/drive.file'] },
   { id: 'notion', name: 'Notion', short: 'Notizen, Wikis und Protokolle pflegen', cat: 'Büro & Kalender', url: 'https://mcp.notion.com/mcp', auth: 'oauth', for: ['business', 'creator', 'life'],
