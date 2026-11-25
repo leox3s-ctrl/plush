@@ -4,7 +4,6 @@ import { deskTry, inDesktop } from './desktop';
 import './desktopset.css';
 import { Bot, Icon, Sheet } from './ui';
 import { go, toast, act, typing } from './bus';
-import { modeLabel } from './freiraum';
 import { usePrefs, setPrefs, ACCENTS, chime, confetti, askDesktop, type Theme } from './prefs';
 import { authEnabled, setMode as setAuthMode, signOut, useAuth, withToken } from './auth';
 import { Face } from './members';
@@ -116,7 +115,6 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
         {item('gear', 'Einstellungen', () => to('settings'))}
         {item('user', 'Mitglieder', () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
         {item('plug', 'Verbindungen', () => to('connections'), <>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</>)}
-        {item('shield', 'Freiraum', () => to('freiraum'), <small>{modeLabel(s.settings.mode)}</small>)}
         {item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
         {item('brain', 'Wissen', () => to('brain'))}
       </div>
@@ -147,6 +145,7 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
 const SECTIONS: { id: string; label: string; icon: string; scope: string }[] = [
   { id: 'team', label: 'Team', icon: 'board', scope: 'Gilt für alle, die dieses Teamwerk benutzen.' },
   { id: 'modelle', label: 'Modelle', icon: 'cpu', scope: 'Worauf deine Agenten laufen und womit sie sich verbinden. Gilt für das ganze Team.' },
+  { id: 'freiraum', label: 'Freiraum', icon: 'shield', scope: 'Wie viel deine Agenten ohne dich tun dürfen. Gilt für das ganze Team, pro Agent änderbar.' },
   { id: 'darstellung', label: 'Darstellung', icon: 'sun', scope: 'Nur für diesen Browser.' },
   { id: 'benachrichtigungen', label: 'Benachrichtigungen', icon: 'inbox', scope: 'Browser-Hinweise gelten nur hier, Ruhezeiten für das ganze Team.' },
   { id: 'daten', label: 'Daten & Nutzung', icon: 'runs', scope: 'Verbrauch, Speicher und Sicherung.' },
@@ -154,8 +153,8 @@ const SECTIONS: { id: string; label: string; icon: string; scope: string }[] = [
   ...(inDesktop ? [{ id: 'desktop', label: 'Desktop-App', icon: 'cloud', scope: 'Nur für die Teamwerk-App auf diesem Mac.' }] : []),
 ];
 
-/** models: die Modelle-Ansicht kommt aus App.tsx herein, damit settings.tsx App nicht importieren muss. */
-export function Settings({ s, section, onKeys, models }: { s: State; section?: string; onKeys: () => void; models: ReactNode }) {
+/** models/freiraum: die Ansichten kommen aus App.tsx herein, damit settings.tsx App nicht importieren muss. */
+export function Settings({ s, section, onKeys, models, freiraum }: { s: State; section?: string; onKeys: () => void; models: ReactNode; freiraum: ReactNode }) {
   const cur = SECTIONS.find((x) => x.id === section) ?? SECTIONS[0];
   return (
     <div className="page settings">
@@ -172,6 +171,7 @@ export function Settings({ s, section, onKeys, models }: { s: State; section?: s
           <header className="set-head"><h2>{cur.label}</h2><p className="mut">{cur.scope}</p></header>
           {cur.id === 'team' && <TeamSection s={s} />}
           {cur.id === 'modelle' && models}
+          {cur.id === 'freiraum' && freiraum}
           {cur.id === 'darstellung' && <LookSection />}
           {cur.id === 'benachrichtigungen' && <><AlertsSection /><QuietSection s={s} /></>}
           {cur.id === 'daten' && <DataSection s={s} />}
@@ -348,7 +348,7 @@ function QuietSection({ s }: { s: State }) {
     <section className="card">
       <h3>Ruhezeiten für Telegram</h3>
       <Toggle on={q.on} title="Telegram nachts stumm" onClick={() => set({ on: !q.on })}
-        sub={!tg ? <>Gilt für Freigaben per Telegram. Verbinde den Bot unter <a href="#/freiraum">Freiraum</a>.</> : 'Freigaben warten in der Inbox und kommen gesammelt aufs Handy, sobald die Ruhezeit endet.'}>
+        sub={!tg ? <>Gilt für Freigaben per Telegram. Verbinde den Bot unter <a href="#/settings/freiraum">Einstellungen → Freiraum</a>.</> : 'Freigaben warten in der Inbox und kommen gesammelt aufs Handy, sobald die Ruhezeit endet.'}>
         <div className="times">
           <label>von<input type="time" value={q.from} onChange={(e) => e.target.value && set({ from: e.target.value })} /></label>
           <label>bis<input type="time" value={q.to} onChange={(e) => e.target.value && set({ to: e.target.value })} /></label>

@@ -63,7 +63,8 @@ export function ModePicker({ s, agent }: { s: State; agent: AgentT }) {
   );
 }
 
-export function Freiraum({ s }: { s: State }) {
+/** embedded: als Bereich in den Einstellungen, ohne eigene Seite und Kopfzeile. */
+export function Freiraum({ s, embedded }: { s: State; embedded?: boolean }) {
   const team = s.settings.mode;
   const ti = MODES.findIndex((m) => m.id === team);
   const [sel, setSel] = useState<ModeT>(team);
@@ -82,15 +83,15 @@ export function Freiraum({ s }: { s: State }) {
   const crew = [...s.agents].sort((a, b) => Number(b.isChief) - Number(a.isChief));
 
   return (
-    <div className="page fr-page">
+    <div className={embedded ? 'fr-embed' : 'page fr-page'}>
       <div className="hd ap fr">
-        <header className="fr-head">
+        {!embedded && <header className="fr-head">
           <div className={'fr-badge' + (ti >= 2 ? ' on' : '')}><Icon n="shield" size={24} /></div>
           <div className="grow">
             <p className="hd-kicker mono">Freiraum · Team: {modeLabel(team)}{own ? ` · ${own} mit eigenem` : ''}</p>
             <h1>Wie viel darf dein Team allein?</h1>
           </div>
-        </header>
+        </header>}
 
         <div className="fr-modes" role="radiogroup" aria-label="Freiraum des Teams" onMouseLeave={() => setSel(team)} onBlur={() => setSel(team)}>
           {MODES.map((m, i) => (

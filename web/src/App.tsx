@@ -127,8 +127,8 @@ export function App() {
   else if (route === 'brain') view = <Brain s={s} />;
   else if (route === 'runs') view = <Runs s={s} id={arg} key={arg ?? 'list'} />;
   else if (route === 'connections') view = <Connections s={s} />;
-  else if (route === 'freiraum' || route === 'autopilot') view = <Freiraum s={s} />;
-  else if (route === 'settings' || route === 'provider') view = <Settings s={s} section={route === 'provider' ? 'modelle' : arg} onKeys={() => setKeys(true)} models={<Provider s={s} />} />;
+  // Freiraum lebt in den Einstellungen; alte Adressen (#/freiraum, #/autopilot) führen dorthin.
+  else if (route === 'settings' || route === 'provider' || route === 'freiraum' || route === 'autopilot') view = <Settings s={s} section={route === 'provider' ? 'modelle' : route === 'freiraum' || route === 'autopilot' ? 'freiraum' : arg} onKeys={() => setKeys(true)} models={<Provider s={s} />} freiraum={<Freiraum s={s} embedded />} />;
   else if (route === 'vault') view = <Vault s={s} />;
   else view = <Board s={s} />;
   return (
@@ -223,7 +223,7 @@ function Palette({ s, close }: { s: State; close: () => void }) {
     { to: 'board', label: 'Dashboard', sub: 'Alle Agenten auf einen Blick' }, { to: 'inbox', label: 'Inbox', sub: 'Ja, Nein und Fragen deiner Agenten' },
     { to: 'routines', label: 'Automationen', sub: 'Zeitpläne und Webhooks' }, { to: 'brain', label: 'Wissen', sub: 'Was jeder Agent über deinen Betrieb weiß' },
     { to: 'runs', label: 'Aktivität', sub: 'Was gelaufen ist' }, { to: 'hire', label: 'Agent einstellen', sub: 'Vorlage oder eigene Stelle' },
-    { to: 'settings/modelle', label: 'Modelle', sub: 'Einstellungen · Abo, Token, API-Key, eigener Endpunkt' }, { to: 'freiraum', label: 'Freiraum', sub: 'Wie viel Agenten ohne dich dürfen' },
+    { to: 'settings/modelle', label: 'Modelle', sub: 'Einstellungen · Abo, Token, API-Key, eigener Endpunkt' }, { to: 'settings/freiraum', label: 'Freiraum', sub: 'Einstellungen · Wie viel Agenten ohne dich dürfen' },
     { to: 'settings', label: 'Einstellungen', sub: 'Team, Modelle, Darstellung, Benachrichtigungen, Ruhezeiten' },
     { to: 'vault', label: 'Tresor', sub: 'Passwörter, Logins und Schlüssel für Agenten' },
   ] as { to: string; label: string; sub: string; bot?: AgentT }[];
@@ -458,7 +458,7 @@ function InboxCalm({ s, cleared, boxRef }: { s: State; cleared: boolean; boxRef:
         {cleared ? 'Alles frei.' : 'Nichts offen'}
       </b>
       <p>{cleared ? 'Dein Team arbeitet weiter.' : 'Neue Anfragen erscheinen hier, sobald ein Agent ein Ja oder eine Antwort braucht.'}</p>
-      <button className="ib-auto" onClick={() => go('freiraum')}>
+      <button className="ib-auto" onClick={() => go('settings/freiraum')}>
         <span className={'dot' + (auto ? ' ok' : '')} />Freiraum: {modeLabel(mode)}
         <span className="faint">· {mode === 'full' ? 'dein Team arbeitet ohne Rückfrage' : mode === 'auto' ? 'der Prüfer entscheidet nach deinen Regeln' : 'jeder Schritt nach außen landet hier'}</span>
         <Icon n="chev" size={12} />

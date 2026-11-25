@@ -9,6 +9,8 @@
 .fr-badge.on { color: var(--signal-hi); border-color: color-mix(in srgb, var(--signal) 45%, transparent); }
 .fr-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .fr-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* In den Einstellungen ist die Spalte nur ~760px breit: alles untereinander. */
+.fr-embed .fr-grid { grid-template-columns: minmax(0, 1fr); }
 .fr-log { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 .fr-level { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; flex: none; }

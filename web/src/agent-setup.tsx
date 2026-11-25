@@ -107,7 +107,7 @@ export function AgentSetup({ s, agent }: { s: State; agent: AgentT }) {
       {/* freedom */}
       <section className="card aset-card aset-mode">
         <header className="aset-h row"><span className="grow"><h3>Freiraum</h3><small>Wie viel {agent.name} ohne dich tun darf.</small></span>
-          <button className="btn ghost small" onClick={() => go('freiraum')}><Icon n="shield" size={13} />Übersicht</button></header>
+          <button className="btn ghost small" onClick={() => go('settings/freiraum')}><Icon n="shield" size={13} />Übersicht</button></header>
         <Select label={`Freiraum von ${agent.name}`} value={agent.mode ?? ''} options={agentModeOpts(s)} onChange={(v) => setAgentMode(agent, v)} />
         {(() => { const m = modeOf(s, agent), i = MODES.findIndex((x) => x.id === m); return (
           <p className={'fr-modeline' + (m === 'full' ? ' warn' : '')}><span className="fr-level" aria-hidden="true">{[0, 1, 2, 3].map((k) => <i key={k} className={k <= i ? 'on' : ''} />)}</span>{MODES[i]?.long}</p>); })()}
