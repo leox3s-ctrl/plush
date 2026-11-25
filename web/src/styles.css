@@ -1390,3 +1390,35 @@ button.ap-row:hover { background: var(--hover); }
 @media (pointer: coarse) {
   input:not(.aset-name):not(.kb-title), textarea, select { font-size: 16px !important; }
 }
+
+/* ---------- Seitenleiste: Agentenfarbe, Abschnittsköpfe, Gesprächsbaum, Puls ---------- */
+.side .label.sec { justify-content: flex-start; gap: 7px; min-height: 30px; padding: 10px 4px 3px 10px; font: 500 10.5px var(--mono); letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
+.side .label.sec > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side .label.sec > small { flex: none; font: inherit; letter-spacing: 0; color: color-mix(in srgb, var(--dim) 70%, transparent); }
+.side .label.sec > i { flex: 1; min-width: 12px; height: 1px; background: var(--line2); }
+.side .label.sec > .mini { margin: -4px 0; }
+.side .team > .label.sec:first-child { padding-top: 4px; }
+
+/* Der offene Agent leuchtet in seiner eigenen Farbe statt im neutralen Grau. */
+.agent-row.tint .agent { position: relative; }
+.agent-row.tint .agent.on { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 20%, transparent), color-mix(in srgb, var(--c) 4%, transparent) 85%); }
+.agent-row.tint:hover .agent.on { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 27%, transparent), color-mix(in srgb, var(--c) 7%, transparent) 85%); }
+.agent-row.tint .agent.on::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c); animation: fade 0.2s var(--ease); }
+
+/* Gesprächsbaum: Linie in der Agentenfarbe, das offene Gespräch als Punkt darauf, kein zweiter Auswahlblock. */
+.ttree::before { background: color-mix(in srgb, var(--c, var(--fg)) 42%, transparent); }
+.ttree .thr:not(.on)::before, .ttree .thr-new::before { content: none; }
+.ttree .thr.on { background: none; }
+.ttree .thr.on:hover { background: var(--hover); }
+.ttree .thr.on::before { left: -15.5px; width: 7px; height: 7px; border-radius: 50%; transform: translateY(-50%); background: var(--c, var(--signal)); box-shadow: 0 0 0 2px var(--frame); }
+
+/* Team-Puls ganz unten; der Fuß bleibt stehen, auch wenn die Liste scrollt. */
+.side-foot { position: sticky; bottom: -10px; z-index: 2; margin-bottom: -10px; padding-bottom: 10px; background: var(--frame); }
+.side-pulse { display: flex; align-items: center; gap: 9px; width: 100%; margin-top: 8px; padding: 11px 10px 3px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--mut); text-align: left; transition: color 0.12s; }
+.side-pulse:hover { color: var(--fg); }
+.side-pulse > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-pulse small { font-size: inherit; color: var(--dim); }
+.side-pulse .dot { flex: none; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+.side-pulse.live .dot { background: var(--signal); box-shadow: 0 0 0 3px var(--signal-soft); animation: pulse 1.6s ease-in-out infinite; }
+.side-pulse.warn { color: var(--fg2); }
+.side-pulse.warn .dot { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }

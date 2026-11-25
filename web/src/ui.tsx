@@ -120,6 +120,11 @@ export function BotLink({ agent, size, status }: { agent: { id: string; name: st
   return <a className="bot-link" href={`#/a/${agent.id}/setup`} title={`Einstellungen von ${agent.name}`} aria-label={`Einstellungen von ${agent.name}`}><Bot color={agent.color} seed={agent.id} size={size} status={status} /></a>;
 }
 
+/** Abschnittskopf der Seitenleiste: Name, Anzahl, Haarlinie, optional eine Aktion rechts. */
+export function SecLabel({ text, n, children }: { text: string; n?: number; children?: ReactNode }) {
+  return <div className="label sec"><span>{text}</span>{n ? <small>{n}</small> : null}<i aria-hidden="true" />{children}</div>;
+}
+
 export function Icon({ n, size = 18 }: { n: string; size?: number }) {
   return (
     <svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

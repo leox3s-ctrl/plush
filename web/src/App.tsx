@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useStore, useOffline, call, ago, clock, when, dur, cadence, everyOf, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, threadsOf, openAsks } from './api';
-import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold } from './ui';
+import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, SecLabel } from './ui';
 import { Chat, ApprovalCard, useSuggest } from './chat';
 import { go, toast, act, agentName, modelOpts, modelShown, modelsOf, typing, setToastSink, useSeen, unreadOf, markSeen, seenNow, type ToastT } from './bus';
 import { Select, type Opt } from './select';
@@ -173,7 +173,7 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu, profile, onProfil
     const label = mine.length ? `${a.name}, ${mine.length} ${mine.length === 1 ? 'wartet' : 'warten'} auf dich` : unread ? `${a.name}, ${unread} neu` : undefined;
     return (
       <Fragment key={a.id}>
-      <div className={'agent-row' + (a.isChief ? ' chief' : '')}>
+      <div className={`agent-row tint c-${a.color}` + (a.isChief ? ' chief' : '')}>
         <button className={'agent' + (here ? ' on' : '') + (unread || mine.length ? ' unread' : '')} aria-current={here ? 'page' : undefined} onClick={() => go(to)} aria-label={label}>
           <span className="av-wrap"><Bot color={a.color} seed={a.id} status={st} size={32} />{mine.length ? <em key={'ask' + mine.length} className="av-badge ask" title="Braucht dein Ja oder eine Antwort">{mine.length}</em> : unread ? <em key={unread} className="av-badge">{unread}</em> : null}</span>
           <span className="agent-t"><b>{a.name}</b><small className={st !== 'idle' ? 'live' : ''}>{sub}</small></span>
@@ -210,14 +210,29 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu, profile, onProfil
         {/* Links nur die Chats. Was dich braucht, zeigt ein Badge am Chat; Dashboard, Automationen, Mitglieder, Wissen und Aktivität stehen im Team-Menü. */}
       </nav>
       <div className="team">
-        <div className="label">Team<button className="mini" title="Agent einstellen" aria-label="Agent einstellen" onClick={() => go('hire')}><Icon n="plus" size={15} /></button></div>
+        <SecLabel text="Team" n={team.length + (chief ? 1 : 0)}><button className="mini" title="Agent einstellen" aria-label="Agent einstellen" onClick={() => go('hire')}><Icon n="plus" size={15} /></button></SecLabel>
         {chief && row(chief)}
-        {pinned.length > 0 && <div><div className="label sub">Angeheftet</div>{pinned.map(row)}</div>}
-        {boxes.map((b) => (<div key={b}><div className="label sub">{b}</div>{inBox(b).map(row)}</div>))}
+        {pinned.length > 0 && <div><SecLabel text="Angeheftet" n={pinned.length} />{pinned.map(row)}</div>}
+        {boxes.map((b) => (<div key={b}><SecLabel text={b} n={inBox(b).length} />{inBox(b).map(row)}</div>))}
       </div>
       <GroupNav s={s} route={route} arg={arg} />
-      <div className="side-foot"><StartNav s={s} on={route === 'start'} /></div>
+      <div className="side-foot"><StartNav s={s} on={route === 'start'} /><SidePulse s={s} /></div>
     </aside>
+  );
+}
+
+/* Eine Zeile Team-Puls unten in der Seitenleiste: was dich braucht, wer arbeitet, wann es weitergeht. Führt zum Dashboard. */
+function SidePulse({ s }: { s: State }) {
+  const gone = usePending();
+  const asks = s.approvals.filter((a) => a.status === 'open').length;
+  const busy = s.agents.filter((a) => !gone(a.id) && statusOf(s, a.id) === 'running').length;
+  const next = s.routines.filter((r) => r.enabled && r.nextAt && r.nextAt > Date.now()).sort((a, b) => a.nextAt! - b.nextAt!)[0];
+  const tone = asks ? 'warn' : busy ? 'live' : 'ok';
+  const head = asks ? `${asks} ${asks === 1 ? 'wartet' : 'warten'} auf dich` : busy ? `${busy} ${busy === 1 ? 'arbeitet' : 'arbeiten'}` : 'Alle bereit';
+  return (
+    <button className={'side-pulse ' + tone} onClick={() => go(asks ? 'inbox' : 'board')} title={asks ? 'Zur Inbox' : 'Zum Dashboard'}>
+      <i className="dot" aria-hidden="true" /><span>{head}{next ? <small> · nächster Lauf {when(next.nextAt!).replace('heute ', '')}</small> : null}</span>
+    </button>
   );
 }
 

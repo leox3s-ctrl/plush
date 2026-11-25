@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { call, clock, dur, ago, openAsks, type State, type AgentT, type GroupT, type MessageT, type Attachment } from './api';
-import { Bot, BotLink, Icon, Md, Sheet } from './ui';
+import { Bot, BotLink, Icon, Md, Sheet, SecLabel } from './ui';
 import { Select, type Opt } from './select';
 import { ApprovalCard, FileCard, FilePreview, Mentions, cleanLive, plus, splitReplies, systemEvent, useSuggest, type FileRef } from './chat';
 import { go, act, toast, markSeen, useSeen } from './bus';
@@ -51,7 +51,7 @@ export function GroupNav({ s, route, arg }: { s: State; route: string; arg?: str
   const groups = [...(s.groups ?? [])].sort((a, b) => b.updatedAt - a.updatedAt);
   return (
     <div className="team g-nav">
-      <div className="label">Gruppen<button className="mini" title="Gruppenchat starten" aria-label="Gruppenchat starten" onClick={() => go('g/new')}><Icon n="plus" size={15} /></button></div>
+      <SecLabel text="Gruppen" n={groups.length}><button className="mini" title="Gruppenchat starten" aria-label="Gruppenchat starten" onClick={() => go('g/new')}><Icon n="plus" size={15} /></button></SecLabel>
       {!groups.length && <button className="g-empty" onClick={() => go('g/new')}><Icon n="chat" size={14} /><span>Agenten miteinander reden lassen</span></button>}
       {groups.map((g) => {
         const here = route === 'g' && arg === g.id;

@@ -46,7 +46,10 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
     });
   };
   // Newest or most recently active on top, the main conversation included: a new one lands at the very top.
-  const mine = threads.filter((t) => !t.routineId).sort((a, b) => b.updatedAt - a.updatedAt);
+  // Leere Nebengespräche bleiben unsichtbar, solange sie nicht offen sind; „Neues Gespräch“ nimmt dann so eins wieder auf, statt das nächste anzulegen.
+  const empty = (t: ThreadT) => !t.main && !t.routineId && !t.hasSession && of(t).length === 0;
+  const blank = threads.find(empty);
+  const mine = threads.filter((t) => !t.routineId && (!empty(t) || t.id === current)).sort((a, b) => b.updatedAt - a.updatedAt);
   const auto = threads.filter((t) => t.routineId);
   const item = (t: ThreadT) => {
     const on = t.id === current;
@@ -81,10 +84,10 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
     );
   };
   return (
-    <div className="ttree" aria-label={`Gespräche mit ${agent.name}`} ref={list} title="Jedes Gespräch hat sein eigenes Gedächtnis. Das Wissen teilen alle.">
+    <div className={`ttree c-${agent.color}`} aria-label={`Gespräche mit ${agent.name}`} ref={list} title="Jedes Gespräch hat sein eigenes Gedächtnis. Das Wissen teilen alle.">
       {mine.map(item)}
       {auto.map(item)}
-      <button ref={newBtn} className="thr-new" onClick={() => newThread(agent.id)}><Icon n="plus" size={12} /><span>Neues Gespräch</span></button>
+      <button ref={newBtn} className="thr-new" onClick={() => (blank ? open(blank) : newThread(agent.id))}><Icon n="plus" size={12} /><span>Neues Gespräch</span></button>
     </div>
   );
 }
