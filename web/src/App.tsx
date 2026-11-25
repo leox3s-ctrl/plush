@@ -23,6 +23,7 @@ import { tokenNow } from './auth';
 import { GroupNav, GroupSheet, GroupView, groupUnread } from './groups';
 import './groups.css';
 import { Members } from './members';
+import { Onboarding, StartNav, useFirstRun, takeDraft } from './onboarding';
 
 function useRoute() {
   const [h, setH] = useState(location.hash || '#/board');
@@ -113,11 +114,13 @@ export function App() {
   const seenMap = seenNow();
   const newCount = !s ? 0 : s.agents.reduce((n, a) => n + (agent?.id === a.id ? 0 : unreadOf(s, seenMap, a.id)), 0) + (s.groups ?? []).reduce((n, g) => n + (route === 'g' && arg === g.id ? 0 : groupUnread(s, seenMap, g)), 0) + s.approvals.filter((a) => a.status === 'open').length;
   useAlerts(s, newCount);
+  useFirstRun(s);
   if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? 'Der Server ist nicht erreichbar. Starte ihn mit „npm start“.' : 'Teamwerk startet …'}</p></div>;
   document.title = newCount ? `(${newCount}) Teamwerk` : 'Teamwerk';
   let view: ReactNode;
   if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : sub === 'screen' && agent.tools.includes('computer') ? 'screen' : 'chat'} thread={sub && sub !== 'setup' && sub !== 'screen' ? sub : undefined} key={agent.id} />;
   else if (route === 'g' && s.groups?.some((g) => g.id === arg)) { const g = s.groups.find((x) => x.id === arg)!; view = <GroupView s={s} g={g} key={g.id} />; }
+  else if (route === 'start') view = <Onboarding s={s} />;
   else if (route === 'inbox') view = <Inbox s={s} />;
   else if (route === 'routines') view = <Routines s={s} />;
   else if (route === 'mitglieder') view = <Members s={s} />;
@@ -183,14 +186,14 @@ function Sidebar({ s, route, arg, onSearch, menu, onMenu }: { s: State; route: s
   const pinned = team.filter((a) => a.pinned);
   const inBox = (b: string) => team.filter((a) => !a.pinned && a.box === b);
   const boxes = s.settings.boxes.filter((b) => inBox(b).length);
-  const p = s.settings;
-  const provider = p.provider === 'apikey' ? `API-Key ${p.apiKeyTail}` : p.provider === 'token' ? 'Abo-Token' : 'Claude-Abo';
+  const connWarn = s.connectors.some((c) => (c.status ?? 'ready') !== 'ready');
   const accent = usePrefs().accent;
   return (
     <aside className="side">
-      <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Team-Menü"><Bot color={accent} shape="nut" size={28} /><div className="grow"><b>{s.settings.workspace}</b><small>Teamwerk</small></div><Icon n="chev" size={14} /></button>
+      <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Team-Menü"><Bot color={accent} shape="nut" size={28} /><div className="grow"><b>{s.settings.workspace}</b><small>Teamwerk</small></div>{connWarn && !menu ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}<Icon n="chev" size={14} /></button>
       <nav className="navs">
         <button className="nav search" onClick={onSearch}><Icon n="search" /><span>Suchen …</span><kbd>⌘K</kbd></button>
+        <StartNav s={s} on={route === 'start'} />
         {item('board', 'board', 'Dashboard')}
         {item('inbox', 'inbox', 'Inbox', open)}
         {item('routines', 'clock', 'Automationen')}
@@ -205,12 +208,6 @@ function Sidebar({ s, route, arg, onSearch, menu, onMenu }: { s: State; route: s
         {boxes.map((b) => (<div key={b}><div className="label sub">{b}</div>{inBox(b).map(row)}</div>))}
       </div>
       <GroupNav s={s} route={route} arg={arg} />
-      <div className="foot">
-        <button className={'nav' + (route === 'vault' ? ' on' : '')} onClick={() => go('vault')}><Icon n="lock" /><span>Tresor</span>{s.vault.length ? <small>{s.vault.length}</small> : null}</button>
-        <button className={'nav' + (route === 'connections' ? ' on' : '')} onClick={() => go('connections')}><Icon n="plug" /><span>Verbindungen</span>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</button>
-        <button className={'nav' + (route === 'provider' ? ' on' : '')} onClick={() => go('provider')}><Icon n="cpu" /><span>Modelle</span><small>{provider}</small></button>
-        <button className={'nav' + (route === 'settings' ? ' on' : '')} onClick={() => go('settings/team')}><Icon n="gear" /><span>Einstellungen</span></button>
-      </div>
     </aside>
   );
 }
@@ -223,6 +220,7 @@ function Palette({ s, close }: { s: State; close: () => void }) {
     ...s.agents.filter((a) => !gone(a.id)).map((a) => ({ to: 'a/' + a.id, label: a.name, sub: a.role, bot: a })),
     ...(s.groups ?? []).map((g) => ({ to: 'g/' + g.id, label: g.title, sub: 'Gruppenchat · ' + g.members.map((m) => s.agents.find((a) => a.id === m.agentId)?.name).filter(Boolean).join(', ') })),
     { to: 'g/new', label: 'Gruppenchat starten', sub: 'Agenten mit Rollen miteinander reden lassen' },
+    { to: 'start', label: 'Erste Schritte', sub: 'Einrichtung und alles erklärt' },
     { to: 'board', label: 'Dashboard', sub: 'Alle Agenten auf einen Blick' }, { to: 'inbox', label: 'Inbox', sub: 'Ja, Nein und Fragen deiner Agenten' },
     { to: 'routines', label: 'Automationen', sub: 'Zeitpläne und Webhooks' }, { to: 'brain', label: 'Wissen', sub: 'Was jeder Agent über deinen Betrieb weiß' },
     { to: 'runs', label: 'Aktivität', sub: 'Was gelaufen ist' }, { to: 'hire', label: 'Agent einstellen', sub: 'Vorlage oder eigene Stelle' },
@@ -250,7 +248,7 @@ function Palette({ s, close }: { s: State; close: () => void }) {
 
 /* ---------------- board ---------------- */
 function Board({ s }: { s: State }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(takeDraft);
   const open = s.approvals.filter((a) => a.status === 'open');
   const running = s.agents.filter((a) => statusOf(s, a.id) === 'running');
   const h = new Date().getHours();
@@ -263,6 +261,7 @@ function Board({ s }: { s: State }) {
   const gone = usePending();
   const askRef = useRef<HTMLInputElement>(null);
   const sg = useSuggest(s, askRef, text, setText, {});
+  useEffect(() => { if (text) askRef.current?.focus(); }, []);
   const target = s.agents.slice().sort((a, b) => b.name.length - a.name.length).find((a) => text.trimStart().startsWith('@' + a.name)) ?? chief;
   const send = (e: FormEvent) => {
     e.preventDefault(); if (!text.trim() || !target) return;

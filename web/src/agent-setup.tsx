@@ -19,6 +19,15 @@ const CONN_IC: Record<string, string> = { gmail: 'inbox', gcal: 'clock', gdrive:
 const CAT_IC: Record<string, string> = { 'Büro & Kalender': 'clock', Nachrichten: 'chat', 'Kunden & Vertrieb': 'user', Recruiting: 'user', 'Finanzen & Verträge': 'tag', 'Aufgaben & Projekte': 'check', 'Marketing & Newsletter': 'send', 'Social Media': 'chat', 'Design & Video': 'spark', 'Website & Shop': 'globe', Meetings: 'mic', Automatisierung: 'shuffle', 'Reisen & Alltag': 'pin', 'Gesundheit & Sport': 'play' };
 const connIcon = (s: State, catalogId?: string) => (catalogId && (CONN_IC[catalogId] ?? CAT_IC[s.catalog?.find((x) => x.id === catalogId)?.cat ?? ''])) || 'plug';
 
+/** One-line tool switch: icon, name, switch. The explanation lives in the tooltip. */
+function ToolChip({ icon, name, hint, on, warn, onClick }: { icon: string; name: string; hint: string; on: boolean; warn?: boolean; onClick: () => void }) {
+  return (
+    <button className={'tchip' + (on ? ' on' : '') + (warn ? ' warn' : '')} role="switch" aria-checked={on} aria-label={`${name}: ${hint}`} title={`${name}: ${hint}`} onClick={onClick}>
+      <Icon n={icon} size={15} /><b>{name}</b>{warn && <i className="dot warn" />}<i className={'switch sm' + (on ? ' on' : '')} />
+    </button>
+  );
+}
+
 /** Agent settings as one calm column: who it is, what it follows, what it may use. */
 export function AgentSetup({ s, agent }: { s: State; agent: AgentT }) {
   const [sure, setSure] = useState('');
@@ -72,10 +81,19 @@ export function AgentSetup({ s, agent }: { s: State; agent: AgentT }) {
       {/* tools */}
       <section className="card aset-card">
         <header className="aset-h"><h3>Werkzeuge</h3><small>Fragen, Freigaben holen, übergeben und notieren kann jeder Agent.</small></header>
+        <div className="aset-sub">Eingebaut</div>
         <div className="aset-tools">
-        {TOOLS.map(([id, name, hint, ic]) => <Toggle key={id} icon={ic} on={agent.tools.includes(id)} title={name} sub={hint} onClick={() => toggle('tools', id)} />)}
-        {s.connectors.map((c) => <Toggle key={c.id} icon={connIcon(s, c.catalogId)} on={agent.connectors.includes(c.id)} title={c.name} sub={(c.status ?? 'ready') !== 'ready' ? 'Verbindung · braucht erst eine Anmeldung.' : 'Verbindung · fragt je nach Freiraum.'} onClick={() => toggle('connectors', c.id)} />)}
+        {TOOLS.map(([id, name, hint, ic]) => <ToolChip key={id} icon={ic} on={agent.tools.includes(id)} name={name} hint={hint} onClick={() => toggle('tools', id)} />)}
         </div>
+        {s.connectors.length > 0 && <>
+          <div className="aset-sub">Verbindungen</div>
+          <div className="aset-tools">
+          {[...s.connectors].sort((a, b) => Number((a.status ?? 'ready') !== 'ready') - Number((b.status ?? 'ready') !== 'ready')).map((c) => {
+            const login = (c.status ?? 'ready') !== 'ready';
+            return <ToolChip key={c.id} icon={connIcon(s, c.catalogId)} on={agent.connectors.includes(c.id)} name={c.name} warn={login} hint={login ? 'Braucht erst eine Anmeldung unter Verbindungen.' : 'Fragt je nach Freiraum.'} onClick={() => toggle('connectors', c.id)} />;
+          })}
+          </div>
+        </>}
         <p className="aset-note">{s.connectors.length ? <>Weitere Dienste wie Gmail, Stripe oder Canva findest du unter <a href="#/connections">Verbindungen</a>.</> : <>Dienste wie Gmail, Kalender, CRM oder Canva bindest du unter <a href="#/connections">Verbindungen</a> an.</>}</p>
         {agent.alwaysAllow.length > 0 && (
           <div className="aset-allow"><small>Fragt nicht mehr nach bei</small>

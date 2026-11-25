@@ -1,0 +1,54 @@
+/* ---------- Erste Schritte ----------
+   Ein Schritt pro Ansicht. Karte wie eine Inbox-Anfrage, Farbe pro Schritt wie bei den Automationen. */
+
+.ob-page { gap: 18px; }
+.ob-page .c-ember { --c: #ec5b2c; } .ob-page .c-mint { --c: #1faa78; } .ob-page .c-amber { --c: #e3a21c; }
+.ob-page .c-rose { --c: #e0487a; } .ob-page .c-lime { --c: #7aae1f; } .ob-page .c-teal { --c: #109a9c; }
+
+/* Fortschritt: nummerierte Punkte auf einer Linie */
+.ob-dots { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; animation: rt-in 0.4s var(--ease) backwards; }
+.ob-dots li { flex: 1; display: flex; align-items: center; }
+.ob-dots li:last-child { flex: none; }
+.ob-dots li:not(:last-child)::after { content: ''; flex: 1; height: 2px; margin: 0 6px; border-radius: 2px; background: var(--line2); }
+.ob-dots button { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font: 500 11px var(--mono); color: var(--dim);
+  background: var(--card2); box-shadow: inset 0 0 0 1px var(--line2); transition: transform 0.2s var(--ease), background 0.2s, color 0.2s; }
+.ob-dots button:hover { transform: scale(1.1); color: var(--fg); }
+.ob-dots button.done { background: var(--ok-soft); color: var(--ok); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 45%, transparent); }
+.ob-dots button.on { background: var(--c); color: color-mix(in oklab, var(--c), #000 75%); box-shadow: none; font-weight: 600; animation: rt-ping 2.4s ease-out 0.6s infinite; }
+
+/* Die eine Karte */
+.ob-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px 22px; border-radius: var(--r-panel); border: 1px solid transparent;
+  background: radial-gradient(110% 90% at 0% 0%, color-mix(in srgb, var(--c) 13%, transparent), transparent 62%) padding-box, linear-gradient(var(--card), var(--card)) padding-box,
+    conic-gradient(from var(--run-a), color-mix(in srgb, var(--c) 25%, transparent), var(--c) 12%, color-mix(in srgb, var(--c) 25%, transparent) 30%, color-mix(in srgb, var(--c) 25%, transparent)) border-box;
+  box-shadow: 0 18px 40px -26px color-mix(in srgb, var(--c) 60%, transparent);
+  animation: ib-in 0.4s var(--ease) both, run-border 3.2s linear infinite; }
+.ob-card .approval-head { width: 100%; }
+.ob-meta { flex: none !important; font: 500 11px var(--mono); color: var(--dim); white-space: nowrap; }
+.ob-ic { width: 48px; height: 48px; margin-top: 6px; border-radius: 14px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 25%, transparent); animation: rt-pop 0.45s cubic-bezier(.3, 1.6, .5, 1) 0.1s backwards; }
+.ob-card h2 { font-size: 22px; letter-spacing: -0.025em; line-height: 1.25; animation: ib-in 0.4s var(--ease) 0.08s both; }
+.ob-card > p:not(.ob-idea) { font-size: 15px; color: var(--fg2); line-height: 1.55; max-width: 52ch; animation: ib-in 0.4s var(--ease) 0.14s both; }
+.ob-idea { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 0; padding: 11px 14px; border-radius: 10px; background: var(--field); border: 1px solid var(--line);
+  border-left: 3px solid var(--c); animation: ib-in 0.4s var(--ease) 0.2s both; }
+.ob-idea small { display: inline-flex; align-items: center; gap: 6px; font: 500 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--c); }
+.ob-idea > span { font-size: 14px; color: var(--fg); line-height: 1.5; }
+.ob-tries { display: flex; flex-direction: column; gap: 6px; }
+.ob-tries button { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; padding: 8px 11px; border-radius: 8px; font-size: 13.5px; color: var(--fg);
+  background: var(--card); border: 1px solid var(--line); transition: border-color 0.15s, background 0.15s, transform 0.15s var(--ease); }
+.ob-tries button .ic { flex: none; color: var(--dim); transition: transform 0.2s var(--ease), color 0.15s; }
+.ob-tries button:hover { border-color: color-mix(in srgb, var(--c) 45%, var(--line)); background: color-mix(in srgb, var(--c) 6%, var(--card)); }
+.ob-tries button:hover .ic { color: var(--c); transform: translateX(3px); }
+.ob-actions { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.ob-actions.center { justify-content: center; border-top: 0; padding-top: 4px; }
+
+/* Seitenleiste: Fortschritt als Ring */
+.ob-nav .ob-ring { --p: 0; margin-left: auto; font: 500 10.5px var(--mono); font-style: normal; color: var(--fg2); padding: 1px 7px; border-radius: 999px;
+  background: linear-gradient(var(--card2), var(--card2)) padding-box, conic-gradient(var(--ok) calc(var(--p) * 360deg), var(--line2) 0) border-box; border: 1.5px solid transparent; }
+
+@media (max-width: 640px) {
+  .ob-page .ib-title { flex-direction: column; align-items: flex-start; }
+  .ob-card { padding: 16px; }
+  .ob-meta { display: none; }
+  .ob-actions .grow { display: none; }
+}
+:root[data-motion='calm'] .ob-card { animation: none; }
