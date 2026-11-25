@@ -1,0 +1,26 @@
+html, body, #root { height: 100%; }
+body { background: var(--bg); }
+.auth { min-height: 100%; }
+.dk-field { display: flex; flex-direction: column; gap: 6px; }
+.dk-field > span { font-size: 12.5px; color: var(--mut); }
+.dk-field input { font: 500 13px var(--mono); }
+.dk-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mut); min-height: 20px; }
+.dk-check.ok { color: var(--ok); }
+.dk-check.err { color: var(--bad); }
+.auth-card { max-width: 432px; }
+.auth-card .switchrow { text-align: left; }
+.auth-card .switchrow b { font-size: 14px; letter-spacing: 0; font-weight: 600; }
+.auth-card .switchrow small { display: block; color: var(--mut); font-size: 12.5px; }
+.dk-row { display: flex; gap: 8px; }
+.dk-row > .btn { flex: 1; padding-block: 10px; }
+.dk-server { font: 500 12.5px var(--mono); color: var(--fg2); overflow-wrap: anywhere; }
+.dk-wait { display: flex; flex-direction: column; align-items: center; gap: 14px; color: var(--mut); }
+.dk-conns { display: flex; flex-direction: column; gap: 18px; }
+.dk-sec { display: flex; flex-direction: column; gap: 8px; }
+.dk-sec h2 { font: 500 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); margin: 0; }
+.dk-srv { display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 12px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--bg); min-height: 44px; }
+.dk-srv.current { background: var(--card2, var(--hover)); }
+.dk-srv code { font: 500 12.5px var(--mono); color: var(--fg2); min-width: 0; overflow-wrap: anywhere; }
+.dk-add { display: flex; gap: 8px; }
+.dk-add input { flex: 1; min-width: 0; font: 500 13px var(--mono); }
+.dk-add .btn { flex: none; }

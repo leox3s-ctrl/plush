@@ -7,6 +7,7 @@ import './styles.css';
 import { App } from './App';
 import { initAuth } from './auth';
 import { AuthGate } from './login';
+import { TrayRoot } from './tray';
 
 /** Fängt Renderfehler ab, damit statt eines schwarzen Bildschirms wenigstens eine Meldung kommt. */
 class Crash extends Component<{ children: ReactNode }, { err: Error | null }> {
@@ -26,4 +27,7 @@ class Crash extends Component<{ children: ReactNode }, { err: Error | null }> {
 }
 
 void initAuth();
-createRoot(document.getElementById('root')!).render(<Crash><AuthGate><App /></AuthGate></Crash>);
+// /app/tray ist das Menüleisten-Fenster der Desktop-App (desktop/), alles andere die App.
+const tray = location.pathname.startsWith('/app/tray');
+if (tray) document.documentElement.classList.add('tw-tray');
+createRoot(document.getElementById('root')!).render(<Crash>{tray ? <TrayRoot /> : <AuthGate><App /></AuthGate>}</Crash>);

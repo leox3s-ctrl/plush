@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { call, type State } from './api';
+import { call, useOffline, type State } from './api';
+import { desk, inDesktop } from './desktop';
 import { Bot, Icon, Sheet } from './ui';
 import { go, toast, act, typing } from './bus';
 import { modeLabel } from './freiraum';
@@ -148,6 +149,8 @@ const SECTIONS: { id: string; label: string; icon: string; scope: string }[] = [
   { id: 'darstellung', label: 'Darstellung', icon: 'sun', scope: 'Nur für diesen Browser.' },
   { id: 'benachrichtigungen', label: 'Benachrichtigungen', icon: 'inbox', scope: 'Browser-Hinweise gelten nur hier, Ruhezeiten für das ganze Team.' },
   { id: 'daten', label: 'Daten & Nutzung', icon: 'runs', scope: 'Verbrauch, Speicher und Sicherung.' },
+  // Nur in der Mac-App (desktop/): mit welchem Server sie verbunden ist.
+  ...(inDesktop ? [{ id: 'desktop', label: 'Desktop-App', icon: 'cloud', scope: 'Nur für die Teamwerk-App auf diesem Mac.' }] : []),
 ];
 
 export function Settings({ s, section, onKeys }: { s: State; section?: string; onKeys: () => void }) {
@@ -169,9 +172,29 @@ export function Settings({ s, section, onKeys }: { s: State; section?: string; o
           {cur.id === 'darstellung' && <LookSection />}
           {cur.id === 'benachrichtigungen' && <><AlertsSection /><QuietSection s={s} /></>}
           {cur.id === 'daten' && <DataSection s={s} />}
+          {cur.id === 'desktop' && <DesktopSection />}
         </div>
       </div>
     </div>
+  );
+}
+
+/** Verbindung der Mac-App. Wechseln und Hinzufügen laufen in den App-Einstellungen, die auch ohne Server gehen. */
+function DesktopSection() {
+  const offline = useOffline();
+  return (
+    <section className="card">
+      <h3>Verbindung</h3>
+      <Row title="Server" sub={<code className="mono">{location.host}</code>}>
+        {offline ? <span className="pill waiting">getrennt</span> : <span className="pill idle">verbunden</span>}
+      </Row>
+      <Row title="Server wechseln oder hinzufügen" sub="Gespeicherte Server, neue Adresse, Autostart und Menüleiste. Auch über das Menü Teamwerk → Einstellungen (⌘,).">
+        <button className="btn small" onClick={() => void desk('open_settings')}>Öffnen</button>
+      </Row>
+      <Row title="Trennen" sub="Die App zeigt danach wieder die Einrichtung. Der Server bleibt in der Liste, deine Agenten laufen dort weiter.">
+        <button className="btn ghost small" onClick={() => void desk('disconnect')}>Trennen</button>
+      </Row>
+    </section>
   );
 }
 

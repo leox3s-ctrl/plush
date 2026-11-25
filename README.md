@@ -146,3 +146,9 @@ HTTPS (Reverse Proxy). Ohne Anmeldung verweigert er den Start auf einer anderen 
 
 Vercel hostet nur die Oberfläche (`vercel.json`). Der Server braucht einen dauerhaft laufenden
 Prozess mit Dateisystem und läuft deshalb nicht auf Vercel.
+
+## Desktop-App (Mac)
+
+Im Ordner `desktop/` liegt ein dünner Client (Tauri): Hauptfenster mit der App vom Server, Menüleiste mit offenen
+Freigaben und schnellem Auftrag (`/app/tray`, `web/src/tray.tsx`), Mitteilungen bei neuen Anfragen. Details und Bauen:
+`desktop/README.md`.

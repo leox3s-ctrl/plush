@@ -1,0 +1,34 @@
+/* Menüleisten-Fenster der Desktop-App (/app/tray). Das Fenster ist durchsichtig, die Karte zeichnet Rand und Ecken selbst. */
+html.tw-tray, html.tw-tray body, html.tw-tray #root { height: auto; min-height: 0; background: transparent; overflow: hidden; }
+.tr { display: flex; flex-direction: column; max-height: 100vh; overflow-y: auto; overscroll-behavior: contain;
+  border-radius: var(--r-panel); background: var(--card); border: 1px solid var(--line2); }
+.tr > section { padding: 12px 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.tr > section:first-child { border-top: 0; }
+.tr .brand { padding: 0; }
+.tr .label.sub { padding: 0; }
+.tr .pulse-row { margin-top: 2px; }
+.tr .approval.compact { width: 100%; padding: 13px 14px; }
+.tr .approval h3 { font-size: 15px; }
+.tr .ask { margin-top: 0; padding: 5px 5px 5px 10px; }
+.tr .ask input { font-size: 13.5px; padding: 6px 2px; }
+.tr .keys { margin: 0; }
+
+.tr-row, .tr-agent { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border-radius: var(--r-ctl); transition: background 0.12s; }
+.tr-row { padding: 8px 10px; background: var(--field); border: 1px solid var(--line); font-size: 13px; color: var(--mut); }
+.tr-row:hover, .tr-agent:hover { background: var(--hover); }
+.tr-agent { padding: 5px 4px; }
+.tr-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tr-who b { color: var(--fg); font-size: 13.5px; font-weight: 600; }
+.tr-row .tr-who { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-who small { display: block; font-size: 12px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-more { align-self: flex-start; font-size: 12.5px; color: var(--mut); padding: 2px 4px; }
+.tr-more:hover { color: var(--fg); }
+.tr-quiet { margin: 0; font-size: 13px; color: var(--dim); }
+.tr-note { margin: 0; font-size: 12.5px; color: var(--ok); }
+.tr-msg { align-items: center; text-align: center; gap: 8px !important; padding: 26px 22px !important; color: var(--mut); font-size: 13.5px; }
+.tr-msg b { color: var(--fg); font-size: 15px; }
+.tr-foot { flex-direction: row !important; align-items: center; }
+.tr-foot .grow { flex: 1; }
+
+/* Mit welchem Server die App verbunden ist. Lange Namen laufen aus, der volle steht im Tooltip. */
+.tr .brand small.tr-host { text-transform: none; letter-spacing: 0; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

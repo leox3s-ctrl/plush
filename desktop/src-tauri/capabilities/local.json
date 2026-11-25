@@ -1,0 +1,23 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "local",
+  "description": "Eigene Seiten der App (Einrichtung, Verbinden, getrennt). Die Server-Seiten bekommen ihre Rechte zur Laufzeit, nur für die eingetragene Adresse.",
+  "windows": [
+    "main",
+    "settings"
+  ],
+  "local": true,
+  "permissions": [
+    "core:default",
+    "allow-get-config",
+    "allow-get-status",
+    "allow-check-server",
+    "allow-connect-server",
+    "allow-disconnect",
+    "allow-forget-server",
+    "allow-save-prefs",
+    "allow-retry-connect",
+    "allow-close-settings",
+    "allow-quit"
+  ]
+}
