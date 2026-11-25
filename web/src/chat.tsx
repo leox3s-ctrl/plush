@@ -3,7 +3,7 @@ import { call, clock, dur, ago, type State, type AgentT, type MessageT, type App
 import { Bot, BotLink, Icon, Md, Sheet, Fold } from './ui';
 import { Select } from './select';
 import { ModePicker, cycleMode } from './freiraum';
-import { go, act, toast, agentName, modelOpts, typing, calm, markSeen } from './bus';
+import { go, act, toast, agentName, modelOpts, modelShown, typing, calm, markSeen } from './bus';
 import { newThread } from './threads';
 
 /* ---------------- helpers ---------------- */
@@ -294,7 +294,7 @@ function Composer({ s, agent, busy, starters, onSend }: { s: State; agent: Agent
             onKeyDown={(e) => { if (sg.onKey(e)) return; if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); cycleMode(s, agent); return; } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
             onBlur={() => setTimeout(sg.close, 120)} />
           <div className="input-row">
-            <Select variant="bare" placement="up" label="Modell" value={agent.model} options={modelOpts(s, true)} onChange={(v) => act(call('PATCH', `/agents/${agent.id}`, { model: v }))} />
+            <Select variant="bare" placement="up" label="Modell" value={modelShown(s, agent.model)} options={modelOpts(s, true)} onChange={(v) => act(call('PATCH', `/agents/${agent.id}`, { model: v }))} />
             <ModePicker s={s} agent={agent} />
             <span className="grow" />
             <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) upload(e.target.files); e.target.value = ''; }} />

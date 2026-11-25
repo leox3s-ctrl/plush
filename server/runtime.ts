@@ -1,9 +1,10 @@
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { DATA, db, save, emit, upsert, log, uid, secrets, publicAgent, createRoutine, cadence, mainThread, type Thread, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message } from './store.ts';
+import { DATA, db, modelFor, save, emit, upsert, log, uid, secrets, publicAgent, createRoutine, cadence, mainThread, type Thread, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message } from './store.ts';
 import { notifyApproval, notifyDecision } from './notify.ts';
 import { chatRunEnded, agentSend, telegramPeople } from './telegram.ts';
 import { promptSection, referenced, wrapCommand, redactor, redactDeep, scrub, markUsed } from './vault.ts';
@@ -42,7 +43,19 @@ function childEnv() {
   env.ENABLE_CLAUDEAI_MCP_SERVERS = 'false';
   const s = secrets();
   const mode = db.settings.provider;
-  if (mode === 'apikey' && s.anthropicKey) {
+  if (mode === 'custom') {
+    // Eigener Endpunkt. Immer ein Schlüssel setzen, sonst nähme Claude Code die Anmeldung dieses Rechners
+    // und schickte dein Abo-Token an den fremden Endpunkt.
+    const c = db.settings.custom;
+    const key = s.customKey || 'teamwerk-no-key';
+    delete env.CLAUDE_CODE_OAUTH_TOKEN; delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN;
+    env.ANTHROPIC_BASE_URL = c.baseUrl;
+    if (c.auth === 'bearer') env.ANTHROPIC_AUTH_TOKEN = key; else env.ANTHROPIC_API_KEY = key;
+    // Claude Code ruft für Nebenaufgaben (Titel, Zusammenfassungen) eigene Claude-Modelle auf; die gibt es dort nicht.
+    const main = modelFor();
+    for (const k of ['ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_SMALL_FAST_MODEL']) env[k] = main;
+    env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1';
+  } else if (mode === 'apikey' && s.anthropicKey) {
     env.ANTHROPIC_API_KEY = s.anthropicKey;
     delete env.ANTHROPIC_BASE_URL; delete env.ANTHROPIC_AUTH_TOKEN; delete env.CLAUDE_CODE_OAUTH_TOKEN;
   } else {
@@ -66,7 +79,7 @@ export async function quick(prompt: string, system = 'Du bist ein präziser Assi
   let out = '', err = '';
   for await (const m of query({
     prompt,
-    options: { systemPrompt: system, settingSources: [], tools: [], maxTurns: 1, model: db.settings.defaultModel, env: childEnv(), persistSession: false, cwd: path.join(DATA, 'workspaces') },
+    options: { systemPrompt: system, settingSources: [], tools: [], maxTurns: 1, model: modelFor(), env: childEnv(), persistSession: false, cwd: path.join(DATA, 'workspaces') },
   }) as AsyncIterable<any>) {
     if (m.type === 'assistant' && m.error) err = ERR[m.error] ?? String(m.error);
     if (m.type === 'result') { if (m.subtype === 'success' && !m.is_error) out = m.result; else err ||= String(m.result ?? m.subtype); }
@@ -84,19 +97,55 @@ export function parseJson(text: string): any {
   return null;
 }
 
-export async function testProvider() {
-  let source = '', model = '', error = '', ok = false;
+/* ---- Stand der Verbindung zum Modell-Anbieter ----
+   Die Modelle-Seite zeigt ihn beim Öffnen. Er stammt vom letzten Test oder vom letzten echten Lauf und gilt nur,
+   solange Anbieter, Schlüssel und Endpunkt gleich bleiben (fp). So kostet nicht jedes Öffnen einen Modell-Aufruf. */
+export type ProviderStatus = { ok: boolean; source: string; model: string; error: string; auth: boolean; at: number; fp: string };
+const AUTH_CODES = new Set(['authentication_failed', 'billing_error', 'account_on_hold']);
+const AUTH_TEXT = /not logged in|\/login|authenticat|invalid (api|x-api|bearer)|api key|oauth token|unauthori[sz]ed|\b401\b|\b403\b/i;
+let lastStatus: ProviderStatus | null = null;
+let testing: Promise<ProviderStatus> | null = null;
+const STATUS_TTL = 15 * 60_000;
+const TEST_TIMEOUT = 30_000;
+export function providerFp() {
+  const s = secrets(), st = db.settings;
+  return createHash('sha256').update(JSON.stringify([st.provider, s.oauthToken ?? '', s.anthropicKey ?? '', s.customKey ?? '', st.custom, modelFor()])).digest('hex').slice(0, 16);
+}
+function noteStatus(p: Omit<ProviderStatus, 'at' | 'fp' | 'auth'> & { code?: string }) {
+  const auth = !p.ok && (AUTH_CODES.has(p.code ?? '') || AUTH_TEXT.test(p.error));
+  lastStatus = { ok: p.ok, source: p.source, model: p.model, error: p.error, auth, at: Date.now(), fp: providerFp() };
+  return lastStatus;
+}
+/** Vom echten Lauf: Anmeldefehler sofort merken, Erfolg bestätigt die Verbindung. */
+function noteRun(ok: boolean, code?: string, error = '') {
+  if (ok) { if (!lastStatus?.ok || lastStatus.fp !== providerFp()) noteStatus({ ok: true, source: lastStatus?.source ?? '', model: modelFor(), error: '' }); return; }
+  if (code && AUTH_CODES.has(code)) noteStatus({ ok: false, source: '', model: '', error, code });
+}
+/** Gemerkter Stand, wenn er zur aktuellen Einstellung passt und frisch ist; sonst (oder mit fresh) ein neuer Test. */
+export async function providerStatus(fresh = false): Promise<ProviderStatus> {
+  if (!fresh && lastStatus && lastStatus.fp === providerFp() && Date.now() - lastStatus.at < STATUS_TTL) return lastStatus;
+  testing ??= testProvider().finally(() => { testing = null; });
+  return testing;
+}
+
+export async function testProvider(): Promise<ProviderStatus> {
+  let source = '', model = '', error = '', ok = false, code = '';
+  // Ein nicht erreichbarer Endpunkt würde sonst minutenlang wiederholt; der Test soll schnell Bescheid geben.
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), TEST_TIMEOUT);
   try {
     for await (const m of query({
       prompt: 'Antworte nur mit: ok',
-      options: { systemPrompt: 'Verbindungstest.', settingSources: [], tools: [], maxTurns: 1, model: db.settings.defaultModel, env: childEnv(), persistSession: false, cwd: path.join(DATA, 'workspaces') },
+      options: { systemPrompt: 'Verbindungstest.', settingSources: [], tools: [], maxTurns: 1, model: modelFor(), env: childEnv(), persistSession: false, cwd: path.join(DATA, 'workspaces'), abortController: ac },
     }) as AsyncIterable<any>) {
       if (m.type === 'system' && m.subtype === 'init') { source = m.apiKeySource; model = m.model; }
-      if (m.type === 'assistant' && m.error) error = ERR[m.error] ?? String(m.error);
+      if (m.type === 'assistant' && m.error) { code = m.error; error = ERR[m.error] ?? String(m.error); }
       if (m.type === 'result') { ok = m.subtype === 'success' && !m.is_error; if (!ok) error ||= String(m.result ?? m.subtype); }
     }
-  } catch (e: any) { error = String(e?.message ?? e); }
-  return { ok, source, model, error };
+  } catch (e: any) { error = ac.signal.aborted ? `Keine Antwort innerhalb von ${TEST_TIMEOUT / 1000} Sekunden. Ist der Dienst erreichbar?` : String(e?.message ?? e); }
+  finally { clearTimeout(timer); }
+  if (ac.signal.aborted && !ok) error = `Keine Antwort innerhalb von ${TEST_TIMEOUT / 1000} Sekunden. Ist der Dienst erreichbar?`;
+  return noteStatus({ ok, source, model, error, code });
 }
 
 function systemPrompt(agent: Agent): string {
@@ -644,7 +693,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   if (thread.groupId && groupHooks.system) sys += groupHooks.system(agent, thread);
   if (offline.length) sys += `\n\nGerade nicht verfügbar (Anmeldung fehlt oder ist abgelaufen): ${offline.join(', ')}. Brauchst du sie, sag dem Menschen, dass er sie unter „Verbindungen“ neu anmelden muss.`;
   const options: any = {
-    systemPrompt: sys, cwd, model: agent.model || db.settings.defaultModel, env: childEnv(),
+    systemPrompt: sys, cwd, model: modelFor(agent.model), env: childEnv(),
     settingSources: [], tools: builtin, includePartialMessages: true, maxTurns: 60, abortController: abort,
     // 'default' so file writes reach canUseTool too; the Freiraum table decides there, read fresh on every call.
     permissionMode: 'default', mcpServers, mcpServersDelivery: 'initialize',
@@ -712,7 +761,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         if (ev.type === 'message_start' && live.text) { live.text += '\n\n'; }
         if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { live.text += ev.delta.text; push(); }
       } else if (m.type === 'assistant' && !m.parent_tool_use_id) {
-        if (m.error) err = ERR[m.error] ?? `Fehler: ${m.error}`;
+        if (m.error) { err = ERR[m.error] ?? `Fehler: ${m.error}`; noteRun(false, m.error, err); }
         const u = m.message?.usage;
         if (u) thread.ctx = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0);
         for (const b of m.message?.content ?? []) if (b.type === 'tool_use') {
@@ -731,7 +780,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         const u = m.usage ?? {};
         run.tokens = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0);
         if (m.session_id) thread.sessionId = m.session_id;
-        if (m.subtype === 'success' && !m.is_error) final = m.result ?? '';
+        if (m.subtype === 'success' && !m.is_error) { final = m.result ?? ''; noteRun(true); }
         else err ||= m.subtype === 'error_max_turns' ? 'Der Lauf wurde nach zu vielen Schritten beendet.' : short(m.result ?? (m.errors ?? []).join(' ') ?? m.subtype, 300) || 'Der Lauf ist fehlgeschlagen.';
       }
     }

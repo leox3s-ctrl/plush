@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { useStore, useOffline, call, ago, clock, when, dur, cadence, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status , threadsOf } from './api';
+import { useStore, useOffline, call, ago, clock, when, dur, cadence, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, threadsOf } from './api';
 import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold } from './ui';
 import { Chat, ApprovalCard, useSuggest } from './chat';
-import { go, toast, act, agentName, modelOpts, typing, setToastSink, useSeen, unreadOf, markSeen, seenNow, type ToastT } from './bus';
+import { go, toast, act, agentName, modelOpts, modelShown, modelsOf, typing, setToastSink, useSeen, unreadOf, markSeen, seenNow, type ToastT } from './bus';
 import { Select, type Opt } from './select';
 import { usePrefs, setPrefs, getPrefs, nextTheme, useAlerts, confetti, calmNow } from './prefs';
 import { Settings, WorkspaceMenu, Shortcuts, useGoKeys } from './settings';
@@ -921,27 +921,98 @@ function RunView({ s, r }: { s: State; r: RunT }) {
 }
 
 /* ---------------- provider ---------------- */
+/** Eigener Endpunkt: Adresse, Modelle und Schlüssel. use: noch nicht gewählt, Speichern schaltet ihn gleich ein. */
+function CustomEndpoint({ s, use, onDone, urlRef, keyRef }: { s: State; use: boolean; onDone: () => void; urlRef?: RefObject<HTMLInputElement>; keyRef?: RefObject<HTMLInputElement> }) {
+  const c = s.settings.custom ?? { baseUrl: '', models: [], auth: 'x-api-key' as const };
+  const [url, setUrl] = useState(c.baseUrl);
+  const [models, setModels] = useState(c.models.join(', '));
+  const [auth, setAuth] = useState<string>(c.auth);
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (!url.trim()) return toast('Trag die Adresse deines Endpunkts ein.');
+    setBusy(true);
+    call('PATCH', '/settings', { custom: { baseUrl: url, models, auth }, ...(key.trim() ? { customKey: key } : {}), ...(use ? { provider: 'custom' } : {}) })
+      .then(() => { setKey(''); toast(use ? 'Eigener Endpunkt ist jetzt aktiv.' : 'Gespeichert.'); onDone(); }, (er) => toast(er.message))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <form className="form pv-custom" onSubmit={save}>
+      <label className="wide">Adresse<input ref={urlRef} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://llm.example.com" inputMode="url" autoComplete="off" spellCheck={false} /></label>
+      <label className="wide">Modelle<input value={models} onChange={(e) => setModels(e.target.value)} placeholder="z. B. deepseek-chat, glm-4.6" autoComplete="off" spellCheck={false} /></label>
+      <label>Schlüssel<input ref={keyRef} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={s.settings.hasCustomKey ? `Gespeichert ${s.settings.customKeyTail} · neu einfügen` : 'Schlüssel einfügen'} /></label>
+      <div className="field"><span>Senden als</span><Select label="Senden als" value={auth} options={[{ value: 'x-api-key', label: 'x-api-key', hint: 'Standard' }, { value: 'bearer', label: 'Bearer-Token' }]} onChange={setAuth} /></div>
+      <p className="wide mut small">Claude Code hängt /v1/messages selbst an die Adresse an. Das erste Modell ist der Standard, beim Agenten kannst du ein anderes wählen. Alles, was deine Agenten lesen, geht an diesen Anbieter: Prüf vorher, wie er mit Daten umgeht.</p>
+      <div className="wide row"><button className="btn small" disabled={busy || !url.trim()}>{busy ? <i className="spin" /> : null}{use ? 'Speichern und verwenden' : 'Speichern'}</button></div>
+    </form>
+  );
+}
+
+type ProviderStatusT = { ok: boolean; source: string; model: string; error: string; auth?: boolean; at?: number };
+
 function Provider({ s }: { s: State }) {
   const p = s.settings;
-  const [test, setTest] = useState<{ ok: boolean; source: string; model: string; error: string } | 'run' | null>(null);
+  const [test, setTest] = useState<ProviderStatusT | 'run' | null>('run');
+  const tokRef = useRef<HTMLInputElement>(null), keyRef = useRef<HTMLInputElement>(null);
+  const curlRef = useRef<HTMLInputElement>(null), ckeyRef = useRef<HTMLInputElement>(null);
   const [key, setKey] = useState('');
   const [tok, setTok] = useState('');
   const set = (b: any) => act(call('PATCH', '/settings', b));
-  const SRC: Record<string, string> = { none: 'Anmeldung von Claude Code (dein Abo)', user: 'API-Key', project: 'API-Key', org: 'API-Key', temporary: 'API-Key', oauth: 'Abo-Token' };
-  const NAME = { subscription: 'Claude-Abo', token: 'Abo-Token', apikey: 'API-Key' } as const;
-  const model = s.models.find((m) => m.id === p.defaultModel)?.label ?? p.defaultModel;
-  const opt = (id: 'subscription' | 'token' | 'apikey', icon: string, tone: string, tag: string, title: string, sub: string, body?: ReactNode) => (
+  /* Aufgeklappt, aber noch nicht gewählt: der eigene Endpunkt braucht erst eine Adresse. */
+  const [pick, setPick] = useState<ProviderT | null>(null);
+  const SRC: Record<string, string> = { none: 'Anmeldung von Claude Code (dein Abo)', user: 'API-Key', project: 'API-Key', org: 'API-Key', temporary: 'API-Key', oauth: 'Abo-Token',
+    ANTHROPIC_API_KEY: p.provider === 'custom' ? 'deinen Schlüssel' : 'API-Key', ANTHROPIC_AUTH_TOKEN: 'Bearer-Token', CLAUDE_CODE_OAUTH_TOKEN: 'Abo-Token' };
+  const NAME = { subscription: 'Claude-Abo', token: 'Abo-Token', apikey: 'API-Key', custom: 'Eigener Endpunkt' } as const;
+  const shown = modelShown(s);
+  const model = modelsOf(s).find((m) => m.id === shown)?.label ?? shown;
+  const choose = (id: ProviderT) => {
+    if (id === 'custom' && !p.custom?.baseUrl) { setPick('custom'); return; }
+    setPick(null);
+    set({ provider: id });
+  };
+  const opt = (id: ProviderT, icon: string, tone: string, tag: string, title: string, sub: string, body?: ReactNode) => (
     <div className={`provider pv tone-${tone}` + (p.provider === id ? ' on' : '')}>
-      <button className="provider-head" aria-pressed={p.provider === id} onClick={() => { set({ provider: id }); setTest(null); }}>
+      <button className="provider-head" aria-pressed={p.provider === id} onClick={() => choose(id)}>
         <span className="pv-ic"><Icon n={icon} size={19} /></span>
         <span className="pv-t"><b>{title}<em className="pv-tag">{tag}</em></b><small>{sub}</small></span>
         <i className="pv-check"><Icon n="check" size={13} /></i>
       </button>
-      {p.provider === id && body}
+      {(p.provider === id || pick === id) && body}
     </div>
   );
-  const runTest = () => { setTest('run'); call('POST', '/provider/test').then(setTest, (e) => setTest({ ok: false, source: '', model: '', error: e.message })); };
+  /* Echter Stand statt „bereit“: beim Öffnen und nach jeder Änderung am Anbieter. Der Server merkt sich das Ergebnis
+     (auch aus echten Läufen), deshalb kostet nicht jedes Öffnen einen Modell-Aufruf. fresh erzwingt einen neuen Test. */
+  const seq = useRef(0);
+  const check = (fresh = false) => {
+    const n = ++seq.current;
+    setTest('run');
+    call<ProviderStatusT>('GET', '/provider/status' + (fresh ? '?fresh=1' : ''))
+      .then((r) => { if (n === seq.current) setTest(r); }, (e) => { if (n === seq.current) setTest({ ok: false, source: '', model: '', error: e.message }); });
+  };
+  const fp = [p.provider, p.hasToken, p.tokenTail, p.hasApiKey, p.apiKeyTail, p.hasCustomKey, p.customKeyTail, JSON.stringify(p.custom ?? null), shown].join('|');
+  useEffect(() => { check(); }, [fp]); // eslint-disable-line react-hooks/exhaustive-deps
+  const runTest = () => check(true);
   const state = test === 'run' ? 'run' : test ? (test.ok ? 'ok' : 'bad') : 'idle';
+  const bad = test && test !== 'run' && !test.ok ? test : null;
+  const focus = (r: RefObject<HTMLInputElement | null>) => setTimeout(() => { r.current?.scrollIntoView({ block: 'center', behavior: calmNow() ? 'auto' : 'smooth' }); r.current?.focus(); }, 120);
+  /* Was bei einem Fehler hilft, je nach Anbieter. null: kein Anmeldeproblem (z. B. Limit erreicht), dann nur die Meldung. */
+  const help: { title: string; text: string; steps?: ReactNode[]; act: string; run: () => void } | null = !bad ? null
+    : p.provider === 'custom' ? { title: bad.auth ? 'Der Endpunkt nimmt die Anmeldung nicht an.' : 'Der Endpunkt antwortet nicht wie erwartet.',
+        text: bad.auth ? 'Prüf den Schlüssel und ob er als x-api-key oder Bearer-Token gehen muss.' : 'Prüf die Adresse (ohne /v1/messages), ob der Dienst läuft und ob es die Modell-ID dort gibt.',
+        act: bad.auth ? 'Schlüssel prüfen' : 'Adresse prüfen', run: () => focus(bad.auth ? ckeyRef : curlRef) }
+    : !bad.auth ? null
+    : p.provider === 'subscription' ? { title: 'Claude Code ist auf diesem Rechner nicht angemeldet.',
+        text: '„Dieser Rechner“ ist der, auf dem Teamwerk läuft. Auf einem Server ist dafür das Abo-Token da: Es nutzt dein Abo, ohne dass Claude Code dort angemeldet sein muss.',
+        steps: [<>Auf deinem Mac im Terminal <code>claude setup-token</code> ausführen.</>, <>Den Token bei „Abo-Token für einen Server“ einfügen.</>],
+        act: 'Zum Abo-Token wechseln', run: () => { setPick(null); void set({ provider: 'token' }).then(() => focus(tokRef)); } }
+    : p.provider === 'token' ? { title: p.hasToken ? 'Der Abo-Token wird nicht angenommen.' : 'Es ist noch kein Abo-Token gespeichert.',
+        text: p.hasToken ? 'Wahrscheinlich ist er abgelaufen oder wurde widerrufen. Ein neuer Token gilt wieder rund ein Jahr.' : 'Ohne Token versucht Teamwerk die Anmeldung des Rechners, und die fehlt hier.',
+        steps: [<>Auf deinem Mac im Terminal <code>claude setup-token</code> ausführen.</>, <>Den neuen Token unten einfügen und speichern.</>],
+        act: 'Neuen Token eintragen', run: () => focus(tokRef) }
+    : { title: p.hasApiKey ? 'Der API-Key wird nicht angenommen.' : 'Es ist noch kein API-Key gespeichert.',
+        text: p.hasApiKey ? 'Prüf in der Anthropic Console, ob der Key noch gilt und Guthaben da ist.' : 'Einen Key legst du in der Anthropic Console an.',
+        act: 'Neuen Key eintragen', run: () => focus(keyRef) };
   return (
     <div className="page pv-page">
       <Title h="Modelle" p="Worauf deine Agenten laufen und womit sie sich verbinden." />
@@ -951,29 +1022,41 @@ function Provider({ s }: { s: State }) {
           <small>Deine Agenten laufen über</small>
           <b>{NAME[p.provider as keyof typeof NAME] ?? p.provider}<span className="pv-sep">·</span><span className="pv-model">{model}</span></b>
         </span>
-        <span className="pv-light"><i />{state === 'run' ? 'prüft …' : state === 'ok' ? 'verbunden' : state === 'bad' ? 'keine Verbindung' : 'bereit'}</span>
-        <button className="btn small shine" disabled={test === 'run'} onClick={runTest}>{test === 'run' ? <i className="spin" /> : <Icon n="play" size={13} />}{test === 'run' ? 'Prüft …' : 'Verbindung testen'}</button>
+        <span className="pv-light"><i />{state === 'run' ? 'prüft …' : state === 'ok' ? 'verbunden' : state === 'bad' ? 'keine Verbindung' : 'nicht geprüft'}</span>
+        {help
+          ? <button className="btn small shine" onClick={help.run}><Icon n="plug" size={13} />Neu verbinden</button>
+          : <button className="btn small shine" disabled={test === 'run'} onClick={runTest}>{test === 'run' ? <i className="spin" /> : <Icon n="play" size={13} />}{test === 'run' ? 'Prüft …' : bad ? 'Erneut prüfen' : 'Verbindung testen'}</button>}
       </div>
       {test && test !== 'run' && (test.ok
-        ? <p className="pv-result ok"><Icon n="check" size={15} />Verbunden über {SRC[test.source] ?? test.source} · {test.model}</p>
+        ? <p className="pv-result ok"><Icon n="check" size={15} />{test.source ? <>Verbunden über {SRC[test.source] ?? test.source}</> : 'Verbunden'}{test.model ? ` · ${test.model}` : ''}{test.at && Date.now() - test.at > 60_000 ? <span className="faint"> · geprüft {ago(test.at)}</span> : null}</p>
         : <p className="pv-result bad"><Icon n="x" size={15} />{test.error || 'Keine Antwort erhalten.'}</p>)}
+      {help && (
+        <div className="pv-help" role="status">
+          <b>{help.title}</b>
+          <p>{help.text}</p>
+          {help.steps && <ol>{help.steps.map((x, i) => <li key={i}>{x}</li>)}</ol>}
+          <div className="row"><button className="btn small" onClick={help.run}>{help.act}</button><button className="btn ghost small" onClick={runTest}>Erneut prüfen</button></div>
+        </div>
+      )}
       <div className="split">
         <section className="card stack" style={{ '--i': 1 } as any}>
           <h3 className="pv-h"><span className="pv-hic tone-ember"><Icon n="spark" size={15} /></span>Anbieter<small className="mono faint" title="Schlüssel und Token werden nie an die Oberfläche zurückgegeben."><Icon n="lock" size={12} />data/secrets.json</small></h3>
           {opt('subscription', 'laptop', 'mint', 'ohne Zusatzkosten', 'Claude-Abo auf diesem Rechner', 'Anmeldung von Claude Code (Pro oder Max). Nichts einzutragen.')}
           {opt('token', 'server', 'sky', 'für VPS', 'Abo-Token für einen Server', 'Token im Terminal mit „claude setup-token“ erzeugen.',
             <form className="keyrow" onSubmit={(e) => { e.preventDefault(); if (tok.trim()) set({ oauthToken: tok }).then(() => { setTok(''); toast('Token gespeichert.'); }); }}>
-              <input type="password" autoComplete="off" value={tok} onChange={(e) => setTok(e.target.value)} placeholder={p.hasToken ? `Gespeichert ${p.tokenTail} · neuen Token einfügen` : 'Token einfügen'} aria-label="Abo-Token" /><button className="btn small" disabled={!tok.trim()}>Speichern</button>
+              <input ref={tokRef} type="password" autoComplete="off" value={tok} onChange={(e) => setTok(e.target.value)} placeholder={p.hasToken ? `Gespeichert ${p.tokenTail} · neuen Token einfügen` : 'Token einfügen'} aria-label="Abo-Token" /><button className="btn small" disabled={!tok.trim()}>Speichern</button>
             </form>)}
           {opt('apikey', 'key', 'violet', 'pro Token', 'Anthropic API-Key', 'Abrechnung pro Token über die Anthropic Console.',
             <form className="keyrow" onSubmit={(e) => { e.preventDefault(); if (key.trim()) set({ apiKey: key }).then(() => { setKey(''); toast('API-Key gespeichert.'); }); }}>
-              <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={p.hasApiKey ? `Gespeichert ${p.apiKeyTail} · neuen Key einfügen` : 'sk-ant-…'} aria-label="API-Key" /><button className="btn small" disabled={!key.trim()}>Speichern</button>
+              <input ref={keyRef} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={p.hasApiKey ? `Gespeichert ${p.apiKeyTail} · neuen Key einfügen` : 'sk-ant-…'} aria-label="API-Key" /><button className="btn small" disabled={!key.trim()}>Speichern</button>
             </form>)}
+          {opt('custom', 'plug', 'amber', 'Anthropic-kompatibel', 'Eigener Endpunkt', 'Andere Modelle über eine Schnittstelle mit /v1/messages, z. B. LiteLLM.',
+            <CustomEndpoint s={s} use={p.provider !== 'custom'} urlRef={curlRef} keyRef={ckeyRef} onDone={() => { setPick(null); check(true); }} />)}
         </section>
         <div className="col">
           <section className="card form" style={{ '--i': 2 } as any}>
             <h3 className="wide pv-h"><span className="pv-hic tone-amber"><Icon n="gear" size={15} /></span>Allgemein</h3>
-            <div className="field"><span>Standard-Modell</span><Select label="Standard-Modell" value={p.defaultModel} options={modelOpts(s, true)} onChange={(v) => set({ defaultModel: v })} /></div>
+            <div className="field"><span>Standard-Modell</span><Select label="Standard-Modell" value={shown} options={modelOpts(s, true)} onChange={(v) => set({ defaultModel: v })} /></div>
             <label>Teamname<input defaultValue={p.workspace} onBlur={(e) => e.target.value.trim() && e.target.value !== p.workspace && set({ workspace: e.target.value.trim() })} /></label>
             <p className="wide mut small">Das Modell gilt für neue Agenten, Entwürfe und den Prüfer.</p>
           </section>

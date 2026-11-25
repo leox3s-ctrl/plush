@@ -7,8 +7,8 @@ import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, createRoutine, fixRoutine, HHMM, DATA, isMode, MODE_LABEL, actor, isAdmin, me, type Mode, type Routine, type Page, type Connector, type Member } from './store.ts';
-import { startRun, stopRun, decide, createAgent, liveText, isBusy, quick, parseJson, testProvider, recover, workspaceOf } from './runtime.ts';
+import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, PROVIDERS, createRoutine, fixRoutine, HHMM, DATA, isMode, MODE_LABEL, actor, isAdmin, me, type Mode, type Routine, type Page, type Connector, type Member } from './store.ts';
+import { startRun, stopRun, decide, createAgent, liveText, isBusy, quick, parseJson, providerStatus, recover, workspaceOf } from './runtime.ts';
 import { syncTelegram, testTelegram, findTelegramChat } from './notify.ts';
 import { createLink, setLinkAgent, unlink, ensureCommands } from './telegram.ts';
 import { createEntry, updateEntry, deleteEntry, forgetAgent } from './vault.ts';
@@ -42,7 +42,7 @@ api.use('*', async (c, next) => {
 const publicSettings = () => {
   const s = secrets();
   return { ...db.settings, hasApiKey: !!s.anthropicKey, apiKeyTail: tail(s.anthropicKey), hasToken: !!s.oauthToken, tokenTail: tail(s.oauthToken),
-    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken) };
+    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), hasCustomKey: !!s.customKey, customKeyTail: tail(s.customKey) };
 };
 const state = () => ({
   settings: publicSettings(), models: MODELS,
@@ -485,8 +485,30 @@ api.patch('/settings', async (c) => {
   const b = await c.req.json();
   const s = secrets();
   if (b.workspace !== undefined) db.settings.workspace = String(b.workspace).slice(0, 60) || db.settings.workspace;
-  if (b.provider) db.settings.provider = b.provider;
-  if (b.defaultModel) db.settings.defaultModel = b.defaultModel;
+  if (b.custom && typeof b.custom === 'object') {
+    const cu = db.settings.custom;
+    if (b.custom.baseUrl !== undefined) {
+      // Claude Code hängt /v1/messages selbst an; wer die volle Adresse einfügt, bekäme sie doppelt.
+      const u = String(b.custom.baseUrl).trim().replace(/\/+$/, '').replace(/\/v1\/messages$/, '');
+      if (u) { let ok = false; try { ok = /^https?:$/.test(new URL(u).protocol); } catch {} if (!ok) return c.json({ error: 'Bitte gib die Adresse vollständig an, mit https:// am Anfang.' }, 400); }
+      cu.baseUrl = u;
+    }
+    if (b.custom.models !== undefined) {
+      const raw = Array.isArray(b.custom.models) ? b.custom.models : String(b.custom.models).split(/[\s,]+/);
+      const list = [...new Set<string>(raw.map((x: unknown) => String(x).trim()).filter(Boolean))];
+      const bad = list.find((m) => !/^[\w.:/@+-]{1,120}$/.test(m));
+      if (bad) return c.json({ error: `„${bad.slice(0, 40)}“ ist keine gültige Modell-ID.` }, 400);
+      cu.models = list.slice(0, 12);
+    }
+    if (b.custom.auth !== undefined) cu.auth = b.custom.auth === 'bearer' ? 'bearer' : 'x-api-key';
+  }
+  if (b.customKey !== undefined) { s.customKey = String(b.customKey).trim() || undefined; saveSecrets(s); }
+  if (b.provider !== undefined) {
+    if (!PROVIDERS.includes(b.provider)) return c.json({ error: 'Unbekannter Anbieter.' }, 400);
+    if (b.provider === 'custom' && !db.settings.custom.baseUrl) return c.json({ error: 'Trag zuerst die Adresse deines Endpunkts ein.' }, 400);
+    db.settings.provider = b.provider;
+  }
+  if (b.defaultModel) db.settings.defaultModel = String(b.defaultModel).slice(0, 120);
   if (b.mode !== undefined) {
     if (!isMode(b.mode)) return c.json({ error: 'Unbekannter Freiraum.' }, 400);
     if (b.mode !== db.settings.mode) log('Du', `setzt den Freiraum des Teams auf „${MODE_LABEL[b.mode as Mode]}“`);
@@ -541,7 +563,8 @@ api.get('/stats', (c) => {
   try { bytes = fs.statSync(path.join(DATA, 'db.json')).size; } catch {}
   return c.json({ bytes, messages: db.messages.length, runs: db.runs.length, log: db.log.length, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, serverTime: Date.now() });
 });
-api.post('/provider/test', async (c) => c.json(await testProvider()));
+api.post('/provider/test', async (c) => c.json(await providerStatus(true)));
+api.get('/provider/status', async (c) => c.json(await providerStatus(c.req.query('fresh') === '1')));
 api.post('/notify/test', async (c) => c.json(await testTelegram()));
 api.post('/notify/telegram/chat', async (c) => c.json(await findTelegramChat()));
 // ---- chat über Telegram ----

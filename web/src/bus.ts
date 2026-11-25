@@ -12,7 +12,15 @@ export const toast = (text: string, undo?: () => void) => sink({ text, undo });
 export const act = <T,>(p: Promise<T>) => p.catch((e) => { toast(e.message); return undefined; });
 
 export const agentName = (s: State, id: string) => s.agents.find((a) => a.id === id)?.name ?? 'Agent';
-export const modelOpts = (s: State, long = false): Opt[] => s.models.map((m) => ({ value: m.id, label: m.label, hint: long ? m.hint : undefined, group: s.settings.provider === 'apikey' ? 'API-Key' : 'Claude-Abo' }));
+const custom = (s: State) => s.settings.provider === 'custom';
+/** Modelle, die gerade wählbar sind: beim eigenen Endpunkt dessen Modelle, sonst die Claude-Modelle. */
+export const modelsOf = (s: State) => custom(s) ? (s.settings.custom?.models ?? []).map((id) => ({ id, label: id, hint: 'eigener Endpunkt' })) : s.models;
+/** Welches Modell wirklich läuft (wie modelFor auf dem Server), damit die Auswahl nichts Falsches anzeigt. */
+export const modelShown = (s: State, id?: string) => {
+  const list = modelsOf(s), ok = (x?: string) => !!x && list.some((m) => m.id === x);
+  return ok(id) ? id! : ok(s.settings.defaultModel) ? s.settings.defaultModel : list[0]?.id ?? s.settings.defaultModel;
+};
+export const modelOpts = (s: State, long = false): Opt[] => modelsOf(s).map((m) => ({ value: m.id, label: m.label, hint: long ? m.hint : undefined, group: custom(s) ? 'Eigener Endpunkt' : s.settings.provider === 'apikey' ? 'API-Key' : 'Claude-Abo' }));
 export const typing = (e: KeyboardEvent) => { const t = e.target as HTMLElement | null; return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable || !!t.closest('.pal, .sel-menu, .suggest')); };
 export const calm = () => document.documentElement.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 

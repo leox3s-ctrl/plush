@@ -104,7 +104,10 @@ export type Connector = {
  */
 export type MailSettings = { host: string; port: number; user: string; smtpHost?: string; smtpPort?: number; from?: string; oauth?: 'google' };
 export type Settings = {
-  workspace: string; provider: 'subscription' | 'token' | 'apikey'; defaultModel: string;
+  workspace: string; provider: Provider; defaultModel: string;
+  /** Eigener Endpunkt (provider 'custom'): Anthropic-kompatible Schnittstelle, z. B. LiteLLM oder ein Anbieter mit /v1/messages.
+   *  Der Schlüssel liegt in secrets().customKey. models: Modell-IDs dieses Endpunkts, das erste ist der Standard. */
+  custom: CustomEndpoint;
   /** Freiraum des Teams; Agenten können einen eigenen haben. rules: woran sich der Prüfer im Modus „auto“ hält. */
   mode: Mode; rules: string; boxes: string[];
   notify: { telegram: boolean; chatId: string };
@@ -113,6 +116,10 @@ export type Settings = {
   /** Chat über Telegram: only linked chats may write to the bot. */
   telegramChat: { on: boolean; links: TgLink[]; scheduled: TgScheduled[] };
 };
+export type Provider = 'subscription' | 'token' | 'apikey' | 'custom';
+export const PROVIDERS: Provider[] = ['subscription', 'token', 'apikey', 'custom'];
+/** auth: wie der Schlüssel mitgeht. x-api-key (ANTHROPIC_API_KEY) oder Authorization: Bearer (ANTHROPIC_AUTH_TOKEN). */
+export type CustomEndpoint = { baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer' };
 /** A private Telegram chat that was linked with a one-time link from Teamwerk. agentId: who answers there. */
 export type TgLink = { chatId: string; name: string; username?: string; agentId: string; linkedAt: number; lastAt?: number };
 /** A Telegram message an agent wants sent later (send_telegram with delay). Survives restarts. */
@@ -167,6 +174,19 @@ export const MODELS = [
   { id: 'claude-fable-5-2', label: 'Fable 5.2', hint: 'am stärksten' },
 ];
 
+/**
+ * Welches Modell ein Aufruf bekommt. Beim eigenen Endpunkt nur dessen Modelle (gespeicherte Claude-Modelle fallen
+ * auf das erste zurück), sonst nur Claude-Modelle (Modelle des eigenen Endpunkts fallen auf den Standard zurück).
+ * So bleibt die Wahl je Agent erhalten, wenn man den Anbieter hin und her wechselt.
+ */
+export function modelFor(id?: string): string {
+  const st = db.settings;
+  const ok = st.provider === 'custom' ? (x?: string) => !!x && st.custom.models.includes(x) : (x?: string) => !!x && MODELS.some((m) => m.id === x);
+  if (ok(id)) return id!;
+  if (ok(st.defaultModel)) return st.defaultModel;
+  return st.provider === 'custom' ? st.custom.models[0] ?? st.defaultModel : MODELS[0].id;
+}
+
 const RULES = 'Befehle, die nur lesen oder im Arbeitsordner arbeiten, darfst du freigeben.\nAlles, was etwas löscht, Geld kostet oder Daten aus dem Haus gibt, wartet auf mich.';
 
 function seed(): DB {
@@ -179,6 +199,7 @@ function seed(): DB {
   return {
     settings: {
       workspace: 'Mein Team', provider: 'subscription', defaultModel: model,
+      custom: { baseUrl: '', models: [], auth: 'x-api-key' },
       mode: 'edits', rules: RULES,
       boxes: ['Zentrale', 'Marketing', 'Vertrieb', 'Büro'],
       notify: { telegram: false, chatId: '' },
@@ -247,6 +268,10 @@ function migrate(d: DB): DB {
   if (typeof st.rules !== 'string') st.rules = String(st.autopilot?.rules ?? RULES);
   delete st.autopilot;
   for (const a of d.agents) if (a.mode !== undefined && !isMode(a.mode)) delete a.mode;
+  if (!PROVIDERS.includes(d.settings.provider)) d.settings.provider = 'subscription';
+  const cu: any = d.settings.custom ?? {};
+  d.settings.custom = { baseUrl: typeof cu.baseUrl === 'string' ? cu.baseUrl : '', models: Array.isArray(cu.models) ? cu.models.filter((m: unknown) => typeof m === 'string' && m) : [],
+    auth: cu.auth === 'bearer' ? 'bearer' : 'x-api-key' };
   const q: any = d.settings.quiet ?? {};
   d.settings.quiet = { on: !!q.on, from: HHMM.test(q.from) ? q.from : '22:00', to: HHMM.test(q.to) ? q.to : '07:00' };
   const tc: any = d.settings.telegramChat ?? {};
@@ -286,6 +311,8 @@ export type OAuthGrant = {
 };
 export type Secrets = {
   anthropicKey?: string; oauthToken?: string; telegramToken?: string;
+  /** Schlüssel des eigenen Endpunkts (settings.custom). */
+  customKey?: string;
   connectorTokens?: Record<string, string>; connectorOAuth?: Record<string, OAuthGrant>;
   vault?: Record<string, { value: string }>;
   /** Passwords of e-mail connectors. Kept apart from connectorTokens, which go out as Bearer headers. */

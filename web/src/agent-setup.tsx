@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { call, varNames, statusOf, type State, type AgentT, type VaultT } from './api';
 import { Bot, Icon } from './ui';
-import { go, toast, act, modelOpts } from './bus';
+import { go, toast, act, modelOpts, modelShown } from './bus';
 import { Select } from './select';
 import { Toggle } from './settings';
 import { MODES, modeOf, agentModeOpts, setAgentMode } from './freiraum';
@@ -57,7 +57,7 @@ export function AgentSetup({ s, agent }: { s: State; agent: AgentT }) {
             onBlur={(e) => e.target.value !== agent.role && patch({ role: e.target.value })} />
           <div className="aset-meta">
             <div className="aset-field"><span>Bereich</span><Select variant="bare" label="Bereich" value={agent.box} options={s.settings.boxes.map((b) => ({ value: b, label: b }))} newLabel="Neuer Bereich" onChange={(v) => v.trim() && v !== agent.box && patch({ box: v.trim() })} /></div>
-            <div className="aset-field"><span>Modell</span><Select variant="bare" label="Modell" value={agent.model} options={modelOpts(s, true)} onChange={(v) => patch({ model: v })} /></div>
+            <div className="aset-field"><span>Modell</span><Select variant="bare" label="Modell" value={modelShown(s, agent.model)} options={modelOpts(s, true)} onChange={(v) => patch({ model: v })} /></div>
             <div className="aset-field"><span>Farbe</span>
               <div className="aset-colors" role="radiogroup" aria-label="Farbe">
                 {COLORS.map((c) => <button key={c} role="radio" aria-checked={agent.color === c} aria-label={NAMES[c]} title={NAMES[c]} className={`c-${c}` + (agent.color === c ? ' on' : '')} onClick={() => patch({ color: c })} />)}
