@@ -30,6 +30,11 @@ if ! command -v caddy >/dev/null; then
   apt-get update -qq && apt-get install -y -qq caddy >/dev/null
 fi
 command -v docker >/dev/null || { apt-get install -y -qq docker.io >/dev/null && systemctl enable --now docker; }
+# Ubuntu 24.04+ sperrt User-Namespaces per AppArmor; bubblewrap (Sandbox für Befehle) braucht sie.
+if [ "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ] && [ ! -f /etc/apparmor.d/bwrap ]; then
+  printf 'abi <abi/4.0>,\ninclude <tunables/global>\n\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n  include if exists <local/bwrap>\n}\n' > /etc/apparmor.d/bwrap
+  apparmor_parser -r /etc/apparmor.d/bwrap
+fi
 
 echo "== Benutzer und Ordner"
 id teamwerk >/dev/null 2>&1 || useradd --system --create-home --home-dir /home/teamwerk --shell /usr/sbin/nologin teamwerk
@@ -73,5 +78,5 @@ sleep 2
 curl -fsS -o /dev/null -w "Teamwerk lokal: %{http_code}\n" http://127.0.0.1:4321/ || { journalctl -u teamwerk -n 30 --no-pager; exit 1; }
 echo
 echo "Fertig. Damit https://$DOMAIN erreichbar ist, müssen 80 und 443 offen sein, z. B.:"
-echo "  ufw allow 80/tcp && ufw allow 443/tcp   (und ggf. in der Hostinger-Firewall)"
+echo "  ufw allow 80/tcp && ufw allow 443/tcp   (und ggf. in der Firewall des Anbieters)"
 echo "Logs: journalctl -u teamwerk -f"
