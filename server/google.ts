@@ -42,6 +42,20 @@ export const googleConfigured = () => !!googleClient();
  * Catalog as the browser sees it: with Teamwerk's Google client, Google's MCP services (Kalender, Drive …)
  * are one click (auth oauth) instead of "bring your own app". server/oauth.ts then uses that client.
  */
+/**
+ * Google connections created before the server had a Google client wait for "your own app" (auth app).
+ * Once there is one, they switch to the one-click login, unless you entered your own client for them.
+ */
+export function adoptGoogleClient(isGoogle: (catalogId?: string) => boolean) {
+  if (!googleConfigured()) return;
+  const own = secrets().connectorOAuth ?? {};
+  for (const c of db.connectors) {
+    if (c.auth !== 'app' || !isGoogle(c.catalogId) || own[c.id]?.manual) continue;
+    Object.assign(c, { auth: 'oauth', status: c.status === 'app' ? 'login' : c.status, error: undefined });
+    upsert('connectors', c);
+  }
+}
+
 export function withGoogleClient<T extends { google?: boolean; auth: string; note?: string }>(catalog: T[]): T[] {
   if (!googleConfigured()) return catalog;
   return catalog.map((e) => (e.google && e.auth === 'app' ? { ...e, auth: 'oauth', note: undefined } : e));

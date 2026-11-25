@@ -19,9 +19,10 @@ import { remove as removeComputer, status as computerStatus, stop as stopCompute
 import { handleUpgrade } from './vnc.ts';
 import { startLogin, finishLogin, setClient, forget, originOf } from './oauth.ts';
 import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender, mailAuth } from './mail.ts';
-import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, revoke as revokeGoogle } from './google.ts';
+import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, revoke as revokeGoogle } from './google.ts';
 
 recover();
+adoptGoogleClient((id) => !!catalogEntry(id)?.google);
 const app = new Hono();
 const api = new Hono();
 
