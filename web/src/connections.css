@@ -107,10 +107,9 @@
 .tg-step > small { font-size: 12.5px; color: var(--mut); line-height: 1.45; }
 .tg-row { display: flex; gap: 8px; max-width: 520px; }
 .tg-row input { flex: 1; min-width: 0; }
-.tg-switch { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: var(--r-card); background: var(--card2); border: 1px solid var(--line); text-align: left; }
-.tg-switch:disabled { opacity: 0.55; cursor: not-allowed; }
-.tg-switch .grow { display: flex; flex-direction: column; gap: 2px; }
-.tg-switch small { font-size: 12.5px; color: var(--mut); }
+.tg-onoff { display: grid; place-items: center; padding: 4px; margin: 0 2px; border-radius: 999px; }
+.tg-onoff:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.tg-code code { font-size: 14px; letter-spacing: 0.04em; }
 .tg-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .tg-person { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
 .tg-person + .tg-person { border-top: 1px solid var(--line); }

@@ -4,7 +4,7 @@ import { Icon } from './ui';
 import { Select } from './select';
 import { act, toast } from './bus';
 
-type Invite = { url: string; bot: string; code: string; expiresAt: number };
+type Invite = { bot: string; code: string; expiresAt: number };
 
 const Plane = () => (
   <span className="cx-glyph tg-glyph" aria-hidden="true">
@@ -52,6 +52,11 @@ export function TelegramCard({ s }: { s: State }) {
             <small className="faint">{live ? (count ? `${count} ${count === 1 ? 'Person' : 'Personen'} verbunden` : 'Noch niemand verbunden') : 'Mit deinem Team per Telegram schreiben'}</small>
           </button>
           <span className={'cx-light ' + (clash ? 'warn' : live ? 'ok' : has ? '' : 'warn')}><i />{clash ? 'Konflikt' : live ? 'bereit' : has ? 'aus' : 'Bot fehlt'}</span>
+          <button className="tg-onoff" role="switch" aria-checked={chat.on} aria-label="Chat über Telegram"
+            title={has ? (chat.on ? 'Chat über Telegram ausschalten' : 'Chat über Telegram einschalten') : 'Erst den Bot-Token eintragen'}
+            onClick={() => (has ? toggle() : setOpen(true))}>
+            <i className={'switch sm' + (chat.on ? ' on' : '')} />
+          </button>
           <button className="mini cx-chev" title="Details" aria-label="Telegram Details" onClick={() => setOpen(!open)}><Icon n="chev" size={15} /></button>
         </div>
         {clash && (
@@ -72,11 +77,6 @@ export function TelegramCard({ s }: { s: State }) {
               </form>
             </div>
 
-            <button className="tg-switch" role="switch" aria-checked={chat.on} disabled={!has} onClick={toggle}>
-              <span className="grow"><b>Chat über Telegram</b><small>{has ? 'Verbundene Personen schreiben dem Bot, ein Agent antwortet im selben Chat.' : 'Erst den Bot-Token eintragen.'}</small></span>
-              <i className={'switch sm' + (chat.on ? ' on' : '')} />
-            </button>
-
             {count > 0 && (
               <ul className="tg-people">
                 {chat.links.map((l) => <Person key={l.chatId} s={s} l={l} />)}
@@ -85,13 +85,11 @@ export function TelegramCard({ s }: { s: State }) {
 
             {live && (invite ? (
               <div className="tg-invite">
-                <p>Öffne den Link auf dem Handy oder schick ihn der Person, die mitschreiben soll. In Telegram auf <b>Starten</b> tippen, fertig. Gilt 30 Minuten und nur einmal.</p>
-                <div className="cx-redirect">
-                  <code>{invite.url}</code>
-                  <button type="button" className="mini" title="Link kopieren" aria-label="Link kopieren" onClick={() => navigator.clipboard.writeText(invite.url).then(() => toast('Link kopiert.'))}><Icon n="copy" size={14} /></button>
-                  <a href={invite.url} target="_blank" rel="noreferrer">In Telegram öffnen ↗</a>
+                <p>Die Person sucht in Telegram den Bot <b>@{invite.bot}</b> und schickt ihm genau diese Nachricht. Gilt 30 Minuten und nur einmal.</p>
+                <div className="cx-redirect tg-code">
+                  <code>/start {invite.code}</code>
+                  <button type="button" className="mini" title="Befehl kopieren" aria-label="Befehl kopieren" onClick={() => navigator.clipboard.writeText(`/start ${invite.code}`).then(() => toast('Befehl kopiert.'))}><Icon n="copy" size={14} /></button>
                 </div>
-                <small className="faint">Ohne Link: dem Bot <code>@{invite.bot}</code> schreiben: <code>/start {invite.code}</code></small>
               </div>
             ) : (
               <button className="btn small tg-add" disabled={busy} onClick={makeLink}><Icon n="plus" size={13} />{busy ? 'Erzeugt …' : 'Person verbinden'}</button>

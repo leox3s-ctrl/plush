@@ -1,6 +1,6 @@
 /**
  * Chat über Telegram: linked people write to the bot, an agent answers in the same chat.
- * Only private chats that were linked with a one-time link from Teamwerk may write; everyone else is turned away.
+ * Only private chats that were paired with a one-time code („/start CODE“) from Teamwerk may write; everyone else is turned away.
  * Shares the bot and the long polling with the approval notifications (notify.ts), so no webhook and no open port.
  */
 import fs from 'node:fs';
@@ -28,16 +28,21 @@ async function botName(): Promise<string> {
   return bot.username;
 }
 
-export async function createLink(): Promise<{ url: string; code: string; bot: string; expiresAt: number } | { error: string }> {
+/** Short, typeable one-time code (no 0/O/1/I). Pairing only via „/start CODE“ in the bot chat, no deep link. */
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode = () => Array.from(randomBytes(8), (b) => CODE_ABC[b % 32]).join('');
+
+export async function createLink(): Promise<{ code: string; bot: string; expiresAt: number } | { error: string }> {
   if (!botToken()) return { error: 'Trag zuerst den Bot-Token ein.' };
   let name: string;
   try { name = await botName(); } catch (e) { return { error: explain(e) }; }
   const now = Date.now();
   for (const [c, exp] of codes) if (exp < now) codes.delete(c);
-  const code = randomBytes(12).toString('base64url');
+  let code = newCode();
+  while (codes.has(code)) code = newCode();
   const expiresAt = now + LINK_TTL;
   codes.set(code, expiresAt);
-  return { url: `https://t.me/${name}?start=${code}`, code, bot: name, expiresAt };
+  return { code, bot: name, expiresAt };
 }
 
 export function setLinkAgent(chatId: string, agentId: string): TgLink | string {
@@ -293,7 +298,7 @@ async function pair(msg: any, code: string) {
   const exp = codes.get(code);
   if (!exp || exp < Date.now()) {
     codes.delete(code);
-    return say(chatId, 'Dieser Link ist abgelaufen oder wurde schon benutzt. Erzeug in Teamwerk unter „Verbindungen → Telegram“ einen neuen.');
+    return say(chatId, 'Dieser Code ist abgelaufen, falsch oder wurde schon benutzt. Erzeug in Teamwerk unter „Verbindungen → Telegram“ mit „Person verbinden“ einen neuen.');
   }
   codes.delete(code);
   const name = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ').trim() || String(msg.from?.username ?? 'Telegram');
@@ -317,20 +322,14 @@ export async function onTgMessage(msg: any): Promise<void> {
   const chatId = String(msg.chat.id);
   const text = String(msg.text ?? '').trim();
   const start = /^\/start(?:@\w+)?(?:\s+([A-Za-z0-9_-]{8,64}))?\s*$/.exec(text);
-  if (start?.[1]) return void (await pair(msg, start[1]));
-  // The link pasted as a message instead of opened: treat it like /start, never hand it to an agent.
-  const pasted = /^(?:https?:\/\/)?t\.me\/\w+\?start=([A-Za-z0-9_-]{8,64})\s*$/.exec(text);
-  if (pasted) {
-    if (linkOf(chatId) && !codes.has(pasted[1])) return void (await say(chatId, `✓ Du bist schon verbunden. ${HELP(agentOf(linkOf(chatId)!))}`));
-    return void (await pair(msg, pasted[1]));
-  }
+  if (start?.[1]) return void (await pair(msg, start[1].toUpperCase()));
 
   const l = linkOf(chatId);
   if (!l) {
     if (!cfg().on || turnedAway.has(chatId)) return;
     turnedAway.add(chatId);
     console.warn('[telegram] Nachricht von nicht verbundenem Chat ignoriert:', chatId);
-    return void (await say(chatId, 'Dieser Bot gehört zu einem privaten Teamwerk. Um hier zu schreiben, brauchst du einen Verbindungslink aus Teamwerk.'));
+    return void (await say(chatId, 'Dieser Bot gehört zu einem privaten Teamwerk. Um hier zu schreiben, schick „/start CODE“ mit dem Code aus Teamwerk (Verbindungen → Telegram → Person verbinden).'));
   }
   if (!cfg().on) return void (await say(chatId, 'Der Chat über Telegram ist in Teamwerk gerade ausgeschaltet.'));
   l.lastAt = Date.now(); save();
