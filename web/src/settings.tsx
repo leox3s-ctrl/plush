@@ -115,7 +115,6 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
       <div className="wsm-group">
         {item('gear', 'Einstellungen', () => to('settings'))}
         {item('user', 'Mitglieder', () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
-        {item('cpu', 'Modelle', () => to('settings/modelle'), <small>{provider}</small>)}
         {item('plug', 'Verbindungen', () => to('connections'), <>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</>)}
         {item('shield', 'Freiraum', () => to('freiraum'), <small>{modeLabel(s.settings.mode)}</small>)}
         {item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
