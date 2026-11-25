@@ -113,6 +113,26 @@ Variablen steht nur im Server-Log.
 - **Google Workspace**: Der Admin kann Drittanbieter-Apps oder IMAP sperren, dann scheitert die Anmeldung
   mit einer Meldung in Teamwerk.
 
+### Ohne eigenen Google-Client: Composio
+
+Statt eines eigenen OAuth-Clients kann Teamwerk Composio (composio.dev) nutzen. Composio hat eine eigene
+Google-App; Gmail, Google Kalender und Google Drive sind dann für alle im Team ein Klick: „Verbinden“,
+Google-Konto wählen, fertig. Von Composio sehen die Nutzer nichts (`server/composio.ts`).
+
+1. Auf [composio.dev](https://composio.dev) ein Konto anlegen und im Projekt einen API-Key erzeugen.
+2. In `/etc/teamwerk.env` eintragen: `COMPOSIO_API_KEY=…`, dann `sudo systemctl restart teamwerk`.
+
+- Ist `GOOGLE_CLIENT_ID` gesetzt, gewinnt der eigene Client. Composio greift nur ohne ihn.
+- Der Key bleibt auf dem Server. Er geht nur als Header an Composio, nie in den Browser oder zu den Agenten.
+- Composio erfährt keine Namen, nur eine zufällige Kennung dieser Installation. „Entfernen“ löscht das Konto
+  bei Composio und widerruft den Zugriff bei Google.
+- Werkzeugaufrufe laufen über Teamwerks Freigaben wie bei jeder anderen Verbindung.
+- **Datenschutz:** Mails, Termine und Dateien laufen über Composio in den USA. Für Kunden braucht es einen
+  AVV mit Composio und eine abgesicherte Übermittlung in die USA.
+
+Eigene MCP-Server, die den Token in einem anderen Header als `Authorization: Bearer` erwarten, trägst du
+unter „Verbindungen › Eigene“ mit „Header für den Token“ ein (z. B. `x-api-key`).
+
 ## Befehle und eigener Rechner
 
 **Befehle** (Werkzeug `shell`): Bash läuft in der Sandbox von Claude Code (macOS: Seatbelt, Linux: bubblewrap).

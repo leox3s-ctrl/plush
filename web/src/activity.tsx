@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ago, clock, dur, type AgentT, type RunT, type State } from './api';
 import { Bot, Icon } from './ui';
 import { go } from './bus';
+import { saveSynced } from './sync';
 import './activity.css';
 
 /* Aktivität: a live heatmap (one row per agent, one column per time slot),
@@ -230,9 +231,9 @@ function Heatmap({ s, now, R, only, setOnly }: { s: State; now: number; R: (type
 /* ---------------- list ---------------- */
 /* Runs grouped by agent. Each group folds open; a bell badge counts runs that started since the group
    was last opened (kept in localStorage, so it survives reloads). */
-const SEEN_KEY = 'tw-act-seen', OPEN_KEY = 'tw-act-open';
+const SEEN_KEY = 'tw-act-seen' as const, OPEN_KEY = 'tw-act-open' as const;
 const readJSON = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? '') ?? d; } catch { return d; } };
-const writeJSON = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const writeJSON = (k: typeof SEEN_KEY | typeof OPEN_KEY, v: unknown) => saveSynced(k, v);
 
 function when(t: number) {
   if (Date.now() - t < 36e5) return ago(t);

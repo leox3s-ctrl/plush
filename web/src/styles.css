@@ -543,6 +543,7 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 .setup-steps li > span b { color: var(--fg); margin-right: 4px; }
 .setup-steps code { font-size: 12px; background: var(--hover); padding: 1px 5px; border-radius: 4px; }
 .keyrow.flat { padding: 0; }
+.keyrow .cx-hdr { flex: 0 1 190px; min-width: 120px; font-family: var(--mono); font-size: 12.5px; }
 .pulse-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
 .pchip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: 12.5px; color: var(--mut); transition: background 0.12s, border-color 0.12s; }
 .pchip:hover { background: var(--card2); border-color: var(--line2); color: var(--fg); }

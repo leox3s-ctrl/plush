@@ -184,11 +184,22 @@ async function refresh(con: Connector): Promise<string | null> {
   }
 }
 
+/* Header, die Teamwerk oder das MCP-Protokoll selbst setzen. Ein Token darin würde die Verbindung zerlegen. */
+const RESERVED = new Set(['host', 'content-type', 'content-length', 'accept', 'connection', 'transfer-encoding', 'cookie', 'user-agent', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id']);
+/** Header-Name für den Token einer eigenen Verbindung. undefined = Standard (Authorization: Bearer), Text = Fehlermeldung. */
+export function parseTokenHeader(v: unknown): { name?: string } | string {
+  const n = String(v ?? '').trim().replace(/:$/, '');
+  if (!n || n.toLowerCase() === 'authorization') return {};
+  if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(n)) return 'Der Header-Name darf nur Buchstaben, Ziffern und Bindestriche enthalten, z. B. x-api-key.';
+  if (RESERVED.has(n.toLowerCase())) return `Den Header „${n}“ setzt Teamwerk selbst. Nimm einen anderen.`;
+  return { name: n };
+}
+
 /** Headers for an agent run. null = the connection can't be used right now (not logged in, expired). */
 export async function connectorHeaders(con: Connector): Promise<Record<string, string> | null> {
   const s = secrets();
   const tok = s.connectorTokens?.[con.id];
-  if (tok) return { Authorization: `Bearer ${tok}` };
+  if (tok) return con.tokenHeader ? { [con.tokenHeader]: tok } : { Authorization: `Bearer ${tok}` };
   if (con.auth === 'none' || (!con.auth && !con.catalogId)) return {};
   const g = s.connectorOAuth?.[con.id];
   if (!g?.accessToken) return null;

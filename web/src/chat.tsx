@@ -5,6 +5,7 @@ import { Select } from './select';
 import { ModePicker, cycleMode } from './freiraum';
 import { go, act, toast, agentName, modelOpts, modelShown, typing, calm, markSeen } from './bus';
 import { newThread } from './threads';
+import { saveSynced } from './sync';
 import { useRecorder, RecordBar, VoiceNote, canRecord } from './voice';
 
 /* ---------------- helpers ---------------- */
@@ -326,7 +327,7 @@ function LongContext({ agent, thread }: { agent: AgentT; thread?: ThreadT }) {
   const ctx = thread?.ctx ?? 0;
   const muted = ok[thread?.id ?? ''];
   if (!thread || ctx < CTX_WARN || (muted && ctx < muted * 1.5)) return null;
-  const later = () => { const next = { ...ctxOk(), [thread.id]: ctx }; try { localStorage.setItem(CTX_KEY, JSON.stringify(next)); } catch {} setOk(next); };
+  const later = () => { const next = { ...ctxOk(), [thread.id]: ctx }; saveSynced(CTX_KEY, next); setOk(next); };
   return (
     <div className="long-ctx" role="status">
       <Icon n="spark" size={14} />

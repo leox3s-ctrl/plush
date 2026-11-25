@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { State } from './api';
 import { go } from './bus';
+import { saveSynced, onSynced } from './sync';
 
 /** Personal preferences of this browser. Team-wide settings live on the server. */
 export type Theme = 'system' | 'light' | 'dark';
@@ -19,6 +20,8 @@ let prefs: Prefs = (() => {
     const p = { ...DEF, ...JSON.parse(localStorage.getItem('tw-prefs') || '{}') };
     const t = localStorage.getItem('tw-theme');
     if (t === 'light' || t === 'dark') p.theme = t;
+    const d = localStorage.getItem('tw-desktop');
+    if (d !== null) p.desktop = d === '1';
     return p;
   } catch { return DEF; }
 })();
@@ -27,13 +30,24 @@ export const getPrefs = () => prefs;
 export const usePrefs = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => prefs);
 export function setPrefs(patch: Partial<Prefs>) {
   prefs = { ...prefs, ...patch };
-  try {
-    localStorage.setItem('tw-prefs', JSON.stringify(prefs));
-    prefs.theme === 'system' ? localStorage.removeItem('tw-theme') : localStorage.setItem('tw-theme', prefs.theme);
-  } catch {}
+  // desktop hängt an der Mitteilungs-Erlaubnis dieses Geräts und bleibt lokal.
+  const { desktop, ...shared } = prefs;
+  saveSynced('tw-prefs', shared);
+  try { localStorage.setItem('tw-desktop', desktop ? '1' : ''); } catch {}
+  themeCache();
   apply();
   subs.forEach((f) => f());
 }
+/** tw-theme liest index.html vor dem ersten Rendern, damit nichts aufblitzt. */
+const themeCache = () => { try { prefs.theme === 'system' ? localStorage.removeItem('tw-theme') : localStorage.setItem('tw-theme', prefs.theme); } catch {} };
+const localDesktop = () => { try { const v = localStorage.getItem('tw-desktop'); return v === null ? null : v === '1'; } catch { return null; } };
+onSynced('tw-prefs', (v) => {
+  const p = v && typeof v === 'object' ? (v as Partial<Prefs>) : {};
+  prefs = { ...DEF, ...p, desktop: localDesktop() ?? prefs.desktop };
+  themeCache();
+  apply();
+  subs.forEach((f) => f());
+});
 export const nextTheme = (t: Theme): Theme => (t === 'system' ? 'dark' : t === 'dark' ? 'light' : 'system');
 
 const night = () => { const h = new Date().getHours(); return h >= 22 || h < 6; };

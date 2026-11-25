@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { State } from './api';
 import type { Opt } from './select';
+import { saveSynced, onSynced } from './sync';
 
 /** Small shared helpers: navigation, toasts, error handling, "seen" markers for unread badges. */
 export const go = (r: string) => { location.hash = '#/' + r; };
@@ -30,9 +31,21 @@ const seenSubs = new Set<() => void>();
 export function markSeen(agentId: string, ts = Date.now()) {
   if (seen[agentId] !== undefined && seen[agentId] >= ts) return;
   seen = { ...seen, [agentId]: ts };
-  try { localStorage.setItem('tw-seen', JSON.stringify(seen)); } catch {}
+  saveSynced('tw-seen', seen);
   seenSubs.forEach((f) => f());
 }
+/* Vom Server: pro Agent gilt der spätere Zeitpunkt, damit zwei Geräte sich nichts wegnehmen. */
+onSynced('tw-seen', (v) => {
+  const remote = v && typeof v === 'object' ? v as Record<string, number> : {};
+  if (v === undefined) { seen = {}; seenSubs.forEach((f) => f()); return; }
+  const next = { ...seen };
+  let up = false;
+  for (const [k, t] of Object.entries(remote)) if (typeof t === 'number' && !(next[k] >= t)) next[k] = t;
+  for (const k of Object.keys(next)) if (!(remote[k] >= next[k])) up = true;
+  seen = next;
+  if (up) saveSynced('tw-seen', seen);
+  seenSubs.forEach((f) => f());
+});
 export const seenNow = () => seen;
 export const useSeen = () => useSyncExternalStore((f) => { seenSubs.add(f); return () => seenSubs.delete(f); }, () => seen);
 /** Agent replies you have not looked at yet. First visit counts everything as read. */

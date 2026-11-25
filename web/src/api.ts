@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { authHeaders, withToken, onTokenRefresh } from './auth';
+import { hydrate, applyRemote } from './sync';
 
 export type Step = { tool: string; label: string; ts: number };
 export type Attachment = { kind: 'approval'; id: string; text: string } | { kind: 'handoff'; agentId: string; text: string } | { kind: 'memory'; pageId: string; text: string } | { kind: 'file'; name: string; path: string } | { kind: 'voice'; path: string; ms: number } | { kind: 'routine'; id: string; text: string };
@@ -11,10 +12,10 @@ export type ThreadT = { id: string; agentId: string; title: string; main?: boole
 export type ApprovalT = { id: string; agentId: string; runId: string; kind: 'tool' | 'action' | 'question' | 'hire'; title: string; detail: string; toolName?: string; status: 'open' | 'approved' | 'denied' | 'answered' | 'expired'; answer?: string; decidedBy?: string; reason?: string; note?: string; ts: number; decidedAt?: number; verb?: string; channel?: string; draft?: string; options?: string[]; vault?: string[]; about?: string; effect?: 'read' | 'destructive' };
 export type RoutineT = { id: string; name: string; agentId: string; prompt: string; kind: 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'webhook'; time: string; weekday: number; enabled: boolean; token: string; nextAt?: number; lastRunAt?: number; every?: number };
 export type PageT = { id: string; title: string; body: string; updatedAt: number; notes: { id: string; by: string; text: string; ts: number }[] };
-export type ConnectorT = { id: string; name: string; url: string; hasToken: boolean; catalogId?: string; auth?: 'token' | 'oauth' | 'app' | 'none' | 'fields'; status?: 'ready' | 'login' | 'app' | 'setup'; account?: string; connectedAt?: number; error?: string; config?: Record<string, string>;
+export type ConnectorT = { id: string; name: string; url: string; hasToken: boolean; tokenHeader?: string; catalogId?: string; auth?: 'token' | 'oauth' | 'app' | 'none' | 'fields' | 'composio'; status?: 'ready' | 'login' | 'app' | 'setup'; account?: string; connectedAt?: number; error?: string; config?: Record<string, string>;
   kind?: 'mcp' | 'imap'; mail?: MailT };
 export type MailT = { host: string; port: number; user: string; smtpHost?: string; smtpPort?: number; from?: string; oauth?: 'google' };
-export type CatalogT = { id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox' | 'google'; google?: boolean; soon?: boolean; native?: 'linkedin' | 'whatsapp'; fields?: { key: string; label: string; secret?: boolean; optional?: boolean }[]; short: string; does: string; for: ('business' | 'creator' | 'life')[]; note?: string; setup?: string };
+export type CatalogT = { id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox' | 'google' | 'composio'; google?: boolean; soon?: boolean; native?: 'linkedin' | 'whatsapp'; fields?: { key: string; label: string; secret?: boolean; optional?: boolean }[]; short: string; does: string; for: ('business' | 'creator' | 'life')[]; note?: string; setup?: string };
 export type VaultT = { id: string; kind: 'secret' | 'login'; name: string; key: string; description: string; url?: string; username?: string; sharedWithAll: boolean; agentIds: string[]; createdAt: number; updatedAt: number; lastUsedAt?: number; lastUsedBy?: string };
 export const varNames = (e: Pick<VaultT, 'kind' | 'key'>) => (e.kind === 'login' ? [`${e.key}_USER`, `${e.key}_PASSWORD`] : [e.key]);
 export const suggestKey = (name: string) =>
@@ -33,6 +34,8 @@ export type State = {
   settings: SettingsT; models: { id: string; label: string; hint: string }[]; agents: AgentT[]; messages: MessageT[]; runs: RunT[];
   approvals: ApprovalT[]; routines: RoutineT[]; pages: PageT[]; connectors: ConnectorT[]; catalog: CatalogT[]; categories: string[]; vault: VaultT[]; threads: ThreadT[]; groups: GroupT[]; log: LogT[]; live: Record<string, string>;
   members: MemberT[]; fixedIds: string[]; authOn: boolean; me: MeT;
+  /** Eigenes Persönliches (nur beim Laden; Änderungen laufen über sync.ts). */
+  mine?: Record<string, unknown>;
 };
 
 let state: State | null = null;
@@ -44,6 +47,7 @@ export const useStore = () => useSyncExternalStore(subscribe, () => state);
 export const useOffline = () => useSyncExternalStore(subscribe, () => offline);
 
 function apply(ev: any) {
+  if (ev.type === 'mine') { applyRemote(ev); return; }
   if (!state) return;
   if (ev.type === 'upsert') {
     const arr = (state as any)[ev.coll] as any[];
@@ -82,6 +86,7 @@ async function load() {
   const r = await fetch('/api/state', { headers: await authHeaders() });
   await checkAuth(r);
   state = withDefaults(await r.json());
+  hydrate(state.me.id, state.mine);
   notify();
 }
 let booted = false;

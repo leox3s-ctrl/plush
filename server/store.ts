@@ -95,9 +95,11 @@ export type Page = { id: string; title: string; body: string; updatedAt: number;
  */
 export type Connector = {
   id: string; name: string; url: string; hasToken: boolean;
+  /** Header, in dem der Token roh mitgeht (z. B. x-api-key bei Composio). Ohne: Authorization: Bearer <Token>. */
+  tokenHeader?: string;
   /** mcp (default): remote MCP server at url · imap: e-mail account, tools come from server/mail.ts. */
   kind?: 'mcp' | 'imap'; mail?: MailSettings;
-  catalogId?: string; auth?: 'token' | 'oauth' | 'app' | 'none' | 'fields'; status?: 'ready' | 'login' | 'app' | 'setup';
+  catalogId?: string; auth?: 'token' | 'oauth' | 'app' | 'none' | 'fields' | 'composio'; status?: 'ready' | 'login' | 'app' | 'setup';
   account?: string; connectedAt?: number; error?: string;
   /** Non-secret settings of built-in connectors (e.g. WhatsApp phone number ID). */
   config?: Record<string, string>;
@@ -166,6 +168,9 @@ export type DB = {
   routines: Routine[]; pages: Page[]; connectors: Connector[]; log: LogEntry[]; vault: VaultEntry[]; threads: Thread[];
   groups: Group[];
   members: Member[];
+  /** Persönliches pro Mitglied (Darstellung, Onboarding, Gelesen-Stand), Schlüssel = Member-ID, '' ohne Anmeldung.
+   *  Geht nie in /state an alle, nur das eigene als `mine`. */
+  personal: Record<string, Record<string, unknown>>;
 };
 
 export const uid = (p = '') => p + randomUUID().replace(/-/g, '').slice(0, 10);
@@ -228,7 +233,7 @@ function seed(): DB {
         instructions: 'Du suchst Unternehmen und Ansprechpartner, die zum Angebot im Wissen passen, begründest kurz, warum sie passen, und entwirfst eine persönliche Erstansprache. Nichts wird ohne Freigabe verschickt.',
         starters: ['Finde zehn Unternehmen, die zu unserem Angebot passen', 'Entwirf eine Erstansprache für …', 'Schreib eine Nachfass-Nachricht nach zehn Tagen'] }),
     ],
-    messages: [], runs: [], approvals: [], routines: [], connectors: [], vault: [], threads: [], groups: [], members: [],
+    messages: [], runs: [], approvals: [], routines: [], connectors: [], vault: [], threads: [], groups: [], members: [], personal: {},
     pages: [
       { id: uid('p_'), title: 'Angebot', body: '', updatedAt: t, notes: [] },
       { id: uid('p_'), title: 'Zielgruppe', body: '', updatedAt: t, notes: [] },
@@ -262,6 +267,7 @@ function migrate(d: DB): DB {
   if (!Array.isArray(d.groups)) d.groups = [];
   for (const g of d.groups) delete g.live;
   if (!Array.isArray(d.members)) d.members = [];
+  if (!d.personal || typeof d.personal !== 'object' || Array.isArray(d.personal)) d.personal = {};
   for (const a of d.agents) if (a.sessionId && !d.threads.some((t) => t.agentId === a.id && t.main)) {
     d.threads.push({ id: 't_' + a.id, agentId: a.id, title: 'Hauptgespräch', main: true, sessionId: a.sessionId, createdAt: a.createdAt, updatedAt: Date.now() });
     a.sessionId = undefined;
@@ -323,6 +329,8 @@ export type Secrets = {
   mailPasswords?: Record<string, string>;
   /** Gmail per Google-Login (server/google.ts), keyed by connector id. */
   googleTokens?: Record<string, GoogleGrant>;
+  /** Google-Dienste über Composio (server/composio.ts): feste Nutzer-ID dieser Installation und Konto-ID pro Verbindung. */
+  composioUser?: string; composioAccounts?: Record<string, string>;
 };
 export type GoogleGrant = { refreshToken: string; accessToken?: string; expiresAt?: number; scope?: string };
 export function secrets(): Secrets {

@@ -9,6 +9,7 @@ import { notifyApproval, notifyDecision } from './notify.ts';
 import { chatRunEnded, agentSend, telegramPeople } from './telegram.ts';
 import { promptSection, referenced, wrapCommand, redactor, redactDeep, scrub, markUsed } from './vault.ts';
 import { connectorHeaders } from './oauth.ts';
+import { isComposio, composioMcp } from './composio.ts';
 import { catalogEntry } from './catalog.ts';
 import { nativeServer } from './native.ts';
 import { mailServer, mailPromptLine, mailReady, MAIL_TOOLS } from './mail.ts';
@@ -683,6 +684,12 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       if (!srv) { offline.push(c.name); continue; }
       mcpServers[key] = srv;
       cons.set(key, { con: c, headers: {} });
+    } else if (isComposio(c)) {
+      // Google über Composio: die MCP-Adresse gilt nur für das Konto dieser Verbindung.
+      const m = await composioMcp(c);
+      if (!m) { offline.push(c.name); continue; }
+      mcpServers[key] = { type: 'http', url: m.url, headers: m.headers };
+      cons.set(key, { con: { ...c, url: m.url }, headers: m.headers });
     } else {
       const headers = await connectorHeaders(c).catch(() => null);
       if (!headers) { offline.push(c.name); continue; }

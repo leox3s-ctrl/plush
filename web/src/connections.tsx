@@ -17,7 +17,7 @@ const AREA: Record<string, [string, string]> = {
 const area = (cat?: string) => AREA[cat ?? ''] ?? ['slate', 'plug'];
 const initials = (n: string) => n.replace(/[^A-Za-zÄÖÜäöü0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || n.slice(0, 2);
 /** The service's own app icon (web/public/logos, fetched once and stored locally). Initials if there is none. */
-function Glyph({ name, tone, logo }: { name: string; tone: string; logo?: string }) {
+export function Glyph({ name, tone, logo }: { name: string; tone: string; logo?: string }) {
   const [broken, setBroken] = useState(false);
   if (logo && !broken) return <span className="cx-glyph logo" aria-hidden="true"><img src={`/logos/${logo}.png`} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} /></span>;
   return <span className={`cx-glyph c-${tone}`} aria-hidden="true">{initials(name)}</span>;
@@ -27,14 +27,14 @@ const ready = (c: ConnectorT) => (c.status ?? 'ready') === 'ready';
 const SOON = 'Die Anmeldung mit Google ist hier noch nicht freigeschaltet. Bis dahin klappt Gmail über „E-Mail-Postfach“ mit einem App-Passwort.';
 
 /** Opens the service's login in a popup. The popup is opened synchronously so blockers let it through. */
-async function popup(getUrl: () => Promise<{ url: string }>) {
+export async function popup(getUrl: () => Promise<{ url: string }>) {
   const w = window.open('', 'tw-oauth', 'width=560,height=760');
   try {
     const { url } = await getUrl();
     if (w) w.location.href = url; else location.href = url;
   } catch (e: any) { w?.close(); toast(e.message); }
 }
-const login = (con: ConnectorT) => popup(() => call<{ url: string }>('POST', `/connectors/${con.id}/login`));
+export const login = (con: ConnectorT) => popup(() => call<{ url: string }>('POST', `/connectors/${con.id}/login`));
 
 export function Connections({ s }: { s: State }) {
   const [q, setQ] = useState('');
@@ -56,14 +56,14 @@ export function Connections({ s }: { s: State }) {
     .filter((c) => !n || c.name.toLowerCase().includes(n))
     .sort((a, b) => Number(ready(a)) - Number(ready(b))), [s.connectors, n]);
   /** The catalog only offers what is not connected yet; connected services live in the list above. */
-  const list = useMemo(() => s.catalog.filter((e) => (!mine.has(e.id) || e.auth === 'mailbox' || e.auth === 'google') // any number of mailboxes
+  const list = useMemo(() => s.catalog.filter((e) => (!mine.has(e.id) || e.auth === 'mailbox' || e.auth === 'google' || e.auth === 'composio') // any number of mailboxes
     && (aud === 'all' || e.for.includes(aud))
     && (!n || `${e.name} ${e.short} ${e.does} ${e.cat}`.toLowerCase().includes(n))), [s.catalog, s.connectors, n, aud]);
   const groups = s.categories.map((c) => [c, list.filter((e) => e.cat === c)] as const).filter(([, l]) => l.length);
 
   const pick = async (e: CatalogT) => {
     // Gmail per Google-Login: straight to Google; the connection appears once the login worked.
-    if (e.auth === 'google') return popup(() => call<{ url: string }>('POST', '/connectors', { catalogId: e.id }));
+    if (e.auth === 'google' || e.auth === 'composio') return popup(() => call<{ url: string }>('POST', '/connectors', { catalogId: e.id }));
     if (e.auth === 'mailbox') { setMailNew(e); setTimeout(() => document.getElementById('cx-mailnew')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); return; }
     const con = await act(call<ConnectorT>('POST', '/connectors', { catalogId: e.id }));
     if (!con) return;
@@ -156,7 +156,7 @@ function Custom({ done, cancel }: { done: (c: ConnectorT) => void; cancel: () =>
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-    const con = await act(call<ConnectorT>('POST', '/connectors', { name: f.name, url: f.url, token: f.token, oauth: f.mode === 'oauth' }));
+    const con = await act(call<ConnectorT>('POST', '/connectors', { name: f.name, url: f.url, token: f.token, header: f.header, oauth: f.mode === 'oauth' }));
     if (!con) return;
     done(con);
     if (con.status === 'login') await login(con);
@@ -165,7 +165,8 @@ function Custom({ done, cancel }: { done: (c: ConnectorT) => void; cancel: () =>
     <form className="card form cx-form" onSubmit={submit}>
       <label>Name<input name="name" placeholder="z. B. CRM" required autoFocus /></label>
       <label>Adresse<input name="url" placeholder="https://…/mcp" required /></label>
-      <label className="wide">Token<input name="token" type="password" autoComplete="off" placeholder="optional" /></label>
+      <label>Token<input name="token" type="password" autoComplete="off" placeholder="optional" /></label>
+      <label title="Die meisten Server erwarten den Token als „Authorization: Bearer …“. Manche wollen einen eigenen Header, Composio zum Beispiel x-api-key.">Header für den Token<input name="header" autoComplete="off" spellCheck={false} placeholder="Authorization: Bearer" /></label>
       <label className="wide cx-check"><input type="checkbox" name="mode" value="oauth" />Ohne Token per OAuth anmelden</label>
       <div className="wide actions"><button className="btn small">Anlegen</button><button type="button" className="btn ghost small" onClick={cancel}>Abbrechen</button></div>
     </form>
@@ -178,9 +179,12 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
   const [sure, setSure] = useState(false);
   const [tokOpen, setTokOpen] = useState(false);
   const [tok, setTok] = useState('');
+  const [hdr, setHdr] = useState(c.tokenHeader ?? '');
   const users = s.agents.filter((a) => a.connectors.includes(c.id));
   const redirect = `${location.origin}/api/oauth/callback`;
-  const canLogin = c.auth === 'oauth' || c.auth === 'app';
+  /** Google über Composio (server/composio.ts): Anmeldung bei Google, kein Token. */
+  const composio = c.auth === 'composio';
+  const canLogin = c.auth === 'oauth' || c.auth === 'app' || composio;
   const native = !!entry?.native;
   const mailbox = c.kind === 'imap';
   /** Gmail per Google-Login: a mailbox, but it logs in at Google instead of with a password. */
@@ -209,7 +213,7 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
       toast(`${c.name} ist eingerichtet. Gib die Verbindung jetzt einem Agenten frei.`);
     });
   };
-  const saveTok = (e: FormEvent) => { e.preventDefault(); if (tok.trim()) act(call('PATCH', `/connectors/${c.id}`, { token: tok })).then((r) => r && (setTok(''), setTokOpen(false), toast('Token gespeichert.'))); };
+  const saveTok = (e: FormEvent) => { e.preventDefault(); if (tok.trim()) act(call('PATCH', `/connectors/${c.id}`, { token: tok, ...(c.catalogId ? {} : { header: hdr }) })).then((r) => r && (setTok(''), setTokOpen(false), toast('Token gespeichert.'))); };
 
   return (
     <div className={'cx-row' + (open ? ' open' : '')}>
@@ -267,14 +271,15 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
           {tokOpen && (
             <form className="keyrow flat" onSubmit={saveTok}>
               <input type="password" autoComplete="off" autoFocus value={tok} onChange={(e) => setTok(e.target.value)} placeholder="Token oder API-Key" aria-label="Token" />
+              {!c.catalogId && <input className="cx-hdr" autoComplete="off" spellCheck={false} value={hdr} onChange={(e) => setHdr(e.target.value)} placeholder="Authorization: Bearer" aria-label="Header für den Token" title="Leer lassen für Authorization: Bearer. Composio braucht x-api-key." />}
               <button className="btn small ghost" disabled={!tok.trim()}>Speichern</button>
             </form>
           )}
           <div className="cx-foot">
-            <code className="grow">{gmail ? `${c.mail?.user} · Google-Login · sendet nach deinem Ja` : mailbox ? `${c.mail?.user} · ${c.mail?.host}${c.mail?.smtpHost ? ` · sendet über ${c.mail.smtpHost}` : ' · nur lesen und Entwürfe'}` : native ? 'eingebaut · offizielle API' : c.url}</code>
+            <code className="grow">{gmail ? `${c.mail?.user} · Google-Login · sendet nach deinem Ja` : mailbox ? `${c.mail?.user} · ${c.mail?.host}${c.mail?.smtpHost ? ` · sendet über ${c.mail.smtpHost}` : ' · nur lesen und Entwürfe'}` : native ? 'eingebaut · offizielle API' : composio ? `${c.account ?? entry?.name ?? c.name} · Google-Login über Composio` : c.url + (c.tokenHeader ? ` · Token als ${c.tokenHeader}` : '')}</code>
             {mailbox && <button className="btn ghost small" disabled={testing} onClick={test}>{testing ? 'Prüfe…' : 'Testen'}</button>}
             {mailbox && !gmail && !mailEdit && <button className="btn ghost small" onClick={() => setMailEdit(true)}><Icon n="key" size={13} />Zugang ändern</button>}
-            {!tokOpen && !native && !mailbox && <button className="btn ghost small" onClick={() => setTokOpen(true)}><Icon n="key" size={13} />{c.hasToken ? 'Neuer Token' : 'Token statt Login'}</button>}
+            {!tokOpen && !native && !mailbox && !composio && <button className="btn ghost small" onClick={() => setTokOpen(true)}><Icon n="key" size={13} />{c.hasToken ? 'Neuer Token' : 'Token statt Login'}</button>}
             {ok && canLogin && !c.hasToken && <button className="btn ghost small" onClick={() => login(c)}>Neu anmelden</button>}
             <button className={'btn small ' + (sure ? 'danger' : 'ghost')} onBlur={() => setSure(false)} onClick={() => (sure ? act(call<{ warning?: string }>('DELETE', `/connectors/${c.id}`)).then((r) => r?.warning && toast(r.warning)) : setSure(true))}>
               <Icon n="trash" size={13} />{sure ? 'Wirklich?' : 'Entfernen'}

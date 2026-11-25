@@ -16,6 +16,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { db, upsert, uid, secrets, saveSecrets, log, type Connector, type MailSettings, type GoogleGrant } from './store.ts';
 import { testMail, mailUrl } from './mail.ts';
+import { composioConfigured } from './composio.ts';
 
 const AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN = 'https://oauth2.googleapis.com/token';
@@ -60,14 +61,18 @@ export function adoptGoogleClient(isGoogle: (catalogId?: string) => boolean) {
  * Without Teamwerk's Google client the Google tiles are "Bald verfügbar": nobody in a team should have to create
  * an OAuth client in the Google Cloud Console. Connections that already exist keep working.
  */
-export function withGoogleClient<T extends { google?: boolean; auth: string; note?: string; soon?: boolean }>(catalog: T[]): T[] {
+export function withGoogleClient<T extends { google?: boolean; composio?: string; auth: string; note?: string; soon?: boolean }>(catalog: T[]): T[] {
+  // Ohne eigenen Google-Client, aber mit Composio: Gmail, Kalender und Drive laufen über Composios Google-App.
+  // Gmail (Google-MCP) gibt es dort nicht doppelt.
+  if (!googleConfigured() && composioConfigured()) return catalog.filter((e) => !e.google || e.composio).map((e) => (e.google ? { ...e, auth: 'composio', note: COMPOSIO_NOTE } : e));
   if (!googleConfigured()) return catalog.map((e) => (e.google ? { ...e, soon: true } : e));
   return catalog.map((e) => (e.google && e.auth === 'app' ? { ...e, auth: 'oauth', note: undefined } : e));
 }
+const COMPOSIO_NOTE = 'Anmeldung über Google, kein Passwort. Die Zugriffe laufen über den Dienst Composio (USA); Teamwerk speichert keine Google-Zugangsdaten.';
 /** Shown to people in the app. The technical part (which variables are missing) only goes to the server log. */
 export const GOOGLE_SOON = 'Die Anmeldung mit Google ist hier noch nicht freigeschaltet. Bis dahin klappt Gmail über „E-Mail-Postfach“ mit einem App-Passwort.';
 export function warnGoogleMissing() {
-  if (!googleConfigured()) console.warn('Google-Dienste sind ausgeblendet: GOOGLE_CLIENT_ID und GOOGLE_CLIENT_SECRET fehlen (README: „Einrichten in der Google Cloud Console“).');
+  if (!googleConfigured() && !composioConfigured()) console.warn('Google-Dienste sind ausgeblendet: GOOGLE_CLIENT_ID und GOOGLE_CLIENT_SECRET fehlen (README: „Einrichten in der Google Cloud Console“).');
 }
 export const isGoogleMail = (con?: Connector) => con?.kind === 'imap' && con.mail?.oauth === 'google';
 export const isGoogleState = (state: string) => pending.has(state);

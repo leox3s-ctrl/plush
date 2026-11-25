@@ -17,8 +17,10 @@ import { say, carryOn, stopGroup, createGroup, updateGroup, deleteGroup, forgetA
 import { CATALOG, CATEGORIES, catalogEntry } from './catalog.ts';
 import { remove as removeComputer, status as computerStatus, stop as stopComputer, ensure as startComputer } from './computer.ts';
 import { handleUpgrade } from './vnc.ts';
+import { nextQuestion, summarize } from './onboarding.ts';
 import { saveVoice, MAX_VOICE_MS } from './voice.ts';
-import { startLogin, finishLogin, setClient, forget, originOf } from './oauth.ts';
+import { startComposioLogin, finishComposioLogin, isComposioState, isComposio, disconnectComposio } from './composio.ts';
+import { startLogin, finishLogin, setClient, forget, originOf, parseTokenHeader } from './oauth.ts';
 import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender, mailAuth } from './mail.ts';
 import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, warnGoogleMissing, GOOGLE_SOON, revoke as revokeGoogle } from './google.ts';
 
@@ -51,6 +53,7 @@ const state = () => ({
   approvals: db.approvals.slice(-200), routines: db.routines, pages: db.pages, connectors: db.connectors, catalog: withGoogleClient(CATALOG), categories: CATEGORIES, vault: db.vault, threads: db.threads.map(publicThread), groups: db.groups,
   log: db.log.slice(-300), live: liveText(),
   members: db.members, fixedIds: db.members.filter((m) => isFixed(m.email)).map((m) => m.id), authOn, me: whoAmI(),
+  mine: db.personal[actor()?.id ?? ''] ?? {},
 });
 const whoAmI = () => { const m = actor(); return m ? { id: m.id, email: m.email, name: m.name, role: m.role } : { id: '', email: '', name: 'Du', role: 'admin' as const }; };
 const pushSettings = () => { save(); emit({ type: 'settings', item: publicSettings() }); };
@@ -62,7 +65,9 @@ api.get('/events', (c) =>
     let open = true;
     const queue: any[] = [];
     let wake: (() => void) | null = null;
-    const off = subscribe((ev) => { queue.push(ev); wake?.(); });
+    // Persönliches (type 'mine') geht nur an Verbindungen desselben Mitglieds.
+    const who = actor()?.id ?? '';
+    const off = subscribe((ev) => { if (ev.type === 'mine' && ev.member !== who) return; queue.push(ev); wake?.(); });
     stream.onAbort(() => { open = false; off(); wake?.(); });
     await stream.writeSSE({ data: JSON.stringify({ type: 'hello' }) });
     while (open) {
@@ -263,6 +268,14 @@ Antworte nur mit JSON in dieser Form:
   } catch (e: any) { return c.json({ error: String(e?.message ?? e) }, 502); }
 });
 
+// ---- Onboarding: Kennenlern-Gespräch des ersten Agenten (server/onboarding.ts) ----
+const onb = (f: (b: any) => Promise<any>) => async (c: any) => {
+  try { const r = await f(await c.req.json().catch(() => ({}))); return 'error' in r ? c.json(r, 502) : c.json(r); }
+  catch (e: any) { return c.json({ error: String(e?.message ?? e) }, 502); }
+};
+api.post('/onboarding/question', onb(nextQuestion));
+api.post('/onboarding/summary', onb(summarize));
+
 /** Three hiring ideas that fit this team, from the handbook and who is already on board.
  *  Cached until the handbook or the team changes, so opening the dialog costs nothing twice. */
 let ideaCache: { key: string; ideas: unknown[] } | null = null;
@@ -452,7 +465,31 @@ api.delete('/members/:id', (c) => {
   if (actor()?.id === m.id) return c.json({ error: 'Du kannst dich nicht selbst entfernen.' }, 400);
   if (m.role === 'admin' && !db.members.some((x) => x.id !== m.id && x.role === 'admin')) return c.json({ error: 'Es muss mindestens eine Person mit Admin-Rechten geben.' }, 400);
   remove('members', m.id);
+  if (db.personal[m.id]) { delete db.personal[m.id]; save(); }
   log('Du', `entfernt ${m.name} aus dem Team`);
+  return c.json({ ok: true });
+});
+
+// ---- persönlich: Darstellung, Onboarding, Gelesen-Stand pro Mitglied (folgt dir über Browser und Mac-App) ----
+/** Dieselbe Liste wie SYNCED in web/src/sync.ts. */
+const PERSONAL_KEYS = new Set(['tw-prefs', 'tw-onboarding-v2', 'tw-seen', 'tw-ctx-ok', 'tw-act-seen', 'tw-act-open']);
+const PERSONAL_MAX = 256 * 1024;
+api.patch('/me/personal', async (c) => {
+  const b = await c.req.json().catch(() => null);
+  const data = b?.data;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return c.json({ error: 'Ungültige Daten.' }, 400);
+  const id = actor()?.id ?? '';
+  const cur = { ...(db.personal[id] ?? {}) };
+  const patch: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data)) {
+    if (!PERSONAL_KEYS.has(k)) continue;
+    if (v === null) delete cur[k]; else cur[k] = v;
+    patch[k] = v;
+  }
+  if (JSON.stringify(cur).length > PERSONAL_MAX) return c.json({ error: 'Zu viele persönliche Daten.' }, 413);
+  db.personal[id] = cur;
+  save();
+  emit({ type: 'mine', member: id, data: patch, origin: String(b.origin ?? '').slice(0, 40) });
   return c.json({ ok: true });
 });
 
@@ -591,7 +628,8 @@ api.patch('/settings', async (c) => {
 api.get('/export', (c) => {
   const day = new Date().toISOString().slice(0, 10);
   c.header('content-disposition', `attachment; filename="teamwerk-${day}.json"`);
-  return c.json({ exportedAt: new Date().toISOString(), app: 'teamwerk', ...db, agents: db.agents.map(publicAgent) });
+  // Persönliches anderer Mitglieder (z. B. Onboarding-Antworten) gehört nicht in die Sicherung des Teams.
+  return c.json({ exportedAt: new Date().toISOString(), app: 'teamwerk', ...db, personal: undefined, agents: db.agents.map(publicAgent) });
 });
 api.get('/stats', (c) => {
   let bytes = 0;
@@ -620,6 +658,11 @@ api.post('/connectors', async (c) => {
     try { return c.json({ url: startGoogleLogin(originOf(c.req.url, (n) => c.req.header(n))) }); }
     catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); }
   }
+  // Google-Dienst über Composio: auch hier entsteht die Verbindung erst nach einer geklappten Anmeldung.
+  if (entry?.auth === 'composio') {
+    try { return c.json({ url: await startComposioLogin(originOf(c.req.url, (n) => c.req.header(n)), entry.id) }); }
+    catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); }
+  }
   if (b.kind === 'imap' || entry?.auth === 'mailbox') return createMailbox(c, b);
   const token = String(b.token ?? '').trim();
   const url = entry?.url ?? String(b.url || '').trim();
@@ -628,7 +671,10 @@ api.post('/connectors', async (c) => {
   let name = String(entry?.name ?? b.name ?? 'Verbindung').trim().slice(0, 40) || 'Verbindung';
   for (let i = 2; taken(name); i++) name = `${entry?.name ?? 'Verbindung'} ${i}`;
   const auth: Connector['auth'] = token ? 'token' : entry ? entry.auth : b.oauth ? 'oauth' : 'none';
-  const con: Connector = { id: uid('c_'), name, url, hasToken: !!token, catalogId: entry?.id, auth,
+  // Eigener Header für den Token, z. B. x-api-key (Composio). Ohne: Authorization: Bearer.
+  const th = token ? parseTokenHeader(b.header) : {};
+  if (typeof th === 'string') return c.json({ error: th }, 400);
+  const con: Connector = { id: uid('c_'), name, url, hasToken: !!token, ...(th.name ? { tokenHeader: th.name } : {}), catalogId: entry?.id, auth,
     status: auth === 'token' || auth === 'none' ? 'ready' : auth === 'app' ? 'app' : auth === 'fields' ? 'setup' : 'login', connectedAt: auth === 'token' || auth === 'none' ? Date.now() : undefined };
   if (token) { const s = secrets(); s.connectorTokens = { ...(s.connectorTokens ?? {}), [con.id]: token }; saveSecrets(s); }
   upsert('connectors', con);
@@ -640,6 +686,7 @@ api.patch('/connectors/:id', async (c) => {
   if (!con) return c.json({ error: 'Nicht gefunden' }, 404);
   const b = await c.req.json();
   if (isGoogleMail(con)) return c.json({ error: 'Gmail meldet sich über Google an, nicht mit Passwort. Nimm „Neu anmelden“.' }, 400);
+  if (isComposio(con)) return c.json({ error: `${con.name} meldet sich über Google an. Nimm „Neu anmelden“.` }, 400);
   if (con.kind === 'imap') return updateMailbox(c, con, b);
   const entry = catalogEntry(con.catalogId);
   if (entry?.fields && b.fields && typeof b.fields === 'object') {
@@ -658,9 +705,11 @@ api.patch('/connectors/:id', async (c) => {
     return c.json(con);
   }
   if (typeof b.token === 'string' && b.token.trim()) {
+    const th = b.header === undefined ? { name: con.tokenHeader } : parseTokenHeader(b.header);
+    if (typeof th === 'string') return c.json({ error: th }, 400);
     forget(con.id);
     const s = secrets(); s.connectorTokens = { ...(s.connectorTokens ?? {}), [con.id]: b.token.trim() }; saveSecrets(s);
-    Object.assign(con, { hasToken: true, auth: 'token', status: 'ready', connectedAt: Date.now(), error: undefined });
+    Object.assign(con, { hasToken: true, tokenHeader: th.name, auth: 'token', status: 'ready', connectedAt: Date.now(), error: undefined });
     upsert('connectors', con);
   } else if (typeof b.clientId === 'string' && b.clientId.trim()) {
     forget(con.id);
@@ -674,6 +723,7 @@ api.post('/connectors/:id/login', async (c) => {
   if (!con) return c.json({ error: 'Nicht gefunden' }, 404);
   const origin = originOf(c.req.url, (n) => c.req.header(n));
   if (isGoogleMail(con)) { try { return c.json({ url: startGoogleLogin(origin, con.id) }); } catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); } }
+  if (isComposio(con)) { try { return c.json({ url: await startComposioLogin(origin, con.catalogId ?? '', con.id) }); } catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); } }
   if (con.kind === 'imap') return c.json({ error: 'Ein Postfach meldet sich mit Benutzername und Passwort an, nicht per Login-Seite.' }, 400);
   try { return c.json({ url: await startLogin(con, origin) }); }
   catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); }
@@ -686,7 +736,7 @@ api.get('/oauth/callback', async (c) => {
   else {
     try {
       const state = String(q.state ?? ''), code = String(q.code ?? '');
-      const con = isGoogleState(state) ? await finishGoogleLogin(state, code) : await finishLogin(state, code);
+      const con = isComposioState(state) ? await finishComposioLogin(q) : isGoogleState(state) ? await finishGoogleLogin(state, code) : await finishLogin(state, code);
       ok = true; msg = `${con.name} ist verbunden.`;
     }
     catch (e: any) { msg = String(e.message ?? e); }
@@ -700,6 +750,7 @@ api.delete('/connectors/:id', async (c) => {
   // Google: disconnecting also revokes the access there (Gmail per Google-Login and Google's MCP services).
   let warning: string | undefined;
   if (isGoogleMail(con)) warning = await disconnectGoogle(id);
+  else if (isComposio(con)) warning = await disconnectComposio(id);
   else if (catalogEntry(con?.catalogId)?.google) {
     const rt = secrets().connectorOAuth?.[id]?.refreshToken;
     if (rt && !(await revokeGoogle(rt))) warning = 'Google war nicht erreichbar, der Zugriff ist dort noch nicht widerrufen. Entferne Teamwerk unter myaccount.google.com/permissions.';
