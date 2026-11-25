@@ -66,6 +66,18 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
   return actorStore.run(m, () => next());
 };
 
+/** Für Verbindungen außerhalb von Hono (WebSocket der Live-Ansicht): das Mitglied hinter einem Access-Token. */
+export async function memberForToken(token: string | null | undefined): Promise<Member | undefined> {
+  if (!authOn || !token) return undefined;
+  try {
+    const { payload } = await jwtVerify(token, keyFor, { issuer: `${BASE}/auth/v1`, audience: 'authenticated' });
+    if (payload.role !== 'authenticated') return undefined;
+    const email = String(payload.email ?? '').toLowerCase();
+    const meta = payload.user_metadata && typeof payload.user_metadata === 'object' ? payload.user_metadata as Record<string, unknown> : {};
+    return email ? memberFor(email, meta) : undefined;
+  } catch { return undefined; }
+}
+
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
 /** Ohne Anmeldung nie offen ins Netz. */
 export function assertSafeBind(hostname: string) {

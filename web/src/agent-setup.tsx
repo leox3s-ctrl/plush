@@ -12,6 +12,7 @@ const TOOLS: [string, string, string, string][] = [
   ['web', 'Web', 'Suchen und Seiten lesen.', 'globe'],
   ['files', 'Dateien', 'Im eigenen Arbeitsordner lesen und schreiben.', 'file'],
   ['shell', 'Befehle', 'Programme ausführen. Ob er vorher fragt, regelt der Freiraum.', 'term'],
+  ['computer', 'Eigener Rechner', 'Linux-Rechner mit Browser und Shell, getrennt von diesem Server. Ersetzt „Befehle“. Braucht Docker.', 'laptop'],
 ];
 // Icon je Verbindung: bekannte Dienste direkt, sonst nach Katalog-Kategorie.
 const CONN_IC: Record<string, string> = { gmail: 'inbox', gcal: 'clock', gdrive: 'cloud', notion: 'book', slack: 'chat', calendly: 'clock', stripe: 'tag', paypal: 'tag', zoom: 'mic', zapier: 'shuffle' };
@@ -102,7 +103,7 @@ export function AgentSetup({ s, agent }: { s: State; agent: AgentT }) {
           const on = e.sharedWithAll || e.agentIds.includes(agent.id);
           return <Toggle key={e.id} icon="key" on={on} disabled={e.sharedWithAll} title={e.name} sub={<span className="mono">{varNames(e).map((v) => '$' + v).join(' · ')}{e.sharedWithAll ? ' · für alle Agenten' : ''}</span>} onClick={() => vaultPatch(e, !on)} />;
         }) : <p className="aset-note">Noch nichts im Tresor.</p>}
-        {usesVault && !agent.tools.includes('shell') && <p className="hint">Tresor-Einträge wirken nur mit dem Werkzeug „Befehle“.</p>}
+        {usesVault && !agent.tools.includes('shell') && !agent.tools.includes('computer') && <p className="hint">Tresor-Einträge wirken nur mit dem Werkzeug „Befehle“.</p>}
       </section>
       {/* reset */}
       <section className="aset-danger">

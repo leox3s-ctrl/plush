@@ -15,6 +15,8 @@ import { createEntry, updateEntry, deleteEntry, forgetAgent } from './vault.ts';
 import { startAutobuild } from './autobuild.ts';
 import { say, carryOn, stopGroup, createGroup, updateGroup, deleteGroup, forgetAgentInGroups } from './groups.ts';
 import { CATALOG, CATEGORIES, catalogEntry } from './catalog.ts';
+import { remove as removeComputer, status as computerStatus, stop as stopComputer, ensure as startComputer } from './computer.ts';
+import { handleUpgrade } from './vnc.ts';
 import { startLogin, finishLogin, setClient, forget, originOf } from './oauth.ts';
 import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender } from './mail.ts';
 
@@ -101,9 +103,31 @@ api.delete('/agents/:id', (c) => {
   for (const r of db.routines.filter((r) => r.agentId === a.id)) remove('routines', r.id);
   forgetAgent(a.id);
   forgetAgentInGroups(a.id);
+  void removeComputer(a.id);
   for (const t of db.threads.filter((t) => t.agentId === a.id)) remove('threads', t.id);
   remove('agents', a.id);
   log('Du', `entfernt: ${a.name}`);
+  return c.json({ ok: true });
+});
+// The agent's own computer (server/computer.ts): state, and stopping it by hand. It starts by itself on the first tool call.
+api.get('/agents/:id/computer', async (c) => {
+  const a = db.agents.find((x) => x.id === c.req.param('id'));
+  if (!a) return c.json({ error: 'Nicht gefunden' }, 404);
+  const s = await computerStatus(a.id);
+  return c.json({ state: s.state });
+});
+api.post('/agents/:id/computer/start', async (c) => {
+  const a = db.agents.find((x) => x.id === c.req.param('id'));
+  if (!a) return c.json({ error: 'Nicht gefunden' }, 404);
+  if (!a.tools.includes('computer')) return c.json({ error: 'Dieser Agent hat keinen eigenen Rechner.' }, 400);
+  try { await startComputer(a.id, workspaceOf(a.id)); } catch (e: any) { return c.json({ error: String(e?.message ?? e) }, 500); }
+  return c.json({ ok: true });
+});
+api.post('/agents/:id/computer/stop', async (c) => {
+  const a = db.agents.find((x) => x.id === c.req.param('id'));
+  if (!a) return c.json({ error: 'Nicht gefunden' }, 404);
+  if (isBusy(a.id)) return c.json({ error: 'Der Agent arbeitet gerade auf seinem Rechner.' }, 409);
+  await stopComputer(a.id);
   return c.json({ ok: true });
 });
 api.post('/agents/:id/message', async (c) => {
@@ -676,5 +700,7 @@ setInterval(() => {
 const port = Number(process.env.PORT ?? 4321);
 const hostname = process.env.HOST ?? '127.0.0.1';
 assertSafeBind(hostname);
-serve({ fetch: app.fetch, port, hostname }, () => console.log(`Teamwerk läuft auf http://${hostname}:${port}`));
+const server = serve({ fetch: app.fetch, port, hostname }, () => console.log(`Teamwerk läuft auf http://${hostname}:${port}`));
+// Live view of an agent's computer: WebSocket proxy to noVNC in its container (server/vnc.ts).
+server.on('upgrade', (req, socket, head) => { if (!handleUpgrade(req, socket, head)) socket.destroy(); });
 startAutobuild();

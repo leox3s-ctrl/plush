@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useStore, useOffline, call, ago, clock, when, dur, cadence, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status , threadsOf } from './api';
 import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold } from './ui';
 import { Chat, ApprovalCard, useSuggest } from './chat';
@@ -7,6 +7,8 @@ import { Select, type Opt } from './select';
 import { usePrefs, setPrefs, getPrefs, nextTheme, useAlerts, confetti, calmNow } from './prefs';
 import { Settings, WorkspaceMenu, Shortcuts, useGoKeys } from './settings';
 import { AgentSetup } from './agent-setup';
+// noVNC only loads when someone opens the screen tab.
+const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })));
 import { ThreadList } from './threads';
 import { HireDialog } from './hire';
 import './hire.css';
@@ -114,7 +116,7 @@ export function App() {
   if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? 'Der Server ist nicht erreichbar. Starte ihn mit „npm start“.' : 'Teamwerk startet …'}</p></div>;
   document.title = newCount ? `(${newCount}) Teamwerk` : 'Teamwerk';
   let view: ReactNode;
-  if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : 'chat'} thread={sub && sub !== 'setup' ? sub : undefined} key={agent.id} />;
+  if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : sub === 'screen' && agent.tools.includes('computer') ? 'screen' : 'chat'} thread={sub && sub !== 'setup' && sub !== 'screen' ? sub : undefined} key={agent.id} />;
   else if (route === 'g' && s.groups?.some((g) => g.id === arg)) { const g = s.groups.find((x) => x.id === arg)!; view = <GroupView s={s} g={g} key={g.id} />; }
   else if (route === 'inbox') view = <Inbox s={s} />;
   else if (route === 'routines') view = <Routines s={s} />;
@@ -393,8 +395,8 @@ function useLeitstandMotion(s: State, wrap: RefObject<HTMLDivElement | null>) {
 }
 
 /* ---------------- agent ---------------- */
-function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'chat' | 'setup'; thread?: string }) {
-  const setTab = (t: 'chat' | 'setup') => go(`a/${agent.id}${t === 'setup' ? '/setup' : ''}`);
+function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'chat' | 'setup' | 'screen'; thread?: string }) {
+  const setTab = (t: 'chat' | 'setup' | 'screen') => go(`a/${agent.id}${t === 'chat' ? '' : '/' + t}`);
   const threads = threadsOf(s, agent.id);
   const th = threads.find((t) => t.id === thread) ?? threads[0];
   useEffect(() => { if (thread && s.threads && !s.threads.some((t) => t.id === thread)) go('a/' + agent.id); }, [thread, s.threads?.length]);
@@ -407,10 +409,12 @@ function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'c
         <span key={st} className={'pill ' + st} role="status">{STATUS[st]}</span>
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'chat'} aria-label="Gespräch" onClick={() => setTab('chat')}><Icon n="chat" size={15} /><span>Gespräch</span></button>
+          {agent.tools.includes('computer') && <button role="tab" aria-selected={tab === 'screen'} aria-label="Bildschirm" onClick={() => setTab('screen')}><Icon n="laptop" size={15} /><span>Bildschirm</span></button>}
           <button role="tab" aria-selected={tab === 'setup'} aria-label="Einstellungen" onClick={() => setTab('setup')}><Icon n="gear" size={15} /><span>Einstellungen</span></button>
         </div>
       </header>
-      {tab === 'chat' ? <div className="agent-body"><ThreadList s={s} agent={agent} current={th.id} /><div className="agent-chat"><Chat s={s} agent={agent} threadId={th.id} key={th.id} /></div></div> : <AgentSetup s={s} agent={agent} />}
+      {tab === 'chat' ? <div className="agent-body"><ThreadList s={s} agent={agent} current={th.id} /><div className="agent-chat"><Chat s={s} agent={agent} threadId={th.id} key={th.id} /></div></div>
+        : tab === 'screen' ? <Suspense fallback={null}><Screen s={s} agent={agent} /></Suspense> : <AgentSetup s={s} agent={agent} />}
     </div>
   );
 }

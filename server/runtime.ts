@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
@@ -11,6 +12,7 @@ import { catalogEntry } from './catalog.ts';
 import { nativeServer } from './native.ts';
 import { mailServer, mailPromptLine, mailPassword, MAIL_TOOLS } from './mail.ts';
 import { humanize, toolInfo, readableInput } from './toolinfo.ts';
+import { computerServer, computerPrompt, setBusyCheck, isPcTool, PC, PC_SHELL, PC_SAFE } from './computer.ts';
 
 type Live = { runId: string; threadId: string; abort: AbortController; text: string; attachments: Attachment[] };
 const running = new Map<string, Live>();
@@ -25,11 +27,15 @@ export const groupHooks: {
 
 export const liveText = () => Object.fromEntries([...running].map(([id, l]) => [id, l.text]));
 export const isBusy = (agentId: string) => running.has(agentId);
+setBusyCheck(isBusy);
 
 /** Environment for the Claude Code process: your login, a server token or an API key. */
 function childEnv() {
   const env: Record<string, string | undefined> = { ...process.env };
   for (const k of Object.keys(env)) if (k.startsWith('CLAUDE') && k !== 'CLAUDE_CODE_OAUTH_TOKEN' && k !== 'CLAUDE_CONFIG_DIR') delete env[k];
+  // Teamwerk's own configuration (Supabase, SMTP, other keys of this machine) is none of the agents' business:
+  // shell commands inherit this environment. ANTHROPIC_* stays for Claude Code and is hidden from the shell by shellSandbox.
+  for (const k of Object.keys(env)) if (/^(SUPABASE|TEAMWERK|VITE_|SMTP|IMAP)/i.test(k) || (!k.startsWith('ANTHROPIC_') && !k.startsWith('CLAUDE') && /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|TOKEN|CREDENTIAL/i.test(k))) delete env[k];
   env.CLAUDE_AGENT_SDK_CLIENT_APP = 'teamwerk/0.1.0';
   // Agents only get the connectors Teamwerk hands them. Without this, Claude Code pulls in every
   // claude.ai connector of the logged-in account and inlines all their tool definitions (~580k tokens).
@@ -168,6 +174,14 @@ function stepLabel(name: string, input: any, cons?: ConMap, mails?: MailMap): st
     if (n === 'Read') return `Liest ${path.basename(String(input.file_path ?? ''))}`;
     if (n === 'Write' || n === 'Edit' || n === 'MultiEdit' || n === 'NotebookEdit') return `Schreibt ${path.basename(String(input.file_path ?? input.notebook_path ?? ''))}`;
     if (n === 'Bash') return `Führt aus: ${short(input.command, 60)}`;
+    if (n === 'SandboxNetworkAccess') return `Befehl will ins Netz: ${short(input.host, 50)}`;
+    if (n === PC_SHELL) return `Führt auf seinem Rechner aus: ${short(input.command, 50)}`;
+    if (n === `mcp__${PC}__screenshot`) return 'Schaut auf seinen Bildschirm';
+    if (n === `mcp__${PC}__click`) return `Klickt bei ${input.x},${input.y}`;
+    if (n === `mcp__${PC}__type`) return `Tippt: ${short(input.text, 50)}`;
+    if (n === `mcp__${PC}__key`) return `Drückt ${short(input.keys, 40)}`;
+    if (n === `mcp__${PC}__scroll`) return 'Scrollt';
+    if (n === `mcp__${PC}__open_url`) return `Öffnet ${new URL(input.url).hostname} im Browser`;
     if (n === 'Glob' || n === 'Grep') return 'Durchsucht Dateien';
     if (n === 'hand_off') return `Übergibt an ${short(input.agent, 30)}`;
     if (n === 'ask_human') return 'Fragt dich etwas';
@@ -253,6 +267,26 @@ function realish(p: string): string {
     cur = parent;
   }
 }
+
+/**
+ * Shell commands run in the OS sandbox of Claude Code (Seatbelt on macOS, bubblewrap on Linux): they read and write
+ * only in the agent's own workspace, never Teamwerk's files (secrets.json, db.json, auth.env, other workspaces) or the
+ * keys of this machine, and never see the Claude login from the environment. There is no way out of the sandbox
+ * (allowUnsandboxedCommands: false), and a missing sandbox stops the run instead of running commands unprotected.
+ * Bash still goes through canUseTool and the Freiraum; a command that wants a new host asks there as SandboxNetworkAccess.
+ */
+export function shellSandbox(agentId: string) {
+  const home = os.homedir(), ws = realish(path.resolve(workspaceOf(agentId)));
+  const denyRead = [realish(path.resolve('.')), realish(DATA), process.env.CLAUDE_CONFIG_DIR,
+    ...['.ssh', '.claude', '.config', '.aws', '.docker', '.kube', '.gnupg', '.netrc', '.npmrc', '.git-credentials', '.pgpass'].map((p) => path.join(home, p))];
+  return {
+    enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: false, allowUnsandboxedCommands: false,
+    filesystem: { denyRead: denyRead.filter((p): p is string => !!p), allowRead: [ws], allowWrite: [ws] },
+    credentials: { envVars: ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'].map((name) => ({ name, mode: 'deny' as const })) },
+  };
+}
+const SANDBOX_MISSING = 'Die Shell-Sandbox läuft auf diesem Rechner nicht, deshalb führt dieser Agent keine Befehle aus. Unter Linux: sudo apt install bubblewrap socat. Oder nimm dem Agenten die Shell weg.';
+
 function insideWorkspace(agentId: string, file: unknown): boolean {
   if (typeof file !== 'string' || !file.trim()) return false;
   const root = realish(path.resolve(workspaceOf(agentId)));
@@ -556,8 +590,10 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     if (now - lastEmit > 70) { lastEmit = now; emit({ type: 'delta', agentId: agent.id, text: live.text }); }
     else if (!pending) pending = setTimeout(() => { pending = null; lastEmit = Date.now(); emit({ type: 'delta', agentId: agent.id, text: live.text }); }, 80);
   };
-  const builtin = [...(agent.tools.includes('web') ? ['WebSearch', 'WebFetch'] : []), ...(agent.tools.includes('files') ? ['Read', 'Write', 'Edit', 'Glob', 'Grep'] : []), ...(agent.tools.includes('shell') ? ['Bash'] : [])];
+  const builtin = [...(agent.tools.includes('web') ? ['WebSearch', 'WebFetch'] : []), ...(agent.tools.includes('files') ? ['Read', 'Write', 'Edit', 'Glob', 'Grep'] : []), ...(agent.tools.includes('shell') && !agent.tools.includes('computer') ? ['Bash'] : [])];
   const mcpServers: Record<string, any> = { team: teamTools(agent, run, depth, abort.signal) };
+  // Own computer: commands and the desktop run in the agent's container, file tools stay on the host (same folder).
+  if (agent.tools.includes('computer')) mcpServers[PC] = computerServer(agent.id, cwd, abort.signal);
   const usable: string[] = [], offline: string[] = [];
   const cons: ConMap = new Map();
   // Built-in connectors ask the human themselves, with the full text on an "outward" card.
@@ -598,6 +634,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     usable.push(`- ${c.name} (Werkzeuge mcp__${key}__…)${does ? ': ' + does : ''}`);
   }
   let sys = systemPrompt(agent);
+  if (agent.tools.includes('computer')) sys += computerPrompt();
   if (usable.length) sys += `\n\nDEINE VERBINDUNGEN\n${usable.join('\n')}\nNutze sie, statt den Menschen nach Daten zu fragen, die dort stehen. Ob ein Aufruf vorher ein Ja braucht, regelt Teamwerk für dich; frag nicht selbst nach.`;
   if (thread.tgChat) {
     const who = db.settings.telegramChat?.links.find((l) => l.chatId === thread.tgChat)?.name;
@@ -610,15 +647,18 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     settingSources: [], tools: builtin, includePartialMessages: true, maxTurns: 60, abortController: abort,
     // 'default' so file writes reach canUseTool too; the Freiraum table decides there, read fresh on every call.
     permissionMode: 'default', mcpServers, mcpServersDelivery: 'initialize',
+    ...(builtin.includes('Bash') ? { sandbox: shellSandbox(agent.id) } : {}),
     canUseTool: async (toolName: string, input: Record<string, unknown>, ctx: any) => {
       if (touchesData(agent.id, toolName, input)) return { behavior: 'deny', message: 'Auf Teamwerks eigene Daten (Schlüssel, Datenbank, andere Arbeitsordner) haben Agenten keinen Zugriff.' };
       // Tresor: a command with $NAME always waits for a human, even if Bash is always allowed.
-      const vars = toolName === 'Bash' ? referenced(agent.id, input.command) : [];
+      const isShell = toolName === 'Bash' || toolName === PC_SHELL;
+      const vars = isShell ? referenced(agent.id, input.command) : [];
       // Mailbox tools run in-process like the team tools, but count as a connection and go through the Freiraum.
       // send is the exception: it asks for an outward approval itself, with the full message as draft.
       const m = splitMcp(toolName), mc = m ? mails.get(m.key) : undefined;
       if (mc && m!.tool === 'send') return { behavior: 'allow', updatedInput: input };
-      if (!vars.length && (SAFE.has(toolName) || (ctx?.mcpServer?.source === 'sdk' && !mc) || toolName.startsWith('mcp__team__') || agent.alwaysAllow.includes(toolName))) return { behavior: 'allow', updatedInput: input };
+      // The computer server is in-process too, but its tools act like Bash and go through the Freiraum (screenshot excepted).
+      if (!vars.length && (SAFE.has(toolName) || PC_SAFE.has(toolName) || (ctx?.mcpServer?.source === 'sdk' && !mc && !isPcTool(toolName)) || toolName.startsWith('mcp__team__') || agent.alwaysAllow.includes(toolName))) return { behavior: 'allow', updatedInput: input };
       const names = [...new Set(vars.map((v) => v.name))];
       const req = {
         kind: 'tool' as const, toolName, agentId: agent.id,
@@ -634,8 +674,8 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         : m && c ? await toolInfo(c.con, c.headers, m.tool) : undefined;
       const ap = await ask(agent, run, {
         ...req,
-        title: m ? `${mc?.name ?? c?.con.name ?? humanize(m.key)}: ${info?.title || humanize(m.tool)}` : ctx?.title || stepLabel(toolName, input),
-        detail: toolName === 'Bash' ? String(input.command ?? '') : readableInput(input),
+        title: isPcTool(toolName) ? stepLabel(toolName, input) : m ? `${mc?.name ?? c?.con.name ?? humanize(m.key)}: ${info?.title || humanize(m.tool)}` : ctx?.title || stepLabel(toolName, input),
+        detail: isShell ? String(input.command ?? '') : readableInput(input),
         ...(info?.description ? { about: info.description } : {}),
         ...(info?.readOnly ? { effect: 'read' as const } : info?.destructive ? { effect: 'destructive' as const } : {}),
       }, ctx?.signal);
@@ -649,7 +689,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     hooks: {
       // Forces the permission check for commands with Tresor variables, so canUseTool always sees them.
       PreToolUse: [
-        { matcher: 'Bash', hooks: [async (h: any) => (referenced(agent.id, h?.tool_input?.command).length ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: 'Nutzt den Tresor' } } : {})] },
+        { matcher: `Bash|${PC_SHELL}`, hooks: [async (h: any) => (referenced(agent.id, h?.tool_input?.command).length ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: 'Nutzt den Tresor' } } : {})] },
         // Teamwerk's own data stays off limits, whether or not Claude Code would ask first.
         { matcher: 'Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep', hooks: [async (h: any) => (touchesData(agent.id, h?.tool_name, h?.tool_input ?? {}) ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'Auf Teamwerks eigene Daten (Schlüssel, Datenbank, andere Arbeitsordner) haben Agenten keinen Zugriff.' } } : {})] },
       ],
@@ -698,6 +738,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     if (!abort.signal.aborted) err ||= short(e?.message ?? e, 300);
   }
   if (pending) clearTimeout(pending);
+  if (err && !final && builtin.includes('Bash') && /sandbox/i.test(err) && /unavailable|not available|bubblewrap|bwrap|socat|dependenc|unsupported/i.test(err)) err = SANDBOX_MISSING;
   const stopped = abort.signal.aborted;
   if (err && thread.sessionId && !final && /conversation|session/i.test(err)) { thread.sessionId = undefined; thread.ctx = undefined; }
   // [[Reaktion: 👍]] instead of an empty "Okay": the emoji goes onto the message that started the run.

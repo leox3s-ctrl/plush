@@ -6,5 +6,6 @@ export default defineConfig({
   envDir: '..',
   plugins: [react()],
   build: { outDir: 'dist', emptyOutDir: true },
-  server: { proxy: { '/api': `http://127.0.0.1:${process.env.API_PORT ?? 4321}` } },
+  // ws: the live view of an agent's computer is a WebSocket under /api.
+  server: { proxy: { '/api': { target: `http://127.0.0.1:${process.env.API_PORT ?? 4321}`, ws: true } } },
 });

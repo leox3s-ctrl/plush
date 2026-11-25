@@ -111,7 +111,7 @@ export function markUsed(vars: VaultVar[], agent: Agent) {
 export function promptSection(agent: Agent): string {
   const list = entriesFor(agent.id);
   if (!list.length) return '';
-  const shell = agent.tools.includes('shell');
+  const shell = agent.tools.includes('shell') || agent.tools.includes('computer');
   const lines = list.map((e) => {
     const vars = varNames(e).map((v) => '$' + v).join(', ');
     return `- ${e.name} (${e.kind === 'login' ? 'Login' : 'Schlüssel'}): ${vars}${e.url ? ` · ${e.url}` : ''}${e.description ? ` · ${e.description}` : ''}`;
@@ -120,7 +120,7 @@ export function promptSection(agent: Agent): string {
 
 TRESOR (Zugangsdaten, deren Werte du nie siehst)
 ${lines.join('\n')}
-- ${shell ? 'Nutze sie nur in Befehlen (Bash) und schreib sie genau so: $NAME. Der Server setzt den Wert erst nach der Freigabe ein.' : 'Du hast kein Werkzeug „Befehle“, deshalb kannst du sie gerade nicht nutzen. Sag dem Menschen Bescheid, wenn du sie brauchst.'}
+- ${shell ? `Nutze sie nur in Befehlen (${agent.tools.includes('computer') ? 'mcp__computer__shell' : 'Bash'}) und schreib sie genau so: $NAME. Der Server setzt den Wert erst nach der Freigabe ein.` : 'Du hast kein Werkzeug „Befehle“, deshalb kannst du sie gerade nicht nutzen. Sag dem Menschen Bescheid, wenn du sie brauchst.'}
 - Ein Programm oder Skript bekommt den Wert nur, wenn die Variable im Befehl selbst steht, z. B. NAME="$NAME" python skript.py.
 - In Ausgaben steht statt des Werts [Tresor: NAME]. Versuch nie, einen Wert anzuzeigen, zu speichern oder weiterzugeben, und schick ihn nur an den Dienst, zu dem er gehört.
 - Das Ja des Menschen für solche Befehle holt das System selbst ein. Ruf dafür nicht request_approval auf.`;

@@ -61,6 +61,32 @@ bestätigt, ist drin. Die Liste liegt in `data/db.json`.
 Wer in `TEAMWERK_ALLOWED_EMAILS` steht, ist immer Admin und lässt sich nur dort entfernen. Die Rechte prüft
 der Server; Log, Chat und Freigaben zeigen mit Anmeldung den Namen statt „Du“.
 
+## Befehle und eigener Rechner
+
+**Befehle** (Werkzeug `shell`): Bash läuft in der Sandbox von Claude Code (macOS: Seatbelt, Linux: bubblewrap).
+Ein Befehl liest und schreibt nur im eigenen Arbeitsordner, sieht weder `data/`, `auth.env` noch `~/.ssh` oder
+`~/.claude` und bekommt keine Schlüssel aus der Umgebung. Fehlt die Sandbox, läuft kein Befehl, statt ungeschützt
+zu laufen. Unter Linux deshalb vorher: `sudo apt install bubblewrap socat`.
+
+**Eigener Rechner** (Werkzeug `computer`, ersetzt „Befehle“): Jeder Agent bekommt einen Docker-Container mit
+Linux-Desktop, Chromium, Python und Node (`server/computer.ts`, Image aus `computer/`). Teamwerk, die Schlüssel und
+der Freiraum bleiben auf dem Host, im Container laufen nur die Werkzeuge (`shell`, `screenshot`, `click`, `type`,
+`key`, `scroll`, `open_url`). Eingehängt ist nur der eigene Arbeitsordner. Der Container startet beim ersten Aufruf
+und hält nach 10 Minuten ohne Aufruf an; das Löschen des Agenten entfernt ihn.
+
+```bash
+docker build -t teamwerk-computer computer/
+```
+
+**Live-Ansicht:** Der Tab „Bildschirm“ am Agenten zeigt seinen Rechner live (noVNC, `web/src/screen.tsx`). Standard
+ist Zuschauen; mit „Eingreifen“ gehen Maus und Tastatur an den Rechner, etwa um dich selbst irgendwo anzumelden,
+ohne dem Agenten ein Passwort zu geben. noVNC ist nur an 127.0.0.1 gebunden; die Oberfläche erreicht es über einen
+WebSocket-Proxy hinter der Anmeldung (`server/vnc.ts`), der auch den Origin prüft. Ein Reverse Proxy davor muss
+WebSockets durchreichen (`Upgrade`/`Connection`-Header). Solange jemand zuschaut, hält der Rechner nicht an.
+
+Einstellbar per Umgebung: `TEAMWERK_COMPUTER_IDLE_MIN` (10), `TEAMWERK_COMPUTER_MEMORY` (1g),
+`TEAMWERK_COMPUTER_CPUS` (1), `TEAMWERK_COMPUTER_IMAGE` (teamwerk-computer).
+
 ## Auf einem VPS betreiben
 
 Mit Anmeldung (siehe oben) kann der Server mit `HOST=0.0.0.0` laufen, gehört aber trotzdem hinter
