@@ -126,10 +126,9 @@ export function App() {
   else if (route === 'mitglieder') view = <Members s={s} />;
   else if (route === 'brain') view = <Brain s={s} />;
   else if (route === 'runs') view = <Runs s={s} id={arg} key={arg ?? 'list'} />;
-  else if (route === 'provider') view = <Provider s={s} />;
   else if (route === 'connections') view = <Connections s={s} />;
   else if (route === 'freiraum' || route === 'autopilot') view = <Freiraum s={s} />;
-  else if (route === 'settings') view = <Settings s={s} section={arg} onKeys={() => setKeys(true)} />;
+  else if (route === 'settings' || route === 'provider') view = <Settings s={s} section={route === 'provider' ? 'modelle' : arg} onKeys={() => setKeys(true)} models={<Provider s={s} />} />;
   else if (route === 'vault') view = <Vault s={s} />;
   else view = <Board s={s} />;
   return (
@@ -224,8 +223,8 @@ function Palette({ s, close }: { s: State; close: () => void }) {
     { to: 'board', label: 'Dashboard', sub: 'Alle Agenten auf einen Blick' }, { to: 'inbox', label: 'Inbox', sub: 'Ja, Nein und Fragen deiner Agenten' },
     { to: 'routines', label: 'Automationen', sub: 'Zeitpläne und Webhooks' }, { to: 'brain', label: 'Wissen', sub: 'Was jeder Agent über deinen Betrieb weiß' },
     { to: 'runs', label: 'Aktivität', sub: 'Was gelaufen ist' }, { to: 'hire', label: 'Agent einstellen', sub: 'Vorlage oder eigene Stelle' },
-    { to: 'provider', label: 'Modelle', sub: 'Abo, Token, API-Key, Verbindungen' }, { to: 'freiraum', label: 'Freiraum', sub: 'Wie viel Agenten ohne dich dürfen' },
-    { to: 'settings', label: 'Einstellungen', sub: 'Team, Darstellung, Benachrichtigungen, Ruhezeiten' },
+    { to: 'settings/modelle', label: 'Modelle', sub: 'Einstellungen · Abo, Token, API-Key, eigener Endpunkt' }, { to: 'freiraum', label: 'Freiraum', sub: 'Wie viel Agenten ohne dich dürfen' },
+    { to: 'settings', label: 'Einstellungen', sub: 'Team, Modelle, Darstellung, Benachrichtigungen, Ruhezeiten' },
     { to: 'vault', label: 'Tresor', sub: 'Passwörter, Logins und Schlüssel für Agenten' },
   ] as { to: string; label: string; sub: string; bot?: AgentT }[];
   const hits = all.filter((x) => !q || (x.label + ' ' + x.sub).toLowerCase().includes(q.toLowerCase())).slice(0, 9);
@@ -1017,8 +1016,7 @@ function Provider({ s }: { s: State }) {
         text: p.hasApiKey ? 'Prüf in der Anthropic Console, ob der Key noch gilt und Guthaben da ist.' : 'Einen Key legst du in der Anthropic Console an.',
         act: 'Neuen Key eintragen', run: () => focus(keyRef) };
   return (
-    <div className="page pv-page">
-      <Title h="Modelle" p="Worauf deine Agenten laufen und womit sie sich verbinden." />
+    <div className="pv-page pv-embed">
       <div className={'pv-now s-' + state} style={{ '--i': 0 } as any}>
         <span className="pv-now-ic"><Icon n="cpu" size={20} /></span>
         <span className="grow pv-now-t">
@@ -1060,7 +1058,6 @@ function Provider({ s }: { s: State }) {
           <section className="card form" style={{ '--i': 2 } as any}>
             <h3 className="wide pv-h"><span className="pv-hic tone-amber"><Icon n="gear" size={15} /></span>Allgemein</h3>
             <div className="field"><span>Standard-Modell</span><Select label="Standard-Modell" value={shown} options={modelOpts(s, true)} onChange={(v) => set({ defaultModel: v })} /></div>
-            <label>Teamname<input defaultValue={p.workspace} onBlur={(e) => e.target.value.trim() && e.target.value !== p.workspace && set({ workspace: e.target.value.trim() })} /></label>
             <p className="wide mut small">Das Modell gilt für neue Agenten, Entwürfe und den Prüfer.</p>
           </section>
           <section className="card" style={{ '--i': 3 } as any}>

@@ -48,7 +48,7 @@ export const SHORTCUTS: [string[], string][] = [
   [['G', 'L'], 'Aktivität'], [['G', 'E'], 'Einstellungen'], [['G', 'M'], 'Modelle'], [['G', 'T'], 'Darstellung wechseln'],
   [['J', 'K'], 'Inbox: Anfrage wechseln'], [['A', 'R'], 'Inbox: freigeben, ablehnen'], [['Esc'], 'Schließen'],
 ];
-const GO: Record<string, string> = { d: 'board', i: 'inbox', a: 'routines', w: 'brain', l: 'runs', e: 'settings/team', m: 'provider' };
+const GO: Record<string, string> = { d: 'board', i: 'inbox', a: 'routines', w: 'brain', l: 'runs', e: 'settings/team', m: 'settings/modelle' };
 
 /** "?" opens the cheat sheet, "g" then a letter jumps to a page. */
 export function useGoKeys(openKeys: () => void, cycleTheme: () => void) {
@@ -115,7 +115,7 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
       <div className="wsm-group">
         {item('gear', 'Einstellungen', () => to('settings'))}
         {item('user', 'Mitglieder', () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
-        {item('cpu', 'Modelle', () => to('provider'), <small>{provider}</small>)}
+        {item('cpu', 'Modelle', () => to('settings/modelle'), <small>{provider}</small>)}
         {item('plug', 'Verbindungen', () => to('connections'), <>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</>)}
         {item('shield', 'Freiraum', () => to('freiraum'), <small>{modeLabel(s.settings.mode)}</small>)}
         {item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
@@ -147,6 +147,7 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
 /* ---------------- settings page: one sub-page per section, each with its own address ---------------- */
 const SECTIONS: { id: string; label: string; icon: string; scope: string }[] = [
   { id: 'team', label: 'Team', icon: 'board', scope: 'Gilt für alle, die dieses Teamwerk benutzen.' },
+  { id: 'modelle', label: 'Modelle', icon: 'cpu', scope: 'Worauf deine Agenten laufen und womit sie sich verbinden. Gilt für das ganze Team.' },
   { id: 'darstellung', label: 'Darstellung', icon: 'sun', scope: 'Nur für diesen Browser.' },
   { id: 'benachrichtigungen', label: 'Benachrichtigungen', icon: 'inbox', scope: 'Browser-Hinweise gelten nur hier, Ruhezeiten für das ganze Team.' },
   { id: 'daten', label: 'Daten & Nutzung', icon: 'runs', scope: 'Verbrauch, Speicher und Sicherung.' },
@@ -154,7 +155,8 @@ const SECTIONS: { id: string; label: string; icon: string; scope: string }[] = [
   ...(inDesktop ? [{ id: 'desktop', label: 'Desktop-App', icon: 'cloud', scope: 'Nur für die Teamwerk-App auf diesem Mac.' }] : []),
 ];
 
-export function Settings({ s, section, onKeys }: { s: State; section?: string; onKeys: () => void }) {
+/** models: die Modelle-Ansicht kommt aus App.tsx herein, damit settings.tsx App nicht importieren muss. */
+export function Settings({ s, section, onKeys, models }: { s: State; section?: string; onKeys: () => void; models: ReactNode }) {
   const cur = SECTIONS.find((x) => x.id === section) ?? SECTIONS[0];
   return (
     <div className="page settings">
@@ -170,6 +172,7 @@ export function Settings({ s, section, onKeys }: { s: State; section?: string; o
         <div className="set-body" key={cur.id}>
           <header className="set-head"><h2>{cur.label}</h2><p className="mut">{cur.scope}</p></header>
           {cur.id === 'team' && <TeamSection s={s} />}
+          {cur.id === 'modelle' && models}
           {cur.id === 'darstellung' && <LookSection />}
           {cur.id === 'benachrichtigungen' && <><AlertsSection /><QuietSection s={s} /></>}
           {cur.id === 'daten' && <DataSection s={s} />}

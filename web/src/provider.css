@@ -89,3 +89,7 @@
   .pv .keyrow { padding-left: 14px; }
   .pv .pv-custom { padding-left: 14px; }
 }
+
+/* In den Einstellungen: schmalere Spalte, deshalb untereinander statt nebeneinander. */
+.pv-embed { display: flex; flex-direction: column; gap: 16px; }
+.pv-embed .split { grid-template-columns: minmax(0, 1fr); }
