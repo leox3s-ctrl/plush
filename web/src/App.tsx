@@ -558,10 +558,13 @@ const KINDS: Opt[] = [
 ];
 type RoutineForm = { name: string; agentId: string; kind: string; weekday: string; time: string; prompt: string };
 /** Ready-made routines for the empty page. `tool` picks a fitting agent if there is one. */
-const ROUTINE_TPL: (RoutineForm & { tool?: string; chief?: boolean })[] = [
+const ROUTINE_TPL: (RoutineForm & { tool?: string; chief?: boolean; connect?: string })[] = [
   { name: 'Branchen-News am Morgen', agentId: '', kind: 'weekdays', weekday: '1', time: '07:00', tool: 'web', prompt: 'Fasse die wichtigsten Branchen-News seit gestern in höchstens fünf Punkten zusammen, jeweils mit Quelle.' },
   { name: 'Wettbewerber-Check', agentId: '', kind: 'weekly', weekday: '1', time: '08:00', tool: 'web', prompt: 'Prüfe die Websites unserer Wettbewerber auf Änderungen bei Angebot, Preisen und Stellenanzeigen. Melde nur, was neu ist.' },
   { name: 'Wochenrückblick', agentId: '', kind: 'weekly', weekday: '5', time: '16:00', chief: true, prompt: 'Fasse zusammen, was das Team diese Woche erledigt hat, was offen ist und was nächste Woche ansteht.' },
+  // Only shown once Mandatswerk is connected.
+  { name: 'Pipeline-Check', agentId: '', kind: 'weekdays', weekday: '1', time: '08:00', connect: 'mandatswerk', prompt: 'Geh in Mandatswerk alle Aufträge durch, die gerade laufen oder Ergebnisse haben. Melde je Auftrag: neue Kandidaten mit Score ab 8, die noch niemand bewertet hat, und Kandidaten in „Angesprochen“ oder „Im Gespräch“ ohne Notiz. Nur Auftrag, Name und was zu tun ist. Ändere nichts.' },
+  { name: 'Kundenbericht', agentId: '', kind: 'weekly', weekday: '5', time: '14:00', connect: 'mandatswerk', prompt: 'Schreib für jeden Auftrag mit Ergebnissen in Mandatswerk einen kurzen Statusbericht an den Kunden: wie viele Kandidaten in welcher Stufe sind, wer beim Kunden vorgestellt ist und was nächste Woche ansteht. Als Entwurf im Chat, ohne Kontaktdaten der Kandidaten. Verschick nichts.' },
 ];
 const WEEK = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const PERIOD: Record<string, number> = { hourly: 36e5, daily: 864e5, weekdays: 864e5, weekly: 7 * 864e5, monthly: 30 * 864e5 };
@@ -595,11 +598,14 @@ function Routines({ s }: { s: State }) {
     act(call('POST', '/routines', { ...f, weekday: Number(f.weekday) })).then((r) => { if (r) { setF(null); toast('Automation angelegt.'); } });
   };
   const fromTpl = (t: (typeof ROUTINE_TPL)[number]) => {
-    const pickAgent = (t.chief && s.agents.find((a) => a.isChief)) || (t.tool && s.agents.find((a) => !a.isChief && a.tools.includes(t.tool!))) || s.agents[0];
-    const { tool, chief, ...rest } = t;
+    const viaCon = t.connect ? new Set(s.connectors.filter((c) => c.catalogId === t.connect).map((c) => c.id)) : null;
+    const pickAgent = (t.chief && s.agents.find((a) => a.isChief)) || (viaCon && s.agents.find((a) => a.connectors.some((id) => viaCon.has(id))))
+      || (t.tool && s.agents.find((a) => !a.isChief && a.tools.includes(t.tool!))) || s.agents[0];
+    const { tool, chief, connect, ...rest } = t;
     setF({ ...rest, agentId: pickAgent?.id ?? '' });
   };
   const list = s.routines.filter((r) => !gone(r.id));
+  const tpls = ROUTINE_TPL.filter((t) => !t.connect || s.connectors.some((c) => c.catalogId === t.connect));
   const now = useTick(list.some((r) => r.enabled && r.nextAt && r.nextAt - Date.now() < 36e5) ? 1000 : 30000);
   const busyOf = (r: RoutineT) => {
     const th = new Set(s.threads.filter((t) => t.routineId === r.id).map((t) => t.id));
@@ -716,7 +722,7 @@ function Routines({ s }: { s: State }) {
           <b>Noch keine Automation</b>
           <p>Nimm eine Vorlage oder leg selbst fest, wer wann von selbst anfängt.</p>
           <div className="rt-tpls">
-            {ROUTINE_TPL.map((t, i) => (
+            {tpls.map((t, i) => (
               <button key={t.name} className="rt-tpl" style={{ '--i': i } as CSSProperties} onClick={() => fromTpl(t)}>
                 <small className="mono">{KINDS.find((k) => k.value === t.kind)?.label}{t.kind === 'weekly' ? ` · ${DAYS[Number(t.weekday) % 7]}` : ''} · {t.time}</small>
                 <b>{t.name}</b>
@@ -724,13 +730,16 @@ function Routines({ s }: { s: State }) {
                 <em>Übernehmen <Icon n="arrow" size={13} /></em>
               </button>
             ))}
-            <button className="rt-tpl ghost" style={{ '--i': ROUTINE_TPL.length } as CSSProperties} onClick={() => setF(blank)}><span className="rt-plus"><Icon n="plus" size={16} /></span><b>Eigene Automation</b><span>leer anfangen</span></button>
+            <button className="rt-tpl ghost" style={{ '--i': tpls.length } as CSSProperties} onClick={() => setF(blank)}><span className="rt-plus"><Icon n="plus" size={16} /></span><b>Eigene Automation</b><span>leer anfangen</span></button>
           </div>
         </div>
       )}
       {f && (
         <Sheet title="Neue Automation" close={() => setF(null)}>
           <form className="form sheet-form" onSubmit={submit}>
+            {!f.name && !f.prompt && tpls.length > 0 && (
+              <div className="wide rt-chips"><span className="mut small">Vorlage</span>{tpls.map((t) => <button key={t.name} type="button" className="btn ghost small" onClick={() => fromTpl(t)}>{t.name}</button>)}</div>
+            )}
             <label className="wide">Name<input value={f.name} onChange={(e) => set('name')(e.target.value)} placeholder="z. B. Branchen-News am Morgen" /></label>
             <div className="field wide"><span>Agent</span><Select label="Agent" value={f.agentId} options={s.agents.map((a) => ({ value: a.id, label: a.name, group: a.box }))} onChange={set('agentId')} /></div>
             <div className="field"><span>Wann</span><Select label="Wann" value={f.kind} options={KINDS} onChange={set('kind')} /></div>

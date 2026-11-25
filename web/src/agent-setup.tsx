@@ -15,7 +15,7 @@ const TOOLS: [string, string, string, string][] = [
 ];
 // Icon je Verbindung: bekannte Dienste direkt, sonst nach Katalog-Kategorie.
 const CONN_IC: Record<string, string> = { gmail: 'inbox', gcal: 'clock', gdrive: 'cloud', notion: 'book', slack: 'chat', calendly: 'clock', stripe: 'tag', paypal: 'tag', zoom: 'mic', zapier: 'shuffle' };
-const CAT_IC: Record<string, string> = { 'Büro & Kalender': 'clock', Nachrichten: 'chat', 'Kunden & Vertrieb': 'user', 'Finanzen & Verträge': 'tag', 'Aufgaben & Projekte': 'check', 'Marketing & Newsletter': 'send', 'Social Media': 'chat', 'Design & Video': 'spark', 'Website & Shop': 'globe', Meetings: 'mic', Automatisierung: 'shuffle', 'Reisen & Alltag': 'pin', 'Gesundheit & Sport': 'play' };
+const CAT_IC: Record<string, string> = { 'Büro & Kalender': 'clock', Nachrichten: 'chat', 'Kunden & Vertrieb': 'user', Recruiting: 'user', 'Finanzen & Verträge': 'tag', 'Aufgaben & Projekte': 'check', 'Marketing & Newsletter': 'send', 'Social Media': 'chat', 'Design & Video': 'spark', 'Website & Shop': 'globe', Meetings: 'mic', Automatisierung: 'shuffle', 'Reisen & Alltag': 'pin', 'Gesundheit & Sport': 'play' };
 const connIcon = (s: State, catalogId?: string) => (catalogId && (CONN_IC[catalogId] ?? CAT_IC[s.catalog?.find((x) => x.id === catalogId)?.cat ?? ''])) || 'plug';
 
 /** Agent settings as one calm column: who it is, what it follows, what it may use. */

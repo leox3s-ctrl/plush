@@ -69,7 +69,12 @@ api.get('/events', (c) =>
 );
 
 // ---- agents ----
-api.post('/agents', async (c) => c.json(publicAgent(createAgent(await c.req.json()))));
+api.post('/agents', async (c) => {
+  const b = await c.req.json();
+  // Handing a connection to an agent is an admin decision, same as in PATCH.
+  if (!isAdmin()) delete b.connectors;
+  return c.json(publicAgent(createAgent(b)));
+});
 api.patch('/agents/:id', async (c) => {
   const a = db.agents.find((x) => x.id === c.req.param('id'));
   if (!a) return c.json({ error: 'Nicht gefunden' }, 404);

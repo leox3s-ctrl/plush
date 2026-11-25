@@ -31,7 +31,7 @@ export type CatalogEntry = {
 };
 
 export const CATEGORIES = [
-  'Büro & Kalender', 'Nachrichten', 'Kunden & Vertrieb', 'Finanzen & Verträge', 'Aufgaben & Projekte', 'Marketing & Newsletter',
+  'Büro & Kalender', 'Nachrichten', 'Kunden & Vertrieb', 'Recruiting', 'Finanzen & Verträge', 'Aufgaben & Projekte', 'Marketing & Newsletter',
   'Social Media', 'Design & Video', 'Website & Shop', 'Meetings', 'Automatisierung', 'Reisen & Alltag', 'Gesundheit & Sport',
 ] as const;
 
@@ -78,6 +78,11 @@ export const CATALOG: CatalogEntry[] = [
     does: 'Hält Kontakte und Chancen aktuell und erinnert an fällige Nachfassaktionen.' },
   { id: 'nutshell', name: 'Nutshell', short: 'Leads suchen, Berichte ziehen', cat: 'Kunden & Vertrieb', url: 'https://app.nutshell.com/mcp', auth: 'oauth', for: ['business'],
     does: 'Sucht Leads und Firmen, zieht Vertriebsberichte und zeigt den Verlauf eines Deals.' },
+
+  // Recruiting
+  { id: 'mandatswerk', name: 'Mandatswerk', short: 'Aufträge, Kandidaten und Pipeline', cat: 'Recruiting', url: 'https://www.mandatswerk.eu/api/mcp', auth: 'oauth', for: ['business'],
+    does: 'Liest Suchaufträge, Kandidaten mit Score und Belegen und die No-Touch-Liste aus Mandatswerk, bereitet Gespräche und Kundenberichte vor und pflegt Bewertungen, Stufen und Notizen.',
+    note: 'Melde dich mit deinem Mandatswerk-Konto an; der Agent sieht dann genau, was du in der App siehst. Recherche starten, Aufträge löschen und Kandidaten anschreiben gehen nur in Mandatswerk selbst. Kandidatendaten sind personenbezogen: Gib die Verbindung nur einem Agenten, der sie für die Besetzung braucht.' },
 
   // Finanzen & Verträge
   { id: 'stripe', name: 'Stripe', short: 'Zahlungen, Abos und Zahlungslinks', cat: 'Finanzen & Verträge', url: 'https://mcp.stripe.com/', auth: 'oauth', for: ['business', 'creator'],

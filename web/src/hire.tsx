@@ -64,6 +64,8 @@ export function HireDialog({ s, close }: { s: State; close: () => void }) {
 
   /* Ideas that fit this team, from the handbook. Templates stand in while they load or if they fail. */
   const have = new Set(s.agents.map((a) => a.name));
+  /** A template that works with one service (Recruiting → Mandatswerk) gets that connection right away, if it exists. */
+  const consFor = (t: { connect?: string }) => (t.connect ? s.connectors.filter((c) => c.catalogId === t.connect).map((c) => c.id) : undefined);
   const fallback: Idea[] = TEMPLATES.filter((t) => !have.has(t.name)).slice(0, 3).map((t) => ({ name: t.name, why: t.role, sentence: t.instructions, tools: (t as any).tools ?? ['web', 'files'], kind: 'none', time: '08:00', color: t.color, tpl: t }));
   const [ideas, setIdeas] = useState<Idea[] | null>(null);
   const [ideasBusy, setIdeasBusy] = useState(true);
@@ -216,7 +218,7 @@ export function HireDialog({ s, close }: { s: State; close: () => void }) {
             ) : (
               <div className="hd-tpls">
                 {TEMPLATES.filter((t) => !have.has(t.name)).map((t) => (
-                  <button key={t.name} className="hd-tpl" onClick={() => hire({ ...t, tools: (t as any).tools })} title="Klick stellt sofort ein">
+                  <button key={t.name} className="hd-tpl" onClick={() => hire({ ...t, tools: (t as any).tools, connectors: consFor(t) })} title="Klick stellt sofort ein">
                     <Bot color={t.color} seed={t.name} size={28} /><span className="grow"><b>{t.name}</b><small>{t.role}</small></span><Icon n="plus" size={15} />
                   </button>
                 ))}

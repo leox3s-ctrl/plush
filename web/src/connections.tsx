@@ -9,7 +9,7 @@ import './connections.css';
 const AUD = [['all', 'Alle'], ['business', 'Unternehmen'], ['creator', 'Creator'], ['life', 'Alltag']] as const;
 /** Each area gets one colour and one icon, so the catalog reads as sections instead of a rainbow. */
 const AREA: Record<string, [string, string]> = {
-  'Büro & Kalender': ['sky', 'inbox'], 'Nachrichten': ['mint', 'chat'], 'Kunden & Vertrieb': ['teal', 'user'], 'Finanzen & Verträge': ['amber', 'tag'],
+  'Büro & Kalender': ['sky', 'inbox'], 'Nachrichten': ['mint', 'chat'], 'Kunden & Vertrieb': ['teal', 'user'], 'Recruiting': ['mint', 'user'], 'Finanzen & Verträge': ['amber', 'tag'],
   'Aufgaben & Projekte': ['violet', 'check'], 'Marketing & Newsletter': ['ember', 'send'], 'Social Media': ['rose', 'bell'],
   'Design & Video': ['violet', 'spark'], 'Website & Shop': ['teal', 'globe'], 'Meetings': ['sky', 'mic'],
   'Automatisierung': ['ember', 'shuffle'], 'Reisen & Alltag': ['teal', 'sun'], 'Gesundheit & Sport': ['lime', 'clock'],

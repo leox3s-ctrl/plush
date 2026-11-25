@@ -404,7 +404,8 @@ export function createAgent(p: Partial<Agent>): Agent {
   const a: Agent = {
     id: uid('a_'), name: String(p.name || 'Neuer Agent').slice(0, 40), role: String(p.role || '').slice(0, 200),
     instructions: String(p.instructions || p.role || ''), box, color, model: p.model || db.settings.defaultModel,
-    tools: Array.isArray(p.tools) ? p.tools : ['web', 'files'], connectors: [], alwaysAllow: [],
+    tools: Array.isArray(p.tools) ? p.tools : ['web', 'files'],
+    connectors: Array.isArray(p.connectors) ? p.connectors.filter((id) => db.connectors.some((c) => c.id === id)) : [], alwaysAllow: [],
     starters: (p.starters ?? []).slice(0, 3).map(String), createdAt: Date.now(),
   };
   upsert('agents', a);

@@ -170,3 +170,7 @@
   .rt-week li { width: 22px; }
   .rt-stats { margin-left: 0; }
 }
+
+/* Template shortcuts at the top of a blank "Neue Automation" sheet */
+.rt-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rt-chips > span { margin-right: 4px; }
