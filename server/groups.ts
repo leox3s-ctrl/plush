@@ -1,4 +1,4 @@
-import { db, upsert, remove, uid, log, save, emit, type Group, type GroupMember, type Thread, type Message } from './store.ts';
+import { db, upsert, remove, uid, log, save, emit, me, type Group, type GroupMember, type Thread, type Message } from './store.ts';
 import { startRun, stopRun, groupHooks } from './runtime.ts';
 
 /**
@@ -85,7 +85,7 @@ function news(g: Group, agentId: string, t: Thread): string {
   if (t.sessionId) for (let i = all.length - 1; i >= 0; i--) if (all[i].from === 'agent' && all[i].agentId === agentId) { from = i + 1; break; }
   const fresh = all.slice(from).slice(-40);
   return fresh.map((m) => {
-    if (m.from === 'user') return `— Mensch:\n${m.text.trim()}`;
+    if (m.from === 'user') return `— ${m.by && m.by !== 'Du' ? `${m.by} (Mensch)` : 'Mensch'}:\n${m.text.trim()}`;
     const role = memberOf(g, m.agentId)?.role;
     return `— ${nameOf(m.agentId)}${role ? ` (${role})` : ''}:\n${m.text.trim().slice(0, 6000)}`;
   }).join('\n\n');
@@ -204,7 +204,7 @@ export const isLive = (g: Group) => cycles.has(g.id);
 
 /** The human writes. While a round runs, the message simply joins the conversation; the next speakers read it. */
 export function say(g: Group, text: string) {
-  postGroup(g, { from: 'user', text });
+  postGroup(g, { from: 'user', text, by: me() });
   log('Du', `schreibt in der Gruppe „${g.title}“: ${short(text, 120)}`);
   if (cycles.has(g.id)) { upsert('groups', g); return; }
   begin(g, mentioned(g, text));

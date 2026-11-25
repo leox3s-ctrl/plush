@@ -48,6 +48,19 @@ hinterlegen, der eingebaute Versand von Supabase schafft nur wenige Mails pro St
 
 Ohne die Variablen läuft Teamwerk wie bisher ohne Anmeldung, dann aber nur auf `127.0.0.1`.
 
+## Mitglieder
+
+Auf der Seite „Mitglieder“ (Seitenleiste oben) lädt ein Admin weitere Menschen per E-Mail ein (`web/src/members.tsx`,
+Endpunkte `/api/members` in `server/index.ts`). Teamwerk verschickt keine Mail: der Einladungslink
+(`/?einladung=1`) landet in der Zwischenablage. Wer sich mit der eingeladenen Adresse registriert und sie
+bestätigt, ist drin. Die Liste liegt in `data/db.json`.
+
+- **Admin**: alles, dazu Mitglieder, Modelle, Verbindungen, Tresor, Freiraum und Einstellungen.
+- **Mitglied**: Aufträge geben, Freigaben entscheiden, Wissen und Automationen pflegen.
+
+Wer in `TEAMWERK_ALLOWED_EMAILS` steht, ist immer Admin und lässt sich nur dort entfernen. Die Rechte prüft
+der Server; Log, Chat und Freigaben zeigen mit Anmeldung den Namen statt „Du“.
+
 ## Auf einem VPS betreiben
 
 Mit Anmeldung (siehe oben) kann der Server mit `HOST=0.0.0.0` laufen, gehört aber trotzdem hinter

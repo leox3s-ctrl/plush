@@ -20,6 +20,7 @@ import { Freiraum, modeLabel } from './freiraum';
 import { tokenNow } from './auth';
 import { GroupNav, GroupSheet, GroupView, groupUnread } from './groups';
 import './groups.css';
+import { Members } from './members';
 
 function useRoute() {
   const [h, setH] = useState(location.hash || '#/board');
@@ -117,6 +118,7 @@ export function App() {
   else if (route === 'g' && s.groups?.some((g) => g.id === arg)) { const g = s.groups.find((x) => x.id === arg)!; view = <GroupView s={s} g={g} key={g.id} />; }
   else if (route === 'inbox') view = <Inbox s={s} />;
   else if (route === 'routines') view = <Routines s={s} />;
+  else if (route === 'mitglieder') view = <Members s={s} />;
   else if (route === 'brain') view = <Brain s={s} />;
   else if (route === 'runs') view = <Runs s={s} id={arg} key={arg ?? 'list'} />;
   else if (route === 'provider') view = <Provider s={s} />;
@@ -190,6 +192,7 @@ function Sidebar({ s, route, arg, onSearch, menu, onMenu }: { s: State; route: s
         {item('board', 'board', 'Dashboard')}
         {item('inbox', 'inbox', 'Inbox', open)}
         {item('routines', 'clock', 'Automationen')}
+        {item('mitglieder', 'user', 'Mitglieder')}
         {item('brain', 'brain', 'Wissen')}
         {item('runs', 'runs', 'Aktivität')}
       </nav>
@@ -531,7 +534,7 @@ function Inbox({ s }: { s: State }) {
                           <span><b>{agentName(s, a.agentId)}</b>{a.title}</span>
                           {extra && <small>{a.answer ? `„${a.answer}“` : a.reason}</small>}
                         </div>
-                        <span className={'ib-pill t-' + d.tone}>{d.label}{a.decidedBy === 'Autopilot' ? ' · Prüfer' : a.decidedBy === 'Freie Hand' ? ' · Freie Hand' : ''}</span>
+                        <span className={'ib-pill t-' + d.tone}>{d.label}{a.decidedBy === 'Autopilot' ? ' · Prüfer' : a.decidedBy === 'Freie Hand' ? ' · Freie Hand' : a.decidedBy && a.decidedBy !== 'Du' && a.decidedBy !== s.me?.name ? ` · ${a.decidedBy}` : ''}</span>
                         <time title={new Date(t).toLocaleString('de-DE')}>{clock(t)}</time>
                       </li>
                     );

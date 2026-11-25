@@ -2,12 +2,12 @@ import './env.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
-import { requireAuth, assertSafeBind } from './auth.ts';
+import { requireAuth, assertSafeBind, authOn, isFixed, emailOk, nameFrom } from './auth.ts';
 import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, createRoutine, fixRoutine, HHMM, DATA, isMode, MODE_LABEL, type Mode, type Routine, type Page, type Connector } from './store.ts';
+import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, createRoutine, fixRoutine, HHMM, DATA, isMode, MODE_LABEL, actor, isAdmin, me, type Mode, type Routine, type Page, type Connector, type Member } from './store.ts';
 import { startRun, stopRun, decide, createAgent, liveText, isBusy, quick, parseJson, testProvider, recover, workspaceOf } from './runtime.ts';
 import { syncTelegram, testTelegram, findTelegramChat } from './notify.ts';
 import { createLink, setLinkAgent, unlink, ensureCommands } from './telegram.ts';
@@ -22,6 +22,18 @@ recover();
 const app = new Hono();
 const api = new Hono();
 
+/* Rollen: Mitglieder arbeiten mit den Agenten, Admins verwalten dazu Team, Modelle, Verbindungen, Tresor und Einstellungen.
+   Ohne Anmeldung gibt es nur dich, dann greift nichts davon. */
+const ADMIN_ONLY = /^\/api\/(settings|vault|connectors|telegram|notify|provider)(\/|$)/;
+const adminOnly = (c: any, what = 'Das') => c.json({ error: `${what} dürfen nur Admins ändern. Frag jemanden mit Admin-Rechten in deinem Team.`, code: 'forbidden' }, 403);
+api.use('*', async (c, next) => {
+  if (isAdmin()) return next();
+  const p = c.req.path;
+  if (p === '/api/export') return adminOnly(c, 'Sicherungen');
+  if (c.req.method !== 'GET' && ADMIN_ONLY.test(p) && !p.startsWith('/api/oauth/')) return adminOnly(c, 'Einstellungen, Modelle, Verbindungen und den Tresor');
+  return next();
+});
+
 const publicSettings = () => {
   const s = secrets();
   return { ...db.settings, hasApiKey: !!s.anthropicKey, apiKeyTail: tail(s.anthropicKey), hasToken: !!s.oauthToken, tokenTail: tail(s.oauthToken),
@@ -32,7 +44,9 @@ const state = () => ({
   agents: db.agents.map(publicAgent), messages: db.messages.slice(-1500), runs: db.runs.slice(-200),
   approvals: db.approvals.slice(-200), routines: db.routines, pages: db.pages, connectors: db.connectors, catalog: CATALOG, categories: CATEGORIES, vault: db.vault, threads: db.threads.map(publicThread), groups: db.groups,
   log: db.log.slice(-300), live: liveText(),
+  members: db.members, fixedIds: db.members.filter((m) => isFixed(m.email)).map((m) => m.id), authOn, me: whoAmI(),
 });
+const whoAmI = () => { const m = actor(); return m ? { id: m.id, email: m.email, name: m.name, role: m.role } : { id: '', email: '', name: 'Du', role: 'admin' as const }; };
 const pushSettings = () => { save(); emit({ type: 'settings', item: publicSettings() }); };
 
 api.get('/state', (c) => c.json(state()));
@@ -60,6 +74,7 @@ api.patch('/agents/:id', async (c) => {
   const a = db.agents.find((x) => x.id === c.req.param('id'));
   if (!a) return c.json({ error: 'Nicht gefunden' }, 404);
   const b = await c.req.json();
+  if (!isAdmin() && ['mode', 'tools', 'connectors', 'alwaysAllow'].some((k) => b[k] !== undefined)) return adminOnly(c, 'Freiraum, Werkzeuge und Verbindungen eines Agenten');
   for (const k of ['name', 'role', 'instructions', 'box', 'color', 'model', 'tools', 'connectors', 'starters', 'alwaysAllow'] as const) if (b[k] !== undefined) (a as any)[k] = b[k];
   if (b.pinned !== undefined) a.pinned = !!b.pinned && !a.isChief;
   // null = follow the team again
@@ -76,6 +91,7 @@ api.patch('/agents/:id', async (c) => {
 api.delete('/agents/:id', (c) => {
   const a = db.agents.find((x) => x.id === c.req.param('id'));
   if (!a || a.isChief) return c.json({ error: 'Dieser Agent kann nicht entfernt werden.' }, 400);
+  if (!isAdmin()) return adminOnly(c, 'Agenten entfernen');
   stopRun(a.id);
   for (const r of db.routines.filter((r) => r.agentId === a.id)) remove('routines', r.id);
   forgetAgent(a.id);
@@ -98,7 +114,7 @@ api.post('/agents/:id/message', async (c) => {
     if (!rels.includes(r.rel)) rels.push(r.rel);
   }
   if (isBusy(id)) return c.json({ error: 'Der Agent arbeitet gerade. Warte, bis er fertig ist, oder halte ihn an.' }, 409);
-  const run = startRun(id, String(text).trim(), { trigger: 'chat', files: rels, threadId });
+  const run = startRun(id, String(text).trim(), { trigger: 'chat', files: rels, threadId, by: actor()?.name });
   return run ? c.json(run) : c.json({ error: 'Agent nicht gefunden.' }, 404);
 });
 api.post('/agents/:id/stop', (c) => c.json({ ok: true, dropped: stopRun(c.req.param('id')) }));
@@ -325,8 +341,54 @@ api.post('/agents/:id/upload', bodyLimit({ maxSize: Math.ceil(MAX_UPLOAD * 4 / 3
 // ---- approvals ----
 api.post('/approvals/:id', async (c) => {
   const b = await c.req.json();
-  const ap = decide(c.req.param('id'), b.decision === 'approve' ? 'approve' : 'deny', { answer: b.answer ? String(b.answer) : undefined, always: !!b.always });
+  const ap = decide(c.req.param('id'), b.decision === 'approve' ? 'approve' : 'deny', { answer: b.answer ? String(b.answer) : undefined, always: !!b.always && isAdmin() });
   return ap ? c.json(ap) : c.json({ error: 'Diese Anfrage ist nicht mehr offen.' }, 409);
+});
+
+// ---- members: Menschen im Team ----
+const ROLES = ['admin', 'member'] as const;
+const roleOk = (r: unknown): r is Member['role'] => ROLES.includes(r as any);
+const ROLE_NAME: Record<Member['role'], string> = { admin: 'Admin', member: 'Mitglied' };
+api.post('/members', async (c) => {
+  if (!isAdmin()) return adminOnly(c, 'Mitglieder');
+  const b = await c.req.json().catch(() => ({}));
+  const email = String(b.email ?? '').trim().toLowerCase();
+  if (!emailOk(email)) return c.json({ error: 'Bitte gib eine gültige E-Mail-Adresse ein.' }, 400);
+  if (db.members.some((m) => m.email === email)) return c.json({ error: `${email} ist schon im Team.` }, 409);
+  const role = roleOk(b.role) ? b.role : 'member';
+  const m: Member = { id: uid('m_'), email, name: String(b.name ?? '').trim().slice(0, 40) || nameFrom(email), role: isFixed(email) ? 'admin' : role, invitedAt: Date.now(), invitedBy: me() };
+  upsert('members', m);
+  log('Du', `lädt ${m.name} ein (${ROLE_NAME[m.role]})`);
+  return c.json(m);
+});
+api.patch('/members/:id', async (c) => {
+  const m = db.members.find((x) => x.id === c.req.param('id'));
+  if (!m) return c.json({ error: 'Nicht gefunden.' }, 404);
+  const self = actor()?.id === m.id;
+  if (!self && !isAdmin()) return adminOnly(c, 'Andere Mitglieder');
+  const b = await c.req.json().catch(() => ({}));
+  if (b.name !== undefined) m.name = String(b.name).trim().slice(0, 40) || m.name;
+  if (b.role !== undefined && b.role !== m.role) {
+    if (!isAdmin()) return adminOnly(c, 'Rollen');
+    if (!roleOk(b.role)) return c.json({ error: 'Unbekannte Rolle.' }, 400);
+    if (isFixed(m.email)) return c.json({ error: `${m.email} steht in TEAMWERK_ALLOWED_EMAILS und bleibt Admin.` }, 400);
+    if (b.role === 'member' && !db.members.some((x) => x.id !== m.id && x.role === 'admin')) return c.json({ error: 'Es muss mindestens eine Person mit Admin-Rechten geben.' }, 400);
+    m.role = b.role;
+    log('Du', `macht ${m.name} zu ${ROLE_NAME[m.role]}`);
+  }
+  upsert('members', m);
+  return c.json(m);
+});
+api.delete('/members/:id', (c) => {
+  const m = db.members.find((x) => x.id === c.req.param('id'));
+  if (!m) return c.json({ error: 'Nicht gefunden.' }, 404);
+  if (!isAdmin()) return adminOnly(c, 'Mitglieder');
+  if (isFixed(m.email)) return c.json({ error: `${m.email} steht in TEAMWERK_ALLOWED_EMAILS. Entfernen geht nur dort.` }, 400);
+  if (actor()?.id === m.id) return c.json({ error: 'Du kannst dich nicht selbst entfernen.' }, 400);
+  if (m.role === 'admin' && !db.members.some((x) => x.id !== m.id && x.role === 'admin')) return c.json({ error: 'Es muss mindestens eine Person mit Admin-Rechten geben.' }, 400);
+  remove('members', m.id);
+  log('Du', `entfernt ${m.name} aus dem Team`);
+  return c.json({ ok: true });
 });
 
 // ---- routines ----

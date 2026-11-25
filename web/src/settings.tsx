@@ -5,6 +5,7 @@ import { go, toast, act, typing } from './bus';
 import { modeLabel } from './freiraum';
 import { usePrefs, setPrefs, ACCENTS, chime, confetti, askDesktop, type Theme } from './prefs';
 import { authEnabled, setMode as setAuthMode, signOut, useAuth, withToken } from './auth';
+import { Face } from './members';
 
 const money = (c: number) => `${c < 0.1 ? c.toFixed(3) : c.toFixed(2)} $`.replace('.', ',');
 const compact = (n: number) => n.toLocaleString('de-DE', { notation: 'compact', maximumFractionDigits: 1 });
@@ -101,7 +102,7 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
     <div className="wsm" ref={box} role="menu" aria-label="Team-Menü">
       <button className="wsm-head" onClick={() => to('settings/team')}>
         <Bot color={p.accent} shape="nut" size={34} />
-        <span className="grow"><b>{s.settings.workspace}</b><small>{s.agents.length} Agenten · {provider}</small></span>
+        <span className="grow"><b>{s.settings.workspace}</b><small>{s.members.length > 1 ? `${s.members.length} Menschen · ` : ''}{s.agents.length} Agenten · {provider}</small></span>
         <Icon n="chev" size={15} />
       </button>
       <div className="wsm-stats">
@@ -111,6 +112,7 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
       </div>
       <div className="wsm-group">
         {item('gear', 'Einstellungen', () => to('settings'))}
+        {item('user', 'Mitglieder', () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
         {item('plug', 'Modelle & Verbindungen', () => to('provider'))}
         {item('shield', 'Freiraum', () => to('freiraum'), <small>{modeLabel(s.settings.mode)}</small>)}
         {item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
@@ -132,7 +134,7 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
       {authEnabled && (
         <div className="wsm-group">
           {item('key', 'Passwort ändern', () => { close(); setAuthMode('change'); })}
-          {item('user', 'Abmelden', () => { close(); void signOut(); }, <small className="wsm-mail">{account}</small>)}
+          {item('user', 'Abmelden', () => { close(); void signOut(); }, <small className="wsm-mail">{account}{s.members.length ? ` · ${s.me.role === 'admin' ? 'Admin' : 'Mitglied'}` : ''}</small>)}
         </div>
       )}
     </div>

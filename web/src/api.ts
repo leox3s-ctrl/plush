@@ -24,9 +24,13 @@ export type TgLinkT = { chatId: string; name: string; username?: string; agentId
 export type LogT = { id: string; ts: number; who: string; what: string };
 export type GroupMemberT = { agentId: string; role: string; brief: string };
 export type GroupT = { id: string; title: string; topic: string; members: GroupMemberT[]; rounds: number; createdAt: number; updatedAt: number; live?: { speaker?: string; queue: string[] } };
+export type RoleT = 'admin' | 'member';
+export type MemberT = { id: string; email: string; name: string; role: RoleT; invitedAt: number; invitedBy?: string; joinedAt?: number; lastSeenAt?: number };
+export type MeT = { id: string; email: string; name: string; role: RoleT };
 export type State = {
   settings: SettingsT; models: { id: string; label: string; hint: string }[]; agents: AgentT[]; messages: MessageT[]; runs: RunT[];
   approvals: ApprovalT[]; routines: RoutineT[]; pages: PageT[]; connectors: ConnectorT[]; catalog: CatalogT[]; categories: string[]; vault: VaultT[]; threads: ThreadT[]; groups: GroupT[]; log: LogT[]; live: Record<string, string>;
+  members: MemberT[]; fixedIds: string[]; authOn: boolean; me: MeT;
 };
 
 let state: State | null = null;
@@ -43,6 +47,7 @@ function apply(ev: any) {
     const arr = (state as any)[ev.coll] as any[];
     const i = arr.findIndex((x) => x.id === ev.item.id);
     state = { ...state, [ev.coll]: i >= 0 ? arr.map((x, j) => (j === i ? ev.item : x)) : [...arr, ev.item] };
+    if (ev.coll === 'members' && ev.item.id === state.me?.id) state = { ...state, me: { ...state.me, name: ev.item.name, role: ev.item.role } };
   } else if (ev.type === 'remove') {
     state = { ...state, [ev.coll]: ((state as any)[ev.coll] as any[]).filter((x) => x.id !== ev.id) };
   } else if (ev.type === 'settings') {
@@ -63,14 +68,18 @@ export const useDenied = () => useSyncExternalStore(subscribe, () => denied);
 const checkAuth = async (r: Response) => {
   if (r.status !== 401 && r.status !== 403) return;
   const j = await r.clone().json().catch(() => ({}));
+  // 403 „forbidden“ heißt nur: deine Rolle darf das nicht. Das ist ein normaler Fehler, kein Rauswurf.
+  if (j.code === 'forbidden') return;
   if (denied !== (j.error || 'Kein Zugang.')) { denied = j.error || 'Kein Zugang.'; notify(); }
   throw new Error(denied!);
 };
 
+/** Ein älterer Server (noch nicht neu gestartet) kennt Mitglieder noch nicht. Dann gilt: nur du, als Admin. */
+const withDefaults = (j: any): State => ({ ...j, members: j.members ?? [], fixedIds: j.fixedIds ?? [], authOn: !!j.authOn, me: j.me ?? { id: '', email: '', name: 'Du', role: 'admin' } });
 async function load() {
   const r = await fetch('/api/state', { headers: await authHeaders() });
   await checkAuth(r);
-  state = await r.json();
+  state = withDefaults(await r.json());
   notify();
 }
 let booted = false;

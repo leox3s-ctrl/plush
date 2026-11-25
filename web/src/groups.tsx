@@ -199,7 +199,7 @@ export function GroupView({ s, g }: { s: State; g: GroupT }) {
 
   const bubble = (m: MessageT) => {
     if (m.from === 'system') return systemEvent(m);
-    if (m.from === 'user') return <div key={m.id} className="msg me"><div className="bub"><Mentions s={{ ...s, agents: members.map((x) => x.agent) }} text={m.text} /></div></div>;
+    if (m.from === 'user') return <div key={m.id} className="msg me">{m.by && m.by !== 'Du' && m.by !== s.me?.name && <span className="who-line"><b>{m.by}</b><time>{clock(m.ts)}</time></span>}<div className="bub"><Mentions s={{ ...s, agents: members.map((x) => x.agent) }} text={m.text} /></div></div>;
     if (m.from !== 'agent') return null;
     const a = s.agents.find((x) => x.id === m.agentId);
     const r = s.runs.find((x) => x.id === m.runId);
