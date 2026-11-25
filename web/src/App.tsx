@@ -5,7 +5,7 @@ import { Chat, ApprovalCard, useSuggest } from './chat';
 import { go, toast, act, agentName, modelOpts, modelShown, modelsOf, typing, setToastSink, useSeen, unreadOf, markSeen, seenNow, type ToastT } from './bus';
 import { Select, type Opt } from './select';
 import { usePrefs, setPrefs, getPrefs, nextTheme, useAlerts, confetti, calmNow } from './prefs';
-import { Settings, WorkspaceMenu, ProfileMenu, Shortcuts, useGoKeys } from './settings';
+import { Settings, WorkspaceMenu, Shortcuts, useGoKeys } from './settings';
 import { AgentPanel } from './agent-setup';
 // noVNC only loads when someone opens the screen tab.
 const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })));
@@ -102,7 +102,6 @@ export function App() {
   const [msg, setMsg] = useState<ToastT | null>(null);
   const [keys, setKeys] = useState(false);
   const [wsm, setWsm] = useState(false);
-  const [pm, setPm] = useState(false);
   useGoKeys(() => setKeys(true), cycleTheme);
   useEffect(() => { let t: any, n = 0; setToastSink((x) => { setMsg({ ...x, id: ++n }); clearTimeout(t); t = setTimeout(() => setMsg(null), x.undo ? 6000 : 3200); }); }, []);
   useEffect(() => {
@@ -136,9 +135,8 @@ export function App() {
   else view = <Board s={s} />;
   return (
     <div className={'app' + (nav ? ' nav-open' : '')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
-      <Sidebar s={s} route={route} arg={arg} sub={sub} onSearch={() => setPal(true)} menu={wsm} onMenu={() => { setPm(false); setWsm(!wsm); }} profile={pm} onProfile={() => { setWsm(false); setPm(!pm); }} />
-      {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} />}
-      {pm && <ProfileMenu s={s} close={() => setPm(false)} onKeys={() => setKeys(true)} />}
+      <Sidebar s={s} route={route} arg={arg} sub={sub} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />
+      {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} onKeys={() => setKeys(true)} />}
       {keys && <Shortcuts close={() => setKeys(false)} />}
       <Resizer width={sideW} set={setSideW} app={appRef} />
       <div className="veil" onClick={() => setNav(false)} />
@@ -156,7 +154,7 @@ export function App() {
 }
 
 /* ---------------- sidebar ---------------- */
-function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu, profile, onProfile }: { s: State; route: string; arg?: string; sub?: string; onSearch: () => void; menu: boolean; onMenu: () => void; profile: boolean; onProfile: () => void }) {
+function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; route: string; arg?: string; sub?: string; onSearch: () => void; menu: boolean; onMenu: () => void }) {
   const seen = useSeen();
   const gone = usePending();
   const asks = openAsks(s).filter((x) => !x.groupId);
@@ -200,15 +198,12 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu, profile, onProfil
   const accent = prefs.accent;
   return (
     <aside className="side">
-      {/* Links das Team (Name, verwalten), rechts du (Profil, Darstellung, Abmelden). */}
+      {/* Ein Kopf: Team und du in einem Menü (dein Gesicht als Plakette am Bot), die Suche direkt darunter. */}
       <div className="side-top">
-        <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Team verwalten"><Bot color={accent} shape="nut" size={28} /><div className="grow"><b>{s.settings.workspace}</b><small>Teamwerk</small></div>{connWarn && !menu ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}<Icon n="chev" size={14} /></button>
-        <button className={'me-btn' + (profile ? ' on' : '')} onClick={onProfile} aria-haspopup="menu" aria-expanded={profile} title="Profil" aria-label="Profil"><Face m={{ name: s.me.name || prefs.name || 'Du', email: s.me.email }} size={28} /></button>
-      </div>
-      <nav className="navs">
+        <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Team und Konto"><span className="brand-mark"><Bot color={accent} shape="nut" size={28} /><Face m={{ name: s.me.name || prefs.name || 'Du', email: s.me.email }} size={15} /></span><b className="grow">{s.settings.workspace}</b>{connWarn && !menu ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}<Icon n="chev" size={14} /></button>
         <button className="nav search" onClick={onSearch}><Icon n="search" /><span>Suchen …</span><kbd>⌘K</kbd></button>
-        {/* Links nur die Chats. Was dich braucht, zeigt ein Badge am Chat; Dashboard, Automationen, Mitglieder, Wissen und Aktivität stehen im Team-Menü. */}
-      </nav>
+      </div>
+      {/* Darunter nur die Chats. Was dich braucht, zeigt ein Badge am Chat; Dashboard, Automationen, Mitglieder, Wissen und Aktivität stehen im Team-Menü. */}
       <div className="team">
         <SecLabel text="Team" n={team.length + (chief ? 1 : 0)}><button className="mini" title="Agent einstellen" aria-label="Agent einstellen" onClick={() => go('hire')}><Icon n="plus" size={15} /></button></SecLabel>
         {chief && row(chief)}

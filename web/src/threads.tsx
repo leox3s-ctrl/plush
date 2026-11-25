@@ -2,9 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { call, ago, threadsOf, threadOf, type State, type AgentT, type ThreadT } from './api';
 import { Icon } from './ui';
 import { go, act, toast } from './bus';
-import { assemble } from './pixels';
 
-/** A new conversation this browser asked for; its tab assembles from pixels when it shows up. */
+/** A new conversation this browser asked for; its row unfolds gently when it shows up. */
 let expected: { agentId: string; at: number } | null = null;
 export function newThread(agentId: string, body: { title?: string } = {}) {
   expected = { agentId, at: Date.now() };
@@ -21,19 +20,17 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
   const waitIn = new Set(s.approvals.filter((a) => a.agentId === agent.id && a.status === 'open').map((a) => { const r = s.runs.find((x) => x.id === a.runId); return r ? threadOf(r) : ''; }));
   const of = (t: ThreadT) => s.messages.filter((m) => m.agentId === agent.id && threadOf(m) === t.id && m.from !== 'system');
   const open = (t: ThreadT) => go(`a/${agent.id}${t.main ? '' : '/' + t.id}`);
-  const list = useRef<HTMLDivElement>(null);
-  const newBtn = useRef<HTMLButtonElement>(null);
+  const [fresh, setFresh] = useState<string | null>(null);
   const known = useRef<Set<string> | null>(null);
   useLayoutEffect(() => {
     const ids = new Set(threads.map((t) => t.id));
     const before = known.current;
     known.current = ids;
     if (!before || !expected || expected.agentId !== agent.id || Date.now() - expected.at > 10000) return;
-    const fresh = threads.find((t) => !before.has(t.id) && !t.routineId && !t.main);
-    if (!fresh) return;
+    const added = threads.find((t) => !before.has(t.id) && !t.routineId && !t.main);
+    if (!added) return;
     expected = null;
-    const el = list.current?.querySelector<HTMLElement>(`[data-thr="${fresh.id}"]`);
-    if (el) assemble(el, newBtn.current?.getBoundingClientRect());
+    setFresh(added.id);
   });
   const rename = (t: ThreadT, v: string) => { setEdit(null); if (v.trim() && v.trim() !== t.title) act(call('PATCH', `/threads/${t.id}`, { title: v.trim() })); };
   const del = (t: ThreadT) => {
@@ -57,7 +54,7 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
     const n = ms.length;
     const last = ms.at(-1)?.ts;
     return (
-      <div key={t.id} data-thr={t.id} className={'thr' + (on ? ' on' : '')} onMouseLeave={() => sure === t.id && setSure(null)}>
+      <div key={t.id} data-thr={t.id} className={'thr' + (on ? ' on' : '') + (fresh === t.id ? ' in' : '')} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setFresh(null); }} onMouseLeave={() => sure === t.id && setSure(null)}>
         {edit === t.id ? (
           <input autoFocus className="thr-edit" defaultValue={t.title} maxLength={80} aria-label="Gespräch umbenennen"
             onBlur={(e) => rename(t, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEdit(null); }} />
@@ -84,10 +81,11 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
     );
   };
   return (
-    <div className={`ttree c-${agent.color}`} aria-label={`Gespräche mit ${agent.name}`} ref={list} title="Jedes Gespräch hat sein eigenes Gedächtnis. Das Wissen teilen alle.">
+    <div className={`ttree c-${agent.color}`} aria-label={`Gespräche mit ${agent.name}`} title="Jedes Gespräch hat sein eigenes Gedächtnis. Das Wissen teilen alle.">
+      {/* Oben, damit das neue Gespräch direkt darunter auftaucht (die Liste ist nach neuestem sortiert). */}
+      <button className="thr-new" onClick={() => (blank ? open(blank) : newThread(agent.id))}><Icon n="plus" size={12} /><span>Neues Gespräch</span></button>
       {mine.map(item)}
       {auto.map(item)}
-      <button ref={newBtn} className="thr-new" onClick={() => (blank ? open(blank) : newThread(agent.id))}><Icon n="plus" size={12} /><span>Neues Gespräch</span></button>
     </div>
   );
 }
