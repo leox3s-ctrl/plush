@@ -21,8 +21,14 @@ export class TgError extends Error {
   constructor(public code: number, public description: string) { super(`Telegram ${code}: ${description}`); }
 }
 
+/** Lokal (ohne NODE_ENV=production) bleibt Telegram aus: Ein zweiter Server mit demselben Bot-Token würde dem
+ *  Live-Server Nachrichten wegschnappen (409) und Freigaben doppelt aufs Handy schicken. Zum Testen: TEAMWERK_TELEGRAM=1. */
+export const TELEGRAM_OFF = process.env.NODE_ENV !== 'production' && process.env.TEAMWERK_TELEGRAM !== '1';
+const OFF_MSG = 'Telegram ist auf diesem lokalen Teamwerk aus, damit es dem Live-Server nicht in die Quere kommt. Zum Testen mit TEAMWERK_TELEGRAM=1 starten, am besten mit einem eigenen Test-Bot.';
+
 /** body: JSON, or FormData for uploads (sendDocument). */
 export async function tg(method: string, body: Record<string, unknown> | FormData, o: { token?: string; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<any> {
+  if (TELEGRAM_OFF) throw new TgError(503, 'local off');
   const t = o.token ?? token();
   if (!TOKEN_RE.test(t)) throw new TgError(401, 'invalid token format');
   const timeout = AbortSignal.timeout(o.timeoutMs ?? 15000);
@@ -39,6 +45,7 @@ export async function tg(method: string, body: Record<string, unknown> | FormDat
 
 /** Downloads a file the bot received (file_path from getFile). Stops at maxBytes. */
 export async function tgDownload(filePath: string, maxBytes: number): Promise<Buffer> {
+  if (TELEGRAM_OFF) throw new TgError(503, 'local off');
   const t = token();
   if (!TOKEN_RE.test(t) || !/^[\w./-]+$/.test(filePath) || filePath.includes('..')) throw new TgError(400, 'invalid file');
   const res = await fetch(`https://api.telegram.org/file/bot${t}/${filePath}`, { signal: AbortSignal.timeout(120000) });
@@ -56,6 +63,7 @@ export async function tgDownload(filePath: string, maxBytes: number): Promise<Bu
 /** German message for the UI. */
 export function explain(e: unknown): string {
   if (e instanceof TgError) {
+    if (e.description === 'local off') return OFF_MSG;
     const d = e.description.toLowerCase();
     if (e.code === 401 || e.code === 404) return 'Der Bot-Token stimmt nicht.';
     if (d.includes('chat not found') || d.includes("can't initiate") || d.includes('chat_id is empty')) return 'Chat nicht gefunden. Schreib deinem Bot zuerst eine Nachricht.';
@@ -76,7 +84,7 @@ export async function sendTelegram(text: string, buttons?: Button[] | Button[][]
   return Number(m.message_id);
 }
 
-const enabled = () => config().telegram && !!token() && !!config().chatId;
+const enabled = () => !TELEGRAM_OFF && config().telegram && !!token() && !!config().chatId;
 
 const KIND: Record<Approval['kind'], string> = {
   action: 'braucht ein Ja', question: 'hat eine Frage', tool: 'möchte ein Werkzeug benutzen', hire: 'schlägt eine Einstellung vor',
@@ -137,6 +145,7 @@ export async function notifyDecision(ap: Approval): Promise<void> {
 }
 
 export async function testTelegram(): Promise<{ ok: boolean; error?: string }> {
+  if (TELEGRAM_OFF) return { ok: false, error: OFF_MSG };
   if (!token()) return { ok: false, error: 'Trag zuerst den Bot-Token ein.' };
   if (!config().chatId) return { ok: false, error: 'Trag zuerst die Chat-ID ein.' };
   try {
@@ -230,7 +239,12 @@ async function loop(tok: string, signal: AbortSignal) {
 }
 
 /** Starts, restarts or stops polling to match the current settings. Call after settings change and at startup. */
+let offLogged = false;
 export function syncTelegram() {
+  if (TELEGRAM_OFF) {
+    if (!offLogged && token()) { offLogged = true; console.log('[telegram] lokal aus (kein NODE_ENV=production), Bot wird nicht abgefragt'); }
+    return;
+  }
   const tok = config().telegram || db.settings.telegramChat?.on ? token() : '';
   if (poll && poll.token === tok) return;
   if (poll) { poll.abort.abort(); poll = null; }
@@ -247,6 +261,7 @@ export function syncTelegram() {
 /** Finds the chat id of the most recent private message to the bot. */
 export async function findTelegramChat(): Promise<{ chatId: string; name: string } | { error: string }> {
   const tok = token();
+  if (TELEGRAM_OFF) return { error: OFF_MSG };
   if (!tok) return { error: 'Trag zuerst den Bot-Token ein.' };
   useToken(tok);
   if (!poll || poll.token !== tok) {

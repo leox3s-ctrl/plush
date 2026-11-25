@@ -17,7 +17,7 @@ export type MessageT = { id: string; agentId: string; from: 'user' | 'agent' | '
 export type RunT = { id: string; agentId: string; trigger: 'chat' | 'routine' | 'webhook' | 'handoff' | 'group'; title: string; status: 'running' | 'waiting' | 'done' | 'error' | 'stopped'; startedAt: number; endedAt?: number; costUsd?: number; tokens?: number; turns?: number; steps: Step[]; error?: string; parentRunId?: string; threadId?: string };
 export type ThreadT = { id: string; agentId: string; title: string; main?: boolean; routineId?: string; hasSession: boolean; createdAt: number; updatedAt: number; ctx?: number; tgChat?: string; groupId?: string };
 export type ApprovalT = { id: string; agentId: string; runId: string; kind: 'tool' | 'action' | 'question' | 'hire'; title: string; detail: string; toolName?: string; status: 'open' | 'approved' | 'denied' | 'answered' | 'expired'; answer?: string; decidedBy?: string; reason?: string; note?: string; ts: number; decidedAt?: number; verb?: string; channel?: string; draft?: string; options?: string[]; vault?: string[]; about?: string; effect?: 'read' | 'destructive' };
-export type RoutineT = { id: string; name: string; agentId: string; prompt: string; kind: 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'webhook'; time: string; weekday: number; enabled: boolean; token: string; nextAt?: number; lastRunAt?: number; every?: number };
+export type RoutineT = { id: string; name: string; agentId: string; prompt: string; kind: 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'webhook'; time: string; weekday: number; enabled: boolean; token: string; nextAt?: number; lastRunAt?: number; every?: number; until?: string };
 export type PageT = { id: string; title: string; body: string; updatedAt: number; notes: { id: string; by: string; text: string; ts: number }[] };
 export type ConnectorT = { id: string; name: string; url: string; hasToken: boolean; tokenHeader?: string; catalogId?: string; auth?: 'token' | 'oauth' | 'app' | 'none' | 'fields' | 'composio' | 'cookie'; status?: 'ready' | 'login' | 'app' | 'setup'; account?: string; connectedAt?: number; error?: string; config?: Record<string, string>;
   kind?: 'mcp' | 'imap'; mail?: MailT; linkedin?: LiSettingsT };
@@ -149,8 +149,15 @@ export const dur = (ms: number) => (ms < 60000 ? `${Math.max(1, Math.round(ms / 
 export const DAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 /** Hours between runs of an hourly routine (1 = every full hour). */
 export const everyOf = (r: { every?: number }) => Math.min(12, Math.max(1, Math.round(Number(r.every) || 1)));
+/** Mögliche letzte Starts einer hourly-Reihe: genau die Laufzeiten ab time im Abstand von every Stunden. */
+export function lastStarts(time: string, every: number): string[] {
+  const [hh, mm] = (time || '07:00').split(':').map(Number);
+  const out: string[] = [];
+  for (let h = hh + every; h < 24; h += every) out.push(`${String(h).padStart(2, '0')}:${String(every === 1 ? 0 : mm).padStart(2, '0')}`);
+  return out;
+}
 export function cadence(r: RoutineT) {
-  return r.kind === 'webhook' ? 'Wenn eine App den Webhook aufruft' : r.kind === 'hourly' ? (everyOf(r) > 1 ? `Alle ${everyOf(r)} Stunden ab ${r.time}` : 'Jede volle Stunde') : r.kind === 'daily' ? `Täglich um ${r.time}` : r.kind === 'weekdays' ? `Werktags um ${r.time}` : r.kind === 'weekly' ? `Jeden ${DAYS[r.weekday % 7]} um ${r.time}` : `Am letzten Tag des Monats um ${r.time}`;
+  return r.kind === 'webhook' ? 'Wenn eine App den Webhook aufruft' : r.kind === 'hourly' ? (everyOf(r) > 1 ? `Alle ${everyOf(r)} Stunden ${r.until ? `von ${r.time} bis ${r.until}` : `ab ${r.time}`}` : r.until ? `Jede volle Stunde von ${r.time} bis ${r.until}` : 'Jede volle Stunde') : r.kind === 'daily' ? `Täglich um ${r.time}` : r.kind === 'weekdays' ? `Werktags um ${r.time}` : r.kind === 'weekly' ? `Jeden ${DAYS[r.weekday % 7]} um ${r.time}` : `Am letzten Tag des Monats um ${r.time}`;
 }
 export type Status = 'running' | 'waiting' | 'idle';
 export function statusOf(s: State, agentId: string): Status {

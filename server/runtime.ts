@@ -550,12 +550,13 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         log(agent.name, `notiert als Wissen (${p.title}): ${short(a.note, 120)}`);
         return text(`Notiert auf der Seite „${p.title}“.`);
       }),
-    tool('create_routine', 'Legt eine Automation an, die regelmäßig (oder per Webhook) automatisch läuft. Nur verwenden, wenn der Mensch ausdrücklich etwas Wiederkehrendes möchte. Eine Aufgabe = genau eine Automation: für „alle 3 Stunden“ kind hourly mit everyHours 3, nie mehrere Automationen mit verschiedenen Uhrzeiten.',
+    tool('create_routine', 'Legt eine Automation an, die regelmäßig (oder per Webhook) automatisch läuft. Nur verwenden, wenn der Mensch ausdrücklich etwas Wiederkehrendes möchte. Eine Aufgabe = genau eine Automation: für „alle 3 Stunden“ kind hourly mit everyHours 3, nie mehrere Automationen mit verschiedenen Uhrzeiten. Soll sie nur zu bestimmten Zeiten laufen (z. B. „von 8 bis 18 Uhr“), setz time und until, statt die Uhrzeit im prompt prüfen zu lassen.',
       { name: z.string().describe('Kurzer Name, z. B. „Branchen-News“ (höchstens 80 Zeichen)'),
         prompt: z.string().describe('Was bei jedem Lauf zu tun ist, vollständig und ohne Rückfragen ausführbar'),
         kind: z.enum(['hourly', 'daily', 'weekdays', 'weekly', 'monthly', 'webhook']).describe('hourly = jede volle Stunde oder mit everyHours alle N Stunden, daily = täglich, weekdays = Mo–Fr, weekly = einmal pro Woche, monthly = am letzten Tag des Monats, webhook = wenn eine App ihn aufruft'),
         everyHours: z.number().int().optional().describe('Nur bei hourly: alle N Stunden (2–12), beginnend jeden Tag bei time. Weglassen = jede volle Stunde.'),
         time: z.string().optional().describe('Uhrzeit "HH:MM", Standard "07:00". Bei hourly mit everyHours: Startzeit der Reihe, z. B. "00:00" → 0, 3, 6 … Uhr'),
+        until: z.string().optional().describe('Nur bei hourly: letzter Start am Tag "HH:MM", z. B. "18:00" für Geschäftszeiten von time bis 18 Uhr. Außerhalb startet nichts. Weglassen = rund um die Uhr.'),
         weekday: z.number().int().optional().describe('Nur bei weekly: 1 = Montag … 7 = Sonntag'),
         agent: z.string().optional().describe('Name des Teammitglieds, das ihn ausführt; Standard: du selbst') },
       async (a) => {
@@ -563,6 +564,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return text('Die Uhrzeit muss im Format HH:MM sein, z. B. 07:00.');
         if (a.kind === 'weekly' && (a.weekday === undefined || a.weekday < 1 || a.weekday > 7)) return text('Bei weekly brauchst du weekday von 1 (Montag) bis 7 (Sonntag).');
         if (!a.prompt.trim()) return text('Der Auftrag (prompt) ist leer.');
+        if (a.until !== undefined && (a.kind !== 'hourly' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(a.until.trim()) || a.until.trim() < time)) return text('until geht nur mit kind hourly, im Format HH:MM und nicht vor time.');
         if (a.everyHours !== undefined && (a.kind !== 'hourly' || a.everyHours < 1 || a.everyHours > 12)) return text('everyHours geht nur mit kind hourly und muss zwischen 1 und 12 liegen. Für seltener als alle 12 Stunden nimm daily.');
         const who = a.agent?.trim() ? findAgent(a.agent) : agent;
         if (!who) return text(`Im Team gibt es niemanden namens „${a.agent}“. Vorhanden: ${db.agents.map((x) => x.name).join(', ')}`);
@@ -570,7 +572,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
         const twin = db.routines.find((x) => x.enabled && x.agentId === who.id && norm(x.prompt) === norm(a.prompt));
         if (twin) return text(`Es gibt schon eine Automation mit genau diesem Auftrag: „${twin.name}“ (${cadence(twin)}). Leg keine zweite an. Für mehrere Läufe am Tag nimm kind hourly mit everyHours.`);
-        const r = createRoutine({ name: a.name.trim() || 'Automation', agentId: who.id, prompt: a.prompt.trim(), kind: a.kind, time, weekday: a.kind === 'weekly' ? a.weekday : 1, every: a.everyHours }, agent.name);
+        const r = createRoutine({ name: a.name.trim() || 'Automation', agentId: who.id, prompt: a.prompt.trim(), kind: a.kind, time, weekday: a.kind === 'weekly' ? a.weekday : 1, every: a.everyHours, until: a.until?.trim() }, agent.name);
         live()?.attachments.push({ kind: 'routine', id: r.id, text: `${r.name} · ${cadence(r)}`, name: r.name, cadence: cadence(r), ...(r.nextAt ? { nextAt: r.nextAt } : {}), agentId: who.id });
         const when = r.nextAt ? `Nächster Lauf: ${new Date(r.nextAt).toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Er läuft, wenn eine App den Webhook aufruft. Die Adresse steht in Teamwerk unter Automationen.';
         return text(`Automation „${r.name}“ angelegt für ${who.id === agent.id ? 'dich' : who.name}: ${cadence(r)}. ${when}`);

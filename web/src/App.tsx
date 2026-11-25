@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { useStore, useOffline, call, ago, clock, when, dur, cadence, everyOf, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, threadsOf, openAsks } from './api';
+import { useStore, useOffline, call, ago, clock, when, dur, cadence, everyOf, lastStarts, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, threadsOf, openAsks } from './api';
 import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, SecLabel } from './ui';
 import { Chat, ApprovalCard, useSuggest } from './chat';
 import { go, toast, act, agentName, modelOpts, modelShown, modelsOf, typing, setToastSink, useSeen, unreadOf, markSeen, seenNow, type ToastT } from './bus';
@@ -580,7 +580,11 @@ const KINDS: Opt[] = [
   { value: 'weekdays', label: 'Werktags' }, { value: 'daily', label: 'Täglich' }, { value: 'weekly', label: 'Einmal pro Woche' },
   { value: 'monthly', label: 'Am Monatsletzten' }, { value: 'hourly', label: 'Mehrmals am Tag' }, { value: 'webhook', label: 'Wenn eine App Bescheid gibt', hint: 'Webhook' },
 ];
-type RoutineForm = { name: string; agentId: string; kind: string; weekday: string; time: string; prompt: string; every?: string };
+type RoutineForm = { name: string; agentId: string; kind: string; weekday: string; time: string; prompt: string; every?: string; until?: string };
+/** Auswahl „Letzter Lauf“: rund um die Uhr oder einer der Starts der Reihe. */
+const untilOpts = (time: string, every: number): Opt[] => [{ value: '', label: 'Rund um die Uhr' }, ...lastStarts(time, every).map((t) => ({ value: t, label: `bis ${t} Uhr` }))];
+/** Liegt ein Start im Zeitfenster der Automation? */
+const inWindow = (r: RoutineT, t: number) => { if (r.kind !== 'hourly' || !r.until) return true; const d = new Date(t), m = d.getHours() * 60 + d.getMinutes(); const [a, b] = r.time.split(':').map(Number); const [c, e] = r.until.split(':').map(Number); return m >= a * 60 + b && m <= c * 60 + e; };
 const EVERY: Opt[] = [1, 2, 3, 4, 6, 8, 12].map((n) => ({ value: String(n), label: n === 1 ? 'Jede volle Stunde' : `Alle ${n} Stunden` }));
 /** Ready-made routines for the empty page. `tool` picks a fitting agent if there is one. */
 const ROUTINE_TPL: (RoutineForm & { tool?: string; chief?: boolean; connect?: string })[] = [
@@ -596,7 +600,7 @@ const PERIOD: Record<string, number> = { hourly: 36e5, daily: 864e5, weekdays: 8
 const periodOf = (r: RoutineT) => (r.kind === 'hourly' ? everyOf(r) * 36e5 : PERIOD[r.kind] ?? 864e5);
 /** Days (0 = Monday) a routine runs on, or null when it doesn't follow the week. */
 const daysOf = (r: RoutineT) => (r.kind === 'weekdays' ? [0, 1, 2, 3, 4] : r.kind === 'daily' || r.kind === 'hourly' ? [0, 1, 2, 3, 4, 5, 6] : r.kind === 'weekly' ? [(r.weekday + 6) % 7] : null);
-const shortCadence = (r: RoutineT) => (r.kind === 'weekly' ? `jeden ${DAYS[r.weekday % 7]}` : r.kind === 'monthly' ? 'Monatsletzter' : r.kind === 'hourly' ? (everyOf(r) > 1 ? `ab ${r.time}` : 'jede volle Stunde') : r.kind === 'daily' ? 'täglich' : 'werktags');
+const shortCadence = (r: RoutineT) => (r.kind === 'weekly' ? `jeden ${DAYS[r.weekday % 7]}` : r.kind === 'monthly' ? 'Monatsletzter' : r.kind === 'hourly' ? (r.until ? `${r.time}–${r.until}` : everyOf(r) > 1 ? `ab ${r.time}` : 'jede volle Stunde') : r.kind === 'daily' ? 'täglich' : 'werktags');
 const until = (ms: number) => {
   if (ms < 6e4) return 'gleich';
   const m = Math.round(ms / 6e4);
@@ -621,7 +625,7 @@ function Routines({ s }: { s: State }) {
     e.preventDefault();
     if (!f) return;
     if (!f.name.trim() || !f.prompt.trim()) return toast('Name und Auftrag fehlen noch.');
-    act(call('POST', '/routines', { ...f, weekday: Number(f.weekday), every: Number(f.every ?? 1) })).then((r) => { if (r) { setF(null); toast('Automation angelegt.'); } });
+    act(call('POST', '/routines', { ...f, weekday: Number(f.weekday), every: Number(f.every ?? 1), until: f.kind === 'hourly' && f.until ? f.until : undefined })).then((r) => { if (r) { setF(null); toast('Automation angelegt.'); } });
   };
   const fromTpl = (t: (typeof ROUTINE_TPL)[number]) => {
     const viaCon = t.connect ? new Set(s.connectors.filter((c) => c.catalogId === t.connect).map((c) => c.id)) : null;
@@ -682,6 +686,14 @@ function Routines({ s }: { s: State }) {
             <div className="rt-bar"><i style={{ width: `${(busy ? 1 : frac) * 100}%` }} /></div>
           </div>
         )}
+        {r.kind === 'hourly' && (
+          <div className="rt-window">
+            <Icon n="clock" size={13} /><span>Zeitfenster</span>
+            {everyOf(r) === 1 && r.until ? <span className="mut">ab {r.time}</span> : null}
+            <Select label="Letzter Lauf am Tag" value={r.until ?? ''} options={untilOpts(r.until || everyOf(r) > 1 ? r.time : '07:00', everyOf(r))}
+              onChange={(v) => act(call('PATCH', `/routines/${r.id}`, v ? { until: v, ...(everyOf(r) === 1 && !r.until ? { time: '07:00' } : {}) } : { until: null }))} />
+          </div>
+        )}
         <blockquote className="rt-prompt clamp2" title={r.prompt}>{r.prompt}</blockquote>
         {r.kind === 'webhook' && <button className="hook" title="Adresse kopieren" onClick={() => navigator.clipboard.writeText(url).then(() => toast('Adresse kopiert.'), () => toast(url))}><code>POST {url}</code><Icon n="copy" size={14} /></button>}
         <footer className="rt-foot">
@@ -696,7 +708,7 @@ function Routines({ s }: { s: State }) {
   const H = 864e5;
   const marks = list
     .filter((r) => r.enabled && r.nextAt && r.kind !== 'webhook')
-    .flatMap((r) => (r.kind === 'hourly' ? Array.from({ length: Math.ceil(24 / everyOf(r)) }, (_, k) => ({ r, t: r.nextAt! + k * everyOf(r) * 36e5, small: true })) : [{ r, t: r.nextAt!, small: false }]))
+    .flatMap((r) => (r.kind === 'hourly' ? Array.from({ length: Math.ceil(24 / everyOf(r)) + 24 }, (_, k) => ({ r, t: r.nextAt! + k * everyOf(r) * 36e5, small: true })).filter((m) => inWindow(r, m.t)) : [{ r, t: r.nextAt!, small: false }]))
     .filter((m) => m.t >= now && m.t - now <= H)
     .sort((x, y) => x.t - y.t);
   const ticks: number[] = [];
@@ -770,8 +782,9 @@ function Routines({ s }: { s: State }) {
             <div className="field wide"><span>Agent</span><Select label="Agent" value={f.agentId} options={s.agents.map((a) => ({ value: a.id, label: a.name, group: a.box }))} onChange={set('agentId')} /></div>
             <div className="field"><span>Wann</span><Select label="Wann" value={f.kind} options={KINDS} onChange={set('kind')} /></div>
             {f.kind === 'weekly' && <div className="field"><span>Wochentag</span><Select label="Wochentag" value={f.weekday} options={[1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: String(d), label: DAYS[d % 7] }))} onChange={set('weekday')} /></div>}
-            {f.kind === 'hourly' && <div className="field"><span>Abstand</span><Select label="Abstand" value={f.every ?? '1'} options={EVERY} onChange={set('every')} /></div>}
-            {f.kind !== 'webhook' && (f.kind !== 'hourly' || Number(f.every ?? 1) > 1) && <label>{f.kind === 'hourly' ? 'Erster Lauf am Tag' : 'Uhrzeit'}<input type="time" value={f.time} onChange={(e) => set('time')(e.target.value)} /></label>}
+            {f.kind === 'hourly' && <div className="field"><span>Abstand</span><Select label="Abstand" value={f.every ?? '1'} options={EVERY} onChange={(v) => setF((x) => x && { ...x, every: v, until: '' })} /></div>}
+            {f.kind !== 'webhook' && (f.kind !== 'hourly' || Number(f.every ?? 1) > 1 || !!f.until) && <label>{f.kind === 'hourly' ? 'Erster Lauf am Tag' : 'Uhrzeit'}<input type="time" value={f.time} onChange={(e) => setF((x) => x && { ...x, time: e.target.value, until: x.until && x.until <= e.target.value ? '' : x.until })} /></label>}
+            {f.kind === 'hourly' && <div className="field"><span>Letzter Lauf am Tag</span><Select label="Letzter Lauf am Tag" value={f.until ?? ''} options={untilOpts(f.time, Number(f.every ?? 1))} onChange={set('until')} /></div>}
             <label className="wide">Auftrag<textarea rows={5} value={f.prompt} onChange={(e) => set('prompt')(e.target.value)} placeholder="Was soll der Agent jedes Mal tun?" /></label>
             <p className="wide mut small">{f.kind === 'webhook' ? 'Nach dem Anlegen bekommst du eine Adresse, die eine App aufrufen kann.' : `Zeitzone ${tz}. Läuft, solange der Server läuft.`}</p>
             <div className="wide actions"><button className="btn">Anlegen</button><button type="button" className="btn ghost" onClick={() => setF(null)}>Abbrechen</button></div>

@@ -104,6 +104,8 @@ export type Routine = {
   time: string; weekday: number; enabled: boolean; token: string; nextAt?: number; lastRunAt?: number;
   /** Only for hourly: run every N hours, starting at `time` each day. Missing or 1 = every full hour. */
   every?: number;
+  /** Only for hourly: last start of the day "HH:MM". With it the series runs only from `time` to `until` (z. B. Geschäftszeiten). */
+  until?: string;
 };
 export type Page = { id: string; title: string; body: string; updatedAt: number; notes: { id: string; by: string; text: string; ts: number }[] };
 /**
@@ -408,12 +410,21 @@ export function nextRun(r: Routine, from = new Date()): number | undefined {
   const [hh, mm] = (r.time || '07:00').split(':').map(Number);
   if (r.kind === 'hourly') {
     const n = everyOf(r);
-    if (n === 1) { const d = new Date(from); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); return d.getTime(); }
+    // Zeitfenster: nur Starts von time bis until (Minuten des Tages, Ortszeit des Servers = TZ).
+    const hi = r.until ? toMin(r.until) : null;
+    const inWin = (d: Date) => hi === null || (d.getHours() * 60 + d.getMinutes() >= hh * 60 + mm && d.getHours() * 60 + d.getMinutes() <= hi);
+    if (n === 1) {
+      const d = new Date(from); d.setMinutes(0, 0, 0);
+      for (let k = 0; k < 49; k++) { d.setHours(d.getHours() + 1); if (inWin(d)) return d.getTime(); }
+      return undefined;
+    }
     // hh:mm, hh+n, hh+2n … each day; the series starts over at hh the next day.
     for (let i = 0; i < 3; i++) for (let h = hh; h < hh + 24; h += n) {
+      if (hi !== null && h * 60 + mm > hi) break;
       const c = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i - 1, h, mm);
       if (c > from) return c.getTime();
     }
+    return undefined;
   }
   for (let i = 0; i < 40; i++) {
     const c = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i, hh, mm);
@@ -427,15 +438,20 @@ export function nextRun(r: Routine, from = new Date()): number | undefined {
   return undefined;
 }
 
+const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 export const everyOf = (r: { every?: number }) => Math.min(12, Math.max(1, Math.round(Number(r.every) || 1)));
 export const DAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 export const cadence = (r: Routine) =>
-  r.kind === 'webhook' ? 'Wenn eine App den Webhook aufruft' : r.kind === 'hourly' ? (everyOf(r) > 1 ? `Alle ${everyOf(r)} Stunden ab ${r.time}` : 'Jede volle Stunde') : r.kind === 'daily' ? `Täglich um ${r.time}` : r.kind === 'weekdays' ? `Werktags um ${r.time}` : r.kind === 'weekly' ? `Jeden ${DAYS[r.weekday % 7]} um ${r.time}` : `Am letzten Tag des Monats um ${r.time}`;
-export const fixRoutine = (r: Routine) => { r.nextAt = nextRun(r); return r; };
+  r.kind === 'webhook' ? 'Wenn eine App den Webhook aufruft' : r.kind === 'hourly' ? (everyOf(r) > 1 ? `Alle ${everyOf(r)} Stunden ${r.until ? `von ${r.time} bis ${r.until}` : `ab ${r.time}`}` : r.until ? `Jede volle Stunde von ${r.time} bis ${r.until}` : 'Jede volle Stunde') : r.kind === 'daily' ? `Täglich um ${r.time}` : r.kind === 'weekdays' ? `Werktags um ${r.time}` : r.kind === 'weekly' ? `Jeden ${DAYS[r.weekday % 7]} um ${r.time}` : `Am letzten Tag des Monats um ${r.time}`;
+export const fixRoutine = (r: Routine) => {
+  // Ein Zeitfenster gibt es nur bei hourly, und es muss nach dem ersten Lauf enden.
+  if (r.until !== undefined && (r.kind !== 'hourly' || typeof r.until !== 'string' || !HHMM.test(r.until) || toMin(r.until) < toMin(HHMM.test(r.time) ? r.time : '07:00'))) delete r.until;
+  r.nextAt = nextRun(r); return r;
+};
 /** Shared by POST /routines and the create_routine tool. */
-export function createRoutine(b: { name?: unknown; agentId: string; prompt?: unknown; kind?: Routine['kind']; time?: string; weekday?: unknown; every?: unknown }, by: string): Routine {
+export function createRoutine(b: { name?: unknown; agentId: string; prompt?: unknown; kind?: Routine['kind']; time?: string; weekday?: unknown; every?: unknown; until?: unknown }, by: string): Routine {
   const kind = b.kind ?? 'daily';
-  const r: Routine = fixRoutine({ id: uid('rt_'), name: String(b.name || 'Automation').slice(0, 80), agentId: String(b.agentId), prompt: String(b.prompt || ''), kind, time: b.time || '07:00', weekday: Number(b.weekday ?? 1), enabled: true, token: token(), ...(kind === 'hourly' ? { every: everyOf({ every: Number(b.every) }) } : {}) });
+  const r: Routine = fixRoutine({ id: uid('rt_'), name: String(b.name || 'Automation').slice(0, 80), agentId: String(b.agentId), prompt: String(b.prompt || ''), kind, time: b.time || '07:00', weekday: Number(b.weekday ?? 1), enabled: true, token: token(), ...(kind === 'hourly' ? { every: everyOf({ every: Number(b.every) }), ...(typeof b.until === 'string' && b.until ? { until: b.until } : {}) } : {}) });
   upsert('routines', r);
   log(by, `legt Automation an: ${r.name}`);
   return r;
