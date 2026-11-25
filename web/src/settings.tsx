@@ -115,8 +115,13 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
         {item('gear', 'Einstellungen', () => to('settings'))}
         {item('user', 'Mitglieder', () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
         {item('plug', 'Verbindungen', () => to('connections'), <>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</>)}
-        {item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
+        {item('clock', 'Automationen', () => to('routines'), s.routines.some((r) => r.enabled) ? <small>{s.routines.filter((r) => r.enabled).length} aktiv</small> : undefined)}
         {item('brain', 'Wissen', () => to('brain'))}
+        {item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
+      </div>
+      <div className="wsm-group">
+        {item('board', 'Dashboard', () => to('board'))}
+        {item('runs', 'Aktivität', () => to('runs'), today.length ? <small>{today.length} heute</small> : undefined)}
       </div>
       <div className="wsm-group">
         <div className="wsm-row"><Icon n="sun" size={16} /><span>Design</span>

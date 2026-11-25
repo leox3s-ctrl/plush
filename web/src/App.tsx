@@ -115,6 +115,8 @@ export function App() {
   const newCount = !s ? 0 : s.agents.reduce((n, a) => n + (agent?.id === a.id ? 0 : unreadOf(s, seenMap, a.id)), 0) + (s.groups ?? []).reduce((n, g) => n + (route === 'g' && arg === g.id ? 0 : groupUnread(s, seenMap, g)), 0) + s.approvals.filter((a) => a.status === 'open').length;
   useAlerts(s, newCount);
   useFirstRun(s);
+  // Ohne Adresse öffnet Teamwerk den Chat mit der Teamleitung. Läuft nach useFirstRun, das frische Teams auf „Erste Schritte“ schickt.
+  useEffect(() => { const c = s?.agents.find((a) => a.isChief); if (c && (!location.hash || location.hash === '#/')) location.replace('#/a/' + c.id); }, [!!s]);
   if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? 'Der Server ist nicht erreichbar. Starte ihn mit „npm start“.' : 'Teamwerk startet …'}</p></div>;
   document.title = newCount ? `(${newCount}) Teamwerk` : 'Teamwerk';
   let view: ReactNode;
@@ -192,13 +194,8 @@ function Sidebar({ s, route, arg, onSearch, menu, onMenu }: { s: State; route: s
       <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Team-Menü"><Bot color={accent} shape="nut" size={28} /><div className="grow"><b>{s.settings.workspace}</b><small>Teamwerk</small></div>{connWarn && !menu ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}<Icon n="chev" size={14} /></button>
       <nav className="navs">
         <button className="nav search" onClick={onSearch}><Icon n="search" /><span>Suchen …</span><kbd>⌘K</kbd></button>
-        <StartNav s={s} on={route === 'start'} />
-        {item('board', 'board', 'Dashboard')}
-        {item('inbox', 'inbox', 'Inbox', open)}
-        {item('routines', 'clock', 'Automationen')}
-        {item('mitglieder', 'user', 'Mitglieder')}
-        {item('brain', 'brain', 'Wissen')}
-        {item('runs', 'runs', 'Aktivität')}
+        {/* Links nur das, was dich braucht, und darunter die Chats. Dashboard, Automationen, Mitglieder, Wissen und Aktivität stehen im Team-Menü. */}
+        {item('inbox', 'inbox', 'Braucht dich', open)}
       </nav>
       <div className="team">
         <div className="label">Team<button className="mini" title="Agent einstellen" aria-label="Agent einstellen" onClick={() => go('hire')}><Icon n="plus" size={15} /></button></div>
@@ -207,6 +204,7 @@ function Sidebar({ s, route, arg, onSearch, menu, onMenu }: { s: State; route: s
         {boxes.map((b) => (<div key={b}><div className="label sub">{b}</div>{inBox(b).map(row)}</div>))}
       </div>
       <GroupNav s={s} route={route} arg={arg} />
+      <div className="side-foot"><StartNav s={s} on={route === 'start'} /></div>
     </aside>
   );
 }
