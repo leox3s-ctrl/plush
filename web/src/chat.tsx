@@ -7,8 +7,7 @@ import { go, act, toast, modelOpts, modelShown, typing, calm, markSeen } from '.
 import { newThread } from './threads';
 import { saveSynced } from './sync';
 import { useRecorder, RecordBar, VoiceNote, canRecord } from './voice';
-import './chatbg.css';
-import { ActionCards, DecidedCard, decidedApproval, fileNote, stepIcon } from './widgets';
+import { ActionCards, Check, DecidedCard, LiveCards, LiveNow, Open, decidedApproval, fileNote, stepIcon } from './widgets';
 
 /* ---------------- helpers ---------------- */
 const REPLY = /\n?[ \t]*\[\[Antworten:\s*([^\]]+)\]\]\s*$/;
@@ -55,30 +54,14 @@ function Event({ icon, tone = '', children, to }: { icon: string; tone?: string;
   return to ? <button className={'ev-line ' + tone} onClick={() => go(to)}>{body}</button> : <div className={'ev-line ' + tone}>{body}</div>;
 }
 
-/** Von einer Automation oder einem Webhook gestartet: eine schmale Trennlinie im Verlauf statt einer Blase; der Auftrag klappt auf Klick auf. */
-function Trigger({ m }: { m: MessageT }) {
-  const [open, setOpen] = useState(false);
-  const kind = m.by?.startsWith('Webhook') ? 'Webhook' : 'Automation';
-  const name = m.by?.match(/„(.+)“/)?.[1];
-  return (
-    <div className="msg trig">
-      <button className={'trig-line' + (open ? ' open' : '')} onClick={() => setOpen(!open)} aria-expanded={open} title={open ? 'Auftrag ausblenden' : 'Auftrag der Automation anzeigen'}>
-        <i aria-hidden="true" />
-        <span className="trig-chip"><Icon n="clock" size={12} /><span>{kind}</span>{name && <b>{name}</b>}<time>{clock(m.ts)}</time><Icon n="chev" size={11} /></span>
-        <i aria-hidden="true" />
-      </button>
-      {open && <div className="trig-body">{m.text}</div>}
-    </div>
-  );
-}
-
 /** With s, decisions a person made show as a small card (question and answer, or what was approved). */
 export function systemEvent(m: MessageT, s?: State) {
   if (m.error) return <Event key={m.id} icon="x" tone="bad">{m.text}</Event>;
   const t = m.text;
   const ap = s && /^(Freigegeben|Abgelehnt)|antwortes?t:|überspring/.test(t) ? decidedApproval(s, m) : undefined;
-  const card = ap && s ? DecidedCard({ s, a: ap }) : null;
-  if (card) return <div key={m.id} className="msg-ev">{card}</div>;
+  const fresh = Date.now() - m.ts < 15_000;
+  const card = ap && s ? DecidedCard({ s, a: ap, fresh }) : null;
+  if (card) return <div key={m.id} className="msg-ev">{fresh ? <Open>{card}</Open> : card}</div>;
   if (/^Freigegeben/.test(t)) return <Event key={m.id} icon="check" tone="ok">{t}</Event>;
   if (/^Abgelehnt/.test(t)) return <Event key={m.id} icon="x" tone="warn">{t}</Event>;
   if (/antwortet:/.test(t)) return <Event key={m.id} icon="chat">{t}</Event>;
@@ -96,10 +79,10 @@ function TeamBlock({ s, runs }: { s: State; runs: RunT[] }) {
         const a = s.agents.find((x) => x.id === r.agentId);
         const live = r.status === 'running' || r.status === 'waiting';
         return (
-          <button key={r.id} className={'tb-row s-' + r.status} onClick={() => go('runs/' + r.id)}>
+          <button key={r.id} className={'tb-row s-' + r.status + (Date.now() - r.startedAt < 10_000 ? ' fresh' : '')} onClick={() => go('runs/' + r.id)}>
             {a && <Bot color={a.color} seed={a.id} size={22} status={r.status === 'running' ? 'running' : r.status === 'waiting' ? 'waiting' : 'idle'} />}
             <span className="grow"><b>{a?.name ?? 'Agent'}</b><small>{live ? (r.status === 'waiting' ? 'wartet auf dich' : r.steps.at(-1)?.label ?? 'fängt an …') : r.title}</small></span>
-            <span className="tb-st">{live ? <i className="spin" /> : r.status === 'done' ? <Icon n="check" size={14} /> : r.status === 'error' ? 'Fehler' : 'angehalten'}</span>
+            <span className="tb-st">{live ? <i className="spin" /> : r.status === 'done' ? <Check anim={!!r.endedAt && Date.now() - r.endedAt < 10_000} size={14} /> : r.status === 'error' ? 'Fehler' : 'angehalten'}</span>
             <time>{r.endedAt ? dur(r.endedAt - r.startedAt) : plus(Date.now() - r.startedAt)}</time>
           </button>
         );
@@ -402,7 +385,6 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
         </div>
       );
     }
-    if (m.from === 'handoff' && !m.by?.startsWith('Übergabe')) return <Trigger key={m.id} m={m} />;
     if (m.from === 'handoff') {
       const src = s.agents.find((a) => a.name === m.by?.replace(/^Übergabe von /, ''));
       return (
@@ -424,8 +406,8 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
         </span>
         {text && <div className="bub"><Md text={text} /></div>}
         {fs.length > 0 && <div className="files">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} note={fileNote(m.steps, f.path)} />)}</div>}
-        <TeamBlock s={s} runs={children} />
         <ActionCards s={s} m={m} handoffs={!children.length} />
+        <TeamBlock s={s} runs={children} />
         {isLast && options.length > 0 && <div className="replies">{options.map((o) => <button key={o} className="chip reply" onClick={() => send(o)}>{o}</button>)}</div>}
         <span className="meta">{r ? <a href={'#/runs/' + r.id}>Lauf ansehen</a> : null}{text ? <button onClick={() => copy(text)}>Kopieren</button> : null}</span>
       </div>
@@ -435,7 +417,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
   const steps = cur?.steps ?? [];
   return (
     <>
-      <div className={'msgs c-' + agent.color} data-state={openAp.length ? 'wait' : busy ? 'work' : undefined} ref={box} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }}>
+      <div className="msgs" ref={box} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }}>
         <div className="msgs-in">
           {!msgs.length && !busy && (
             <div className="empty"><BotLink agent={agent} size={64} /><h2>{agent.name}</h2><p>{agent.role}</p><p className="mut">Gib den ersten Auftrag. {agent.name} arbeitet selbstständig und fragt, bevor etwas nach außen geht. Mit @ holst du Kollegen dazu.</p>
@@ -446,13 +428,9 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
           {msgs.map(bubble)}
           {busy && (
             <div className="msg agent live">
-              <span className="who-line"><BotLink agent={agent} size={18} status={openAp.length ? 'waiting' : 'running'} /><b>{agent.name}</b>{openAp.length ? <span className="wait-t">wartet auf dich</span> : <span className="typing" aria-label="arbeitet"><i /><i /><i /></span>}</span>
-              {steps.length > 0 && (
-                <ol className="live-steps" aria-live="polite">
-                  {steps.slice(-4).map((x, i, arr) => <li key={x.ts + x.label} className={i === arr.length - 1 ? 'cur' : ''}><time>{plus(x.ts - cur!.startedAt)}</time><span><span className={'st-ic' + (x.ok === false ? ' no' : '')}><Icon n={stepIcon(x)} size={12} /></span>{x.label}</span></li>)}
-                </ol>
-              )}
-              {!steps.length && !live && <ol className="live-steps"><li className="cur"><time>0 s</time><span>liest den Auftrag und das Wissen …</span></li></ol>}
+              <span className="who-line"><BotLink agent={agent} size={18} status={openAp.length ? 'waiting' : 'running'} /><b>{agent.name}</b>{!openAp.length && <span className="typing" aria-label="arbeitet"><i /><i /><i /></span>}</span>
+              {(steps.length > 0 || !live || openAp.length > 0) && <LiveNow steps={steps} elapsed={cur ? plus(Date.now() - cur.startedAt) : '0 s'} waiting={openAp.length ? (openAp[0].kind === 'question' ? 'wartet auf deine Antwort' : 'wartet auf dein Ja') : undefined} />}
+              {cur && <LiveCards run={cur} hold={openAp.length > 0} />}
               <TeamBlock s={s} runs={kids(cur?.id)} />
               {live && cleanLive(live) ? <div className="bub streaming"><Md text={cleanLive(live)} /></div> : null}
             </div>

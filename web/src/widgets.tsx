@@ -3,10 +3,10 @@
  * knowledge base, an automation, a decided approval. Built from step cards (server/stepcard.ts) and
  * attachments. Messages from before these existed have neither and keep their plain lines.
  */
-import { useState, type ReactNode } from 'react';
-import { clock, cadence, type State, type MessageT, type Step, type StepCard, type Attachment, type ApprovalT } from './api';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { clock, cadence, type State, type MessageT, type RunT, type Step, type StepCard, type Attachment, type ApprovalT } from './api';
 import { Bot, Icon, Md } from './ui';
-import { go } from './bus';
+import { go, calm } from './bus';
 import './widgets.css';
 
 type CardOf<K extends StepCard['kind']> = Extract<StepCard, { kind: K }>;
@@ -42,48 +42,106 @@ function Wg({ icon, lead, title, sub, state, to, className = '', children }: { i
   );
   return to ? <button className={'wg link ' + className} onClick={() => go(to)}>{inner}</button> : <div className={'wg ' + className}>{inner}</div>;
 }
-const Done = () => <span className="wg-st ok" title="Erledigt"><Icon n="check" size={13} /></span>;
-const NotDone = ({ t }: { t: string }) => <span className="wg-st no">{t}</span>;
+/* ---- motion helpers: everything animates only while a run is live, the history stands still ---- */
 
-function MailCard({ c, ok }: { c: CardOf<'mail'>; ok?: boolean }) {
-  const draft = c.op === 'draft';
-  const title = draft ? (ok === false ? 'Entwurf nicht angelegt' : 'E-Mail-Entwurf') : ok === false ? 'E-Mail nicht verschickt' : ok ? (c.reply ? 'Antwort verschickt' : 'E-Mail verschickt') : 'E-Mail';
+/** A check mark that draws itself when it appears live (anim), or stands there drawn. */
+export function Check({ anim, size = 13 }: { anim?: boolean; size?: number }) {
+  const [drawn, setDrawn] = useState(!anim || calm());
+  useEffect(() => { if (drawn) return; const t = setTimeout(() => setDrawn(true), 40); return () => clearTimeout(t); }, [drawn]);
   return (
-    <Wg icon={draft ? 'edit' : 'send'} title={title} sub={draft && ok ? `liegt in den Entwürfen${c.via ? ' · ' + c.via : ''}` : c.via} state={ok === false ? <NotDone t={draft ? 'fehlgeschlagen' : 'nicht gesendet'} /> : ok ? <Done /> : null} className={ok === false ? 'off' : ''}>
+    <svg className={'chk' + (drawn ? '' : ' undrawn')} width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path pathLength={1} d="M3.5 8.5l3 3 6-7" />
+    </svg>
+  );
+}
+
+/** A number that rolls to its new value (ease-out, half a second) instead of jumping. */
+function Num({ n, anim }: { n: number; anim?: boolean }) {
+  const [v, setV] = useState(anim ? 0 : n);
+  const at = useRef(v);
+  useEffect(() => {
+    if (!anim || calm()) { at.current = n; setV(n); return; }
+    const a = at.current, t0 = performance.now();
+    let raf = 0;
+    const tick = () => { const p = Math.min(1, (performance.now() - t0) / 500); const x = Math.round(a + (n - a) * (1 - (1 - p) ** 3)); at.current = x; setV(x); if (p < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [n, anim]);
+  return <>{v}</>;
+}
+
+/** Labels stacked in one place: the current one is shown, earlier ones leave upwards, later ones wait below. */
+function Swap({ cur, items }: { cur: string; items: [string, ReactNode][] }) {
+  const i = items.findIndex(([k]) => k === cur);
+  return <span className="wg-swap">{items.map(([k, node], j) => <span key={k} className={j === i ? 'on' : j < i ? 'past' : ''} aria-hidden={j !== i}>{node}</span>)}</span>;
+}
+
+/** Opens its content smoothly (height, fade, a little lift) when it mounts. */
+export const Open = ({ children }: { children: ReactNode }) => <div className="wg-open"><div>{children}</div></div>;
+const rise = (i: number): CSSProperties => ({ animationDelay: `${Math.min(i, 8) * 70}ms` });
+
+const Done = ({ anim }: { anim?: boolean }) => <span className="wg-st ok" title="Erledigt"><Check anim={anim} /></span>;
+const NotDone = ({ t }: { t: string }) => <span className="wg-st no">{t}</span>;
+type Phase = 'run' | 'ok' | 'no' | 'idle';
+const phaseOf = (ok: boolean | undefined, live?: boolean): Phase => (ok === false ? 'no' : ok ? 'ok' : live ? 'run' : 'idle');
+/** Icon square that turns into a drawn check once the step went through. */
+const PhaseIcon = ({ icon, ph, live }: { icon: string; ph: Phase; live?: boolean }) => (
+  <span className={'wg-ic' + (ph === 'ok' && live ? ' ok' : '')}>{ph === 'ok' && live ? <Check anim /> : <Icon n={ph === 'no' ? 'x' : icon} size={13} />}</span>
+);
+/** Title that crossfades from "is sending …" (shimmering) to the result. */
+const PhaseTitle = ({ ph, live, t }: { ph: Phase; live?: boolean; t: Record<Phase, string> }) =>
+  live ? <Swap cur={ph} items={[['run', <span className="wg-shim">{t.run}</span>], ['ok', t.ok], ['no', t.no]]} /> : <>{t[ph]}</>;
+/** Hairline along the bottom edge while something goes out. */
+const Prog = ({ ph, live }: { ph: Phase; live?: boolean }) => (live ? <span className={'wg-prog' + (ph === 'run' ? ' go' : ' done')} aria-hidden="true" /> : null);
+
+function MailCard({ c, ok, live }: { c: CardOf<'mail'>; ok?: boolean; live?: boolean }) {
+  const draft = c.op === 'draft';
+  const ph = phaseOf(ok, live);
+  const t: Record<Phase, string> = draft
+    ? { run: 'Legt den Entwurf an …', ok: 'E-Mail-Entwurf', no: 'Entwurf nicht angelegt', idle: 'E-Mail-Entwurf' }
+    : { run: 'Verschickt die E-Mail …', ok: c.reply ? 'Antwort verschickt' : 'E-Mail verschickt', no: 'E-Mail nicht verschickt', idle: 'E-Mail' };
+  return (
+    <Wg lead={<PhaseIcon icon={draft ? 'edit' : 'send'} ph={ph} live={live} />} title={<PhaseTitle ph={ph} live={live} t={t} />} sub={draft && ok ? `liegt in den Entwürfen${c.via ? ' · ' + c.via : ''}` : c.via}
+      state={ph === 'no' ? <NotDone t={draft ? 'fehlgeschlagen' : 'nicht gesendet'} /> : ph === 'ok' && !live ? <Done /> : null} className={ph === 'no' ? 'off' : ''}>
       {(c.to || c.subject) && <dl className="wg-kv">{c.to && <><dt>An</dt><dd>{c.to}</dd></>}{c.subject && <><dt>Betreff</dt><dd>{c.subject}</dd></>}</dl>}
-      {c.preview && <p className="wg-quote">{c.preview}</p>}
+      {c.preview && <p className={'wg-quote' + (live ? ' reveal' : '')}>{c.preview}</p>}
+      <Prog ph={ph} live={live} />
     </Wg>
   );
 }
 
-function MessageCard({ c, ok }: { c: CardOf<'message'>; ok?: boolean }) {
+function MessageCard({ c, ok, live }: { c: CardOf<'message'>; ok?: boolean; live?: boolean }) {
   const what = c.op ? `${c.channel}-${c.op}` : `${c.channel}-Nachricht`;
+  const ph = phaseOf(ok, live);
   const sub = [c.to && `an ${c.to}`, c.later && ok !== false && `geplant in ${c.later} Min.`].filter(Boolean).join(' · ');
   return (
-    <Wg icon="chat" title={what} sub={sub} state={ok === false ? <NotDone t="nicht gesendet" /> : ok ? <Done /> : null} className={ok === false ? 'off' : ''}>
-      {c.preview && <p className="wg-quote">{c.preview}</p>}
+    <Wg lead={<PhaseIcon icon="chat" ph={ph} live={live} />} title={<PhaseTitle ph={ph} live={live} t={{ run: `${what} geht raus …`, ok: what, no: what, idle: what }} />} sub={sub}
+      state={ph === 'no' ? <NotDone t="nicht gesendet" /> : ph === 'ok' && !live ? <Done /> : null} className={ph === 'no' ? 'off' : ''}>
+      {c.preview && <p className={'wg-quote' + (live ? ' reveal' : '')}>{c.preview}</p>}
+      <Prog ph={ph} live={live} />
     </Wg>
   );
 }
 
-/** All searches and opened pages of one answer in one card: queries on top, sources below. */
-function Research({ steps }: { steps: Step[] }) {
+/** All searches and opened pages of one answer in one card: queries on top, sources below. Live, new ones rise in one after another. */
+function Research({ steps, live }: { steps: Step[]; live?: boolean }) {
   const [all, setAll] = useState(false);
   const queries = steps.flatMap((x) => (x.card?.kind === 'search' ? [x.card.query] : []));
   const seen = new Set<string>();
-  const src: { title: string; url: string; read?: boolean }[] = [];
-  for (const x of steps) if (x.card?.kind === 'web' && x.ok !== false && !seen.has(x.card.url)) { seen.add(x.card.url); src.push({ url: x.card.url, title: x.card.title || host(x.card.url), read: true }); }
-  for (const x of steps) if (x.card?.kind === 'search') for (const l of x.card.links ?? []) if (!seen.has(l.url)) { seen.add(l.url); src.push(l); }
+  const src: { title: string; url: string; read?: boolean; k: number }[] = [];
+  for (const x of steps) if (x.card?.kind === 'web' && x.ok !== false && !seen.has(x.card.url)) { seen.add(x.card.url); src.push({ url: x.card.url, title: x.card.title || host(x.card.url), read: true, k: 0 }); }
+  for (const x of steps) if (x.card?.kind === 'search') (x.card.links ?? []).forEach((l, k) => { if (!seen.has(l.url)) { seen.add(l.url); src.push({ ...l, k }); } });
   if (!queries.length && !src.length) return null;
   const shown = all ? src : src.slice(0, 4);
-  const sub = [queries.length && `${queries.length} ${queries.length === 1 ? 'Suche' : 'Suchen'}`, src.length && `${src.length} ${src.length === 1 ? 'Quelle' : 'Quellen'}`].filter(Boolean).join(' · ');
+  const running = live && steps.some((x) => x.ok === undefined);
+  const sub = <>{queries.length > 0 && <><Num n={queries.length} anim={live} /> {queries.length === 1 ? 'Suche' : 'Suchen'}</>}{queries.length > 0 && src.length > 0 && ' · '}{src.length > 0 && <><Num n={src.length} anim={live} /> {src.length === 1 ? 'Quelle' : 'Quellen'}</>}</>;
   return (
-    <Wg icon="search" title="Recherche" sub={sub}>
-      {queries.length > 0 && <div className="wg-chips">{[...new Set(queries)].slice(0, 6).map((q) => <span key={q} className="wg-chip" title={q}>{q}</span>)}</div>}
+    <Wg lead={<span className="wg-ic"><Icon n="search" size={13} /></span>} title={live ? <Swap cur={running ? 'run' : 'ok'} items={[['run', <span className="wg-shim">Recherchiert …</span>], ['ok', 'Recherche']]} /> : 'Recherche'} sub={sub}>
+      {queries.length > 0 && <div className="wg-chips">{[...new Set(queries)].slice(0, 6).map((q) => <span key={q} className={'wg-chip' + (live ? ' wg-rise' : '')} title={q}>{q}</span>)}</div>}
       {src.length > 0 && (
         <ul className="wg-src">
           {shown.map((l) => (
-            <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer noopener" title={l.url}><span className="t">{l.title}</span><span className="h">{host(l.url)}</span>{l.read && <span className="r">gelesen</span>}</a></li>
+            <li key={l.url} className={live ? 'wg-rise' : undefined} style={live ? rise(l.k) : undefined}><a href={l.url} target="_blank" rel="noreferrer noopener" title={l.url}><span className="t">{l.title}</span><span className="h">{host(l.url)}</span>{l.read && <span className="r">gelesen</span>}</a></li>
           ))}
         </ul>
       )}
@@ -138,8 +196,8 @@ export function ActionCards({ s, m, handoffs }: { s: State; m: MessageT; handoff
   if (!out.length && !research.length && !rest.length) return null;
   return (
     <div className="wgs">
-      {out.map((x, i) => (x.card?.kind === 'mail' ? <MailCard key={'o' + i} c={x.card} ok={x.ok} /> : x.card?.kind === 'message' ? <MessageCard key={'o' + i} c={x.card} ok={x.ok} /> : null))}
       {research.length > 0 && <Research steps={research} />}
+      {out.map((x, i) => (x.card?.kind === 'mail' ? <MailCard key={'o' + i} c={x.card} ok={x.ok} /> : x.card?.kind === 'message' ? <MessageCard key={'o' + i} c={x.card} ok={x.ok} /> : null))}
       {rest.map((a, i) => (a.kind === 'memory' ? <MemoryCard key={'a' + i} s={s} a={a} /> : a.kind === 'routine' ? <RoutineCard key={'a' + i} s={s} a={a} self={m.agentId} /> : a.kind === 'handoff' ? <HandoffCard key={'a' + i} s={s} a={a} /> : null))}
     </div>
   );
@@ -164,7 +222,7 @@ export function decidedApproval(s: State, m: MessageT): ApprovalT | undefined {
 
 const FREE = new Set(['Freie Hand', 'Prüfer', 'Autopilot']);
 /** Decided by a person: a small card. Decided automatically (Freie Hand, Prüfer): undefined, the quiet line stays. */
-export function DecidedCard({ s, a }: { s: State; a: ApprovalT }) {
+export function DecidedCard({ s, a, fresh }: { s: State; a: ApprovalT; fresh?: boolean }) {
   if (a.decidedBy && FREE.has(a.decidedBy)) return null;
   const ag = s.agents.find((x) => x.id === a.agentId);
   const who = !a.decidedBy || a.decidedBy === 'Du' || a.decidedBy === s.me?.name ? 'Du' : a.decidedBy;
@@ -183,9 +241,53 @@ export function DecidedCard({ s, a }: { s: State; a: ApprovalT }) {
   const verb = a.kind === 'hire' ? (ok ? 'Eingestellt' : 'Nicht eingestellt') : ok ? 'Freigegeben' : 'Abgelehnt';
   return (
     <div className={'wg decided ' + (ok ? 'yes' : 'no')}>
-      <span className="wg-head"><span className="wg-ic"><Icon n={ok ? 'check' : 'x'} size={13} /></span><span className="wg-t"><b>{a.title}</b><small>{verb} von {who === 'Du' ? 'dir' : who}{a.channel ? ` · ${a.channel}` : ''}</small></span><time>{clock(t)}</time></span>
+      <span className="wg-head"><span className="wg-ic">{ok ? <Check anim={fresh} /> : <Icon n="x" size={13} />}</span><span className="wg-t"><b>{a.title}</b><small>{verb} von {who === 'Du' ? 'dir' : who}{a.channel ? ` · ${a.channel}` : ''}</small></span><time>{clock(t)}</time></span>
       {a.answer && <p className="wg-line"><Icon n="chat" size={12} />{a.answer}</p>}
       {a.draft?.trim() && <details className="wg-draft"><summary><Icon n="chev" size={11} />Inhalt ansehen</summary><div className="wg-doc"><Md text={a.draft} /></div></details>}
+    </div>
+  );
+}
+
+/**
+ * Cards while a run is live, in the order things happened: one research card from the first search on,
+ * each mail or message as it goes out. A send that waits for a yes is shown by its approval card instead
+ * (hold), and opens here once it was decided.
+ */
+export function LiveCards({ run, hold }: { run: RunT; hold: boolean }) {
+  const items: ReactNode[] = [];
+  const research = run.steps.filter((x) => x.card?.kind === 'search' || x.card?.kind === 'web');
+  let placed = false;
+  run.steps.forEach((x, i) => {
+    const c = x.card;
+    if (!c) return;
+    if (c.kind === 'search' || c.kind === 'web') { if (!placed) { placed = true; items.push(<Open key="r"><Research steps={research} live /></Open>); } return; }
+    if (c.kind !== 'mail' && c.kind !== 'message') return;
+    if (hold && x.ok === undefined) return;
+    items.push(<Open key={'o' + i}>{c.kind === 'mail' ? <MailCard c={c} ok={x.ok} live /> : <MessageCard c={c} ok={x.ok} live />}</Open>);
+  });
+  return items.length ? <div className="wgs">{items}</div> : null;
+}
+
+type Shown = { key: string; label: string; icon: string };
+/** The one line that says what the agent is doing right now. A new step slides in from below, the old one leaves upwards. */
+export function LiveNow({ steps, waiting, elapsed }: { steps: Step[]; waiting?: string; elapsed: string }) {
+  const x = steps.at(-1);
+  const now: Shown = waiting ? { key: 'wait', label: waiting, icon: 'clock' } : x ? { key: x.ts + x.label, label: x.label, icon: stepIcon(x) } : { key: 'start', label: 'liest den Auftrag und das Wissen …', icon: 'book' };
+  const last = useRef(now);
+  const [prev, setPrev] = useState<Shown | null>(null);
+  useEffect(() => {
+    if (last.current.key === now.key) return;
+    setPrev(last.current); last.current = now;
+    const t = setTimeout(() => setPrev(null), 420);
+    return () => clearTimeout(t);
+  }, [now.key]);
+  const line = (v: Shown, cls: string) => (
+    <span key={cls + v.key} className={'ln-t ' + cls}><span className="st-ic"><Icon n={v.icon} size={12} /></span><span className={cls === 'gone' ? '' : waiting ? 'wait' : 'wg-shim'}>{v.label}</span></span>
+  );
+  return (
+    <div className="live-now" aria-live="polite">
+      <span className="ln-stage">{prev && line(prev, 'gone')}{line(now, 'cur')}</span>
+      <time>{steps.length ? `Schritt ${steps.length} · ` : ''}{elapsed}</time>
     </div>
   );
 }

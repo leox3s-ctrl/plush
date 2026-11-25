@@ -61,3 +61,53 @@
   .wg-t { flex-direction: column; gap: 0; }
 }
 .msg-ev { display: flex; width: min(100%, 560px); }
+
+/* ---- motion: only while a run is live. One curve, short durations, nothing bounces. ---- */
+.wg { position: relative; }
+.wg-open { display: grid; grid-template-rows: 1fr; animation: wg-open 0.55s var(--ease) both; }
+.wg-open > div { min-height: 0; overflow: hidden; }
+@keyframes wg-open { from { grid-template-rows: 0fr; opacity: 0; transform: translateY(8px) scale(0.985); } }
+.wg-rise { animation: wg-rise 0.45s var(--ease) both; }
+@keyframes wg-rise { from { opacity: 0; transform: translateY(5px); } }
+.wg-quote.reveal { animation: wg-reveal 0.9s var(--ease) 0.15s both; }
+@keyframes wg-reveal { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+
+.wg-swap { display: inline-grid; min-width: 0; max-width: 100%; vertical-align: bottom; }
+.wg-swap > span { grid-area: 1 / 1; opacity: 0; transform: translateY(6px); transition: opacity 0.35s var(--ease), transform 0.45s var(--ease); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-swap > span.past { transform: translateY(-6px); }
+.wg-swap > span.on { opacity: 1; transform: none; }
+
+.wg-shim { background: linear-gradient(90deg, var(--dim) 20%, var(--fg) 50%, var(--dim) 80%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: wg-shim 1.8s linear infinite; }
+@keyframes wg-shim { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+
+.chk path { stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 0.45s var(--ease) 0.05s; }
+.chk.undrawn path { stroke-dashoffset: 1; }
+.wg-ic { transition: background 0.4s, color 0.4s; }
+.wg-ic.ok { background: var(--ok-soft); color: var(--ok); }
+
+.wg-prog { position: absolute; left: 12px; right: 12px; bottom: -1px; height: 1.5px; border-radius: 1px; background: var(--signal); transform-origin: left; pointer-events: none; }
+.wg-prog.go { animation: wg-prog 2.4s cubic-bezier(0.3, 0.6, 0.2, 1) both; }
+.wg-prog.done { transform: scaleX(1); opacity: 0; transition: opacity 0.45s 0.2s; }
+@keyframes wg-prog { from { transform: scaleX(0); } to { transform: scaleX(0.88); } }
+
+/* what the agent is doing right now: one line, the step slides in, the previous one leaves */
+.live-now { display: flex; align-items: center; gap: 10px; width: min(100%, 560px); padding-left: 2px; font: 12px/1.5 var(--mono); color: var(--dim); }
+.ln-stage { display: grid; flex: 1; min-width: 0; overflow: hidden; }
+.ln-t { grid-area: 1 / 1; display: flex; align-items: center; min-width: 0; white-space: nowrap; animation: ln-in 0.45s var(--ease) both; }
+.ln-t > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.ln-t.gone { animation: ln-out 0.35s var(--ease) both; }
+.ln-t .wait { color: var(--warn); }
+.live-now time { flex: none; color: var(--dim); }
+@keyframes ln-in { from { opacity: 0; transform: translateY(7px); } }
+@keyframes ln-out { to { opacity: 0; transform: translateY(-7px); } }
+
+/* hand-offs: a new row lifts in, done draws its check */
+.tb-row.fresh { animation: wg-rise 0.45s var(--ease) both; }
+
+:root[data-motion='calm'] .wg-open, :root[data-motion='calm'] .wg-rise, :root[data-motion='calm'] .wg-quote.reveal, :root[data-motion='calm'] .ln-t, :root[data-motion='calm'] .wg-shim, :root[data-motion='calm'] .wg-prog, :root[data-motion='calm'] .tb-row.fresh { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .wg-open, .wg-rise, .wg-quote.reveal, .ln-t, .wg-shim, .wg-prog, .tb-row.fresh { animation: none !important; }
+  .wg-swap > span, .chk path { transition: none !important; }
+}
+@media (prefers-reduced-motion: reduce) { .ln-t.gone { display: none; } }
+:root[data-motion='calm'] .ln-t.gone { display: none; }
