@@ -7,7 +7,7 @@ import './activity.css';
 /* Aktivität: a live heatmap (one row per agent, one column per time slot),
    a small totals strip and the run list grouped by day. */
 
-const TRIGGER = { chat: 'Chat', routine: 'Automation', webhook: 'Webhook', handoff: 'Übergabe' } as const;
+const TRIGGER = { chat: 'Chat', routine: 'Automation', webhook: 'Webhook', handoff: 'Übergabe', group: 'Gruppenchat' } as const;
 const RUNST = { running: 'läuft', waiting: 'wartet auf dich', done: 'fertig', error: 'Fehler', stopped: 'angehalten' } as const;
 const money = (c?: number) => (c == null ? '–' : `${c < 0.1 ? c.toFixed(3) : c.toFixed(2)} $`.replace('.', ','));
 const live = (r: RunT) => r.status === 'running' || r.status === 'waiting';

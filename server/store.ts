@@ -39,15 +39,19 @@ export type Thread = { id: string; agentId: string; title: string; main?: boolea
   /** Tokens the model read as context on its last call in this thread (input + cache). Grows with every turn. */
   ctx?: number;
   /** Telegram chat this conversation belongs to (chat über Telegram). */
-  tgChat?: string };
+  tgChat?: string;
+  /** Hidden thread of one member in a group chat: the agent's own session for that group. */
+  groupId?: string };
 export type Message = {
   id: string; agentId: string; from: 'user' | 'agent' | 'system' | 'handoff'; by?: string;
   text: string; ts: number; runId?: string; steps?: Step[]; attachments?: Attachment[]; error?: boolean; threadId?: string;
   /** Emoji the agent reacted with instead of answering (only on user messages). */
   reaction?: string;
+  /** Message in a group chat. User messages there have agentId ''. */
+  groupId?: string;
 };
 export type Run = {
-  id: string; agentId: string; trigger: 'chat' | 'routine' | 'webhook' | 'handoff'; title: string;
+  id: string; agentId: string; trigger: 'chat' | 'routine' | 'webhook' | 'handoff' | 'group'; title: string;
   status: 'running' | 'waiting' | 'done' | 'error' | 'stopped'; startedAt: number; endedAt?: number;
   costUsd?: number; tokens?: number; turns?: number; steps: Step[]; error?: string;
   /** Run that started this one via hand_off. */
@@ -120,9 +124,21 @@ export type VaultEntry = {
   key: string; description: string; url?: string; username?: string;
   sharedWithAll: boolean; agentIds: string[]; createdAt: number; updatedAt: number; lastUsedAt?: number; lastUsedBy?: string;
 };
+/** One member of a group chat. role: short label (z. B. „Kritik“), brief: what the role means, goes into the agent's system prompt. */
+export type GroupMember = { agentId: string; role: string; brief: string };
+/**
+ * Gruppenchat: the human and several agents in one conversation. Each agent speaks in its role for this group.
+ * rounds: how often everyone speaks in turn before it is the human's turn again.
+ * live: who is speaking now and who is next (cleared when the round ends or the server restarts).
+ */
+export type Group = {
+  id: string; title: string; topic: string; members: GroupMember[]; rounds: number; createdAt: number; updatedAt: number;
+  live?: { speaker?: string; queue: string[] };
+};
 export type DB = {
   settings: Settings; agents: Agent[]; messages: Message[]; runs: Run[]; approvals: Approval[];
   routines: Routine[]; pages: Page[]; connectors: Connector[]; log: LogEntry[]; vault: VaultEntry[]; threads: Thread[];
+  groups: Group[];
 };
 
 export const uid = (p = '') => p + randomUUID().replace(/-/g, '').slice(0, 10);
@@ -171,7 +187,7 @@ function seed(): DB {
         instructions: 'Du suchst Unternehmen und Ansprechpartner, die zum Angebot im Wissen passen, begründest kurz, warum sie passen, und entwirfst eine persönliche Erstansprache. Nichts wird ohne Freigabe verschickt.',
         starters: ['Finde zehn Unternehmen, die zu unserem Angebot passen', 'Entwirf eine Erstansprache für …', 'Schreib eine Nachfass-Nachricht nach zehn Tagen'] }),
     ],
-    messages: [], runs: [], approvals: [], routines: [], connectors: [], vault: [], threads: [],
+    messages: [], runs: [], approvals: [], routines: [], connectors: [], vault: [], threads: [], groups: [],
     pages: [
       { id: uid('p_'), title: 'Angebot', body: '', updatedAt: t, notes: [] },
       { id: uid('p_'), title: 'Zielgruppe', body: '', updatedAt: t, notes: [] },
@@ -202,6 +218,8 @@ function migrate(d: DB): DB {
   d.settings.notify = { telegram: !!d.settings.notify.telegram, chatId: String(d.settings.notify.chatId ?? '') };
   if (!Array.isArray(d.vault)) d.vault = [];
   if (!Array.isArray(d.threads)) d.threads = [];
+  if (!Array.isArray(d.groups)) d.groups = [];
+  for (const g of d.groups) delete g.live;
   for (const a of d.agents) if (a.sessionId && !d.threads.some((t) => t.agentId === a.id && t.main)) {
     d.threads.push({ id: 't_' + a.id, agentId: a.id, title: 'Hauptgespräch', main: true, sessionId: a.sessionId, createdAt: a.createdAt, updatedAt: Date.now() });
     a.sessionId = undefined;
@@ -269,14 +287,14 @@ type Listener = (ev: any) => void;
 const listeners = new Set<Listener>();
 export const subscribe = (l: Listener) => { listeners.add(l); return () => listeners.delete(l); };
 export function emit(ev: any) { for (const l of listeners) { try { l(ev); } catch {} } }
-export function upsert<K extends 'agents' | 'messages' | 'runs' | 'approvals' | 'routines' | 'pages' | 'connectors' | 'vault' | 'threads'>(coll: K, item: DB[K][number]) {
+export function upsert<K extends 'agents' | 'messages' | 'runs' | 'approvals' | 'routines' | 'pages' | 'connectors' | 'vault' | 'threads' | 'groups'>(coll: K, item: DB[K][number]) {
   const arr = db[coll] as any[];
   const i = arr.findIndex((x) => x.id === (item as any).id);
   if (i >= 0) arr[i] = item; else arr.push(item);
   save();
   emit({ type: 'upsert', coll, item: coll === 'agents' ? publicAgent(item as Agent) : coll === 'threads' ? publicThread(item as Thread) : item });
 }
-export function remove(coll: 'agents' | 'routines' | 'pages' | 'connectors' | 'vault' | 'threads', id: string) {
+export function remove(coll: 'agents' | 'routines' | 'pages' | 'connectors' | 'vault' | 'threads' | 'groups', id: string) {
   (db as any)[coll] = (db[coll] as any[]).filter((x) => x.id !== id);
   save();
   emit({ type: 'remove', coll, id });

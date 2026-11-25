@@ -31,5 +31,5 @@ export const useSeen = () => useSyncExternalStore((f) => { seenSubs.add(f); retu
 export const unreadOf = (s: State, map: Record<string, number>, agentId: string) => {
   const since = map[agentId];
   if (since === undefined) return 0;
-  return s.messages.filter((m) => m.agentId === agentId && m.from === 'agent' && m.ts > since).length;
+  return s.messages.filter((m) => m.agentId === agentId && m.from === 'agent' && !m.groupId && m.ts > since).length;
 };

@@ -13,6 +13,7 @@ import { syncTelegram, testTelegram, findTelegramChat } from './notify.ts';
 import { createLink, setLinkAgent, unlink, ensureCommands } from './telegram.ts';
 import { createEntry, updateEntry, deleteEntry, forgetAgent } from './vault.ts';
 import { startAutobuild } from './autobuild.ts';
+import { say, carryOn, stopGroup, createGroup, updateGroup, deleteGroup, forgetAgentInGroups } from './groups.ts';
 import { CATALOG, CATEGORIES, catalogEntry } from './catalog.ts';
 import { startLogin, finishLogin, setClient, forget, originOf } from './oauth.ts';
 import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender } from './mail.ts';
@@ -29,7 +30,7 @@ const publicSettings = () => {
 const state = () => ({
   settings: publicSettings(), models: MODELS,
   agents: db.agents.map(publicAgent), messages: db.messages.slice(-1500), runs: db.runs.slice(-200),
-  approvals: db.approvals.slice(-200), routines: db.routines, pages: db.pages, connectors: db.connectors, catalog: CATALOG, categories: CATEGORIES, vault: db.vault, threads: db.threads.map(publicThread),
+  approvals: db.approvals.slice(-200), routines: db.routines, pages: db.pages, connectors: db.connectors, catalog: CATALOG, categories: CATEGORIES, vault: db.vault, threads: db.threads.map(publicThread), groups: db.groups,
   log: db.log.slice(-300), live: liveText(),
 });
 const pushSettings = () => { save(); emit({ type: 'settings', item: publicSettings() }); };
@@ -78,6 +79,7 @@ api.delete('/agents/:id', (c) => {
   stopRun(a.id);
   for (const r of db.routines.filter((r) => r.agentId === a.id)) remove('routines', r.id);
   forgetAgent(a.id);
+  forgetAgentInGroups(a.id);
   for (const t of db.threads.filter((t) => t.agentId === a.id)) remove('threads', t.id);
   remove('agents', a.id);
   log('Du', `entfernt: ${a.name}`);
@@ -105,8 +107,9 @@ api.post('/agents/:id/reset', (c) => {
   if (!a) return c.json({ error: 'Nicht gefunden' }, 404);
   if (isBusy(a.id)) return c.json({ error: 'Der Agent arbeitet gerade. Halte ihn zuerst an.' }, 409);
   a.sessionId = undefined;
-  db.messages = db.messages.filter((m) => m.agentId !== a.id);
-  for (const t of db.threads.filter((t) => t.agentId === a.id)) { if (t.main) { t.sessionId = undefined; upsert('threads', t); } else remove('threads', t.id); }
+  // Group chats are shared with others; resetting one agent leaves its posts and group memory there.
+  db.messages = db.messages.filter((m) => m.agentId !== a.id || m.groupId);
+  for (const t of db.threads.filter((t) => t.agentId === a.id && !t.groupId)) { if (t.main) { t.sessionId = undefined; upsert('threads', t); } else remove('threads', t.id); }
   upsert('agents', a); save();
   emit({ type: 'reset', agentId: a.id });
   return c.json({ ok: true });
@@ -150,6 +153,44 @@ api.delete('/threads/:id', (c) => {
   emit({ type: 'reset', agentId: t.agentId, threadId: t.id });
   return c.json({ ok: true, cleared: !!t.main });
 });
+// ---- group chats ----
+const groupOf = (id: string) => db.groups.find((g) => g.id === id);
+const ready = (g: { members: { agentId: string }[] }) => g.members.filter((m) => db.agents.some((a) => a.id === m.agentId)).length >= 2;
+api.post('/groups', async (c) => { const r = createGroup(await c.req.json().catch(() => ({}))); return typeof r === 'string' ? c.json({ error: r }, 400) : c.json(r); });
+api.patch('/groups/:id', async (c) => {
+  const g = groupOf(c.req.param('id'));
+  if (!g) return c.json({ error: 'Diese Gruppe gibt es nicht mehr.' }, 404);
+  const r = updateGroup(g, await c.req.json().catch(() => ({})));
+  return typeof r === 'string' ? c.json({ error: r }, 400) : c.json(r);
+});
+api.delete('/groups/:id', (c) => {
+  const g = groupOf(c.req.param('id'));
+  if (!g) return c.json({ error: 'Diese Gruppe gibt es nicht mehr.' }, 404);
+  const err = deleteGroup(g);
+  return err ? c.json({ error: err }, 409) : c.json({ ok: true });
+});
+api.post('/groups/:id/message', async (c) => {
+  const g = groupOf(c.req.param('id'));
+  if (!g) return c.json({ error: 'Diese Gruppe gibt es nicht mehr.' }, 404);
+  const { text } = await c.req.json().catch(() => ({}));
+  if (!String(text ?? '').trim()) return c.json({ error: 'Die Nachricht ist leer.' }, 400);
+  if (!ready(g)) return c.json({ error: 'Die Gruppe braucht mindestens zwei Agenten.' }, 400);
+  say(g, String(text).trim().slice(0, 20000));
+  return c.json({ ok: true });
+});
+api.post('/groups/:id/continue', (c) => {
+  const g = groupOf(c.req.param('id'));
+  if (!g) return c.json({ error: 'Diese Gruppe gibt es nicht mehr.' }, 404);
+  if (!ready(g)) return c.json({ error: 'Die Gruppe braucht mindestens zwei Agenten.' }, 400);
+  return carryOn(g) ? c.json({ ok: true }) : c.json({ error: 'Die Runde läuft schon.' }, 409);
+});
+api.post('/groups/:id/stop', (c) => {
+  const g = groupOf(c.req.param('id'));
+  if (!g) return c.json({ error: 'Diese Gruppe gibt es nicht mehr.' }, 404);
+  stopGroup(g);
+  return c.json({ ok: true });
+});
+
 api.post('/draft-agent', async (c) => {
   const { sentence } = await c.req.json();
   try {

@@ -28,6 +28,7 @@ Schlüssel und Token liegen in `data/secrets.json` auf dem Rechner, auf dem der 
 - `server/index.ts`: Schnittstellen, Live-Ereignisse, Zeitplaner für Daueraufträge, Webhooks
 - `server/runtime.ts`: Agentenläufe über das Claude Agent SDK, Freigaben, Übergaben, Autopilot
 - `server/store.ts`: Daten in `data/db.json`
+- `server/groups.ts`: Gruppenchats: mehrere Agenten reden reihum in ihrer Rolle miteinander (Moderation, Kritik, Ideen …), @Name holt jemanden direkt dran
 - `server/notify.ts`, `server/telegram.ts`: Telegram-Bot für Freigaben und für den Chat mit den Agenten (Long Polling, kein offener Port)
 - `web/src`: Oberfläche (React)
 

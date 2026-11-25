@@ -18,6 +18,8 @@ import { Activity } from './activity';
 import { Connections } from './connections';
 import { Freiraum, modeLabel } from './freiraum';
 import { tokenNow } from './auth';
+import { GroupNav, GroupSheet, GroupView, groupUnread } from './groups';
+import './groups.css';
 
 function useRoute() {
   const [h, setH] = useState(location.hash || '#/board');
@@ -86,9 +88,11 @@ export function App() {
   const [route0, arg0, sub0] = useRoute();
   /* #/hire opens the hiring dialog over whatever page you were on. */
   const hiring = route0 === 'hire';
+  /* #/g/new opens the group dialog the same way. */
+  const grouping = route0 === 'g' && arg0 === 'new';
   const behind = useRef<string[]>(['board']);
-  if (!hiring) behind.current = [route0, arg0, sub0];
-  const [route, arg, sub] = hiring ? behind.current : [route0, arg0, sub0];
+  if (!hiring && !grouping) behind.current = [route0, arg0, sub0];
+  const [route, arg, sub] = hiring || grouping ? behind.current : [route0, arg0, sub0];
   const [nav, setNav] = useState(false);
   const [pal, setPal] = useState(false);
   const [msg, setMsg] = useState<ToastT | null>(null);
@@ -104,12 +108,13 @@ export function App() {
   useEffect(() => { if (s) for (const a of s.agents) if (seenNow()[a.id] === undefined) markSeen(a.id, Math.max(0, ...s.messages.filter((m) => m.agentId === a.id).map((m) => m.ts))); }, [s?.agents.length]);
   const agent = s && route === 'a' ? s.agents.find((a) => a.id === arg) : undefined;
   const seenMap = seenNow();
-  const newCount = !s ? 0 : s.agents.reduce((n, a) => n + (agent?.id === a.id ? 0 : unreadOf(s, seenMap, a.id)), 0) + s.approvals.filter((a) => a.status === 'open').length;
+  const newCount = !s ? 0 : s.agents.reduce((n, a) => n + (agent?.id === a.id ? 0 : unreadOf(s, seenMap, a.id)), 0) + (s.groups ?? []).reduce((n, g) => n + (route === 'g' && arg === g.id ? 0 : groupUnread(s, seenMap, g)), 0) + s.approvals.filter((a) => a.status === 'open').length;
   useAlerts(s, newCount);
   if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? 'Der Server ist nicht erreichbar. Starte ihn mit „npm start“.' : 'Teamwerk startet …'}</p></div>;
   document.title = newCount ? `(${newCount}) Teamwerk` : 'Teamwerk';
   let view: ReactNode;
   if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : 'chat'} thread={sub && sub !== 'setup' ? sub : undefined} key={agent.id} />;
+  else if (route === 'g' && s.groups?.some((g) => g.id === arg)) { const g = s.groups.find((x) => x.id === arg)!; view = <GroupView s={s} g={g} key={g.id} />; }
   else if (route === 'inbox') view = <Inbox s={s} />;
   else if (route === 'routines') view = <Routines s={s} />;
   else if (route === 'brain') view = <Brain s={s} />;
@@ -134,6 +139,7 @@ export function App() {
       </main>
       {pal && <Palette s={s} close={() => setPal(false)} />}
       {hiring && <HireDialog s={s} close={() => go(behind.current.filter(Boolean).join('/'))} />}
+      {grouping && <GroupSheet s={s} close={() => go(behind.current.filter(Boolean).join('/'))} />}
       {msg && <div className="toast" role="status" key={msg.id}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Rückgängig</button>}</div>}
     </div>
   );
@@ -149,7 +155,7 @@ function Sidebar({ s, route, arg, onSearch, menu, onMenu }: { s: State; route: s
   const gone = usePending();
   const row = (a: AgentT) => {
     const st = statusOf(s, a.id);
-    const last = [...s.messages].reverse().find((m) => m.agentId === a.id && m.from !== 'system');
+    const last = [...s.messages].reverse().find((m) => m.agentId === a.id && m.from !== 'system' && !m.groupId);
     const sub = st === 'running' ? currentStep(s, a.id) ?? 'arbeitet …' : st === 'waiting' ? 'wartet auf dich' : last ? last.text.replace(/\[\[Antworten:[^\]]*\]\]/g, '').replace(/[#*`>\n]+/g, ' ').slice(0, 80) : a.role;
     const here = route === 'a' && arg === a.id;
     const unread = here ? 0 : unreadOf(s, seen, a.id);
@@ -193,6 +199,7 @@ function Sidebar({ s, route, arg, onSearch, menu, onMenu }: { s: State; route: s
         {pinned.length > 0 && <div><div className="label sub">Angeheftet</div>{pinned.map(row)}</div>}
         {boxes.map((b) => (<div key={b}><div className="label sub">{b}</div>{inBox(b).map(row)}</div>))}
       </div>
+      <GroupNav s={s} route={route} arg={arg} />
       <div className="foot">
         <button className={'nav' + (route === 'vault' ? ' on' : '')} onClick={() => go('vault')}><Icon n="lock" /><span>Tresor</span>{s.vault.length ? <small>{s.vault.length}</small> : null}</button>
         <button className={'nav' + (route === 'connections' ? ' on' : '')} onClick={() => go('connections')}><Icon n="plug" /><span>Verbindungen</span>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</button>
@@ -209,6 +216,8 @@ function Palette({ s, close }: { s: State; close: () => void }) {
   const gone = usePending();
   const all = [
     ...s.agents.filter((a) => !gone(a.id)).map((a) => ({ to: 'a/' + a.id, label: a.name, sub: a.role, bot: a })),
+    ...(s.groups ?? []).map((g) => ({ to: 'g/' + g.id, label: g.title, sub: 'Gruppenchat · ' + g.members.map((m) => s.agents.find((a) => a.id === m.agentId)?.name).filter(Boolean).join(', ') })),
+    { to: 'g/new', label: 'Gruppenchat starten', sub: 'Agenten mit Rollen miteinander reden lassen' },
     { to: 'board', label: 'Dashboard', sub: 'Alle Agenten auf einen Blick' }, { to: 'inbox', label: 'Inbox', sub: 'Ja, Nein und Fragen deiner Agenten' },
     { to: 'routines', label: 'Automationen', sub: 'Zeitpläne und Webhooks' }, { to: 'brain', label: 'Wissen', sub: 'Was jeder Agent über deinen Betrieb weiß' },
     { to: 'runs', label: 'Aktivität', sub: 'Was gelaufen ist' }, { to: 'hire', label: 'Agent einstellen', sub: 'Vorlage oder eigene Stelle' },
@@ -819,7 +828,7 @@ function BrainDoc({ p, canDelete, onDelete }: { p: State['pages'][number]; canDe
 }
 
 /* ---------------- runs ---------------- */
-const TRIGGER = { chat: 'Chat', routine: 'Automation', webhook: 'Webhook', handoff: 'Übergabe' };
+const TRIGGER = { chat: 'Chat', routine: 'Automation', webhook: 'Webhook', handoff: 'Übergabe', group: 'Gruppenchat' };
 const RUNST = { running: 'läuft', waiting: 'wartet auf dich', done: 'fertig', error: 'Fehler', stopped: 'angehalten' };
 const runPill = (st: string) => 'pill ' + (st === 'done' ? 'ok' : st === 'error' ? 'bad' : st === 'waiting' ? 'waiting' : st === 'running' ? 'running' : '');
 const money = (c?: number) => (c == null ? '–' : `${c < 0.1 ? c.toFixed(3) : c.toFixed(2)} $`.replace('.', ','));

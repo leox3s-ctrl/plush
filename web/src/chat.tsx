@@ -32,13 +32,13 @@ function offered(t: string): string[] {
   const out = items.map(label);
   return out.every((x) => x && x.length <= 48) ? out : [];
 }
-const cleanLive = (t: string) => splitReplies(t).text.replace(/\[\[Reaktion:[^\]]*\]\]/g, '').replace(/\[\[[^\]]*$/, '').trimEnd();
-const plus = (ms: number) => (ms < 1000 ? '0 s' : dur(ms));
+export const cleanLive = (t: string) => splitReplies(t).text.replace(/\[\[Reaktion:[^\]]*\]\]/g, '').replace(/\[\[[^\]]*$/, '').trimEnd();
+export const plus = (ms: number) => (ms < 1000 ? '0 s' : dur(ms));
 const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast('Kopiert.'), () => toast('Kopieren hat nicht geklappt.'));
 const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Highlights @Name mentions of real teammates. */
-function Mentions({ s, text }: { s: State; text: string }) {
+export function Mentions({ s, text }: { s: State; text: string }) {
   const names = s.agents.map((a) => a.name).sort((a, b) => b.length - a.length);
   if (!names.length || !text.includes('@')) return <>{text}</>;
   const re = new RegExp(`(@(?:${names.map(esc).join('|')}))`, 'g');
@@ -51,7 +51,7 @@ function Event({ icon, tone = '', children, to }: { icon: string; tone?: string;
   return to ? <button className={'ev-line ' + tone} onClick={() => go(to)}>{body}</button> : <div className={'ev-line ' + tone}>{body}</div>;
 }
 
-function systemEvent(m: MessageT) {
+export function systemEvent(m: MessageT) {
   if (m.error) return <Event key={m.id} icon="x" tone="bad">{m.text}</Event>;
   const t = m.text;
   if (/^Freigegeben/.test(t)) return <Event key={m.id} icon="check" tone="ok">{t}</Event>;
@@ -84,8 +84,8 @@ function TeamBlock({ s, runs }: { s: State; runs: RunT[] }) {
 }
 
 /* ---------------- files ---------------- */
-type FileRef = { agentId: string; path: string; name: string };
-function FileCard({ f, open }: { f: FileRef; open: (f: FileRef) => void }) {
+export type FileRef = { agentId: string; path: string; name: string };
+export function FileCard({ f, open }: { f: FileRef; open: (f: FileRef) => void }) {
   const ext = f.name.split('.').pop()?.toUpperCase().slice(0, 4) ?? '';
   return (
     <button className="file-card" onClick={() => open(f)}>
@@ -95,7 +95,7 @@ function FileCard({ f, open }: { f: FileRef; open: (f: FileRef) => void }) {
     </button>
   );
 }
-function FilePreview({ f, close }: { f: FileRef; close: () => void }) {
+export function FilePreview({ f, close }: { f: FileRef; close: () => void }) {
   const [d, setD] = useState<{ text?: string; binary?: boolean; size?: number; error?: string } | null>(null);
   useEffect(() => { call(`GET`, `/agents/${f.agentId}/file?path=${encodeURIComponent(f.path)}`).then(setD, (e) => setD({ error: e.message })); }, [f.agentId, f.path]);
   const md = /\.(md|markdown|txt)$/i.test(f.name);
@@ -425,7 +425,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
           {openAp.map((a) => <ApprovalCard key={a.id} s={s} a={a} compact />)}
         </div>
       </div>
-      {elsewhere && <div className="elsewhere"><span className="dot live" /><span className="grow">{agent.name} arbeitet gerade in <b>„{elsewhere.title}“</b>. Neue Aufträge hier gehen, sobald das fertig ist.</span><button className="btn ghost small" onClick={() => go(`a/${agent.id}/${elsewhere.id}`)}>Ansehen</button></div>}
+      {elsewhere && <div className="elsewhere"><span className="dot live" /><span className="grow">{agent.name} arbeitet gerade in <b>„{elsewhere.title}“</b>. Neue Aufträge hier gehen, sobald das fertig ist.</span><button className="btn ghost small" onClick={() => go(elsewhere.groupId ? `g/${elsewhere.groupId}` : `a/${agent.id}/${elsewhere.id}`)}>Ansehen</button></div>}
       {!busy && <LongContext agent={agent} thread={s.threads?.find((t) => t.id === threadId)} />}
       <Composer s={s} agent={agent} busy={agentBusy} starters={!busy && agent.starters.length > 0 && msgs.length < 2} onSend={send} />
       {preview && <FilePreview f={preview} close={() => setPreview(null)} />}

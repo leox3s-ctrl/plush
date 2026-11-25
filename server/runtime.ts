@@ -14,8 +14,14 @@ import { humanize, toolInfo, readableInput } from './toolinfo.ts';
 
 type Live = { runId: string; threadId: string; abort: AbortController; text: string; attachments: Attachment[] };
 const running = new Map<string, Live>();
-const queues = new Map<string, Array<() => void>>();
+const queues = new Map<string, Array<() => Run | null>>();
 const waiters = new Map<string, (a: Approval) => void>();
+
+/** Set by server/groups.ts: the group section of the system prompt, and what happens when a member's turn ends. */
+export const groupHooks: {
+  system?: (agent: Agent, thread: Thread) => string;
+  ended?: (e: { thread: Thread; run: Run; text: string; done: boolean }) => void;
+} = {};
 
 export const liveText = () => Object.fromEntries([...running].map(([id, l]) => [id, l.text]));
 export const isBusy = (agentId: string) => running.has(agentId);
@@ -181,9 +187,9 @@ function stepLabel(name: string, input: any, cons?: ConMap, mails?: MailMap): st
 
 function post(m: Partial<Message> & { agentId: string; from: Message['from']; text: string }) {
   const threadId = m.threadId ?? running.get(m.agentId)?.threadId ?? mainThread(m.agentId).id;
-  const msg: Message = { id: uid('m_'), ts: Date.now(), ...m, threadId, text: scrub(m.agentId, m.text) };
-  upsert('messages', msg);
   const t = db.threads.find((x) => x.id === threadId);
+  const msg: Message = { id: uid('m_'), ts: Date.now(), ...m, threadId, text: scrub(m.agentId, m.text), ...(t?.groupId ? { groupId: t.groupId } : {}) };
+  upsert('messages', msg);
   if (t) {
     t.updatedAt = msg.ts;
     if (m.from === 'user' && !t.main && !t.routineId && t.title === 'Neues Gespräch') t.title = short(m.text.replace(/\s+/g, ' '), 48);
@@ -500,17 +506,20 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
 }
 
 /** files: workspace-relative paths (already validated), listed in the prompt and shown on the message.
- *  queue: a chat order waits for the current run instead of being refused (Telegram). */
-export function startRun(agentId: string, prompt: string, o: { trigger: Run['trigger']; by?: string; depth?: number; parentRunId?: string; files?: string[]; threadId?: string; queue?: boolean; tgMsg?: number }): Run | null {
+ *  queue: a chat order waits for the current run instead of being refused (Telegram).
+ *  skipIf: checked when a queued order is due; true drops it (a group turn whose round was stopped meanwhile). */
+export function startRun(agentId: string, prompt: string, o: { trigger: Run['trigger']; by?: string; depth?: number; parentRunId?: string; files?: string[]; threadId?: string; queue?: boolean; tgMsg?: number; skipIf?: () => boolean }): Run | null {
   const agent = db.agents.find((a) => a.id === agentId);
   if (!agent) return null;
   const files = o.files ?? [];
   const full = files.length ? `${prompt}\n\nAngehängte Dateien in deinem Arbeitsordner:\n${files.map((f) => '- ' + f).join('\n')}` : prompt;
-  const go = () => {
+  const go = (): Run | null => {
+    if (o.skipIf?.()) return null;
     const thread = db.threads.find((t) => t.id === o.threadId && t.agentId === agentId) ?? mainThread(agentId);
     const run: Run = { id: uid('r_'), agentId, threadId: thread.id, trigger: o.trigger, title: short(prompt, 90), status: 'running', startedAt: Date.now(), steps: [], ...(o.parentRunId ? { parentRunId: o.parentRunId } : {}), ...(o.tgMsg ? { tgMsg: o.tgMsg } : {}) };
     upsert('runs', run);
-    post({ agentId, threadId: thread.id, from: o.trigger === 'chat' ? 'user' : 'handoff', by: o.by, text: prompt, runId: run.id, ...(files.length ? { attachments: files.map((f) => ({ kind: 'file' as const, name: path.posix.basename(f), path: f })) } : {}) });
+    // A group turn's prompt is Teamwerk talking to the agent; the group shows the conversation itself.
+    if (o.trigger !== 'group') post({ agentId, threadId: thread.id, from: o.trigger === 'chat' ? 'user' : 'handoff', by: o.by, text: prompt, runId: run.id, ...(files.length ? { attachments: files.map((f) => ({ kind: 'file' as const, name: path.posix.basename(f), path: f })) } : {}) });
     if (o.trigger === 'chat') log(o.by ?? 'Du', `Auftrag an ${agent.name}: ${short(prompt, 120)}`);
     void exec(agent, run, full, o.depth ?? 0, thread);
     return run;
@@ -593,6 +602,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     const who = db.settings.telegramChat?.links.find((l) => l.chatId === thread.tgChat)?.name;
     sys += `\n\nKANAL: TELEGRAM\nDieses Gespräch läuft über den Telegram-Bot von Teamwerk${who ? ` mit ${who}` : ''}. Deine Antworten gehen automatisch als Telegram-Nachricht zurück; die Verbindung besteht also schon und funktioniert. Für deine Antworten hier brauchst du kein Werkzeug; send_telegram nur für Nachrichten zu einem späteren Zeitpunkt oder an andere verbundene Menschen. Schreib kurz und handytauglich, ohne Tabellen. Dateien, die du in deinem Arbeitsordner anlegst, gehen automatisch als Datei in den Chat (bis 5 Stück, je bis 50 MB); erwähne nur den Dateinamen. Dateien aus dem Chat findest du unter uploads/.`;
   }
+  if (thread.groupId && groupHooks.system) sys += groupHooks.system(agent, thread);
   if (offline.length) sys += `\n\nGerade nicht verfügbar (Anmeldung fehlt oder ist abgelaufen): ${offline.join(', ')}. Brauchst du sie, sag dem Menschen, dass er sie unter „Verbindungen“ neu anmelden muss.`;
   const options: any = {
     systemPrompt: sys, cwd, model: agent.model || db.settings.defaultModel, env: childEnv(),
@@ -690,7 +700,10 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   const stopped = abort.signal.aborted;
   if (err && thread.sessionId && !final && /conversation|session/i.test(err)) { thread.sessionId = undefined; thread.ctx = undefined; }
   // [[Reaktion: 👍]] instead of an empty "Okay": the emoji goes onto the message that started the run.
-  const { text, reaction } = splitReaction(final || (stopped ? live.text : ''));
+  let { text, reaction } = splitReaction(final || (stopped ? live.text : ''));
+  // Group chat: [[Fertig]] means "from my side everything is said"; the orchestrator reads it, the group doesn't show it.
+  const groupDone = !!thread.groupId && /\[\[\s*Fertig\s*\]\]/i.test(text);
+  if (thread.groupId) text = text.replace(/\[\[\s*Fertig\s*\]\]/gi, '').replace(/\n?[ \t]*\[\[Antworten:[^\]]*\]\]\s*$/, '').trim();
   const asked = reaction && run.trigger === 'chat' ? db.messages.find((x) => x.runId === run.id && x.from === 'user') : undefined;
   if (asked) upsert('messages', { ...asked, reaction });
   run.status = stopped ? 'stopped' : err && !final ? 'error' : 'done';
@@ -698,9 +711,10 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   run.endedAt = Date.now(); if (err && !final) run.error = err;
   running.delete(agent.id);
   for (const ap of db.approvals.filter((x) => x.runId === run.id && x.status === 'open')) { ap.status = 'expired'; upsert('approvals', ap); void notifyDecision(ap); }
-  if (text || live.attachments.length) post({ agentId: agent.id, from: 'agent', text, runId: run.id, steps: run.steps, attachments: live.attachments });
-  if (stopped) post({ agentId: agent.id, from: 'system', text: 'Angehalten.', runId: run.id });
-  else if (err && !final) post({ agentId: agent.id, from: 'system', text: err, runId: run.id, error: true });
+  if (text || live.attachments.length) post({ agentId: agent.id, threadId: thread.id, from: 'agent', text, runId: run.id, steps: run.steps, attachments: live.attachments });
+  // In a group the round says it was stopped, once for everyone.
+  if (stopped && !thread.groupId) post({ agentId: agent.id, threadId: thread.id, from: 'system', text: 'Angehalten.', runId: run.id });
+  else if (err && !final) post({ agentId: agent.id, threadId: thread.id, from: 'system', text: err, runId: run.id, error: true });
   upsert('runs', run);
   upsert('agents', agent);
   if (db.threads.includes(thread)) upsert('threads', thread);
@@ -708,8 +722,9 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   void chatRunEnded({ agent, run, thread, text, reaction: asked ? reaction : undefined, attachments: live.attachments, error: err && !final ? err : undefined, stopped });
   log(agent.name, run.status === 'done' ? `fertig: ${run.title}` : run.status === 'stopped' ? `angehalten: ${run.title}` : `Fehler: ${short(err, 120)}`);
   save();
-  const next = queues.get(agent.id)?.shift();
-  if (next) next();
+  if (thread.groupId) { try { groupHooks.ended?.({ thread, run, text, done: groupDone }); } catch (e) { console.error('Gruppenchat:', e); } }
+  // Skipped orders (a stopped group round) return null; then the next one gets its turn.
+  while (!running.has(agent.id)) { const next = queues.get(agent.id)?.shift(); if (!next) break; next(); }
 }
 
 /** Runs and approvals that were open when the server stopped cannot continue. */
