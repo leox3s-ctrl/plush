@@ -72,10 +72,12 @@ const checkAuth = async (r: Response) => {
   throw new Error(denied!);
 };
 
+/** Ein älterer Server (noch nicht neu gestartet) kennt Mitglieder noch nicht. Dann gilt: nur du, als Admin. */
+const withDefaults = (j: any): State => ({ ...j, members: j.members ?? [], fixedIds: j.fixedIds ?? [], authOn: !!j.authOn, me: j.me ?? { id: '', email: '', name: 'Du', role: 'admin' } });
 async function load() {
   const r = await fetch('/api/state', { headers: await authHeaders() });
   await checkAuth(r);
-  state = await r.json();
+  state = withDefaults(await r.json());
   notify();
 }
 let booted = false;

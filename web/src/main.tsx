@@ -1,3 +1,4 @@
+import { Component, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/schibsted-grotesk';
 import '@fontsource/ibm-plex-mono/400.css';
@@ -7,5 +8,22 @@ import { App } from './App';
 import { initAuth } from './auth';
 import { AuthGate } from './login';
 
+/** Fängt Renderfehler ab, damit statt eines schwarzen Bildschirms wenigstens eine Meldung kommt. */
+class Crash extends Component<{ children: ReactNode }, { err: Error | null }> {
+  state = { err: null as Error | null };
+  static getDerivedStateFromError(err: Error) { return { err }; }
+  componentDidCatch(err: Error) { console.error('Teamwerk ist abgestürzt:', err); }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return (
+      <div className="boot">
+        <p>Hier ist etwas schiefgegangen. Läuft der Server mit dem neuesten Stand? Sonst neu starten.</p>
+        <p className="faint small mono">{this.state.err.message}</p>
+        <button className="btn small" onClick={() => location.reload()}>Neu laden</button>
+      </div>
+    );
+  }
+}
+
 void initAuth();
-createRoot(document.getElementById('root')!).render(<AuthGate><App /></AuthGate>);
+createRoot(document.getElementById('root')!).render(<Crash><AuthGate><App /></AuthGate></Crash>);
