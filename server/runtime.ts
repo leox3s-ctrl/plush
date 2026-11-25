@@ -56,11 +56,12 @@ function childEnv() {
     for (const k of ['ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_SMALL_FAST_MODEL']) env[k] = main;
     env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1';
   } else if (mode === 'apikey' && s.anthropicKey) {
-    env.ANTHROPIC_API_KEY = s.anthropicKey;
+    env.ANTHROPIC_API_KEY = s.anthropicKey.replace(/\s+/g, '');
     delete env.ANTHROPIC_BASE_URL; delete env.ANTHROPIC_AUTH_TOKEN; delete env.CLAUDE_CODE_OAUTH_TOKEN;
   } else {
     delete env.ANTHROPIC_API_KEY;
-    if (mode === 'token' && s.oauthToken) env.CLAUDE_CODE_OAUTH_TOKEN = s.oauthToken;
+    // Ältere Token wurden mit Zeilenumbruch gespeichert (Kopie aus dem Terminal).
+    if (mode === 'token' && s.oauthToken) env.CLAUDE_CODE_OAUTH_TOKEN = s.oauthToken.replace(/\s+/g, '');
   }
   return env;
 }

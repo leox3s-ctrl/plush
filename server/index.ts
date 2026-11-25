@@ -535,8 +535,10 @@ api.patch('/settings', async (c) => {
     if (HHMM.test(String(b.quiet.from))) q.from = String(b.quiet.from);
     if (HHMM.test(String(b.quiet.to))) q.to = String(b.quiet.to);
   }
-  if (b.apiKey !== undefined) { s.anthropicKey = String(b.apiKey).trim() || undefined; saveSecrets(s); }
-  if (b.oauthToken !== undefined) { s.oauthToken = String(b.oauthToken).trim() || undefined; saveSecrets(s); }
+  // Schlüssel enthalten nie Leerraum. „claude setup-token“ bricht den Token im Terminal um, beim Kopieren kommt
+  // der Zeilenumbruch mit. Wer einen Schlüssel speichert, will ihn auch benutzen: Anbieter gleich mit umstellen.
+  if (b.apiKey !== undefined) { s.anthropicKey = String(b.apiKey).replace(/\s+/g, '') || undefined; saveSecrets(s); if (s.anthropicKey) db.settings.provider = 'apikey'; }
+  if (b.oauthToken !== undefined) { s.oauthToken = String(b.oauthToken).replace(/\s+/g, '') || undefined; saveSecrets(s); if (s.oauthToken) db.settings.provider = 'token'; }
   if (b.telegramToken !== undefined) { s.telegramToken = String(b.telegramToken).trim() || undefined; saveSecrets(s); }
   if (b.notify && typeof b.notify === 'object') {
     if (b.notify.telegram !== undefined) db.settings.notify.telegram = !!b.notify.telegram;
