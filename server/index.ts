@@ -462,7 +462,7 @@ api.patch('/routines/:id', async (c) => {
   const r = db.routines.find((x) => x.id === c.req.param('id'));
   if (!r) return c.json({ error: 'Nicht gefunden' }, 404);
   const b = await c.req.json();
-  for (const k of ['name', 'agentId', 'prompt', 'kind', 'time', 'weekday', 'enabled'] as const) if (b[k] !== undefined) (r as any)[k] = b[k];
+  for (const k of ['name', 'agentId', 'prompt', 'kind', 'time', 'weekday', 'enabled', 'every'] as const) if (b[k] !== undefined) (r as any)[k] = b[k];
   upsert('routines', fixRoutine(r));
   return c.json(r);
 });
