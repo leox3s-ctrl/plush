@@ -12,7 +12,7 @@ import type { Status } from './api';
 /* Öffentliche Startseite für Unternehmen: Kopf mit Live-Vorschau, Einsatzbereiche je Abteilung,
    Kontrolle & Sicherheit, Verbindungen, Abschluss. Gleiche Tokens und Figuren wie die App. */
 
-const APP = '/';
+const APP = '/app';
 const calm = () => document.documentElement.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- Inhalte ---------- */

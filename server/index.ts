@@ -632,7 +632,7 @@ api.get('/oauth/callback', async (c) => {
     catch (e: any) { msg = String(e.message ?? e); }
   }
   const esc = (t: string) => t.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-  return c.html(`<!doctype html><meta charset="utf-8"><title>Teamwerk</title><body style="font:15px system-ui;background:#121110;color:#f2efea;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center;max-width:420px"><p style="font-size:17px">${ok ? '✓ ' : ''}${esc(msg || 'Anmeldung abgebrochen.')}</p><p style="color:#a39d95">Du kannst dieses Fenster schließen.</p></div><script>try{window.opener&&window.opener.postMessage({type:'teamwerk-oauth',ok:${ok}},location.origin)}catch(e){}setTimeout(()=>{window.close();if(!window.closed)location.href='/#/connections'},${ok ? 900 : 4000})</script>`);
+  return c.html(`<!doctype html><meta charset="utf-8"><title>Teamwerk</title><body style="font:15px system-ui;background:#121110;color:#f2efea;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center;max-width:420px"><p style="font-size:17px">${ok ? '✓ ' : ''}${esc(msg || 'Anmeldung abgebrochen.')}</p><p style="color:#a39d95">Du kannst dieses Fenster schließen.</p></div><script>try{window.opener&&window.opener.postMessage({type:'teamwerk-oauth',ok:${ok}},location.origin)}catch(e){}setTimeout(()=>{window.close();if(!window.closed)location.href='/app#/connections'},${ok ? 900 : 4000})</script>`);
 });
 api.delete('/connectors/:id', async (c) => {
   const id = c.req.param('id');
@@ -702,11 +702,11 @@ api.delete('/vault/:id', (c) => (deleteEntry(c.req.param('id')) ? c.json({ ok: t
 app.use('/api/*', requireAuth);
 app.route('/api', api);
 const dist = path.resolve('web/dist');
-/* index.html must never be cached, otherwise a browser keeps loading the old hashed CSS/JS after a rebuild. */
+/* HTML must never be cached, otherwise a browser keeps loading the old hashed CSS/JS after a rebuild. */
 app.use('/*', async (c, next) => { await next(); if (!c.req.path.startsWith('/assets/')) c.header('Cache-Control', 'no-cache'); });
 app.use('/*', serveStatic({ root: path.relative(process.cwd(), dist) || '.' }));
 app.get('*', (c) => {
-  const f = path.join(dist, 'index.html');
+  const f = path.join(dist, 'app.html'); // / ist die Startseite (index.html), alles andere die App
   return fs.existsSync(f) ? c.html(fs.readFileSync(f, 'utf8')) : c.text('Oberfläche noch nicht gebaut. Führe "npm run build" aus.', 503);
 });
 

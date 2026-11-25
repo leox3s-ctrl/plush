@@ -17,7 +17,7 @@ const ROLE: Record<RoleT, { label: string; icon: string; short: string; does: st
 };
 const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
 /** Absichtlich ohne E-Mail im Link: die würde sonst in Server- und Proxy-Logs landen. */
-export const inviteLink = () => `${location.origin}/?einladung=1`;
+export const inviteLink = () => `${location.origin}/app?einladung=1`;
 const copy = (text: string, ok: string) => navigator.clipboard.writeText(text).then(() => toast(ok), () => toast(text));
 const day = (t: number) => new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 

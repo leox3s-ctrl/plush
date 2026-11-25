@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Danach im Browser: http://localhost:4321
+Danach im Browser: http://localhost:4321 (Startseite) bzw. http://localhost:4321/app (App)
 
 `npm run dev` baut die Oberfläche und startet den Server. `npm start` startet nur den Server.
 
@@ -30,7 +30,7 @@ Schlüssel und Token liegen in `data/secrets.json` auf dem Rechner, auf dem der 
 - `server/store.ts`: Daten in `data/db.json`
 - `server/groups.ts`: Gruppenchats: mehrere Agenten reden reihum in ihrer Rolle miteinander (Moderation, Kritik, Ideen …), @Name holt jemanden direkt dran
 - `server/notify.ts`, `server/telegram.ts`: Telegram-Bot für Freigaben und für den Chat mit den Agenten (Long Polling, kein offener Port)
-- `web/src`: Oberfläche (React)
+- `web/src`: Oberfläche (React). `web/index.html` ist die öffentliche Startseite unter `/` (`landing.tsx`), `web/app.html` die App unter `/app`
 
 Jeder Agent hat einen eigenen Arbeitsordner unter `data/workspaces/`.
 
@@ -52,7 +52,7 @@ Ohne die Variablen läuft Teamwerk wie bisher ohne Anmeldung, dann aber nur auf 
 
 Auf der Seite „Mitglieder“ (Seitenleiste oben) lädt ein Admin weitere Menschen per E-Mail ein (`web/src/members.tsx`,
 Endpunkte `/api/members` in `server/index.ts`). Teamwerk verschickt keine Mail: der Einladungslink
-(`/?einladung=1`) landet in der Zwischenablage. Wer sich mit der eingeladenen Adresse registriert und sie
+(`/app?einladung=1`) landet in der Zwischenablage. Wer sich mit der eingeladenen Adresse registriert und sie
 bestätigt, ist drin. Die Liste liegt in `data/db.json`.
 
 - **Admin**: alles, dazu Mitglieder, Modelle, Verbindungen, Tresor, Freiraum und Einstellungen.

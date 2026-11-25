@@ -69,7 +69,7 @@ function useCooldown(): [number, () => void] {
   return [Math.max(0, Math.ceil((until - Date.now()) / 1000)), () => setUntil(Date.now() + 60000)];
 }
 
-/** Einladungslink aus Einstellungen → Mitglieder: /?einladung=1 öffnet direkt die Registrierung. */
+/** Einladungslink aus Einstellungen → Mitglieder: /app?einladung=1 öffnet direkt die Registrierung. */
 const invited = new URLSearchParams(location.search).has('einladung');
 if (invited) history.replaceState(null, '', location.pathname + location.hash);
 

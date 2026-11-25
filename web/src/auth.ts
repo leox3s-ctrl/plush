@@ -43,7 +43,7 @@ const tokenSubs = new Set<() => void>();
 /** Wird aufgerufen, wenn sich das Token ändert (Refresh), damit der Live-Stream neu verbindet. */
 export const onTokenRefresh = (f: () => void) => { tokenSubs.add(f); return () => tokenSubs.delete(f); };
 
-export const redirectTo = (kind: 'signup' | 'recovery') => `${location.origin}/?auth=${kind}`;
+export const redirectTo = (kind: 'signup' | 'recovery') => `${location.origin}/app?auth=${kind}`;
 
 const MSG: Record<string, string> = {
   invalid_credentials: 'E-Mail oder Passwort stimmt nicht.',
@@ -113,5 +113,5 @@ export async function initAuth() {
 
 export async function signOut() {
   await sb?.auth.signOut();
-  location.replace('/');
+  location.replace('/app');
 }

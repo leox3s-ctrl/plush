@@ -4,12 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
-    <title>Teamwerk</title>
+    <title>Teamwerk · KI-Team für Unternehmen</title>
+    <meta name="description" content="Teamwerk ist ein KI-Team für Vertrieb, Kundenservice, Marketing, Backoffice und Recruiting. Agenten erledigen Routinearbeit, euer Team gibt frei, was nach außen geht." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpolygon points='11,4.5 29,4.5 37.5,20 29,35.5 11,35.5 2.5,20' fill='%23ec5b2c' stroke='%23ec5b2c' stroke-width='3.5' stroke-linejoin='round'/%3E%3Crect x='13.5' y='14.5' width='4' height='9' rx='2' fill='%2317130f'/%3E%3Crect x='22.5' y='14.5' width='4' height='9' rx='2' fill='%2317130f'/%3E%3C/svg%3E" />
-    <script>try { var d = document.documentElement.dataset, t = localStorage.getItem('tw-theme'), p = JSON.parse(localStorage.getItem('tw-prefs') || '{}'); if (t === 'light' || t === 'dark') d.theme = t; if (p.accent && p.accent !== 'ember') d.accent = p.accent; if (p.density === 'compact') d.density = 'compact'; if (p.motion === 'calm') d.motion = 'calm'; } catch (e) {}</script>
+    <script>/* Alte Links auf / (Einladung, Bestätigungsmail, #/… aus der App) gehören zur App unter /app. */
+      (function (l) { if (/[?&](einladung|auth|code|error)=?/.test(l.search) || /^#\/|access_token=|error_description=/.test(l.hash)) l.replace('/app' + l.search + l.hash); })(location);</script>
+    <script>try { var d = document.documentElement.dataset, t = localStorage.getItem('tw-theme'), p = JSON.parse(localStorage.getItem('tw-prefs') || '{}'); if (t === 'light' || t === 'dark') d.theme = t; if (p.motion === 'calm') d.motion = 'calm'; } catch (e) {}</script>
   </head>
-  <body>
+  <body class="lp-body">
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/landing.tsx"></script>
   </body>
 </html>
