@@ -37,6 +37,32 @@ export async function popup(getUrl: () => Promise<{ url: string }>) {
   } catch (e: any) { w?.close(); toast(e.message); }
 }
 export const login = (con: ConnectorT) => popup(() => call<{ url: string }>('POST', `/connectors/${con.id}/login`));
+/** First login of a new connection. Closed, failed or abandoned: the connection is removed again, so only working ones stay in the list.
+ *  'app' means the service wants your own OAuth app first. */
+function firstLogin(con: ConnectorT): Promise<'ok' | 'app' | 'off'> {
+  return new Promise((resolve) => {
+    const w = window.open('', 'tw-oauth', 'width=560,height=760');
+    let done = false;
+    const finish = async (r: 'ok' | 'app' | 'off') => {
+      if (done) return;
+      done = true; clearInterval(t); removeEventListener('message', onMsg);
+      if (r !== 'ok') await call('DELETE', `/connectors/${con.id}?ifDraft=1`).catch(() => {});
+      resolve(r);
+    };
+    const onMsg = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.type === 'teamwerk-oauth' && e.data.ok) finish('ok'); };
+    addEventListener('message', onMsg);
+    // The callback page reports success before it closes; a popup closed without that report was cancelled.
+    const t = setInterval(() => { if (w?.closed) setTimeout(() => finish('off'), 400); }, 500);
+    call<{ url: string }>('POST', `/connectors/${con.id}/login`).then(({ url }) => {
+      if (w) w.location.href = url;
+      else { done = true; clearInterval(t); removeEventListener('message', onMsg); location.href = url; }
+    }).catch((e: any) => {
+      w?.close();
+      if (e.data?.status === 'app') return finish('app');
+      toast(e.message); finish('off');
+    });
+  });
+}
 
 export function Connections({ s }: { s: State }) {
   const [q, setQ] = useState('');
@@ -45,6 +71,9 @@ export function Connections({ s }: { s: State }) {
   const [custom, setCustom] = useState(false);
   /** Catalog entry of the mailbox being added (imap), or null. */
   const [mailNew, setMailNew] = useState<CatalogT | null>(null);
+  /** Catalog entry being set up (own OAuth app or access data). Nothing is saved until the form is sent. */
+  const [setup, setSetup] = useState<CatalogT | null>(null);
+  const showSetup = (e: CatalogT) => { setSetup(e); setTimeout(() => document.getElementById('cx-setup')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); };
   useEffect(() => {
     const f = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.type === 'teamwerk-oauth' && e.data.ok) toast('Verbunden. Gib die Verbindung jetzt einem Agenten frei.'); };
     addEventListener('message', f); return () => removeEventListener('message', f);
@@ -67,12 +96,27 @@ export function Connections({ s }: { s: State }) {
     // Gmail per Google-Login: straight to Google; the connection appears once the login worked.
     if (e.auth === 'google' || e.auth === 'composio') return popup(() => call<{ url: string }>('POST', '/connectors', { catalogId: e.id }));
     if (e.auth === 'mailbox') { setMailNew(e); setTimeout(() => document.getElementById('cx-mailnew')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); return; }
+    // Own app or access data: open the form here first; the connection only appears once it is set up.
+    if (e.auth === 'app' || e.auth === 'fields') return showSetup(e);
     const con = await act(call<ConnectorT>('POST', '/connectors', { catalogId: e.id }));
     if (!con) return;
+    if (con.status === 'login') {
+      const r = await firstLogin(con);
+      if (r === 'ok') setOpen(con.id);
+      else if (r === 'app') { toast(`${e.name} erlaubt keine automatische Anmeldung. Trag deine eigene App ein.`); showSetup({ ...e, auth: 'app' }); }
+      return;
+    }
     setOpen(con.id);
-    if (con.status === 'login') await login(con);
-    else if (con.status === 'app' || con.status === 'setup') scrollTo({ top: 0, behavior: 'smooth' });
+    if (con.status === 'setup') scrollTo({ top: 0, behavior: 'smooth' });
     else toast(`${e.name} ist verbunden.`);
+  };
+  /** Setup form sent: create the connection with its app or access data in one go, then log in if needed. */
+  const created = async (con: ConnectorT) => {
+    setSetup(null);
+    if (con.status === 'login') { const r = await firstLogin(con); if (r === 'ok') setOpen(con.id); return; }
+    setOpen(con.id);
+    toast(`${con.name} ist eingerichtet. Gib die Verbindung jetzt einem Agenten frei.`);
+    scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -106,6 +150,13 @@ export function Connections({ s }: { s: State }) {
           <section className="cx-group" id="cx-mailnew">
             <h3 className="cx-gh"><span className="cx-ghic c-sky"><Icon n="inbox" size={13} /></span>E-Mail-Postfach verbinden</h3>
             <MailForm key={mailNew.id} entry={mailNew} done={(con) => { setMailNew(null); setOpen(con.id); scrollTo({ top: 0, behavior: 'smooth' }); }} cancel={() => setMailNew(null)} />
+          </section>
+        )}
+
+        {setup && (
+          <section className="cx-group" id="cx-setup">
+            <h3 className="cx-gh"><span className={`cx-ghic c-${area(setup.cat)[0]}`}><Icon n={area(setup.cat)[1]} size={13} /></span>{setup.name} einrichten</h3>
+            <Setup key={setup.id + setup.auth} entry={setup} done={created} cancel={() => setSetup(null)} />
           </section>
         )}
 
@@ -151,6 +202,46 @@ export function Connections({ s }: { s: State }) {
           : <button className="cx-tile cx-own" onClick={() => setCustom(true)}><span className="cx-glyph c-slate"><Icon n="plus" size={15} /></span><span className="cx-tt"><b>MCP-Adresse eintragen</b><small>Jeder Server, mit Token oder Anmeldung</small></span></button>}
       </section>
     </div>
+  );
+}
+
+/** Own OAuth app or access data for a catalog service, before the connection exists. */
+function Setup({ entry, done, cancel }: { entry: CatalogT; done: (c: ConnectorT) => void; cancel: () => void }) {
+  const redirect = `${location.origin}/api/oauth/callback`;
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    setBusy(true);
+    const con = await act(call<ConnectorT>('POST', '/connectors', entry.auth === 'fields' ? { catalogId: entry.id, fields: f } : { catalogId: entry.id, clientId: f.clientId, clientSecret: f.clientSecret }));
+    setBusy(false);
+    if (con) done(con);
+  };
+  return (
+    <form className="cx-app" onSubmit={submit}>
+      <p>{entry.note ?? (entry.auth === 'app' ? 'Dieser Dienst verlangt eine eigene OAuth-App.' : entry.does)}</p>
+      {entry.auth === 'fields' && entry.fields ? (
+        <>
+          {entry.setup && <div className="cx-redirect"><a href={entry.setup} target="_blank" rel="noreferrer">Entwicklerportal öffnen ↗</a></div>}
+          <div className="cx-fields">
+            {entry.fields.map((f) => <input key={f.key} name={f.key} type={f.secret ? 'password' : 'text'} autoComplete="off" required={!f.optional} placeholder={f.label + (f.optional ? ' (optional)' : '')} aria-label={f.label} />)}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="cx-redirect">
+            <code>{redirect}</code>
+            <button type="button" className="mini" title="Weiterleitungsadresse kopieren" aria-label="Weiterleitungsadresse kopieren" onClick={() => navigator.clipboard.writeText(redirect).then(() => toast('Adresse kopiert.'))}><Icon n="copy" size={14} /></button>
+            {entry.setup && <a href={entry.setup} target="_blank" rel="noreferrer">App anlegen ↗</a>}
+          </div>
+          <div className="cx-pair">
+            <input name="clientId" required autoComplete="off" placeholder="Client-ID" aria-label="Client-ID" />
+            <input name="clientSecret" type="password" autoComplete="off" placeholder="Client-Secret" aria-label="Client-Secret" />
+          </div>
+        </>
+      )}
+      <div className="actions"><button className="btn small" disabled={busy}>{entry.auth === 'fields' ? 'Einrichten' : 'Anmelden'}</button><button type="button" className="btn ghost small" onClick={cancel}>Abbrechen</button></div>
+    </form>
   );
 }
 

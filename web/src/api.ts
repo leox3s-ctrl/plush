@@ -119,7 +119,7 @@ export async function call<T = any>(method: string, url: string, body?: unknown)
   const r = await fetch('/api' + url, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(await authHeaders()) }, body: body ? JSON.stringify(body) : undefined });
   await checkAuth(r);
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || 'Das hat nicht geklappt.');
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Das hat nicht geklappt.'), { data: j });
   return j;
 }
 

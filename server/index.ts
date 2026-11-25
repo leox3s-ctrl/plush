@@ -14,7 +14,7 @@ import { createLink, setLinkAgent, unlink, ensureCommands } from './telegram.ts'
 import { createEntry, updateEntry, deleteEntry, forgetAgent } from './vault.ts';
 import { startAutobuild } from './autobuild.ts';
 import { say, carryOn, stopGroup, createGroup, updateGroup, deleteGroup, forgetAgentInGroups } from './groups.ts';
-import { CATALOG, CATEGORIES, catalogEntry } from './catalog.ts';
+import { CATALOG, CATEGORIES, catalogEntry, type CatalogEntry } from './catalog.ts';
 import { remove as removeComputer, status as computerStatus, stop as stopComputer, ensure as startComputer } from './computer.ts';
 import { handleUpgrade } from './vnc.ts';
 import { nextQuestion, summarize } from './onboarding.ts';
@@ -651,6 +651,24 @@ api.patch('/telegram/links/:chatId', async (c) => {
   return typeof r === 'string' ? c.json({ error: r }, 400) : c.json(r);
 });
 api.delete('/telegram/links/:chatId', (c) => (unlink(c.req.param('chatId')) ? c.json({ ok: true }) : c.json({ error: 'Nicht gefunden.' }, 404)));
+/** Setup values of a built-in connector, checked before anything is saved. Returns the values or an error text. */
+function readFields(entry: CatalogEntry, raw: any, haveSecret: boolean): Record<string, string> | string {
+  const vals: Record<string, string> = {};
+  for (const f of entry.fields ?? []) {
+    const v = String(raw?.[f.key] ?? '').trim();
+    if (!v && !f.optional && !(f.secret && haveSecret)) return `${f.label} fehlt.`;
+    if (v) vals[f.key] = v;
+  }
+  return vals;
+}
+/** Secret values go to secrets.json, the rest stays on the connection. */
+function applyFields(con: Connector, entry: CatalogEntry, vals: Record<string, string>) {
+  const secret = entry.fields?.find((f) => f.secret);
+  if (secret && vals[secret.key]) { const s = secrets(); s.connectorTokens = { ...(s.connectorTokens ?? {}), [con.id]: vals[secret.key] }; saveSecrets(s); }
+  con.config = Object.fromEntries((entry.fields ?? []).filter((f) => !f.secret).map((f) => [f.key, vals[f.key] ?? con.config?.[f.key] ?? '']).filter(([, v]) => v));
+  Object.assign(con, { hasToken: !!secrets().connectorTokens?.[con.id], status: 'ready', connectedAt: Date.now(), error: undefined });
+  upsert('connectors', con);
+}
 /** Own MCP address, or a catalog entry (catalogId). Catalog entries with OAuth need a login afterwards. */
 api.post('/connectors', async (c) => {
   const b = await c.req.json();
@@ -677,12 +695,18 @@ api.post('/connectors', async (c) => {
   // Eigener Header für den Token, z. B. x-api-key (Composio). Ohne: Authorization: Bearer.
   const th = token ? parseTokenHeader(b.header) : {};
   if (typeof th === 'string') return c.json({ error: th }, 400);
+  // Eigene App bzw. Zugangsdaten kommen gleich mit, damit nichts Halbfertiges in der Liste landet.
+  const clientId = auth === 'app' || auth === 'oauth' ? String(b.clientId ?? '').trim() : '';
+  const vals = auth === 'fields' && entry?.fields ? readFields(entry, b.fields, false) : null;
+  if (typeof vals === 'string') return c.json({ error: vals }, 400);
   const con: Connector = { id: uid('c_'), name, url, hasToken: !!token, ...(th.name ? { tokenHeader: th.name } : {}), catalogId: entry?.id, auth,
     status: auth === 'token' || auth === 'none' ? 'ready' : auth === 'app' ? 'app' : auth === 'fields' || auth === 'cookie' ? 'setup' : 'login', connectedAt: auth === 'token' || auth === 'none' ? Date.now() : undefined };
   if (token) { const s = secrets(); s.connectorTokens = { ...(s.connectorTokens ?? {}), [con.id]: token }; saveSecrets(s); }
   // LinkedIn-Konto: vorsichtige Voreinstellungen; die Anmeldung kommt im nächsten Schritt.
   if (entry?.native === 'linkedin-session') { con.hasToken = false; liSettings(con); }
-  upsert('connectors', con);
+  if (vals && entry) applyFields(con, entry, vals);
+  else upsert('connectors', con);
+  if (clientId) setClient(con, clientId, b.clientSecret);
   return c.json(con);
 });
 /** Token instead of login, or your own OAuth app (clientId/clientSecret). */
@@ -696,18 +720,9 @@ api.patch('/connectors/:id', async (c) => {
   const entry = catalogEntry(con.catalogId);
   if (entry?.native === 'linkedin-session') return updateLinkedIn(c, con, b);
   if (entry?.fields && b.fields && typeof b.fields === 'object') {
-    // Built-in connectors with setup values: secret ones go to secrets.json, the rest stays on the connection.
-    const vals: Record<string, string> = {};
-    for (const f of entry.fields) {
-      const v = String(b.fields[f.key] ?? '').trim();
-      if (!v && !f.optional && !(f.secret && secrets().connectorTokens?.[con.id])) return c.json({ error: `${f.label} fehlt.` }, 400);
-      if (v) vals[f.key] = v;
-    }
-    const secret = entry.fields.find((f) => f.secret);
-    if (secret && vals[secret.key]) { const s = secrets(); s.connectorTokens = { ...(s.connectorTokens ?? {}), [con.id]: vals[secret.key] }; saveSecrets(s); }
-    con.config = Object.fromEntries(entry.fields.filter((f) => !f.secret).map((f) => [f.key, vals[f.key] ?? con.config?.[f.key] ?? '']).filter(([, v]) => v));
-    Object.assign(con, { hasToken: !!secrets().connectorTokens?.[con.id], status: 'ready', connectedAt: Date.now(), error: undefined });
-    upsert('connectors', con);
+    const vals = readFields(entry, b.fields, !!secrets().connectorTokens?.[con.id]);
+    if (typeof vals === 'string') return c.json({ error: vals }, 400);
+    applyFields(con, entry, vals);
     return c.json(con);
   }
   if (typeof b.token === 'string' && b.token.trim()) {
@@ -732,7 +747,7 @@ api.post('/connectors/:id/login', async (c) => {
   if (isComposio(con)) { try { return c.json({ url: await startComposioLogin(origin, con.catalogId ?? '', con.id) }); } catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); } }
   if (con.kind === 'imap') return c.json({ error: 'Ein Postfach meldet sich mit Benutzername und Passwort an, nicht per Login-Seite.' }, 400);
   try { return c.json({ url: await startLogin(con, origin) }); }
-  catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); }
+  catch (e: any) { return c.json({ error: String(e.message ?? e), status: con.status }, 400); }
 });
 /** The service sends the browser back here after the login. */
 api.get('/oauth/callback', async (c) => {
@@ -753,6 +768,8 @@ api.get('/oauth/callback', async (c) => {
 api.delete('/connectors/:id', async (c) => {
   const id = c.req.param('id');
   const con = db.connectors.find((x) => x.id === id);
+  // Abgebrochene Anmeldung: nur wegräumen, solange die Verbindung nie geklappt hat.
+  if (c.req.query('ifDraft') === '1' && (!con || con.connectedAt)) return c.json({ ok: true, kept: !!con });
   // Google: disconnecting also revokes the access there (Gmail per Google-Login and Google's MCP services).
   let warning: string | undefined;
   if (isGoogleMail(con)) warning = await disconnectGoogle(id);

@@ -1,5 +1,6 @@
 /* Verbindungen: same language as the Modelle page. Tinted parts per area, a status strip, cards that slide in. */
-.cx { gap: 18px; }
+/* Katalog nutzt die ganze Breite neben der Seitenleiste statt der zentrierten 1180px der anderen Seiten. */
+.page.cx { gap: 18px; max-width: 1600px; margin: 0; }
 .cx code { font: 12px var(--mono); color: var(--dim); }
 
 /* glyph: a tinted chip in the area's colour; filled and glossy once connected */
