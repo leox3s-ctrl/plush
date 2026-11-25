@@ -1,0 +1,84 @@
+/* Modelle-Seite: jeder Anbieter mit eigener Farbe, Status mit Licht, Karten fahren gestaffelt ein. */
+.tone-mint { --t: #3fcf95; } .tone-sky { --t: #4b9cf0; } .tone-violet { --t: #9277f7; } .tone-amber { --t: #f5b13d; } .tone-ember { --t: var(--signal); }
+:root[data-theme='light'] .tone-mint { --t: #12875a; } :root[data-theme='light'] .tone-sky { --t: #1f68bd; }
+:root[data-theme='light'] .tone-violet { --t: #5b3fd6; } :root[data-theme='light'] .tone-amber { --t: #9a6200; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .tone-mint { --t: #12875a; } :root:not([data-theme]) .tone-sky { --t: #1f68bd; }
+  :root:not([data-theme]) .tone-violet { --t: #5b3fd6; } :root:not([data-theme]) .tone-amber { --t: #9a6200; }
+}
+
+/* gestaffelter Auftritt */
+.pv-page .pv-now, .pv-page .card { animation: pv-in 0.45s var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes pv-in { from { opacity: 0; transform: translateY(10px) scale(0.99); } }
+
+/* Status-Leiste oben */
+.pv-now { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--r-panel); border: 1px solid var(--line2); overflow: hidden; isolation: isolate;
+  background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--signal) 16%, transparent), transparent 55%), radial-gradient(90% 140% at 100% 100%, color-mix(in srgb, #4b9cf0 12%, transparent), transparent 60%), var(--card); }
+.pv-now::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--fg) 6%, transparent) 50%, transparent 70%); background-size: 250% 100%; animation: pv-sweep 6s linear infinite; }
+@keyframes pv-sweep { from { background-position: 150% 0; } to { background-position: -150% 0; } }
+.pv-now-ic { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; flex: none; color: #fff;
+  background: linear-gradient(140deg, color-mix(in oklab, var(--signal), #fff 18%), color-mix(in oklab, var(--signal), #000 22%));
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--signal) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.pv-now-ic .ic { animation: pv-float 3.2s ease-in-out infinite; }
+@keyframes pv-float { 50% { transform: translateY(-1.5px) rotate(-4deg); } }
+.pv-now-t { display: flex; flex-direction: column; min-width: 0; }
+.pv-now-t small { font-size: 12px; color: var(--mut); }
+.pv-now-t b { font-size: 17px; font-weight: 650; letter-spacing: -0.015em; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.pv-sep { color: var(--dim); font-weight: 400; }
+.pv-model { font: 500 13px var(--mono); color: var(--signal-hi); background: var(--signal-soft); padding: 1px 7px; border-radius: 6px; }
+.pv-light { display: inline-flex; align-items: center; gap: 7px; font: 500 12px var(--mono); color: var(--mut); white-space: nowrap; }
+.pv-light i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: pv-ping 2.2s ease-out infinite; }
+.s-run .pv-light i { background: var(--warn); animation: pulse 0.8s ease-in-out infinite; }
+.s-ok .pv-light { color: var(--ok); } .s-bad .pv-light { color: var(--bad); } .s-bad .pv-light i { background: var(--bad); animation: none; }
+@keyframes pv-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
+.pv-now.s-ok { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.pv-now.s-bad { border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.pv-now .btn .spin { border-color: color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; }
+.pv-result { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 9px 12px; border-radius: var(--r-ctl); margin-top: -8px; animation: rise 0.25s var(--ease); }
+.pv-result.ok { color: var(--ok); background: var(--ok-soft); } .pv-result.bad { color: var(--bad); background: var(--bad-soft); }
+
+/* Überschriften mit Icon */
+.pv-h { display: flex; align-items: center; gap: 9px; }
+.pv-h small { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 400; }
+.pv-hic { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: var(--t); background: color-mix(in srgb, var(--t) 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t) 25%, transparent); }
+.pv-count { margin-left: 0 !important; font: 500 11px var(--mono) !important; background: var(--hover); padding: 1px 6px; border-radius: 5px; color: var(--mut); }
+
+/* Anbieter-Optionen */
+.pv { transition: border-color 0.2s var(--ease), background 0.2s var(--ease), box-shadow 0.2s var(--ease), transform 0.15s var(--ease); }
+.pv .provider-head { align-items: center; gap: 13px; }
+.pv:hover { border-color: color-mix(in srgb, var(--t) 35%, var(--line2)); }
+.pv:active { transform: scale(0.995); }
+.pv-ic { width: 38px; height: 38px; border-radius: 10px; flex: none; display: grid; place-items: center; color: var(--t); background: color-mix(in srgb, var(--t) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t) 22%, transparent); transition: transform 0.25s var(--ease), background 0.2s, color 0.2s, box-shadow 0.2s; }
+.pv:hover .pv-ic { transform: translateY(-1px) rotate(-5deg); }
+.pv-t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.pv-t b { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+.pv-tag { font: 500 10.5px var(--mono); font-style: normal; letter-spacing: 0.02em; color: var(--t); background: color-mix(in srgb, var(--t) 13%, transparent); padding: 1px 6px; border-radius: 5px; }
+.pv-check { width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; border: 1.5px solid var(--line2); color: transparent; transition: background 0.2s, border-color 0.2s; }
+.pv.on { border-color: color-mix(in srgb, var(--t) 60%, transparent); background: linear-gradient(120deg, color-mix(in srgb, var(--t) 13%, var(--card2)), var(--card2) 65%); box-shadow: 0 0 0 3px color-mix(in srgb, var(--t) 12%, transparent), 0 10px 26px -16px color-mix(in srgb, var(--t) 80%, transparent); }
+.pv.on .pv-ic { color: #fff; background: linear-gradient(140deg, color-mix(in oklab, var(--t), #fff 15%), color-mix(in oklab, var(--t), #000 20%)); box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--t) 80%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.pv.on .pv-ic .ic { animation: pv-float 3.2s ease-in-out infinite; }
+.pv.on .pv-check { background: var(--t); border-color: var(--t); color: #fff; animation: pv-pop 0.35s var(--ease); }
+@keyframes pv-pop { 0% { transform: scale(0.4); } 60% { transform: scale(1.15); } }
+.pv .keyrow { padding-left: 65px; animation: rise 0.22s var(--ease); }
+
+/* Verbindungen */
+.pv-conn { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); animation: rise 0.22s var(--ease); }
+.pv-conn .grow { display: flex; flex-direction: column; min-width: 0; }
+.pv-conn small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-cic { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; flex: none; color: #4b9cf0; background: color-mix(in srgb, #4b9cf0 14%, transparent); }
+.pv-empty { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 22px 16px; margin-top: 4px; border-radius: var(--r-card); border: 1px dashed var(--line2); color: var(--mut); transition: border-color 0.15s, background 0.15s; }
+.pv-empty:hover { border-color: color-mix(in srgb, #4b9cf0 50%, transparent); background: color-mix(in srgb, #4b9cf0 5%, transparent); }
+.pv-empty b { color: var(--fg); font-size: 14px; margin-top: 8px; }
+.pv-empty small { font-size: 12.5px; color: var(--dim); }
+.pv-orbit { position: relative; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; color: #4b9cf0; background: color-mix(in srgb, #4b9cf0 12%, transparent); }
+.pv-orbit i { position: absolute; inset: -6px; border-radius: 50%; animation: spin 6s linear infinite; }
+.pv-orbit i::before { content: ''; position: absolute; top: 0; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--c, #4b9cf0); }
+.pv-orbit i:nth-of-type(2) { animation-duration: 8s; animation-direction: reverse; --c: #9277f7; inset: -11px; }
+.pv-orbit i:nth-of-type(3) { animation-duration: 11s; --c: #3fcf95; inset: -16px; }
+.pv-empty:hover .pv-orbit i { animation-duration: 2s; }
+
+@media (max-width: 860px) {
+  .pv-now { flex-wrap: wrap; }
+  .pv-now .btn { width: 100%; }
+  .pv .keyrow { padding-left: 14px; }
+}

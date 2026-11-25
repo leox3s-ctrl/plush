@@ -1,0 +1,318 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { call, type State } from './api';
+import { Bot, Icon, Sheet } from './ui';
+import { go, toast, act, typing } from './bus';
+import { modeLabel } from './freiraum';
+import { usePrefs, setPrefs, ACCENTS, chime, confetti, askDesktop, type Theme } from './prefs';
+import { authEnabled, setMode as setAuthMode, signOut, useAuth, withToken } from './auth';
+
+const money = (c: number) => `${c < 0.1 ? c.toFixed(3) : c.toFixed(2)} $`.replace('.', ',');
+const compact = (n: number) => n.toLocaleString('de-DE', { notation: 'compact', maximumFractionDigits: 1 });
+const THEMES: [Theme, string, string][] = [['system', 'auto', 'System'], ['light', 'sun', 'Hell'], ['dark', 'moon', 'Dunkel']];
+
+/* ---------------- small building blocks ---------------- */
+function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string, string?][]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="seg" role="radiogroup" aria-label={label}>
+      {options.map(([v, text, icon]) => (
+        <button key={v} role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)} title={text}>
+          {icon && <Icon n={icon} size={15} />}<span>{text}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+export function Toggle({ on, title, sub, onClick, disabled, children, icon }: { on: boolean; title: string; sub?: ReactNode; onClick: () => void; disabled?: boolean; children?: ReactNode; icon?: string }) {
+  return (
+    <div className="prow">
+      <button className="prow-main" role="switch" aria-checked={on} disabled={disabled} onClick={onClick}>
+        {icon && <span className={'prow-ic' + (on ? ' on' : '')}><Icon n={icon} size={16} /></span>}
+        <span className="grow"><b>{title}</b>{sub && <small>{sub}</small>}</span>
+        <i className={'switch sm' + (on ? ' on' : '')} />
+      </button>
+      {children && <div className="prow-extra">{children}</div>}
+    </div>
+  );
+}
+const Row = ({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) => (
+  <div className="prow"><div className="prow-main static"><span className="grow"><b>{title}</b>{sub && <small>{sub}</small>}</span>{children}</div></div>
+);
+
+/* ---------------- keyboard ---------------- */
+export const SHORTCUTS: [string[], string][] = [
+  [['⌘', 'K'], 'Suche öffnen'], [['?'], 'Diese Übersicht'],
+  [['G', 'D'], 'Dashboard'], [['G', 'I'], 'Inbox'], [['G', 'A'], 'Automationen'], [['G', 'W'], 'Wissen'],
+  [['G', 'L'], 'Aktivität'], [['G', 'E'], 'Einstellungen'], [['G', 'M'], 'Modelle'], [['G', 'T'], 'Darstellung wechseln'],
+  [['J', 'K'], 'Inbox: Anfrage wechseln'], [['A', 'R'], 'Inbox: freigeben, ablehnen'], [['Esc'], 'Schließen'],
+];
+const GO: Record<string, string> = { d: 'board', i: 'inbox', a: 'routines', w: 'brain', l: 'runs', e: 'settings/team', m: 'provider' };
+
+/** "?" opens the cheat sheet, "g" then a letter jumps to a page. */
+export function useGoKeys(openKeys: () => void, cycleTheme: () => void) {
+  useEffect(() => {
+    let armed = 0;
+    const f = (e: KeyboardEvent) => {
+      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.sheet-veil, .pal, .wsm')) return;
+      const k = e.key.toLowerCase();
+      if (e.key === '?') { e.preventDefault(); openKeys(); return; }
+      if (armed && Date.now() - armed < 1200) {
+        armed = 0;
+        if (k === 't') { e.preventDefault(); cycleTheme(); }
+        else if (GO[k]) { e.preventDefault(); go(GO[k]); }
+        return;
+      }
+      if (k === 'g') armed = Date.now();
+    };
+    addEventListener('keydown', f); return () => removeEventListener('keydown', f);
+  }, []);
+}
+export function Shortcuts({ close }: { close: () => void }) {
+  return (
+    <Sheet title="Tastenkürzel" close={close}>
+      <KeyList />
+      <p className="mut small">Erst <kbd>G</kbd>, dann den Buchstaben drücken. Funktioniert überall, außer beim Tippen.</p>
+    </Sheet>
+  );
+}
+const KeyList = () => (
+  <dl className="keylist">{SHORTCUTS.map(([keys, what]) => (<div key={what}><dt>{keys.map((k, i) => <kbd key={i}>{k}</kbd>)}</dt><dd>{what}</dd></div>))}</dl>
+);
+
+/* ---------------- workspace menu (click on the team name) ---------------- */
+export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => void; onKeys: () => void }) {
+  const p = usePrefs();
+  const account = useAuth().session?.user.email;
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const down = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest('.brand')) close(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    addEventListener('mousedown', down); addEventListener('keydown', key, true);
+    box.current?.querySelector<HTMLElement>('button')?.focus();
+    return () => { removeEventListener('mousedown', down); removeEventListener('keydown', key, true); };
+  }, []);
+  const today = s.runs.filter((r) => r.startedAt > Date.now() - 864e5);
+  const cost = today.reduce((n, r) => n + (r.costUsd ?? 0), 0);
+  const provider = s.settings.provider === 'apikey' ? `API-Key ${s.settings.apiKeyTail}` : s.settings.provider === 'token' ? 'Abo-Token' : 'Claude-Abo';
+  const to = (r: string) => { close(); go(r); };
+  const item = (icon: string, label: string, onClick: () => void, extra?: ReactNode) => (
+    <button className="wsm-item" role="menuitem" onClick={onClick}><Icon n={icon} size={16} /><span>{label}</span>{extra}</button>
+  );
+  return (
+    <div className="wsm" ref={box} role="menu" aria-label="Team-Menü">
+      <button className="wsm-head" onClick={() => to('settings/team')}>
+        <Bot color={p.accent} shape="nut" size={34} />
+        <span className="grow"><b>{s.settings.workspace}</b><small>{s.agents.length} Agenten · {provider}</small></span>
+        <Icon n="chev" size={15} />
+      </button>
+      <div className="wsm-stats">
+        <div><b>{today.length}</b><span>{today.length === 1 ? 'Lauf' : 'Läufe'} heute</span></div>
+        <div><b>{money(cost)}</b><span>{s.settings.provider === 'apikey' ? 'Kosten heute' : 'API-Wert heute'}</span></div>
+        <div><b>{s.routines.filter((r) => r.enabled).length}</b><span>Automationen</span></div>
+      </div>
+      <div className="wsm-group">
+        {item('gear', 'Einstellungen', () => to('settings'))}
+        {item('plug', 'Modelle & Verbindungen', () => to('provider'))}
+        {item('shield', 'Freiraum', () => to('freiraum'), <small>{modeLabel(s.settings.mode)}</small>)}
+        {item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
+        {item('brain', 'Wissen', () => to('brain'))}
+      </div>
+      <div className="wsm-group">
+        <div className="wsm-row"><Icon n="sun" size={16} /><span>Design</span>
+          <div className="seg seg-icons" role="radiogroup" aria-label="Design">{THEMES.map(([t, ic, label]) => (
+            <button key={t} role="radio" aria-checked={p.theme === t} aria-label={label} title={label} className={p.theme === t ? 'on' : ''} onClick={() => setPrefs({ theme: t })}><Icon n={ic} size={14} /></button>))}
+          </div>
+        </div>
+        <div className="wsm-row"><Icon n="dot" size={16} /><span>Akzent</span>
+          <div className="dots">{ACCENTS.map((a) => (
+            <button key={a.id} aria-label={a.label} title={a.label} aria-pressed={p.accent === a.id} className={p.accent === a.id ? 'on' : ''} style={{ ['--a' as any]: a.hex }} onClick={() => setPrefs({ accent: a.id })} />))}
+          </div>
+        </div>
+        {item('menu', 'Tastenkürzel', () => { close(); onKeys(); }, <kbd>?</kbd>)}
+      </div>
+      {authEnabled && (
+        <div className="wsm-group">
+          {item('key', 'Passwort ändern', () => { close(); setAuthMode('change'); })}
+          {item('user', 'Abmelden', () => { close(); void signOut(); }, <small className="wsm-mail">{account}</small>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- settings page: one sub-page per section, each with its own address ---------------- */
+const SECTIONS: { id: string; label: string; icon: string; scope: string }[] = [
+  { id: 'team', label: 'Team', icon: 'board', scope: 'Gilt für alle, die dieses Teamwerk benutzen.' },
+  { id: 'darstellung', label: 'Darstellung', icon: 'sun', scope: 'Nur für diesen Browser.' },
+  { id: 'benachrichtigungen', label: 'Benachrichtigungen', icon: 'inbox', scope: 'Browser-Hinweise gelten nur hier, Ruhezeiten für das ganze Team.' },
+  { id: 'daten', label: 'Daten & Nutzung', icon: 'runs', scope: 'Verbrauch, Speicher und Sicherung.' },
+];
+
+export function Settings({ s, section, onKeys }: { s: State; section?: string; onKeys: () => void }) {
+  const cur = SECTIONS.find((x) => x.id === section) ?? SECTIONS[0];
+  return (
+    <div className="page settings">
+      <header className="title"><div className="grow"><h1>Einstellungen</h1></div></header>
+      <div className="set-grid">
+        <nav className="set-nav" aria-label="Einstellungen">
+          {SECTIONS.map((x) => (
+            <button key={x.id} className={'nav' + (cur.id === x.id ? ' on' : '')} aria-current={cur.id === x.id ? 'page' : undefined} onClick={() => go('settings/' + x.id)}>
+              <Icon n={x.icon} size={16} /><span>{x.label}</span>
+            </button>))}
+          <button className="nav set-keys" onClick={onKeys}><Icon n="menu" size={16} /><span>Tastenkürzel</span><kbd>?</kbd></button>
+        </nav>
+        <div className="set-body" key={cur.id}>
+          <header className="set-head"><h2>{cur.label}</h2><p className="mut">{cur.scope}</p></header>
+          {cur.id === 'team' && <TeamSection s={s} />}
+          {cur.id === 'darstellung' && <LookSection />}
+          {cur.id === 'benachrichtigungen' && <><AlertsSection /><QuietSection s={s} /></>}
+          {cur.id === 'daten' && <DataSection s={s} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TeamSection({ s }: { s: State }) {
+  const p = usePrefs();
+  const boxes = s.settings.boxes;
+  const [edit, setEdit] = useState<string | null>(null);
+  const [add, setAdd] = useState('');
+  const count = (b: string) => s.agents.filter((a) => a.box === b).length;
+  const setBoxes = (next: string[]) => act(call('PATCH', '/settings', { boxes: next }));
+  const move = (i: number, d: number) => { const n = [...boxes]; [n[i], n[i + d]] = [n[i + d], n[i]]; setBoxes(n); };
+  const rename = (from: string, to: string) => { setEdit(null); if (to.trim() && to.trim() !== from) act(call('PATCH', '/settings', { renameBox: { from, to: to.trim() } })).then((r) => r && toast('Bereich umbenannt.')); };
+  return (
+    <section className="card">
+      <h3>Allgemein</h3>
+      <div className="form flat">
+        <label>Teamname<input defaultValue={s.settings.workspace} onBlur={(e) => e.target.value.trim() && e.target.value !== s.settings.workspace && act(call('PATCH', '/settings', { workspace: e.target.value.trim() })).then(() => toast('Gespeichert.'))} /></label>
+        <label>Wie soll dich das Dashboard begrüßen?<input defaultValue={p.name} placeholder="Dein Vorname" maxLength={30} onBlur={(e) => e.target.value.trim() !== p.name && setPrefs({ name: e.target.value.trim() })} /></label>
+      </div>
+      <div className="sub-h"><b>Bereiche</b><small>Gruppieren die Agenten in der Seitenleiste und auf dem Dashboard.</small></div>
+      <ul className="boxlist">
+        {boxes.map((b, i) => (
+          <li key={b}>
+            <span className="grip mono">{String(i + 1).padStart(2, '0')}</span>
+            {edit === b
+              ? <input autoFocus defaultValue={b} aria-label="Neuer Name" maxLength={40} onBlur={(e) => rename(b, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEdit(null); }} />
+              : <button className="grow boxname" onClick={() => setEdit(b)} title="Umbenennen">{b}</button>}
+            <small className="faint">{count(b) ? `${count(b)} ${count(b) === 1 ? 'Agent' : 'Agenten'}` : 'leer'}</small>
+            <button className="mini" aria-label={`${b} nach oben`} disabled={i === 0} onClick={() => move(i, -1)}><Icon n="send" size={14} /></button>
+            <button className="mini flip" aria-label={`${b} nach unten`} disabled={i === boxes.length - 1} onClick={() => move(i, 1)}><Icon n="send" size={14} /></button>
+            <button className="mini" aria-label={`${b} entfernen`} title={count(b) ? 'Hat noch Agenten' : 'Entfernen'} disabled={!!count(b) || boxes.length < 2} onClick={() => setBoxes(boxes.filter((x) => x !== b))}><Icon n="trash" size={14} /></button>
+          </li>
+        ))}
+      </ul>
+      <form className="keyrow flat" onSubmit={(e) => { e.preventDefault(); const v = add.trim(); if (!v) return; if (boxes.includes(v)) return toast(`„${v}“ gibt es schon.`); setBoxes([...boxes, v]).then((r) => r && setAdd('')); }}>
+        <input value={add} onChange={(e) => setAdd(e.target.value)} placeholder="Neuer Bereich, z. B. Recruiting" maxLength={40} aria-label="Neuer Bereich" /><button className="btn small" disabled={!add.trim()}>Hinzufügen</button>
+      </form>
+    </section>
+  );
+}
+
+function LookSection() {
+  const p = usePrefs();
+  return (
+    <section className="card">
+      <h3>Aussehen</h3>
+      <Row title="Design" sub="Folgt sonst dem Betriebssystem."><Seg label="Design" value={p.theme} options={THEMES.map(([t, ic, l]) => [t, l, ic])} onChange={(theme) => setPrefs({ theme })} /></Row>
+      <Row title="Akzentfarbe" sub="Für Fokus, Links und alles, was gerade arbeitet.">
+        <div className="dots big">{ACCENTS.map((a) => (
+          <button key={a.id} aria-label={a.label} title={a.label} aria-pressed={p.accent === a.id} className={p.accent === a.id ? 'on' : ''} style={{ ['--a' as any]: a.hex }} onClick={() => setPrefs({ accent: a.id })} />))}
+        </div>
+      </Row>
+      <Row title="Dichte" sub="Kompakt zeigt mehr auf einmal."><Seg label="Dichte" value={p.density} options={[['cozy', 'Bequem'], ['compact', 'Kompakt']]} onChange={(density) => setPrefs({ density })} /></Row>
+      <Row title="Bewegung" sub="Ruhig schaltet Animationen und Übergänge ab."><Seg label="Bewegung" value={p.motion} options={[['auto', 'Normal'], ['calm', 'Ruhig']]} onChange={(motion) => setPrefs({ motion })} /></Row>
+      <Toggle on={p.sleepy} title="Nachtruhe für Agenten" sub="Zwischen 22 und 6 Uhr schließen freie Agenten die Augen. Wer arbeitet, bleibt wach." onClick={() => setPrefs({ sleepy: !p.sleepy })} />
+    </section>
+  );
+}
+
+function AlertsSection() {
+  const p = usePrefs();
+  const perm = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
+  const [, force] = useState(0);
+  const toggleDesktop = async () => {
+    if (p.desktop) return setPrefs({ desktop: false });
+    const ok = await askDesktop();
+    force((n) => n + 1);
+    if (ok) setPrefs({ desktop: true }); else toast(perm === 'unsupported' ? 'Dieser Browser kann keine Benachrichtigungen.' : 'Benachrichtigungen sind im Browser blockiert. Erlaub sie in den Website-Einstellungen.');
+  };
+  const btn = useRef<HTMLButtonElement>(null);
+  return (
+    <section className="card">
+      <h3>In diesem Browser</h3>
+      <Toggle on={p.desktop && perm === 'granted'} title="Desktop-Benachrichtigungen" onClick={toggleDesktop}
+        sub={perm === 'denied' ? 'Im Browser blockiert. Erlaub sie in den Website-Einstellungen.' : 'Neue Freigaben, fertige Läufe und Fehler, solange Teamwerk im Hintergrund ist.'} />
+      <Toggle on={p.sound} title="Ton bei neuer Freigabe" sub="Ein kurzer, leiser Zweiklang." onClick={() => { setPrefs({ sound: !p.sound }); if (!p.sound) chime(); }}>
+        <button className="btn ghost small" onClick={chime}><Icon n="play" size={12} />Anhören</button>
+      </Toggle>
+      <Toggle on={p.favicon} title="Zähler im Tab-Symbol" sub="Offene Freigaben und neue Antworten erscheinen am Symbol im Browser-Tab." onClick={() => setPrefs({ favicon: !p.favicon })} />
+      <Toggle on={p.confetti} title="Konfetti bei leerer Inbox" sub="Kleine Belohnung, wenn du die letzte Anfrage entschieden hast." onClick={() => setPrefs({ confetti: !p.confetti })}>
+        <button ref={btn} className="btn ghost small" onClick={() => confetti(btn.current)}>Ausprobieren</button>
+      </Toggle>
+    </section>
+  );
+}
+
+function QuietSection({ s }: { s: State }) {
+  const q = s.settings.quiet ?? { on: false, from: '22:00', to: '07:00' };
+  const tg = !!s.settings.hasTelegramToken && !!s.settings.notify?.chatId;
+  const set = (b: Partial<typeof q>) => act(call('PATCH', '/settings', { quiet: { ...q, ...b } }));
+  const held = s.approvals.filter((a: any) => a.tgHeld && a.status === 'open').length;
+  const m = new Date().getHours() * 60 + new Date().getMinutes();
+  const [f, t] = [q.from, q.to].map((x) => { const [h, mm] = x.split(':').map(Number); return h * 60 + mm; });
+  const now = q.on && f !== t && (f < t ? m >= f && m < t : m >= f || m < t);
+  return (
+    <section className="card">
+      <h3>Ruhezeiten für Telegram</h3>
+      <Toggle on={q.on} title="Telegram nachts stumm" onClick={() => set({ on: !q.on })}
+        sub={!tg ? <>Gilt für Freigaben per Telegram. Verbinde den Bot unter <a href="#/freiraum">Freiraum</a>.</> : 'Freigaben warten in der Inbox und kommen gesammelt aufs Handy, sobald die Ruhezeit endet.'}>
+        <div className="times">
+          <label>von<input type="time" value={q.from} onChange={(e) => e.target.value && set({ from: e.target.value })} /></label>
+          <label>bis<input type="time" value={q.to} onChange={(e) => e.target.value && set({ to: e.target.value })} /></label>
+          {now && <span className="pill waiting">gerade Ruhezeit{held ? ` · ${held} wartet` : ''}</span>}
+        </div>
+      </Toggle>
+      <p className="mut small">Die Agenten arbeiten weiter. Der Freiraum gilt wie immer. Uhrzeit des Servers.</p>
+    </section>
+  );
+}
+
+function DataSection({ s }: { s: State }) {
+  const [st, setSt] = useState<{ bytes: number; messages: number; runs: number; tz: string } | null>(null);
+  useEffect(() => { call('GET', '/stats').then(setSt, () => {}); }, [s.runs.length]);
+  const since = Date.now() - 30 * 864e5;
+  const runs = s.runs.filter((r) => r.startedAt > since);
+  const cost = runs.reduce((n, r) => n + (r.costUsd ?? 0), 0);
+  const tokens = runs.reduce((n, r) => n + (r.tokens ?? 0), 0);
+  const errors = runs.filter((r) => r.status === 'error').length;
+  const per = s.agents.map((a) => ({ a, n: runs.filter((r) => r.agentId === a.id).length, c: runs.filter((r) => r.agentId === a.id).reduce((x, r) => x + (r.costUsd ?? 0), 0) })).filter((x) => x.n).sort((x, y) => y.c - x.c || y.n - x.n);
+  const max = Math.max(...per.map((x) => x.c), 0.0001);
+  const api = s.settings.provider === 'apikey';
+  return (
+    <section className="card">
+      <h3>Nutzung <small className="faint">letzte 30 Tage</small></h3>
+      <div className="stats facts">
+        <div className="stat"><b>{runs.length}</b><span>Läufe</span></div>
+        <div className="stat"><b>{compact(tokens)}</b><span>Tokens</span></div>
+        <div className="stat" title={api ? 'Abgerechnet über deinen API-Key' : 'Was die Läufe über die API gekostet hätten. Mit Abo zahlst du nichts extra.'}><b>{money(cost)}</b><span>{api ? 'Kosten' : 'API-Wert, im Abo enthalten'}</span></div>
+        <div className="stat"><b>{runs.length ? Math.round(((runs.length - errors) / runs.length) * 100) : 100} %</b><span>ohne Fehler</span></div>
+      </div>
+      {per.length > 0 && (
+        <div className="bars">{per.slice(0, 6).map(({ a, n, c }) => (
+          <div className="bar" key={a.id}>
+            <span className="who"><Bot color={a.color} seed={a.id} size={20} />{a.name}</span>
+            <span className="track"><i style={{ width: `${Math.max(3, (c / max) * 100)}%` }} className={`c-${a.color}`} /></span>
+            <small className="mono">{n} · {money(c)}</small>
+          </div>))}
+        </div>
+      )}
+      <div className="row data-row">
+        <span className="grow mut small">{st ? `Datenbank ${(st.bytes / 1024).toFixed(0)} KB · ${st.messages} Nachrichten · ${st.runs} Läufe gespeichert · Zeitzone des Servers ${st.tz}` : ' '}</span>
+        <a className="btn ghost small" href="/api/export" download onClick={(e) => { e.currentTarget.href = withToken('/api/export'); }}><Icon n="file" size={14} />Sicherung herunterladen</a>
+      </div>
+      <p className="faint small">Die Sicherung enthält Agenten, Gespräche, Automationen und Wissen. Schlüssel und Token bleiben in <code>data/secrets.json</code>.</p>
+    </section>
+  );
+}

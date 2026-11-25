@@ -1,0 +1,940 @@
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useStore, useOffline, call, ago, clock, when, dur, cadence, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status , threadsOf } from './api';
+import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold } from './ui';
+import { Chat, ApprovalCard, useSuggest } from './chat';
+import { go, toast, act, agentName, modelOpts, typing, setToastSink, useSeen, unreadOf, markSeen, seenNow, type ToastT } from './bus';
+import { Select, type Opt } from './select';
+import { usePrefs, setPrefs, getPrefs, nextTheme, useAlerts, confetti, calmNow } from './prefs';
+import { Settings, WorkspaceMenu, Shortcuts, useGoKeys } from './settings';
+import { AgentSetup } from './agent-setup';
+import { ThreadList } from './threads';
+import { HireDialog } from './hire';
+import './hire.css';
+import './provider.css';
+import './routines.css';
+import { Vault, AgentVault } from './vault';
+import { HomeDots } from './homebg';
+import { Activity } from './activity';
+import { Connections } from './connections';
+import { Freiraum, modeLabel } from './freiraum';
+import { tokenNow } from './auth';
+
+function useRoute() {
+  const [h, setH] = useState(location.hash || '#/board');
+  useEffect(() => { const f = () => setH(location.hash || '#/board'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  return h.replace(/^#\//, '').split('/');
+}
+const STATUS: Record<Status, string> = { running: 'arbeitet', waiting: 'wartet auf dich', idle: 'bereit' };
+const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
+
+/* Delete with undo: the item disappears at once, the request goes out after a few seconds. */
+const pending = new Map<string, { timer: number; url: string }>();
+const pendSubs = new Set<() => void>();
+let pendVer = 0;
+const bump = () => { pendVer++; pendSubs.forEach((f) => f()); };
+const usePending = () => { useSyncExternalStore((f) => { pendSubs.add(f); return () => pendSubs.delete(f); }, () => pendVer); return (id: string) => pending.has(id); };
+function softDelete(id: string, url: string, what: string) {
+  const fire = () => act(call('DELETE', url)).finally(() => { pending.delete(id); bump(); });
+  pending.set(id, { timer: window.setTimeout(fire, 6000), url });
+  bump();
+  toast(`${what} gelöscht.`, () => { const p = pending.get(id); if (p) { clearTimeout(p.timer); pending.delete(id); bump(); } });
+}
+addEventListener('pagehide', () => { const t = tokenNow(); for (const p of pending.values()) { clearTimeout(p.timer); fetch('/api' + p.url, { method: 'DELETE', keepalive: true, headers: t ? { authorization: `Bearer ${t}` } : undefined }); } });
+
+const cycleTheme = () => setPrefs({ theme: nextTheme(getPrefs().theme) });
+
+/* Sidebar width: drag the edge, arrow keys when focused, double-click resets. Stored per browser. */
+const SIDE = { def: 280, min: 200, max: 480 };
+const clampW = (w: number) => Math.round(Math.min(SIDE.max, Math.max(SIDE.min, w)));
+function useSideWidth(): [number, (w: number) => void] {
+  const [w, setW] = useState(() => { try { const v = Number(localStorage.getItem('tw-side-w')); return v ? clampW(v) : SIDE.def; } catch { return SIDE.def; } });
+  return [w, (n) => { const c = clampW(n); setW(c); try { localStorage.setItem('tw-side-w', String(c)); } catch {} }];
+}
+function Resizer({ width, set, app }: { width: number; set: (w: number) => void; app: RefObject<HTMLDivElement | null> }) {
+  const drag = useRef(false);
+  const live = (w: number) => app.current?.style.setProperty('--side-w', clampW(w) + 'px');
+  const end = (e: React.PointerEvent) => {
+    if (!drag.current) return;
+    drag.current = false;
+    document.body.classList.remove('resizing');
+    set(e.clientX);
+  };
+  return (
+    <div
+      className="side-resize" role="separator" aria-orientation="vertical" aria-label="Seitenleiste verbreitern oder verschmälern"
+      aria-valuenow={width} aria-valuemin={SIDE.min} aria-valuemax={SIDE.max} tabIndex={0} title="Ziehen zum Anpassen, Doppelklick setzt zurück"
+      onPointerDown={(e) => { if (e.button !== 0) return; e.preventDefault(); drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); document.body.classList.add('resizing'); }}
+      onPointerMove={(e) => { if (drag.current) live(e.clientX); }}
+      onPointerUp={end} onPointerCancel={end}
+      onDoubleClick={() => set(SIDE.def)}
+      onKeyDown={(e) => {
+        const step = e.shiftKey ? 40 : 10;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); set(width - step); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); set(width + step); }
+        else if (e.key === 'Home') { e.preventDefault(); set(SIDE.min); }
+        else if (e.key === 'End') { e.preventDefault(); set(SIDE.max); }
+      }}
+    />
+  );
+}
+
+export function App() {
+  const appRef = useRef<HTMLDivElement>(null);
+  const [sideW, setSideW] = useSideWidth();
+  const s = useStore();
+  const offline = useOffline();
+  const [route0, arg0, sub0] = useRoute();
+  /* #/hire opens the hiring dialog over whatever page you were on. */
+  const hiring = route0 === 'hire';
+  const behind = useRef<string[]>(['board']);
+  if (!hiring) behind.current = [route0, arg0, sub0];
+  const [route, arg, sub] = hiring ? behind.current : [route0, arg0, sub0];
+  const [nav, setNav] = useState(false);
+  const [pal, setPal] = useState(false);
+  const [msg, setMsg] = useState<ToastT | null>(null);
+  const [keys, setKeys] = useState(false);
+  const [wsm, setWsm] = useState(false);
+  useGoKeys(() => setKeys(true), cycleTheme);
+  useEffect(() => { let t: any, n = 0; setToastSink((x) => { setMsg({ ...x, id: ++n }); clearTimeout(t); t = setTimeout(() => setMsg(null), x.undo ? 6000 : 3200); }); }, []);
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPal(true); } if (e.key === 'Escape') { setPal(false); setNav(false); } };
+    addEventListener('keydown', f); return () => removeEventListener('keydown', f);
+  }, []);
+  useEffect(() => setNav(false), [route, arg]);
+  useEffect(() => { if (s) for (const a of s.agents) if (seenNow()[a.id] === undefined) markSeen(a.id, Math.max(0, ...s.messages.filter((m) => m.agentId === a.id).map((m) => m.ts))); }, [s?.agents.length]);
+  const agent = s && route === 'a' ? s.agents.find((a) => a.id === arg) : undefined;
+  const seenMap = seenNow();
+  const newCount = !s ? 0 : s.agents.reduce((n, a) => n + (agent?.id === a.id ? 0 : unreadOf(s, seenMap, a.id)), 0) + s.approvals.filter((a) => a.status === 'open').length;
+  useAlerts(s, newCount);
+  if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? 'Der Server ist nicht erreichbar. Starte ihn mit „npm start“.' : 'Teamwerk startet …'}</p></div>;
+  document.title = newCount ? `(${newCount}) Teamwerk` : 'Teamwerk';
+  let view: ReactNode;
+  if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : 'chat'} thread={sub && sub !== 'setup' ? sub : undefined} key={agent.id} />;
+  else if (route === 'inbox') view = <Inbox s={s} />;
+  else if (route === 'routines') view = <Routines s={s} />;
+  else if (route === 'brain') view = <Brain s={s} />;
+  else if (route === 'runs') view = <Runs s={s} id={arg} key={arg ?? 'list'} />;
+  else if (route === 'provider') view = <Provider s={s} />;
+  else if (route === 'connections') view = <Connections s={s} />;
+  else if (route === 'freiraum' || route === 'autopilot') view = <Freiraum s={s} />;
+  else if (route === 'settings') view = <Settings s={s} section={arg} onKeys={() => setKeys(true)} />;
+  else if (route === 'vault') view = <Vault s={s} />;
+  else view = <Board s={s} />;
+  return (
+    <div className={'app' + (nav ? ' nav-open' : '')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
+      <Sidebar s={s} route={route} arg={arg} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />
+      {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} onKeys={() => setKeys(true)} />}
+      {keys && <Shortcuts close={() => setKeys(false)} />}
+      <Resizer width={sideW} set={setSideW} app={appRef} />
+      <div className="veil" onClick={() => setNav(false)} />
+      <main className="main">
+        <button className="menu" aria-label="Menü" onClick={() => setNav(true)}><Icon n="menu" /></button>
+        {offline && <div className="banner">Die Verbindung zum Server ist unterbrochen. Sie wird automatisch wieder aufgebaut.</div>}
+        {view}
+      </main>
+      {pal && <Palette s={s} close={() => setPal(false)} />}
+      {hiring && <HireDialog s={s} close={() => go(behind.current.filter(Boolean).join('/'))} />}
+      {msg && <div className="toast" role="status" key={msg.id}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Rückgängig</button>}</div>}
+    </div>
+  );
+}
+
+/* ---------------- sidebar ---------------- */
+function Sidebar({ s, route, arg, onSearch, menu, onMenu }: { s: State; route: string; arg?: string; onSearch: () => void; menu: boolean; onMenu: () => void }) {
+  const open = s.approvals.filter((a) => a.status === 'open').length;
+  const item = (id: string, icon: string, label: string, badge?: number) => (
+    <button className={'nav' + (route === id ? ' on' : '')} aria-current={route === id ? 'page' : undefined} onClick={() => go(id)}><Icon n={icon} /><span>{label}</span>{badge ? <em key={badge} className="badge warn">{badge}</em> : null}</button>
+  );
+  const seen = useSeen();
+  const gone = usePending();
+  const row = (a: AgentT) => {
+    const st = statusOf(s, a.id);
+    const last = [...s.messages].reverse().find((m) => m.agentId === a.id && m.from !== 'system');
+    const sub = st === 'running' ? currentStep(s, a.id) ?? 'arbeitet …' : st === 'waiting' ? 'wartet auf dich' : last ? last.text.replace(/\[\[Antworten:[^\]]*\]\]/g, '').replace(/[#*`>\n]+/g, ' ').slice(0, 80) : a.role;
+    const here = route === 'a' && arg === a.id;
+    const unread = here ? 0 : unreadOf(s, seen, a.id);
+    return (
+      <div key={a.id} className={'agent-row' + (a.isChief ? ' chief' : '')}>
+        <button className={'agent' + (here ? ' on' : '') + (unread ? ' unread' : '')} aria-current={here ? 'page' : undefined} onClick={() => go('a/' + a.id)} aria-label={unread ? `${a.name}, ${unread} neu` : undefined}>
+          <span className="av-wrap"><Bot color={a.color} seed={a.id} status={st} size={32} />{unread ? <em key={unread} className="av-badge">{unread}</em> : null}</span>
+          <span className="agent-t"><b>{a.name}</b><small className={st !== 'idle' ? 'live' : ''}>{sub}</small></span>
+          {last && st === 'idle' ? <time>{ago(last.ts).replace('vor ', '')}</time> : null}
+        </button>
+        <span className="agent-acts">
+          {!a.isChief && <button className={'mini' + (a.pinned ? ' on' : '')} title={a.pinned ? 'Lösen' : 'Anheften'} aria-label={`${a.name} ${a.pinned ? 'lösen' : 'anheften'}`} aria-pressed={!!a.pinned} onClick={() => act(call('PATCH', `/agents/${a.id}`, { pinned: !a.pinned }))}><Icon n="pin" size={15} /></button>}
+          <button className="mini" title="Bearbeiten" aria-label={`${a.name} bearbeiten`} onClick={() => go(`a/${a.id}/setup`)}><Icon n="edit" size={15} /></button>
+          {!a.isChief && <button className="mini danger" title="Löschen" aria-label={`${a.name} löschen`} onClick={() => { if (here) go('board'); softDelete(a.id, `/agents/${a.id}`, `„${a.name}“`); }}><Icon n="trash" size={15} /></button>}
+        </span>
+      </div>
+    );
+  };
+  const chief = s.agents.find((a) => a.isChief);
+  const team = s.agents.filter((a) => !a.isChief && !gone(a.id));
+  const pinned = team.filter((a) => a.pinned);
+  const inBox = (b: string) => team.filter((a) => !a.pinned && a.box === b);
+  const boxes = s.settings.boxes.filter((b) => inBox(b).length);
+  const p = s.settings;
+  const provider = p.provider === 'apikey' ? `API-Key ${p.apiKeyTail}` : p.provider === 'token' ? 'Abo-Token' : 'Claude-Abo';
+  const accent = usePrefs().accent;
+  return (
+    <aside className="side">
+      <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Team-Menü"><Bot color={accent} shape="nut" size={28} /><div className="grow"><b>{s.settings.workspace}</b><small>Teamwerk</small></div><Icon n="chev" size={14} /></button>
+      <nav className="navs">
+        <button className="nav search" onClick={onSearch}><Icon n="search" /><span>Suchen …</span><kbd>⌘K</kbd></button>
+        {item('board', 'board', 'Dashboard')}
+        {item('inbox', 'inbox', 'Inbox', open)}
+        {item('routines', 'clock', 'Automationen')}
+        {item('brain', 'brain', 'Wissen')}
+        {item('runs', 'runs', 'Aktivität')}
+      </nav>
+      <div className="team">
+        <div className="label">Team<button className="mini" title="Agent einstellen" aria-label="Agent einstellen" onClick={() => go('hire')}><Icon n="plus" size={15} /></button></div>
+        {chief && row(chief)}
+        {pinned.length > 0 && <div><div className="label sub">Angeheftet</div>{pinned.map(row)}</div>}
+        {boxes.map((b) => (<div key={b}><div className="label sub">{b}</div>{inBox(b).map(row)}</div>))}
+      </div>
+      <div className="foot">
+        <button className={'nav' + (route === 'vault' ? ' on' : '')} onClick={() => go('vault')}><Icon n="lock" /><span>Tresor</span>{s.vault.length ? <small>{s.vault.length}</small> : null}</button>
+        <button className={'nav' + (route === 'connections' ? ' on' : '')} onClick={() => go('connections')}><Icon n="plug" /><span>Verbindungen</span>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</button>
+        <button className={'nav' + (route === 'provider' ? ' on' : '')} onClick={() => go('provider')}><Icon n="cpu" /><span>Modelle</span><small>{provider}</small></button>
+        <button className={'nav' + (route === 'settings' ? ' on' : '')} onClick={() => go('settings/team')}><Icon n="gear" /><span>Einstellungen</span></button>
+      </div>
+    </aside>
+  );
+}
+
+function Palette({ s, close }: { s: State; close: () => void }) {
+  const [q, setQ] = useState('');
+  const [i, setI] = useState(0);
+  const gone = usePending();
+  const all = [
+    ...s.agents.filter((a) => !gone(a.id)).map((a) => ({ to: 'a/' + a.id, label: a.name, sub: a.role, bot: a })),
+    { to: 'board', label: 'Dashboard', sub: 'Alle Agenten auf einen Blick' }, { to: 'inbox', label: 'Inbox', sub: 'Ja, Nein und Fragen deiner Agenten' },
+    { to: 'routines', label: 'Automationen', sub: 'Zeitpläne und Webhooks' }, { to: 'brain', label: 'Wissen', sub: 'Was jeder Agent über deinen Betrieb weiß' },
+    { to: 'runs', label: 'Aktivität', sub: 'Was gelaufen ist' }, { to: 'hire', label: 'Agent einstellen', sub: 'Vorlage oder eigene Stelle' },
+    { to: 'provider', label: 'Modelle', sub: 'Abo, Token, API-Key, Verbindungen' }, { to: 'freiraum', label: 'Freiraum', sub: 'Wie viel Agenten ohne dich dürfen' },
+    { to: 'settings', label: 'Einstellungen', sub: 'Team, Darstellung, Benachrichtigungen, Ruhezeiten' },
+    { to: 'vault', label: 'Tresor', sub: 'Passwörter, Logins und Schlüssel für Agenten' },
+  ] as { to: string; label: string; sub: string; bot?: AgentT }[];
+  const hits = all.filter((x) => !q || (x.label + ' ' + x.sub).toLowerCase().includes(q.toLowerCase())).slice(0, 9);
+  const pick = (x?: { to: string }) => { if (x) { close(); go(x.to); } };
+  return (
+    <div className="pal" onClick={(e) => e.target === e.currentTarget && close()}>
+      <div className="pal-box">
+        <input autoFocus placeholder="Agent oder Seite suchen …" value={q} onChange={(e) => { setQ(e.target.value); setI(0); }}
+          onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setI(Math.min(i + 1, hits.length - 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setI(Math.max(i - 1, 0)); } else if (e.key === 'Enter') pick(hits[i]); }} />
+        <div className="pal-list">{hits.map((x, j) => (
+          <button key={x.to} className={j === i ? 'on' : ''} onMouseEnter={() => setI(j)} onClick={() => pick(x)}>
+            {x.bot ? <Bot color={x.bot.color} seed={x.bot.id} size={24} /> : <span className="pal-ic"><Icon n="arrow" size={15} /></span>}<b>{x.label}</b><small>{x.sub}</small>
+          </button>))}
+          {!hits.length && <p className="mut pad">Nichts gefunden.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- board ---------------- */
+function Board({ s }: { s: State }) {
+  const [text, setText] = useState('');
+  const open = s.approvals.filter((a) => a.status === 'open');
+  const running = s.agents.filter((a) => statusOf(s, a.id) === 'running');
+  const h = new Date().getHours();
+  const name = usePrefs().name;
+  const hello = (h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend') + (name ? `, ${name}` : '');
+  const line = running.length || open.length
+    ? [running.length ? `${running.length} ${running.length === 1 ? 'Agent arbeitet' : 'Agenten arbeiten'}` : '', open.length ? `${open.length} ${open.length === 1 ? 'Anfrage braucht' : 'Anfragen brauchen'} dich` : ''].filter(Boolean).join(', ') + '.'
+    : 'Dein Team ist bereit. Was soll erledigt werden?';
+  const chief = s.agents.find((a) => a.isChief);
+  const gone = usePending();
+  const askRef = useRef<HTMLInputElement>(null);
+  const sg = useSuggest(s, askRef, text, setText, {});
+  const target = s.agents.slice().sort((a, b) => b.name.length - a.name.length).find((a) => text.trimStart().startsWith('@' + a.name)) ?? chief;
+  const send = (e: FormEvent) => {
+    e.preventDefault(); if (!text.trim() || !target) return;
+    const body = target === chief ? text : text.trimStart().slice(target.name.length + 1).trim() || text;
+    act(call('POST', `/agents/${target.id}/message`, { text: body })).then((r) => { if (r) { setText(''); go('a/' + target.id); } });
+  };
+  const next = s.routines.filter((r) => r.enabled && r.nextAt).sort((a, b) => a.nextAt! - b.nextAt!).slice(0, 4);
+  const boxes = s.settings.boxes.filter((b) => s.agents.some((a) => a.box === b && !gone(a.id)));
+  const today = s.runs.filter((r) => r.startedAt > Date.now() - 864e5);
+  const enabled = s.routines.filter((r) => r.enabled).length;
+  const wrap = useRef<HTMLDivElement>(null);
+  useLeitstandMotion(s, wrap);
+  /* Bereiche per Drag & Drop umsortieren: live während des Ziehens, gespeichert beim Loslassen. */
+  const [order, setOrder] = useState<string[] | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const grip = useRef(false);
+  const lastEnter = useRef<string | null>(null);
+  useEffect(() => setOrder(null), [boxes.join('|')]);
+  const shown = order ?? boxes;
+  const endDrag = () => {
+    setDragging(null); grip.current = false;
+    if (!order || order.join('|') === boxes.join('|')) return setOrder(null);
+    const rest = s.settings.boxes.filter((x) => !order.includes(x));
+    act(call('PATCH', '/settings', { boxes: [...order, ...rest] })).then((r) => { if (!r) setOrder(null); });
+  };
+  const sub = (a: AgentT, st: Status) => {
+    if (st === 'running') return currentStep(s, a.id) ?? 'denkt nach …';
+    if (st === 'waiting') return s.approvals.find((x) => x.agentId === a.id && x.status === 'open')?.title ?? 'wartet auf dich';
+    const r = [...s.runs].reverse().find((x) => x.agentId === a.id && x.endedAt);
+    return r ? `${r.status === 'error' ? 'Fehler' : r.status === 'stopped' ? 'angehalten' : 'fertig'} ${ago(r.endedAt!)}` : a.role;
+  };
+  return (
+    <div className="page home" ref={wrap}>
+      <HomeDots />
+      <header className="hero">
+        <h1>{hello}.</h1>
+        <p>{line}</p>
+        <form className="ask" onSubmit={send}>
+          {sg.menu}
+          {target && <Bot color={target.color} seed={target.id} status={statusOf(s, target.id)} size={28} />}
+          <input ref={askRef} value={text} onChange={(e) => { setText(e.target.value); sg.scan(e.target.value, e.target.selectionStart ?? e.target.value.length); }} onKeyDown={(e) => { sg.onKey(e); }} onBlur={() => setTimeout(sg.close, 120)}
+            placeholder={`Sag der ${chief?.name ?? 'Teamleitung'}, was du brauchst · oder @Name direkt an jemanden`} aria-label={`Auftrag an ${target?.name ?? 'die Teamleitung'}`} />
+          <button className="btn relief" disabled={!text.trim()}>{target && target !== chief ? `An ${target.name}` : 'Losschicken'}</button>
+        </form>
+      </header>
+      <nav className="pulse-row" aria-label="Kurzüberblick">
+        {open.length > 0 && <button className="pchip warn" onClick={() => go('inbox')}><b key={open.length}>{open.length}</b> {open.length === 1 ? 'Freigabe wartet' : 'Freigaben warten'}</button>}
+        <button className="pchip" onClick={() => go('runs')}><b key={today.length}>{today.length}</b> {today.length === 1 ? 'Lauf' : 'Läufe'} heute</button>
+        <button className="pchip" onClick={() => go('routines')}><b key={enabled}>{enabled}</b> {enabled === 1 ? 'Automation aktiv' : 'Automationen aktiv'}</button>
+        {next[0] && <button className="pchip" onClick={() => go('routines')}>Nächster Start <b key={next[0].nextAt}>{when(next[0].nextAt!)}</b></button>}
+      </nav>
+      <div className="board">
+        <div className="boxes">
+          <div className="boxes-head"><h2>Team <small>{s.agents.filter((a) => !gone(a.id)).length}</small></h2><button className="btn ghost small" onClick={() => go('hire')}><Icon n="plus" size={14} />Agent einstellen</button></div>
+          <div className="box-grid">
+          {shown.map((b) => (
+            <section className={'box' + (dragging === b ? ' dragging' : '')} key={b} draggable
+              onPointerDown={(e) => { grip.current = !!(e.target as HTMLElement).closest('.box-h'); }}
+              onDragStart={(e) => { if (!grip.current) { e.preventDefault(); return; } lastEnter.current = b; setDragging(b); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b); }}
+              onDragEnter={() => {
+                if (!dragging || lastEnter.current === b) return;
+                lastEnter.current = b;
+                if (b === dragging) return;
+                const cur = order ?? boxes; const from = cur.indexOf(dragging), to = cur.indexOf(b);
+                if (from < 0 || to < 0) return;
+                const n = [...cur]; n.splice(from, 1); n.splice(to, 0, dragging); setOrder(n);
+              }}
+              onDragOver={(e) => { if (dragging) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } }}
+              onDrop={(e) => e.preventDefault()}
+              onDragEnd={endDrag}>
+              <h2 className="box-h" title="Ziehen zum Verschieben">{b}<small>{s.agents.filter((a) => a.box === b && !gone(a.id)).length}</small><span className="grip"><Icon n="menu" size={14} /></span></h2>
+              <div className="tiles">
+                {s.agents.filter((a) => a.box === b && !gone(a.id)).map((a) => {
+                  const st = statusOf(s, a.id);
+                  const line = sub(a, st);
+                  return (
+                    <button key={a.id} data-agent={a.id} className={'tile s-' + st} onClick={() => go('a/' + a.id)}>
+                      <span className="tile-top"><Bot color={a.color} seed={a.id} status={st} size={34} /><b>{a.name}</b><span key={st} className={'pill ' + st}>{STATUS[st]}</span></span>
+                      <small className="tile-line" title={line}>{line}</small>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Hand-offs fly as a slip from one tile to the other; a finished run flashes its tile once. */
+function useLeitstandMotion(s: State, wrap: RefObject<HTMLDivElement | null>) {
+  const seen = useRef<Set<string> | null>(null);
+  const prev = useRef<Record<string, Status>>({});
+  useEffect(() => {
+    const root = wrap.current;
+    const tile = (id: string) => root?.querySelector<HTMLElement>(`[data-agent="${id}"]`);
+    const calm = calmNow();
+    if (!seen.current) seen.current = new Set(s.messages.map((m) => m.id));
+    else for (const m of s.messages) {
+      if (seen.current.has(m.id)) continue;
+      seen.current.add(m.id);
+      const src = m.by?.replace(/^Übergabe von /, '');
+      const from = m.from === 'handoff' && s.agents.find((a) => a.name === src);
+      const a = from && tile(from.id), b = tile(m.agentId);
+      if (calm || !a || !b) continue;
+      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      const slip = document.createElement('div');
+      slip.className = 'slip';
+      slip.textContent = m.text.replace(/\s+/g, ' ').slice(0, 60);
+      document.body.appendChild(slip);
+      const x0 = ra.left + ra.width / 2, y0 = ra.top + 18, x1 = rb.left + rb.width / 2, y1 = rb.top + 18;
+      const lift = Math.min(90, 40 + Math.abs(x1 - x0) / 6);
+      slip.animate([
+        { transform: `translate(${x0}px, ${y0}px) translate(-50%, -50%) scale(.7)`, opacity: 0 },
+        { transform: `translate(${x0}px, ${y0 - 26}px) translate(-50%, -50%) scale(1)`, opacity: 1, offset: 0.18 },
+        { transform: `translate(${(x0 + x1) / 2}px, ${Math.min(y0, y1) - lift}px) translate(-50%, -50%) scale(1)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(${x1}px, ${y1 - 10}px) translate(-50%, -50%) scale(1)`, opacity: 1, offset: 0.85 },
+        { transform: `translate(${x1}px, ${y1}px) translate(-50%, -50%) scale(.6)`, opacity: 0 },
+      ], { duration: 1150, easing: 'cubic-bezier(.45,0,.25,1)' }).onfinish = () => { slip.remove(); b.classList.remove('caught'); void b.offsetWidth; b.classList.add('caught'); };
+    }
+    for (const a of s.agents) {
+      const st = statusOf(s, a.id);
+      if (prev.current[a.id] === 'running' && st === 'idle' && !calm) { const t = tile(a.id); if (t) { t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); } }
+      prev.current[a.id] = st;
+    }
+  }, [s, wrap]);
+}
+
+/* ---------------- agent ---------------- */
+function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'chat' | 'setup'; thread?: string }) {
+  const setTab = (t: 'chat' | 'setup') => go(`a/${agent.id}${t === 'setup' ? '/setup' : ''}`);
+  const threads = threadsOf(s, agent.id);
+  const th = threads.find((t) => t.id === thread) ?? threads[0];
+  useEffect(() => { if (thread && s.threads && !s.threads.some((t) => t.id === thread)) go('a/' + agent.id); }, [thread, s.threads?.length]);
+  const st = statusOf(s, agent.id);
+  return (
+    <div className="agent-view">
+      <header className="agent-head">
+        <BotLink agent={agent} status={st} size={38} />
+        <div className="grow"><h1>{agent.name}</h1><p>{agent.role}</p></div>
+        <span key={st} className={'pill ' + st} role="status">{STATUS[st]}</span>
+        <div className="tabs" role="tablist">
+          <button role="tab" aria-selected={tab === 'chat'} aria-label="Gespräch" onClick={() => setTab('chat')}><Icon n="chat" size={15} /><span>Gespräch</span></button>
+          <button role="tab" aria-selected={tab === 'setup'} aria-label="Einstellungen" onClick={() => setTab('setup')}><Icon n="gear" size={15} /><span>Einstellungen</span></button>
+        </div>
+      </header>
+      {tab === 'chat' ? <div className="agent-body"><ThreadList s={s} agent={agent} current={th.id} /><div className="agent-chat"><Chat s={s} agent={agent} threadId={th.id} key={th.id} /></div></div> : <AgentSetup s={s} agent={agent} />}
+    </div>
+  );
+}
+
+/* ---------------- inbox ---------------- */
+const DONE: Record<string, { label: string; icon: string; tone: string }> = {
+  approved: { label: 'Freigegeben', icon: 'check', tone: 'ok' },
+  answered: { label: 'Beantwortet', icon: 'chat', tone: 'ok' },
+  denied: { label: 'Abgelehnt', icon: 'x', tone: 'bad' },
+  expired: { label: 'Verfallen', icon: 'clock', tone: 'dim' },
+};
+const FILTERS = [['all', 'Alle'], ['yes', 'Freigegeben'], ['no', 'Abgelehnt'], ['old', 'Verfallen']] as const;
+type FilterK = (typeof FILTERS)[number][0];
+const inFilter = (f: FilterK, st: ApprovalT['status']) =>
+  f === 'all' || (f === 'yes' && (st === 'approved' || st === 'answered')) || (f === 'no' && st === 'denied') || (f === 'old' && st === 'expired');
+const decidedTs = (a: ApprovalT) => a.decidedAt ?? a.ts;
+function dayLabel(t: number) {
+  const d0 = new Date().setHours(0, 0, 0, 0);
+  const d = new Date(t).setHours(0, 0, 0, 0);
+  const diff = Math.round((d0 - d) / 864e5);
+  if (diff === 0) return 'Heute';
+  if (diff === 1) return 'Gestern';
+  return new Date(t).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+const cssVars = (v: Record<string, string | number>) => v as React.CSSProperties;
+
+/** Empty inbox: the team stands on the shelf and waits. Hops once when you clear the last request. */
+function InboxCalm({ s, cleared, boxRef }: { s: State; cleared: boolean; boxRef: RefObject<HTMLDivElement> }) {
+  const crew = [...s.agents].sort((a, b) => Number(b.isChief) - Number(a.isChief)).slice(0, 7);
+  const mode = s.settings.mode;
+  const auto = mode === 'auto' || mode === 'full';
+  return (
+    <div ref={boxRef} className={'ib-calm' + (cleared ? ' cleared' : '')}>
+      <div className="ib-dots" aria-hidden="true" />
+      <div className="ib-crew">
+        {crew.map((a, i) => (
+          <span key={a.id} title={a.name} style={cssVars({ '--i': i })}><Bot color={a.color} seed={a.id} size={34} /></span>
+        ))}
+      </div>
+      <b className="ib-head">
+        <span className="ib-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} /></svg></span>
+        {cleared ? 'Alles frei.' : 'Nichts offen'}
+      </b>
+      <p>{cleared ? 'Dein Team arbeitet weiter.' : 'Neue Anfragen erscheinen hier, sobald ein Agent ein Ja oder eine Antwort braucht.'}</p>
+      <button className="ib-auto" onClick={() => go('freiraum')}>
+        <span className={'dot' + (auto ? ' ok' : '')} />Freiraum: {modeLabel(mode)}
+        <span className="faint">· {mode === 'full' ? 'dein Team arbeitet ohne Rückfrage' : mode === 'auto' ? 'der Prüfer entscheidet nach deinen Regeln' : 'jeder Schritt nach außen landet hier'}</span>
+        <Icon n="chev" size={12} />
+      </button>
+    </div>
+  );
+}
+
+function Inbox({ s }: { s: State }) {
+  const open = s.approvals.filter((a) => a.status === 'open').reverse();
+  const doneAll = s.approvals.filter((a) => a.status !== 'open').sort((a, b) => decidedTs(b) - decidedTs(a)).slice(0, 40);
+  const [filter, setFilter] = useState<FilterK>('all');
+  const done = doneAll.filter((a) => inFilter(filter, a.status));
+  const born = useRef(Date.now());
+  const today0 = new Date().setHours(0, 0, 0, 0);
+  const todayN = doneAll.filter((a) => decidedTs(a) >= today0).length;
+  const groups: { label: string; items: ApprovalT[] }[] = [];
+  for (const a of done) {
+    const label = dayLabel(decidedTs(a));
+    const g = groups[groups.length - 1];
+    if (g?.label === label) g.items.push(a); else groups.push({ label, items: [a] });
+  }
+  let n = 0;
+  const [cur, setCur] = useState<string | undefined>();
+  const idx = Math.max(0, open.findIndex((a) => a.id === cur));
+  const had = useRef(open.length);
+  const [cleared, setCleared] = useState(false);
+  const blankRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (had.current > 0 && open.length === 0) { setCleared(true); if (getPrefs().confetti) requestAnimationFrame(() => confetti(blankRef.current)); } if (open.length) setCleared(false); had.current = open.length; }, [open.length]);
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || !open.length) return;
+      const k = e.key;
+      if (k === 'j' || k === 'ArrowDown') { e.preventDefault(); setCur(open[Math.min(idx + 1, open.length - 1)].id); }
+      else if (k === 'k' || k === 'ArrowUp') { e.preventDefault(); setCur(open[Math.max(idx - 1, 0)].id); }
+    };
+    addEventListener('keydown', f); return () => removeEventListener('keydown', f);
+  });
+  return (
+    <div className={'page narrow inbox' + (open.length ? ' has-open' : '')}>
+      <div className="ib-glow" aria-hidden="true" />
+      <header className="title ib-title">
+        <div className="grow"><h1>Inbox</h1><p>Was deine Agenten von dir brauchen, bevor etwas nach außen geht.</p></div>
+        <div className="ib-stats">
+          <span className={open.length ? 'warn' : ''}><b key={open.length}>{open.length}</b>offen</span>
+          <span><b key={todayN}>{todayN}</b>heute entschieden</span>
+        </div>
+      </header>
+      {open.length > 0 && <p className="keys"><kbd>J</kbd><kbd>K</kbd> wechseln · <kbd>A</kbd> freigeben · <kbd>R</kbd> ablehnen · <kbd>N</kbd> Hinweis schreiben</p>}
+      {open.length ? open.map((a, i) => <div className="ib-open" key={a.id} style={cssVars({ '--i': i })}><ApprovalCard s={s} a={a} active={i === idx} onPick={() => setCur(a.id)} /></div>)
+        : <InboxCalm s={s} cleared={cleared} boxRef={blankRef} />}
+      {doneAll.length > 0 && (
+        <section className="ib-log">
+          <header className="ib-log-head">
+            <h3>Entschieden</h3>
+            <div className="seg" style={cssVars({ '--n': FILTERS.length, '--k': FILTERS.findIndex((f) => f[0] === filter) })}>
+              <i className="seg-thumb" aria-hidden="true" />
+              {FILTERS.map(([k, l]) => (
+                <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}<em>{doneAll.filter((a) => inFilter(k, a.status)).length}</em></button>
+              ))}
+            </div>
+          </header>
+          <div key={filter}>
+            {groups.map((g) => (
+              <div className="ib-day" key={g.label}>
+                <div className="ib-day-l">{g.label}</div>
+                <ol>
+                  {g.items.map((a) => {
+                    const d = DONE[a.status], t = decidedTs(a), ag = s.agents.find((x) => x.id === a.agentId);
+                    const extra = a.answer || a.reason;
+                    return (
+                      <li key={a.id} className={'ib-row t-' + d.tone + (t > born.current ? ' fresh' : '')} style={cssVars({ '--i': n++ })}>
+                        <span className="ib-node"><Icon n={d.icon} size={12} /></span>
+                        {ag ? <Bot color={ag.color} seed={ag.id} size={22} /> : <span />}
+                        <div className="ib-txt">
+                          <span><b>{agentName(s, a.agentId)}</b>{a.title}</span>
+                          {extra && <small>{a.answer ? `„${a.answer}“` : a.reason}</small>}
+                        </div>
+                        <span className={'ib-pill t-' + d.tone}>{d.label}{a.decidedBy === 'Autopilot' ? ' · Prüfer' : a.decidedBy === 'Freie Hand' ? ' · Freie Hand' : ''}</span>
+                        <time title={new Date(t).toLocaleString('de-DE')}>{clock(t)}</time>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            ))}
+            {!done.length && <p className="ib-none">Nichts in dieser Ansicht.</p>}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+const Title = ({ h, p, children }: { h: string; p?: string; children?: ReactNode }) => (<header className="title"><div className="grow"><h1>{h}</h1>{p && <p>{p}</p>}</div>{children}</header>);
+
+/* ---------------- routines ---------------- */
+const KINDS: Opt[] = [
+  { value: 'weekdays', label: 'Werktags' }, { value: 'daily', label: 'Täglich' }, { value: 'weekly', label: 'Einmal pro Woche' },
+  { value: 'monthly', label: 'Am Monatsletzten' }, { value: 'hourly', label: 'Jede Stunde' }, { value: 'webhook', label: 'Wenn eine App Bescheid gibt', hint: 'Webhook' },
+];
+type RoutineForm = { name: string; agentId: string; kind: string; weekday: string; time: string; prompt: string };
+/** Ready-made routines for the empty page. `tool` picks a fitting agent if there is one. */
+const ROUTINE_TPL: (RoutineForm & { tool?: string; chief?: boolean })[] = [
+  { name: 'Branchen-News am Morgen', agentId: '', kind: 'weekdays', weekday: '1', time: '07:00', tool: 'web', prompt: 'Fasse die wichtigsten Branchen-News seit gestern in höchstens fünf Punkten zusammen, jeweils mit Quelle.' },
+  { name: 'Wettbewerber-Check', agentId: '', kind: 'weekly', weekday: '1', time: '08:00', tool: 'web', prompt: 'Prüfe die Websites unserer Wettbewerber auf Änderungen bei Angebot, Preisen und Stellenanzeigen. Melde nur, was neu ist.' },
+  { name: 'Wochenrückblick', agentId: '', kind: 'weekly', weekday: '5', time: '16:00', chief: true, prompt: 'Fasse zusammen, was das Team diese Woche erledigt hat, was offen ist und was nächste Woche ansteht.' },
+];
+const WEEK = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const PERIOD: Record<string, number> = { hourly: 36e5, daily: 864e5, weekdays: 864e5, weekly: 7 * 864e5, monthly: 30 * 864e5 };
+/** Days (0 = Monday) a routine runs on, or null when it doesn't follow the week. */
+const daysOf = (r: RoutineT) => (r.kind === 'weekdays' ? [0, 1, 2, 3, 4] : r.kind === 'daily' || r.kind === 'hourly' ? [0, 1, 2, 3, 4, 5, 6] : r.kind === 'weekly' ? [(r.weekday + 6) % 7] : null);
+const shortCadence = (r: RoutineT) => (r.kind === 'weekly' ? `jeden ${DAYS[r.weekday % 7]}` : r.kind === 'monthly' ? 'Monatsletzter' : r.kind === 'hourly' ? 'jede volle Stunde' : r.kind === 'daily' ? 'täglich' : 'werktags');
+const until = (ms: number) => {
+  if (ms < 6e4) return 'gleich';
+  const m = Math.round(ms / 6e4);
+  if (m < 60) return `in ${m} Min.`;
+  const h = Math.floor(m / 60), mm = m % 60;
+  if (h < 24) return `in ${h} Std.${mm ? ` ${mm} Min.` : ''}`;
+  const d = Math.round(h / 24);
+  return `in ${d} ${d === 1 ? 'Tag' : 'Tagen'}`;
+};
+function useTick(ms: number) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(t); }, [ms]);
+  return now;
+}
+function Routines({ s }: { s: State }) {
+  const blank: RoutineForm = { name: '', agentId: s.agents[0]?.id ?? '', kind: 'weekdays', weekday: '1', time: '07:00', prompt: '' };
+  const [f, setF] = useState<RoutineForm | null>(null);
+  const set = (k: keyof RoutineForm) => (v: string) => setF((x) => x && { ...x, [k]: v });
+  const gone = usePending();
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!f) return;
+    if (!f.name.trim() || !f.prompt.trim()) return toast('Name und Auftrag fehlen noch.');
+    act(call('POST', '/routines', { ...f, weekday: Number(f.weekday) })).then((r) => { if (r) { setF(null); toast('Automation angelegt.'); } });
+  };
+  const fromTpl = (t: (typeof ROUTINE_TPL)[number]) => {
+    const pickAgent = (t.chief && s.agents.find((a) => a.isChief)) || (t.tool && s.agents.find((a) => !a.isChief && a.tools.includes(t.tool!))) || s.agents[0];
+    const { tool, chief, ...rest } = t;
+    setF({ ...rest, agentId: pickAgent?.id ?? '' });
+  };
+  const list = s.routines.filter((r) => !gone(r.id));
+  const now = useTick(list.some((r) => r.enabled && r.nextAt && r.nextAt - Date.now() < 36e5) ? 1000 : 30000);
+  const busyOf = (r: RoutineT) => {
+    const th = new Set(s.threads.filter((t) => t.routineId === r.id).map((t) => t.id));
+    return s.runs.some((x) => (x.status === 'running' || x.status === 'waiting') && !!x.threadId && th.has(x.threadId));
+  };
+  const today = (new Date(now).getDay() + 6) % 7;
+  const card = (r: RoutineT, i: number) => {
+    const a = s.agents.find((x) => x.id === r.agentId);
+    const url = `${location.origin}/api/hooks/${r.token}`;
+    const busy = busyOf(r);
+    const days = daysOf(r);
+    const next = r.enabled && r.nextAt ? r.nextAt : undefined;
+    const nextDay = next ? (new Date(next).getDay() + 6) % 7 : -1;
+    const from = next ? Math.max(r.lastRunAt ?? 0, next - (PERIOD[r.kind] ?? 864e5)) : 0;
+    const frac = next ? Math.min(1, Math.max(0, (now - from) / (next - from))) : 0;
+    const state = busy ? 'läuft gerade' : !r.enabled ? 'pausiert' : r.kind === 'webhook' ? 'lauscht' : 'aktiv';
+    return (
+      <section className={`card rt c-${a?.color ?? 'slate'}` + (r.enabled ? '' : ' off') + (busy ? ' busy' : '')} key={r.id} style={{ '--i': i } as CSSProperties}>
+        <header className="rt-head">
+          {a ? <Bot color={a.color} seed={a.id} size={34} status={busy ? 'running' : 'idle'} /> : <span className="rt-noagent"><Icon n="user" size={16} /></span>}
+          <div className="rt-name"><b title={r.name}>{r.name}</b><small>{a?.name ?? 'Agent fehlt'}</small></div>
+          <button className={'rt-toggle' + (r.enabled ? ' on' : '')} role="switch" aria-checked={r.enabled} aria-label={`„${r.name}“ ${r.enabled ? 'pausieren' : 'fortsetzen'}`} title={r.enabled ? 'Pausieren' : 'Fortsetzen'}
+            onClick={() => act(call('PATCH', `/routines/${r.id}`, { enabled: !r.enabled }))}>
+            <span className="rt-state" key={state}>{state}</span><i className={'switch sm' + (r.enabled ? ' on' : '')} />
+          </button>
+        </header>
+        {r.kind === 'webhook' ? (
+          <div className="rt-when hook-when">
+            <span className="rt-radar"><Icon n="plug" size={16} /></span>
+            <div className="rt-time"><b className="rt-hook-t">Webhook</b><small>Startet, sobald eine App die Adresse aufruft.</small></div>
+          </div>
+        ) : (
+          <div className="rt-when">
+            <div className="rt-time"><b>{r.kind === 'hourly' ? 'xx:00' : r.time}</b><small>{shortCadence(r)}</small></div>
+            {days ? (
+              <ol className="rt-week" aria-label={cadence(r)}>
+                {WEEK.map((d, k) => <li key={d} style={{ '--k': k } as CSSProperties} className={[days.includes(k) && 'on', k === today && 'today', k === nextDay && 'next'].filter(Boolean).join(' ')}>{d}</li>)}
+              </ol>
+            ) : <span className="rt-month"><Icon n="clock" size={14} />letzter Tag im Monat</span>}
+          </div>
+        )}
+        {r.kind !== 'webhook' && (
+          <div className="rt-next">
+            <div className="rt-next-row">
+              <span>{busy ? 'Läuft gerade …' : next ? <>Nächster Start <b>{when(next)}</b></> : 'Pausiert, startet nicht von selbst'}</span>
+              {next && !busy && <span className="rt-in">{until(next - now)}</span>}
+            </div>
+            <div className="rt-bar"><i style={{ width: `${(busy ? 1 : frac) * 100}%` }} /></div>
+          </div>
+        )}
+        <blockquote className="rt-prompt clamp2" title={r.prompt}>{r.prompt}</blockquote>
+        {r.kind === 'webhook' && <button className="hook" title="Adresse kopieren" onClick={() => navigator.clipboard.writeText(url).then(() => toast('Adresse kopiert.'), () => toast(url))}><code>POST {url}</code><Icon n="copy" size={14} /></button>}
+        <footer className="rt-foot">
+          <button className="btn small rt-run" disabled={busy} onClick={() => act(call('POST', `/routines/${r.id}/run`)).then((x) => x && go('a/' + r.agentId))}><Icon n="play" size={12} />Jetzt ausführen</button>
+          <span className="rt-last">{r.lastRunAt ? `zuletzt ${ago(r.lastRunAt)}` : 'noch nie gelaufen'}</span>
+          <button className="mini" title="Löschen" aria-label={`„${r.name}“ löschen`} onClick={() => softDelete(r.id, `/routines/${r.id}`, `„${r.name}“`)}><Icon n="trash" size={15} /></button>
+        </footer>
+      </section>
+    );
+  };
+  /* Next 24 hours as one axis: every scheduled start is a dot. */
+  const H = 864e5;
+  const marks = list
+    .filter((r) => r.enabled && r.nextAt && r.kind !== 'webhook')
+    .flatMap((r) => (r.kind === 'hourly' ? Array.from({ length: 24 }, (_, k) => ({ r, t: r.nextAt! + k * 36e5, small: true })) : [{ r, t: r.nextAt!, small: false }]))
+    .filter((m) => m.t >= now && m.t - now <= H)
+    .sort((x, y) => x.t - y.t);
+  const ticks: number[] = [];
+  { const h0 = new Date(now); h0.setMinutes(0, 0, 0); for (let k = 1; k <= 24; k++) { const t = h0.getTime() + k * 36e5; if (t - now < H - 18e5 && new Date(t).getHours() % 6 === 0) ticks.push(t); } }
+  let lastLabel = -100;
+  const pct = (t: number) => ((t - now) / H) * 100;
+  const active = list.filter((r) => r.enabled).length;
+  return (
+    <div className="page rt-page">
+      <Title h="Automationen" p="Agenten, die nach Zeitplan oder per Webhook von selbst starten.">
+        {list.length > 0 && <button className="btn shine" onClick={() => setF(blank)}><Icon n="plus" size={15} />Neue Automation</button>}
+      </Title>
+      {list.length > 0 && (
+        <section className="card rt-day">
+          <div className="rt-day-head">
+            <h2>Nächste 24 Stunden</h2>
+            <div className="rt-stats">
+              <span><b key={active}>{active}</b> aktiv</span>
+              {list.length - active > 0 && <span><b key={list.length - active}>{list.length - active}</b> pausiert</span>}
+              <span><b key={marks.length}>{marks.length}</b> {marks.length === 1 ? 'Start' : 'Starts'}</span>
+            </div>
+          </div>
+          <div className="rt-axis">
+            <span className="rt-now"><em>jetzt</em></span>
+            {ticks.map((t) => <span key={t} className="rt-tick" style={{ left: `${pct(t)}%` }}>{clock(t)}</span>)}
+            {marks.map((m, k) => {
+              const p = pct(m.t);
+              const show = !m.small && p - lastLabel > 16;
+              if (show) lastLabel = p;
+              const a = s.agents.find((x) => x.id === m.r.agentId);
+              return (
+                <span key={m.r.id + m.t} className={`rt-mark c-${a?.color ?? 'slate'}` + (m.small ? ' small' : '') + (show ? ' named' : '')} style={{ left: `${p}%`, '--k': k } as CSSProperties} tabIndex={0} aria-label={`${m.r.name}, ${when(m.t)}`}>
+                  <em>{m.r.name} · {clock(m.t)}</em>
+                </span>
+              );
+            })}
+            {marks.length === 0 && <span className="rt-quiet">In den nächsten 24 Stunden startet nichts.</span>}
+          </div>
+        </section>
+      )}
+      {list.length ? (
+        <div className="rt-grid">
+          {list.map(card)}
+          <button className="rt-add" style={{ '--i': list.length } as CSSProperties} onClick={() => setF(blank)}><span><Icon n="plus" size={18} /></span><b>Neue Automation</b><small>Zeitplan oder Webhook</small></button>
+        </div>
+      ) : (
+        <div className="rt-empty">
+          <span className="rt-clock" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="14" /><line className="h" x1="20" y1="20" x2="20" y2="12" /><line className="m" x1="20" y1="20" x2="27" y2="20" /><circle className="c" cx="20" cy="20" r="1.8" /></svg></span>
+          <b>Noch keine Automation</b>
+          <p>Nimm eine Vorlage oder leg selbst fest, wer wann von selbst anfängt.</p>
+          <div className="rt-tpls">
+            {ROUTINE_TPL.map((t, i) => (
+              <button key={t.name} className="rt-tpl" style={{ '--i': i } as CSSProperties} onClick={() => fromTpl(t)}>
+                <small className="mono">{KINDS.find((k) => k.value === t.kind)?.label}{t.kind === 'weekly' ? ` · ${DAYS[Number(t.weekday) % 7]}` : ''} · {t.time}</small>
+                <b>{t.name}</b>
+                <span className="clamp2">{t.prompt}</span>
+                <em>Übernehmen <Icon n="arrow" size={13} /></em>
+              </button>
+            ))}
+            <button className="rt-tpl ghost" style={{ '--i': ROUTINE_TPL.length } as CSSProperties} onClick={() => setF(blank)}><span className="rt-plus"><Icon n="plus" size={16} /></span><b>Eigene Automation</b><span>leer anfangen</span></button>
+          </div>
+        </div>
+      )}
+      {f && (
+        <Sheet title="Neue Automation" close={() => setF(null)}>
+          <form className="form sheet-form" onSubmit={submit}>
+            <label className="wide">Name<input value={f.name} onChange={(e) => set('name')(e.target.value)} placeholder="z. B. Branchen-News am Morgen" /></label>
+            <div className="field wide"><span>Agent</span><Select label="Agent" value={f.agentId} options={s.agents.map((a) => ({ value: a.id, label: a.name, group: a.box }))} onChange={set('agentId')} /></div>
+            <div className="field"><span>Wann</span><Select label="Wann" value={f.kind} options={KINDS} onChange={set('kind')} /></div>
+            {f.kind === 'weekly' && <div className="field"><span>Wochentag</span><Select label="Wochentag" value={f.weekday} options={[1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: String(d), label: DAYS[d % 7] }))} onChange={set('weekday')} /></div>}
+            {f.kind !== 'webhook' && f.kind !== 'hourly' && <label>Uhrzeit<input type="time" value={f.time} onChange={(e) => set('time')(e.target.value)} /></label>}
+            <label className="wide">Auftrag<textarea rows={5} value={f.prompt} onChange={(e) => set('prompt')(e.target.value)} placeholder="Was soll der Agent jedes Mal tun?" /></label>
+            <p className="wide mut small">{f.kind === 'webhook' ? 'Nach dem Anlegen bekommst du eine Adresse, die eine App aufrufen kann.' : `Zeitzone ${tz}. Läuft, solange der Server läuft.`}</p>
+            <div className="wide actions"><button className="btn">Anlegen</button><button type="button" className="btn ghost" onClick={() => setF(null)}>Abbrechen</button></div>
+          </form>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- brain ---------------- */
+const BRAIN_HINT: Record<string, string> = { Angebot: 'Was verkaufst du, zu welchem Preis, was ist enthalten?', Zielgruppe: 'Wer kauft bei dir, mit welchem Problem?', Ton: 'Du oder Sie? Kurze Sätze? Welche Wörter nie?', Regeln: 'Was darf ein Agent nie tun, wofür braucht er immer ein Ja?' };
+const snippet = (t: string) => t.trim().split('\n').find((l) => l.trim())?.trim() ?? '';
+
+function Brain({ s }: { s: State }) {
+  const gone = usePending();
+  const pages = s.pages.filter((x) => !gone(x.id));
+  const [id, setId] = useState<string | undefined>(pages[0]?.id);
+  const p = pages.find((x) => x.id === id) ?? pages[0];
+  const filled = pages.filter((x) => x.body.trim()).length;
+  return (
+    <div className="page kb-page">
+      <Title h="Wissen" p="Was jeder Agent vor jedem Auftrag über deinen Betrieb liest." />
+      <div className="brain">
+        <nav className="kb-list" aria-label="Seiten">
+          <div className="kb-cap"><span>Seiten</span><span className="num">{filled}/{pages.length} ausgefüllt</span></div>
+          {pages.map((x) => {
+            const sn = snippet(x.body);
+            return (
+              <button key={x.id} className={'kb-item' + (p?.id === x.id ? ' on' : '') + (sn ? '' : ' is-empty')} onClick={() => setId(x.id)}>
+                <span className="kb-t"><span>{x.title}</span>{x.notes.length > 0 && <em className="badge" title="Vorschläge von Agenten">{x.notes.length}</em>}</span>
+                <span className="kb-s">{sn || 'Noch leer'}</span>
+              </button>
+            );
+          })}
+          <button className="kb-add" onClick={() => act(call('POST', '/pages', { title: 'Neue Seite' })).then((r: any) => r && setId(r.id))}><Icon n="plus" size={15} /><span>Neue Seite</span></button>
+        </nav>
+        {p && <BrainDoc key={p.id} p={p} canDelete={pages.length > 1} onDelete={() => { softDelete(p.id, `/pages/${p.id}`, `„${p.title}“`); setId(pages.find((x) => x.id !== p.id)?.id); }} />}
+      </div>
+    </div>
+  );
+}
+
+function BrainDoc({ p, canDelete, onDelete }: { p: State['pages'][number]; canDelete: boolean; onDelete: () => void }) {
+  const [body, setBody] = useState(p.body);
+  const [st, setSt] = useState<'saved' | 'dirty' | 'saving'>('saved');
+  const ta = useRef<HTMLTextAreaElement>(null);
+  const timer = useRef<number>();
+  const latest = useRef(body);
+  const saved = useRef(p.body);
+  latest.current = body;
+  // Text von außen (z. B. ein übernommener Vorschlag) nur einspielen, solange hier nichts Ungespeichertes steht.
+  useEffect(() => { if (st === 'saved') { saved.current = p.body; setBody(p.body); } }, [p.body]);
+  useLayoutEffect(() => { const el = ta.current; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }, [body]);
+  const save = () => {
+    window.clearTimeout(timer.current);
+    const v = latest.current;
+    if (v === saved.current) { setSt('saved'); return; }
+    setSt('saving');
+    act(call('PATCH', `/pages/${p.id}`, { body: v })).then((r) => { if (r === undefined) return setSt('dirty'); saved.current = v; setSt(latest.current === v ? 'saved' : 'dirty'); });
+  };
+  useEffect(() => () => { window.clearTimeout(timer.current); if (latest.current !== saved.current) call('PATCH', `/pages/${p.id}`, { body: latest.current }).catch(() => {}); }, []);
+  const words = body.trim() ? body.trim().split(/\s+/).length : 0;
+  const status = st === 'saving' ? 'Speichert …' : st === 'dirty' ? 'Nicht gespeichert' : !body.trim() ? 'Noch leer' : `Gespeichert ${ago(p.updatedAt)}`;
+  return (
+    <article className="kb-doc">
+      <header className="kb-head">
+        <input className="kb-title" defaultValue={p.title} aria-label="Titel" spellCheck={false}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ta.current?.focus(); } }}
+          onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== p.title && act(call('PATCH', `/pages/${p.id}`, { title: e.target.value.trim() }))} />
+        {canDelete && <button className="kb-del" title="Seite löschen" aria-label={`Seite „${p.title}“ löschen`} onClick={onDelete}><Icon n="trash" size={16} /></button>}
+      </header>
+      <div className="kb-meta"><span className={'kb-dot ' + (st === 'saved' && !body.trim() ? 'is-empty' : st)} />{status}<span className="sep">·</span><span className="num">{words} {words === 1 ? 'Wort' : 'Wörter'}</span></div>
+      {!body.trim() && BRAIN_HINT[p.title] && <p className="kb-q">{BRAIN_HINT[p.title]}</p>}
+      <textarea ref={ta} className="kb-body" value={body} aria-label="Inhalt" rows={8}
+        placeholder={BRAIN_HINT[p.title] ? 'Einfach losschreiben, Stichpunkte reichen.' : 'Schreib auf, was jeder Agent wissen muss.'}
+        onChange={(e) => { setBody(e.target.value); setSt('dirty'); window.clearTimeout(timer.current); timer.current = window.setTimeout(save, 1200); }}
+        onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); } }}
+        onBlur={save} />
+      {p.notes.length > 0 && (
+        <section className="kb-notes">
+          <h3>Vorschläge von Agenten</h3>
+          {p.notes.map((n) => (
+            <div className="kb-note" key={n.id}>
+              <p><b>{n.by}</b>{n.text}</p>
+              <div className="actions"><button className="btn small" onClick={() => act(call('PATCH', `/pages/${p.id}`, { acceptNote: n.id }))}>Übernehmen</button><button className="btn ghost small" onClick={() => act(call('PATCH', `/pages/${p.id}`, { discardNote: n.id }))}>Verwerfen</button></div>
+            </div>
+          ))}
+        </section>
+      )}
+    </article>
+  );
+}
+
+/* ---------------- runs ---------------- */
+const TRIGGER = { chat: 'Chat', routine: 'Automation', webhook: 'Webhook', handoff: 'Übergabe' };
+const RUNST = { running: 'läuft', waiting: 'wartet auf dich', done: 'fertig', error: 'Fehler', stopped: 'angehalten' };
+const runPill = (st: string) => 'pill ' + (st === 'done' ? 'ok' : st === 'error' ? 'bad' : st === 'waiting' ? 'waiting' : st === 'running' ? 'running' : '');
+const money = (c?: number) => (c == null ? '–' : `${c < 0.1 ? c.toFixed(3) : c.toFixed(2)} $`.replace('.', ','));
+const compact = (n?: number) => (n == null ? '–' : n.toLocaleString('de-DE', { notation: 'compact', maximumFractionDigits: 1 }));
+const plus = (ms: number) => (ms < 1000 ? '+0 s' : '+' + dur(ms));
+
+function Runs({ s, id }: { s: State; id?: string }) {
+  const one = id && s.runs.find((r) => r.id === id);
+  if (one) return <RunView s={s} r={one} />;
+  return <Activity s={s} />;
+}
+
+function RunView({ s, r }: { s: State; r: RunT }) {
+  const a = s.agents.find((x) => x.id === r.agentId);
+  const sub = s.settings.provider !== 'apikey';
+  const end = r.endedAt ?? Date.now();
+  type Ev = { ts: number; kind: string; node: ReactNode };
+  const ev: Ev[] = [];
+  for (const m of s.messages.filter((m) => m.runId === r.id)) {
+    if (m.from === 'user') ev.push({ ts: m.ts, kind: 'in', node: <><b>Auftrag von dir</b><p>{m.text}</p></> });
+    else if (m.from === 'handoff') ev.push({ ts: m.ts, kind: 'in', node: <><b>{m.by?.startsWith('Übergabe') ? m.by : `Ausgelöst von ${m.by ?? 'Automation'}`}</b><p>{m.text}</p></> });
+    else if (m.from === 'system') ev.push({ ts: m.ts, kind: m.error ? 'err' : 'sys', node: <p>{m.text}</p> });
+    else if (m.text) ev.push({ ts: m.ts, kind: 'out', node: <><b>Ergebnis</b><div className="bub"><Md text={m.text} /></div></> });
+  }
+  for (const st of r.steps) ev.push({ ts: st.ts, kind: 'step', node: <span className="mono">{st.label}</span> });
+  for (const ap of s.approvals.filter((x) => x.runId === r.id)) ev.push({ ts: ap.ts, kind: 'ap', node: <><b>{ap.kind === 'question' ? 'Frage' : 'Freigabe'}: {ap.title}</b><p>{ap.status === 'open' ? <a href="#/inbox">wartet auf dich</a> : `${{ approved: 'Freigegeben', denied: 'Abgelehnt', answered: 'Beantwortet', expired: 'Verfallen' }[ap.status]}${ap.decidedBy ? ` · ${ap.decidedBy === 'Autopilot' ? 'Prüfer' : ap.decidedBy}` : ''}${ap.answer ? ` · ${ap.answer}` : ''}`}</p></> });
+  if (r.error) ev.push({ ts: end, kind: 'err', node: <p>{r.error}</p> });
+  ev.sort((x, y) => x.ts - y.ts);
+  return (
+    <div className="page narrow">
+      <a className="back" href="#/runs"><Icon n="chev" size={14} />Aktivität</a>
+      <header className="run-head">
+        {a && <Bot color={a.color} seed={a.id} size={38} status={r.status === 'running' ? 'running' : r.status === 'waiting' ? 'waiting' : 'idle'} />}
+        <div className="grow"><h1>{r.title}</h1><p className="mut">{a ? <a href={'#/a/' + a.id}>{a.name}</a> : 'Agent entfernt'} · {TRIGGER[r.trigger]} · {new Date(r.startedAt).toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p></div>
+        <span className={runPill(r.status)}>{RUNST[r.status]}</span>
+      </header>
+      <div className="stats facts">
+        <div className="stat"><b>{dur(end - r.startedAt)}</b><span>Dauer{r.endedAt ? '' : ' bisher'}</span></div>
+        <div className="stat"><b>{r.steps.length}</b><span>Schritte</span></div>
+        <div className="stat"><b>{compact(r.tokens)}</b><span>Tokens</span></div>
+        <div className="stat" title={sub ? 'Was der Lauf über die API gekostet hätte. Mit Abo zahlst du nichts extra.' : 'Abgerechnet über deinen API-Key.'}><b>{money(r.costUsd)}</b><span>{sub ? 'API-Wert, im Abo enthalten' : 'Kosten'}</span></div>
+      </div>
+      <ol className="trace">
+        {ev.map((e, i) => <li key={i} className={'ev-' + e.kind}><time>{plus(e.ts - r.startedAt)}</time><div className="ev">{e.node}</div></li>)}
+        {(r.status === 'running' || r.status === 'waiting') && <li className="ev-live"><time>{plus(Date.now() - r.startedAt)}</time><div className="ev"><span className="by live"><i className="spin" />{r.status === 'waiting' ? 'wartet auf dich' : 'arbeitet …'}</span></div></li>}
+      </ol>
+      {a && <div className="actions"><button className="btn ghost" onClick={() => go('a/' + a.id)}>Zum Gespräch mit {a.name}</button></div>}
+    </div>
+  );
+}
+
+/* ---------------- provider ---------------- */
+function Provider({ s }: { s: State }) {
+  const p = s.settings;
+  const [test, setTest] = useState<{ ok: boolean; source: string; model: string; error: string } | 'run' | null>(null);
+  const [key, setKey] = useState('');
+  const [tok, setTok] = useState('');
+  const set = (b: any) => act(call('PATCH', '/settings', b));
+  const SRC: Record<string, string> = { none: 'Anmeldung von Claude Code (dein Abo)', user: 'API-Key', project: 'API-Key', org: 'API-Key', temporary: 'API-Key', oauth: 'Abo-Token' };
+  const NAME = { subscription: 'Claude-Abo', token: 'Abo-Token', apikey: 'API-Key' } as const;
+  const model = s.models.find((m) => m.id === p.defaultModel)?.label ?? p.defaultModel;
+  const opt = (id: 'subscription' | 'token' | 'apikey', icon: string, tone: string, tag: string, title: string, sub: string, body?: ReactNode) => (
+    <div className={`provider pv tone-${tone}` + (p.provider === id ? ' on' : '')}>
+      <button className="provider-head" aria-pressed={p.provider === id} onClick={() => { set({ provider: id }); setTest(null); }}>
+        <span className="pv-ic"><Icon n={icon} size={19} /></span>
+        <span className="pv-t"><b>{title}<em className="pv-tag">{tag}</em></b><small>{sub}</small></span>
+        <i className="pv-check"><Icon n="check" size={13} /></i>
+      </button>
+      {p.provider === id && body}
+    </div>
+  );
+  const runTest = () => { setTest('run'); call('POST', '/provider/test').then(setTest, (e) => setTest({ ok: false, source: '', model: '', error: e.message })); };
+  const state = test === 'run' ? 'run' : test ? (test.ok ? 'ok' : 'bad') : 'idle';
+  return (
+    <div className="page pv-page">
+      <Title h="Modelle" p="Worauf deine Agenten laufen und womit sie sich verbinden." />
+      <div className={'pv-now s-' + state} style={{ '--i': 0 } as any}>
+        <span className="pv-now-ic"><Icon n="cpu" size={20} /></span>
+        <span className="grow pv-now-t">
+          <small>Deine Agenten laufen über</small>
+          <b>{NAME[p.provider as keyof typeof NAME] ?? p.provider}<span className="pv-sep">·</span><span className="pv-model">{model}</span></b>
+        </span>
+        <span className="pv-light"><i />{state === 'run' ? 'prüft …' : state === 'ok' ? 'verbunden' : state === 'bad' ? 'keine Verbindung' : 'bereit'}</span>
+        <button className="btn small shine" disabled={test === 'run'} onClick={runTest}>{test === 'run' ? <i className="spin" /> : <Icon n="play" size={13} />}{test === 'run' ? 'Prüft …' : 'Verbindung testen'}</button>
+      </div>
+      {test && test !== 'run' && (test.ok
+        ? <p className="pv-result ok"><Icon n="check" size={15} />Verbunden über {SRC[test.source] ?? test.source} · {test.model}</p>
+        : <p className="pv-result bad"><Icon n="x" size={15} />{test.error || 'Keine Antwort erhalten.'}</p>)}
+      <div className="split">
+        <section className="card stack" style={{ '--i': 1 } as any}>
+          <h3 className="pv-h"><span className="pv-hic tone-ember"><Icon n="spark" size={15} /></span>Anbieter<small className="mono faint" title="Schlüssel und Token werden nie an die Oberfläche zurückgegeben."><Icon n="lock" size={12} />data/secrets.json</small></h3>
+          {opt('subscription', 'laptop', 'mint', 'ohne Zusatzkosten', 'Claude-Abo auf diesem Rechner', 'Anmeldung von Claude Code (Pro oder Max). Nichts einzutragen.')}
+          {opt('token', 'server', 'sky', 'für VPS', 'Abo-Token für einen Server', 'Token im Terminal mit „claude setup-token“ erzeugen.',
+            <form className="keyrow" onSubmit={(e) => { e.preventDefault(); if (tok.trim()) set({ oauthToken: tok }).then(() => { setTok(''); toast('Token gespeichert.'); }); }}>
+              <input type="password" autoComplete="off" value={tok} onChange={(e) => setTok(e.target.value)} placeholder={p.hasToken ? `Gespeichert ${p.tokenTail} · neuen Token einfügen` : 'Token einfügen'} aria-label="Abo-Token" /><button className="btn small" disabled={!tok.trim()}>Speichern</button>
+            </form>)}
+          {opt('apikey', 'key', 'violet', 'pro Token', 'Anthropic API-Key', 'Abrechnung pro Token über die Anthropic Console.',
+            <form className="keyrow" onSubmit={(e) => { e.preventDefault(); if (key.trim()) set({ apiKey: key }).then(() => { setKey(''); toast('API-Key gespeichert.'); }); }}>
+              <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={p.hasApiKey ? `Gespeichert ${p.apiKeyTail} · neuen Key einfügen` : 'sk-ant-…'} aria-label="API-Key" /><button className="btn small" disabled={!key.trim()}>Speichern</button>
+            </form>)}
+        </section>
+        <div className="col">
+          <section className="card form" style={{ '--i': 2 } as any}>
+            <h3 className="wide pv-h"><span className="pv-hic tone-amber"><Icon n="gear" size={15} /></span>Allgemein</h3>
+            <div className="field"><span>Standard-Modell</span><Select label="Standard-Modell" value={p.defaultModel} options={modelOpts(s, true)} onChange={(v) => set({ defaultModel: v })} /></div>
+            <label>Teamname<input defaultValue={p.workspace} onBlur={(e) => e.target.value.trim() && e.target.value !== p.workspace && set({ workspace: e.target.value.trim() })} /></label>
+            <p className="wide mut small">Das Modell gilt für neue Agenten, Entwürfe und den Prüfer.</p>
+          </section>
+          <section className="card" style={{ '--i': 3 } as any}>
+            <div className="row"><h3 className="grow pv-h"><span className="pv-hic tone-sky"><Icon n="plug" size={15} /></span>Verbindungen{s.connectors.length > 0 && <small className="pv-count">{s.connectors.length}</small>}</h3><button className="btn ghost small" onClick={() => go('connections')}>Öffnen<Icon n="arrow" size={13} /></button></div>
+            <p className="mut small">{s.catalog.length} Dienste zum Anbinden, von Gmail über Stripe bis Canva. Freigabe pro Agent, jeder Aufruf braucht dein Ja.</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+

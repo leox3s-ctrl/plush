@@ -1,0 +1,35 @@
+import { useSyncExternalStore } from 'react';
+import type { State } from './api';
+import type { Opt } from './select';
+
+/** Small shared helpers: navigation, toasts, error handling, "seen" markers for unread badges. */
+export const go = (r: string) => { location.hash = '#/' + r; };
+
+export type ToastT = { text: string; undo?: () => void; id: number };
+let sink: (t: Omit<ToastT, 'id'>) => void = () => {};
+export const setToastSink = (f: typeof sink) => { sink = f; };
+export const toast = (text: string, undo?: () => void) => sink({ text, undo });
+export const act = <T,>(p: Promise<T>) => p.catch((e) => { toast(e.message); return undefined; });
+
+export const agentName = (s: State, id: string) => s.agents.find((a) => a.id === id)?.name ?? 'Agent';
+export const modelOpts = (s: State, long = false): Opt[] => s.models.map((m) => ({ value: m.id, label: m.label, hint: long ? m.hint : undefined, group: s.settings.provider === 'apikey' ? 'API-Key' : 'Claude-Abo' }));
+export const typing = (e: KeyboardEvent) => { const t = e.target as HTMLElement | null; return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable || !!t.closest('.pal, .sel-menu, .suggest')); };
+export const calm = () => document.documentElement.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---- unread: when did you last look at each agent's chat ---- */
+let seen: Record<string, number> = (() => { try { return JSON.parse(localStorage.getItem('tw-seen') || '{}'); } catch { return {}; } })();
+const seenSubs = new Set<() => void>();
+export function markSeen(agentId: string, ts = Date.now()) {
+  if (seen[agentId] !== undefined && seen[agentId] >= ts) return;
+  seen = { ...seen, [agentId]: ts };
+  try { localStorage.setItem('tw-seen', JSON.stringify(seen)); } catch {}
+  seenSubs.forEach((f) => f());
+}
+export const seenNow = () => seen;
+export const useSeen = () => useSyncExternalStore((f) => { seenSubs.add(f); return () => seenSubs.delete(f); }, () => seen);
+/** Agent replies you have not looked at yet. First visit counts everything as read. */
+export const unreadOf = (s: State, map: Record<string, number>, agentId: string) => {
+  const since = map[agentId];
+  if (since === undefined) return 0;
+  return s.messages.filter((m) => m.agentId === agentId && m.from === 'agent' && m.ts > since).length;
+};

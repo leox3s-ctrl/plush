@@ -1,0 +1,434 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject, type KeyboardEvent as RKE } from 'react';
+import { call, clock, dur, ago, type State, type AgentT, type MessageT, type ApprovalT, type RunT, type ThreadT, type Attachment, threadOf } from './api';
+import { Bot, BotLink, Icon, Md, Sheet, Fold } from './ui';
+import { Select } from './select';
+import { ModePicker, cycleMode } from './freiraum';
+import { go, act, toast, agentName, modelOpts, typing, calm, markSeen } from './bus';
+import { newThread } from './threads';
+
+/* ---------------- helpers ---------------- */
+const REPLY = /\n?[ \t]*\[\[Antworten:\s*([^\]]+)\]\]\s*$/;
+/** Agents may end with [[Antworten: A | B]]; the UI turns that into buttons. */
+export function splitReplies(t: string) {
+  const m = t.match(REPLY);
+  if (m) return { text: t.slice(0, m.index).trimEnd(), options: m[1].split('|').map((x) => x.trim()).filter(Boolean).slice(0, 3) };
+  return { text: t, options: offered(t) };
+}
+/** Fallback: a closing question followed by 2–3 short list items ("Wie geht es weiter? 1. **Überarbeiten:** …") becomes buttons too. */
+function offered(t: string): string[] {
+  const lines = t.trimEnd().split('\n');
+  const items: string[] = [];
+  let i = lines.length - 1;
+  for (; i >= 0 && items.length < 4; i--) {
+    const l = lines[i].trim();
+    if (!l) { if (items.length) break; continue; }
+    const li = l.match(/^(?:\d+[.)]|[-*•])\s+(.*)$/);
+    if (!li) break;
+    items.unshift(li[1]);
+  }
+  while (i >= 0 && !lines[i].trim()) i--;
+  if (items.length < 2 || items.length > 3 || i < 0 || !/\?\s*\**\s*$/.test(lines[i])) return [];
+  const label = (x: string) => (x.match(/^\*\*(.+?)\*\*/)?.[1] ?? x.split(/[:–—]/)[0]).replace(/[*:]/g, '').trim();
+  const out = items.map(label);
+  return out.every((x) => x && x.length <= 48) ? out : [];
+}
+const cleanLive = (t: string) => splitReplies(t).text.replace(/\[\[Reaktion:[^\]]*\]\]/g, '').replace(/\[\[[^\]]*$/, '').trimEnd();
+const plus = (ms: number) => (ms < 1000 ? '0 s' : dur(ms));
+const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast('Kopiert.'), () => toast('Kopieren hat nicht geklappt.'));
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Highlights @Name mentions of real teammates. */
+function Mentions({ s, text }: { s: State; text: string }) {
+  const names = s.agents.map((a) => a.name).sort((a, b) => b.length - a.length);
+  if (!names.length || !text.includes('@')) return <>{text}</>;
+  const re = new RegExp(`(@(?:${names.map(esc).join('|')}))`, 'g');
+  return <>{text.split(re).map((p, i) => (i % 2 ? <span key={i} className="mention">{p}</span> : p))}</>;
+}
+
+/** One quiet line in the conversation for things that happened, not things that were said. */
+function Event({ icon, tone = '', children, to }: { icon: string; tone?: string; children: ReactNode; to?: string }) {
+  const body = <><span className="ev-ic"><Icon n={icon} size={13} /></span><span className="ev-tx">{children}</span></>;
+  return to ? <button className={'ev-line ' + tone} onClick={() => go(to)}>{body}</button> : <div className={'ev-line ' + tone}>{body}</div>;
+}
+
+function systemEvent(m: MessageT) {
+  if (m.error) return <Event key={m.id} icon="x" tone="bad">{m.text}</Event>;
+  const t = m.text;
+  if (/^Freigegeben/.test(t)) return <Event key={m.id} icon="check" tone="ok">{t}</Event>;
+  if (/^Abgelehnt/.test(t)) return <Event key={m.id} icon="x" tone="warn">{t}</Event>;
+  if (/antwortet:/.test(t)) return <Event key={m.id} icon="chat">{t}</Event>;
+  return <Event key={m.id} icon="dot">{t}</Event>;
+}
+
+/** Hand-offs started from one run, live: who works on what, what is done. */
+function TeamBlock({ s, runs }: { s: State; runs: RunT[] }) {
+  if (!runs.length) return null;
+  const done = runs.filter((r) => r.status === 'done').length;
+  return (
+    <div className="team-block">
+      <div className="tb-head"><Icon n="arrow" size={13} /><span>{runs.length === 1 ? 'Übergabe' : `${runs.length} Übergaben`}</span><span className="grow" /><span key={done} className="tb-count">{done} von {runs.length} fertig</span></div>
+      {runs.map((r) => {
+        const a = s.agents.find((x) => x.id === r.agentId);
+        const live = r.status === 'running' || r.status === 'waiting';
+        return (
+          <button key={r.id} className={'tb-row s-' + r.status} onClick={() => go('runs/' + r.id)}>
+            {a && <Bot color={a.color} seed={a.id} size={22} status={r.status === 'running' ? 'running' : r.status === 'waiting' ? 'waiting' : 'idle'} />}
+            <span className="grow"><b>{a?.name ?? 'Agent'}</b><small>{live ? (r.status === 'waiting' ? 'wartet auf dich' : r.steps.at(-1)?.label ?? 'fängt an …') : r.title}</small></span>
+            <span className="tb-st">{live ? <i className="spin" /> : r.status === 'done' ? <Icon n="check" size={14} /> : r.status === 'error' ? 'Fehler' : 'angehalten'}</span>
+            <time>{r.endedAt ? dur(r.endedAt - r.startedAt) : plus(Date.now() - r.startedAt)}</time>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------- files ---------------- */
+type FileRef = { agentId: string; path: string; name: string };
+function FileCard({ f, open }: { f: FileRef; open: (f: FileRef) => void }) {
+  const ext = f.name.split('.').pop()?.toUpperCase().slice(0, 4) ?? '';
+  return (
+    <button className="file-card" onClick={() => open(f)}>
+      <span className="fc-ic">{ext || <Icon n="file" size={14} />}</span>
+      <span className="grow"><b>{f.name}</b><small>{f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : 'Arbeitsordner'}</small></span>
+      <span className="fc-open">Ansehen</span>
+    </button>
+  );
+}
+function FilePreview({ f, close }: { f: FileRef; close: () => void }) {
+  const [d, setD] = useState<{ text?: string; binary?: boolean; size?: number; error?: string } | null>(null);
+  useEffect(() => { call(`GET`, `/agents/${f.agentId}/file?path=${encodeURIComponent(f.path)}`).then(setD, (e) => setD({ error: e.message })); }, [f.agentId, f.path]);
+  const md = /\.(md|markdown|txt)$/i.test(f.name);
+  return (
+    <Sheet title={f.name} close={close} wide>
+      <div className="fp-bar"><code>{f.path}</code>{d?.size != null && <small>{(d.size / 1024).toFixed(1).replace('.', ',')} KB</small>}<span className="grow" />{d?.text != null && <button className="btn ghost small" onClick={() => copy(d.text!)}><Icon n="copy" size={13} />Kopieren</button>}</div>
+      {!d ? <p className="mut">Lädt …</p> : d.error ? <p className="hint">{d.error}</p> : d.binary ? <p className="mut">Diese Datei lässt sich hier nicht anzeigen. Sie liegt im Arbeitsordner des Agenten.</p>
+        : md ? <div className="fp-doc"><Md text={d.text ?? ''} /></div> : <pre className="fp-pre">{d.text}</pre>}
+    </Sheet>
+  );
+}
+
+/* ---------------- approvals: the work itself, ready to go ---------------- */
+export function ApprovalCard({ s, a, compact, active, onPick }: { s: State; a: ApprovalT; compact?: boolean; active?: boolean; onPick?: () => void }) {
+  const [note, setNote] = useState('');
+  const [always, setAlways] = useState(false);
+  const [stamp, setStamp] = useState<'approve' | 'deny' | null>(null);
+  const [full, setFull] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const ag = s.agents.find((x) => x.id === a.agentId);
+  const answer = (decision: 'approve' | 'deny', text = note) => {
+    if (stamp) return;
+    setStamp(decision);
+    setTimeout(() => act(call('POST', `/approvals/${a.id}`, { decision, answer: text || undefined, always })).then((r) => { if (!r) setStamp(null); }), calm() ? 0 : 420);
+  };
+  useEffect(() => {
+    if (!active) return;
+    box.current?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+    const f = (e: KeyboardEvent) => {
+      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (a.kind === 'question') {
+        const n = Number(k);
+        if (a.options?.length && n >= 1 && n <= a.options.length) { e.preventDefault(); answer('approve', a.options[n - 1]); }
+        else if (k === 'a' || k === 'enter') { e.preventDefault(); field.current?.focus(); }
+        return;
+      }
+      if (k === 'a') { e.preventDefault(); answer('approve'); } else if (k === 'r') { e.preventDefault(); answer('deny'); } else if (k === 'n') { e.preventDefault(); field.current?.focus(); }
+    };
+    addEventListener('keydown', f); return () => removeEventListener('keydown', f);
+  });
+  const KIND = { tool: 'möchte ein Werkzeug benutzen', action: 'braucht dein Ja', question: 'hat eine Frage', hire: 'schlägt eine Einstellung vor' }[a.kind];
+  const verb = a.verb?.trim() || (a.kind === 'hire' ? 'Einstellen' : 'Freigeben');
+  const kb = !compact;
+  const draft = a.draft?.trim() || (a.kind === 'action' && a.detail.length > 140 ? a.detail.trim() : '');
+  return (
+    <div ref={box} className={'approval' + (compact ? ' compact' : '') + (active ? ' active' : '') + (stamp ? ' stamped' : '')} onMouseDown={onPick}>
+      <div className="approval-head">
+        {ag && <Bot color={ag.color} seed={ag.id} status="waiting" size={24} />}
+        <span><b>{ag?.name ?? 'Agent'}</b> {KIND}{a.channel && <span className="chan"><Icon n="arrow" size={11} />{a.channel}</span>}</span><time>{ago(a.ts)}</time>
+      </div>
+      <h3>{a.title}{a.effect && <span className={'ap-effect ' + a.effect}>{a.effect === 'read' ? 'nur lesen' : 'löscht oder überschreibt'}</span>}</h3>
+      {a.about && <p className="ap-about">{a.about}</p>}
+      {draft ? (
+        <div className={'draft-doc' + (full ? ' full' : '')}>
+          <div className="dd-head"><Icon n="file" size={13} /><span className="grow">Entwurf{a.channel ? ` für ${a.channel}` : ''}</span><button className="mini" title="Entwurf kopieren" aria-label="Entwurf kopieren" onClick={() => copy(draft)}><Icon n="copy" size={13} /></button></div>
+          <div className="dd-body"><Md text={draft} /></div>
+          {draft.length > 520 && <button className="dd-more" onClick={() => setFull(!full)}>{full ? 'Weniger' : 'Ganz lesen'}</button>}
+        </div>
+      ) : a.detail ? (a.kind === 'question' ? <p className="detail-say">{a.detail}</p> : <pre className="detail">{a.detail}</pre>) : null}
+      {draft && a.detail && a.detail.trim() !== draft && <Fold className="detail-note" text={a.detail} />}
+      {!!a.vault?.length && <p className="ap-vault"><Icon n="lock" size={13} /><span>Tresor: {a.vault.map((v) => <code key={v}>${v}</code>)}</span></p>}
+      {a.note && <p className="hint">{a.note}</p>}
+      {a.kind === 'question' ? (
+        <>
+          {!!a.options?.length && <div className="replies">{a.options.map((o, i) => <button key={o} className="chip reply" disabled={!!stamp} onClick={() => answer('approve', o)}>{kb && <kbd>{i + 1}</kbd>}{o}</button>)}</div>}
+          <form className="answer" onSubmit={(e) => { e.preventDefault(); if (note.trim()) answer('approve'); }}>
+            <input ref={field} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()} placeholder={a.options?.length ? 'Oder eigene Antwort …' : 'Deine Antwort …'} aria-label="Antwort" />
+            <button className="btn" disabled={!note.trim() || !!stamp}>Antworten</button>
+          </form>
+        </>
+      ) : (
+        <>
+          <input ref={field} className="note" value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()} placeholder="Hinweis für den Agenten (optional)" aria-label="Hinweis" />
+          <div className="actions">
+            <button className="btn shine" disabled={!!stamp} onClick={() => answer('approve')}>{verb}{kb && <kbd>A</kbd>}</button>
+            <button className="btn ghost" disabled={!!stamp} onClick={() => answer('deny')}>Ablehnen{kb && <kbd>R</kbd>}</button>
+            {a.kind === 'tool' && !a.vault?.length && <label className="tick"><input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} />Für diesen Agenten immer erlauben</label>}
+          </div>
+        </>
+      )}
+      {stamp && <span className={'stamp ' + stamp} aria-live="polite">{stamp === 'approve' ? (a.kind === 'question' ? 'Beantwortet' : a.kind === 'hire' ? 'Eingestellt' : a.verb ? 'Erledigt' : 'Freigegeben') : 'Abgelehnt'} {clock(Date.now())}</span>}
+    </div>
+  );
+}
+
+/* ---------------- suggestions for @ and / ---------------- */
+type Item = { key: string; label: string; sub?: string; agent?: AgentT; insert: string; whole?: boolean };
+/** Shared by the chat composer and the dashboard: @ brings in a teammate, / offers ready-made orders. */
+export function useSuggest(s: State, el: RefObject<HTMLTextAreaElement | HTMLInputElement | null>, text: string, setText: (t: string) => void, o: { self?: AgentT; slash?: Item[] }) {
+  const [st, setSt] = useState<{ kind: '@' | '/'; q: string; start: number; i: number } | null>(null);
+  const items: Item[] = !st ? [] : st.kind === '@'
+    ? s.agents.filter((a) => a.id !== o.self?.id && a.name.toLowerCase().includes(st.q.toLowerCase())).slice(0, 6).map((a) => ({ key: a.id, label: a.name, sub: a.role, agent: a, insert: `@${a.name} ` }))
+    : (o.slash ?? []).filter((x) => (x.label + ' ' + (x.sub ?? '')).toLowerCase().includes(st.q.toLowerCase())).slice(0, 7);
+  const scan = (v: string, caret: number) => {
+    const before = v.slice(0, caret);
+    const m = before.match(/(?:^|\s)@([\p{L}\p{N}_ -]{0,24})$/u);
+    if (m && s.agents.some((a) => a.id !== o.self?.id && a.name.toLowerCase().includes(m[1].toLowerCase()))) return setSt({ kind: '@', q: m[1], start: caret - m[1].length - 1, i: 0 });
+    const sl = before.match(/^\/([\p{L}\p{N} -]{0,30})$/u);
+    if (sl && o.slash?.length) return setSt({ kind: '/', q: sl[1], start: 0, i: 0 });
+    setSt(null);
+  };
+  const pick = (it?: Item) => {
+    if (!it || !st) return;
+    const caret = el.current?.selectionStart ?? text.length;
+    const next = it.whole ? it.insert : text.slice(0, st.start) + it.insert + text.slice(caret);
+    setText(next); setSt(null);
+    requestAnimationFrame(() => { const e = el.current; if (!e) return; e.focus(); const pos = it.whole ? next.length : st.start + it.insert.length; e.setSelectionRange(pos, pos); });
+  };
+  const onKey = (e: RKE) => {
+    if (!st || !items.length) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setSt({ ...st, i: (st.i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length }); return true; }
+    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(items[st.i]); return true; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setSt(null); return true; }
+    return false;
+  };
+  const menu = st && items.length ? (
+    <div className="suggest" role="listbox" aria-label={st.kind === '@' ? 'Kollegen' : 'Vorlagen'}>
+      <div className="sg-head">{st.kind === '@' ? 'Kollegen dazuholen' : 'Vorlagen'}</div>
+      {items.map((it, j) => (
+        <button key={it.key} role="option" aria-selected={j === st.i} className={j === st.i ? 'on' : ''} onMouseEnter={() => setSt({ ...st, i: j })} onMouseDown={(e) => { e.preventDefault(); pick(it); }}>
+          {it.agent ? <Bot color={it.agent.color} seed={it.agent.id} size={20} /> : <span className="sg-ic">/</span>}<b>{it.label}</b>{it.sub && <small>{it.sub}</small>}
+        </button>
+      ))}
+    </div>
+  ) : null;
+  return { scan, onKey, menu, close: () => setSt(null) };
+}
+
+/* ---------------- composer ---------------- */
+type Up = { name: string; path: string; size: number };
+const SR: any = typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
+
+function Composer({ s, agent, busy, starters, onSend }: { s: State; agent: AgentT; busy: boolean; starters: boolean; onSend: (text: string, files: string[]) => Promise<unknown> }) {
+  const [text, setText] = useState('');
+  const [files, setFiles] = useState<Up[]>([]);
+  const [loading, setLoading] = useState(0);
+  const [drag, setDrag] = useState(false);
+  const [rec, setRec] = useState<any>(null);
+  const ta = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const slash: Item[] = [
+    ...agent.starters.map((t, i) => ({ key: 's' + i, label: t.replace(/\s*…\s*$/, ' …'), insert: t.replace(/…\s*$/, ''), whole: true })),
+    { key: 'r', label: 'Automation anlegen', sub: 'wiederkehrend, z. B. werktags 7 Uhr', insert: 'Leg eine Automation an: ', whole: true },
+    { key: 'h', label: 'Als Wissen notieren', sub: 'dauerhaft fürs ganze Team', insert: 'Notier als Wissen: ', whole: true },
+  ];
+  const sg = useSuggest(s, ta, text, setText, { self: agent, slash });
+  useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = Math.min(e.scrollHeight, 200) + 'px'; } }, [text]);
+  const upload = (list: FileList | File[]) => {
+    for (const f of Array.from(list)) {
+      if (f.size > 10 * 1024 * 1024) { toast(`${f.name} ist größer als 10 MB.`); continue; }
+      setLoading((n) => n + 1);
+      const r = new FileReader();
+      r.onload = () => {
+        const data = String(r.result).split(',')[1] ?? '';
+        act(call<Up>('POST', `/agents/${agent.id}/upload`, { name: f.name, data })).then((u) => { if (u) setFiles((x) => [...x, u]); }).finally(() => setLoading((n) => n - 1));
+      };
+      r.onerror = () => { toast(`${f.name} ließ sich nicht lesen.`); setLoading((n) => n - 1); };
+      r.readAsDataURL(f);
+    }
+  };
+  const dictate = () => {
+    if (rec) { rec.stop(); return; }
+    const r = new SR(); r.lang = 'de-DE'; r.interimResults = true; r.continuous = true;
+    const base = text ? text.replace(/\s*$/, ' ') : '';
+    r.onresult = (e: any) => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; setText(base + t); };
+    r.onend = () => setRec(null);
+    r.onerror = (e: any) => { setRec(null); if (e.error === 'not-allowed') toast('Kein Zugriff aufs Mikrofon.'); };
+    r.start(); setRec(r);
+  };
+  const send = (t = text) => {
+    if (!t.trim() || busy || loading) return;
+    rec?.stop();
+    onSend(t.trim(), files.map((f) => f.path)).then((ok) => { if (ok) { setText(''); setFiles([]); sg.close(); } });
+  };
+  return (
+    <div className="composer">
+      <div className="composer-in">
+        {starters && <div className="starters">{agent.starters.map((t) => <button key={t} className="chip" onClick={() => (t.includes('…') ? (setText(t.replace(/…\s*$/, '')), ta.current?.focus()) : send(t))}>{t}</button>)}</div>}
+        <div className={'input' + (drag ? ' drag' : '')}
+          onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(true); } }} onDragLeave={() => setDrag(false)}
+          onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files); } }}>
+          {sg.menu}
+          {(files.length > 0 || loading > 0) && (
+            <div className="up-row">
+              {files.map((f) => <span key={f.path} className="up-chip"><Icon n="file" size={13} />{f.name}<button aria-label={`${f.name} entfernen`} onClick={() => setFiles((x) => x.filter((y) => y !== f))}><Icon n="x" size={12} /></button></span>)}
+              {loading > 0 && <span className="up-chip loading"><i className="spin" />lädt hoch …</span>}
+            </div>
+          )}
+          <textarea ref={ta} rows={1} value={text} placeholder={`Auftrag für ${agent.name} · @ holt Kollegen dazu, / für Vorlagen`} aria-label={`Auftrag für ${agent.name}`}
+            onChange={(e) => { setText(e.target.value); sg.scan(e.target.value, e.target.selectionStart ?? e.target.value.length); }}
+            onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); upload(e.clipboardData.files); } }}
+            onKeyDown={(e) => { if (sg.onKey(e)) return; if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); cycleMode(s, agent); return; } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
+            onBlur={() => setTimeout(sg.close, 120)} />
+          <div className="input-row">
+            <Select variant="bare" placement="up" label="Modell" value={agent.model} options={modelOpts(s, true)} onChange={(v) => act(call('PATCH', `/agents/${agent.id}`, { model: v }))} />
+            <ModePicker s={s} agent={agent} />
+            <span className="grow" />
+            <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) upload(e.target.files); e.target.value = ''; }} />
+            <button className="mini lg" title="Datei anhängen (oder hineinziehen)" aria-label="Datei anhängen" onClick={() => picker.current?.click()}><Icon n="clip" size={16} /></button>
+            {SR && <button className={'mini lg' + (rec ? ' rec' : '')} title={rec ? 'Diktat beenden' : 'Diktieren (Spracherkennung deines Browsers)'} aria-label={rec ? 'Diktat beenden' : 'Diktieren'} aria-pressed={!!rec} onClick={dictate}><Icon n="mic" size={16} /></button>}
+            {busy ? <button className="round stop" aria-label="Anhalten" title="Anhalten" onClick={() => act(call<{ dropped: number }>('POST', `/agents/${agent.id}/stop`)).then((r) => r?.dropped && toast(`Angehalten. ${r.dropped} ${r.dropped === 1 ? 'wartender Auftrag' : 'wartende Aufträge'} verworfen.`))}><Icon n="stop" size={16} /></button>
+              : <button className="round relief" aria-label="Abschicken" title="Abschicken (Enter)" disabled={!text.trim() || loading > 0} onClick={() => send()}><Icon n="send" size={17} /></button>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- long conversations ---------------- */
+/** From this context size on, every message re-sends a lot of history. A fresh conversation is cheaper. */
+const CTX_WARN = 80_000;
+const CTX_KEY = 'tw-ctx-ok';
+const ctxOk = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(CTX_KEY) || '{}'); } catch { return {}; } };
+const kTok = (n: number) => `${Math.round(n / 1000)} Tsd.`;
+
+/** Offers a new conversation once the context has grown large. "Später" hides it until it has grown another half. */
+function LongContext({ agent, thread }: { agent: AgentT; thread?: ThreadT }) {
+  const [ok, setOk] = useState(ctxOk);
+  const ctx = thread?.ctx ?? 0;
+  const muted = ok[thread?.id ?? ''];
+  if (!thread || ctx < CTX_WARN || (muted && ctx < muted * 1.5)) return null;
+  const later = () => { const next = { ...ctxOk(), [thread.id]: ctx }; try { localStorage.setItem(CTX_KEY, JSON.stringify(next)); } catch {} setOk(next); };
+  return (
+    <div className="long-ctx" role="status">
+      <Icon n="spark" size={14} />
+      <span className="grow"><b>Dieses Gespräch ist lang geworden.</b> Jede Nachricht schickt rund {kTok(ctx)} Tokens Verlauf mit, das kostet bei jedem Schritt. Ein neues Gespräch fängt schlank an, das Wissen bleibt.</span>
+      <button className="btn small" onClick={() => newThread(agent.id)}><Icon n="plus" size={13} />Neues Gespräch</button>
+      <button className="btn ghost small" onClick={later}>Später</button>
+    </div>
+  );
+}
+
+/* ---------------- the conversation ---------------- */
+export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  const [preview, setPreview] = useState<FileRef | null>(null);
+  const msgs = s.messages.filter((m) => m.agentId === agent.id && threadOf(m) === threadId);
+  const agentBusy = s.live[agent.id] !== undefined;
+  const cur = [...s.runs].reverse().find((r) => r.agentId === agent.id && (r.status === 'running' || r.status === 'waiting'));
+  /* One agent works on one order at a time. If it is busy in another conversation, this one says so instead of showing the live run. */
+  const elsewhere = agentBusy && !!cur && threadOf(cur) !== threadId ? s.threads?.find((t) => t.id === threadOf(cur)) ?? null : null;
+  const busy = agentBusy && !elsewhere;
+  const live = busy ? s.live[agent.id] : undefined;
+  const inThread = (runId: string) => { const r = s.runs.find((x) => x.id === runId); return !r || threadOf(r) === threadId; };
+  const openAp = s.approvals.filter((a) => a.agentId === agent.id && a.status === 'open' && inThread(a.runId));
+  const lastAgent = [...msgs].reverse().find((m) => m.from === 'agent');
+  useLayoutEffect(() => { const b = box.current; if (b && stick.current) b.scrollTop = b.scrollHeight; }, [msgs.length, live, openAp.length, cur?.steps.length]);
+  useEffect(() => { if (document.visibilityState === 'visible') markSeen(agent.id, msgs.at(-1)?.ts ?? Date.now()); }, [agent.id, msgs.length]);
+  const known = s.threads?.some((t) => t.id === threadId);
+  const send = (text: string, files: string[] = []) => { stick.current = true; return act(call('POST', `/agents/${agent.id}/message`, { text, ...(files.length ? { files } : {}), ...(known ? { threadId } : {}) })); };
+  const runOf = (id?: string) => s.runs.find((r) => r.id === id);
+  const kids = (runId?: string) => (runId ? s.runs.filter((r) => r.parentRunId === runId) : []);
+  const fileRefs = (m: MessageT) => (m.attachments ?? []).filter((a): a is Extract<Attachment, { kind: 'file' }> => a.kind === 'file').map((a) => ({ agentId: m.agentId, path: a.path, name: a.name }));
+
+  const bubble = (m: MessageT) => {
+    if (m.from === 'system') return systemEvent(m);
+    if (m.from === 'user') {
+      const fs = fileRefs(m);
+      return (
+        <div key={m.id} className="msg me">
+          <div className="bub"><Mentions s={s} text={m.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '')} /></div>
+          {m.reaction && <span className="react" title={`Reaktion von ${agent.name}`}>{m.reaction}</span>}
+          {fs.length > 0 && <div className="files mine">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} />)}</div>}
+        </div>
+      );
+    }
+    if (m.from === 'handoff') {
+      const src = s.agents.find((a) => a.name === m.by?.replace(/^Übergabe von /, ''));
+      return (
+        <div key={m.id} className="msg">
+          <span className="who-line">{src ? <BotLink agent={src} size={18} /> : <Icon n="clock" size={14} />}<b>{m.by?.startsWith('Übergabe') ? m.by : `Ausgelöst von ${m.by ?? 'einem Automation'}`}</b><time>{clock(m.ts)}</time></span>
+          <Fold className="bub ghost" text={m.text} />
+        </div>
+      );
+    }
+    const r = runOf(m.runId);
+    const { text, options } = splitReplies(m.text ?? '');
+    const att = m.attachments ?? [];
+    const fs = fileRefs(m);
+    const children = kids(m.runId);
+    const handoffsWithoutRun = children.length ? [] : att.filter((a): a is Extract<Attachment, { kind: 'handoff' }> => a.kind === 'handoff');
+    const isLast = m === lastAgent && !busy && !openAp.length;
+    return (
+      <div key={m.id} className="msg agent">
+        <span className="who-line"><BotLink agent={agent} size={18} /><b>{agent.name}</b><time>{clock(m.ts)}</time>
+          {m.steps?.length ? <details className="steps"><summary><Icon n="chev" size={12} />{m.steps.length} {m.steps.length === 1 ? 'Schritt' : 'Schritte'}{r?.endedAt ? ` · ${dur(r.endedAt - r.startedAt)}` : ''}</summary><ol>{m.steps.map((x, i) => <li key={i}><time>{r ? plus(x.ts - r.startedAt) : ''}</time>{x.label}</li>)}</ol></details> : null}
+        </span>
+        {text && <div className="bub"><Md text={text} /></div>}
+        {fs.length > 0 && <div className="files">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} />)}</div>}
+        <TeamBlock s={s} runs={children} />
+        {handoffsWithoutRun.map((a, i) => <Event key={'h' + i} icon="arrow" to={'a/' + a.agentId}>An <b>{agentName(s, a.agentId)}</b> übergeben</Event>)}
+        {att.map((a, i) => a.kind === 'routine' ? <Event key={'r' + i} icon="clock" tone="info" to="routines">Automation angelegt · <b>{a.text}</b></Event>
+          : a.kind === 'memory' ? <Event key={'m' + i} icon="book" to="brain">Wissens-Notiz · {a.text}</Event>
+          : null)}
+        {isLast && options.length > 0 && <div className="replies">{options.map((o) => <button key={o} className="chip reply" onClick={() => send(o)}>{o}</button>)}</div>}
+        <span className="meta">{r ? <a href={'#/runs/' + r.id}>Lauf ansehen</a> : null}{text ? <button onClick={() => copy(text)}>Kopieren</button> : null}</span>
+      </div>
+    );
+  };
+
+  const steps = cur?.steps ?? [];
+  return (
+    <>
+      <div className="msgs" ref={box} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }}>
+        <div className="msgs-in">
+          {!msgs.length && !busy && (
+            <div className="empty"><BotLink agent={agent} size={64} /><h2>{agent.name}</h2><p>{agent.role}</p><p className="mut">Gib den ersten Auftrag. {agent.name} arbeitet selbstständig und fragt, bevor etwas nach außen geht. Mit @ holst du Kollegen dazu.</p></div>
+          )}
+          {msgs.map(bubble)}
+          {busy && (
+            <div className="msg agent live">
+              <span className="who-line"><BotLink agent={agent} size={18} status={openAp.length ? 'waiting' : 'running'} /><b>{agent.name}</b>{openAp.length ? <span className="wait-t">wartet auf dich</span> : <span className="typing" aria-label="arbeitet"><i /><i /><i /></span>}</span>
+              {steps.length > 0 && (
+                <ol className="live-steps" aria-live="polite">
+                  {steps.slice(-4).map((x, i, arr) => <li key={x.ts + x.label} className={i === arr.length - 1 ? 'cur' : ''}><time>{plus(x.ts - cur!.startedAt)}</time><span>{x.label}</span></li>)}
+                </ol>
+              )}
+              {!steps.length && !live && <ol className="live-steps"><li className="cur"><time>0 s</time><span>liest den Auftrag und das Wissen …</span></li></ol>}
+              <TeamBlock s={s} runs={kids(cur?.id)} />
+              {live && cleanLive(live) ? <div className="bub streaming"><Md text={cleanLive(live)} /></div> : null}
+            </div>
+          )}
+          {openAp.map((a) => <ApprovalCard key={a.id} s={s} a={a} compact />)}
+        </div>
+      </div>
+      {elsewhere && <div className="elsewhere"><span className="dot live" /><span className="grow">{agent.name} arbeitet gerade in <b>„{elsewhere.title}“</b>. Neue Aufträge hier gehen, sobald das fertig ist.</span><button className="btn ghost small" onClick={() => go(`a/${agent.id}/${elsewhere.id}`)}>Ansehen</button></div>}
+      {!busy && <LongContext agent={agent} thread={s.threads?.find((t) => t.id === threadId)} />}
+      <Composer s={s} agent={agent} busy={agentBusy} starters={!busy && agent.starters.length > 0 && msgs.length < 2} onSend={send} />
+      {preview && <FilePreview f={preview} close={() => setPreview(null)} />}
+    </>
+  );
+}

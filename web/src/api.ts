@@ -1,0 +1,142 @@
+import { useSyncExternalStore } from 'react';
+import { authHeaders, withToken, onTokenRefresh } from './auth';
+
+export type Step = { tool: string; label: string; ts: number };
+export type Attachment = { kind: 'approval'; id: string; text: string } | { kind: 'handoff'; agentId: string; text: string } | { kind: 'memory'; pageId: string; text: string } | { kind: 'file'; name: string; path: string } | { kind: 'routine'; id: string; text: string };
+export type AgentT = { id: string; name: string; role: string; instructions: string; box: string; color: string; model: string; tools: string[]; connectors: string[]; alwaysAllow: string[]; starters: string[]; isChief?: boolean; pinned?: boolean; mode?: ModeT; hasSession: boolean; createdAt: number };
+export type ModeT = 'ask' | 'edits' | 'auto' | 'full';
+export type MessageT = { id: string; agentId: string; from: 'user' | 'agent' | 'system' | 'handoff'; by?: string; text: string; ts: number; runId?: string; steps?: Step[]; attachments?: Attachment[]; error?: boolean; threadId?: string; reaction?: string };
+export type RunT = { id: string; agentId: string; trigger: 'chat' | 'routine' | 'webhook' | 'handoff'; title: string; status: 'running' | 'waiting' | 'done' | 'error' | 'stopped'; startedAt: number; endedAt?: number; costUsd?: number; tokens?: number; turns?: number; steps: Step[]; error?: string; parentRunId?: string; threadId?: string };
+export type ThreadT = { id: string; agentId: string; title: string; main?: boolean; routineId?: string; hasSession: boolean; createdAt: number; updatedAt: number; ctx?: number; tgChat?: string };
+export type ApprovalT = { id: string; agentId: string; runId: string; kind: 'tool' | 'action' | 'question' | 'hire'; title: string; detail: string; toolName?: string; status: 'open' | 'approved' | 'denied' | 'answered' | 'expired'; answer?: string; decidedBy?: string; reason?: string; note?: string; ts: number; decidedAt?: number; verb?: string; channel?: string; draft?: string; options?: string[]; vault?: string[]; about?: string; effect?: 'read' | 'destructive' };
+export type RoutineT = { id: string; name: string; agentId: string; prompt: string; kind: 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'webhook'; time: string; weekday: number; enabled: boolean; token: string; nextAt?: number; lastRunAt?: number };
+export type PageT = { id: string; title: string; body: string; updatedAt: number; notes: { id: string; by: string; text: string; ts: number }[] };
+export type ConnectorT = { id: string; name: string; url: string; hasToken: boolean; catalogId?: string; auth?: 'token' | 'oauth' | 'app' | 'none' | 'fields'; status?: 'ready' | 'login' | 'app' | 'setup'; account?: string; connectedAt?: number; error?: string; config?: Record<string, string>;
+  kind?: 'mcp' | 'imap'; mail?: MailT };
+export type MailT = { host: string; port: number; user: string; smtpHost?: string; smtpPort?: number; from?: string };
+export type CatalogT = { id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox'; native?: 'linkedin' | 'whatsapp'; fields?: { key: string; label: string; secret?: boolean; optional?: boolean }[]; short: string; does: string; for: ('business' | 'creator' | 'life')[]; note?: string; setup?: string };
+export type VaultT = { id: string; kind: 'secret' | 'login'; name: string; key: string; description: string; url?: string; username?: string; sharedWithAll: boolean; agentIds: string[]; createdAt: number; updatedAt: number; lastUsedAt?: number; lastUsedBy?: string };
+export const varNames = (e: Pick<VaultT, 'kind' | 'key'>) => (e.kind === 'login' ? [`${e.key}_USER`, `${e.key}_PASSWORD`] : [e.key]);
+export const suggestKey = (name: string) =>
+  name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'SS').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^[^A-Z]+|_+$/g, '').slice(0, 40);
+export type SettingsT = { workspace: string; provider: 'subscription' | 'token' | 'apikey'; defaultModel: string; mode: ModeT; rules: string; boxes: string[]; hasApiKey: boolean; apiKeyTail: string; hasToken: boolean; tokenTail: string; notify?: { telegram: boolean; chatId: string }; quiet?: { on: boolean; from: string; to: string }; hasTelegramToken?: boolean; telegramTokenTail?: string; telegramChat?: { on: boolean; links: TgLinkT[] } };
+export type TgLinkT = { chatId: string; name: string; username?: string; agentId: string; linkedAt: number; lastAt?: number };
+export type LogT = { id: string; ts: number; who: string; what: string };
+export type State = {
+  settings: SettingsT; models: { id: string; label: string; hint: string }[]; agents: AgentT[]; messages: MessageT[]; runs: RunT[];
+  approvals: ApprovalT[]; routines: RoutineT[]; pages: PageT[]; connectors: ConnectorT[]; catalog: CatalogT[]; categories: string[]; vault: VaultT[]; threads: ThreadT[]; log: LogT[]; live: Record<string, string>;
+};
+
+let state: State | null = null;
+let offline = false;
+const subs = new Set<() => void>();
+const notify = () => subs.forEach((f) => f());
+const subscribe = (f: () => void) => { subs.add(f); return () => subs.delete(f); };
+export const useStore = () => useSyncExternalStore(subscribe, () => state);
+export const useOffline = () => useSyncExternalStore(subscribe, () => offline);
+
+function apply(ev: any) {
+  if (!state) return;
+  if (ev.type === 'upsert') {
+    const arr = (state as any)[ev.coll] as any[];
+    const i = arr.findIndex((x) => x.id === ev.item.id);
+    state = { ...state, [ev.coll]: i >= 0 ? arr.map((x, j) => (j === i ? ev.item : x)) : [...arr, ev.item] };
+  } else if (ev.type === 'remove') {
+    state = { ...state, [ev.coll]: ((state as any)[ev.coll] as any[]).filter((x) => x.id !== ev.id) };
+  } else if (ev.type === 'settings') {
+    state = { ...state, settings: { ...state.settings, ...ev.item } };
+  } else if (ev.type === 'delta') {
+    const live = { ...state.live };
+    if (ev.text === null) delete live[ev.agentId]; else live[ev.agentId] = ev.text;
+    state = { ...state, live };
+  } else if (ev.type === 'reset') {
+    state = { ...state, messages: state.messages.filter((m) => ev.threadId ? threadOf(m) !== ev.threadId : m.agentId !== ev.agentId) };
+  } else return;
+  notify();
+}
+
+/** Server lehnt die Anmeldung ab (401/403): Text für den Hinweis, sonst null. */
+let denied: string | null = null;
+export const useDenied = () => useSyncExternalStore(subscribe, () => denied);
+const checkAuth = async (r: Response) => {
+  if (r.status !== 401 && r.status !== 403) return;
+  const j = await r.clone().json().catch(() => ({}));
+  if (denied !== (j.error || 'Kein Zugang.')) { denied = j.error || 'Kein Zugang.'; notify(); }
+  throw new Error(denied!);
+};
+
+async function load() {
+  const r = await fetch('/api/state', { headers: await authHeaders() });
+  await checkAuth(r);
+  state = await r.json();
+  notify();
+}
+let booted = false;
+export function boot() {
+  if (booted) return;
+  booted = true;
+  load().catch(() => { if (!denied) { offline = true; notify(); } });
+  let es: EventSource | null = null;
+  let retry = 0;
+  const connect = () => {
+    es?.close();
+    es = new EventSource(withToken('/api/events'));
+    es.onopen = () => { retry = 0; };
+    es.onmessage = (e) => { if (offline) { offline = false; void load(); } apply(JSON.parse(e.data)); };
+    es.onerror = () => {
+      if (!offline && !denied) { offline = true; notify(); }
+      // Bei 401/403 oder falscher Antwort gibt EventSource auf; dann selbst neu verbinden (mit frischem Token).
+      if (es?.readyState === EventSource.CLOSED && !denied) setTimeout(connect, Math.min(30000, 2000 * 2 ** retry++));
+    };
+  };
+  connect();
+  onTokenRefresh(connect);
+}
+
+export async function call<T = any>(method: string, url: string, body?: unknown): Promise<T> {
+  const r = await fetch('/api' + url, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(await authHeaders()) }, body: body ? JSON.stringify(body) : undefined });
+  await checkAuth(r);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Das hat nicht geklappt.');
+  return j;
+}
+
+export const clock = (t: number) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+export function ago(t: number) {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'gerade eben';
+  if (m < 60) return `vor ${m} Min.`;
+  if (m < 60 * 24) return `vor ${Math.round(m / 60)} Std.`;
+  return new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+}
+export function when(t: number) {
+  const c = new Date(t), n = new Date();
+  const d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+  const dd = Math.round((new Date(c.getFullYear(), c.getMonth(), c.getDate()).getTime() - d0) / 864e5);
+  const z = clock(t);
+  return dd === 0 ? `heute ${z}` : dd === 1 ? `morgen ${z}` : `${c.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })} ${z}`;
+}
+export const dur = (ms: number) => (ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.floor(ms / 60000)} min ${Math.round((ms % 60000) / 1000)} s`);
+export const DAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+export function cadence(r: RoutineT) {
+  return r.kind === 'webhook' ? 'Wenn eine App den Webhook aufruft' : r.kind === 'hourly' ? 'Jede volle Stunde' : r.kind === 'daily' ? `Täglich um ${r.time}` : r.kind === 'weekdays' ? `Werktags um ${r.time}` : r.kind === 'weekly' ? `Jeden ${DAYS[r.weekday % 7]} um ${r.time}` : `Am letzten Tag des Monats um ${r.time}`;
+}
+export type Status = 'running' | 'waiting' | 'idle';
+export function statusOf(s: State, agentId: string): Status {
+  if (s.approvals.some((a) => a.agentId === agentId && a.status === 'open')) return 'waiting';
+  return agentId in s.live ? 'running' : 'idle';
+}
+export function currentStep(s: State, agentId: string) {
+  const run = [...s.runs].reverse().find((r) => r.agentId === agentId && (r.status === 'running' || r.status === 'waiting'));
+  return run?.steps.at(-1)?.label;
+}
+
+/** Messages without threadId belong to the agent's main thread. */
+export const mainThreadId = (agentId: string) => 't_' + agentId;
+export const threadOf = (m: { agentId: string; threadId?: string }) => m.threadId ?? mainThreadId(m.agentId);
+/** The agent's threads, main first, then most recently active. A main thread is shown even before the server has one. */
+export function threadsOf(s: State, agentId: string): ThreadT[] {
+  const list = (s.threads ?? []).filter((t) => t.agentId === agentId);
+  const main = list.find((t) => t.main) ?? { id: mainThreadId(agentId), agentId, title: 'Hauptgespräch', main: true, hasSession: false, createdAt: 0, updatedAt: 0 };
+  return [main, ...list.filter((t) => !t.main).sort((a, b) => b.updatedAt - a.updatedAt)];
+}

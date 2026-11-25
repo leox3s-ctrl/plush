@@ -1,0 +1,325 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { randomUUID, randomBytes } from 'node:crypto';
+
+export const DATA = path.resolve(process.env.TEAMWERK_DATA ?? 'data');
+fs.mkdirSync(path.join(DATA, 'workspaces'), { recursive: true });
+const FILE = path.join(DATA, 'db.json');
+const SECRETS = path.join(DATA, 'secrets.json');
+
+export type Step = { tool: string; label: string; ts: number };
+export type Attachment =
+  | { kind: 'approval'; id: string; text: string }
+  | { kind: 'handoff'; agentId: string; text: string }
+  | { kind: 'memory'; pageId: string; text: string }
+  /** path is relative to the agent's workspace, posix separators. */
+  | { kind: 'file'; name: string; path: string }
+  | { kind: 'routine'; id: string; text: string };
+export type Agent = {
+  id: string; name: string; role: string; instructions: string; box: string; color: string;
+  model: string; tools: string[]; connectors: string[]; alwaysAllow: string[]; starters: string[];
+  isChief?: boolean; sessionId?: string; createdAt: number;
+  /** Oben in der Seitenleiste angeheftet. */
+  pinned?: boolean;
+  /** Eigener Freiraum; fehlt er, gilt der des Teams (settings.mode). */
+  mode?: Mode;
+};
+/**
+ * Freiraum, wie viel ein Agent ohne dich tun darf. Jede Stufe darf alles der vorigen.
+ * ask: nur lesen und recherchieren frei · edits: dazu Dateien im eigenen Ordner ·
+ * auto: dazu entscheidet ein Prüfer nach deinen Regeln über Befehle und Verbindungen · full: alles, auch nach außen.
+ */
+export type Mode = 'ask' | 'edits' | 'auto' | 'full';
+export const MODES: Mode[] = ['ask', 'edits', 'auto', 'full'];
+export const isMode = (v: unknown): v is Mode => MODES.includes(v as Mode);
+export const MODE_LABEL: Record<Mode, string> = { ask: 'Fragen', edits: 'Dateien frei', auto: 'Auto', full: 'Freie Hand' };
+/** A conversation with one agent. Each has its own model session, so contexts stay apart.
+ *  The main thread (main: true) also receives hand-offs; messages without threadId belong to it. */
+export type Thread = { id: string; agentId: string; title: string; main?: boolean; routineId?: string; sessionId?: string; createdAt: number; updatedAt: number;
+  /** Tokens the model read as context on its last call in this thread (input + cache). Grows with every turn. */
+  ctx?: number;
+  /** Telegram chat this conversation belongs to (chat über Telegram). */
+  tgChat?: string };
+export type Message = {
+  id: string; agentId: string; from: 'user' | 'agent' | 'system' | 'handoff'; by?: string;
+  text: string; ts: number; runId?: string; steps?: Step[]; attachments?: Attachment[]; error?: boolean; threadId?: string;
+  /** Emoji the agent reacted with instead of answering (only on user messages). */
+  reaction?: string;
+};
+export type Run = {
+  id: string; agentId: string; trigger: 'chat' | 'routine' | 'webhook' | 'handoff'; title: string;
+  status: 'running' | 'waiting' | 'done' | 'error' | 'stopped'; startedAt: number; endedAt?: number;
+  costUsd?: number; tokens?: number; turns?: number; steps: Step[]; error?: string;
+  /** Run that started this one via hand_off. */
+  parentRunId?: string;
+  threadId?: string;
+  /** Telegram message that started this run, so the agent can react to it. */
+  tgMsg?: number;
+};
+export type Approval = {
+  id: string; agentId: string; runId: string; kind: 'tool' | 'action' | 'question' | 'hire';
+  title: string; detail: string; toolName?: string; payload?: any;
+  status: 'open' | 'approved' | 'denied' | 'answered' | 'expired';
+  answer?: string; decidedBy?: string; reason?: string; note?: string; ts: number; decidedAt?: number;
+  /** action: button label, destination and the full outgoing draft (Markdown). */
+  verb?: string; channel?: string; draft?: string;
+  /** question: 2–4 short suggested answers. */
+  options?: string[];
+  /** Tresor variables the command uses (names only). */
+  vault?: string[];
+  /** Connector tool: the server's own description and what it says the tool does (display only, never routing). */
+  about?: string; effect?: 'read' | 'destructive';
+  /** Telegram message that announced this approval (to update it after the decision). */
+  tgMessageId?: number;
+  /** Held back during quiet hours, still to be announced. */
+  tgHeld?: boolean;
+};
+export type Routine = {
+  id: string; name: string; agentId: string; prompt: string;
+  kind: 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'webhook';
+  time: string; weekday: number; enabled: boolean; token: string; nextAt?: number; lastRunAt?: number;
+};
+export type Page = { id: string; title: string; body: string; updatedAt: number; notes: { id: string; by: string; text: string; ts: number }[] };
+/**
+ * A MCP server the agents may use. catalogId links it to a ready-made entry (server/catalog.ts).
+ * status: ready = usable; login = needs (re-)login; app = needs client ID first.
+ */
+export type Connector = {
+  id: string; name: string; url: string; hasToken: boolean;
+  /** mcp (default): remote MCP server at url · imap: e-mail account, tools come from server/mail.ts. */
+  kind?: 'mcp' | 'imap'; mail?: MailSettings;
+  catalogId?: string; auth?: 'token' | 'oauth' | 'app' | 'none' | 'fields'; status?: 'ready' | 'login' | 'app' | 'setup';
+  account?: string; connectedAt?: number; error?: string;
+  /** Non-secret settings of built-in connectors (e.g. WhatsApp phone number ID). */
+  config?: Record<string, string>;
+};
+/** E-mail account of a kind 'imap' connector. The password lives in secrets().mailPasswords[connector id]. */
+export type MailSettings = { host: string; port: number; user: string; smtpHost?: string; smtpPort?: number; from?: string };
+export type Settings = {
+  workspace: string; provider: 'subscription' | 'token' | 'apikey'; defaultModel: string;
+  /** Freiraum des Teams; Agenten können einen eigenen haben. rules: woran sich der Prüfer im Modus „auto“ hält. */
+  mode: Mode; rules: string; boxes: string[];
+  notify: { telegram: boolean; chatId: string };
+  /** Telegram stays silent in this window; held approvals go out when it ends. Times are HH:MM, server time. */
+  quiet: { on: boolean; from: string; to: string };
+  /** Chat über Telegram: only linked chats may write to the bot. */
+  telegramChat: { on: boolean; links: TgLink[]; scheduled: TgScheduled[] };
+};
+/** A private Telegram chat that was linked with a one-time link from Teamwerk. agentId: who answers there. */
+export type TgLink = { chatId: string; name: string; username?: string; agentId: string; linkedAt: number; lastAt?: number };
+/** A Telegram message an agent wants sent later (send_telegram with delay). Survives restarts. */
+export type TgScheduled = { id: string; chatId: string; agentId: string; text: string; at: number };
+export type LogEntry = { id: string; ts: number; who: string; what: string };
+/**
+ * Tresor: Passwörter, Logins und Schlüssel. Hier stehen nur Name, Variablenname und wer den Eintrag nutzen darf.
+ * Die Werte liegen in secrets.json (secrets().vault[id]) und gehen nie an die Oberfläche oder an ein Modell.
+ */
+export type VaultEntry = {
+  id: string; kind: 'secret' | 'login'; name: string;
+  /** Variablenname, z. B. GUTHABEN_DB_URL. Bei Logins entstehen daraus KEY_USER und KEY_PASSWORD. */
+  key: string; description: string; url?: string; username?: string;
+  sharedWithAll: boolean; agentIds: string[]; createdAt: number; updatedAt: number; lastUsedAt?: number; lastUsedBy?: string;
+};
+export type DB = {
+  settings: Settings; agents: Agent[]; messages: Message[]; runs: Run[]; approvals: Approval[];
+  routines: Routine[]; pages: Page[]; connectors: Connector[]; log: LogEntry[]; vault: VaultEntry[]; threads: Thread[];
+};
+
+export const uid = (p = '') => p + randomUUID().replace(/-/g, '').slice(0, 10);
+export const token = () => randomBytes(18).toString('base64url');
+
+export const MODELS = [
+  { id: 'claude-opus-5-5', label: 'Opus 5.5', hint: 'Standard' },
+  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', hint: 'schnell' },
+  { id: 'claude-haiku-5-5', label: 'Haiku 5.5', hint: 'am schnellsten' },
+  { id: 'claude-fable-5-2', label: 'Fable 5.2', hint: 'am stärksten' },
+];
+
+const RULES = 'Befehle, die nur lesen oder im Arbeitsordner arbeiten, darfst du freigeben.\nAlles, was etwas löscht, Geld kostet oder Daten aus dem Haus gibt, wartet auf mich.';
+
+function seed(): DB {
+  const t = Date.now();
+  const model = 'claude-opus-5-5';
+  const a = (p: Partial<Agent>): Agent => ({
+    id: uid('a_'), name: '', role: '', instructions: '', box: 'Zentrale', color: 'ember', model,
+    tools: ['web', 'files'], connectors: [], alwaysAllow: [], starters: [], createdAt: t, ...p,
+  });
+  return {
+    settings: {
+      workspace: 'Mein Team', provider: 'subscription', defaultModel: model,
+      mode: 'edits', rules: RULES,
+      boxes: ['Zentrale', 'Marketing', 'Vertrieb', 'Büro'],
+      notify: { telegram: false, chatId: '' },
+      quiet: { on: false, from: '22:00', to: '07:00' },
+      telegramChat: { on: false, links: [], scheduled: [] },
+    },
+    agents: [
+      a({ id: 'chief', isChief: true, name: 'Teamleitung', color: 'ember', box: 'Zentrale', tools: ['web'],
+        role: 'Leitet das Team, verteilt Aufträge und stellt neue Agenten ein.',
+        instructions: 'Du nimmst Aufträge entgegen, klärst kurz, was gebraucht wird, und gibst die Arbeit an den passenden Agenten weiter. Du behältst den Überblick über alle Läufe und Freigaben.',
+        starters: ['Was ist gerade los im Team?', 'Ich brauche jemanden, der jeden Morgen meine Branche nach Neuigkeiten durchsucht', 'Stell mir ein Team für Akquise zusammen'] }),
+      a({ name: 'Recherche', color: 'sky', box: 'Zentrale',
+        role: 'Recherchiert im Web und liefert belegte Zusammenfassungen.',
+        instructions: 'Du recherchierst gründlich im Web, prüfst Aussagen an mindestens zwei Quellen und lieferst eine kurze, belegte Zusammenfassung mit Links. Trenne Fakten von Einschätzungen.',
+        starters: ['Recherchiere die drei wichtigsten Wettbewerber von …', 'Was hat sich diese Woche in meiner Branche getan?', 'Prüfe diese Behauptung: …'] }),
+      a({ name: 'Content', color: 'violet', box: 'Marketing',
+        role: 'Schreibt Beiträge, Artikel und Newsletter im Ton des Hauses.',
+        instructions: 'Du schreibst Texte im Ton, der im Wissen beschrieben ist. Du lieferst fertige Entwürfe, keine Gliederungen. Veröffentlicht wird nur nach Freigabe.',
+        starters: ['Schreib drei LinkedIn-Beiträge zu …', 'Mach aus diesen Stichpunkten einen Newsletter', 'Schlag mir zehn Themen für die nächsten vier Wochen vor'] }),
+      a({ name: 'Akquise', color: 'mint', box: 'Vertrieb',
+        role: 'Findet passende Kontakte und entwirft die Erstansprache.',
+        instructions: 'Du suchst Unternehmen und Ansprechpartner, die zum Angebot im Wissen passen, begründest kurz, warum sie passen, und entwirfst eine persönliche Erstansprache. Nichts wird ohne Freigabe verschickt.',
+        starters: ['Finde zehn Unternehmen, die zu unserem Angebot passen', 'Entwirf eine Erstansprache für …', 'Schreib eine Nachfass-Nachricht nach zehn Tagen'] }),
+    ],
+    messages: [], runs: [], approvals: [], routines: [], connectors: [], vault: [], threads: [],
+    pages: [
+      { id: uid('p_'), title: 'Angebot', body: '', updatedAt: t, notes: [] },
+      { id: uid('p_'), title: 'Zielgruppe', body: '', updatedAt: t, notes: [] },
+      { id: uid('p_'), title: 'Ton', body: '', updatedAt: t, notes: [] },
+      { id: uid('p_'), title: 'Regeln', body: '', updatedAt: t, notes: [] },
+    ],
+    log: [],
+  };
+}
+
+export const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** True while the quiet window is active. Handles windows across midnight (22:00–07:00). */
+export function quietNow(at = new Date()): boolean {
+  const q = db.settings.quiet;
+  if (!q?.on || q.from === q.to) return false;
+  const m = at.getHours() * 60 + at.getMinutes();
+  const [f, t] = [q.from, q.to].map((x) => { const [h, mm] = x.split(':').map(Number); return h * 60 + mm; });
+  return f < t ? m >= f && m < t : m >= f || m < t;
+}
+
+/** Renames from 0.1: Chief of Staff → Teamleitung, Brain/Handbuch → Wissen. Only touches untouched defaults. */
+function migrate(d: DB): DB {
+  for (const a of d.agents) {
+    if (a.isChief && a.name === 'Chief of Staff') a.name = 'Teamleitung';
+    a.instructions = a.instructions.replace(/\b(im|aus dem|ins) (Brain|Handbuch)\b/g, '$1 Wissen');
+  }
+  if (!d.settings.notify || typeof d.settings.notify !== 'object') d.settings.notify = { telegram: false, chatId: '' };
+  d.settings.notify = { telegram: !!d.settings.notify.telegram, chatId: String(d.settings.notify.chatId ?? '') };
+  if (!Array.isArray(d.vault)) d.vault = [];
+  if (!Array.isArray(d.threads)) d.threads = [];
+  for (const a of d.agents) if (a.sessionId && !d.threads.some((t) => t.agentId === a.id && t.main)) {
+    d.threads.push({ id: 't_' + a.id, agentId: a.id, title: 'Hauptgespräch', main: true, sessionId: a.sessionId, createdAt: a.createdAt, updatedAt: Date.now() });
+    a.sessionId = undefined;
+  }
+  // 0.2: Auto-Freigabe an/aus → Freiraum. Aus entsprach „edits“ (Dateien im Ordner liefen schon ohne Rückfrage).
+  const st: any = d.settings;
+  if (!isMode(st.mode)) st.mode = st.autopilot?.on ? 'auto' : 'edits';
+  if (typeof st.rules !== 'string') st.rules = String(st.autopilot?.rules ?? RULES);
+  delete st.autopilot;
+  for (const a of d.agents) if (a.mode !== undefined && !isMode(a.mode)) delete a.mode;
+  const q: any = d.settings.quiet ?? {};
+  d.settings.quiet = { on: !!q.on, from: HHMM.test(q.from) ? q.from : '22:00', to: HHMM.test(q.to) ? q.to : '07:00' };
+  const tc: any = d.settings.telegramChat ?? {};
+  d.settings.telegramChat = { on: !!tc.on, links: Array.isArray(tc.links) ? tc.links.filter((l: any) => l && l.chatId) : [],
+    scheduled: Array.isArray(tc.scheduled) ? tc.scheduled.filter((m: any) => m && m.chatId && m.at) : [] };
+  return d;
+}
+
+function load(): DB {
+  try {
+    const d = JSON.parse(fs.readFileSync(FILE, 'utf8')) as DB;
+    if (d && d.agents && d.settings) return migrate(d);
+  } catch {}
+  return seed();
+}
+export const db: DB = load();
+
+let timer: NodeJS.Timeout | null = null;
+export function save() {
+  if (timer) return;
+  timer = setTimeout(() => {
+    timer = null;
+    db.messages = db.messages.slice(-3000);
+    db.runs = db.runs.slice(-400);
+    db.log = db.log.slice(-600);
+    db.approvals = db.approvals.slice(-400);
+    const tmp = FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(db));
+    fs.renameSync(tmp, FILE);
+  }, 150);
+}
+
+/** OAuth state of one connection. Never leaves the server. */
+export type OAuthGrant = {
+  clientId?: string; clientSecret?: string; authMethod?: string; redirectUri?: string; issuer?: string; manual?: boolean;
+  tokenEndpoint?: string; accessToken?: string; refreshToken?: string; expiresAt?: number; scope?: string;
+};
+export type Secrets = {
+  anthropicKey?: string; oauthToken?: string; telegramToken?: string;
+  connectorTokens?: Record<string, string>; connectorOAuth?: Record<string, OAuthGrant>;
+  vault?: Record<string, { value: string }>;
+  /** Passwords of e-mail connectors. Kept apart from connectorTokens, which go out as Bearer headers. */
+  mailPasswords?: Record<string, string>;
+};
+export function secrets(): Secrets {
+  try { return JSON.parse(fs.readFileSync(SECRETS, 'utf8')); } catch { return {}; }
+}
+export function saveSecrets(s: Secrets) {
+  fs.writeFileSync(SECRETS, JSON.stringify(s), { mode: 0o600 });
+}
+export const tail = (s?: string) => (s ? '…' + s.slice(-4) : '');
+
+// ---- live events ----
+type Listener = (ev: any) => void;
+const listeners = new Set<Listener>();
+export const subscribe = (l: Listener) => { listeners.add(l); return () => listeners.delete(l); };
+export function emit(ev: any) { for (const l of listeners) { try { l(ev); } catch {} } }
+export function upsert<K extends 'agents' | 'messages' | 'runs' | 'approvals' | 'routines' | 'pages' | 'connectors' | 'vault' | 'threads'>(coll: K, item: DB[K][number]) {
+  const arr = db[coll] as any[];
+  const i = arr.findIndex((x) => x.id === (item as any).id);
+  if (i >= 0) arr[i] = item; else arr.push(item);
+  save();
+  emit({ type: 'upsert', coll, item: coll === 'agents' ? publicAgent(item as Agent) : coll === 'threads' ? publicThread(item as Thread) : item });
+}
+export function remove(coll: 'agents' | 'routines' | 'pages' | 'connectors' | 'vault' | 'threads', id: string) {
+  (db as any)[coll] = (db[coll] as any[]).filter((x) => x.id !== id);
+  save();
+  emit({ type: 'remove', coll, id });
+}
+export function log(who: string, what: string) {
+  const e = { id: uid('l_'), ts: Date.now(), who, what: what.length > 220 ? what.slice(0, 220) + '…' : what };
+  db.log.push(e); save(); emit({ type: 'upsert', coll: 'log', item: e });
+}
+export const publicAgent = (a: Agent) => { const { sessionId, ...rest } = a; return { ...rest, hasSession: db.threads.some((t) => t.agentId === a.id && !!t.sessionId) }; };
+export const publicThread = (t: Thread) => { const { sessionId, ...rest } = t; return { ...rest, hasSession: !!sessionId }; };
+/** The agent's main thread; created on first use. */
+export function mainThread(agentId: string): Thread {
+  let t = db.threads.find((x) => x.agentId === agentId && x.main);
+  if (!t) { t = { id: 't_' + agentId, agentId, title: 'Hauptgespräch', main: true, createdAt: Date.now(), updatedAt: Date.now() }; db.threads.push(t); save(); emit({ type: 'upsert', coll: 'threads', item: publicThread(t) }); }
+  return t;
+}
+export const threadOf = (m: { agentId: string; threadId?: string }) => m.threadId ?? 't_' + m.agentId;
+
+// ---- schedule ----
+export function nextRun(r: Routine, from = new Date()): number | undefined {
+  if (r.kind === 'webhook' || !r.enabled) return undefined;
+  if (r.kind === 'hourly') { const d = new Date(from); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); return d.getTime(); }
+  const [hh, mm] = (r.time || '07:00').split(':').map(Number);
+  for (let i = 0; i < 40; i++) {
+    const c = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i, hh, mm);
+    if (c <= from) continue;
+    const wd = c.getDay();
+    if (r.kind === 'daily') return c.getTime();
+    if (r.kind === 'weekdays' && wd >= 1 && wd <= 5) return c.getTime();
+    if (r.kind === 'weekly' && wd === r.weekday % 7) return c.getTime();
+    if (r.kind === 'monthly' && new Date(c.getFullYear(), c.getMonth(), c.getDate() + 1).getDate() === 1) return c.getTime();
+  }
+  return undefined;
+}
+
+export const DAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+export const cadence = (r: Routine) =>
+  r.kind === 'webhook' ? 'Wenn eine App den Webhook aufruft' : r.kind === 'hourly' ? 'Jede volle Stunde' : r.kind === 'daily' ? `Täglich um ${r.time}` : r.kind === 'weekdays' ? `Werktags um ${r.time}` : r.kind === 'weekly' ? `Jeden ${DAYS[r.weekday % 7]} um ${r.time}` : `Am letzten Tag des Monats um ${r.time}`;
+export const fixRoutine = (r: Routine) => { r.nextAt = nextRun(r); return r; };
+/** Shared by POST /routines and the create_routine tool. */
+export function createRoutine(b: { name?: unknown; agentId: string; prompt?: unknown; kind?: Routine['kind']; time?: string; weekday?: unknown }, by: string): Routine {
+  const r: Routine = fixRoutine({ id: uid('rt_'), name: String(b.name || 'Automation').slice(0, 80), agentId: String(b.agentId), prompt: String(b.prompt || ''), kind: b.kind ?? 'daily', time: b.time || '07:00', weekday: Number(b.weekday ?? 1), enabled: true, token: token() });
+  upsert('routines', r);
+  log(by, `legt Automation an: ${r.name}`);
+  return r;
+}

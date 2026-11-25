@@ -1,0 +1,227 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { Status } from './api';
+
+/** Workshop parts as faces: a hex nut, a washer, a chamfered block. */
+const SHAPES = {
+  nut: (p: any) => <polygon points="11,4.5 29,4.5 37.5,20 29,35.5 11,35.5 2.5,20" {...p} />,
+  washer: (p: any) => <circle cx="20" cy="20" r="16.5" {...p} />,
+  block: (p: any) => <polygon points="11,3.5 29,3.5 36.5,11 36.5,29 29,36.5 11,36.5 3.5,29 3.5,11" {...p} />,
+};
+export type Shape = keyof typeof SHAPES;
+const KEYS = Object.keys(SHAPES) as Shape[];
+export const shapeOf = (seed: string) => { let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return KEYS[h % KEYS.length]; };
+
+const FACE = 'translate(20 19.4) scale(.82) translate(-20 -20)';
+
+/** The agent figure: an anodised workshop part with a machined rim, a brushed face and engraved eyes.
+ *  Eyes blink when idle, look around while working; a ring pulses when it needs you. */
+export function Bot({ color, status = 'idle', size = 36, seed, shape }: { color: string; status?: Status; size?: number; seed?: string; shape?: Shape }) {
+  const S = SHAPES[shape ?? (seed ? shapeOf(seed) : 'nut')];
+  const id = 'b' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const detail = size >= 30;
+  return (
+    <span className={`bot c-${color} s-${status}`} style={{ ['--s' as any]: `${size}px` }} aria-hidden="true">
+      <svg viewBox="0 0 40 40">
+        <defs>
+          <linearGradient id={id + 'r'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: 'var(--c-rim-hi)' }} /><stop offset="1" style={{ stopColor: 'var(--c-rim-lo)' }} /></linearGradient>
+          <linearGradient id={id + 'f'} x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" style={{ stopColor: 'var(--c-hi)' }} /><stop offset=".55" style={{ stopColor: 'var(--c)' }} /><stop offset="1" style={{ stopColor: 'var(--c-lo)' }} /></linearGradient>
+          <radialGradient id={id + 's'} cx=".3" cy=".18" r=".55"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
+          {detail && <pattern id={id + 'b'} width="40" height="1.6" patternUnits="userSpaceOnUse"><rect width="40" height=".5" fill="#fff" opacity=".07" /></pattern>}
+        </defs>
+        <ellipse className="shadow" cx="20" cy="37.6" rx="12.5" ry="2.2" />
+        {status === 'waiting' && <S className="ring" transform="translate(20 20) scale(1.2) translate(-20 -20)" vectorEffect="non-scaling-stroke" />}
+        <g className="part">
+          <S className="rim" fill={`url(#${id}r)`} />
+          <S className="face" fill={`url(#${id}f)`} transform={FACE} />
+          {detail && <S fill={`url(#${id}b)`} transform={FACE} />}
+          <S fill={`url(#${id}s)`} transform={FACE} />
+          <g className="eyes">
+            <rect x="13.5" y="15.2" width="4" height="9" rx="2" className="glint" />
+            <rect x="22.5" y="15.2" width="4" height="9" rx="2" className="glint" />
+            <rect x="13.5" y="14.5" width="4" height="9" rx="2" />
+            <rect x="22.5" y="14.5" width="4" height="9" rx="2" />
+          </g>
+        </g>
+      </svg>
+    </span>
+  );
+}
+
+const P: Record<string, string> = {
+  board: 'M4 5h7v6H4zM13 5h7v9h-7zM4 13h7v6H4zM13 16h7v3h-7z',
+  inbox: 'M4 13l2.5-8h11L20 13v6H4zM4 13h5l1 2h4l1-2h5',
+  clock: 'M12 21a9 9 0 110-18 9 9 0 010 18zM12 7v5l3 2',
+  brain: 'M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11',
+  runs: 'M4 6h16M4 12h16M4 18h10',
+  plug: 'M9 3v5M15 3v5M6 8h12v4a6 6 0 01-12 0zM12 18v3',
+  cloud: 'M7 19h10a4 4 0 00.5-7.97A6 6 0 006.2 9.3 4.9 4.9 0 007 19z',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  plus: 'M12 5v14M5 12h14',
+  search: 'M4 11a7 7 0 1014 0 7 7 0 10-14 0M16.5 16.5L21 21',
+  send: 'M12 19V5M6 11l6-6 6 6',
+  stop: 'M7 7h10v10H7z',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  check: 'M5 12l5 5 9-10',
+  x: 'M6 6l12 12M18 6L6 18',
+  chev: 'M9 6l6 6-6 6',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0',
+  copy: 'M9 9h10v10H9zM5 15V5h10',
+  sun: 'M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  moon: 'M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z',
+  auto: 'M4 5h16v11H4zM9 20h6M12 16v4',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+  book: 'M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z',
+  play: 'M8 5v14l11-7z',
+  chat: 'M4 5h16v11H9l-5 4z',
+  gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  file: 'M7 3h7l5 5v13H7zM14 3v5h5',
+  clip: 'M16.5 7.5l-7.8 7.8a2 2 0 102.8 2.8l8-8a4 4 0 10-5.7-5.6L5.6 12.6a6 6 0 108.5 8.5L20 15',
+  mic: 'M12 3a3 3 0 013 3v6a3 3 0 01-6 0V6a3 3 0 013-3zM5 11a7 7 0 0014 0M12 18v3',
+  dot: 'M12 12.01h.01',
+  trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
+  globe: 'M12 21a9 9 0 110-18 9 9 0 010 18zM3.5 12h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3z',
+  term: 'M4 5h16v14H4zM8 10l2.5 2L8 14M13 14h3',
+  tag: 'M4 4h7.5l8.5 8.5-7.5 7.5L4 11.5zM8.5 8.5h.01',
+  spark: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM18.5 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
+  shuffle: 'M4 7h3c4 0 6 10 10 10h3M17 14l3 3-3 3M4 17h3c1.6 0 2.8-1.6 3.9-3.6M13.1 9.6C14.2 8.1 15.4 7 17 7h3M17 4l3 3-3 3',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3M12 15v2',
+  key: 'M14.5 13.5a4.5 4.5 0 10-4-4L4 16v4h4v-2h2v-2h2zM15.5 8.5h.01',
+  user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM5 20a7 7 0 0114 0',
+  pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  laptop: 'M5 5h14v10H5zM2.5 19h19M10 17.5h4',
+  server: 'M4 4h16v6H4zM4 14h16v6H4zM7.5 7h.01M7.5 17h.01M11 7h5M11 17h5',
+  cpu: 'M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4',
+};
+/** Ref for a dialog popover (.hd-pop): opens upward when the dialog has no room below, and caps the height to the room it gets. */
+export function fitPop(el: HTMLElement | null) {
+  if (!el?.parentElement) return;
+  const box = (el.closest('.hd') ?? document.documentElement).getBoundingClientRect();
+  const at = el.parentElement.getBoundingClientRect();
+  const below = Math.min(box.bottom, innerHeight) - at.bottom - 18;
+  const above = at.top - Math.max(box.top, 0) - 18;
+  const up = el.scrollHeight > below && above > below;
+  el.classList.toggle('up', up);
+  el.style.maxHeight = Math.max(140, Math.min(420, up ? above : below)) + 'px';
+}
+
+/** Agent figure that opens the agent's settings. */
+export function BotLink({ agent, size, status }: { agent: { id: string; name: string; color: string }; size?: number; status?: Status }) {
+  return <a className="bot-link" href={`#/a/${agent.id}/setup`} title={`Einstellungen von ${agent.name}`} aria-label={`Einstellungen von ${agent.name}`}><Bot color={agent.color} seed={agent.id} size={size} status={status} /></a>;
+}
+
+export function Icon({ n, size = 18 }: { n: string; size?: number }) {
+  return (
+    <svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={P[n] ?? P.plus} />
+    </svg>
+  );
+}
+
+function inline(s: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  const re = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s)<>\]]+)|\*([^*\s][^*]*)\*/g;
+  let i = 0, m: RegExpExecArray | null, k = 0;
+  while ((m = re.exec(s))) {
+    if (m.index > i) out.push(s.slice(i, m.index));
+    if (m[1] != null) out.push(<strong key={k++}>{m[1]}</strong>);
+    else if (m[2] != null) out.push(<code key={k++}>{m[2]}</code>);
+    else if (m[3] != null) out.push(<a key={k++} href={m[4]} target="_blank" rel="noreferrer">{m[3]}</a>);
+    else if (m[5] != null) out.push(<a key={k++} href={m[5]} target="_blank" rel="noreferrer">{m[5].replace(/^https?:\/\/(www\.)?/, '').slice(0, 48)}</a>);
+    else out.push(<em key={k++}>{m[6]}</em>);
+    i = re.lastIndex;
+  }
+  if (i < s.length) out.push(s.slice(i));
+  return out;
+}
+
+const LIST = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/;
+/** Small Markdown renderer for agent replies: headings, lists, tables, code, links. */
+export function Md({ text }: { text: string }) {
+  const lines = text.split('\n');
+  const out: ReactNode[] = [];
+  let i = 0, k = 0;
+  const cells = (l: string) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+  while (i < lines.length) {
+    const l = lines[i];
+    if (l.trimStart().startsWith('```')) {
+      const buf: string[] = []; i++;
+      while (i < lines.length && !lines[i].trimStart().startsWith('```')) buf.push(lines[i++]);
+      i++; out.push(<pre key={k++}><code>{buf.join('\n')}</code></pre>); continue;
+    }
+    if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1]) && lines[i + 1].includes('-')) {
+      const head = cells(l); i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(cells(lines[i++]));
+      out.push(<div className="tbl" key={k++}><table><thead><tr>{head.map((c, j) => <th key={j}>{inline(c)}</th>)}</tr></thead><tbody>{rows.map((r, a) => <tr key={a}>{r.map((c, j) => <td key={j}>{inline(c)}</td>)}</tr>)}</tbody></table></div>);
+      continue;
+    }
+    const h = l.match(/^(#{1,4})\s+(.*)$/);
+    if (h) { out.push(<p className={`mh mh${h[1].length}`} key={k++}>{inline(h[2])}</p>); i++; continue; }
+    if (LIST.test(l)) {
+      const ordered = /^\s*\d+[.)]/.test(l);
+      const items: string[] = [];
+      while (i < lines.length && (LIST.test(lines[i]) || (/^\s{2,}\S/.test(lines[i]) && items.length))) {
+        const m = lines[i].match(LIST);
+        if (m) items.push(m[1]); else items[items.length - 1] += ' ' + lines[i].trim();
+        i++;
+      }
+      const li = items.map((t, j) => <li key={j}>{inline(t)}</li>);
+      out.push(ordered ? <ol key={k++}>{li}</ol> : <ul key={k++}>{li}</ul>); continue;
+    }
+    if (/^\s*>/.test(l)) { out.push(<blockquote key={k++}>{inline(l.replace(/^\s*>\s?/, ''))}</blockquote>); i++; continue; }
+    if (/^\s*(---|\*\*\*|___)\s*$/.test(l)) { out.push(<hr key={k++} />); i++; continue; }
+    if (!l.trim()) { i++; continue; }
+    const buf = [l]; i++;
+    while (i < lines.length && lines[i].trim() && !LIST.test(lines[i]) && !/^(#{1,4})\s/.test(lines[i]) && !lines[i].trimStart().startsWith('```') && !/^\s*\|.*\|\s*$/.test(lines[i])) buf.push(lines[i++]);
+    out.push(<p key={k++}>{buf.flatMap((b, j) => (j ? [<br key={`b${j}`} />, ...inline(b)] : inline(b)))}</p>);
+  }
+  return <div className="md">{out}</div>;
+}
+
+export const TEMPLATES = [
+  { name: 'Assistenz', box: 'Büro', color: 'amber', role: 'Bereitet deinen Tag vor und hält dir den Rücken frei.', instructions: 'Du fasst zusammen, was heute ansteht, bereitest Termine mit einer kurzen Recherche vor und entwirfst Antworten auf Nachrichten, die ich dir gebe. Du verschickst nichts ohne Freigabe.', starters: ['Bereite mein Gespräch mit … vor', 'Entwirf eine Antwort auf diese Mail: …', 'Was sollte ich über diese Firma wissen: …'] },
+  { name: 'SEO', box: 'Marketing', color: 'lime', role: 'Prüft Seiten, findet Suchbegriffe und schlägt Inhalte vor.', instructions: 'Du prüfst Websites auf Titel, Struktur und Inhalte, vergleichst sie mit Wettbewerbern und schlägst Suchbegriffe und konkrete Seiten vor. Du belegst jede Aussage mit der Quelle, auf die du dich stützt.', starters: ['Prüfe die Startseite von …', 'Welche Suchbegriffe lohnen sich für …?', 'Vergleiche uns mit diesen drei Wettbewerbern: …'] },
+  { name: 'Social Media', box: 'Marketing', color: 'rose', role: 'Plant die Woche und schreibt Beiträge für jedes Netzwerk.', instructions: 'Du planst die Beiträge der Woche, schreibst sie passend für das jeweilige Netzwerk und im Ton aus dem Wissen. Veröffentlicht wird nur nach Freigabe.', starters: ['Plane die Beiträge für nächste Woche', 'Schreib einen LinkedIn-Beitrag über …', 'Worüber spricht meine Branche gerade?'] },
+  { name: 'Marktbeobachtung', box: 'Zentrale', color: 'teal', role: 'Beobachtet Wettbewerber und Branche und meldet, was sich ändert.', instructions: 'Du prüfst regelmäßig die Websites und Nachrichten zu den Wettbewerbern aus dem Wissen und meldest nur, was neu und wichtig ist: Preise, Produkte, Stellen, Presse. Jede Meldung bekommt einen Link.', starters: ['Was ist bei unseren Wettbewerbern neu?', 'Beobachte ab jetzt diese Firma: …', 'Fass die Branchen-News der Woche zusammen'] },
+  { name: 'Angebote', box: 'Vertrieb', color: 'mint', role: 'Schreibt Angebote und Nachfass-Nachrichten.', instructions: 'Du schreibst Angebote aus Stichpunkten, mit Leistungen und Preisen aus dem Wissen. Fehlt ein Preis, fragst du nach, statt zu schätzen. Verschickt wird nur nach Freigabe.', starters: ['Schreib ein Angebot für …', 'Fass nach: Angebot von letzter Woche an …', 'Welche Einwände sind zu erwarten?'] },
+  { name: 'Rechnungen', box: 'Büro', color: 'clay', role: 'Hält offene Rechnungen nach und entwirft Erinnerungen.', instructions: 'Du prüfst die Liste offener Rechnungen, die ich dir gebe, und entwirfst freundliche Zahlungserinnerungen in drei Stufen. Jede Erinnerung braucht eine Freigabe, bevor sie rausgeht.', starters: ['Entwirf eine erste Zahlungserinnerung', 'Hier ist die Liste offener Rechnungen: …', 'Antwort auf eine Bitte um Ratenzahlung'] },
+  { name: 'Support', box: 'Büro', color: 'violet', role: 'Sortiert Anfragen und entwirft Antworten.', instructions: 'Du ordnest Kundenanfragen nach Dringlichkeit, beantwortest sie aus dem Wissen im Wissen und sagst offen, wenn eine Antwort dort fehlt. Du verschickst nichts ohne Freigabe.', starters: ['Antworte auf diese Anfrage: …', 'Welche Fragen kommen am häufigsten?', 'Schreib eine Abwesenheitsnotiz'] },
+  { name: 'Analyse', box: 'Zentrale', color: 'slate', role: 'Wertet Dateien und Zahlen aus und schreibt den Bericht.', instructions: 'Du wertest Tabellen und Dateien aus, die in deinem Arbeitsordner liegen oder die ich dir gebe, prüfst die Zahlen auf Unstimmigkeiten und schreibst einen kurzen Bericht mit den drei wichtigsten Erkenntnissen.', tools: ['web', 'files', 'shell'], starters: ['Werte diese Zahlen aus: …', 'Schreib den Wochenbericht', 'Was fällt an diesen Daten auf?'] },
+];
+
+/** Side panel for forms that are only needed now and then. Escape or a click outside closes it. */
+export function Sheet({ title, close, children, wide }: { title: string; close: () => void; children: ReactNode; wide?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    box.current?.querySelector<HTMLElement>('input, textarea, .sel-trigger')?.focus();
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.sel-menu')) { e.stopPropagation(); close(); } };
+    addEventListener('keydown', f, true);
+    return () => { removeEventListener('keydown', f, true); prev?.focus?.(); };
+  }, []);
+  return (
+    <div className="sheet-veil" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <div className={'sheet' + (wide ? ' wide' : '')} ref={box} role="dialog" aria-modal="true" aria-label={title}>
+        <header><h2>{title}</h2><button className="mini" aria-label="Schließen" onClick={close}><Icon n="x" size={16} /></button></header>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Long text that is useful only sometimes, folded to a few lines. */
+export function Fold({ text, className }: { text: string; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  const el = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { const e = el.current; if (e && !open) setLong(e.scrollHeight > e.clientHeight + 2); }, [text, open]);
+  return (
+    <div className={'fold' + (open ? ' open' : '')}>
+      <div ref={el} className={className}>{text}</div>
+      {(long || open) && <button className="fold-btn" onClick={() => setOpen(!open)}>{open ? 'weniger' : 'mehr anzeigen'}</button>}
+    </div>
+  );
+}
+
