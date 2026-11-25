@@ -92,6 +92,10 @@ fällt Teamwerk auf „eigene App eintragen“ zurück und der Gmail-Eintrag mel
    `GOOGLE_CLIENT_ID=…` und `GOOGLE_CLIENT_SECRET=…` (lokal in `.env` oder beim Start, auf dem VPS in
    `/etc/teamwerk.env`). Das Secret gehört nie in die Oberfläche oder ins Repo.
 
+Solange die beiden Werte fehlen, zeigt die App die Google-Kacheln als „Bald verfügbar“ und lässt sie im
+Onboarding weg. Niemand im Team muss einen eigenen OAuth-Client anlegen. Der Hinweis auf die fehlenden
+Variablen steht nur im Server-Log.
+
 ### Haken vor dem Livegang
 
 - **Testmodus**: höchstens 100 eingetragene Testnutzer, alle sehen den Warnbildschirm „Google hat diese App

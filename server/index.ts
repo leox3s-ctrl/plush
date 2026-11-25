@@ -19,10 +19,11 @@ import { remove as removeComputer, status as computerStatus, stop as stopCompute
 import { handleUpgrade } from './vnc.ts';
 import { startLogin, finishLogin, setClient, forget, originOf } from './oauth.ts';
 import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender, mailAuth } from './mail.ts';
-import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, revoke as revokeGoogle } from './google.ts';
+import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, warnGoogleMissing, GOOGLE_SOON, revoke as revokeGoogle } from './google.ts';
 
 recover();
 adoptGoogleClient((id) => !!catalogEntry(id)?.google);
+warnGoogleMissing();
 const app = new Hono();
 const api = new Hono();
 
@@ -555,6 +556,7 @@ api.delete('/telegram/links/:chatId', (c) => (unlink(c.req.param('chatId')) ? c.
 api.post('/connectors', async (c) => {
   const b = await c.req.json();
   const entry = withGoogleClient([catalogEntry(b.catalogId)].filter((e) => !!e))[0];
+  if (entry?.soon) return c.json({ error: GOOGLE_SOON }, 400);
   // Gmail per Google-Login: no connector yet, it is created in the callback after a working login.
   if (entry?.auth === 'google') {
     try { return c.json({ url: startGoogleLogin(originOf(c.req.url, (n) => c.req.header(n))) }); }

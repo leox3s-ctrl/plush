@@ -56,9 +56,18 @@ export function adoptGoogleClient(isGoogle: (catalogId?: string) => boolean) {
   }
 }
 
-export function withGoogleClient<T extends { google?: boolean; auth: string; note?: string }>(catalog: T[]): T[] {
-  if (!googleConfigured()) return catalog;
+/**
+ * Without Teamwerk's Google client the Google tiles are "Bald verfügbar": nobody in a team should have to create
+ * an OAuth client in the Google Cloud Console. Connections that already exist keep working.
+ */
+export function withGoogleClient<T extends { google?: boolean; auth: string; note?: string; soon?: boolean }>(catalog: T[]): T[] {
+  if (!googleConfigured()) return catalog.map((e) => (e.google ? { ...e, soon: true } : e));
   return catalog.map((e) => (e.google && e.auth === 'app' ? { ...e, auth: 'oauth', note: undefined } : e));
+}
+/** Shown to people in the app. The technical part (which variables are missing) only goes to the server log. */
+export const GOOGLE_SOON = 'Die Anmeldung mit Google ist hier noch nicht freigeschaltet. Bis dahin klappt Gmail über „E-Mail-Postfach“ mit einem App-Passwort.';
+export function warnGoogleMissing() {
+  if (!googleConfigured()) console.warn('Google-Dienste sind ausgeblendet: GOOGLE_CLIENT_ID und GOOGLE_CLIENT_SECRET fehlen (README: „Einrichten in der Google Cloud Console“).');
 }
 export const isGoogleMail = (con?: Connector) => con?.kind === 'imap' && con.mail?.oauth === 'google';
 export const isGoogleState = (state: string) => pending.has(state);
@@ -73,7 +82,7 @@ function saveGrant(conId: string, g: GoogleGrant | null) {
 
 async function tokenCall(form: URLSearchParams) {
   const c = googleClient();
-  if (!c) throw new Error('Google-Anmeldung ist auf diesem Server nicht eingerichtet.');
+  if (!c) throw new Error(GOOGLE_SOON);
   form.set('client_id', c.id); form.set('client_secret', c.secret);
   const r = await fetch(TOKEN, { method: 'POST', signal: AbortSignal.timeout(TIMEOUT), headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body: form });
   const j: any = await r.json().catch(() => ({}));
@@ -98,7 +107,7 @@ export async function revoke(token: string): Promise<boolean> {
 /** Login-Adresse bei Google. conId: eine bestehende Gmail-Verbindung neu anmelden. */
 export function startGoogleLogin(origin: string, conId?: string): string {
   const c = googleClient();
-  if (!c) throw new Error('Gmail per Google-Login ist auf diesem Server noch nicht eingerichtet: GOOGLE_CLIENT_ID und GOOGLE_CLIENT_SECRET fehlen. Die Anleitung steht im README unter „Gmail per Google-Login“.');
+  if (!c) { warnGoogleMissing(); throw new Error(GOOGLE_SOON); }
   const con = conId ? db.connectors.find((x) => x.id === conId) : undefined;
   if (conId && !isGoogleMail(con)) throw new Error('Diese Verbindung meldet sich nicht über Google an.');
   const redirectUri = `${origin}/api/oauth/callback`;

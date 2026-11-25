@@ -86,6 +86,12 @@
 .cx-go { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--dim); opacity: 0; transform: scale(0.85);
   transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), background 0.2s, color 0.2s; }
 .cx-tile:hover .cx-go, .cx-tile:focus-visible .cx-go { opacity: 1; transform: none; background: var(--hover); color: var(--fg); }
+.cx-tile.soon { cursor: default; background: transparent; border-style: dashed; }
+.cx-tile.soon:hover { border-color: var(--line); background: transparent; }
+.cx-tile.soon:active { transform: none; }
+.cx-tile.soon:hover .cx-glyph { transform: none; }
+.cx-tile.soon .cx-glyph, .cx-tile.soon .cx-tt { opacity: 0.55; }
+.cx-soon { flex: none; font-size: 11px; color: var(--dim); padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); white-space: nowrap; }
 .cx-own { border-style: dashed; background: transparent; align-self: flex-start; min-width: 280px; }
 .cx-own .cx-glyph { color: var(--mut); }
 .cx-form { max-width: 620px; animation: rise 0.22s var(--ease); }

@@ -18,6 +18,8 @@ export type CatalogEntry = {
   id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox' | 'google';
   /** Google service: uses Teamwerk's Google client when the server has one (server/google.ts). */
   google?: boolean;
+  /** Not offered on this server yet (Google service without Teamwerk's Google client). The tile shows "Bald verfügbar". */
+  soon?: boolean;
   /** A few words for the tile. */
   short: string;
   /** One sentence for the agent: what it can take off your plate. */

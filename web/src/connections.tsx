@@ -23,6 +23,8 @@ function Glyph({ name, tone, logo }: { name: string; tone: string; logo?: string
   return <span className={`cx-glyph c-${tone}`} aria-hidden="true">{initials(name)}</span>;
 }
 const ready = (c: ConnectorT) => (c.status ?? 'ready') === 'ready';
+/** Google tiles while the server has no Google client: same wording as GOOGLE_SOON in server/google.ts. */
+const SOON = 'Die Anmeldung mit Google ist hier noch nicht freigeschaltet. Bis dahin klappt Gmail über „E-Mail-Postfach“ mit einem App-Passwort.';
 
 /** Opens the service's login in a popup. The popup is opened synchronously so blockers let it through. */
 async function popup(getUrl: () => Promise<{ url: string }>) {
@@ -119,12 +121,20 @@ export function Connections({ s }: { s: State }) {
               <h3 className="cx-gh"><span className={`cx-ghic c-${tone}`}><Icon n={icon} size={13} /></span>{cat}<small>{items.length}</small></h3>
               <div className="cx-grid">
                 {items.map((e, i) => (
+                  e.soon ? (
+                    <div key={e.id} className={`cx-tile c-${tone} soon`} style={{ '--i': Math.min(i, 8) } as any} aria-disabled="true" title={`${e.does}\n${SOON}`}>
+                      <Glyph name={e.name} tone={tone} logo={e.id} />
+                      <span className="cx-tt"><b>{e.name}</b><small>{e.short}</small></span>
+                      <span className="cx-soon">Bald verfügbar</span>
+                    </div>
+                  ) : (
                   <button key={e.id} className={`cx-tile c-${tone}`} style={{ '--i': Math.min(i, 8) } as any} onClick={() => pick(e)}
                     title={e.does + (e.auth === 'app' ? '\nBraucht eine eigene OAuth-App.' : e.auth === 'fields' ? '\nBraucht Zugangsdaten aus dem Entwicklerportal.' : '')}>
                     <Glyph name={e.name} tone={tone} logo={e.id} />
                     <span className="cx-tt"><b>{e.name}{(e.auth === 'app' || e.auth === 'fields') && <i className="cx-key" aria-label="braucht eigene App"><Icon n="key" size={11} /></i>}</b><small>{e.short}</small></span>
                     <span className="cx-go"><Icon n="plus" size={14} /></span>
                   </button>
+                  )
                 ))}
               </div>
             </section>
