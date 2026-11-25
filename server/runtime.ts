@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { DATA, db, modelFor, save, emit, upsert, log, uid, secrets, publicAgent, createRoutine, cadence, mainThread, type Thread, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message } from './store.ts';
+import { DATA, db, modelFor, save, emit, upsert, log, uid, secrets, publicAgent, createRoutine, cadence, mainThread, type Thread, type Step, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message } from './store.ts';
 import { notifyApproval, notifyDecision } from './notify.ts';
 import { chatRunEnded, agentSend, telegramPeople } from './telegram.ts';
 import { promptSection, referenced, wrapCommand, redactor, redactDeep, scrub, markUsed } from './vault.ts';
@@ -15,6 +15,7 @@ import { nativeServer } from './native.ts';
 import { linkedinPromptLine } from './linkedin.ts';
 import { mailServer, mailPromptLine, mailReady, MAIL_TOOLS } from './mail.ts';
 import { humanize, toolInfo, readableInput } from './toolinfo.ts';
+import { stepCard, finishCard, scrubCard } from './stepcard.ts';
 import { computerServer, computerPrompt, setBusyCheck, isPcTool, PC, PC_SHELL, PC_SAFE } from './computer.ts';
 
 type Live = { runId: string; threadId: string; abort: AbortController; text: string; attachments: Attachment[] };
@@ -545,7 +546,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         if (!p) return text('Es gibt noch keine Wissens-Seite.');
         p.notes.push({ id: uid('n_'), by: agent.name, text: a.note, ts: Date.now() });
         upsert('pages', p);
-        live()?.attachments.push({ kind: 'memory', pageId: p.id, text: p.title });
+        live()?.attachments.push({ kind: 'memory', pageId: p.id, text: p.title, note: short(scrub(agent.id, a.note), 400) });
         log(agent.name, `notiert als Wissen (${p.title}): ${short(a.note, 120)}`);
         return text(`Notiert auf der Seite „${p.title}“.`);
       }),
@@ -570,7 +571,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         const twin = db.routines.find((x) => x.enabled && x.agentId === who.id && norm(x.prompt) === norm(a.prompt));
         if (twin) return text(`Es gibt schon eine Automation mit genau diesem Auftrag: „${twin.name}“ (${cadence(twin)}). Leg keine zweite an. Für mehrere Läufe am Tag nimm kind hourly mit everyHours.`);
         const r = createRoutine({ name: a.name.trim() || 'Automation', agentId: who.id, prompt: a.prompt.trim(), kind: a.kind, time, weekday: a.kind === 'weekly' ? a.weekday : 1, every: a.everyHours }, agent.name);
-        live()?.attachments.push({ kind: 'routine', id: r.id, text: `${r.name} · ${cadence(r)}` });
+        live()?.attachments.push({ kind: 'routine', id: r.id, text: `${r.name} · ${cadence(r)}`, name: r.name, cadence: cadence(r), ...(r.nextAt ? { nextAt: r.nextAt } : {}), agentId: who.id });
         const when = r.nextAt ? `Nächster Lauf: ${new Date(r.nextAt).toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Er läuft, wenn eine App den Webhook aufruft. Die Adresse steht in Teamwerk unter Automationen.';
         return text(`Automation „${r.name}“ angelegt für ${who.id === agent.id ? 'dich' : who.name}: ${cadence(r)}. ${when}`);
       }),
@@ -648,6 +649,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   fs.mkdirSync(cwd, { recursive: true });
   let final = '', err = '', lastEmit = 0, pending: NodeJS.Timeout | null = null;
   const writes = new Map<string, string>(); // tool_use id → file path, until the result arrives
+  const cards = new Map<string, Step>(); // tool_use id → step with a card, until the result says how it went
   const push = () => {
     const now = Date.now();
     if (now - lastEmit > 70) { lastEmit = now; emit({ type: 'delta', agentId: agent.id, text: live.text }); }
@@ -786,11 +788,23 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         const u = m.message?.usage;
         if (u) thread.ctx = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0);
         for (const b of m.message?.content ?? []) if (b.type === 'tool_use') {
-          run.steps.push({ tool: bare(b.name), label: stepLabel(b.name, b.input, cons, mails), ts: Date.now() });
+          const sm = splitMcp(b.name);
+          let card = stepCard(b.name, b.input, sm ? mails.get(sm.key)?.name ?? cons.get(sm.key)?.con.name : undefined);
+          if (card?.kind === 'file') card = { ...card, path: wsRel(agent.id, card.path) ?? path.basename(card.path) };
+          const step: Step = { tool: bare(b.name), label: stepLabel(b.name, b.input, cons, mails), ts: Date.now(), ...(card ? { card: scrubCard(card, (x) => scrub(agent.id, x)) } : {}) };
+          run.steps.push(step);
+          if (card) cards.set(b.id, step);
           upsert('runs', run);
           if (WRITE_TOOLS.has(b.name)) writes.set(b.id, String(b.input?.file_path ?? b.input?.notebook_path ?? ''));
         }
       } else if (m.type === 'user' && !m.parent_tool_use_id && Array.isArray(m.message?.content)) {
+        for (const b of m.message.content) if (b?.type === 'tool_result' && cards.has(b.tool_use_id)) {
+          const step = cards.get(b.tool_use_id)!; cards.delete(b.tool_use_id);
+          const f = finishCard(step.card, b.content, !!b.is_error);
+          step.ok = f.ok;
+          if (f.card) step.card = scrubCard(f.card, (x) => scrub(agent.id, x));
+          upsert('runs', run);
+        }
         for (const b of m.message.content) if (b?.type === 'tool_result' && writes.has(b.tool_use_id)) {
           const file = writes.get(b.tool_use_id)!; writes.delete(b.tool_use_id);
           const rel = !b.is_error && fs.existsSync(path.resolve(cwd, file)) ? wsRel(agent.id, file) : null;

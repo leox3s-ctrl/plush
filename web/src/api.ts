@@ -2,8 +2,15 @@ import { useSyncExternalStore } from 'react';
 import { authHeaders, withToken, onTokenRefresh } from './auth';
 import { hydrate, applyRemote } from './sync';
 
-export type Step = { tool: string; label: string; ts: number };
-export type Attachment = { kind: 'approval'; id: string; text: string } | { kind: 'handoff'; agentId: string; text: string } | { kind: 'memory'; pageId: string; text: string } | { kind: 'file'; name: string; path: string } | { kind: 'voice'; path: string; ms: number } | { kind: 'routine'; id: string; text: string };
+/** Widget data for a tool call (server/stepcard.ts). Older steps have none. */
+export type StepCard =
+  | { kind: 'mail'; op: 'send' | 'draft'; to?: string; subject?: string; preview?: string; via?: string; reply?: boolean }
+  | { kind: 'search'; query: string; links?: { title: string; url: string }[] }
+  | { kind: 'web'; url: string; title?: string }
+  | { kind: 'file'; path: string; op: 'write' | 'edit'; add?: number; del?: number }
+  | { kind: 'message'; channel: string; op?: string; to?: string; preview: string; later?: number };
+export type Step = { tool: string; label: string; ts: number; card?: StepCard; ok?: boolean };
+export type Attachment = { kind: 'approval'; id: string; text: string } | { kind: 'handoff'; agentId: string; text: string } | { kind: 'memory'; pageId: string; text: string; note?: string } | { kind: 'file'; name: string; path: string } | { kind: 'voice'; path: string; ms: number } | { kind: 'routine'; id: string; text: string; name?: string; cadence?: string; nextAt?: number; agentId?: string };
 export type AgentT = { id: string; name: string; role: string; instructions: string; box: string; color: string; model: string; tools: string[]; connectors: string[]; alwaysAllow: string[]; starters: string[]; isChief?: boolean; pinned?: boolean; mode?: ModeT; hasSession: boolean; createdAt: number };
 export type ModeT = 'ask' | 'edits' | 'auto' | 'full';
 export type MessageT = { id: string; agentId: string; from: 'user' | 'agent' | 'system' | 'handoff'; by?: string; text: string; ts: number; runId?: string; steps?: Step[]; attachments?: Attachment[]; error?: boolean; threadId?: string; reaction?: string; groupId?: string };

@@ -3,10 +3,11 @@ import { call, clock, dur, ago, type State, type AgentT, type MessageT, type App
 import { Bot, BotLink, Icon, Md, Sheet, Fold } from './ui';
 import { Select } from './select';
 import { ModePicker, cycleMode } from './freiraum';
-import { go, act, toast, agentName, modelOpts, modelShown, typing, calm, markSeen } from './bus';
+import { go, act, toast, modelOpts, modelShown, typing, calm, markSeen } from './bus';
 import { newThread } from './threads';
 import { saveSynced } from './sync';
 import { useRecorder, RecordBar, VoiceNote, canRecord } from './voice';
+import { ActionCards, DecidedCard, decidedApproval, fileNote, stepIcon } from './widgets';
 
 /* ---------------- helpers ---------------- */
 const REPLY = /\n?[ \t]*\[\[Antworten:\s*([^\]]+)\]\]\s*$/;
@@ -53,9 +54,13 @@ function Event({ icon, tone = '', children, to }: { icon: string; tone?: string;
   return to ? <button className={'ev-line ' + tone} onClick={() => go(to)}>{body}</button> : <div className={'ev-line ' + tone}>{body}</div>;
 }
 
-export function systemEvent(m: MessageT) {
+/** With s, decisions a person made show as a small card (question and answer, or what was approved). */
+export function systemEvent(m: MessageT, s?: State) {
   if (m.error) return <Event key={m.id} icon="x" tone="bad">{m.text}</Event>;
   const t = m.text;
+  const ap = s && /^(Freigegeben|Abgelehnt)|antwortes?t:|überspring/.test(t) ? decidedApproval(s, m) : undefined;
+  const card = ap && s ? DecidedCard({ s, a: ap }) : null;
+  if (card) return <div key={m.id} className="msg-ev">{card}</div>;
   if (/^Freigegeben/.test(t)) return <Event key={m.id} icon="check" tone="ok">{t}</Event>;
   if (/^Abgelehnt/.test(t)) return <Event key={m.id} icon="x" tone="warn">{t}</Event>;
   if (/antwortet:/.test(t)) return <Event key={m.id} icon="chat">{t}</Event>;
@@ -87,12 +92,12 @@ function TeamBlock({ s, runs }: { s: State; runs: RunT[] }) {
 
 /* ---------------- files ---------------- */
 export type FileRef = { agentId: string; path: string; name: string };
-export function FileCard({ f, open }: { f: FileRef; open: (f: FileRef) => void }) {
+export function FileCard({ f, open, note }: { f: FileRef; open: (f: FileRef) => void; note?: string }) {
   const ext = f.name.split('.').pop()?.toUpperCase().slice(0, 4) ?? '';
   return (
     <button className="file-card" onClick={() => open(f)}>
       <span className="fc-ic">{ext || <Icon n="file" size={14} />}</span>
-      <span className="grow"><b>{f.name}</b><small>{f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : 'Arbeitsordner'}</small></span>
+      <span className="grow"><b>{f.name}</b><small>{note && <span className="fc-note">{note} · </span>}{f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : 'Arbeitsordner'}</small></span>
       <span className="fc-open">Ansehen</span>
     </button>
   );
@@ -365,7 +370,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
   const fileRefs = (m: MessageT) => (m.attachments ?? []).filter((a): a is Extract<Attachment, { kind: 'file' }> => a.kind === 'file').map((a) => ({ agentId: m.agentId, path: a.path, name: a.name }));
 
   const bubble = (m: MessageT) => {
-    if (m.from === 'system') return systemEvent(m);
+    if (m.from === 'system') return systemEvent(m, s);
     if (m.from === 'user') {
       const fs = fileRefs(m);
       const vo = m.attachments?.find((a): a is Extract<Attachment, { kind: 'voice' }> => a.kind === 'voice');
@@ -390,23 +395,18 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
     }
     const r = runOf(m.runId);
     const { text, options } = splitReplies(m.text ?? '');
-    const att = m.attachments ?? [];
     const fs = fileRefs(m);
     const children = kids(m.runId);
-    const handoffsWithoutRun = children.length ? [] : att.filter((a): a is Extract<Attachment, { kind: 'handoff' }> => a.kind === 'handoff');
     const isLast = m === lastAgent && !busy && !openAp.length;
     return (
       <div key={m.id} className="msg agent">
         <span className="who-line"><BotLink agent={agent} size={18} /><b>{agent.name}</b><time>{clock(m.ts)}</time>
-          {m.steps?.length ? <details className="steps"><summary><Icon n="chev" size={12} />{m.steps.length} {m.steps.length === 1 ? 'Schritt' : 'Schritte'}{r?.endedAt ? ` · ${dur(r.endedAt - r.startedAt)}` : ''}</summary><ol>{m.steps.map((x, i) => <li key={i}><time>{r ? plus(x.ts - r.startedAt) : ''}</time>{x.label}</li>)}</ol></details> : null}
+          {m.steps?.length ? <details className="steps"><summary><Icon n="chev" size={12} />{m.steps.length} {m.steps.length === 1 ? 'Schritt' : 'Schritte'}{r?.endedAt ? ` · ${dur(r.endedAt - r.startedAt)}` : ''}</summary><ol>{m.steps.map((x, i) => <li key={i}><time>{r ? plus(x.ts - r.startedAt) : ''}</time><span><span className={'st-ic' + (x.ok === false ? ' no' : '')} title={x.ok === false ? 'Nicht ausgeführt' : undefined}><Icon n={stepIcon(x)} size={12} /></span>{x.label}</span></li>)}</ol></details> : null}
         </span>
         {text && <div className="bub"><Md text={text} /></div>}
-        {fs.length > 0 && <div className="files">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} />)}</div>}
+        {fs.length > 0 && <div className="files">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} note={fileNote(m.steps, f.path)} />)}</div>}
         <TeamBlock s={s} runs={children} />
-        {handoffsWithoutRun.map((a, i) => <Event key={'h' + i} icon="arrow" to={'a/' + a.agentId}>An <b>{agentName(s, a.agentId)}</b> übergeben</Event>)}
-        {att.map((a, i) => a.kind === 'routine' ? <Event key={'r' + i} icon="clock" tone="info" to="routines">Automation angelegt · <b>{a.text}</b></Event>
-          : a.kind === 'memory' ? <Event key={'m' + i} icon="book" to="brain">Wissens-Notiz · {a.text}</Event>
-          : null)}
+        <ActionCards s={s} m={m} handoffs={!children.length} />
         {isLast && options.length > 0 && <div className="replies">{options.map((o) => <button key={o} className="chip reply" onClick={() => send(o)}>{o}</button>)}</div>}
         <span className="meta">{r ? <a href={'#/runs/' + r.id}>Lauf ansehen</a> : null}{text ? <button onClick={() => copy(text)}>Kopieren</button> : null}</span>
       </div>
@@ -430,7 +430,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
               <span className="who-line"><BotLink agent={agent} size={18} status={openAp.length ? 'waiting' : 'running'} /><b>{agent.name}</b>{openAp.length ? <span className="wait-t">wartet auf dich</span> : <span className="typing" aria-label="arbeitet"><i /><i /><i /></span>}</span>
               {steps.length > 0 && (
                 <ol className="live-steps" aria-live="polite">
-                  {steps.slice(-4).map((x, i, arr) => <li key={x.ts + x.label} className={i === arr.length - 1 ? 'cur' : ''}><time>{plus(x.ts - cur!.startedAt)}</time><span>{x.label}</span></li>)}
+                  {steps.slice(-4).map((x, i, arr) => <li key={x.ts + x.label} className={i === arr.length - 1 ? 'cur' : ''}><time>{plus(x.ts - cur!.startedAt)}</time><span><span className={'st-ic' + (x.ok === false ? ' no' : '')}><Icon n={stepIcon(x)} size={12} /></span>{x.label}</span></li>)}
                 </ol>
               )}
               {!steps.length && !live && <ol className="live-steps"><li className="cur"><time>0 s</time><span>liest den Auftrag und das Wissen …</span></li></ol>}

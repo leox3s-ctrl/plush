@@ -9,16 +9,28 @@ fs.mkdirSync(path.join(DATA, 'workspaces'), { recursive: true });
 const FILE = path.join(DATA, 'db.json');
 const SECRETS = path.join(DATA, 'secrets.json');
 
-export type Step = { tool: string; label: string; ts: number };
+/** Widget data for a tool call (server/stepcard.ts). Optional: older steps have none and render as a line. */
+export type StepCard =
+  | { kind: 'mail'; op: 'send' | 'draft'; to?: string; subject?: string; preview?: string; via?: string; reply?: boolean }
+  | { kind: 'search'; query: string; links?: { title: string; url: string }[] }
+  | { kind: 'web'; url: string; title?: string }
+  /** path relative to the agent's workspace when it lies inside, else the bare file name. */
+  | { kind: 'file'; path: string; op: 'write' | 'edit'; add?: number; del?: number }
+  /** Telegram, LinkedIn, WhatsApp. op names what it is when it isn't a plain message (Kontaktanfrage, Kommentar, Beitrag). */
+  | { kind: 'message'; channel: string; op?: string; to?: string; preview: string; later?: number };
+/** ok: false once the result says it failed or was not approved; missing while running and on older steps. */
+export type Step = { tool: string; label: string; ts: number; card?: StepCard; ok?: boolean };
 export type Attachment =
   | { kind: 'approval'; id: string; text: string }
   | { kind: 'handoff'; agentId: string; text: string }
-  | { kind: 'memory'; pageId: string; text: string }
+  /** note: the noted text itself (newer messages only). */
+  | { kind: 'memory'; pageId: string; text: string; note?: string }
   /** path is relative to the agent's workspace, posix separators. */
   | { kind: 'file'; name: string; path: string }
   /** Sprachnachricht (mp3 im Arbeitsordner); der Text der Nachricht ist die Verschriftung. */
   | { kind: 'voice'; path: string; ms: number }
-  | { kind: 'routine'; id: string; text: string };
+  /** name, cadence and nextAt only on newer messages; text stays "name · cadence" for older clients. */
+  | { kind: 'routine'; id: string; text: string; name?: string; cadence?: string; nextAt?: number; agentId?: string };
 export type Agent = {
   id: string; name: string; role: string; instructions: string; box: string; color: string;
   model: string; tools: string[]; connectors: string[]; alwaysAllow: string[]; starters: string[];

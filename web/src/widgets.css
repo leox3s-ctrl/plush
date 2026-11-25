@@ -1,0 +1,63 @@
+/* Action cards in the chat (widgets.tsx). Quiet on purpose: one neutral frame, colour only for state. */
+.wgs { display: flex; flex-direction: column; gap: 6px; width: min(100%, 560px); }
+.wg { display: flex; flex-direction: column; gap: 7px; width: min(100%, 560px); padding: 9px 12px 10px; border: 1px solid var(--line2); border-radius: var(--r-card); background: var(--card); text-align: left; min-width: 0; }
+.wg.link { transition: background 0.12s, border-color 0.12s; }
+.wg.link:hover { background: var(--card2); border-color: color-mix(in srgb, var(--fg) 22%, transparent); }
+.wg.off { background: transparent; border-style: dashed; }
+.wg.off .wg-quote, .wg.off .wg-kv dd { color: var(--dim); }
+.wg-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.wg-ic { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: var(--hover); color: var(--mut); flex: none; }
+.wg-t { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; }
+.wg-t b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 100%; }
+.wg-t small { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.wg-head time { color: var(--dim); flex: none; }
+.wg-st { font: 500 11px var(--mono); color: var(--dim); flex: none; display: grid; place-items: center; }
+.wg-st.ok { color: var(--ok); }
+.wg-st.no { color: var(--warn); }
+.wg > :not(.wg-head) { margin-left: 31px; }
+
+.wg-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 10px; margin: 0; font-size: 12.5px; }
+.wg-kv dt { color: var(--dim); }
+.wg-kv dd { margin: 0; color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wg-quote { font-size: 12.5px; line-height: 1.5; color: var(--mut); border-left: 2px solid var(--line2); padding-left: 9px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
+.wg-line { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mut); }
+.wg-line .ic { color: var(--dim); }
+
+/* research: queries as quiet chips, sources as a short list */
+.wg-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.wg-chip { font: 11.5px var(--mono); color: var(--mut); background: var(--hover); padding: 1px 7px; border-radius: 5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wg-src { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.wg-src a { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; color: var(--fg2); font-size: 12.5px; min-width: 0; text-decoration: none; }
+.wg-src a:hover .t { color: var(--fg); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--line2); }
+.wg-src .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.wg-src .h { font: 11px var(--mono); color: var(--dim); flex: none; }
+.wg-src .r { font: 10.5px var(--mono); color: var(--dim); border: 1px solid var(--line2); border-radius: 4px; padding: 0 4px; flex: none; }
+.wg-more { align-self: flex-start; font-size: 12px; color: var(--mut); padding: 1px 0; }
+.wg-more:hover { color: var(--fg); }
+
+/* questions and approvals someone decided */
+.qa-q { font-size: 13px; color: var(--fg2); }
+.qa-a { display: flex; gap: 8px; align-items: baseline; font-size: 13px; color: var(--fg); }
+.qa-a span { font: 500 11px var(--mono); color: var(--dim); flex: none; }
+.qa-a.skip { color: var(--dim); font-style: italic; }
+.wg.decided.yes .wg-ic { background: var(--ok-soft); color: var(--ok); }
+.wg.decided.no .wg-ic { background: var(--warn-soft); color: var(--warn); }
+.wg.decided .wg-t { flex-direction: column; align-items: flex-start; gap: 0; }
+.wg.decided .wg-t b { flex: initial; }
+.wg-draft summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--mut); }
+.wg-draft summary::-webkit-details-marker { display: none; }
+.wg-draft summary:hover { color: var(--fg); }
+.wg-draft summary .ic { transition: transform 0.15s var(--ease); }
+.wg-draft[open] summary .ic { transform: rotate(90deg); }
+.wg-doc { margin-top: 6px; padding: 10px 12px; border-radius: 8px; background: var(--field); border: 1px solid var(--line); font-size: 13px; max-height: 320px; overflow: auto; }
+
+/* step list: a small icon per line, failed steps marked */
+.st-ic { display: inline-grid; place-items: center; width: 14px; margin-right: 6px; vertical-align: -2px; color: var(--dim); }
+.st-ic.no { color: var(--warn); }
+.file-card .fc-note { color: var(--mut); }
+
+@media (max-width: 560px) {
+  .wg > :not(.wg-head) { margin-left: 0; }
+  .wg-t { flex-direction: column; gap: 0; }
+}
+.msg-ev { display: flex; width: min(100%, 560px); }
