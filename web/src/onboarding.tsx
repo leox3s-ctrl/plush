@@ -542,9 +542,12 @@ function RoutineStep({ s, agent }: { s: State; agent: AgentT }) {
 /* ---------- Seitenleiste ---------- */
 export function StartNav({ s, on }: { s: State; on: boolean }) {
   const o = useOb();
-  if (o.hidden) return null;
   const steps = stepsFor(s);
   const done = steps.filter((x) => isDone(s, o, x)).length;
+  const complete = steps.length > 0 && done === steps.length;
+  /* Alles erledigt: Eintrag verschwindet, sobald man die Seite verlässt (auf der Seite bleibt er für „Geschafft“ sichtbar). */
+  useEffect(() => { if (complete && !on && !o.hidden) setOb({ hidden: true }); }, [complete, on, o.hidden]);
+  if (o.hidden || (complete && !on)) return null;
   return (
     <button className={'nav ob-nav' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} onClick={() => go('start')}>
       <Icon n="spark" /><span>Erste Schritte</span>
