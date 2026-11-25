@@ -1252,3 +1252,9 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 .pchip.warn::before { content: ''; width: 6px; height: 6px; margin-right: 2px; border-radius: 50%; background: var(--warn); animation: pill-ping-warn 1.8s ease-out infinite; }
 .pchip b, .tb-count { display: inline-block; animation: num-roll 0.36s var(--ease); }
 @keyframes num-roll { from { opacity: 0; transform: translateY(55%); filter: blur(1.5px); } }
+
+/* iOS Safari zoomt beim Antippen in jedes Feld unter 16px hinein und bleibt dann gezoomt.
+   Auf Touch-Geräten deshalb alle Eingaben mindestens 16px (große Titel-Felder bleiben, wie sie sind). */
+@media (pointer: coarse) {
+  input:not(.aset-name):not(.kb-title), textarea, select { font-size: 16px !important; }
+}
