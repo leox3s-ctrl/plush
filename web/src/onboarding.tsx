@@ -28,6 +28,9 @@ const useOb = () => useSyncExternalStore((f) => { subs.add(f); return () => subs
 const ready = (c: ConnectorT) => (c.status ?? 'ready') === 'ready';
 const agentOf = (s: State, o: ObState) => s.agents.find((a) => a.id === o.agentId);
 
+/** Standardnamen des Arbeitsbereichs (alt und neu): gelten als „noch nicht benannt“. */
+const UNNAMED = ['Mein Team', 'Teamwerk'];
+
 /* ---------- Die fünf Schritte ---------- */
 type StepId = 'agent' | 'provider' | 'interview' | 'connect' | 'routine';
 type StepT = { id: StepId; icon: string; color: string; title: (n: string) => string; text: (n: string) => string; admin?: boolean; auto?: (s: State, o: ObState) => boolean };
@@ -159,6 +162,9 @@ function AgentStep({ s, agent, next }: { s: State; agent?: AgentT; next: () => v
   const [role, setRole] = useState(agent?.role ?? '');
   const [tpl, setTpl] = useState<Tpl | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Firma oder Projekt: fragt die Einrichtung gleich mit ab, solange noch der Standardname drinsteht. */
+  const admin = s.me?.role !== 'member';
+  const [org, setOrg] = useState(UNNAMED.includes(s.settings.workspace) ? '' : s.settings.workspace);
   const nameRef = useRef<HTMLInputElement>(null);
   useEffect(() => { if (!agent) nameRef.current?.focus(); }, []);
   const taken = s.agents.filter((a) => a.id !== agent?.id).map((a) => a.color);
@@ -167,13 +173,14 @@ function AgentStep({ s, agent, next }: { s: State; agent?: AgentT; next: () => v
   const seed = name.trim() || 'neu';
   const dice = () => { const pool = FIRST_NAMES.filter((n) => n !== name && !s.agents.some((a) => a.name === n)); setName(pool[Math.floor(Math.random() * pool.length)] ?? 'Mia'); };
   const pick = (t: Tpl) => { setTpl(t); setRole(t.role); };
-  const changed = agent && (name.trim() !== agent.name || role.trim() !== agent.role);
+  const changed = agent && (name.trim() !== agent.name || role.trim() !== agent.role || (admin && org.trim() && org.trim() !== s.settings.workspace));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !role.trim() || busy) return;
     setBusy(true);
     try {
+      if (admin && org.trim() && org.trim() !== s.settings.workspace) await act(call('PATCH', '/settings', { workspace: org.trim() }));
       if (agent) {
         if (changed) await act(call('PATCH', `/agents/${agent.id}`, { name: name.trim(), role: role.trim() }));
         return next();
@@ -196,6 +203,11 @@ function AgentStep({ s, agent, next }: { s: State; agent?: AgentT; next: () => v
     <form className="ob-body ob-agent" onSubmit={submit}>
       <div className={`ob-figure c-${color}`} key={color}><Bot color={color} seed={agent?.id ?? seed} shape={agent ? undefined : name.trim() ? shapeOf(seed) : 'nut'} status={busy ? 'running' : 'idle'} size={64} /></div>
       <div className="ob-fields">
+        {admin && (
+          <label className="ob-label">Firma oder Projekt
+            <input value={org} onChange={(e) => setOrg(e.target.value)} placeholder="z. B. Mandatswerk" maxLength={60} aria-label="Firma oder Projekt" />
+          </label>
+        )}
         <label className="ob-label">Name
           <span className="ob-namebox">
             <input ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} placeholder="Wie soll er heißen?" maxLength={40} aria-label="Name des Agenten" />

@@ -214,7 +214,7 @@ function seed(): DB {
   });
   return {
     settings: {
-      workspace: 'Mein Team', provider: 'subscription', defaultModel: model,
+      workspace: 'Teamwerk', provider: 'subscription', defaultModel: model,
       custom: { baseUrl: '', models: [], auth: 'x-api-key' },
       mode: 'edits', rules: RULES,
       boxes: ['Zentrale', 'Marketing', 'Vertrieb', 'Büro'],
