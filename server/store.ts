@@ -15,6 +15,8 @@ export type Attachment =
   | { kind: 'memory'; pageId: string; text: string }
   /** path is relative to the agent's workspace, posix separators. */
   | { kind: 'file'; name: string; path: string }
+  /** Sprachnachricht (mp3 im Arbeitsordner); der Text der Nachricht ist die Verschriftung. */
+  | { kind: 'voice'; path: string; ms: number }
   | { kind: 'routine'; id: string; text: string };
 export type Agent = {
   id: string; name: string; role: string; instructions: string; box: string; color: string;

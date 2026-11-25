@@ -36,6 +36,28 @@ if [ "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1
   apparmor_parser -r /etc/apparmor.d/bwrap
 fi
 
+echo "== Sprachnachrichten (ffmpeg + whisper.cpp, läuft lokal, Audio verlässt den Server nicht)"
+# Modell: small (466 MB) ist auf 2 vCPU ein guter Kompromiss; base ist schneller, large-v3-turbo genauer und deutlich langsamer.
+WHISPER_VERSION="${TEAMWERK_WHISPER_VERSION:-v1.9.6}"
+WHISPER_MODEL="${TEAMWERK_WHISPER_MODEL_NAME:-small}"
+W=/opt/whisper
+apt-get install -y -qq ffmpeg build-essential cmake >/dev/null
+mkdir -p "$W/bin" "$W/models"
+if [ ! -x "$W/bin/whisper-cli" ] || [ "$(cat "$W/VERSION" 2>/dev/null)" != "$WHISPER_VERSION" ]; then
+  rm -rf "$W/src"
+  git clone -q --depth 1 --branch "$WHISPER_VERSION" https://github.com/ggml-org/whisper.cpp "$W/src"
+  cmake -S "$W/src" -B "$W/src/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF >/dev/null
+  cmake --build "$W/src/build" -j"$(nproc)" --target whisper-cli >/dev/null
+  install -m 755 "$W/src/build/bin/whisper-cli" "$W/bin/whisper-cli"
+  echo "$WHISPER_VERSION" > "$W/VERSION"
+  rm -rf "$W/src"
+fi
+if [ ! -s "$W/models/ggml-$WHISPER_MODEL.bin" ]; then
+  curl -fL --retry 3 -o "$W/models/ggml-$WHISPER_MODEL.bin.part" "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$WHISPER_MODEL.bin"
+  mv "$W/models/ggml-$WHISPER_MODEL.bin.part" "$W/models/ggml-$WHISPER_MODEL.bin"
+fi
+ln -sfn "ggml-$WHISPER_MODEL.bin" "$W/models/current.bin"
+
 echo "== Benutzer und Ordner"
 id teamwerk >/dev/null 2>&1 || useradd --system --create-home --home-dir /home/teamwerk --shell /usr/sbin/nologin teamwerk
 usermod -aG docker teamwerk

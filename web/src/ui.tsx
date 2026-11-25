@@ -72,6 +72,7 @@ const P: Record<string, string> = {
   arrow: 'M5 12h14M13 6l6 6-6 6',
   book: 'M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z',
   play: 'M8 5v14l11-7z',
+  pause: 'M9 6v12M15 6v12',
   chat: 'M4 5h16v11H9l-5 4z',
   gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   file: 'M7 3h7l5 5v13H7zM14 3v5h5',

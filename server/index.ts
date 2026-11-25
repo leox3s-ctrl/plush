@@ -17,6 +17,7 @@ import { say, carryOn, stopGroup, createGroup, updateGroup, deleteGroup, forgetA
 import { CATALOG, CATEGORIES, catalogEntry } from './catalog.ts';
 import { remove as removeComputer, status as computerStatus, stop as stopComputer, ensure as startComputer } from './computer.ts';
 import { handleUpgrade } from './vnc.ts';
+import { saveVoice, MAX_VOICE_MS } from './voice.ts';
 import { startLogin, finishLogin, setClient, forget, originOf } from './oauth.ts';
 import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender, mailAuth } from './mail.ts';
 import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, warnGoogleMissing, GOOGLE_SOON, revoke as revokeGoogle } from './google.ts';
@@ -136,9 +137,15 @@ api.post('/agents/:id/computer/stop', async (c) => {
 });
 api.post('/agents/:id/message', async (c) => {
   const id = c.req.param('id');
-  const { text, files, threadId } = await c.req.json();
+  const { text, files, threadId, voice } = await c.req.json();
   if (threadId !== undefined && !db.threads.some((t) => t.id === threadId && t.agentId === id)) return c.json({ error: 'Dieses Gespräch gibt es nicht mehr.' }, 404);
   if (!String(text ?? '').trim()) return c.json({ error: 'Der Auftrag ist leer.' }, 400);
+  let spoken: { path: string; ms: number } | undefined;
+  if (voice !== undefined) {
+    const r = wsFile(id, voice?.path);
+    if (!r || !r.st.isFile() || !/\.mp3$/i.test(r.rel)) return c.json({ error: 'Die Sprachnachricht ist nicht mehr da.' }, 400);
+    spoken = { path: r.rel, ms: Math.max(0, Math.min(MAX_VOICE_MS, Math.round(Number(voice.ms) || 0))) };
+  }
   if (files !== undefined && (!Array.isArray(files) || files.length > 10)) return c.json({ error: 'Höchstens 10 Dateien pro Auftrag.' }, 400);
   const rels: string[] = [];
   for (const f of files ?? []) {
@@ -147,7 +154,7 @@ api.post('/agents/:id/message', async (c) => {
     if (!rels.includes(r.rel)) rels.push(r.rel);
   }
   if (isBusy(id)) return c.json({ error: 'Der Agent arbeitet gerade. Warte, bis er fertig ist, oder halte ihn an.' }, 409);
-  const run = startRun(id, String(text).trim(), { trigger: 'chat', files: rels, threadId, by: actor()?.name });
+  const run = startRun(id, String(text).trim(), { trigger: 'chat', files: rels, threadId, by: actor()?.name, voice: spoken });
   return run ? c.json(run) : c.json({ error: 'Agent nicht gefunden.' }, 404);
 });
 api.post('/agents/:id/stop', (c) => c.json({ ok: true, dropped: stopRun(c.req.param('id')) }));
@@ -369,6 +376,31 @@ api.post('/agents/:id/upload', bodyLimit({ maxSize: Math.ceil(MAX_UPLOAD * 4 / 3
     catch (e: any) { if (e?.code !== 'EEXIST') return c.json({ error: 'Die Datei konnte nicht gespeichert werden.' }, 500); }
   }
   return c.json({ error: 'Zu viele Dateien mit diesem Namen.' }, 409);
+});
+/** Sprachnachricht: speichert die Aufnahme als mp3 im Arbeitsordner und gibt den Text zurück. Geschickt wird sie über /message. */
+api.post('/agents/:id/voice', bodyLimit({ maxSize: Math.ceil(MAX_UPLOAD * 4 / 3) + 64 * 1024, onError: (c) => c.json({ error: 'Die Aufnahme ist zu groß.' }, 413) }), async (c) => {
+  const root = wsRoot(c.req.param('id'), true);
+  if (!root) return c.json({ error: 'Nicht gefunden' }, 404);
+  const b = await c.req.json().catch(() => null);
+  if (!b || typeof b.data !== 'string') return c.json({ error: 'Die Aufnahme fehlt.' }, 400);
+  const buf = Buffer.from(b.data.replace(/^data:[^,]*,/, ''), 'base64');
+  if (buf.length < 512) return c.json({ error: 'Die Aufnahme ist leer.' }, 400);
+  if (buf.length > MAX_UPLOAD) return c.json({ error: 'Die Aufnahme ist zu groß.' }, 413);
+  const ms = Math.round(Number(b.ms) || 0);
+  if (ms > MAX_VOICE_MS + 5000) return c.json({ error: 'Höchstens 5 Minuten pro Sprachnachricht.' }, 400);
+  try {
+    // keep=false: nur diktiert, der Text landet im Eingabefeld, die Aufnahme wird nicht gebraucht.
+    const v = await saveVoice(root, buf, b.keep !== false);
+    return c.json({ ...v, ms });
+  } catch (e: any) { return c.json({ error: String(e?.message ?? e) }, 422); }
+});
+/** Rohdaten einer Datei im Arbeitsordner, z. B. zum Abspielen einer Sprachnachricht. */
+api.get('/agents/:id/raw', (c) => {
+  const f = wsFile(c.req.param('id'), c.req.query('path'));
+  if (!f || !f.st.isFile()) return c.json({ error: 'Datei nicht gefunden' }, 404);
+  if (!/\.(mp3|m4a|ogg|wav|webm)$/i.test(f.rel)) return c.json({ error: 'Nur Audio.' }, 400);
+  const type = { mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm' }[f.rel.split('.').pop()!.toLowerCase()]!;
+  return c.body(fs.readFileSync(f.abs), 200, { 'content-type': type, 'cache-control': 'private, max-age=86400' });
 });
 
 // ---- approvals ----

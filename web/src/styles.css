@@ -755,6 +755,23 @@ button.ev-line:hover .ev-tx { color: var(--fg); }
 .up-chip button { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--mut); }
 .up-chip button:hover { background: var(--hover); color: var(--fg); }
 .up-chip.loading { color: var(--mut); padding-right: 9px; }
+/* Sprachnachrichten */
+.rec-bar { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 2px 0; animation: rise 0.18s var(--ease); }
+.rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); flex: none; animation: pulse 1.2s ease-in-out infinite; }
+.rec-time { font-family: var(--mono); font-size: 13px; color: var(--fg2); min-width: 38px; font-variant-numeric: tabular-nums; }
+.rec-wave { flex: 1; min-width: 0; height: 26px; display: flex; align-items: center; justify-content: flex-end; gap: 2px; overflow: hidden; }
+.rec-wave i { flex: 0 0 3px; border-radius: 2px; background: var(--signal); opacity: 0.85; transition: height 0.09s linear; }
+.bub.voice { white-space: normal; padding: 9px 13px 10px; min-width: min(100%, 260px); }
+.voice-note { display: flex; align-items: center; gap: 10px; }
+.vn-play { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--signal); color: var(--on-signal); transition: transform 0.12s var(--ease); }
+.vn-play:active { transform: scale(0.93); }
+.vn-play .ic path { fill: currentColor; }
+.vn-play .spin { border-color: color-mix(in srgb, var(--on-signal) 35%, transparent); border-top-color: var(--on-signal); }
+.vn-wave { flex: 1; min-width: 120px; height: 26px; display: flex; align-items: center; gap: 2px; cursor: pointer; }
+.vn-wave i { flex: 1 1 0; max-width: 4px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 28%, transparent); transition: background 0.1s; }
+.vn-wave i.on { background: var(--signal); }
+.vn-time { font-family: var(--mono); font-size: 12px; color: var(--mut); font-variant-numeric: tabular-nums; min-width: 32px; text-align: right; }
+.vn-said { margin: 7px 0 0; font-size: 13.5px; color: var(--fg2); white-space: pre-wrap; }
 .suggest { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); z-index: 40; background: var(--card); border: 1px solid var(--line2); border-radius: var(--r-card); box-shadow: var(--shadow-pop); padding: 5px; max-width: 460px; transform-origin: bottom left; animation: pop 0.16s var(--ease); }
 .ask .suggest { top: calc(100% + 6px); bottom: auto; transform-origin: top left; }
 .ask { position: relative; }

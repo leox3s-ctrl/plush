@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { authHeaders, withToken, onTokenRefresh } from './auth';
 
 export type Step = { tool: string; label: string; ts: number };
-export type Attachment = { kind: 'approval'; id: string; text: string } | { kind: 'handoff'; agentId: string; text: string } | { kind: 'memory'; pageId: string; text: string } | { kind: 'file'; name: string; path: string } | { kind: 'routine'; id: string; text: string };
+export type Attachment = { kind: 'approval'; id: string; text: string } | { kind: 'handoff'; agentId: string; text: string } | { kind: 'memory'; pageId: string; text: string } | { kind: 'file'; name: string; path: string } | { kind: 'voice'; path: string; ms: number } | { kind: 'routine'; id: string; text: string };
 export type AgentT = { id: string; name: string; role: string; instructions: string; box: string; color: string; model: string; tools: string[]; connectors: string[]; alwaysAllow: string[]; starters: string[]; isChief?: boolean; pinned?: boolean; mode?: ModeT; hasSession: boolean; createdAt: number };
 export type ModeT = 'ask' | 'edits' | 'auto' | 'full';
 export type MessageT = { id: string; agentId: string; from: 'user' | 'agent' | 'system' | 'handoff'; by?: string; text: string; ts: number; runId?: string; steps?: Step[]; attachments?: Attachment[]; error?: boolean; threadId?: string; reaction?: string; groupId?: string };

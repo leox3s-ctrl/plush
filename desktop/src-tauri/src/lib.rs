@@ -351,14 +351,29 @@ fn new_window(app: &AppHandle, u: Url) -> NewWindowResponse<Wry> {
 
 // ---------------------------------------------------------------- Fenster
 
+/// Mikrofon für Sprachnachrichten: der verbundene Server darf es ohne WebKit-Nachfrage bei jedem Start.
+/// macOS fragt trotzdem einmal selbst (NSMicrophoneUsageDescription in Info.plist). Kamera usw. bleiben beim Standard.
+fn media_permission(app: &AppHandle, wv: &tauri::Webview<Wry>, kind: tauri::webview::PermissionKind) -> tauri::webview::PermissionResponse {
+    use tauri::webview::{PermissionKind, PermissionResponse};
+    if !matches!(kind, PermissionKind::Microphone) {
+        return PermissionResponse::Default;
+    }
+    let origin = app.state::<AppState>().origin.lock().unwrap().clone();
+    match (origin, wv.url()) {
+        (Some(o), Ok(u)) if origin_of(&u) == o => PermissionResponse::Allow,
+        _ => PermissionResponse::Deny,
+    }
+}
+
 fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
-    let (h1, h2, h3) = (app.clone(), app.clone(), app.clone());
+    let (h1, h2, h3, h4) = (app.clone(), app.clone(), app.clone(), app.clone());
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Teamwerk")
         .inner_size(1280.0, 840.0)
         .min_inner_size(820.0, 560.0)
         .on_navigation(move |u| allow_nav(&h1, u))
         .on_new_window(move |u, _| new_window(&h2, u))
+        .on_permission_request(move |wv, kind| media_permission(&h4, &wv, kind))
         .build()?;
     let win = w.clone();
     w.on_window_event(move |e| {

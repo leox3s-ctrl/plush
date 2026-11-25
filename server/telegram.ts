@@ -9,6 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { db, save, emit, upsert, log, uid, mainThread, type Approval, type Agent, type Attachment, type Run, type Thread, type TgLink } from './store.ts';
 import { tg, tgDownload, TgError, explain, esc, cut, botToken } from './notify.ts';
 import { startRun, stopRun, decide, isBusy, workspaceOf } from './runtime.ts';
+import { saveVoice, MAX_VOICE_MS } from './voice.ts';
 
 const cfg = () => db.settings.telegramChat ?? { on: false, links: [] };
 const linkOf = (chatId: string) => cfg().links.find((l) => l.chatId === chatId);
@@ -226,9 +227,9 @@ function saveUpload(agentId: string, name: string, buf: Buffer): string {
 }
 
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
-/** What the message carries, if it is a file we accept. kind 'voice' is refused (no transcript yet). */
+/** What the message carries, if it is a file we accept. Voice messages are handled before (receiveVoice). */
 function fileOf(msg: any): { id: string; name: string; size?: number } | { refuse: string } | null {
-  if (msg.voice || msg.video_note) return { refuse: 'Sprachnachrichten und Videonachrichten kann ich noch nicht abhören. Schreib mir bitte, oder schick eine Datei.' };
+  if (msg.video_note) return { refuse: 'Videonachrichten kann ich nicht ansehen. Schick mir lieber eine Sprachnachricht, schreib mir oder schick eine Datei.' };
   if (msg.sticker) return { refuse: 'Sticker verstehe ich nicht. Schreib mir einfach.' };
   if (msg.document) return { id: msg.document.file_id, name: msg.document.file_name || `datei-${stamp()}`, size: msg.document.file_size };
   if (Array.isArray(msg.photo) && msg.photo.length) { const p = msg.photo[msg.photo.length - 1]; return { id: p.file_id, name: `foto-${stamp()}.jpg`, size: p.file_size }; }
@@ -262,7 +263,7 @@ export function chatOfRun(runId?: string, depth = 0): string | undefined {
   return run.parentRunId ? chatOfRun(run.parentRunId, depth + 1) : undefined;
 }
 
-const HELP = (agent?: Agent) => `Du schreibst mit ${agent ? `<b>${esc(agent.name)}</b>` : 'deinem Team'} aus „${esc(db.settings.workspace)}“. Schreib einfach los, Dateien und Fotos kannst du mitschicken.
+const HELP = (agent?: Agent) => `Du schreibst mit ${agent ? `<b>${esc(agent.name)}</b>` : 'deinem Team'} aus „${esc(db.settings.workspace)}“. Schreib einfach los oder schick eine Sprachnachricht. Dateien und Fotos kannst du mitschicken.
 
 /agent – mit einem anderen Agenten schreiben
 /neu – neues Gespräch beginnen
@@ -336,6 +337,7 @@ export async function onTgMessage(msg: any): Promise<void> {
   const agent = agentOf(l);
   if (!agent) return void (await say(chatId, 'In diesem Team gibt es keinen Agenten.'));
 
+  if (msg.voice) return void (await receiveVoice(msg, l, agent));
   const file = fileOf(msg);
   if (file && 'refuse' in file) return void (await say(chatId, file.refuse));
   if (file) return void (await receiveFile(msg, l, agent, file));
@@ -365,7 +367,7 @@ export async function onTgMessage(msg: any): Promise<void> {
 }
 
 /** A text (and maybe files) from a linked chat: answers an open question, or becomes an order for the agent. */
-async function order(l: TgLink, agent: Agent, body: string, files: string[] = [], msgId?: number) {
+async function order(l: TgLink, agent: Agent, body: string, files: string[] = [], msgId?: number, voice?: { path: string; ms: number }) {
   const chatId = l.chatId;
   const q = openQuestions(chatId)[0];
   const answer = files.length ? `${body}\n\nDateien in deinem Arbeitsordner: ${files.join(', ')}`.trim() : body;
@@ -376,7 +378,7 @@ async function order(l: TgLink, agent: Agent, body: string, files: string[] = []
   }
   const thread = threadFor(l, agent);
   const busy = isBusy(agent.id);
-  startRun(agent.id, body, { trigger: 'chat', by: `Telegram · ${l.name}`, threadId: thread.id, queue: true, files, tgMsg: msgId });
+  startRun(agent.id, body, { trigger: 'chat', by: `Telegram · ${l.name}`, threadId: thread.id, queue: true, files, tgMsg: msgId, voice });
   // Queued: a ✍ on the message instead of a "Notiert." message.
   if (busy && !(await react(chatId, msgId, '✍'))) await say(chatId, `Notiert. ${esc(agent.name)} arbeitet gerade noch an etwas anderem und macht danach damit weiter.`);
   startTyping(chatId);
@@ -408,6 +410,31 @@ async function receiveFile(msg: any, l: TgLink, agent: Agent, f: { id: string; n
   cur.timer = setTimeout(() => { albums.delete(group); void order(l, agent, cur.caption || `Schau dir die ${cur.files.length} angehängten Dateien an.`, cur.files.slice(0, 10), cur.msgId); }, 1500);
   albums.set(group, cur);
   startTyping(chatId);
+}
+
+/** Sprachnachricht aus dem Chat: laden, lokal verschriften (server/voice.ts), dann wie ein Text behandeln. */
+async function receiveVoice(msg: any, l: TgLink, agent: Agent) {
+  const chatId = l.chatId;
+  const v = msg.voice;
+  const sec = Number(v.duration) || 0;
+  if (sec * 1000 > MAX_VOICE_MS) return void (await say(chatId, `Sprachnachrichten bis ${MAX_VOICE_MS / 60000} Minuten kann ich verschriften. Diese ist länger, teil sie bitte auf.`));
+  if (v.file_size && v.file_size > RECEIVE_MAX) return void (await say(chatId, 'Diese Sprachnachricht ist zu groß.'));
+  // Verschriften kann auf dem VPS einige Sekunden dauern; so lange zeigt der Chat „schreibt …“.
+  startTyping(chatId);
+  let buf: Buffer;
+  try {
+    const info = await tg('getFile', { file_id: v.file_id });
+    buf = await tgDownload(String(info.file_path ?? ''), RECEIVE_MAX);
+  } catch (e) {
+    console.error('[telegram] Sprachnachricht konnte nicht geladen werden:', e instanceof Error ? e.message : e);
+    stopTyping(chatId);
+    return void (await say(chatId, 'Die Sprachnachricht konnte ich nicht laden. Versuch es noch einmal.'));
+  }
+  let got: { path?: string; text: string };
+  try { got = await saveVoice(workspaceOf(agent.id), buf); }
+  catch (e) { stopTyping(chatId); return void (await say(chatId, esc(e instanceof Error ? e.message : String(e)))); }
+  log('Telegram', `${l.name} schickt ${agent.name} per Telegram eine Sprachnachricht`);
+  await order(l, agent, cut(got.text, 8000), [], msg.message_id, got.path ? { path: got.path, ms: Math.round(sec * 1000) } : undefined);
 }
 
 /** Inline buttons from the chat (agent choice). Returns false if the button isn't ours. */

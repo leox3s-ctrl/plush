@@ -5,6 +5,7 @@ import { Select } from './select';
 import { ModePicker, cycleMode } from './freiraum';
 import { go, act, toast, agentName, modelOpts, modelShown, typing, calm, markSeen } from './bus';
 import { newThread } from './threads';
+import { useRecorder, RecordBar, VoiceNote, canRecord } from './voice';
 
 /* ---------------- helpers ---------------- */
 const REPLY = /\n?[ \t]*\[\[Antworten:\s*([^\]]+)\]\]\s*$/;
@@ -230,14 +231,13 @@ export function useSuggest(s: State, el: RefObject<HTMLTextAreaElement | HTMLInp
 
 /* ---------------- composer ---------------- */
 type Up = { name: string; path: string; size: number };
-const SR: any = typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
+type Voice = { path: string; ms: number };
 
-function Composer({ s, agent, busy, starters, onSend }: { s: State; agent: AgentT; busy: boolean; starters: boolean; onSend: (text: string, files: string[]) => Promise<unknown> }) {
+function Composer({ s, agent, busy, starters, onSend }: { s: State; agent: AgentT; busy: boolean; starters: boolean; onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown> }) {
   const [text, setText] = useState('');
   const [files, setFiles] = useState<Up[]>([]);
   const [loading, setLoading] = useState(0);
   const [drag, setDrag] = useState(false);
-  const [rec, setRec] = useState<any>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const slash: Item[] = [
@@ -260,18 +260,19 @@ function Composer({ s, agent, busy, starters, onSend }: { s: State; agent: Agent
       r.readAsDataURL(f);
     }
   };
-  const dictate = () => {
-    if (rec) { rec.stop(); return; }
-    const r = new SR(); r.lang = 'de-DE'; r.interimResults = true; r.continuous = true;
-    const base = text ? text.replace(/\s*$/, ' ') : '';
-    r.onresult = (e: any) => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; setText(base + t); };
-    r.onend = () => setRec(null);
-    r.onerror = (e: any) => { setRec(null); if (e.error === 'not-allowed') toast('Kein Zugriff aufs Mikrofon.'); };
-    r.start(); setRec(r);
+  /* Sprachnachricht: senden schickt die Aufnahme samt Verschriftung, „Als Text“ setzt nur den Text ins Feld. */
+  const intoField = (t: string) => { setText((x) => (x ? x.replace(/\s*$/, ' ') : '') + t); requestAnimationFrame(() => ta.current?.focus()); };
+  const voiceDone = async (sendIt: boolean) => {
+    const v = await vr.finish(sendIt);
+    if (!v) return;
+    if (!sendIt || !v.path) return intoField(v.text);
+    // Klappt das Senden nicht (Agent inzwischen beschäftigt), geht der Text nicht verloren.
+    const ok = await onSend(v.text, files.map((f) => f.path), { path: v.path, ms: v.ms });
+    if (ok) setFiles([]); else intoField(v.text);
   };
+  const vr = useRecorder(agent.id, () => void voiceDone(false));
   const send = (t = text) => {
-    if (!t.trim() || busy || loading) return;
-    rec?.stop();
+    if (!t.trim() || busy || loading || vr.busy) return;
     onSend(t.trim(), files.map((f) => f.path)).then((ok) => { if (ok) { setText(''); setFiles([]); sg.close(); } });
   };
   return (
@@ -282,12 +283,14 @@ function Composer({ s, agent, busy, starters, onSend }: { s: State; agent: Agent
           onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(true); } }} onDragLeave={() => setDrag(false)}
           onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files); } }}>
           {sg.menu}
-          {(files.length > 0 || loading > 0) && (
+          {(files.length > 0 || loading > 0 || vr.busy) && (
             <div className="up-row">
               {files.map((f) => <span key={f.path} className="up-chip"><Icon n="file" size={13} />{f.name}<button aria-label={`${f.name} entfernen`} onClick={() => setFiles((x) => x.filter((y) => y !== f))}><Icon n="x" size={12} /></button></span>)}
               {loading > 0 && <span className="up-chip loading"><i className="spin" />lädt hoch …</span>}
+              {vr.busy && <span className="up-chip loading"><i className="spin" />Sprachnachricht wird verschriftet …</span>}
             </div>
           )}
+          {vr.on ? <RecordBar ms={vr.ms} levels={vr.levels} canSend={!busy} who={agent.name} onCancel={vr.cancel} onText={() => void voiceDone(false)} onSend={() => void voiceDone(true)} /> : <>
           <textarea ref={ta} rows={1} value={text} placeholder={`Auftrag für ${agent.name} · @ holt Kollegen dazu, / für Vorlagen`} aria-label={`Auftrag für ${agent.name}`}
             onChange={(e) => { setText(e.target.value); sg.scan(e.target.value, e.target.selectionStart ?? e.target.value.length); }}
             onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); upload(e.clipboardData.files); } }}
@@ -299,10 +302,11 @@ function Composer({ s, agent, busy, starters, onSend }: { s: State; agent: Agent
             <span className="grow" />
             <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) upload(e.target.files); e.target.value = ''; }} />
             <button className="mini lg" title="Datei anhängen (oder hineinziehen)" aria-label="Datei anhängen" onClick={() => picker.current?.click()}><Icon n="clip" size={16} /></button>
-            {SR && <button className={'mini lg' + (rec ? ' rec' : '')} title={rec ? 'Diktat beenden' : 'Diktieren (Spracherkennung deines Browsers)'} aria-label={rec ? 'Diktat beenden' : 'Diktieren'} aria-pressed={!!rec} onClick={dictate}><Icon n="mic" size={16} /></button>}
+            {canRecord && <button className="mini lg" title="Sprachnachricht aufnehmen" aria-label="Sprachnachricht aufnehmen" disabled={vr.busy} onClick={() => void vr.start()}><Icon n="mic" size={16} /></button>}
             {busy ? <button className="round stop" aria-label="Anhalten" title="Anhalten" onClick={() => act(call<{ dropped: number }>('POST', `/agents/${agent.id}/stop`)).then((r) => r?.dropped && toast(`Angehalten. ${r.dropped} ${r.dropped === 1 ? 'wartender Auftrag' : 'wartende Aufträge'} verworfen.`))}><Icon n="stop" size={16} /></button>
-              : <button className="round relief" aria-label="Abschicken" title="Abschicken (Enter)" disabled={!text.trim() || loading > 0} onClick={() => send()}><Icon n="send" size={17} /></button>}
+              : <button className="round relief" aria-label="Abschicken" title="Abschicken (Enter)" disabled={!text.trim() || loading > 0 || vr.busy} onClick={() => send()}><Icon n="send" size={17} /></button>}
           </div>
+          </>}
         </div>
       </div>
     </div>
@@ -351,7 +355,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
   useLayoutEffect(() => { const b = box.current; if (b && stick.current) b.scrollTop = b.scrollHeight; }, [msgs.length, live, openAp.length, cur?.steps.length]);
   useEffect(() => { if (document.visibilityState === 'visible') markSeen(agent.id, msgs.at(-1)?.ts ?? Date.now()); }, [agent.id, msgs.length]);
   const known = s.threads?.some((t) => t.id === threadId);
-  const send = (text: string, files: string[] = []) => { stick.current = true; return act(call('POST', `/agents/${agent.id}/message`, { text, ...(files.length ? { files } : {}), ...(known ? { threadId } : {}) })); };
+  const send = (text: string, files: string[] = [], voice?: Voice) => { stick.current = true; return act(call('POST', `/agents/${agent.id}/message`, { text, ...(files.length ? { files } : {}), ...(voice ? { voice } : {}), ...(known ? { threadId } : {}) })); };
   const runOf = (id?: string) => s.runs.find((r) => r.id === id);
   const kids = (runId?: string) => (runId ? s.runs.filter((r) => r.parentRunId === runId) : []);
   const fileRefs = (m: MessageT) => (m.attachments ?? []).filter((a): a is Extract<Attachment, { kind: 'file' }> => a.kind === 'file').map((a) => ({ agentId: m.agentId, path: a.path, name: a.name }));
@@ -360,10 +364,12 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
     if (m.from === 'system') return systemEvent(m);
     if (m.from === 'user') {
       const fs = fileRefs(m);
+      const vo = m.attachments?.find((a): a is Extract<Attachment, { kind: 'voice' }> => a.kind === 'voice');
       return (
         <div key={m.id} className="msg me">
           {m.by && m.by !== s.me?.name && <span className="msg-by">{m.by}</span>}
-          <div className="bub"><Mentions s={s} text={m.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '')} /></div>
+          {vo ? <div className="bub voice"><VoiceNote agentId={m.agentId} path={vo.path} ms={vo.ms} /><p className="vn-said" title="Automatisch verschriftet">{m.text}</p></div>
+            : <div className="bub"><Mentions s={s} text={m.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '')} /></div>}
           {m.reaction && <span className="react" title={`Reaktion von ${agent.name}`}>{m.reaction}</span>}
           {fs.length > 0 && <div className="files mine">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} />)}</div>}
         </div>

@@ -594,18 +594,20 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
 /** files: workspace-relative paths (already validated), listed in the prompt and shown on the message.
  *  queue: a chat order waits for the current run instead of being refused (Telegram).
  *  skipIf: checked when a queued order is due; true drops it (a group turn whose round was stopped meanwhile). */
-export function startRun(agentId: string, prompt: string, o: { trigger: Run['trigger']; by?: string; depth?: number; parentRunId?: string; files?: string[]; threadId?: string; queue?: boolean; tgMsg?: number; skipIf?: () => boolean }): Run | null {
+export function startRun(agentId: string, prompt: string, o: { trigger: Run['trigger']; by?: string; depth?: number; parentRunId?: string; files?: string[]; threadId?: string; queue?: boolean; tgMsg?: number; skipIf?: () => boolean; voice?: { path: string; ms: number } }): Run | null {
   const agent = db.agents.find((a) => a.id === agentId);
   if (!agent) return null;
   const files = o.files ?? [];
-  const full = files.length ? `${prompt}\n\nAngehängte Dateien in deinem Arbeitsordner:\n${files.map((f) => '- ' + f).join('\n')}` : prompt;
+  const said = o.voice ? `[Sprachnachricht, automatisch verschriftet. Einzelne Wörter können falsch verstanden sein.]\n${prompt}` : prompt;
+  const full = files.length ? `${said}\n\nAngehängte Dateien in deinem Arbeitsordner:\n${files.map((f) => '- ' + f).join('\n')}` : said;
+  const attachments = [...(o.voice ? [{ kind: 'voice' as const, ...o.voice }] : []), ...files.map((f) => ({ kind: 'file' as const, name: path.posix.basename(f), path: f }))];
   const go = (): Run | null => {
     if (o.skipIf?.()) return null;
     const thread = db.threads.find((t) => t.id === o.threadId && t.agentId === agentId) ?? mainThread(agentId);
     const run: Run = { id: uid('r_'), agentId, threadId: thread.id, trigger: o.trigger, title: short(prompt, 90), status: 'running', startedAt: Date.now(), steps: [], ...(o.parentRunId ? { parentRunId: o.parentRunId } : {}), ...(o.tgMsg ? { tgMsg: o.tgMsg } : {}) };
     upsert('runs', run);
     // A group turn's prompt is Teamwerk talking to the agent; the group shows the conversation itself.
-    if (o.trigger !== 'group') post({ agentId, threadId: thread.id, from: o.trigger === 'chat' ? 'user' : 'handoff', by: o.by, text: prompt, runId: run.id, ...(files.length ? { attachments: files.map((f) => ({ kind: 'file' as const, name: path.posix.basename(f), path: f })) } : {}) });
+    if (o.trigger !== 'group') post({ agentId, threadId: thread.id, from: o.trigger === 'chat' ? 'user' : 'handoff', by: o.by, text: prompt, runId: run.id, ...(attachments.length ? { attachments } : {}) });
     if (o.trigger === 'chat') log(o.by ?? 'Du', `Auftrag an ${agent.name}: ${short(prompt, 120)}`);
     void exec(agent, run, full, o.depth ?? 0, thread);
     return run;
