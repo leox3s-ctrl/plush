@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID, randomBytes } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 export const DATA = path.resolve(process.env.TEAMWERK_DATA ?? 'data');
 fs.mkdirSync(path.join(DATA, 'workspaces'), { recursive: true });
@@ -120,9 +121,21 @@ export type VaultEntry = {
   key: string; description: string; url?: string; username?: string;
   sharedWithAll: boolean; agentIds: string[]; createdAt: number; updatedAt: number; lastUsedAt?: number; lastUsedBy?: string;
 };
+/**
+ * Ein Mensch im Team. Zugang hat, wer hier steht oder in TEAMWERK_ALLOWED_EMAILS (die sind immer Admin
+ * und lassen sich in der App nicht entfernen). admin: verwaltet zusätzlich Mitglieder, Modelle,
+ * Verbindungen, Tresor, Freiraum und Einstellungen · member: arbeitet mit den Agenten.
+ */
+export type Role = 'admin' | 'member';
+export type Member = {
+  id: string; email: string; name: string; role: Role; invitedAt: number; invitedBy?: string;
+  /** Erste Anmeldung; fehlt, solange die Einladung offen ist. */
+  joinedAt?: number; lastSeenAt?: number;
+};
 export type DB = {
   settings: Settings; agents: Agent[]; messages: Message[]; runs: Run[]; approvals: Approval[];
   routines: Routine[]; pages: Page[]; connectors: Connector[]; log: LogEntry[]; vault: VaultEntry[]; threads: Thread[];
+  members: Member[];
 };
 
 export const uid = (p = '') => p + randomUUID().replace(/-/g, '').slice(0, 10);
@@ -171,7 +184,7 @@ function seed(): DB {
         instructions: 'Du suchst Unternehmen und Ansprechpartner, die zum Angebot im Wissen passen, begründest kurz, warum sie passen, und entwirfst eine persönliche Erstansprache. Nichts wird ohne Freigabe verschickt.',
         starters: ['Finde zehn Unternehmen, die zu unserem Angebot passen', 'Entwirf eine Erstansprache für …', 'Schreib eine Nachfass-Nachricht nach zehn Tagen'] }),
     ],
-    messages: [], runs: [], approvals: [], routines: [], connectors: [], vault: [], threads: [],
+    messages: [], runs: [], approvals: [], routines: [], connectors: [], vault: [], threads: [], members: [],
     pages: [
       { id: uid('p_'), title: 'Angebot', body: '', updatedAt: t, notes: [] },
       { id: uid('p_'), title: 'Zielgruppe', body: '', updatedAt: t, notes: [] },
@@ -202,6 +215,7 @@ function migrate(d: DB): DB {
   d.settings.notify = { telegram: !!d.settings.notify.telegram, chatId: String(d.settings.notify.chatId ?? '') };
   if (!Array.isArray(d.vault)) d.vault = [];
   if (!Array.isArray(d.threads)) d.threads = [];
+  if (!Array.isArray(d.members)) d.members = [];
   for (const a of d.agents) if (a.sessionId && !d.threads.some((t) => t.agentId === a.id && t.main)) {
     d.threads.push({ id: 't_' + a.id, agentId: a.id, title: 'Hauptgespräch', main: true, sessionId: a.sessionId, createdAt: a.createdAt, updatedAt: Date.now() });
     a.sessionId = undefined;
@@ -269,19 +283,28 @@ type Listener = (ev: any) => void;
 const listeners = new Set<Listener>();
 export const subscribe = (l: Listener) => { listeners.add(l); return () => listeners.delete(l); };
 export function emit(ev: any) { for (const l of listeners) { try { l(ev); } catch {} } }
-export function upsert<K extends 'agents' | 'messages' | 'runs' | 'approvals' | 'routines' | 'pages' | 'connectors' | 'vault' | 'threads'>(coll: K, item: DB[K][number]) {
+export function upsert<K extends 'agents' | 'messages' | 'runs' | 'approvals' | 'routines' | 'pages' | 'connectors' | 'vault' | 'threads' | 'members'>(coll: K, item: DB[K][number]) {
   const arr = db[coll] as any[];
   const i = arr.findIndex((x) => x.id === (item as any).id);
   if (i >= 0) arr[i] = item; else arr.push(item);
   save();
   emit({ type: 'upsert', coll, item: coll === 'agents' ? publicAgent(item as Agent) : coll === 'threads' ? publicThread(item as Thread) : item });
 }
-export function remove(coll: 'agents' | 'routines' | 'pages' | 'connectors' | 'vault' | 'threads', id: string) {
+export function remove(coll: 'agents' | 'routines' | 'pages' | 'connectors' | 'vault' | 'threads' | 'members', id: string) {
   (db as any)[coll] = (db[coll] as any[]).filter((x) => x.id !== id);
   save();
   emit({ type: 'remove', coll, id });
 }
+/** Wer die aktuelle Anfrage stellt (nur mit Anmeldung). Läufe, die sie startet, erben das. */
+export const actorStore = new AsyncLocalStorage<Member>();
+export const actor = () => actorStore.getStore();
+/** Ohne Anmeldung gibt es nur dich, und du darfst alles. */
+export const isAdmin = () => (actor()?.role ?? 'admin') === 'admin';
+/** „Du“ wird mit Anmeldung zum Namen, damit im Team sichtbar ist, wer was getan hat. */
+export const me = () => actor()?.name ?? 'Du';
+
 export function log(who: string, what: string) {
+  if (who === 'Du') who = me();
   const e = { id: uid('l_'), ts: Date.now(), who, what: what.length > 220 ? what.slice(0, 220) + '…' : what };
   db.log.push(e); save(); emit({ type: 'upsert', coll: 'log', item: e });
 }

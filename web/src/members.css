@@ -1,0 +1,46 @@
+/* Mitglieder: Menschen im Team. Gleiche Bausteine wie Bereiche und Toggles in den Einstellungen. */
+.face { --s: 32px; width: var(--s); height: var(--s); flex: none; display: inline-grid; place-items: center; border-radius: calc(var(--s) * 0.3);
+  background: color-mix(in oklab, var(--c) 22%, var(--card2)); color: color-mix(in oklab, var(--c), var(--fg) 45%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c) 40%, transparent);
+  font: 600 calc(var(--s) * 0.36) / 1 var(--mono); letter-spacing: -0.04em; user-select: none; }
+
+.mem-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; }
+.mem { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-top: 1px solid var(--line); border-radius: 0; transition: background 0.12s; }
+.mem:first-child { border-top: 0; }
+.mem:hover { background: var(--hover); border-radius: var(--r-ctl); }
+.mem:hover + .mem { border-top-color: transparent; }
+.mem.pending .face { opacity: 0.55; box-shadow: inset 0 0 0 1px var(--line2); background: transparent; color: var(--mut); border: 1px dashed var(--line2); }
+.mem-who { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.mem-who b, .mem-who .boxname { font-weight: 550; padding: 0; align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mem-who small { display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mem-who input { padding: 4px 8px; max-width: 260px; }
+.mem-fixed { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--dim); font-family: var(--mono); }
+.mem-status { flex: none; min-width: 96px; text-align: right; }
+.mem .seg button:disabled { cursor: default; opacity: 0.55; }
+.mem .seg button:disabled.on { opacity: 0.8; }
+.mem-acts { flex: none; display: flex; align-items: center; gap: 2px; min-width: 52px; justify-content: flex-end; }
+.mem-acts .btn.small { padding: 3px 9px; font-size: 12.5px; }
+.mem-empty { padding: 6px 0 2px; }
+
+.mem-invite { display: flex; flex-direction: column; gap: 12px; }
+.mem-invite input[aria-invalid] { box-shadow: inset 0 0 0 1px var(--warn); }
+.mem-invite-foot { gap: 12px; }
+
+.mem-note { flex-direction: row; align-items: flex-start; gap: 12px; }
+.mem-note > .prow-ic { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: var(--r-ctl); background: var(--card2); color: var(--fg2); box-shadow: inset 0 0 0 1px var(--line); }
+.mem-note b { font-weight: 550; }
+.mem-note p { margin-top: 2px; }
+
+@media (max-width: 720px) {
+  .mem { flex-wrap: wrap; row-gap: 8px; }
+  .mem-who { flex-basis: calc(100% - 110px); }
+  .mem-status { min-width: 0; text-align: left; margin-left: 46px; }
+}
+
+/* Teammenü: kleine Gesichter statt Zahl */
+.wsm-faces { display: inline-flex; align-items: center; margin-left: auto; }
+.wsm-faces .face { margin-left: -5px; box-shadow: 0 0 0 2px var(--card), inset 0 0 0 1px color-mix(in oklab, var(--c) 40%, transparent); }
+.wsm-faces small { margin-left: 5px; font-family: var(--mono); font-size: 11px; }
+/* Chat: wer aus dem Team den Auftrag gegeben hat */
+.msg.me .msg-by { align-self: flex-end; font-size: 11.5px; color: var(--dim); margin: 0 4px -2px; }
+.wsm-item > .wsm-faces { flex: none; }

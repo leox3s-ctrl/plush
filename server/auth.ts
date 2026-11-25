@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import type { MiddlewareHandler } from 'hono';
+import { db, upsert, uid, actorStore, type Member } from './store.ts';
 
 /**
  * Login über Supabase Auth. Die Oberfläche meldet sich bei Supabase an und schickt das
@@ -10,6 +11,27 @@ const BASE = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
 const SECRET = process.env.SUPABASE_JWT_SECRET?.trim();
 const ALLOWED = (process.env.TEAMWERK_ALLOWED_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 export const authOn = !!BASE;
+/** Fest eingetragene Admins aus der Umgebung. Sie kommen immer rein, auch wenn die Mitgliederliste leer ist. */
+export const fixedEmails = ALLOWED;
+export const isFixed = (email: string) => ALLOWED.includes(email.toLowerCase());
+export const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+export const nameFrom = (email: string) => { const n = email.split('@')[0].split(/[._-]+/)[0] ?? ''; return n ? n[0].toUpperCase() + n.slice(1) : email; };
+
+/** Mitglied zur Anmeldung. Feste Admins werden beim ersten Mal angelegt. Merkt sich erste und letzte Anmeldung. */
+function memberFor(email: string, meta: Record<string, unknown>): Member | undefined {
+  let m = db.members.find((x) => x.email === email);
+  const fixed = isFixed(email);
+  if (!m && !fixed) return undefined;
+  const now = Date.now();
+  const metaName = String(meta.name ?? meta.full_name ?? '').trim().slice(0, 40);
+  if (!m) { m = { id: uid('m_'), email, name: metaName || nameFrom(email), role: 'admin', invitedAt: now, joinedAt: now, lastSeenAt: now }; upsert('members', m); return m; }
+  let dirty = false;
+  if (fixed && m.role !== 'admin') { m.role = 'admin'; dirty = true; }
+  if (!m.joinedAt) { m.joinedAt = now; dirty = true; }
+  if (!m.lastSeenAt || now - m.lastSeenAt > 5 * 60_000) { m.lastSeenAt = now; dirty = true; }
+  if (dirty) upsert('members', m);
+  return m;
+}
 
 const jwks = BASE ? createRemoteJWKSet(new URL(`${BASE}/auth/v1/.well-known/jwks.json`)) : null;
 const keyFor: JWTVerifyGetKey = async (header, token) => {
@@ -30,23 +52,25 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
   const token = h?.startsWith('Bearer ') ? h.slice(7) : c.req.method === 'GET' ? c.req.query('access_token') : undefined;
   if (!token) return c.json({ error: 'Bitte melde dich an.' }, 401);
   let email = '';
+  let meta: Record<string, unknown> = {};
   try {
     const { payload } = await jwtVerify(token, keyFor, { issuer: `${BASE}/auth/v1`, audience: 'authenticated' });
     if (payload.role !== 'authenticated') throw new Error('role');
     email = String(payload.email ?? '').toLowerCase();
+    if (payload.user_metadata && typeof payload.user_metadata === 'object') meta = payload.user_metadata as Record<string, unknown>;
   } catch {
     return c.json({ error: 'Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.' }, 401);
   }
-  if (!email || !ALLOWED.includes(email))
-    return c.json({ error: `Für ${email || 'dieses Konto'} ist Teamwerk nicht freigeschaltet.`, code: 'not_allowed' }, 403);
-  return next();
+  const m = email ? memberFor(email, meta) : undefined;
+  if (!m) return c.json({ error: `Für ${email || 'dieses Konto'} ist Teamwerk nicht freigeschaltet. Bitte jemanden mit Admin-Rechten in deinem Team, dich unter Einstellungen → Mitglieder einzuladen.`, code: 'not_allowed' }, 403);
+  return actorStore.run(m, () => next());
 };
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
 /** Ohne Anmeldung nie offen ins Netz. */
 export function assertSafeBind(hostname: string) {
   if (authOn) {
-    if (!ALLOWED.length) console.warn('Anmeldung ist an, aber TEAMWERK_ALLOWED_EMAILS ist leer: niemand kommt rein.');
+    if (!ALLOWED.length && !db.members.some((m) => m.role === 'admin')) console.warn('Anmeldung ist an, aber TEAMWERK_ALLOWED_EMAILS ist leer und es gibt keine Admins: niemand kommt rein.');
     return;
   }
   if (!LOOPBACK.has(hostname)) {

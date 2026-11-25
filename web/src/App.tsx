@@ -522,7 +522,7 @@ function Inbox({ s }: { s: State }) {
                           <span><b>{agentName(s, a.agentId)}</b>{a.title}</span>
                           {extra && <small>{a.answer ? `„${a.answer}“` : a.reason}</small>}
                         </div>
-                        <span className={'ib-pill t-' + d.tone}>{d.label}{a.decidedBy === 'Autopilot' ? ' · Prüfer' : a.decidedBy === 'Freie Hand' ? ' · Freie Hand' : ''}</span>
+                        <span className={'ib-pill t-' + d.tone}>{d.label}{a.decidedBy === 'Autopilot' ? ' · Prüfer' : a.decidedBy === 'Freie Hand' ? ' · Freie Hand' : a.decidedBy && a.decidedBy !== 'Du' && a.decidedBy !== s.me?.name ? ` · ${a.decidedBy}` : ''}</span>
                         <time title={new Date(t).toLocaleString('de-DE')}>{clock(t)}</time>
                       </li>
                     );

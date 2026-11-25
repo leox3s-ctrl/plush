@@ -360,6 +360,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
       const fs = fileRefs(m);
       return (
         <div key={m.id} className="msg me">
+          {m.by && m.by !== s.me?.name && <span className="msg-by">{m.by}</span>}
           <div className="bub"><Mentions s={s} text={m.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '')} /></div>
           {m.reaction && <span className="react" title={`Reaktion von ${agent.name}`}>{m.reaction}</span>}
           {fs.length > 0 && <div className="files mine">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} />)}</div>}
