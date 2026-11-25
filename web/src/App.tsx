@@ -1,15 +1,15 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { useStore, useOffline, call, ago, clock, when, dur, cadence, everyOf, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, threadsOf } from './api';
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useStore, useOffline, call, ago, clock, when, dur, cadence, everyOf, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, threadsOf, openAsks } from './api';
 import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold } from './ui';
 import { Chat, ApprovalCard, useSuggest } from './chat';
 import { go, toast, act, agentName, modelOpts, modelShown, modelsOf, typing, setToastSink, useSeen, unreadOf, markSeen, seenNow, type ToastT } from './bus';
 import { Select, type Opt } from './select';
 import { usePrefs, setPrefs, getPrefs, nextTheme, useAlerts, confetti, calmNow } from './prefs';
-import { Settings, WorkspaceMenu, Shortcuts, useGoKeys } from './settings';
-import { AgentSetup } from './agent-setup';
+import { Settings, WorkspaceMenu, ProfileMenu, Shortcuts, useGoKeys } from './settings';
+import { AgentPanel } from './agent-setup';
 // noVNC only loads when someone opens the screen tab.
 const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })));
-import { ThreadList } from './threads';
+import { ThreadTree } from './threads';
 import { HireDialog } from './hire';
 import './hire.css';
 import './provider.css';
@@ -22,7 +22,7 @@ import { Freiraum, modeLabel } from './freiraum';
 import { tokenNow } from './auth';
 import { GroupNav, GroupSheet, GroupView, groupUnread } from './groups';
 import './groups.css';
-import { Members } from './members';
+import { Members, Face } from './members';
 import { Onboarding, StartNav, useFirstRun, takeDraft } from './onboarding';
 
 function useRoute() {
@@ -102,6 +102,7 @@ export function App() {
   const [msg, setMsg] = useState<ToastT | null>(null);
   const [keys, setKeys] = useState(false);
   const [wsm, setWsm] = useState(false);
+  const [pm, setPm] = useState(false);
   useGoKeys(() => setKeys(true), cycleTheme);
   useEffect(() => { let t: any, n = 0; setToastSink((x) => { setMsg({ ...x, id: ++n }); clearTimeout(t); t = setTimeout(() => setMsg(null), x.undo ? 6000 : 3200); }); }, []);
   useEffect(() => {
@@ -135,8 +136,9 @@ export function App() {
   else view = <Board s={s} />;
   return (
     <div className={'app' + (nav ? ' nav-open' : '')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
-      <Sidebar s={s} route={route} arg={arg} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />
-      {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} onKeys={() => setKeys(true)} />}
+      <Sidebar s={s} route={route} arg={arg} sub={sub} onSearch={() => setPal(true)} menu={wsm} onMenu={() => { setPm(false); setWsm(!wsm); }} profile={pm} onProfile={() => { setWsm(false); setPm(!pm); }} />
+      {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} />}
+      {pm && <ProfileMenu s={s} close={() => setPm(false)} onKeys={() => setKeys(true)} />}
       {keys && <Shortcuts close={() => setKeys(false)} />}
       <Resizer width={sideW} set={setSideW} app={appRef} />
       <div className="veil" onClick={() => setNav(false)} />
@@ -154,23 +156,26 @@ export function App() {
 }
 
 /* ---------------- sidebar ---------------- */
-function Sidebar({ s, route, arg, onSearch, menu, onMenu }: { s: State; route: string; arg?: string; onSearch: () => void; menu: boolean; onMenu: () => void }) {
-  const open = s.approvals.filter((a) => a.status === 'open').length;
-  const item = (id: string, icon: string, label: string, badge?: number) => (
-    <button className={'nav' + (route === id ? ' on' : '')} aria-current={route === id ? 'page' : undefined} onClick={() => go(id)}><Icon n={icon} /><span>{label}</span>{badge ? <em key={badge} className="badge warn">{badge}</em> : null}</button>
-  );
+function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu, profile, onProfile }: { s: State; route: string; arg?: string; sub?: string; onSearch: () => void; menu: boolean; onMenu: () => void; profile: boolean; onProfile: () => void }) {
   const seen = useSeen();
   const gone = usePending();
+  const asks = openAsks(s).filter((x) => !x.groupId);
+  const openThread = sub;
   const row = (a: AgentT) => {
     const st = statusOf(s, a.id);
     const last = [...s.messages].reverse().find((m) => m.agentId === a.id && m.from !== 'system' && !m.groupId);
     const sub = st === 'running' ? currentStep(s, a.id) ?? 'arbeitet …' : st === 'waiting' ? 'wartet auf dich' : last ? last.text.replace(/\[\[Antworten:[^\]]*\]\]/g, '').replace(/[#*`>\n]+/g, ' ').slice(0, 80) : a.role;
     const here = route === 'a' && arg === a.id;
     const unread = here ? 0 : unreadOf(s, seen, a.id);
+    // Wartet hier eine Freigabe oder Frage, führt der Klick in das Gespräch, in dem sie steht.
+    const mine = asks.filter((x) => x.a.agentId === a.id);
+    const to = mine.length && !(s.threads ?? []).find((t) => t.id === mine[0].threadId)?.main ? `a/${a.id}/${mine[0].threadId}` : 'a/' + a.id;
+    const label = mine.length ? `${a.name}, ${mine.length} ${mine.length === 1 ? 'wartet' : 'warten'} auf dich` : unread ? `${a.name}, ${unread} neu` : undefined;
     return (
-      <div key={a.id} className={'agent-row' + (a.isChief ? ' chief' : '')}>
-        <button className={'agent' + (here ? ' on' : '') + (unread ? ' unread' : '')} aria-current={here ? 'page' : undefined} onClick={() => go('a/' + a.id)} aria-label={unread ? `${a.name}, ${unread} neu` : undefined}>
-          <span className="av-wrap"><Bot color={a.color} seed={a.id} status={st} size={32} />{unread ? <em key={unread} className="av-badge">{unread}</em> : null}</span>
+      <Fragment key={a.id}>
+      <div className={'agent-row' + (a.isChief ? ' chief' : '')}>
+        <button className={'agent' + (here ? ' on' : '') + (unread || mine.length ? ' unread' : '')} aria-current={here ? 'page' : undefined} onClick={() => go(to)} aria-label={label}>
+          <span className="av-wrap"><Bot color={a.color} seed={a.id} status={st} size={32} />{mine.length ? <em key={'ask' + mine.length} className="av-badge ask" title="Braucht dein Ja oder eine Antwort">{mine.length}</em> : unread ? <em key={unread} className="av-badge">{unread}</em> : null}</span>
           <span className="agent-t"><b>{a.name}</b><small className={st !== 'idle' ? 'live' : ''}>{sub}</small></span>
           {last && st === 'idle' ? <time>{ago(last.ts).replace('vor ', '')}</time> : null}
         </button>
@@ -180,6 +185,9 @@ function Sidebar({ s, route, arg, onSearch, menu, onMenu }: { s: State; route: s
           {!a.isChief && <button className="mini danger" title="Löschen" aria-label={`${a.name} löschen`} onClick={() => { if (here) go('board'); softDelete(a.id, `/agents/${a.id}`, `„${a.name}“`); }}><Icon n="trash" size={15} /></button>}
         </span>
       </div>
+      {/* Gespräche des offenen Agenten hängen als Baum direkt darunter. */}
+      {here && <ThreadTree s={s} agent={a} current={threadsOf(s, a.id).find((t) => t.id === openThread)?.id ?? threadsOf(s, a.id)[0].id} />}
+      </Fragment>
     );
   };
   const chief = s.agents.find((a) => a.isChief);
@@ -188,14 +196,18 @@ function Sidebar({ s, route, arg, onSearch, menu, onMenu }: { s: State; route: s
   const inBox = (b: string) => team.filter((a) => !a.pinned && a.box === b);
   const boxes = s.settings.boxes.filter((b) => inBox(b).length);
   const connWarn = s.connectors.some((c) => (c.status ?? 'ready') !== 'ready');
-  const accent = usePrefs().accent;
+  const prefs = usePrefs();
+  const accent = prefs.accent;
   return (
     <aside className="side">
-      <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Team-Menü"><Bot color={accent} shape="nut" size={28} /><div className="grow"><b>{s.settings.workspace}</b><small>Teamwerk</small></div>{connWarn && !menu ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}<Icon n="chev" size={14} /></button>
+      {/* Links das Team (Name, verwalten), rechts du (Profil, Darstellung, Abmelden). */}
+      <div className="side-top">
+        <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Team verwalten"><Bot color={accent} shape="nut" size={28} /><div className="grow"><b>{s.settings.workspace}</b><small>Teamwerk</small></div>{connWarn && !menu ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}<Icon n="chev" size={14} /></button>
+        <button className={'me-btn' + (profile ? ' on' : '')} onClick={onProfile} aria-haspopup="menu" aria-expanded={profile} title="Profil" aria-label="Profil"><Face m={{ name: s.me.name || prefs.name || 'Du', email: s.me.email }} size={28} /></button>
+      </div>
       <nav className="navs">
         <button className="nav search" onClick={onSearch}><Icon n="search" /><span>Suchen …</span><kbd>⌘K</kbd></button>
-        {/* Links nur das, was dich braucht, und darunter die Chats. Dashboard, Automationen, Mitglieder, Wissen und Aktivität stehen im Team-Menü. */}
-        {item('inbox', 'inbox', 'Braucht dich', open)}
+        {/* Links nur die Chats. Was dich braucht, zeigt ein Badge am Chat; Dashboard, Automationen, Mitglieder, Wissen und Aktivität stehen im Team-Menü. */}
       </nav>
       <div className="team">
         <div className="label">Team<button className="mini" title="Agent einstellen" aria-label="Agent einstellen" onClick={() => go('hire')}><Icon n="plus" size={15} /></button></div>
@@ -409,8 +421,9 @@ function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'c
           <button role="tab" aria-selected={tab === 'setup'} aria-label="Einstellungen" onClick={() => setTab('setup')}><Icon n="gear" size={15} /><span>Einstellungen</span></button>
         </div>
       </header>
-      {tab === 'chat' ? <div className="agent-body"><ThreadList s={s} agent={agent} current={th.id} /><div className="agent-chat"><Chat s={s} agent={agent} threadId={th.id} key={th.id} /></div></div>
-        : tab === 'screen' ? <Suspense fallback={null}><Screen s={s} agent={agent} /></Suspense> : <AgentSetup s={s} agent={agent} />}
+      {/* Details öffnen sich als Panel rechts neben dem Chat; die Gespräche stehen links unter dem Agenten. */}
+      {tab === 'screen' ? <Suspense fallback={null}><Screen s={s} agent={agent} /></Suspense>
+        : <div className={'agent-body' + (tab === 'setup' ? ' with-panel' : '')}><div className="agent-chat"><Chat s={s} agent={agent} threadId={th.id} key={th.id} /></div>{tab === 'setup' && <AgentPanel s={s} agent={agent} close={() => setTab('chat')} key={agent.id} />}</div>}
     </div>
   );
 }

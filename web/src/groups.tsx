@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { call, clock, dur, ago, type State, type AgentT, type GroupT, type MessageT, type Attachment } from './api';
+import { call, clock, dur, ago, openAsks, type State, type AgentT, type GroupT, type MessageT, type Attachment } from './api';
 import { Bot, BotLink, Icon, Md, Sheet } from './ui';
 import { Select, type Opt } from './select';
 import { ApprovalCard, FileCard, FilePreview, Mentions, cleanLive, plus, splitReplies, systemEvent, useSuggest, type FileRef } from './chat';
@@ -56,13 +56,14 @@ export function GroupNav({ s, route, arg }: { s: State; route: string; arg?: str
       {groups.map((g) => {
         const here = route === 'g' && arg === g.id;
         const unread = here ? 0 : groupUnread(s, seen, g);
+        const asks = openAsks(s).filter((x) => x.groupId === g.id).length;
         const sp = g.live?.speaker ? s.agents.find((a) => a.id === g.live!.speaker) : undefined;
         const last = [...s.messages].reverse().find((m) => m.groupId === g.id && (m.from === 'agent' || m.from === 'user'));
         const sub = sp ? `${sp.name} schreibt …` : last ? `${last.from === 'user' ? 'Du' : s.agents.find((a) => a.id === last.agentId)?.name ?? 'Agent'}: ${plain(last.text).slice(0, 70)}` : membersOf(s, g).map((m) => m.agent.name).join(', ');
         return (
           <div key={g.id} className="agent-row">
-            <button className={'agent' + (here ? ' on' : '') + (unread ? ' unread' : '')} aria-current={here ? 'page' : undefined} onClick={() => go('g/' + g.id)} aria-label={unread ? `${g.title}, ${unread} neu` : undefined}>
-              <span className="av-wrap"><Stack s={s} g={g} speaker={g.live?.speaker} />{unread ? <em key={unread} className="av-badge">{unread}</em> : null}</span>
+            <button className={'agent' + (here ? ' on' : '') + (unread || asks ? ' unread' : '')} aria-current={here ? 'page' : undefined} onClick={() => go('g/' + g.id)} aria-label={asks ? `${g.title}, ${asks} ${asks === 1 ? 'wartet' : 'warten'} auf dich` : unread ? `${g.title}, ${unread} neu` : undefined}>
+              <span className="av-wrap"><Stack s={s} g={g} speaker={g.live?.speaker} />{asks ? <em key={'ask' + asks} className="av-badge ask" title="Braucht dein Ja oder eine Antwort">{asks}</em> : unread ? <em key={unread} className="av-badge">{unread}</em> : null}</span>
               <span className="agent-t"><b>{g.title}</b><small className={sp ? 'live' : ''}>{sub}</small></span>
               {last && !sp ? <time>{ago(last.ts).replace('vor ', '')}</time> : null}
             </button>

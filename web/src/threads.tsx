@@ -11,8 +11,8 @@ export function newThread(agentId: string, body: { title?: string } = {}) {
   return act(call<ThreadT>('POST', `/agents/${agentId}/threads`, body)).then((t) => { if (t) go(`a/${agentId}/${t.id}`); else expected = null; return t; });
 }
 
-/** Conversations with one agent: the main chat, your own topics and one per automation. */
-export function ThreadList({ s, agent, current }: { s: State; agent: AgentT; current: string }) {
+/** Gespräche eines Agenten als Baum unter ihm in der Seitenleiste: Hauptgespräch, eigene Themen, eins je Automation. */
+export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; current: string }) {
   const [edit, setEdit] = useState<string | null>(null);
   const [sure, setSure] = useState<string | null>(null);
   const threads = threadsOf(s, agent.id);
@@ -60,8 +60,9 @@ export function ThreadList({ s, agent, current }: { s: State; agent: AgentT; cur
             onBlur={(e) => rename(t, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEdit(null); }} />
         ) : (
           <button className="thr-main" onClick={() => open(t)} onDoubleClick={() => setEdit(t.id)} aria-current={on ? 'page' : undefined} title={t.main ? 'Bekommt auch Übergaben von Kollegen · Doppelklick zum Umbenennen' : 'Doppelklick zum Umbenennen'}>
-            <Icon n={t.main ? 'chat' : t.routineId ? 'clock' : 'dot'} size={14} />
-            <span className="thr-t"><b>{t.title}</b><small>{busyIn === t.id ? <em className="live">arbeitet …</em> : waitIn.has(t.id) ? <em className="warn">wartet auf dich</em> : n ? `${n} ${n === 1 ? 'Nachricht' : 'Nachrichten'}${last ? ' · ' + ago(last).replace('vor ', '') : ''}` : 'leer'}</small></span>
+            {t.routineId && <Icon n="clock" size={12} />}
+            <b>{t.title}</b>
+            {busyIn === t.id ? <em className="live">arbeitet</em> : waitIn.has(t.id) ? <em className="warn">wartet</em> : <small>{n && last ? ago(last).replace('vor ', '') : n ? '' : 'leer'}</small>}
           </button>
         )}
         {edit !== t.id && (
@@ -80,13 +81,10 @@ export function ThreadList({ s, agent, current }: { s: State; agent: AgentT; cur
     );
   };
   return (
-    <aside className="threads" aria-label="Gespräche">
-      <button ref={newBtn} className="btn ghost small thr-new" onClick={() => newThread(agent.id)}><Icon n="plus" size={14} />Neues Gespräch</button>
-      <div className="thr-list" ref={list}>
-        {mine.map(item)}
-        {auto.length > 0 && <><div className="thr-label">Automationen</div>{auto.map(item)}</>}
-      </div>
-      <p className="thr-hint">Jedes Gespräch hat sein eigenes Gedächtnis. Das Wissen teilen alle.</p>
-    </aside>
+    <div className="ttree" aria-label={`Gespräche mit ${agent.name}`} ref={list} title="Jedes Gespräch hat sein eigenes Gedächtnis. Das Wissen teilen alle.">
+      {mine.map(item)}
+      {auto.map(item)}
+      <button ref={newBtn} className="thr-new" onClick={() => newThread(agent.id)}><Icon n="plus" size={12} /><span>Neues Gespräch</span></button>
+    </div>
   );
 }

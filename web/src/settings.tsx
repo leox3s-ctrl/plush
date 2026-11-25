@@ -80,25 +80,31 @@ const KeyList = () => (
   <dl className="keylist">{SHORTCUTS.map(([keys, what]) => (<div key={what}><dt>{keys.map((k, i) => <kbd key={i}>{k}</kbd>)}</dt><dd>{what}</dd></div>))}</dl>
 );
 
-/* ---------------- workspace menu (click on the team name) ---------------- */
-export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => void; onKeys: () => void }) {
-  const p = usePrefs();
-  const account = useAuth().session?.user.email;
+/** Klappmenü schließen bei Klick daneben oder Escape; `opener` ist der Knopf, der es öffnet. */
+function useMenu(close: () => void, opener: string) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const down = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest('.brand')) close(); };
+    const down = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest(opener)) close(); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
     addEventListener('mousedown', down); addEventListener('keydown', key, true);
     box.current?.querySelector<HTMLElement>('button')?.focus();
     return () => { removeEventListener('mousedown', down); removeEventListener('keydown', key, true); };
   }, []);
+  return box;
+}
+const menuItem = (icon: string, label: string, onClick: () => void, extra?: ReactNode) => (
+  <button className="wsm-item" role="menuitem" onClick={onClick}><Icon n={icon} size={16} /><span>{label}</span>{extra}</button>
+);
+
+/* ---------------- workspace menu (click on the team name): alles, was das Team betrifft ---------------- */
+export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
+  const p = usePrefs();
+  const box = useMenu(close, '.brand');
   const today = s.runs.filter((r) => r.startedAt > Date.now() - 864e5);
   const cost = today.reduce((n, r) => n + (r.costUsd ?? 0), 0);
   const provider = s.settings.provider === 'apikey' ? `API-Key ${s.settings.apiKeyTail}` : s.settings.provider === 'token' ? 'Abo-Token' : 'Claude-Abo';
   const to = (r: string) => { close(); go(r); };
-  const item = (icon: string, label: string, onClick: () => void, extra?: ReactNode) => (
-    <button className="wsm-item" role="menuitem" onClick={onClick}><Icon n={icon} size={16} /><span>{label}</span>{extra}</button>
-  );
+  const item = menuItem;
   return (
     <div className="wsm" ref={box} role="menu" aria-label="Team-Menü">
       <button className="wsm-head" onClick={() => to('settings/team')}>
@@ -112,7 +118,7 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
         <div><b>{s.routines.filter((r) => r.enabled).length}</b><span>Automationen</span></div>
       </div>
       <div className="wsm-group">
-        {item('gear', 'Einstellungen', () => to('settings'))}
+        {item('gear', 'Team-Einstellungen', () => to('settings/team'))}
         {item('user', 'Mitglieder', () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
         {item('plug', 'Verbindungen', () => to('connections'), <>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</>)}
         {item('clock', 'Automationen', () => to('routines'), s.routines.some((r) => r.enabled) ? <small>{s.routines.filter((r) => r.enabled).length} aktiv</small> : undefined)}
@@ -122,6 +128,24 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
       <div className="wsm-group">
         {item('board', 'Dashboard', () => to('board'))}
         {item('runs', 'Aktivität', () => to('runs'), today.length ? <small>{today.length} heute</small> : undefined)}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- profile menu (avatar rechts oben): alles, was nur dich betrifft ---------------- */
+export function ProfileMenu({ s, close, onKeys }: { s: State; close: () => void; onKeys: () => void }) {
+  const p = usePrefs();
+  const account = useAuth().session?.user.email || s.me.email;
+  const box = useMenu(close, '.me-btn');
+  const to = (r: string) => { close(); go(r); };
+  const item = menuItem;
+  const me = { name: s.me.name || p.name || 'Du', email: account || '' };
+  return (
+    <div className="wsm pm" ref={box} role="menu" aria-label="Profil">
+      <div className="wsm-head pm-head">
+        <Face m={me} size={34} />
+        <span className="grow"><b>{me.name}</b><small>{[account, s.members.length ? (s.me.role === 'admin' ? 'Admin' : 'Mitglied') : ''].filter(Boolean).join(' · ') || 'Nur auf diesem Rechner'}</small></span>
       </div>
       <div className="wsm-group">
         <div className="wsm-row"><Icon n="sun" size={16} /><span>Design</span>
@@ -134,6 +158,8 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
             <button key={a.id} aria-label={a.label} title={a.label} aria-pressed={p.accent === a.id} className={p.accent === a.id ? 'on' : ''} style={{ ['--a' as any]: a.hex }} onClick={() => setPrefs({ accent: a.id })} />))}
           </div>
         </div>
+        {item('grid', 'Darstellung', () => to('settings/darstellung'))}
+        {item('bell', 'Benachrichtigungen', () => to('settings/benachrichtigungen'))}
         {item('menu', 'Tastenkürzel', () => { close(); onKeys(); }, <kbd>?</kbd>)}
       </div>
       {authEnabled && (

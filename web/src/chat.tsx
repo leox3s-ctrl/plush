@@ -234,7 +234,8 @@ export function useSuggest(s: State, el: RefObject<HTMLTextAreaElement | HTMLInp
 type Up = { name: string; path: string; size: number };
 type Voice = { path: string; ms: number };
 
-function Composer({ s, agent, busy, starters, onSend }: { s: State; agent: AgentT; busy: boolean; starters: boolean; onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown> }) {
+type ComposerApi = { fill: (t: string) => void; send: (t: string) => void };
+function Composer({ s, agent, busy, api, onSend }: { s: State; agent: AgentT; busy: boolean; api: RefObject<ComposerApi | null>; onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown> }) {
   const [text, setText] = useState('');
   const [files, setFiles] = useState<Up[]>([]);
   const [loading, setLoading] = useState(0);
@@ -276,10 +277,11 @@ function Composer({ s, agent, busy, starters, onSend }: { s: State; agent: Agent
     if (!t.trim() || busy || loading || vr.busy) return;
     onSend(t.trim(), files.map((f) => f.path)).then((ok) => { if (ok) { setText(''); setFiles([]); sg.close(); } });
   };
+  // Die Vorschläge stehen im leeren Chat oben; sie füllen oder senden über diese Schnittstelle.
+  (api as { current: ComposerApi | null }).current = { fill: (t) => { setText(t); ta.current?.focus(); }, send: (t) => send(t) };
   return (
     <div className="composer">
       <div className="composer-in">
-        {starters && <div className="starters">{agent.starters.map((t) => <button key={t} className="chip" onClick={() => (t.includes('…') ? (setText(t.replace(/…\s*$/, '')), ta.current?.focus()) : send(t))}>{t}</button>)}</div>}
         <div className={'input' + (drag ? ' drag' : '')}
           onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(true); } }} onDragLeave={() => setDrag(false)}
           onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files); } }}>
@@ -356,6 +358,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
   useLayoutEffect(() => { const b = box.current; if (b && stick.current) b.scrollTop = b.scrollHeight; }, [msgs.length, live, openAp.length, cur?.steps.length]);
   useEffect(() => { if (document.visibilityState === 'visible') markSeen(agent.id, msgs.at(-1)?.ts ?? Date.now()); }, [agent.id, msgs.length]);
   const known = s.threads?.some((t) => t.id === threadId);
+  const composer = useRef<ComposerApi | null>(null);
   const send = (text: string, files: string[] = [], voice?: Voice) => { stick.current = true; return act(call('POST', `/agents/${agent.id}/message`, { text, ...(files.length ? { files } : {}), ...(voice ? { voice } : {}), ...(known ? { threadId } : {}) })); };
   const runOf = (id?: string) => s.runs.find((r) => r.id === id);
   const kids = (runId?: string) => (runId ? s.runs.filter((r) => r.parentRunId === runId) : []);
@@ -416,7 +419,10 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
       <div className="msgs" ref={box} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }}>
         <div className="msgs-in">
           {!msgs.length && !busy && (
-            <div className="empty"><BotLink agent={agent} size={64} /><h2>{agent.name}</h2><p>{agent.role}</p><p className="mut">Gib den ersten Auftrag. {agent.name} arbeitet selbstständig und fragt, bevor etwas nach außen geht. Mit @ holst du Kollegen dazu.</p></div>
+            <div className="empty"><BotLink agent={agent} size={64} /><h2>{agent.name}</h2><p>{agent.role}</p><p className="mut">Gib den ersten Auftrag. {agent.name} arbeitet selbstständig und fragt, bevor etwas nach außen geht. Mit @ holst du Kollegen dazu.</p>
+              {agent.starters.length > 0 && <div className="starters empty-starters">{agent.starters.map((t, i) => (
+                <button key={t} className="chip" style={{ '--i': i } as React.CSSProperties} onClick={() => (t.includes('…') ? composer.current?.fill(t.replace(/…\s*$/, '')) : composer.current?.send(t))}>{t}</button>))}</div>}
+            </div>
           )}
           {msgs.map(bubble)}
           {busy && (
@@ -437,7 +443,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
       </div>
       {elsewhere && <div className="elsewhere"><span className="dot live" /><span className="grow">{agent.name} arbeitet gerade in <b>„{elsewhere.title}“</b>. Neue Aufträge hier gehen, sobald das fertig ist.</span><button className="btn ghost small" onClick={() => go(elsewhere.groupId ? `g/${elsewhere.groupId}` : `a/${agent.id}/${elsewhere.id}`)}>Ansehen</button></div>}
       {!busy && <LongContext agent={agent} thread={s.threads?.find((t) => t.id === threadId)} />}
-      <Composer s={s} agent={agent} busy={agentBusy} starters={!busy && agent.starters.length > 0 && msgs.length < 2} onSend={send} />
+      <Composer s={s} agent={agent} busy={agentBusy} api={composer} onSend={send} />
       {preview && <FilePreview f={preview} close={() => setPreview(null)} />}
     </>
   );

@@ -158,6 +158,14 @@ export function currentStep(s: State, agentId: string) {
 /** Messages without threadId belong to the agent's main thread. */
 export const mainThreadId = (agentId: string) => 't_' + agentId;
 export const threadOf = (m: { agentId: string; threadId?: string }) => m.threadId ?? mainThreadId(m.agentId);
+/** Offene Freigaben und Fragen mit ihrem Gespräch: dort zeigt der Chat die Karte, dort hängt das Badge in der Seitenleiste. Älteste zuerst. */
+export function openAsks(s: State): { a: ApprovalT; threadId: string; groupId?: string }[] {
+  return s.approvals.filter((a) => a.status === 'open').sort((x, y) => x.ts - y.ts).map((a) => {
+    const r = s.runs.find((x) => x.id === a.runId);
+    const threadId = r ? threadOf(r) : mainThreadId(a.agentId);
+    return { a, threadId, groupId: (s.threads ?? []).find((t) => t.id === threadId)?.groupId };
+  });
+}
 /** The agent's threads, main first, then most recently active. A main thread is shown even before the server has one. */
 export function threadsOf(s: State, agentId: string): ThreadT[] {
   const list = (s.threads ?? []).filter((t) => t.agentId === agentId && !t.groupId);

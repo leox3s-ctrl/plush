@@ -1,9 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { call, varNames, statusOf, type State, type AgentT, type VaultT } from './api';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { call, varNames, statusOf, cadence, type State, type AgentT, type VaultT } from './api';
 import { Bot, Icon } from './ui';
 import { go, toast, act, modelOpts, modelShown } from './bus';
 import { Select } from './select';
-import { Toggle } from './settings';
 import { MODES, modeOf, agentModeOpts, setAgentMode } from './freiraum';
 
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
@@ -16,126 +15,172 @@ const TOOLS: [string, string, string, string][] = [
 ];
 // Icon je Verbindung: bekannte Dienste direkt, sonst nach Katalog-Kategorie.
 const CONN_IC: Record<string, string> = { gmail: 'inbox', gcal: 'clock', gdrive: 'cloud', notion: 'book', slack: 'chat', calendly: 'clock', stripe: 'tag', paypal: 'tag', zoom: 'mic', zapier: 'shuffle' };
-const CAT_IC: Record<string, string> = { 'Büro & Kalender': 'clock', Nachrichten: 'chat', 'Kunden & Vertrieb': 'user', Recruiting: 'user', 'Finanzen & Verträge': 'tag', 'Aufgaben & Projekte': 'check', 'Marketing & Newsletter': 'send', 'Social Media': 'chat', 'Design & Video': 'spark', 'Website & Shop': 'globe', Meetings: 'mic', Automatisierung: 'shuffle', 'Reisen & Alltag': 'pin', 'Gesundheit & Sport': 'play' };
+const CAT_IC: Record<string, string> = { 'Büro & Kalender': 'clock', Nachrichten: 'chat', 'Kunden & Vertrieb': 'user', Recruiting: 'user', 'Finanzen & Verträge': 'tag', 'Aufgaben & Projekte': 'check', 'Marketing & Newsletter': 'send', 'Social Media': 'chat' };
 const connIcon = (s: State, catalogId?: string) => (catalogId && (CONN_IC[catalogId] ?? CAT_IC[s.catalog?.find((x) => x.id === catalogId)?.cat ?? ''])) || 'plug';
 
-/** One-line tool switch: icon, name, switch. The explanation lives in the tooltip. */
-function ToolChip({ icon, name, hint, on, warn, onClick }: { icon: string; name: string; hint: string; on: boolean; warn?: boolean; onClick: () => void }) {
+type View = 'main' | 'tools' | 'conns' | 'instr' | 'routines' | 'vault' | 'look';
+
+/** Eine Zeile mit Schalter: Icon, Name, kurze Erklärung, Schalter rechts. */
+function SwitchRow({ icon, name, hint, on, warn, disabled, onClick }: { icon: string; name: string; hint?: ReactNode; on: boolean; warn?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
-    <button className={'tchip' + (on ? ' on' : '') + (warn ? ' warn' : '')} role="switch" aria-checked={on} aria-label={`${name}: ${hint}`} title={`${name}: ${hint}`} onClick={onClick}>
-      <Icon n={icon} size={15} /><b>{name}</b>{warn && <i className="dot warn" />}<i className={'switch sm' + (on ? ' on' : '')} />
+    <button className={'ap-sw' + (on ? ' on' : '')} role="switch" aria-checked={on} disabled={disabled} onClick={onClick}>
+      <span className="ap-ic"><Icon n={icon} size={15} /></span>
+      <span className="grow"><b>{name}{warn && <i className="dot warn" title="Braucht erst eine Anmeldung" />}</b>{hint && <small>{hint}</small>}</span>
+      <i className={'switch sm' + (on ? ' on' : '')} />
     </button>
   );
 }
 
-/** Agent settings as one calm column: who it is, what it follows, what it may use. */
-export function AgentSetup({ s, agent }: { s: State; agent: AgentT }) {
+/**
+ * Agent-Details als Panel rechts neben dem Chat (Vorbild: Rerun).
+ * Oben wer er ist, dann vier Kacheln, dann Zeilen; jede Kachel/Zeile öffnet eine Unteransicht im Panel.
+ */
+export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close: () => void }) {
+  const [view, setView] = useState<View>('main');
   const [sure, setSure] = useState('');
   const patch = (b: Partial<AgentT>) => act(call('PATCH', `/agents/${agent.id}`, b));
   const toggle = (key: 'tools' | 'connectors', v: string) => patch({ [key]: agent[key].includes(v) ? agent[key].filter((x) => x !== v) : [...agent[key], v] });
-  const vaultPatch = (e: VaultT, on: boolean) => act(call('PATCH', `/vault/${e.id}`, { agentIds: on ? [...e.agentIds, agent.id] : e.agentIds.filter((x) => x !== agent.id) }));
   const vault = s.vault ?? [];
-  const usesVault = vault.some((e) => e.sharedWithAll || e.agentIds.includes(agent.id));
+  const vaultOn = vault.filter((e) => e.sharedWithAll || e.agentIds.includes(agent.id));
+  const vaultPatch = (e: VaultT, on: boolean) => act(call('PATCH', `/vault/${e.id}`, { agentIds: on ? [...e.agentIds, agent.id] : e.agentIds.filter((x) => x !== agent.id) }));
+  const routines = s.routines.filter((r) => r.agentId === agent.id);
+  const conns = [...s.connectors].sort((a, b) => Number((a.status ?? 'ready') !== 'ready') - Number((b.status ?? 'ready') !== 'ready'));
+  const connsOn = s.connectors.filter((c) => agent.connectors.includes(c.id)).length;
+  const toolsOn = TOOLS.filter(([id]) => agent.tools.includes(id)).length;
+  const mode = modeOf(s, agent);
+  const mi = MODES.findIndex((x) => x.id === mode);
+  const st = statusOf(s, agent.id);
 
-  const [instr, setInstr] = useState(agent.instructions);
-  const ta = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => { const e = ta.current; if (!e) return; e.style.height = 'auto'; const cap = Math.max(160, Math.round(window.innerHeight * 0.32)); const h = Math.max(96, e.scrollHeight + 2); e.style.height = Math.min(h, cap) + 'px'; e.style.overflowY = h > cap ? 'auto' : 'hidden'; }, [instr]);
-  const dirty = instr !== agent.instructions;
+  const tile = (icon: string, label: string, n: string, v: View | (() => void)) => (
+    <button className="ap-tile" onClick={() => (typeof v === 'function' ? v() : setView(v))}><Icon n={icon} size={17} /><b>{label}</b><small>{n}</small></button>
+  );
+  const row = (icon: string, label: string, value: ReactNode, v: View | (() => void)) => (
+    <button className="ap-row" onClick={() => (typeof v === 'function' ? v() : setView(v))}><Icon n={icon} size={16} /><span className="grow">{label}</span><small>{value}</small><Icon n="chev" size={14} /></button>
+  );
+  const TITLES: Record<View, string> = { main: '', tools: 'Werkzeuge', conns: 'Verbindungen', instr: 'Arbeitsanweisung', routines: 'Automationen', vault: 'Tresor', look: 'Aussehen & Bereich' };
 
   return (
-    <div className="page aset">
-      {/* identity */}
-      <section className={`aset-id c-${agent.color}`}>
-        <div className="aset-av"><Bot color={agent.color} seed={agent.id} status={statusOf(s, agent.id)} size={54} /></div>
-        <div className="aset-who">
-          <input className="aset-name" defaultValue={agent.name} disabled={agent.isChief} aria-label="Name" maxLength={40}
-            title={agent.isChief ? 'Die Teamleitung behält ihren Namen.' : 'Name ändern'}
-            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-            onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== agent.name && patch({ name: e.target.value.trim() })} />
-          <input className="aset-role" defaultValue={agent.role} placeholder="Aufgabe in einem Satz" aria-label="Aufgabe in einem Satz" maxLength={160}
-            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-            onBlur={(e) => e.target.value !== agent.role && patch({ role: e.target.value })} />
-          <div className="aset-meta">
-            <div className="aset-field"><span>Bereich</span><Select variant="bare" label="Bereich" value={agent.box} options={s.settings.boxes.map((b) => ({ value: b, label: b }))} newLabel="Neuer Bereich" onChange={(v) => v.trim() && v !== agent.box && patch({ box: v.trim() })} /></div>
-            <div className="aset-field"><span>Modell</span><Select variant="bare" label="Modell" value={modelShown(s, agent.model)} options={modelOpts(s, true)} onChange={(v) => patch({ model: v })} /></div>
-            <div className="aset-field"><span>Farbe</span>
-              <div className="aset-colors" role="radiogroup" aria-label="Farbe">
-                {COLORS.map((c) => <button key={c} role="radio" aria-checked={agent.color === c} aria-label={NAMES[c]} title={NAMES[c]} className={`c-${c}` + (agent.color === c ? ' on' : '')} onClick={() => patch({ color: c })} />)}
-              </div>
+    <aside className={`apanel c-${agent.color}`} aria-label={`Details zu ${agent.name}`}>
+      <div className="ap-bar">
+        {view === 'main'
+          ? <span className="ap-crumb"><span className={'pill ' + st}>{st === 'running' ? 'arbeitet' : st === 'waiting' ? 'wartet auf dich' : 'bereit'}</span></span>
+          : <button className="ap-back" onClick={() => setView('main')}><Icon n="chev" size={14} /><span>{TITLES[view]}</span></button>}
+        <button className="mini" title="Schließen" aria-label="Details schließen" onClick={close}><Icon n="x" size={16} /></button>
+      </div>
+
+      <div className="ap-scroll" key={view}>
+        {view === 'main' && <>
+          <header className="ap-id">
+            <button className="ap-av" title="Aussehen ändern" onClick={() => setView('look')}><Bot color={agent.color} seed={agent.id} status={st} size={72} /></button>
+            <input className="ap-name" defaultValue={agent.name} key={'n' + agent.name} disabled={agent.isChief} aria-label="Name" maxLength={40}
+              title={agent.isChief ? 'Die Teamleitung behält ihren Namen.' : 'Name ändern'}
+              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+              onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== agent.name && patch({ name: e.target.value.trim() })} />
+            <small className="ap-box">{agent.box}</small>
+            <textarea className="ap-role" rows={2} defaultValue={agent.role} key={'r' + agent.role} placeholder="Aufgabe in einem Satz" aria-label="Aufgabe in einem Satz" maxLength={160}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
+              onBlur={(e) => e.target.value.trim() !== agent.role && patch({ role: e.target.value.trim() })} />
+          </header>
+
+          <div className="ap-tiles">
+            {tile('grid', 'Werkzeuge', `${toolsOn} an`, 'tools')}
+            {tile('plug', 'Verbindungen', `${connsOn} an`, 'conns')}
+            {tile('brain', 'Wissen', `${s.pages?.length ?? 0} Seiten`, () => go('brain'))}
+            {tile('clock', 'Automationen', routines.length ? `${routines.filter((r) => r.enabled).length} aktiv` : 'keine', 'routines')}
+          </div>
+
+          <div className="ap-rows">
+            {row('book', 'Arbeitsanweisung', agent.instructions.trim() ? `${agent.instructions.trim().split(/\s+/).length} Wörter` : 'leer', 'instr')}
+            <div className="ap-row ap-inline"><Icon n="shield" size={16} /><span className="grow">Freiraum</span>
+              <Select variant="bare" label={`Freiraum von ${agent.name}`} value={agent.mode ?? ''} options={agentModeOpts(s)} onChange={(v) => setAgentMode(agent, v)} /></div>
+            <div className="ap-row ap-inline"><Icon n="cpu" size={16} /><span className="grow">Modell</span>
+              <Select variant="bare" label="Modell" value={modelShown(s, agent.model)} options={modelOpts(s, true)} onChange={(v) => patch({ model: v })} /></div>
+            {row('lock', 'Tresor', vaultOn.length ? `${vaultOn.length} freigegeben` : 'nichts', 'vault')}
+          </div>
+          <p className={'ap-mode' + (mode === 'full' ? ' warn' : '')}><span className="fr-level" aria-hidden="true">{[0, 1, 2, 3].map((k) => <i key={k} className={k <= mi ? 'on' : ''} />)}</span>{MODES[mi]?.long}</p>
+
+          {agent.tools.includes('computer') && (
+            <button className="ap-screen" onClick={() => go(`a/${agent.id}/screen`)}><span><Icon n="laptop" size={15} />Sein Rechner</span><Icon n="chev" size={14} /></button>
+          )}
+        </>}
+
+        {view === 'tools' && <div className="ap-list">
+          <p className="ap-hint">Fragen, Freigaben holen, übergeben und notieren kann jeder Agent.</p>
+          {TOOLS.map(([id, name, hint, ic]) => <SwitchRow key={id} icon={ic} name={name} hint={hint} on={agent.tools.includes(id)} onClick={() => toggle('tools', id)} />)}
+          {agent.alwaysAllow.length > 0 && (
+            <div className="ap-allow"><small>Fragt nicht mehr nach bei</small>
+              <div className="chips">{agent.alwaysAllow.map((t) => <button key={t} className="chip" title="Wieder nachfragen" onClick={() => patch({ alwaysAllow: agent.alwaysAllow.filter((x) => x !== t) })}>{t.replace(/^mcp__/, '').replace(/__/g, ' · ')}<Icon n="x" size={12} /></button>)}</div>
+            </div>
+          )}
+        </div>}
+
+        {view === 'conns' && <div className="ap-list">
+          {conns.length ? conns.map((c) => {
+            const login = (c.status ?? 'ready') !== 'ready';
+            return <SwitchRow key={c.id} icon={connIcon(s, c.catalogId)} name={c.name} warn={login} hint={login ? 'Braucht erst eine Anmeldung' : c.account} on={agent.connectors.includes(c.id)} onClick={() => toggle('connectors', c.id)} />;
+          }) : <p className="ap-hint">Noch keine Verbindung im Team.</p>}
+          <button className="btn ghost small ap-more" onClick={() => go('connections')}><Icon n="plus" size={13} />Dienst verbinden</button>
+        </div>}
+
+        {view === 'instr' && <Instructions agent={agent} save={(t) => patch({ instructions: t }).then((r) => r && toast('Arbeitsanweisung gespeichert.'))} />}
+
+        {view === 'routines' && <div className="ap-list">
+          {routines.length ? routines.map((r) => (
+            <SwitchRow key={r.id} icon="clock" name={r.name} hint={cadence(r)} on={r.enabled} onClick={() => act(call('PATCH', `/routines/${r.id}`, { enabled: !r.enabled }))} />
+          )) : <p className="ap-hint">{agent.name} hat noch keine Automation. Sag im Chat einfach, was regelmäßig passieren soll.</p>}
+          <button className="btn ghost small ap-more" onClick={() => go('routines')}><Icon n="clock" size={13} />Alle Automationen</button>
+        </div>}
+
+        {view === 'vault' && <div className="ap-list">
+          <p className="ap-hint">Zugangsdaten, die {agent.name} in Befehlen benutzen darf, ohne sie zu sehen.</p>
+          {vault.length ? vault.map((e) => {
+            const on = e.sharedWithAll || e.agentIds.includes(agent.id);
+            return <SwitchRow key={e.id} icon="key" name={e.name} disabled={e.sharedWithAll} on={on} hint={<span className="mono">{varNames(e).map((v) => '$' + v).join(' · ')}{e.sharedWithAll ? ' · für alle' : ''}</span>} onClick={() => vaultPatch(e, !on)} />;
+          }) : <p className="ap-hint">Noch nichts im Tresor.</p>}
+          {vaultOn.length > 0 && !agent.tools.includes('shell') && !agent.tools.includes('computer') && <p className="hint">Tresor-Einträge wirken nur mit dem Werkzeug „Befehle“.</p>}
+          <button className="btn ghost small ap-more" onClick={() => go('vault')}><Icon n="lock" size={13} />Tresor öffnen</button>
+        </div>}
+
+        {view === 'look' && <div className="ap-list">
+          <div className="ap-field"><small>Farbe</small>
+            <div className="aset-colors" role="radiogroup" aria-label="Farbe">
+              {COLORS.map((c) => <button key={c} role="radio" aria-checked={agent.color === c} aria-label={NAMES[c]} title={NAMES[c]} className={`c-${c}` + (agent.color === c ? ' on' : '')} onClick={() => patch({ color: c })} />)}
             </div>
           </div>
-        </div>
-      </section>
-
-      <div className="aset-grid">
-      <div className="aset-col">
-      {/* instructions */}
-      <section className="card aset-card aset-main">
-        <header className="aset-h"><h3>Arbeitsanweisung</h3><small>Liest {agent.name} vor jedem Auftrag, zusammen mit dem Wissen.</small></header>
-        <textarea ref={ta} className="aset-instr" value={instr} onChange={(e) => setInstr(e.target.value)} aria-label="Arbeitsanweisung"
-          placeholder="Wie soll dieser Agent arbeiten? Was soll er nie tun?"
-          onBlur={() => dirty && patch({ instructions: instr }).then((r) => r && toast('Arbeitsanweisung gespeichert.'))} />
-        <footer className="aset-foot"><small className="mono faint">{instr.trim() ? instr.trim().split(/\s+/).length : 0} Wörter</small><span className="grow" /><small className={dirty ? 'live' : 'faint'}>{dirty ? 'Nicht gespeichert · speichert beim Verlassen' : 'Gespeichert'}</small></footer>
-      </section>
-
-      {/* tools */}
-      <section className="card aset-card">
-        <header className="aset-h"><h3>Werkzeuge</h3><small>Fragen, Freigaben holen, übergeben und notieren kann jeder Agent.</small></header>
-        <div className="aset-sub">Eingebaut</div>
-        <div className="aset-tools">
-        {TOOLS.map(([id, name, hint, ic]) => <ToolChip key={id} icon={ic} on={agent.tools.includes(id)} name={name} hint={hint} onClick={() => toggle('tools', id)} />)}
-        </div>
-        {s.connectors.length > 0 && <>
-          <div className="aset-sub">Verbindungen</div>
-          <div className="aset-tools">
-          {[...s.connectors].sort((a, b) => Number((a.status ?? 'ready') !== 'ready') - Number((b.status ?? 'ready') !== 'ready')).map((c) => {
-            const login = (c.status ?? 'ready') !== 'ready';
-            return <ToolChip key={c.id} icon={connIcon(s, c.catalogId)} on={agent.connectors.includes(c.id)} name={c.name} warn={login} hint={login ? 'Braucht erst eine Anmeldung unter Verbindungen.' : 'Fragt je nach Freiraum.'} onClick={() => toggle('connectors', c.id)} />;
-          })}
+          <div className="ap-field"><small>Bereich</small>
+            <Select label="Bereich" value={agent.box} options={s.settings.boxes.map((b) => ({ value: b, label: b }))} newLabel="Neuer Bereich" onChange={(v) => v.trim() && v !== agent.box && patch({ box: v.trim() })} />
           </div>
-        </>}
-        <p className="aset-note">{s.connectors.length ? <>Weitere Dienste wie Gmail, Stripe oder Canva findest du unter <a href="#/connections">Verbindungen</a>.</> : <>Dienste wie Gmail, Kalender, CRM oder Canva bindest du unter <a href="#/connections">Verbindungen</a> an.</>}</p>
-        {agent.alwaysAllow.length > 0 && (
-          <div className="aset-allow"><small>Fragt nicht mehr nach bei</small>
-            <div className="chips">{agent.alwaysAllow.map((t) => <button key={t} className="chip" title="Wieder nachfragen" onClick={() => patch({ alwaysAllow: agent.alwaysAllow.filter((x) => x !== t) })}>{t.replace(/^mcp__/, '').replace(/__/g, ' · ')}<Icon n="x" size={12} /></button>)}</div>
+        </div>}
+      </div>
+
+      {view === 'main' && (
+        <footer className="ap-foot">
+          <div className="ap-pair">
+            <button className="btn ghost small" onClick={() => go('runs')}><Icon n="runs" size={14} />Aktivität</button>
+            <button className="btn ghost small" onBlur={() => setSure('')} onClick={() => (sure === 'reset' ? (setSure(''), act(call('POST', `/agents/${agent.id}/reset`)).then(() => toast('Verlauf geleert. Das Wissen bleibt.'))) : setSure('reset'))}>
+              <Icon n="shuffle" size={14} />{sure === 'reset' ? 'Wirklich leeren?' : 'Verlauf leeren'}</button>
           </div>
-        )}
-      </section>
-      </div>
+          {!agent.isChief && (
+            <button className="ap-del" onBlur={() => setSure('')} onClick={() => (sure === 'del' ? act(call('DELETE', `/agents/${agent.id}`)).then(() => go('board')) : setSure('del'))}>
+              <Icon n="trash" size={14} />{sure === 'del' ? 'Wirklich entfernen? Samt Automationen' : 'Agent entfernen'}</button>
+          )}
+        </footer>
+      )}
+    </aside>
+  );
+}
 
-      <div className="aset-col">
-      {/* freedom */}
-      <section className="card aset-card aset-mode">
-        <header className="aset-h row"><span className="grow"><h3>Freiraum</h3><small>Wie viel {agent.name} ohne dich tun darf.</small></span>
-          <button className="btn ghost small" onClick={() => go('settings/freiraum')}><Icon n="shield" size={13} />Übersicht</button></header>
-        <Select label={`Freiraum von ${agent.name}`} value={agent.mode ?? ''} options={agentModeOpts(s)} onChange={(v) => setAgentMode(agent, v)} />
-        {(() => { const m = modeOf(s, agent), i = MODES.findIndex((x) => x.id === m); return (
-          <p className={'fr-modeline' + (m === 'full' ? ' warn' : '')}><span className="fr-level" aria-hidden="true">{[0, 1, 2, 3].map((k) => <i key={k} className={k <= i ? 'on' : ''} />)}</span>{MODES[i]?.long}</p>); })()}
-      </section>
-
-      {/* vault */}
-      <section className="card aset-card">
-        <header className="aset-h row"><span className="grow"><h3>Tresor</h3><small>Zugangsdaten, die {agent.name} in Befehlen benutzen darf, ohne sie zu sehen.</small></span>
-          <button className="btn ghost small" onClick={() => go('vault')}><Icon n="lock" size={13} />Tresor öffnen</button></header>
-        {vault.length ? vault.map((e) => {
-          const on = e.sharedWithAll || e.agentIds.includes(agent.id);
-          return <Toggle key={e.id} icon="key" on={on} disabled={e.sharedWithAll} title={e.name} sub={<span className="mono">{varNames(e).map((v) => '$' + v).join(' · ')}{e.sharedWithAll ? ' · für alle Agenten' : ''}</span>} onClick={() => vaultPatch(e, !on)} />;
-        }) : <p className="aset-note">Noch nichts im Tresor.</p>}
-        {usesVault && !agent.tools.includes('shell') && !agent.tools.includes('computer') && <p className="hint">Tresor-Einträge wirken nur mit dem Werkzeug „Befehle“.</p>}
-      </section>
-      {/* reset */}
-      <section className="aset-danger">
-        <div className="row"><span className="grow"><b>Verlauf leeren</b><small>Neues Gespräch ohne Erinnerung. Das Wissen bleibt.</small></span>
-          <button className="btn ghost small" onBlur={() => setSure('')} onClick={() => (sure === 'reset' ? (setSure(''), act(call('POST', `/agents/${agent.id}/reset`)).then(() => toast('Verlauf geleert.'))) : setSure('reset'))}>{sure === 'reset' ? 'Wirklich leeren?' : 'Leeren'}</button></div>
-        {!agent.isChief && (
-          <div className="row"><span className="grow"><b>Agent entfernen</b><small>Samt Automationen. Lässt sich nicht rückgängig machen.</small></span>
-            <button className="btn danger small" onBlur={() => setSure('')} onClick={() => (sure === 'del' ? act(call('DELETE', `/agents/${agent.id}`)).then(() => go('board')) : setSure('del'))}>{sure === 'del' ? 'Wirklich entfernen?' : 'Entfernen'}</button></div>
-        )}
-      </section>
-
-      </div>
-      </div>
-
+function Instructions({ agent, save }: { agent: AgentT; save: (t: string) => Promise<unknown> }) {
+  const [instr, setInstr] = useState(agent.instructions);
+  const ta = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => { const e = ta.current; if (!e) return; e.style.height = 'auto'; e.style.height = Math.max(220, e.scrollHeight + 2) + 'px'; }, [instr]);
+  const dirty = instr !== agent.instructions;
+  return (
+    <div className="ap-list">
+      <p className="ap-hint">Liest {agent.name} vor jedem Auftrag, zusammen mit dem Wissen.</p>
+      <textarea ref={ta} className="ap-instr" value={instr} autoFocus onChange={(e) => setInstr(e.target.value)} aria-label="Arbeitsanweisung"
+        placeholder="Wie soll dieser Agent arbeiten? Was soll er nie tun?" onBlur={() => dirty && save(instr)} />
+      <small className={dirty ? 'live' : 'faint'}>{dirty ? 'Nicht gespeichert · speichert beim Verlassen des Felds' : `${instr.trim() ? instr.trim().split(/\s+/).length : 0} Wörter · gespeichert`}</small>
     </div>
   );
 }
