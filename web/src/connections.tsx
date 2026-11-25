@@ -4,6 +4,7 @@ import { Bot, Icon } from './ui';
 import { act, toast } from './bus';
 import { TelegramCard } from './telegram';
 import { MailForm } from './mailbox';
+import { LinkedInPanel } from './linkedin';
 import './connections.css';
 
 const AUD = [['all', 'Alle'], ['business', 'Unternehmen'], ['creator', 'Creator'], ['life', 'Alltag']] as const;
@@ -124,14 +125,14 @@ export function Connections({ s }: { s: State }) {
                 {items.map((e, i) => (
                   e.soon ? (
                     <div key={e.id} className={`cx-tile c-${tone} soon`} style={{ '--i': Math.min(i, 8) } as any} aria-disabled="true" title={`${e.does}\n${SOON}`}>
-                      <Glyph name={e.name} tone={tone} logo={e.id} />
+                      <Glyph name={e.name} tone={tone} logo={e.logo ?? e.id} />
                       <span className="cx-tt"><b>{e.name}</b><small>{e.short}</small></span>
                       <span className="cx-soon">Bald verfügbar</span>
                     </div>
                   ) : (
                   <button key={e.id} className={`cx-tile c-${tone}`} style={{ '--i': Math.min(i, 8) } as any} onClick={() => pick(e)}
-                    title={e.does + (e.auth === 'app' ? '\nBraucht eine eigene OAuth-App.' : e.auth === 'fields' ? '\nBraucht Zugangsdaten aus dem Entwicklerportal.' : '')}>
-                    <Glyph name={e.name} tone={tone} logo={e.id} />
+                    title={e.does + (e.auth === 'app' ? '\nBraucht eine eigene OAuth-App.' : e.auth === 'fields' ? '\nBraucht Zugangsdaten aus dem Entwicklerportal.' : e.auth === 'cookie' ? '\nAnmeldung mit deinem LinkedIn-Konto (E-Mail-Code).' : '')}>
+                    <Glyph name={e.name} tone={tone} logo={e.logo ?? e.id} />
                     <span className="cx-tt"><b>{e.name}{(e.auth === 'app' || e.auth === 'fields') && <i className="cx-key" aria-label="braucht eigene App"><Icon n="key" size={11} /></i>}</b><small>{e.short}</small></span>
                     <span className="cx-go"><Icon n="plus" size={14} /></span>
                   </button>
@@ -187,6 +188,8 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
   const composio = c.auth === 'composio';
   const canLogin = c.auth === 'oauth' || c.auth === 'app' || composio;
   const native = !composio && (c.url ?? '').startsWith('native:');
+  /** LinkedIn-Konto: own panel with login, rules per action and waking on replies. */
+  const li = entry?.native === 'linkedin-session';
   const mailbox = c.kind === 'imap';
   /** Gmail per Google-Login: a mailbox, but it logs in at Google instead of with a password. */
   const gmail = mailbox && c.mail?.oauth === 'google';
@@ -219,15 +222,15 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
   return (
     <div className={'cx-row' + (open ? ' open' : '')}>
       <div className="cx-line">
-        <Glyph name={c.name} tone={area(entry?.cat)[0]} logo={entry?.id} />
+        <Glyph name={c.name} tone={area(entry?.cat)[0]} logo={entry?.logo ?? entry?.id} />
         <button className="grow cx-name" onClick={toggle} aria-expanded={open}>
           <b>{c.name}</b>
           {users.length
             ? <span className="cx-crew">{users.slice(0, 5).map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={18} />)}<small>{users.length === 1 ? users[0].name : `${users.length} Agenten`}</small></span>
             : <small className="faint">für keinen Agenten frei</small>}
         </button>
-        <span className={'cx-light ' + (ok ? 'ok' : 'warn')}><i />{ok ? 'bereit' : mailbox && !gmail ? 'Zugang prüfen' : c.status === 'app' ? 'App fehlt' : c.status === 'setup' ? 'Einrichtung' : 'Anmeldung'}</span>
-        {c.status === 'login' && (!mailbox || gmail) && <button className="btn small" onClick={() => login(c)}>Anmelden</button>}
+        <span className={'cx-light ' + (ok ? 'ok' : 'warn')}><i />{ok ? 'bereit' : li ? (c.status === 'login' ? 'angehalten' : 'nicht angemeldet') : mailbox && !gmail ? 'Zugang prüfen' : c.status === 'app' ? 'App fehlt' : c.status === 'setup' ? 'Einrichtung' : 'Anmeldung'}</span>
+        {c.status === 'login' && !li && (!mailbox || gmail) && <button className="btn small" onClick={() => login(c)}>Anmelden</button>}
         <button className="mini cx-chev" title="Details" aria-label={`${c.name} Details`} onClick={toggle}><Icon n="chev" size={15} /></button>
       </div>
       {open && (
@@ -265,9 +268,10 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
               </div>
             </form>
           )}
+          {li && <LinkedInPanel s={s} c={c} />}
           {mailbox && mailEdit && <MailForm con={c} done={() => setMailEdit(false)} cancel={() => setMailEdit(false)} />}
-          {entry?.note && c.auth !== 'app' && c.auth !== 'fields' && (!mailbox || gmail) && <p className="cx-hint">{entry.note}</p>}
-          {c.error && <p className="cx-hint bad">{c.error}</p>}
+          {entry?.note && !li && c.auth !== 'app' && c.auth !== 'fields' && (!mailbox || gmail) && <p className="cx-hint">{entry.note}</p>}
+          {c.error && !li && <p className="cx-hint bad">{c.error}</p>}
 
           {tokOpen && (
             <form className="keyrow flat" onSubmit={saveTok}>
@@ -277,7 +281,7 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
             </form>
           )}
           <div className="cx-foot">
-            <code className="grow">{gmail ? `${c.mail?.user} · Google-Login · sendet nach deinem Ja` : mailbox ? `${c.mail?.user} · ${c.mail?.host}${c.mail?.smtpHost ? ` · sendet über ${c.mail.smtpHost}` : ' · nur lesen und Entwürfe'}` : native ? 'eingebaut · offizielle API' : composio ? `${c.account ?? entry?.name ?? c.name} · Anmeldung über Composio` : c.url + (c.tokenHeader ? ` · Token als ${c.tokenHeader}` : '')}</code>
+            <code className="grow">{gmail ? `${c.mail?.user} · Google-Login · sendet nach deinem Ja` : mailbox ? `${c.mail?.user} · ${c.mail?.host}${c.mail?.smtpHost ? ` · sendet über ${c.mail.smtpHost}` : ' · nur lesen und Entwürfe'}` : li ? 'eingebaut · deine LinkedIn-Sitzung, ohne Drittanbieter' : native ? 'eingebaut · offizielle API' : composio ? `${c.account ?? entry?.name ?? c.name} · Anmeldung über Composio` : c.url + (c.tokenHeader ? ` · Token als ${c.tokenHeader}` : '')}</code>
             {mailbox && <button className="btn ghost small" disabled={testing} onClick={test}>{testing ? 'Prüfe…' : 'Testen'}</button>}
             {mailbox && !gmail && !mailEdit && <button className="btn ghost small" onClick={() => setMailEdit(true)}><Icon n="key" size={13} />Zugang ändern</button>}
             {!tokOpen && !native && !mailbox && !composio && <button className="btn ghost small" onClick={() => setTokOpen(true)}><Icon n="key" size={13} />{c.hasToken ? 'Neuer Token' : 'Token statt Login'}</button>}

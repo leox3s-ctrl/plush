@@ -1,0 +1,30 @@
+/* LinkedIn-Konto inside a connection row (web/src/linkedin.tsx) */
+.li-panel { display: flex; flex-direction: column; gap: 12px; }
+.li-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--r-card); background: var(--card2); border: 1px solid var(--line); font-size: 13.5px; line-height: 1.45; }
+.li-status.bad { border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 8%, var(--card2)); }
+.li-status.bad b { color: var(--bad); }
+.li-cookie code { font-size: 12px; }
+.li-risk { line-height: 1.45; }
+.li-sh { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+.li-sh small { font-size: 12.5px; }
+.li-table { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
+.li-tr { display: grid; grid-template-columns: minmax(0, 1fr) 150px 80px 56px; align-items: center; gap: 10px; padding: 7px 12px; }
+.li-tr + .li-tr { border-top: 1px solid var(--line); }
+.li-th { font-size: 11.5px; color: var(--mut); text-transform: uppercase; letter-spacing: 0.04em; background: var(--card2); }
+.li-tr.off .li-act, .li-tr.off .li-used { opacity: 0.5; }
+.li-act { display: flex; flex-direction: column; min-width: 0; }
+.li-act b { font-weight: 600; font-size: 13.5px; }
+.li-act small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.li-limit { width: 100%; padding: 5px 8px; font-size: 13px; }
+.li-used { font-size: 12.5px; color: var(--mut); font-variant-numeric: tabular-nums; text-align: right; }
+.li-used.full { color: var(--bad); font-weight: 600; }
+.li-watch { display: flex; flex-direction: column; gap: 8px; }
+.li-watchrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 4px; }
+.li-poll .bad { color: var(--bad); }
+@media (max-width: 640px) {
+  .li-tr { grid-template-columns: minmax(0, 1fr) 128px 64px; }
+  .li-tr > :last-child { display: none; }
+}
+.li-cookie form, .li-code { display: flex; flex-direction: column; gap: 10px; }
+.li-alt { align-self: flex-start; font-size: 12.5px; color: var(--mut); text-decoration: underline; text-underline-offset: 2px; }
+.li-alt:hover { color: var(--fg); }

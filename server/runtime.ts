@@ -12,6 +12,7 @@ import { connectorHeaders } from './oauth.ts';
 import { isComposio, composioMcp } from './composio.ts';
 import { catalogEntry } from './catalog.ts';
 import { nativeServer } from './native.ts';
+import { linkedinPromptLine } from './linkedin.ts';
 import { mailServer, mailPromptLine, mailReady, MAIL_TOOLS } from './mail.ts';
 import { humanize, toolInfo, readableInput } from './toolinfo.ts';
 import { computerServer, computerPrompt, setBusyCheck, isPcTool, PC, PC_SHELL, PC_SAFE } from './computer.ts';
@@ -397,7 +398,9 @@ const TABLE: Record<Cat, Record<Mode, 'allow' | 'review' | 'human'>> = {
   hire:     { ask: 'human', edits: 'human', auto: 'human',  full: 'allow' },
   vault:    { ask: 'human', edits: 'human', auto: 'human',  full: 'human' },
 };
-export function routeOf(ap: Pick<Approval, 'kind' | 'toolName' | 'payload' | 'vault' | 'agentId'>): 'allow' | 'review' | 'human' {
+export function routeOf(ap: Pick<Approval, 'kind' | 'toolName' | 'payload' | 'vault' | 'agentId' | 'strict'>): 'allow' | 'review' | 'human' {
+  // Der Mensch hat für diese Aktion „immer fragen“ eingestellt: gilt vor dem Freiraum.
+  if (ap.strict) return 'human';
   return TABLE[catOf(ap)][modeOf(db.agents.find((a) => a.id === ap.agentId))];
 }
 
@@ -657,8 +660,9 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   const usable: string[] = [], offline: string[] = [];
   const cons: ConMap = new Map();
   // Built-in connectors ask the human themselves, with the full text on an "outward" card.
-  const approve = (a: { title: string; verb: string; channel: string; draft: string }) =>
-    ask(agent, run, { kind: 'action', title: a.title, detail: '', verb: a.verb, channel: a.channel, draft: a.draft.slice(0, 20000) }, abort.signal).then((ap) => ap.status === 'approved');
+  // strict (LinkedIn-Konto, Aktion auf „immer fragen“): wartet immer auf einen Menschen, auch bei Freier Hand.
+  const approve = (a: { title: string; verb: string; channel: string; draft: string; strict?: boolean }) =>
+    ask(agent, run, { kind: 'action', title: a.title, detail: '', verb: a.verb, channel: a.channel, draft: a.draft.slice(0, 20000), ...(a.strict ? { strict: true } : {}) }, abort.signal).then((ap) => ap.status === 'approved');
   const mails: MailMap = new Map();
   for (const c of db.connectors.filter((c) => agent.connectors.includes(c.id))) {
     const entry = catalogEntry(c.catalogId);
@@ -697,7 +701,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       mcpServers[key] = { type: 'http', url: c.url, ...(Object.keys(headers).length ? { headers } : {}) };
       cons.set(key, { con: c, headers });
     }
-    const does = entry?.does;
+    const does = entry?.native === 'linkedin-session' ? linkedinPromptLine(c) : entry?.does;
     usable.push(`- ${c.name} (Werkzeuge mcp__${key}__…)${does ? ': ' + does : ''}`);
   }
   let sys = systemPrompt(agent);

@@ -6,20 +6,24 @@
 import { tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { secrets, upsert, type Connector } from './store.ts';
+import { linkedinSessionTools } from './linkedin.ts';
 
 /** Asks the human and resolves true only on an explicit yes. */
-export type Approve = (a: { title: string; verb: string; channel: string; draft: string }) => Promise<boolean>;
+export type Approve = (a: { title: string; verb: string; channel: string; draft: string; strict?: boolean }) => Promise<boolean>;
+export type NativeKind = 'linkedin' | 'whatsapp' | 'linkedin-session';
 const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] });
 const TIMEOUT = 20000;
 const LINKEDIN_VERSION = '202610';
 const GRAPH = 'https://graph.facebook.com/v23.0';
 
 /** null = not usable right now (missing setup or expired login); the reason lands on the connector. */
-export function nativeServer(kind: 'linkedin' | 'whatsapp', con: Connector, approve: Approve) {
+export function nativeServer(kind: NativeKind, con: Connector, approve: Approve) {
   const tools = nativeTools(kind, con, approve);
   return tools ? createSdkMcpServer({ name: kind, version: '1.0.0', tools }) : null;
 }
-export function nativeTools(kind: 'linkedin' | 'whatsapp', con: Connector, approve: Approve) {
+export function nativeTools(kind: NativeKind, con: Connector, approve: Approve) {
+  // LinkedIn-Konto: dein eigenes Konto per Sitzungs-Cookie, nicht die offizielle API (server/linkedin.ts).
+  if (kind === 'linkedin-session') return linkedinSessionTools(con, approve);
   return kind === 'linkedin' ? linkedin(con, approve) : whatsapp(con, approve);
 }
 

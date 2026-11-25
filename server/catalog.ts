@@ -14,10 +14,11 @@
  *   COMPOSIO_API_KEY. Entries with auth 'app' and a composio toolkit become one click instead of your own app.
  * google: true = Google service. With Teamwerk's own Google client (GOOGLE_CLIENT_ID/SECRET) it is one click instead of your own app.
  * native: built into Teamwerk (server/native.ts) because the service has no MCP server of its own.
+ * - cookie: LinkedIn-Konto (server/linkedin.ts). Log in with your LinkedIn account (or paste the session cookie); agents act as your account.
  */
 export type Audience = 'business' | 'creator' | 'life';
 export type CatalogEntry = {
-  id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox' | 'google' | 'composio';
+  id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox' | 'google' | 'composio' | 'cookie';
   /** Google service: uses Teamwerk's Google client when the server has one (server/google.ts). */
   google?: boolean;
   /** Composio-Toolkit des Dienstes (server/composio.ts). Bei Google-Diensten ohne eigenen Google-Client und bei Einträgen mit
@@ -34,7 +35,9 @@ export type CatalogEntry = {
   /** Extra parameters for the login page (e.g. Google needs offline access for a refresh token). */
   authParams?: Record<string, string>;
   /** Built-in connector instead of a remote MCP server. */
-  native?: 'linkedin' | 'whatsapp';
+  native?: 'linkedin' | 'whatsapp' | 'linkedin-session';
+  /** Icon under web/public/logos, if it is not the id. */
+  logo?: string;
   /** Fixed OAuth endpoints for services without MCP discovery. */
   endpoints?: { authorize: string; token: string; pkce?: boolean };
   /** Values to enter for auth "fields". secret ones go to secrets.json. */
@@ -149,9 +152,12 @@ export const CATALOG: CatalogEntry[] = [
     does: 'Plant Beiträge für alle Netzwerke vor und wertet aus, was gut lief.' },
   { id: 'linkedin', composio: 'linkedin', name: 'LinkedIn', short: 'Beiträge auf deinem Profil posten', cat: 'Social Media', url: 'native:linkedin', auth: 'app', native: 'linkedin', for: ['business', 'creator'],
     does: 'Veröffentlicht Beiträge auf deinem LinkedIn-Profil, jeweils erst nach deinem Ja.', setup: 'https://www.linkedin.com/developers/apps',
-    note: 'LinkedIn verlangt eine eigene App. Füg dort die Produkte „Sign In with LinkedIn using OpenID Connect“ und „Share on LinkedIn“ hinzu und trag die Weiterleitungsadresse ein. Nachrichten und fremde Profile gibt die offizielle API nicht her.',
+    note: 'LinkedIn verlangt eine eigene App. Füg dort die Produkte „Sign In with LinkedIn using OpenID Connect“ und „Share on LinkedIn“ hinzu und trag die Weiterleitungsadresse ein. Nachrichten, Suche und fremde Profile gibt die offizielle API nicht her, dafür gibt es „LinkedIn-Konto“.',
     endpoints: { authorize: 'https://www.linkedin.com/oauth/v2/authorization', token: 'https://www.linkedin.com/oauth/v2/accessToken', pkce: false },
     scopes: ['openid', 'profile', 'email', 'w_member_social'] },
+  { id: 'linkedin-konto', name: 'LinkedIn-Konto', short: 'Nachrichten, Suche, Einladungen als du', cat: 'Social Media', url: 'native:linkedin-session', auth: 'cookie', native: 'linkedin-session', logo: 'linkedin', for: ['business', 'creator'],
+    does: 'Arbeitet als dein LinkedIn-Konto: liest und beantwortet Nachrichten, sucht Personen, sieht Profile an, verschickt Einladungen, kommentiert, reagiert und postet, jeweils nach deinen Regeln pro Aktion.',
+    note: 'Anmeldung mit deinem LinkedIn-Konto (E-Mail, Passwort, Code per E-Mail) oder dem Sitzungs-Cookie, ohne Drittanbieter. Das Passwort wird nicht gespeichert. Das ist nicht die offizielle Schnittstelle: LinkedIn verbietet automatisierten Zugriff in den Nutzungsbedingungen und kann das Konto einschränken oder sperren. Profile und Nachrichten anderer sind personenbezogene Daten (DSGVO).' },
   { id: 'taplio', name: 'Taplio', short: 'LinkedIn-Posts planen und auswerten', cat: 'Social Media', url: 'https://mcp.taplio.com/', auth: 'oauth', for: ['creator', 'business'],
     does: 'Plant LinkedIn-Beiträge, findet erfolgreiche Vorbilder und liefert deine LinkedIn-Analysen.', note: 'Braucht ein Taplio-Konto.' },
   { id: 'typefully', name: 'Typefully', short: 'Posts für X, LinkedIn, Threads', cat: 'Social Media', url: 'https://mcp.typefully.com/mcp', auth: 'oauth', for: ['creator', 'business'],

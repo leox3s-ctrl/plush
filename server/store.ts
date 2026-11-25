@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { LiSettings, LiSession } from './linkedin.ts';
 
 export const DATA = path.resolve(process.env.TEAMWERK_DATA ?? 'data');
 fs.mkdirSync(path.join(DATA, 'workspaces'), { recursive: true });
@@ -44,7 +45,9 @@ export type Thread = { id: string; agentId: string; title: string; main?: boolea
   /** Telegram chat this conversation belongs to (chat über Telegram). */
   tgChat?: string;
   /** Hidden thread of one member in a group chat: the agent's own session for that group. */
-  groupId?: string };
+  groupId?: string;
+  /** LinkedIn-Gespräch (urn:li:msg_conversation:…), dessen neue Nachrichten hier ankommen (server/linkedin-watch.ts). */
+  liConv?: string };
 export type Message = {
   id: string; agentId: string; from: 'user' | 'agent' | 'system' | 'handoff'; by?: string;
   text: string; ts: number; runId?: string; steps?: Step[]; attachments?: Attachment[]; error?: boolean; threadId?: string;
@@ -80,6 +83,8 @@ export type Approval = {
   tgMessageId?: number;
   /** Held back during quiet hours, still to be announced. */
   tgHeld?: boolean;
+  /** Always waits for a human, whatever the agent's Freiraum (LinkedIn-Konto: Aktion steht auf „immer fragen“). */
+  strict?: boolean;
 };
 export type Routine = {
   id: string; name: string; agentId: string; prompt: string;
@@ -99,10 +104,12 @@ export type Connector = {
   tokenHeader?: string;
   /** mcp (default): remote MCP server at url · imap: e-mail account, tools come from server/mail.ts. */
   kind?: 'mcp' | 'imap'; mail?: MailSettings;
-  catalogId?: string; auth?: 'token' | 'oauth' | 'app' | 'none' | 'fields' | 'composio'; status?: 'ready' | 'login' | 'app' | 'setup';
+  catalogId?: string; auth?: 'token' | 'oauth' | 'app' | 'none' | 'fields' | 'composio' | 'cookie'; status?: 'ready' | 'login' | 'app' | 'setup';
   account?: string; connectedAt?: number; error?: string;
   /** Non-secret settings of built-in connectors (e.g. WhatsApp phone number ID). */
   config?: Record<string, string>;
+  /** LinkedIn-Konto (server/linkedin.ts): Freigaben und Limits pro Aktion, Aufwachen bei Antworten, wer verbunden ist. */
+  linkedin?: LiSettings;
 };
 /**
  * E-mail account of a kind 'imap' connector. The password lives in secrets().mailPasswords[connector id].
@@ -331,6 +338,8 @@ export type Secrets = {
   googleTokens?: Record<string, GoogleGrant>;
   /** Google-Dienste über Composio (server/composio.ts): feste Nutzer-ID dieser Installation und Konto-ID pro Verbindung. */
   composioUser?: string; composioAccounts?: Record<string, string>;
+  /** LinkedIn-Konto: Sitzungs-Cookie (li_at, JSESSIONID) pro Verbindung. Geht nie an die Oberfläche. */
+  linkedinCookies?: Record<string, LiSession>;
 };
 export type GoogleGrant = { refreshToken: string; accessToken?: string; expiresAt?: number; scope?: string };
 export function secrets(): Secrets {

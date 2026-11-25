@@ -22,6 +22,9 @@ import { saveVoice, MAX_VOICE_MS } from './voice.ts';
 import { startComposioLogin, finishComposioLogin, isComposioState, isComposio, disconnectComposio, withComposio } from './composio.ts';
 import { startLogin, finishLogin, setClient, forget, originOf, parseTokenHeader } from './oauth.ts';
 import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender, mailAuth } from './mail.ts';
+import { parseCookieInput, connectSession, checkSession, applySettings, forgetSession, liSettings, LiError } from './linkedin.ts';
+import { startLinkedInWatch } from './linkedin-watch.ts';
+import { startPasswordLogin, submitLoginCode, confirmAppLogin, cancelLogin, LoginError, type LoginStep } from './linkedin-login.ts';
 import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, warnGoogleMissing, GOOGLE_SOON, revoke as revokeGoogle } from './google.ts';
 
 recover();
@@ -675,8 +678,10 @@ api.post('/connectors', async (c) => {
   const th = token ? parseTokenHeader(b.header) : {};
   if (typeof th === 'string') return c.json({ error: th }, 400);
   const con: Connector = { id: uid('c_'), name, url, hasToken: !!token, ...(th.name ? { tokenHeader: th.name } : {}), catalogId: entry?.id, auth,
-    status: auth === 'token' || auth === 'none' ? 'ready' : auth === 'app' ? 'app' : auth === 'fields' ? 'setup' : 'login', connectedAt: auth === 'token' || auth === 'none' ? Date.now() : undefined };
+    status: auth === 'token' || auth === 'none' ? 'ready' : auth === 'app' ? 'app' : auth === 'fields' || auth === 'cookie' ? 'setup' : 'login', connectedAt: auth === 'token' || auth === 'none' ? Date.now() : undefined };
   if (token) { const s = secrets(); s.connectorTokens = { ...(s.connectorTokens ?? {}), [con.id]: token }; saveSecrets(s); }
+  // LinkedIn-Konto: vorsichtige Voreinstellungen; die Anmeldung kommt im nächsten Schritt.
+  if (entry?.native === 'linkedin-session') { con.hasToken = false; liSettings(con); }
   upsert('connectors', con);
   return c.json(con);
 });
@@ -689,6 +694,7 @@ api.patch('/connectors/:id', async (c) => {
   if (isComposio(con)) return c.json({ error: `${con.name} meldet sich direkt beim Dienst an, ohne Token. Nimm „Neu anmelden“.` }, 400);
   if (con.kind === 'imap') return updateMailbox(c, con, b);
   const entry = catalogEntry(con.catalogId);
+  if (entry?.native === 'linkedin-session') return updateLinkedIn(c, con, b);
   if (entry?.fields && b.fields && typeof b.fields === 'object') {
     // Built-in connectors with setup values: secret ones go to secrets.json, the rest stays on the connection.
     const vals: Record<string, string> = {};
@@ -756,6 +762,7 @@ api.delete('/connectors/:id', async (c) => {
     if (rt && !(await revokeGoogle(rt))) warning = 'Google war nicht erreichbar, der Zugriff ist dort noch nicht widerrufen. Entferne Teamwerk unter myaccount.google.com/permissions.';
   }
   forget(id);
+  forgetSession(id);
   if (secrets().mailPasswords?.[id]) setMailPassword(id, null);
   for (const a of db.agents) if (a.connectors.includes(id)) { a.connectors = a.connectors.filter((x) => x !== id); upsert('agents', a); }
   remove('connectors', id);
@@ -797,12 +804,61 @@ async function updateMailbox(c: any, con: Connector, b: any) {
 }
 api.post('/connectors/:id/test', async (c) => {
   const con = db.connectors.find((x) => x.id === c.req.param('id'));
+  if (con && catalogEntry(con.catalogId)?.native === 'linkedin-session') { const err = await checkSession(con); return err ? c.json({ error: err }, 400) : c.json(con); }
   if (!con || con.kind !== 'imap' || !con.mail) return c.json({ error: 'Nicht gefunden' }, 404);
   let err: string | null;
   try { err = await testMail(con.mail, await mailAuth(con)); } catch (e: any) { err = String(e.message ?? e); }
   Object.assign(con, { status: err ? 'login' : 'ready', error: err ?? undefined });
   upsert('connectors', con);
   return err ? c.json({ error: err }, 400) : c.json(con);
+});
+
+// ---- LinkedIn-Konto: das Cookie geht hinein, nie heraus; gespeichert nur, wenn LinkedIn es annimmt ----
+async function updateLinkedIn(c: any, con: Connector, b: any) {
+  if (b.cookie && typeof b.cookie === 'object') {
+    const ck = parseCookieInput(b.cookie.liAt, b.cookie.jsession);
+    if (typeof ck === 'string') return c.json({ error: ck }, 400);
+    try {
+      const me = await connectSession(con, ck.liAt, ck.jsession);
+      log('Du', `verbindet das LinkedIn-Konto ${me.name}`);
+    } catch (e: any) {
+      return c.json({ error: e instanceof LiError ? e.message : `Verbindung fehlgeschlagen: ${e?.message ?? e}` }, 400);
+    }
+  }
+  if (b.linkedin && typeof b.linkedin === 'object') {
+    const agentId = b.linkedin.watch?.agentId;
+    if (agentId !== undefined && agentId !== '' && !db.agents.some((a) => a.id === agentId)) return c.json({ error: 'Diesen Agenten gibt es nicht.' }, 400);
+    const err = applySettings(con, b.linkedin);
+    if (err) return c.json({ error: err }, 400);
+    // Wer bei Antworten geweckt wird, muss auch antworten können: bekommt die Verbindung.
+    const w = liSettings(con).watch, a = db.agents.find((x) => x.id === w.agentId);
+    if (w.on && a && !a.connectors.includes(con.id)) { a.connectors = [...a.connectors, con.id]; upsert('agents', a); }
+  }
+  return c.json(con);
+}
+
+/** Anmeldung wie auf linkedin.com: E-Mail und Passwort, dann Code oder App. Das Passwort wird nicht gespeichert. */
+api.post('/connectors/:id/linkedin-login', async (c) => {
+  const con = db.connectors.find((x) => x.id === c.req.param('id'));
+  if (!con || catalogEntry(con.catalogId)?.native !== 'linkedin-session') return c.json({ error: 'Nicht gefunden' }, 404);
+  const b = await c.req.json().catch(() => ({}));
+  if (b.cancel) { cancelLogin(con.id); return c.json({ ok: true }); }
+  let step: LoginStep;
+  try {
+    step = b.code !== undefined ? await submitLoginCode(con.id, String(b.code))
+      : b.confirm ? await confirmAppLogin(con.id)
+      : await startPasswordLogin(con.id, String(b.email ?? ''), String(b.password ?? ''));
+  } catch (e: any) {
+    return c.json({ error: e instanceof LoginError ? e.message : 'Die Anmeldung bei LinkedIn ist fehlgeschlagen.', retry: e instanceof LoginError && e.retry }, 400);
+  }
+  if (!step.done) return c.json(step);
+  try {
+    const me = await connectSession(con, step.liAt, step.jsession);
+    log('Du', `meldet das LinkedIn-Konto ${me.name} an`);
+    return c.json({ done: true, connector: con });
+  } catch (e: any) {
+    return c.json({ error: e instanceof LiError ? e.message : `Anmeldung geklappt, aber LinkedIn antwortet nicht wie erwartet: ${e?.message ?? e}` }, 400);
+  }
 });
 
 // ---- tresor: values go in, never come out ----
@@ -822,6 +878,7 @@ app.get('*', (c) => {
 });
 
 syncTelegram();
+startLinkedInWatch();
 
 // ---- scheduler: checks every 20 seconds which routines are due ----
 for (const r of db.routines) fixRoutine(r);
