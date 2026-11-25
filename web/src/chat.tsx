@@ -132,6 +132,7 @@ export function ApprovalCard({ s, a, compact, active, onPick }: { s: State; a: A
         const n = Number(k);
         if (a.options?.length && n >= 1 && n <= a.options.length) { e.preventDefault(); answer('approve', a.options[n - 1]); }
         else if (k === 'a' || k === 'enter') { e.preventDefault(); field.current?.focus(); }
+        else if (k === 'r') { e.preventDefault(); answer('deny', ''); }
         return;
       }
       if (k === 'a') { e.preventDefault(); answer('approve'); } else if (k === 'r') { e.preventDefault(); answer('deny'); } else if (k === 'n') { e.preventDefault(); field.current?.focus(); }
@@ -166,6 +167,7 @@ export function ApprovalCard({ s, a, compact, active, onPick }: { s: State; a: A
           <form className="answer" onSubmit={(e) => { e.preventDefault(); if (note.trim()) answer('approve'); }}>
             <input ref={field} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()} placeholder={a.options?.length ? 'Oder eigene Antwort …' : 'Deine Antwort …'} aria-label="Antwort" />
             <button className="btn" disabled={!note.trim() || !!stamp}>Antworten</button>
+            <button type="button" className="btn ghost" disabled={!!stamp} title="Der Agent arbeitet ohne diese Angabe weiter" onClick={() => answer('deny', '')}>Überspringen{kb && <kbd>R</kbd>}</button>
           </form>
         </>
       ) : (
@@ -178,7 +180,7 @@ export function ApprovalCard({ s, a, compact, active, onPick }: { s: State; a: A
           </div>
         </>
       )}
-      {stamp && <span className={'stamp ' + stamp} aria-live="polite">{stamp === 'approve' ? (a.kind === 'question' ? 'Beantwortet' : a.kind === 'hire' ? 'Eingestellt' : a.verb ? 'Erledigt' : 'Freigegeben') : 'Abgelehnt'} {clock(Date.now())}</span>}
+      {stamp && <span className={'stamp ' + stamp} aria-live="polite">{stamp === 'approve' ? (a.kind === 'question' ? 'Beantwortet' : a.kind === 'hire' ? 'Eingestellt' : a.verb ? 'Erledigt' : 'Freigegeben') : a.kind === 'question' ? 'Übersprungen' : 'Abgelehnt'} {clock(Date.now())}</span>}
     </div>
   );
 }

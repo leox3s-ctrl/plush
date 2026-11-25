@@ -425,6 +425,7 @@ const DONE: Record<string, { label: string; icon: string; tone: string }> = {
   denied: { label: 'Abgelehnt', icon: 'x', tone: 'bad' },
   expired: { label: 'Verfallen', icon: 'clock', tone: 'dim' },
 };
+const SKIPPED = { label: 'Übersprungen', icon: 'arrow', tone: 'dim' };
 const FILTERS = [['all', 'Alle'], ['yes', 'Freigegeben'], ['no', 'Abgelehnt'], ['old', 'Verfallen']] as const;
 type FilterK = (typeof FILTERS)[number][0];
 const inFilter = (f: FilterK, st: ApprovalT['status']) =>
@@ -527,7 +528,7 @@ function Inbox({ s }: { s: State }) {
                 <div className="ib-day-l">{g.label}</div>
                 <ol>
                   {g.items.map((a) => {
-                    const d = DONE[a.status], t = decidedTs(a), ag = s.agents.find((x) => x.id === a.agentId);
+                    const d = a.kind === 'question' && a.status === 'denied' ? SKIPPED : DONE[a.status], t = decidedTs(a), ag = s.agents.find((x) => x.id === a.agentId);
                     const extra = a.answer || a.reason;
                     return (
                       <li key={a.id} className={'ib-row t-' + d.tone + (t > born.current ? ' fresh' : '')} style={cssVars({ '--i': n++ })}>
@@ -759,39 +760,54 @@ function Routines({ s }: { s: State }) {
 }
 
 /* ---------------- brain ---------------- */
-const BRAIN_HINT: Record<string, string> = { Angebot: 'Was verkaufst du, zu welchem Preis, was ist enthalten?', Zielgruppe: 'Wer kauft bei dir, mit welchem Problem?', Ton: 'Du oder Sie? Kurze Sätze? Welche Wörter nie?', Regeln: 'Was darf ein Agent nie tun, wofür braucht er immer ein Ja?' };
-const snippet = (t: string) => t.trim().split('\n').find((l) => l.trim())?.trim() ?? '';
+type BrainKind = { icon: string; color: string; hint?: string; starts?: string[] };
+const BRAIN: Record<string, BrainKind> = {
+  Angebot: { icon: 'tag', color: 'amber', hint: 'Was verkaufst du, zu welchem Preis, was ist enthalten?', starts: ['Leistung', 'Preis', 'Enthalten', 'Nicht enthalten'] },
+  Zielgruppe: { icon: 'user', color: 'sky', hint: 'Wer kauft bei dir, mit welchem Problem?', starts: ['Wer kauft', 'Problem', 'Branche / Größe', 'Woran wir sie erkennen'] },
+  Ton: { icon: 'chat', color: 'violet', hint: 'Du oder Sie? Kurze Sätze? Welche Wörter nie?', starts: ['Anrede', 'Satzlänge', 'Lieblingswörter', 'Wörter, die nie vorkommen'] },
+  Regeln: { icon: 'shield', color: 'rose', hint: 'Was darf ein Agent nie tun, wofür braucht er immer ein Ja?', starts: ['Nie', 'Nur mit meinem Ja', 'Immer'] },
+};
+const SPARE = ['mint', 'teal', 'ember', 'lime', 'clay', 'slate'];
+const brainKind = (title: string, id: string): BrainKind => BRAIN[title] ?? { icon: 'book', color: SPARE[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % SPARE.length] };
+// Erste Zeile mit echtem Inhalt; leere Gerüstzeilen wie „Preis:“ zählen nicht.
+const snippet = (t: string) => t.split('\n').map((l) => l.trim().replace(/^[-*•]\s*/, '')).find((l) => l && !/^[^:]{1,40}:$/.test(l)) ?? '';
 
 function Brain({ s }: { s: State }) {
   const gone = usePending();
   const pages = s.pages.filter((x) => !gone(x.id));
   const [id, setId] = useState<string | undefined>(pages[0]?.id);
   const p = pages.find((x) => x.id === id) ?? pages[0];
-  const filled = pages.filter((x) => x.body.trim()).length;
+  const filled = pages.filter((x) => snippet(x.body)).length;
   return (
     <div className="page kb-page">
       <Title h="Wissen" p="Was jeder Agent vor jedem Auftrag über deinen Betrieb liest." />
       <div className="brain">
         <nav className="kb-list" aria-label="Seiten">
           <div className="kb-cap"><span>Seiten</span><span className="num">{filled}/{pages.length} ausgefüllt</span></div>
+          <div className="kb-prog" aria-hidden>{pages.map((x) => <i key={x.id} className={'c-' + brainKind(x.title, x.id).color + (snippet(x.body) ? ' on' : '')} />)}</div>
           {pages.map((x) => {
             const sn = snippet(x.body);
+            const k = brainKind(x.title, x.id);
             return (
-              <button key={x.id} className={'kb-item' + (p?.id === x.id ? ' on' : '') + (sn ? '' : ' is-empty')} onClick={() => setId(x.id)}>
-                <span className="kb-t"><span>{x.title}</span>{x.notes.length > 0 && <em className="badge" title="Vorschläge von Agenten">{x.notes.length}</em>}</span>
-                <span className="kb-s">{sn || 'Noch leer'}</span>
+              <button key={x.id} className={`kb-item c-${k.color}` + (p?.id === x.id ? ' on' : '') + (sn ? '' : ' is-empty')} onClick={() => setId(x.id)}>
+                <span className="kb-ic"><Icon n={k.icon} size={15} /></span>
+                <span className="kb-tx">
+                  <span className="kb-t"><span>{x.title}</span>{x.notes.length > 0 && <em className="badge" title="Vorschläge von Agenten">{x.notes.length}</em>}{sn && <Icon n="check" size={13} />}</span>
+                  <span className="kb-s">{sn || 'Noch leer'}</span>
+                </span>
               </button>
             );
           })}
-          <button className="kb-add" onClick={() => act(call('POST', '/pages', { title: 'Neue Seite' })).then((r: any) => r && setId(r.id))}><Icon n="plus" size={15} /><span>Neue Seite</span></button>
+          <button className="kb-add" onClick={() => act(call('POST', '/pages', { title: 'Neue Seite' })).then((r: any) => r && setId(r.id))}><span className="kb-ic"><Icon n="plus" size={15} /></span><span>Neue Seite</span></button>
         </nav>
-        {p && <BrainDoc key={p.id} p={p} canDelete={pages.length > 1} onDelete={() => { softDelete(p.id, `/pages/${p.id}`, `„${p.title}“`); setId(pages.find((x) => x.id !== p.id)?.id); }} />}
+        {p && <BrainDoc key={p.id} p={p} agents={s.agents} canDelete={pages.length > 1} onDelete={() => { softDelete(p.id, `/pages/${p.id}`, `„${p.title}“`); setId(pages.find((x) => x.id !== p.id)?.id); }} />}
       </div>
     </div>
   );
 }
 
-function BrainDoc({ p, canDelete, onDelete }: { p: State['pages'][number]; canDelete: boolean; onDelete: () => void }) {
+function BrainDoc({ p, agents, canDelete, onDelete }: { p: State['pages'][number]; agents: State['agents']; canDelete: boolean; onDelete: () => void }) {
+  const k = brainKind(p.title, p.id);
   const [body, setBody] = useState(p.body);
   const [st, setSt] = useState<'saved' | 'dirty' | 'saving'>('saved');
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -813,17 +829,26 @@ function BrainDoc({ p, canDelete, onDelete }: { p: State['pages'][number]; canDe
   const words = body.trim() ? body.trim().split(/\s+/).length : 0;
   const status = st === 'saving' ? 'Speichert …' : st === 'dirty' ? 'Nicht gespeichert' : !body.trim() ? 'Noch leer' : `Gespeichert ${ago(p.updatedAt)}`;
   return (
-    <article className="kb-doc">
+    <article className={`kb-doc c-${k.color}`}>
       <header className="kb-head">
+        <span className="kb-badge"><Icon n={k.icon} size={20} /></span>
         <input className="kb-title" defaultValue={p.title} aria-label="Titel" spellCheck={false}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ta.current?.focus(); } }}
           onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== p.title && act(call('PATCH', `/pages/${p.id}`, { title: e.target.value.trim() }))} />
         {canDelete && <button className="kb-del" title="Seite löschen" aria-label={`Seite „${p.title}“ löschen`} onClick={onDelete}><Icon n="trash" size={16} /></button>}
       </header>
-      <div className="kb-meta"><span className={'kb-dot ' + (st === 'saved' && !body.trim() ? 'is-empty' : st)} />{status}<span className="sep">·</span><span className="num">{words} {words === 1 ? 'Wort' : 'Wörter'}</span></div>
-      {!body.trim() && BRAIN_HINT[p.title] && <p className="kb-q">{BRAIN_HINT[p.title]}</p>}
+      <div className="kb-meta">
+        <span className={'kb-dot ' + (st === 'saved' && !body.trim() ? 'is-empty' : st)} />{status}<span className="sep">·</span><span className="num">{words} {words === 1 ? 'Wort' : 'Wörter'}</span>
+        {agents.length > 0 && <span className="kb-readers" title={'Liest jeder Agent: ' + agents.map((a) => a.name).join(', ')}><span className="kb-stack">{agents.slice(0, 5).map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={20} />)}</span>liest {agents.length === 1 ? agents[0].name : `jeder der ${agents.length} Agenten`}</span>}
+      </div>
+      {!body.trim() && k.hint && (
+        <div className="kb-empty">
+          <p className="kb-q">{k.hint}</p>
+          {k.starts && <div className="kb-starts"><span>Gerüst einfügen:</span>{k.starts.map((x) => <button key={x} className="kb-chip" onClick={() => { const v = k.starts!.map((y) => `${y}: `).join('\n'); setBody(v); setSt('dirty'); requestAnimationFrame(() => { const el = ta.current; if (!el) return; el.focus(); const at = v.indexOf(`${x}: `) + x.length + 2; el.setSelectionRange(at, at); }); }}>{x}</button>)}</div>}
+        </div>
+      )}
       <textarea ref={ta} className="kb-body" value={body} aria-label="Inhalt" rows={8}
-        placeholder={BRAIN_HINT[p.title] ? 'Einfach losschreiben, Stichpunkte reichen.' : 'Schreib auf, was jeder Agent wissen muss.'}
+        placeholder={k.hint ? 'Oder einfach losschreiben, Stichpunkte reichen.' : 'Schreib auf, was jeder Agent wissen muss.'}
         onChange={(e) => { setBody(e.target.value); setSt('dirty'); window.clearTimeout(timer.current); timer.current = window.setTimeout(save, 1200); }}
         onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); } }}
         onBlur={save} />
@@ -869,7 +894,7 @@ function RunView({ s, r }: { s: State; r: RunT }) {
     else if (m.text) ev.push({ ts: m.ts, kind: 'out', node: <><b>Ergebnis</b><div className="bub"><Md text={m.text} /></div></> });
   }
   for (const st of r.steps) ev.push({ ts: st.ts, kind: 'step', node: <span className="mono">{st.label}</span> });
-  for (const ap of s.approvals.filter((x) => x.runId === r.id)) ev.push({ ts: ap.ts, kind: 'ap', node: <><b>{ap.kind === 'question' ? 'Frage' : 'Freigabe'}: {ap.title}</b><p>{ap.status === 'open' ? <a href="#/inbox">wartet auf dich</a> : `${{ approved: 'Freigegeben', denied: 'Abgelehnt', answered: 'Beantwortet', expired: 'Verfallen' }[ap.status]}${ap.decidedBy ? ` · ${ap.decidedBy === 'Autopilot' ? 'Prüfer' : ap.decidedBy}` : ''}${ap.answer ? ` · ${ap.answer}` : ''}`}</p></> });
+  for (const ap of s.approvals.filter((x) => x.runId === r.id)) ev.push({ ts: ap.ts, kind: 'ap', node: <><b>{ap.kind === 'question' ? 'Frage' : 'Freigabe'}: {ap.title}</b><p>{ap.status === 'open' ? <a href="#/inbox">wartet auf dich</a> : `${{ approved: 'Freigegeben', denied: ap.kind === 'question' ? 'Übersprungen' : 'Abgelehnt', answered: 'Beantwortet', expired: 'Verfallen' }[ap.status]}${ap.decidedBy ? ` · ${ap.decidedBy === 'Autopilot' ? 'Prüfer' : ap.decidedBy}` : ''}${ap.answer ? ` · ${ap.answer}` : ''}`}</p></> });
   if (r.error) ev.push({ ts: end, kind: 'err', node: <p>{r.error}</p> });
   ev.sort((x, y) => x.ts - y.ts);
   return (

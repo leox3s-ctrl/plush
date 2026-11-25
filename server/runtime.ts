@@ -235,16 +235,17 @@ export function decide(id: string, decision: 'approve' | 'deny', o: { answer?: s
   const ap = db.approvals.find((x) => x.id === id);
   if (!ap || ap.status !== 'open') return null;
   const agent = db.agents.find((a) => a.id === ap.agentId);
-  ap.status = ap.kind === 'question' ? 'answered' : decision === 'approve' ? 'approved' : 'denied';
+  // A question can be skipped too (deny): the agent then carries on without the answer.
+  ap.status = ap.kind === 'question' && decision === 'approve' ? 'answered' : decision === 'approve' ? 'approved' : 'denied';
   ap.answer = o.answer; ap.decidedBy = o.by ?? 'Du'; ap.reason = o.reason; ap.decidedAt = Date.now();
   if (o.always && agent && ap.toolName && !agent.alwaysAllow.includes(ap.toolName)) { agent.alwaysAllow.push(ap.toolName); upsert('agents', agent); }
   upsert('approvals', ap);
   const run = db.runs.find((r) => r.id === ap.runId);
   if (run && run.status === 'waiting') { run.status = 'running'; upsert('runs', run); }
   const who = deciderName(ap.decidedBy);
-  const verb = ap.kind === 'question' ? `${who} antwortet: ${o.answer ?? ''}` : `${decision === 'approve' ? 'Freigegeben' : 'Abgelehnt'} (${who}): ${ap.title}${o.answer ? ' · ' + o.answer : ''}`;
+  const verb = ap.kind === 'question' ? (ap.status === 'answered' ? `${who} antwortet: ${o.answer ?? ''}` : `${who === 'Du' ? 'Du überspringst' : who + ' überspringt'} die Frage: ${ap.title}`) : `${decision === 'approve' ? 'Freigegeben' : 'Abgelehnt'} (${who}): ${ap.title}${o.answer ? ' · ' + o.answer : ''}`;
   if (agent) post({ agentId: agent.id, from: 'system', text: verb, runId: ap.runId });
-  log(who, (ap.kind === 'question' ? 'beantwortet: ' : decision === 'approve' ? 'gibt frei: ' : 'lehnt ab: ') + ap.title);
+  log(who, (ap.kind === 'question' ? (ap.status === 'answered' ? 'beantwortet: ' : 'überspringt: ') : decision === 'approve' ? 'gibt frei: ' : 'lehnt ab: ') + ap.title);
   if (ap.kind === 'hire' && decision === 'approve' && ap.payload) createAgent(ap.payload);
   void notifyDecision(ap);
   waiters.get(id)?.(ap); waiters.delete(id);
@@ -458,7 +459,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
       async (a) => {
         const opts = (a.options ?? []).map((o) => o.replace(/\s+/g, ' ').trim().slice(0, 60)).filter(Boolean).slice(0, 4);
         const ap = await ask(agent, run, { kind: 'question', title: a.question, detail: a.context ?? '', ...(opts.length >= 2 ? { options: opts } : {}) }, signal);
-        return text(ap.status === 'answered' ? `Antwort des Menschen: ${ap.answer}` : 'Keine Antwort erhalten. Arbeite ohne diese Angabe weiter oder brich ab.');
+        return text(ap.status === 'answered' ? `Antwort des Menschen: ${ap.answer}` : ap.status === 'denied' ? 'Der Mensch hat die Frage übersprungen. Triff eine vernünftige Annahme und nenne sie im Ergebnis, oder arbeite ohne diese Angabe weiter. Stell dieselbe Frage nicht noch einmal.' : 'Keine Antwort erhalten. Arbeite ohne diese Angabe weiter oder brich ab.');
       }),
     tool('request_approval', 'Holt ein Ja des Menschen ein, bevor etwas nach außen geht, Geld kostet oder gelöscht wird. Gib in draft immer den vollständigen Inhalt mit, der so nach außen geht (kein Auszug, keine Zusammenfassung), in channel, wohin es geht, und in verb ein konkretes Verb für den Knopf. Gibt zurück, ob freigegeben wurde.',
       { action: z.string().describe('Was du tun willst, als kurze Ja/Nein-Frage'),

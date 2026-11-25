@@ -97,7 +97,7 @@ function approvalText(ap: Approval): string {
 function outcomeLine(ap: Approval): string {
   const who = ap.decidedBy === 'Autopilot' ? 'Prüfer' : ap.decidedBy || 'Du';
   if (ap.status === 'approved') return `✓ Freigegeben (${esc(who)})`;
-  if (ap.status === 'denied') return `✗ Abgelehnt (${esc(who)})`;
+  if (ap.status === 'denied') return ap.kind === 'question' ? `– Übersprungen (${esc(who)})` : `✗ Abgelehnt (${esc(who)})`;
   if (ap.status === 'answered') return `✓ Beantwortet (${esc(who)})${ap.answer ? ': ' + esc(cut(ap.answer, 300)) : ''}`;
   if (ap.status === 'expired') return '– Nicht mehr offen';
   return '';
