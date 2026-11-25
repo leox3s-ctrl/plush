@@ -49,7 +49,7 @@ Ohne die Variablen läuft Teamwerk wie bisher ohne Anmeldung, dann aber nur auf 
 
 ## Mitglieder
 
-Unter Einstellungen → Mitglieder lädt ein Admin weitere Menschen per E-Mail ein (`web/src/members.tsx`,
+Auf der Seite „Mitglieder“ (Seitenleiste oben) lädt ein Admin weitere Menschen per E-Mail ein (`web/src/members.tsx`,
 Endpunkte `/api/members` in `server/index.ts`). Teamwerk verschickt keine Mail: der Einladungslink
 (`/?einladung=1`) landet in der Zwischenablage. Wer sich mit der eingeladenen Adresse registriert und sie
 bestätigt, ist drin. Die Liste liegt in `data/db.json`.

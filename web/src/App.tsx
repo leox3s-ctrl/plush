@@ -18,6 +18,7 @@ import { Activity } from './activity';
 import { Connections } from './connections';
 import { Freiraum, modeLabel } from './freiraum';
 import { tokenNow } from './auth';
+import { Members } from './members';
 
 function useRoute() {
   const [h, setH] = useState(location.hash || '#/board');
@@ -112,6 +113,7 @@ export function App() {
   if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : 'chat'} thread={sub && sub !== 'setup' ? sub : undefined} key={agent.id} />;
   else if (route === 'inbox') view = <Inbox s={s} />;
   else if (route === 'routines') view = <Routines s={s} />;
+  else if (route === 'mitglieder') view = <Members s={s} />;
   else if (route === 'brain') view = <Brain s={s} />;
   else if (route === 'runs') view = <Runs s={s} id={arg} key={arg ?? 'list'} />;
   else if (route === 'provider') view = <Provider s={s} />;
@@ -184,6 +186,7 @@ function Sidebar({ s, route, arg, onSearch, menu, onMenu }: { s: State; route: s
         {item('board', 'board', 'Dashboard')}
         {item('inbox', 'inbox', 'Inbox', open)}
         {item('routines', 'clock', 'Automationen')}
+        {item('mitglieder', 'user', 'Mitglieder')}
         {item('brain', 'brain', 'Wissen')}
         {item('runs', 'runs', 'Aktivität')}
       </nav>

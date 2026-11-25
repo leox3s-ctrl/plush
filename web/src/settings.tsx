@@ -5,7 +5,7 @@ import { go, toast, act, typing } from './bus';
 import { modeLabel } from './freiraum';
 import { usePrefs, setPrefs, ACCENTS, chime, confetti, askDesktop, type Theme } from './prefs';
 import { authEnabled, setMode as setAuthMode, signOut, useAuth, withToken } from './auth';
-import { MembersSection, Face } from './members';
+import { Face } from './members';
 
 const money = (c: number) => `${c < 0.1 ? c.toFixed(3) : c.toFixed(2)} $`.replace('.', ',');
 const compact = (n: number) => n.toLocaleString('de-DE', { notation: 'compact', maximumFractionDigits: 1 });
@@ -112,7 +112,7 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
       </div>
       <div className="wsm-group">
         {item('gear', 'Einstellungen', () => to('settings'))}
-        {item('user', 'Mitglieder', () => to('settings/mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
+        {item('user', 'Mitglieder', () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
         {item('plug', 'Modelle & Verbindungen', () => to('provider'))}
         {item('shield', 'Freiraum', () => to('freiraum'), <small>{modeLabel(s.settings.mode)}</small>)}
         {item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
@@ -144,7 +144,6 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
 /* ---------------- settings page: one sub-page per section, each with its own address ---------------- */
 const SECTIONS: { id: string; label: string; icon: string; scope: string }[] = [
   { id: 'team', label: 'Team', icon: 'board', scope: 'Gilt für alle, die dieses Teamwerk benutzen.' },
-  { id: 'mitglieder', label: 'Mitglieder', icon: 'user', scope: 'Wer Zugang zu diesem Teamwerk hat und mit welchen Rechten.' },
   { id: 'darstellung', label: 'Darstellung', icon: 'sun', scope: 'Nur für diesen Browser.' },
   { id: 'benachrichtigungen', label: 'Benachrichtigungen', icon: 'inbox', scope: 'Browser-Hinweise gelten nur hier, Ruhezeiten für das ganze Team.' },
   { id: 'daten', label: 'Daten & Nutzung', icon: 'runs', scope: 'Verbrauch, Speicher und Sicherung.' },
@@ -166,7 +165,6 @@ export function Settings({ s, section, onKeys }: { s: State; section?: string; o
         <div className="set-body" key={cur.id}>
           <header className="set-head"><h2>{cur.label}</h2><p className="mut">{cur.scope}</p></header>
           {cur.id === 'team' && <TeamSection s={s} />}
-          {cur.id === 'mitglieder' && <MembersSection s={s} />}
           {cur.id === 'darstellung' && <LookSection />}
           {cur.id === 'benachrichtigungen' && <><AlertsSection /><QuietSection s={s} /></>}
           {cur.id === 'daten' && <DataSection s={s} />}
