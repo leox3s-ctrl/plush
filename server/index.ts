@@ -19,7 +19,7 @@ import { remove as removeComputer, status as computerStatus, stop as stopCompute
 import { handleUpgrade } from './vnc.ts';
 import { nextQuestion, summarize } from './onboarding.ts';
 import { saveVoice, MAX_VOICE_MS } from './voice.ts';
-import { startComposioLogin, finishComposioLogin, isComposioState, isComposio, disconnectComposio } from './composio.ts';
+import { startComposioLogin, finishComposioLogin, isComposioState, isComposio, disconnectComposio, withComposio } from './composio.ts';
 import { startLogin, finishLogin, setClient, forget, originOf, parseTokenHeader } from './oauth.ts';
 import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender, mailAuth } from './mail.ts';
 import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, warnGoogleMissing, GOOGLE_SOON, revoke as revokeGoogle } from './google.ts';
@@ -50,7 +50,7 @@ const publicSettings = () => {
 const state = () => ({
   settings: publicSettings(), models: MODELS,
   agents: db.agents.map(publicAgent), messages: db.messages.slice(-1500), runs: db.runs.slice(-200),
-  approvals: db.approvals.slice(-200), routines: db.routines, pages: db.pages, connectors: db.connectors, catalog: withGoogleClient(CATALOG), categories: CATEGORIES, vault: db.vault, threads: db.threads.map(publicThread), groups: db.groups,
+  approvals: db.approvals.slice(-200), routines: db.routines, pages: db.pages, connectors: db.connectors, catalog: withComposio(withGoogleClient(CATALOG)), categories: CATEGORIES, vault: db.vault, threads: db.threads.map(publicThread), groups: db.groups,
   log: db.log.slice(-300), live: liveText(),
   members: db.members, fixedIds: db.members.filter((m) => isFixed(m.email)).map((m) => m.id), authOn, me: whoAmI(),
   mine: db.personal[actor()?.id ?? ''] ?? {},
@@ -651,14 +651,14 @@ api.delete('/telegram/links/:chatId', (c) => (unlink(c.req.param('chatId')) ? c.
 /** Own MCP address, or a catalog entry (catalogId). Catalog entries with OAuth need a login afterwards. */
 api.post('/connectors', async (c) => {
   const b = await c.req.json();
-  const entry = withGoogleClient([catalogEntry(b.catalogId)].filter((e) => !!e))[0];
+  const entry = withComposio(withGoogleClient([catalogEntry(b.catalogId)].filter((e) => !!e)))[0];
   if (entry?.soon) return c.json({ error: GOOGLE_SOON }, 400);
   // Gmail per Google-Login: no connector yet, it is created in the callback after a working login.
   if (entry?.auth === 'google') {
     try { return c.json({ url: startGoogleLogin(originOf(c.req.url, (n) => c.req.header(n))) }); }
     catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); }
   }
-  // Google-Dienst über Composio: auch hier entsteht die Verbindung erst nach einer geklappten Anmeldung.
+  // Dienst über Composio: auch hier entsteht die Verbindung erst nach einer geklappten Anmeldung.
   if (entry?.auth === 'composio') {
     try { return c.json({ url: await startComposioLogin(originOf(c.req.url, (n) => c.req.header(n)), entry.id) }); }
     catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); }
@@ -686,7 +686,7 @@ api.patch('/connectors/:id', async (c) => {
   if (!con) return c.json({ error: 'Nicht gefunden' }, 404);
   const b = await c.req.json();
   if (isGoogleMail(con)) return c.json({ error: 'Gmail meldet sich über Google an, nicht mit Passwort. Nimm „Neu anmelden“.' }, 400);
-  if (isComposio(con)) return c.json({ error: `${con.name} meldet sich über Google an. Nimm „Neu anmelden“.` }, 400);
+  if (isComposio(con)) return c.json({ error: `${con.name} meldet sich direkt beim Dienst an, ohne Token. Nimm „Neu anmelden“.` }, 400);
   if (con.kind === 'imap') return updateMailbox(c, con, b);
   const entry = catalogEntry(con.catalogId);
   if (entry?.fields && b.fields && typeof b.fields === 'object') {
@@ -750,7 +750,7 @@ api.delete('/connectors/:id', async (c) => {
   // Google: disconnecting also revokes the access there (Gmail per Google-Login and Google's MCP services).
   let warning: string | undefined;
   if (isGoogleMail(con)) warning = await disconnectGoogle(id);
-  else if (isComposio(con)) warning = await disconnectComposio(id);
+  else if (isComposio(con)) warning = await disconnectComposio(id, con?.catalogId);
   else if (catalogEntry(con?.catalogId)?.google) {
     const rt = secrets().connectorOAuth?.[id]?.refreshToken;
     if (rt && !(await revokeGoogle(rt))) warning = 'Google war nicht erreichbar, der Zugriff ist dort noch nicht widerrufen. Entferne Teamwerk unter myaccount.google.com/permissions.';

@@ -679,17 +679,18 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       usable.push(mailPromptLine(c, key));
       continue;
     }
-    if (entry?.native) {
-      const srv = nativeServer(entry.native, c, approve);
-      if (!srv) { offline.push(c.name); continue; }
-      mcpServers[key] = srv;
-      cons.set(key, { con: c, headers: {} });
-    } else if (isComposio(c)) {
-      // Google über Composio: die MCP-Adresse gilt nur für das Konto dieser Verbindung.
+    // Composio zuerst: LinkedIn gibt es eingebaut und über Composio, entscheidend ist die Verbindung, nicht der Katalog.
+    if (isComposio(c)) {
+      // Über Composio: die MCP-Adresse gilt nur für das Konto dieser Verbindung.
       const m = await composioMcp(c);
       if (!m) { offline.push(c.name); continue; }
       mcpServers[key] = { type: 'http', url: m.url, headers: m.headers };
       cons.set(key, { con: { ...c, url: m.url }, headers: m.headers });
+    } else if (entry?.native) {
+      const srv = nativeServer(entry.native, c, approve);
+      if (!srv) { offline.push(c.name); continue; }
+      mcpServers[key] = srv;
+      cons.set(key, { con: c, headers: {} });
     } else {
       const headers = await connectorHeaders(c).catch(() => null);
       if (!headers) { offline.push(c.name); continue; }

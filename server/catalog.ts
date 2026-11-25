@@ -10,7 +10,8 @@
  * Every remote connection also accepts a token (API key) instead, for services that take one as a Bearer header.
  * - mailbox: an e-mail account via IMAP/SMTP, server, user and password (server/mail.ts). Any number of them.
  * - google: Gmail per Google-Login, IMAP/SMTP with XOAUTH2 (server/google.ts). One click, any number of accounts.
- * - composio: Google service via Composio's own Google app, for servers without a Google client (server/composio.ts).
+ * - composio: login through Composio's own app for the service (server/composio.ts). Only offered when the server has
+ *   COMPOSIO_API_KEY. Entries with auth 'app' and a composio toolkit become one click instead of your own app.
  * google: true = Google service. With Teamwerk's own Google client (GOOGLE_CLIENT_ID/SECRET) it is one click instead of your own app.
  * native: built into Teamwerk (server/native.ts) because the service has no MCP server of its own.
  */
@@ -19,7 +20,8 @@ export type CatalogEntry = {
   id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox' | 'google' | 'composio';
   /** Google service: uses Teamwerk's Google client when the server has one (server/google.ts). */
   google?: boolean;
-  /** Composio-Toolkit dieses Google-Dienstes. Ohne eigenen Google-Client, aber mit COMPOSIO_API_KEY läuft die Anmeldung darüber (server/composio.ts). */
+  /** Composio-Toolkit des Dienstes (server/composio.ts). Bei Google-Diensten ohne eigenen Google-Client und bei Einträgen mit
+   *  auth 'app' läuft die Anmeldung darüber, sobald der Server COMPOSIO_API_KEY hat. */
   composio?: string;
   /** Not offered on this server yet (Google service without Teamwerk's Google client). The tile shows "Bald verfügbar". */
   soon?: boolean;
@@ -48,14 +50,15 @@ const GOOGLE_SETUP = 'https://console.cloud.google.com/apis/credentials';
 const GOOGLE_NOTE = 'Auf diesem Server ist noch kein Google-Client für Teamwerk eingerichtet (GOOGLE_CLIENT_ID, siehe README). Bis dahin: eigenen OAuth-Client vom Typ „Webanwendung“ in der Google Cloud Console anlegen und die Weiterleitungsadresse eintragen.';
 const GOOGLE_PARAMS = { access_type: 'offline', prompt: 'consent' };
 
+const ALL: Audience[] = ['business', 'creator', 'life'], BIZ: Audience[] = ['business'], LIFE: Audience[] = ['life'];
+const B = 'Büro & Kalender', N = 'Nachrichten', K = 'Kunden & Vertrieb', R = 'Recruiting', F = 'Finanzen & Verträge', A = 'Aufgaben & Projekte',
+  M = 'Marketing & Newsletter', S = 'Social Media', D = 'Design & Video', W = 'Website & Shop', T = 'Meetings', REISE = 'Reisen & Alltag';
+
 export const CATALOG: CatalogEntry[] = [
   // Büro & Kalender
   { id: 'gmail-imap', name: 'Gmail', short: 'Ein Klick mit deinem Google-Konto', cat: 'Büro & Kalender', url: '', auth: 'google', google: true, composio: 'gmail', for: ['business', 'creator', 'life'],
     does: 'Liest und sortiert dein Gmail-Postfach, speichert Anhänge, legt Antworten als Entwurf an und verschickt nach deinem Ja.',
     note: 'Anmeldung über Google, kein Passwort. Teamwerk bekommt vollen Zugriff auf das Postfach (IMAP/SMTP); Agenten löschen trotzdem nichts und senden nur nach deinem Ja. Bei Google-Workspace-Konten muss der Admin IMAP und Drittanbieter-Apps erlauben.' },
-  { id: 'gmail', name: 'Gmail (Google-MCP)', short: 'Lesen und Entwürfe über Googles MCP-Server', cat: 'Büro & Kalender', url: 'https://gmailmcp.googleapis.com/mcp/v1', auth: 'app', google: true, for: ['business', 'creator', 'life'],
-    does: 'Sortiert den Posteingang, fasst lange Verläufe zusammen und legt Antworten als Entwurf an.', note: GOOGLE_NOTE, setup: GOOGLE_SETUP, authParams: GOOGLE_PARAMS,
-    scopes: ['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/gmail.compose', 'https://www.googleapis.com/auth/gmail.labels'] },
   { id: 'imap', name: 'E-Mail-Postfach', short: 'Jedes Postfach per IMAP, z. B. GMX, Web.de, IONOS', cat: 'Büro & Kalender', url: '', auth: 'mailbox', for: ['business', 'creator', 'life'],
     does: 'Liest und sortiert dein Postfach, speichert Anhänge, legt Antworten als Entwurf an und verschickt nach deinem Ja.',
     note: 'Viele Anbieter verlangen ein App-Passwort statt deines normalen Passworts, oder dass IMAP in den Einstellungen eingeschaltet ist. Outlook.com und Microsoft 365 erlauben keine Anmeldung per Passwort mehr.' },
@@ -67,7 +70,7 @@ export const CATALOG: CatalogEntry[] = [
     scopes: ['https://www.googleapis.com/auth/drive.readonly', 'https://www.googleapis.com/auth/drive.file'] },
   { id: 'notion', name: 'Notion', short: 'Notizen, Wikis und Protokolle pflegen', cat: 'Büro & Kalender', url: 'https://mcp.notion.com/mcp', auth: 'oauth', for: ['business', 'creator', 'life'],
     does: 'Pflegt Notizen, Wikis und Datenbanken, schreibt Protokolle und Wochenberichte.' },
-  { id: 'slack', name: 'Slack', short: 'Kanäle zusammenfassen, Nachrichten entwerfen', cat: 'Nachrichten', url: 'https://mcp.slack.com/mcp', auth: 'app', for: ['business'],
+  { id: 'slack', composio: 'slack', name: 'Slack', short: 'Kanäle zusammenfassen, Nachrichten entwerfen', cat: 'Nachrichten', url: 'https://mcp.slack.com/mcp', auth: 'app', for: ['business'],
     does: 'Fasst Kanäle zusammen, findet Entscheidungen wieder und entwirft Nachrichten.', setup: 'https://api.slack.com/apps',
     note: 'Slack verlangt eine eigene App mit Client-ID und Secret.' },
   { id: 'calendly', name: 'Calendly', short: 'Buchungen prüfen, Gespräche vorbereiten', cat: 'Büro & Kalender', url: 'https://mcp.calendly.com/', auth: 'oauth', for: ['business', 'creator'],
@@ -123,7 +126,7 @@ export const CATALOG: CatalogEntry[] = [
     does: 'Liest und füllt Tabellen, etwa Content-Pläne, Lieferanten oder Bewerberlisten.' },
   { id: 'linear', name: 'Linear', short: 'Tickets anlegen und sortieren', cat: 'Aufgaben & Projekte', url: 'https://mcp.linear.app/mcp', auth: 'oauth', for: ['business'],
     does: 'Legt Tickets an, sortiert den Rückstand und schreibt Release-Notizen.' },
-  { id: 'asana', name: 'Asana', short: 'Aufgaben, Projekte, Statusberichte', cat: 'Aufgaben & Projekte', url: 'https://mcp.asana.com/v2/mcp', auth: 'app', for: ['business'],
+  { id: 'asana', composio: 'asana', name: 'Asana', short: 'Aufgaben, Projekte, Statusberichte', cat: 'Aufgaben & Projekte', url: 'https://mcp.asana.com/v2/mcp', auth: 'app', for: ['business'],
     does: 'Koordiniert Aufgaben, Projekte und Ziele und schreibt Statusberichte.', setup: 'https://app.asana.com/0/my-apps',
     note: 'Asana verlangt eine eigene App mit Client-ID und Secret.' },
 
@@ -144,7 +147,7 @@ export const CATALOG: CatalogEntry[] = [
   // Social Media
   { id: 'buffer', name: 'Buffer', short: 'Beiträge planen und auswerten', cat: 'Social Media', url: 'https://mcp.buffer.com/mcp', auth: 'oauth', for: ['creator', 'business'],
     does: 'Plant Beiträge für alle Netzwerke vor und wertet aus, was gut lief.' },
-  { id: 'linkedin', name: 'LinkedIn', short: 'Beiträge auf deinem Profil posten', cat: 'Social Media', url: 'native:linkedin', auth: 'app', native: 'linkedin', for: ['business', 'creator'],
+  { id: 'linkedin', composio: 'linkedin', name: 'LinkedIn', short: 'Beiträge auf deinem Profil posten', cat: 'Social Media', url: 'native:linkedin', auth: 'app', native: 'linkedin', for: ['business', 'creator'],
     does: 'Veröffentlicht Beiträge auf deinem LinkedIn-Profil, jeweils erst nach deinem Ja.', setup: 'https://www.linkedin.com/developers/apps',
     note: 'LinkedIn verlangt eine eigene App. Füg dort die Produkte „Sign In with LinkedIn using OpenID Connect“ und „Share on LinkedIn“ hinzu und trag die Weiterleitungsadresse ein. Nachrichten und fremde Profile gibt die offizielle API nicht her.',
     endpoints: { authorize: 'https://www.linkedin.com/oauth/v2/authorization', token: 'https://www.linkedin.com/oauth/v2/accessToken', pkce: false },
@@ -185,7 +188,7 @@ export const CATALOG: CatalogEntry[] = [
   // Meetings
   { id: 'fireflies', name: 'Fireflies', short: 'Meetings zusammenfassen', cat: 'Meetings', url: 'https://api.fireflies.ai/mcp', auth: 'oauth', for: ['business'],
     does: 'Fasst Meetings zusammen und zieht Aufgaben und Zusagen heraus.' },
-  { id: 'zoom', name: 'Zoom', short: 'Aufzeichnungen und Nachfass-Mails', cat: 'Meetings', url: 'https://mcp.zoom.us/mcp/zoom/streamable', auth: 'app', for: ['business'],
+  { id: 'zoom', composio: 'zoom', name: 'Zoom', short: 'Aufzeichnungen und Nachfass-Mails', cat: 'Meetings', url: 'https://mcp.zoom.us/mcp/zoom/streamable', auth: 'app', for: ['business'],
     does: 'Findet Aufzeichnungen und schreibt Zusammenfassungen und Nachfass-Mails.', setup: 'https://marketplace.zoom.us/develop/create',
     note: 'Zoom verlangt eine eigene App mit Client-ID und Secret.' },
 
@@ -208,6 +211,85 @@ export const CATALOG: CatalogEntry[] = [
   // Gesundheit & Sport
   { id: 'athletedata', name: 'athletedata', short: 'Schlaf, HRV und Training', cat: 'Gesundheit & Sport', url: 'https://mcp.athletedata.health/mcp', auth: 'oauth', for: ['life'],
     does: 'Bündelt Garmin, WHOOP, Oura und Apple Health und wertet Schlaf, HRV und Training aus.', note: 'Gesundheitsdaten sind besonders schützenswert. Gib die Verbindung nur einem Agenten.' },
+  // Über Composio: nur mit COMPOSIO_API_KEY auf dem Server sichtbar (withComposio in server/composio.ts).
+  ...([
+    // Büro & Kalender
+    ['outlook', 'outlook', 'Outlook', B, 'Mails und Kalender von Microsoft', 'Liest und sortiert dein Outlook-Postfach, legt Antworten als Entwurf an, verschickt nach deinem Ja und pflegt deinen Kalender.', ALL, 'Für Outlook.com und Microsoft 365.'],
+    ['onedrive', 'one_drive', 'OneDrive', B, 'Dateien in Microsofts Cloud', 'Findet Dateien in OneDrive, liest Dokumente und legt Ergebnisse als Datei ab.', ALL],
+    ['sharepoint', 'share_point', 'SharePoint', B, 'Team-Dokumente in Microsoft 365', 'Findet Dokumente und Listen in SharePoint und legt neue Dateien im richtigen Ordner ab.', BIZ],
+    ['excel', 'excel', 'Excel', B, 'Tabellen lesen und füllen', 'Liest Excel-Tabellen in OneDrive, rechnet aus und trägt neue Zeilen ein.', ['business', 'creator']],
+    ['word', 'microsoft_word', 'Word', B, 'Dokumente lesen und schreiben', 'Liest Word-Dokumente und schreibt Angebote, Berichte und Briefe als neues Dokument.', ['business', 'creator']],
+    ['onenote', 'onenote', 'OneNote', B, 'Notizbücher pflegen', 'Liest und ergänzt deine OneNote-Notizbücher, etwa Protokolle und Ideenlisten.', ALL],
+    ['ms-bookings', 'microsoft_bookings', 'Microsoft Bookings', B, 'Buchungen und Termine', 'Zeigt gebuchte Termine, prüft freie Zeiten und bereitet Gespräche vor.', BIZ],
+    ['gsheets', 'googlesheets', 'Google Tabellen', B, 'Tabellen lesen und füllen', 'Liest Google-Tabellen, wertet sie aus und trägt neue Zeilen ein.', ALL],
+    ['gdocs', 'googledocs', 'Google Docs', B, 'Dokumente lesen und schreiben', 'Liest Google-Dokumente und schreibt Entwürfe, Protokolle und Berichte.', ALL],
+    ['gslides', 'googleslides', 'Google Präsentationen', B, 'Folien erstellen', 'Erstellt und ergänzt Präsentationen in Google Präsentationen.', ['business', 'creator']],
+    ['dropbox', 'dropbox', 'Dropbox', B, 'Dateien finden und ablegen', 'Findet Dateien in deiner Dropbox, liest sie und legt Ergebnisse ab.', ALL],
+    ['box', 'box', 'Box', B, 'Firmendokumente verwalten', 'Findet Dokumente in Box, liest Verträge und legt Dateien im richtigen Ordner ab.', BIZ],
+
+    // Nachrichten
+    ['teams', 'microsoft_teams', 'Microsoft Teams', N, 'Chats und Kanäle zusammenfassen', 'Fasst Chats und Kanäle zusammen, findet Entscheidungen wieder und entwirft Nachrichten.', BIZ],
+
+    // Kunden & Vertrieb
+    ['hubspot', 'hubspot', 'HubSpot', K, 'Kontakte, Deals und Mails im CRM', 'Pflegt Kontakte, Firmen und Deals, legt Aufgaben an und schreibt Gesprächsnotizen ins CRM.', ['business', 'creator']],
+    ['salesforce', 'salesforce', 'Salesforce', K, 'Leads und Verkaufschancen pflegen', 'Pflegt Leads, Kontakte und Verkaufschancen und zieht Berichte aus Salesforce.', BIZ],
+    ['attio', 'attio', 'Attio', K, 'Modernes CRM pflegen', 'Hält Kontakte, Firmen und Deals in Attio aktuell und schreibt Notizen dazu.', BIZ],
+    ['zendesk', 'zendesk', 'Zendesk', K, 'Support-Tickets beantworten', 'Sortiert Support-Tickets, fasst Anliegen zusammen und entwirft Antworten.', BIZ],
+    ['intercom', 'intercom', 'Intercom', K, 'Kundenchats und Tickets', 'Fasst Kundengespräche zusammen und entwirft Antworten im Kundenchat.', BIZ],
+
+    // Recruiting
+    ['greenhouse', 'greenhouse', 'Greenhouse', R, 'Bewerber und Stellen im ATS', 'Liest Stellen und Bewerbungen, fasst Profile zusammen und pflegt Bewerberstufen.', BIZ],
+
+    // Finanzen & Verträge
+    ['quickbooks', 'quickbooks', 'QuickBooks', F, 'Rechnungen und Buchhaltung', 'Erstellt Rechnungen, zeigt offene Posten und erklärt Zahlen aus der Buchhaltung.', BIZ],
+    ['boldsign', 'boldsign', 'BoldSign', F, 'Verträge unterschreiben lassen', 'Schickt Verträge zur digitalen Unterschrift, jeweils nach deinem Ja, und meldet, wer noch fehlt.', BIZ],
+    ['ynab', 'ynab', 'YNAB', F, 'Haushaltsbudget im Blick', 'Ordnet Ausgaben Kategorien zu und zeigt, wie viel vom Budget noch übrig ist.', LIFE],
+    ['splitwise', 'splitwise', 'Splitwise', F, 'Geteilte Ausgaben abrechnen', 'Trägt geteilte Ausgaben ein und zeigt, wer wem wie viel schuldet.', LIFE],
+
+    // Aufgaben & Projekte
+    ['jira', 'jira', 'Jira', A, 'Tickets und Sprints', 'Legt Tickets an, sortiert den Rückstand und berichtet über den Stand des Sprints.', BIZ],
+    ['confluence', 'confluence', 'Confluence', A, 'Team-Wiki pflegen', 'Findet Wissen im Team-Wiki und schreibt Protokolle und Anleitungen als neue Seite.', BIZ],
+    ['basecamp', 'basecamp', 'Basecamp', A, 'Projekte, Aufgaben, Abstimmung', 'Pflegt Aufgabenlisten und Projekte und fasst zusammen, was im Team passiert ist.', BIZ],
+    ['ms-planner', 'microsoft_planner', 'Microsoft Planner', A, 'Aufgaben im Team verteilen', 'Legt Aufgaben in Planner an, verteilt sie und berichtet über den Stand.', BIZ],
+    ['ms-todo', 'microsoft_todo', 'Microsoft To Do', A, 'Persönliche Aufgabenlisten', 'Macht aus Mails und Gesprächen Aufgaben in Microsoft To Do und plant deinen Tag.', ALL],
+    ['gtasks', 'googletasks', 'Google Tasks', A, 'Aufgaben zu deinem Google-Konto', 'Legt Aufgaben in Google Tasks an und hakt Erledigtes ab.', ALL],
+    ['ticktick', 'ticktick', 'TickTick', A, 'Aufgaben und Gewohnheiten', 'Legt Aufgaben in TickTick an und plant deinen Tag.', ['creator', 'life']],
+    ['miro', 'miro', 'Miro', A, 'Whiteboards füllen', 'Liest Miro-Boards und legt Notizzettel, Abläufe und Ideensammlungen an.', ['business', 'creator']],
+    ['harvest', 'harvest', 'Harvest', A, 'Zeiten erfassen und abrechnen', 'Trägt Arbeitszeiten ein und zeigt, wie viel Zeit in welches Projekt geflossen ist.', ['business', 'creator']],
+
+    // Marketing & Newsletter
+    ['mailchimp', 'mailchimp', 'Mailchimp', M, 'Newsletter und Kampagnen', 'Wertet Kampagnen aus, pflegt Zielgruppen und legt neue Newsletter als Entwurf an.', ['business', 'creator']],
+    ['kit', 'kit', 'Kit', M, 'Newsletter für Creator', 'Schreibt Newsletter-Entwürfe, pflegt Abonnenten und Tags und wertet Öffnungen aus.', ['creator']],
+    ['typeform', 'typeform', 'Typeform', M, 'Formulare und Umfragen auswerten', 'Wertet Antworten aus Formularen und Umfragen aus und baut neue Formulare.', ['business', 'creator']],
+    ['ganalytics', 'google_analytics', 'Google Analytics', M, 'Besucherzahlen verstehen', 'Zieht Berichte aus Google Analytics und erklärt, was sich auf deiner Website verändert hat.', ['business', 'creator']],
+    ['gsearchconsole', 'google_search_console', 'Google Search Console', M, 'Suchbegriffe und Rankings', 'Zeigt, mit welchen Suchbegriffen Leute dich bei Google finden, und wo du Plätze verlierst.', ['business', 'creator']],
+    ['gbusiness', 'google_business_profile', 'Google Unternehmensprofil', M, 'Bewertungen beantworten', 'Liest Google-Bewertungen, entwirft Antworten und pflegt Öffnungszeiten und Beiträge.', BIZ],
+    ['googleads', 'googleads', 'Google Ads', M, 'Anzeigen auswerten', 'Wertet Google-Ads-Kampagnen aus und zeigt, wo Budget verpufft.', BIZ],
+    ['metaads', 'metaads', 'Meta Ads', M, 'Facebook- und Instagram-Anzeigen', 'Wertet Anzeigen auf Facebook und Instagram aus und bereitet neue Kampagnen vor.', ['business', 'creator']],
+    ['tiktokads', 'tiktok_ads', 'TikTok Ads', M, 'TikTok-Anzeigen auswerten', 'Wertet TikTok-Kampagnen aus und zeigt, welche Anzeigen sich lohnen.', ['business', 'creator']],
+
+    // Social Media
+    ['instagram', 'instagram', 'Instagram', S, 'Beiträge und Kommentare', 'Plant und veröffentlicht Beiträge nach deinem Ja, liest Kommentare und liefert Statistiken.', ['creator', 'business'], 'Braucht ein Instagram-Business- oder Creator-Konto.'],
+    ['facebook', 'facebook', 'Facebook-Seiten', S, 'Seitenbeiträge und Kommentare', 'Veröffentlicht Beiträge auf deiner Facebook-Seite nach deinem Ja und beantwortet Kommentare.', ['creator', 'business']],
+    ['youtube', 'youtube', 'YouTube', S, 'Kanal, Videos und Kommentare', 'Liest Statistiken und Kommentare deines Kanals und pflegt Titel, Beschreibungen und Playlists.', ['creator', 'business']],
+    ['pinterest', 'pinterest', 'Pinterest', S, 'Pins planen und auswerten', 'Legt Pins und Boards an und zeigt, welche Pins Besucher bringen.', ['creator', 'business']],
+    ['reddit', 'reddit', 'Reddit', S, 'Diskussionen verfolgen', 'Findet Diskussionen zu deinen Themen und entwirft Beiträge und Antworten.', ['creator', 'business']],
+
+    // Design & Video
+    ['figma', 'figma', 'Figma', D, 'Designs lesen und kommentieren', 'Liest Figma-Dateien, exportiert Grafiken und sammelt Kommentare.', ['creator', 'business']],
+
+    // Website & Shop
+    ['github', 'github', 'GitHub', W, 'Code, Issues und Releases', 'Legt Issues an, fasst Pull Requests zusammen und schreibt Release-Notizen.', ['business', 'creator']],
+    ['gumroad', 'gumroad', 'Gumroad', W, 'Digitale Produkte verkaufen', 'Zeigt Verkäufe und Kunden und pflegt deine digitalen Produkte.', ['creator']],
+
+    // Meetings
+    ['gmeet', 'googlemeet', 'Google Meet', T, 'Meetings anlegen und nachbereiten', 'Legt Meet-Termine an und holt Aufzeichnungen und Mitschriften zur Nachbereitung.', ['business', 'creator']],
+    ['fathom', 'fathom', 'Fathom', T, 'Meeting-Notizen abrufen', 'Holt Zusammenfassungen und Aufgaben aus deinen Fathom-Aufzeichnungen.', BIZ],
+
+    // Reisen & Alltag
+    ['gmaps', 'google_maps', 'Google Maps', REISE, 'Orte, Routen und Fahrzeiten', 'Findet Orte, rechnet Routen und Fahrzeiten aus und vergleicht Adressen.', ALL],
+  ] as [string, string, string, string, string, string, Audience[], string?][]).map(([id, composio, name, cat, short, does, audience, note]): CatalogEntry =>
+    ({ id, composio, name, cat, short, does, for: audience, url: '', auth: 'composio', ...(note ? { note } : {}) })),
 ];
 
 export const catalogEntry = (id?: string) => (id ? CATALOG.find((e) => e.id === id) : undefined);

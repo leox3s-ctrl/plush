@@ -16,10 +16,11 @@ const AREA: Record<string, [string, string]> = {
 };
 const area = (cat?: string) => AREA[cat ?? ''] ?? ['slate', 'plug'];
 const initials = (n: string) => n.replace(/[^A-Za-zÄÖÜäöü0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || n.slice(0, 2);
-/** The service's own app icon (web/public/logos, fetched once and stored locally). Initials if there is none. */
+/** The service's own app icon (web/public/logos, fetched once and stored locally): PNG, else SVG (Composio logos), else initials. */
+const LOGO_EXT = ['png', 'svg'];
 export function Glyph({ name, tone, logo }: { name: string; tone: string; logo?: string }) {
-  const [broken, setBroken] = useState(false);
-  if (logo && !broken) return <span className="cx-glyph logo" aria-hidden="true"><img src={`/logos/${logo}.png`} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} /></span>;
+  const [tries, setTries] = useState(0);
+  if (logo && tries < LOGO_EXT.length) return <span className="cx-glyph logo" aria-hidden="true"><img key={tries} src={`/logos/${logo}.${LOGO_EXT[tries]}`} alt="" loading="lazy" decoding="async" onError={() => setTries((t) => t + 1)} /></span>;
   return <span className={`cx-glyph c-${tone}`} aria-hidden="true">{initials(name)}</span>;
 }
 const ready = (c: ConnectorT) => (c.status ?? 'ready') === 'ready';
@@ -182,10 +183,10 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
   const [hdr, setHdr] = useState(c.tokenHeader ?? '');
   const users = s.agents.filter((a) => a.connectors.includes(c.id));
   const redirect = `${location.origin}/api/oauth/callback`;
-  /** Google über Composio (server/composio.ts): Anmeldung bei Google, kein Token. */
+  /** Über Composio (server/composio.ts): Anmeldung beim Dienst, kein Token. */
   const composio = c.auth === 'composio';
   const canLogin = c.auth === 'oauth' || c.auth === 'app' || composio;
-  const native = !!entry?.native;
+  const native = !composio && (c.url ?? '').startsWith('native:');
   const mailbox = c.kind === 'imap';
   /** Gmail per Google-Login: a mailbox, but it logs in at Google instead of with a password. */
   const gmail = mailbox && c.mail?.oauth === 'google';
@@ -276,7 +277,7 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
             </form>
           )}
           <div className="cx-foot">
-            <code className="grow">{gmail ? `${c.mail?.user} · Google-Login · sendet nach deinem Ja` : mailbox ? `${c.mail?.user} · ${c.mail?.host}${c.mail?.smtpHost ? ` · sendet über ${c.mail.smtpHost}` : ' · nur lesen und Entwürfe'}` : native ? 'eingebaut · offizielle API' : composio ? `${c.account ?? entry?.name ?? c.name} · Google-Login über Composio` : c.url + (c.tokenHeader ? ` · Token als ${c.tokenHeader}` : '')}</code>
+            <code className="grow">{gmail ? `${c.mail?.user} · Google-Login · sendet nach deinem Ja` : mailbox ? `${c.mail?.user} · ${c.mail?.host}${c.mail?.smtpHost ? ` · sendet über ${c.mail.smtpHost}` : ' · nur lesen und Entwürfe'}` : native ? 'eingebaut · offizielle API' : composio ? `${c.account ?? entry?.name ?? c.name} · Anmeldung über Composio` : c.url + (c.tokenHeader ? ` · Token als ${c.tokenHeader}` : '')}</code>
             {mailbox && <button className="btn ghost small" disabled={testing} onClick={test}>{testing ? 'Prüfe…' : 'Testen'}</button>}
             {mailbox && !gmail && !mailEdit && <button className="btn ghost small" onClick={() => setMailEdit(true)}><Icon n="key" size={13} />Zugang ändern</button>}
             {!tokOpen && !native && !mailbox && !composio && <button className="btn ghost small" onClick={() => setTokOpen(true)}><Icon n="key" size={13} />{c.hasToken ? 'Neuer Token' : 'Token statt Login'}</button>}

@@ -1,9 +1,10 @@
 /**
- * Google-Dienste über Composio (composio.dev), für Server ohne eigenen Google-Client (GOOGLE_CLIENT_ID).
+ * Dienste über Composio (composio.dev): Google ohne eigenen Google-Client (GOOGLE_CLIENT_ID) und alle Dienste,
+ * für die man sonst eine eigene OAuth-App anlegen müsste (Slack, Outlook, HubSpot …, siehe server/catalog.ts).
  *
- * Composio hat eine eigene, bei Google geprüfte App. Wer Teamwerk betreibt, trägt einmal COMPOSIO_API_KEY in
- * /etc/teamwerk.env ein; die Nutzer klicken bei Gmail, Kalender oder Drive auf „Verbinden“, melden sich bei
- * Google an und sind fertig. Von Composio sehen sie nichts.
+ * Composio hat für diese Dienste eigene, geprüfte Apps. Wer Teamwerk betreibt, trägt einmal COMPOSIO_API_KEY in
+ * /etc/teamwerk.env ein; die Nutzer klicken auf „Verbinden“, melden sich beim Dienst an und sind fertig.
+ * Von Composio sehen sie nichts.
  *
  * Ablauf: Kachel → POST /connectors → Verbindungslink von Composio → Google-Anmeldung → zurück zu
  * /api/oauth/callback?state=… (Composio hängt status und connected_account_id an) → Konto bei Composio
@@ -23,6 +24,22 @@ const TIMEOUT = 20_000;
 export const composioKey = () => process.env.COMPOSIO_API_KEY?.trim() || '';
 export const composioConfigured = () => !!composioKey();
 export const isComposio = (con?: Connector) => con?.auth === 'composio';
+export const COMPOSIO_NOTE = 'Anmeldung direkt beim Dienst, ohne Passwort oder Schlüssel in Teamwerk. Die Zugriffe laufen über den Dienst Composio (USA); Teamwerk speichert keine Zugangsdaten.';
+
+type Offer = { auth: string; composio?: string; google?: boolean; note?: string; url: string; setup?: string; native?: string; endpoints?: unknown; scopes?: string[]; fields?: unknown };
+/**
+ * Was der Katalog anbietet: Einträge nur über Composio gibt es ohne COMPOSIO_API_KEY nicht. Mit Schlüssel werden
+ * Dienste, die sonst eine eigene App verlangen (auth 'app'), zum Ein-Klick-Login. Google regelt withGoogleClient.
+ */
+export function withComposio<T extends Offer>(catalog: T[]): T[] {
+  if (!composioConfigured()) return catalog.filter((e) => e.auth !== 'composio');
+  return catalog.map((e) => {
+    if (e.google) return e;
+    if (e.auth === 'composio') return { ...e, note: e.note ? `${e.note} ${COMPOSIO_NOTE}` : COMPOSIO_NOTE };
+    if (e.composio && e.auth === 'app') return { ...e, auth: 'composio', url: '', note: COMPOSIO_NOTE, setup: undefined, native: undefined, endpoints: undefined, scopes: undefined, fields: undefined };
+    return e;
+  });
+}
 const enc = encodeURIComponent;
 
 /** Für Menschen: was schiefging. Was Composio genau geantwortet hat, steht nur im Server-Log. */
@@ -90,17 +107,24 @@ export async function startComposioLogin(origin: string, catalogId: string, conI
   return String(link.redirect_url);
 }
 
-/* Welche Adresse angemeldet ist: Composio liefert sie nicht mit, also einmal bei Google nachfragen (über Composio). */
-const WHO: Record<string, [string, (j: any) => unknown]> = {
+/* Welche Adresse angemeldet ist: Composio liefert sie nicht mit, also einmal beim Dienst nachfragen (über Composio). */
+type Who = [string, (j: any) => unknown];
+const MICROSOFT: Who = ['https://graph.microsoft.com/v1.0/me', (j) => j?.mail || j?.userPrincipalName];
+const WHO: Record<string, Who> = {
   gmail: ['https://gmail.googleapis.com/gmail/v1/users/me/profile', (j) => j?.emailAddress],
   googlecalendar: ['https://www.googleapis.com/calendar/v3/calendars/primary', (j) => j?.id],
   googledrive: ['https://www.googleapis.com/drive/v3/about?fields=user', (j) => j?.user?.emailAddress],
+  googlesheets: ['https://www.googleapis.com/drive/v3/about?fields=user', (j) => j?.user?.emailAddress],
+  googledocs: ['https://www.googleapis.com/drive/v3/about?fields=user', (j) => j?.user?.emailAddress],
+  googleslides: ['https://www.googleapis.com/drive/v3/about?fields=user', (j) => j?.user?.emailAddress],
+  ...Object.fromEntries(['outlook', 'one_drive', 'share_point', 'excel', 'microsoft_word', 'onenote', 'microsoft_bookings', 'microsoft_teams', 'microsoft_planner', 'microsoft_todo'].map((t) => [t, MICROSOFT])),
 };
 async function accountEmail(toolkit: string, account: string): Promise<string> {
   const w = WHO[toolkit];
   if (!w) return '';
   try {
-    const r = await api('POST', '/tools/execute/proxy', { endpoint: w[0], method: 'GET', connected_account_id: account });
+    // user_id ist Pflicht, sobald im Composio-Projekt 2FA an ist.
+    const r = await api('POST', '/tools/execute/proxy', { endpoint: w[0], method: 'GET', connected_account_id: account, user_id: userId() });
     const v = w[1](r?.data ?? r);
     return typeof v === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) ? v.toLowerCase() : '';
   } catch { return ''; }
@@ -114,13 +138,13 @@ export async function finishComposioLogin(q: Record<string, string>): Promise<Co
   if (!p) throw new Error('Diese Anmeldung ist abgelaufen oder unbekannt. Starte sie neu.');
   pending.delete(String(q.state));
   const fail = (msg: string): never => { void drop(p.account); throw new Error(msg); };
+  const entry = catalogEntry(p.catalogId)!;
   // Die Parameter allein beweisen nichts: Konto-ID muss zu dieser Anmeldung passen, der Status kommt von Composio selbst.
   if (q.connected_account_id && q.connected_account_id !== p.account) fail('Die Rückmeldung passt nicht zu dieser Anmeldung. Starte sie neu.');
-  if (q.status && q.status !== 'success') fail('Die Anmeldung bei Google wurde abgebrochen.');
+  if (q.status && q.status !== 'success') fail(`Die Anmeldung bei ${entry.name} wurde abgebrochen.`);
   const acc = await api('GET', `/connected_accounts/${enc(p.account)}`);
-  if (acc?.status !== 'ACTIVE') fail('Die Anmeldung bei Google ist nicht fertig geworden. Starte sie neu.');
+  if (acc?.status !== 'ACTIVE') fail(`Die Anmeldung bei ${entry.name} ist nicht fertig geworden. Starte sie neu.`);
 
-  const entry = catalogEntry(p.catalogId)!;
   const email = await accountEmail(p.toolkit, p.account);
   let con = p.conId ? db.connectors.find((x) => x.id === p.conId)
     : email ? db.connectors.find((x) => isComposio(x) && x.catalogId === p.catalogId && x.account?.toLowerCase() === email) : undefined;
@@ -129,7 +153,7 @@ export async function finishComposioLogin(q: Record<string, string>): Promise<Co
 
   if (!con) {
     const taken = (n: string) => db.connectors.some((x) => x.name.toLowerCase() === n.toLowerCase());
-    const base = email ? (p.toolkit === 'gmail' ? email : `${entry.name} ${email}`) : entry.name;
+    const base = email ? (p.toolkit === 'gmail' || p.toolkit === 'outlook' ? email : `${entry.name} ${email}`) : entry.name;
     let name = base;
     for (let i = 2; taken(name); i++) name = `${base} ${i}`;
     con = { id: uid('c_'), name, url: '', hasToken: false, catalogId: p.catalogId, auth: 'composio', status: 'ready', connectedAt: Date.now() };
@@ -153,14 +177,15 @@ const ENDED = new Set(['EXPIRED', 'FAILED', 'INACTIVE', 'REVOKED']);
 /** MCP-Adresse und Header für einen Agentenlauf. null = gerade nicht nutzbar (nicht angemeldet, Composio weg). */
 export async function composioMcp(con: Connector): Promise<{ url: string; headers: Record<string, string> } | null> {
   const account = secrets().composioAccounts?.[con.id];
-  const toolkit = catalogEntry(con.catalogId)?.composio;
+  const entry = catalogEntry(con.catalogId);
+  const toolkit = entry?.composio;
   if (!account || !toolkit || !composioConfigured() || con.status === 'login') return null;
   let job = sessions.get(con.id);
   if (!job) {
     job = (async () => {
       const acc = await api('GET', `/connected_accounts/${enc(account)}`);
       if (ENDED.has(String(acc?.status))) {
-        Object.assign(con, { status: 'login', error: 'Der Google-Zugriff ist abgelaufen oder wurde widerrufen. Bitte neu anmelden.' });
+        Object.assign(con, { status: 'login', error: `Der Zugriff auf ${entry?.name ?? con.name} ist abgelaufen oder wurde widerrufen. Bitte neu anmelden.` });
         upsert('connectors', con);
         return null;
       }
@@ -183,8 +208,8 @@ export async function composioMcp(con: Connector): Promise<{ url: string; header
   return url ? { url, headers: { 'x-api-key': composioKey() } } : null;
 }
 
-/** Trennen: Konto bei Composio löschen und den Zugriff bei Google widerrufen. Liefert einen Hinweis, wenn das nicht geklappt hat. */
-export async function disconnectComposio(conId: string): Promise<string | undefined> {
+/** Trennen: Konto bei Composio löschen und den Zugriff beim Dienst widerrufen. Liefert einen Hinweis, wenn das nicht geklappt hat. */
+export async function disconnectComposio(conId: string, catalogId?: string): Promise<string | undefined> {
   const s = secrets();
   const account = s.composioAccounts?.[conId];
   sessions.delete(conId);
@@ -192,5 +217,7 @@ export async function disconnectComposio(conId: string): Promise<string | undefi
   delete s.composioAccounts![conId];
   saveSecrets(s);
   if (await drop(account)) return;
-  return 'Composio war nicht erreichbar, der Zugriff ist dort noch nicht entfernt. Du kannst ihn unter myaccount.google.com/permissions selbst entziehen.';
+  const entry = catalogEntry(catalogId);
+  const where = entry?.google ? 'unter myaccount.google.com/permissions' : `in den Kontoeinstellungen von ${entry?.name ?? 'dem Dienst'}`;
+  return `Composio war nicht erreichbar, der Zugriff ist dort noch nicht entfernt. Du kannst ihn ${where} selbst entziehen.`;
 }

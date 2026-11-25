@@ -115,9 +115,14 @@ Variablen steht nur im Server-Log.
 
 ### Ohne eigenen Google-Client: Composio
 
-Statt eines eigenen OAuth-Clients kann Teamwerk Composio (composio.dev) nutzen. Composio hat eine eigene
-Google-App; Gmail, Google Kalender und Google Drive sind dann für alle im Team ein Klick: „Verbinden“,
+Statt eines eigenen OAuth-Clients kann Teamwerk Composio (composio.dev) nutzen. Composio hat eigene, geprüfte
+Apps; Gmail, Google Kalender und Google Drive sind dann für alle im Team ein Klick: „Verbinden“,
 Google-Konto wählen, fertig. Von Composio sehen die Nutzer nichts (`server/composio.ts`).
+
+Mit dem Schlüssel erscheinen außerdem rund 50 weitere Dienste mit Ein-Klick-Anmeldung, etwa Outlook, Teams,
+OneDrive, HubSpot, Salesforce, Instagram oder Google Tabellen (Einträge mit `auth: 'composio'` in
+`server/catalog.ts`). Slack, Asana, Zoom und LinkedIn brauchen dann keine eigene App mehr. Ohne Schlüssel sind
+diese Einträge ausgeblendet.
 
 1. Auf [composio.dev](https://composio.dev) ein Konto anlegen und im Projekt einen API-Key erzeugen.
 2. In `/etc/teamwerk.env` eintragen: `COMPOSIO_API_KEY=…`, dann `sudo systemctl restart teamwerk`.
@@ -125,9 +130,9 @@ Google-Konto wählen, fertig. Von Composio sehen die Nutzer nichts (`server/comp
 - Ist `GOOGLE_CLIENT_ID` gesetzt, gewinnt der eigene Client. Composio greift nur ohne ihn.
 - Der Key bleibt auf dem Server. Er geht nur als Header an Composio, nie in den Browser oder zu den Agenten.
 - Composio erfährt keine Namen, nur eine zufällige Kennung dieser Installation. „Entfernen“ löscht das Konto
-  bei Composio und widerruft den Zugriff bei Google.
+  bei Composio und widerruft den Zugriff beim Dienst.
 - Werkzeugaufrufe laufen über Teamwerks Freigaben wie bei jeder anderen Verbindung.
-- **Datenschutz:** Mails, Termine und Dateien laufen über Composio in den USA. Für Kunden braucht es einen
+- **Datenschutz:** Mails, Termine, Dateien und alle anderen Zugriffe über Composio laufen in den USA. Für Kunden braucht es einen
   AVV mit Composio und eine abgesicherte Übermittlung in die USA.
 
 Eigene MCP-Server, die den Token in einem anderen Header als `Authorization: Bearer` erwarten, trägst du
