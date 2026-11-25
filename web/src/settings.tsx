@@ -297,7 +297,7 @@ function TeamSection({ s }: { s: State }) {
     <section className="card">
       <h3>Allgemein</h3>
       <div className="form flat">
-        <label>Firma oder Projekt<input defaultValue={s.settings.workspace} placeholder="z. B. Mandatswerk" maxLength={60} onBlur={(e) => e.target.value.trim() && e.target.value !== s.settings.workspace && act(call('PATCH', '/settings', { workspace: e.target.value.trim() })).then(() => toast('Gespeichert.'))} /></label>
+        <label>Firma oder Projekt<input defaultValue={s.settings.workspace} placeholder="z. B. Beispiel GmbH" maxLength={60} onBlur={(e) => e.target.value.trim() && e.target.value !== s.settings.workspace && act(call('PATCH', '/settings', { workspace: e.target.value.trim() })).then(() => toast('Gespeichert.'))} /></label>
         <label>Wie soll dich das Dashboard begrüßen?<input defaultValue={p.name} placeholder="Dein Vorname" maxLength={30} onBlur={(e) => e.target.value.trim() !== p.name && setPrefs({ name: e.target.value.trim() })} /></label>
       </div>
       <div className="sub-h"><b>Bereiche</b><small>Gruppieren die Agenten in der Seitenleiste und auf dem Dashboard.</small></div>

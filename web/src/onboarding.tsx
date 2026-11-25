@@ -205,7 +205,7 @@ function AgentStep({ s, agent, next }: { s: State; agent?: AgentT; next: () => v
       <div className="ob-fields">
         {admin && (
           <label className="ob-label">Firma oder Projekt
-            <input value={org} onChange={(e) => setOrg(e.target.value)} placeholder="z. B. Mandatswerk" maxLength={60} aria-label="Firma oder Projekt" />
+            <input value={org} onChange={(e) => setOrg(e.target.value)} placeholder="z. B. Beispiel GmbH" maxLength={60} aria-label="Firma oder Projekt" />
           </label>
         )}
         <label className="ob-label">Name
