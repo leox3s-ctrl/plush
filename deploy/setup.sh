@@ -59,7 +59,9 @@ else mkdir -p "$APP" && chown teamwerk:teamwerk "$APP" && sudo -u teamwerk git c
 cd "$APP"
 sudo -u teamwerk npm ci --no-audit --no-fund
 # VITE_* werden beim Build in die Oberfläche eingebaut.
-sudo -u teamwerk bash -c "set -a; . $ENVFILE; set +a; npm run build"
+# Die Datei gehört root (600), deshalb hier als root lesen und an den Build weiterreichen.
+( set -a; . "$ENVFILE"; set +a; sudo --preserve-env -u teamwerk npm run build )
+grep -q supabase.co web/dist/assets/index-*.js || { echo "Build ohne Supabase-Werte, VITE_* in $ENVFILE prüfen."; exit 1; }
 
 echo "== Rechner-Image"
 docker build -q -t teamwerk-computer computer/ >/dev/null
