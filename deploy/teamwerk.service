@@ -9,6 +9,8 @@ Group=teamwerk
 WorkingDirectory=/opt/teamwerk
 EnvironmentFile=/etc/teamwerk.env
 Environment=NODE_ENV=production HOST=127.0.0.1 PORT=4321 TEAMWERK_DATA=/var/lib/teamwerk
+# Zeitpläne („08:00“) und Datumsangaben gelten in deutscher Zeit, nicht in der UTC des Servers.
+Environment=TZ=Europe/Berlin
 ExecStart=/opt/teamwerk/node_modules/.bin/tsx server/index.ts
 Restart=on-failure
 RestartSec=3

@@ -54,6 +54,23 @@ function Event({ icon, tone = '', children, to }: { icon: string; tone?: string;
   return to ? <button className={'ev-line ' + tone} onClick={() => go(to)}>{body}</button> : <div className={'ev-line ' + tone}>{body}</div>;
 }
 
+/** Von einer Automation oder einem Webhook gestartet: eine schmale Trennlinie im Verlauf statt einer Blase; der Auftrag klappt auf Klick auf. */
+function Trigger({ m }: { m: MessageT }) {
+  const [open, setOpen] = useState(false);
+  const kind = m.by?.startsWith('Webhook') ? 'Webhook' : 'Automation';
+  const name = m.by?.match(/„(.+)“/)?.[1];
+  return (
+    <div className="msg trig">
+      <button className={'trig-line' + (open ? ' open' : '')} onClick={() => setOpen(!open)} aria-expanded={open} title={open ? 'Auftrag ausblenden' : 'Auftrag der Automation anzeigen'}>
+        <i aria-hidden="true" />
+        <span className="trig-chip"><Icon n="clock" size={12} /><span>{kind}</span>{name && <b>{name}</b>}<time>{clock(m.ts)}</time><Icon n="chev" size={11} /></span>
+        <i aria-hidden="true" />
+      </button>
+      {open && <div className="trig-body">{m.text}</div>}
+    </div>
+  );
+}
+
 /** With s, decisions a person made show as a small card (question and answer, or what was approved). */
 export function systemEvent(m: MessageT, s?: State) {
   if (m.error) return <Event key={m.id} icon="x" tone="bad">{m.text}</Event>;
@@ -384,6 +401,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
         </div>
       );
     }
+    if (m.from === 'handoff' && !m.by?.startsWith('Übergabe')) return <Trigger key={m.id} m={m} />;
     if (m.from === 'handoff') {
       const src = s.agents.find((a) => a.name === m.by?.replace(/^Übergabe von /, ''));
       return (

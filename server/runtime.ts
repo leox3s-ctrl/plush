@@ -155,7 +155,7 @@ export async function testProvider(): Promise<ProviderStatus> {
 function systemPrompt(agent: Agent): string {
   const pages = db.pages.filter((p) => p.body.trim()).map((p) => `## ${p.title}\n${p.body.trim().slice(0, 4000)}`).join('\n\n');
   const team = db.agents.filter((a) => a.id !== agent.id).map((a) => `- ${a.name} (${a.box}): ${a.role}`).join('\n') || '(noch niemand)';
-  const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ });
   let s = `Du bist „${agent.name}“, ein KI-Agent im Team „${db.settings.workspace}“. ${agent.role}
 
 DEIN AUFTRAG
@@ -605,6 +605,10 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
 /** files: workspace-relative paths (already validated), listed in the prompt and shown on the message.
  *  queue: a chat order waits for the current run instead of being refused (Telegram).
  *  skipIf: checked when a queued order is due; true drops it (a group turn whose round was stopped meanwhile). */
+const TZ = process.env.TZ || 'Europe/Berlin';
+/** Datum und Uhrzeit für das Modell; steht in der Nachricht statt im System-Prompt, damit der Prompt-Cache hält. */
+const stamp = () => `[Jetzt: ${new Date().toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ })} Uhr, ${TZ}]`;
+
 export function startRun(agentId: string, prompt: string, o: { trigger: Run['trigger']; by?: string; depth?: number; parentRunId?: string; files?: string[]; threadId?: string; queue?: boolean; tgMsg?: number; skipIf?: () => boolean; voice?: { path: string; ms: number } }): Run | null {
   const agent = db.agents.find((a) => a.id === agentId);
   if (!agent) return null;
@@ -620,7 +624,7 @@ export function startRun(agentId: string, prompt: string, o: { trigger: Run['tri
     // A group turn's prompt is Teamwerk talking to the agent; the group shows the conversation itself.
     if (o.trigger !== 'group') post({ agentId, threadId: thread.id, from: o.trigger === 'chat' ? 'user' : 'handoff', by: o.by, text: prompt, runId: run.id, ...(attachments.length ? { attachments } : {}) });
     if (o.trigger === 'chat') log(o.by ?? 'Du', `Auftrag an ${agent.name}: ${short(prompt, 120)}`);
-    void exec(agent, run, full, o.depth ?? 0, thread);
+    void exec(agent, run, `${stamp()}\n${full}`, o.depth ?? 0, thread);
     return run;
   };
   if (running.has(agentId)) {
