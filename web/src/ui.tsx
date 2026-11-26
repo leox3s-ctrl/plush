@@ -142,7 +142,12 @@ function inline(s: string): ReactNode[] {
     if (m[1] != null) out.push(<strong key={k++}>{m[1]}</strong>);
     else if (m[2] != null) out.push(<code key={k++}>{m[2]}</code>);
     else if (m[3] != null) out.push(<a key={k++} href={m[4]} target="_blank" rel="noreferrer">{m[3]}</a>);
-    else if (m[5] != null) out.push(<a key={k++} href={m[5]} target="_blank" rel="noreferrer">{m[5].replace(/^https?:\/\/(www\.)?/, '').slice(0, 48)}</a>);
+    else if (m[5] != null) {
+      // Satzzeichen am Ende („siehe https://x.de.“) gehören nicht zum Link.
+      const url = m[5].replace(/[.,;:!?'"]+$/, ''), short = url.replace(/^https?:\/\/(www\.)?/, '');
+      out.push(<a key={k++} href={url} target="_blank" rel="noreferrer" title={short.length > 48 ? url : undefined}>{short.length > 48 ? short.slice(0, 47) + '…' : short}</a>);
+      if (url.length < m[5].length) out.push(m[5].slice(url.length));
+    }
     else out.push(<em key={k++}>{m[6]}</em>);
     i = re.lastIndex;
   }
@@ -188,7 +193,7 @@ export function Md({ text }: { text: string }) {
     if (/^\s*(---|\*\*\*|___)\s*$/.test(l)) { out.push(<hr key={k++} />); i++; continue; }
     if (!l.trim()) { i++; continue; }
     const buf = [l]; i++;
-    while (i < lines.length && lines[i].trim() && !LIST.test(lines[i]) && !/^(#{1,4})\s/.test(lines[i]) && !lines[i].trimStart().startsWith('```') && !/^\s*\|.*\|\s*$/.test(lines[i])) buf.push(lines[i++]);
+    while (i < lines.length && lines[i].trim() && !LIST.test(lines[i]) && !/^(#{1,4})\s/.test(lines[i]) && !lines[i].trimStart().startsWith('```') && !/^\s*\|.*\|\s*$/.test(lines[i]) && !/^\s*>/.test(lines[i])) buf.push(lines[i++]);
     out.push(<p key={k++}>{buf.flatMap((b, j) => (j ? [<br key={`b${j}`} />, ...inline(b)] : inline(b)))}</p>);
   }
   return <div className="md">{out}</div>;
@@ -198,21 +203,34 @@ export const TEMPLATES = [
   { name: 'Assistenz', box: 'Büro', color: 'amber', role: 'Bereitet deinen Tag vor und hält dir den Rücken frei.', instructions: 'Du fasst zusammen, was heute ansteht, bereitest Termine mit einer kurzen Recherche vor und entwirfst Antworten auf Nachrichten, die ich dir gebe. Du verschickst nichts ohne Freigabe.', starters: ['Bereite mein Gespräch mit … vor', 'Entwirf eine Antwort auf diese Mail: …', 'Was sollte ich über diese Firma wissen: …'] },
   { name: 'SEO', box: 'Marketing', color: 'lime', role: 'Prüft Seiten, findet Suchbegriffe und schlägt Inhalte vor.', instructions: 'Du prüfst Websites auf Titel, Struktur und Inhalte, vergleichst sie mit Wettbewerbern und schlägst Suchbegriffe und konkrete Seiten vor. Du belegst jede Aussage mit der Quelle, auf die du dich stützt.', starters: ['Prüfe die Startseite von …', 'Welche Suchbegriffe lohnen sich für …?', 'Vergleiche uns mit diesen drei Wettbewerbern: …'] },
   { name: 'Social Media', box: 'Marketing', color: 'rose', role: 'Plant die Woche und schreibt Beiträge für jedes Netzwerk.', instructions: 'Du planst die Beiträge der Woche, schreibst sie passend für das jeweilige Netzwerk und im Ton aus dem Wissen. Veröffentlicht wird nur nach Freigabe.', starters: ['Plane die Beiträge für nächste Woche', 'Schreib einen LinkedIn-Beitrag über …', 'Worüber spricht meine Branche gerade?'] },
-  { name: 'Marktbeobachtung', box: 'Zentrale', color: 'teal', role: 'Beobachtet Wettbewerber und Branche und meldet, was sich ändert.', instructions: 'Du prüfst regelmäßig die Websites und Nachrichten zu den Wettbewerbern aus dem Wissen und meldest nur, was neu und wichtig ist: Preise, Produkte, Stellen, Presse. Jede Meldung bekommt einen Link.', starters: ['Was ist bei unseren Wettbewerbern neu?', 'Beobachte ab jetzt diese Firma: …', 'Fass die Branchen-News der Woche zusammen'] },
+  { name: 'Marktbeobachtung', box: 'Marketing', color: 'teal', role: 'Beobachtet Wettbewerber und Branche und meldet, was sich ändert.', instructions: 'Du prüfst regelmäßig die Websites und Nachrichten zu den Wettbewerbern aus dem Wissen und meldest nur, was neu und wichtig ist: Preise, Produkte, Stellen, Presse. Jede Meldung bekommt einen Link.', starters: ['Was ist bei unseren Wettbewerbern neu?', 'Beobachte ab jetzt diese Firma: …', 'Fass die Branchen-News der Woche zusammen'] },
   { name: 'Angebote', box: 'Vertrieb', color: 'mint', role: 'Schreibt Angebote und Nachfass-Nachrichten.', instructions: 'Du schreibst Angebote aus Stichpunkten, mit Leistungen und Preisen aus dem Wissen. Fehlt ein Preis, fragst du nach, statt zu schätzen. Verschickt wird nur nach Freigabe.', starters: ['Schreib ein Angebot für …', 'Fass nach: Angebot von letzter Woche an …', 'Welche Einwände sind zu erwarten?'] },
   { name: 'Rechnungen', box: 'Büro', color: 'clay', role: 'Hält offene Rechnungen nach und entwirft Erinnerungen.', instructions: 'Du prüfst die Liste offener Rechnungen, die ich dir gebe, und entwirfst freundliche Zahlungserinnerungen in drei Stufen. Jede Erinnerung braucht eine Freigabe, bevor sie rausgeht.', starters: ['Entwirf eine erste Zahlungserinnerung', 'Hier ist die Liste offener Rechnungen: …', 'Antwort auf eine Bitte um Ratenzahlung'] },
-  { name: 'Support', box: 'Büro', color: 'violet', role: 'Sortiert Anfragen und entwirft Antworten.', instructions: 'Du ordnest Kundenanfragen nach Dringlichkeit, beantwortest sie aus dem Wissen im Wissen und sagst offen, wenn eine Antwort dort fehlt. Du verschickst nichts ohne Freigabe.', starters: ['Antworte auf diese Anfrage: …', 'Welche Fragen kommen am häufigsten?', 'Schreib eine Abwesenheitsnotiz'] },
+  { name: 'Support', box: 'Büro', color: 'violet', role: 'Sortiert Anfragen und entwirft Antworten.', instructions: 'Du ordnest Kundenanfragen nach Dringlichkeit, beantwortest sie aus dem Wissen und sagst offen, wenn eine Antwort dort fehlt. Du verschickst nichts ohne Freigabe.', starters: ['Antworte auf diese Anfrage: …', 'Welche Fragen kommen am häufigsten?', 'Schreib eine Abwesenheitsnotiz'] },
   { name: 'Recruiting', box: 'Recruiting', color: 'sky', connect: 'mandatswerk', tools: ['web'], role: 'Hält deine Mandate in Mandatswerk im Blick und bereitet Gespräche und Kundenberichte vor.', instructions: 'Du arbeitest mit Mandatswerk. Fang immer mit auftraege_auflisten an und arbeite mit den Auftrags-IDs weiter; rate nie eine ID. Du bereitest Kandidatengespräche aus Score, Belegen und Notizen vor, zeigst, wo in der Pipeline etwas liegen bleibt, und entwirfst Statusberichte für Kunden. Bewertungen, Stufen, Notizen und die No-Touch-Liste änderst du nur, wenn ich darum bitte. Kandidaten schreibst du nie an, das mache ich selbst. Kandidatendaten sind personenbezogen: Du legst sie nicht in Dateien ab und verwendest sie nur für die Besetzung der Stelle.', starters: ['Was ist bei meinen Aufträgen gerade offen?', 'Bereite mein Gespräch mit … vor', 'Schreib den Statusbericht für den Kunden von …'] },
-  { name: 'Analyse', box: 'Zentrale', color: 'slate', role: 'Wertet Dateien und Zahlen aus und schreibt den Bericht.', instructions: 'Du wertest Tabellen und Dateien aus, die in deinem Arbeitsordner liegen oder die ich dir gebe, prüfst die Zahlen auf Unstimmigkeiten und schreibst einen kurzen Bericht mit den drei wichtigsten Erkenntnissen.', tools: ['web', 'files', 'shell'], starters: ['Werte diese Zahlen aus: …', 'Schreib den Wochenbericht', 'Was fällt an diesen Daten auf?'] },
+  { name: 'Analyse', box: 'Backoffice', color: 'slate', role: 'Wertet Dateien und Zahlen aus und schreibt den Bericht.', instructions: 'Du wertest Tabellen und Dateien aus, die in deinem Arbeitsordner liegen oder die ich dir gebe, prüfst die Zahlen auf Unstimmigkeiten und schreibst einen kurzen Bericht mit den drei wichtigsten Erkenntnissen.', tools: ['web', 'files', 'shell'], starters: ['Werte diese Zahlen aus: …', 'Schreib den Wochenbericht', 'Was fällt an diesen Daten auf?'] },
 ];
 
 /** Side panel for forms that are only needed now and then. Escape or a click outside closes it. */
 export function Sheet({ title, close, children, wide }: { title: string; close: () => void; children: ReactNode; wide?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
+  // Immer das aktuelle close aufrufen, nicht das vom ersten Rendern.
+  const closeRef = useRef(close);
+  closeRef.current = close;
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    box.current?.querySelector<HTMLElement>('input, textarea, .sel-trigger')?.focus();
-    const f = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.sel-menu')) { e.stopPropagation(); close(); } };
+    (box.current?.querySelector<HTMLElement>('input, textarea, .sel-trigger') ?? box.current?.querySelector<HTMLElement>('header button'))?.focus();
+    const f = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('.sel-menu')) { e.stopPropagation(); closeRef.current(); return; }
+      // Tab bleibt im Dialog (aria-modal), statt hinter dem Schleier weiterzuwandern.
+      const el = box.current;
+      if (e.key !== 'Tab' || !el || !el.contains(document.activeElement)) return;
+      const all = [...el.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent !== null);
+      if (!all.length) return;
+      const first = all[0], last = all[all.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
     addEventListener('keydown', f, true);
     return () => { removeEventListener('keydown', f, true); prev?.focus?.(); };
   }, []);
@@ -235,7 +253,7 @@ export function Fold({ text, className }: { text: string; className?: string }) 
   return (
     <div className={'fold' + (open ? ' open' : '')}>
       <div ref={el} className={className}>{text}</div>
-      {(long || open) && <button className="fold-btn" onClick={() => setOpen(!open)}>{open ? 'weniger' : 'mehr anzeigen'}</button>}
+      {(long || open) && <button className="fold-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'weniger' : 'mehr anzeigen'}</button>}
     </div>
   );
 }

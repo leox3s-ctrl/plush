@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { call, ago, varNames, suggestKey, type State, type VaultT, type AgentT } from './api';
 import { Bot, Icon, fitPop } from './ui';
 import { act, toast, go, calm } from './bus';
+import { AdminOnly, canAdmin } from './members';
 
 type Form = {
   id?: string; kind: 'secret' | 'login'; name: string; key: string; keyTouched: boolean; description: string;
@@ -29,20 +30,24 @@ function Safe({ kind, empty, done, size = 64 }: { kind: Form['kind']; empty?: bo
 
 export function Vault({ s }: { s: State }) {
   const [f, setF] = useState<Form | null>(null);
+  const admin = canAdmin(s);
   const list = [...s.vault].sort((a, b) => a.name.localeCompare(b.name, 'de'));
   return (
     <div className="page">
       <header className="title">
         <div className="grow"><h1>Tresor</h1><p>Agenten nutzen <code>$NAME</code>, nie den Wert.</p></div>
-        {list.length > 0 && <button className="btn" onClick={() => setF(blank())}><Icon n="plus" size={15} />Neuer Eintrag</button>}
+        {admin && list.length > 0 && <button className="btn" onClick={() => setF(blank())}><Icon n="plus" size={15} />Neuer Eintrag</button>}
       </header>
+      <AdminOnly s={s} what="den Tresor" />
 
       {list.length ? (
         <div className="vault-list">
           {list.map((e) => {
             const who = holders(s, e);
+            // Mitglieder sehen die Einträge, ändern kann sie nur ein Admin.
+            const Row: any = admin ? 'button' : 'div';
             return (
-              <button key={e.id} className="vault-row" onClick={() => setF(fromEntry(e))}>
+              <Row key={e.id} className="vault-row" onClick={admin ? () => setF(fromEntry(e)) : undefined}>
                 <Safe kind={e.kind} size={34} />
                 <span className="vault-main">
                   <span className="vault-name"><b>{e.name}</b><span className="pill">{e.kind === 'login' ? 'Login' : 'Schlüssel'}</span></span>
@@ -52,19 +57,21 @@ export function Vault({ s }: { s: State }) {
                   {e.sharedWithAll ? <span className="pill ok">Alle Agenten</span> : who.length ? <span className="stack">{who.slice(0, 4).map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={22} />)}{who.length > 4 && <em>+{who.length - 4}</em>}</span> : <span className="pill">niemand</span>}
                 </span>
                 <small className="vault-used">{e.lastUsedAt ? <>{e.lastUsedBy} · {ago(e.lastUsedAt)}</> : '–'}</small>
-              </button>
+              </Row>
             );
           })}
         </div>
-      ) : (
+      ) : admin ? (
         <button className="vd-empty" onClick={() => setF(blank())}>
           <Safe kind="secret" empty />
           <b>Der Tresor ist leer</b>
           <span className="btn relief"><Icon n="plus" size={15} />Ersten Eintrag anlegen</span>
         </button>
+      ) : (
+        <div className="vd-empty"><Safe kind="secret" empty /><b>Der Tresor ist leer</b></div>
       )}
 
-      {f && <VaultDialog s={s} f={f} setF={setF} />}
+      {f && admin && <VaultDialog s={s} f={f} setF={setF} />}
     </div>
   );
 }
@@ -74,6 +81,7 @@ function VaultDialog({ s, f, setF }: { s: State; f: Form; setF: (f: Form | null)
   const [phase, setPhase] = useState<'edit' | 'saving' | 'done'>('edit');
   const [show, setShow] = useState(false);
   const [sure, setSure] = useState(false);
+  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 3500); return () => clearTimeout(t); }, [sure]);
   const valRef = useRef<HTMLInputElement>(null);
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
   const close = () => setF(null);
@@ -146,11 +154,11 @@ function VaultDialog({ s, f, setF }: { s: State; f: Form; setF: (f: Form | null)
           <div className="hd-bar">
             <label className={'hd-chip name' + (f.name ? ' set' : '')}>
               <Icon n="tag" size={14} />
-              <input value={f.name} onChange={(e) => set({ name: e.target.value, ...(f.keyTouched ? {} : { key: suggestKey(e.target.value) }) })} placeholder="Name geben …" aria-label="Name" maxLength={60} size={Math.max(10, f.name.length + 1)} />
+              <input value={f.name} onChange={(e) => set({ name: e.target.value, ...(f.keyTouched ? {} : { key: suggestKey(e.target.value) }) })} placeholder="Name geben …" aria-label="Name" maxLength={60} disabled={phase !== 'edit'} size={Math.max(10, f.name.length + 1)} />
             </label>
             <label className={'hd-chip name mono' + (f.key ? ' set' : '')} title="Variablenname">
               <span className="vd-dollar">$</span>
-              <input value={f.key} onChange={(e) => set({ key: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''), keyTouched: true })} placeholder="NAME" aria-label="Variablenname" maxLength={48} size={Math.max(6, f.key.length + 1)} spellCheck={false} />
+              <input value={f.key} onChange={(e) => set({ key: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''), keyTouched: true })} placeholder="NAME" aria-label="Variablenname" maxLength={48} disabled={phase !== 'edit'} size={Math.max(6, f.key.length + 1)} spellCheck={false} />
             </label>
             {isNew && (
               <div className="hd-anchor">
@@ -220,6 +228,7 @@ function VaultDialog({ s, f, setF }: { s: State; f: Form; setF: (f: Form | null)
 export function AgentVault({ s, agent }: { s: State; agent: AgentT }) {
   const patch = (e: VaultT, on: boolean) => act(call('PATCH', `/vault/${e.id}`, { agentIds: on ? [...e.agentIds, agent.id] : e.agentIds.filter((x) => x !== agent.id) }));
   const shell = agent.tools.includes('shell');
+  const admin = canAdmin(s);
   return (
     <section className="card">
       <div className="row"><h3 className="grow">Tresor</h3><button className="btn ghost small" onClick={() => go('vault')}><Icon n="lock" size={14} />Öffnen</button></div>
@@ -228,7 +237,7 @@ export function AgentVault({ s, agent }: { s: State; agent: AgentT }) {
           {s.vault.map((e) => {
             const on = e.sharedWithAll || e.agentIds.includes(agent.id);
             return (
-              <button key={e.id} className={'opt' + (on ? ' on' : '')} disabled={e.sharedWithAll} title={e.sharedWithAll ? 'Für alle Agenten freigegeben. Ändern im Tresor.' : undefined} onClick={() => patch(e, !on)}>
+              <button key={e.id} className={'opt' + (on ? ' on' : '')} disabled={e.sharedWithAll || !admin} title={e.sharedWithAll ? 'Für alle Agenten freigegeben. Ändern im Tresor.' : !admin ? 'Nur Admins können das ändern.' : undefined} onClick={() => patch(e, !on)}>
                 <i className="check"><Icon n="check" size={13} /></i>
                 <span><b>{e.name}</b><small className="mono">{varNames(e).map((v) => '$' + v).join(' · ')}{e.sharedWithAll ? ' · alle Agenten' : ''}</small></span>
               </button>

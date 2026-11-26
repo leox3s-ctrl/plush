@@ -3,6 +3,7 @@ import { call, ago, type State, type TgLinkT } from './api';
 import { Icon } from './ui';
 import { Select } from './select';
 import { act, toast } from './bus';
+import { AdminOnly, canAdmin } from './members';
 
 type Invite = { bot: string; code: string; expiresAt: number };
 
@@ -31,6 +32,8 @@ export function TelegramCard({ s }: { s: State }) {
     seen.current = count;
   }, [count]);
   const free = s.settings.mode === 'full' || s.agents.some((a) => a.mode === 'full');
+  const admin = canAdmin(s);
+  const copyCode = (t: string) => (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => toast('Befehl kopiert.'), () => toast('Kopieren hat nicht geklappt. Markier den Befehl und kopier ihn selbst.'));
 
   const saveTok = (e: FormEvent) => {
     e.preventDefault();
@@ -53,8 +56,8 @@ export function TelegramCard({ s }: { s: State }) {
           </button>
           <span className={'cx-light ' + (clash ? 'warn' : live ? 'ok' : has ? '' : 'warn')}><i />{clash ? 'Konflikt' : live ? 'bereit' : has ? 'aus' : 'Bot fehlt'}</span>
           <button className="tg-onoff" role="switch" aria-checked={chat.on} aria-label="Chat über Telegram"
-            title={has ? (chat.on ? 'Chat über Telegram ausschalten' : 'Chat über Telegram einschalten') : 'Erst den Bot-Token eintragen'}
-            onClick={() => (has ? toggle() : setOpen(true))}>
+            title={!admin ? 'Nur Admins können das ändern.' : has ? (chat.on ? 'Chat über Telegram ausschalten' : 'Chat über Telegram einschalten') : 'Erst den Bot-Token eintragen'}
+            disabled={!admin} onClick={() => (has ? toggle() : setOpen(true))}>
             <i className={'switch sm' + (chat.on ? ' on' : '')} />
           </button>
           <button className="mini cx-chev" title="Details" aria-label="Telegram Details" onClick={() => setOpen(!open)}><Icon n="chev" size={15} /></button>
@@ -68,28 +71,30 @@ export function TelegramCard({ s }: { s: State }) {
         )}
         {open && (
           <div className="cx-more tg-more">
-            <div className="tg-step">
+            <AdminOnly s={s} what="den Telegram-Chat" />
+            {admin && <div className="tg-step">
               <b>Bot</b>
               <small>Leg in Telegram bei <code>@BotFather</code> mit <code>/newbot</code> einen Bot an und trag den Token hier ein. Derselbe Bot schickt auch Freigaben aufs Handy.</small>
               <form className="tg-row" onSubmit={saveTok}>
                 <input type="password" autoComplete="off" value={tok} onChange={(e) => setTok(e.target.value)} placeholder={has ? `Gespeichert ${st.telegramTokenTail ?? ''}` : 'Bot-Token, z. B. 123456:ABC…'} aria-label="Telegram-Bot-Token" />
                 <button className="btn small ghost" disabled={!tok.trim()}>Speichern</button>
               </form>
-            </div>
+            </div>}
 
             {count > 0 && (
               <ul className="tg-people">
-                {chat.links.map((l) => <Person key={l.chatId} s={s} l={l} />)}
+                {chat.links.map((l) => <Person key={l.chatId} s={s} l={l} admin={admin} />)}
               </ul>
             )}
 
-            {live && (invite ? (
+            {live && admin && (invite ? (
               <div className="tg-invite">
-                <p>Die Person sucht in Telegram den Bot <b>@{invite.bot}</b> und schickt ihm genau diese Nachricht. Gilt 30 Minuten und nur einmal.</p>
+                <p>Die Person sucht in Telegram den Bot <b>@{invite.bot}</b> und schickt ihm genau diese Nachricht. Gilt bis {new Date(invite.expiresAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr und nur einmal.</p>
                 <div className="cx-redirect tg-code">
                   <code>/start {invite.code}</code>
-                  <button type="button" className="mini" title="Befehl kopieren" aria-label="Befehl kopieren" onClick={() => navigator.clipboard.writeText(`/start ${invite.code}`).then(() => toast('Befehl kopiert.'))}><Icon n="copy" size={14} /></button>
+                  <button type="button" className="mini" title="Befehl kopieren" aria-label="Befehl kopieren" onClick={() => copyCode(`/start ${invite.code}`)}><Icon n="copy" size={14} /></button>
                 </div>
+                <button type="button" className="btn ghost small" disabled={busy} onClick={makeLink}>{busy ? 'Erzeugt …' : 'Neuen Code erzeugen'}</button>
               </div>
             ) : (
               <button className="btn small tg-add" disabled={busy} onClick={makeLink}><Icon n="plus" size={13} />{busy ? 'Erzeugt …' : 'Person verbinden'}</button>
@@ -104,7 +109,7 @@ export function TelegramCard({ s }: { s: State }) {
   );
 }
 
-function Person({ s, l }: { s: State; l: TgLinkT }) {
+function Person({ s, l, admin }: { s: State; l: TgLinkT; admin: boolean }) {
   const [sure, setSure] = useState(false);
   const chief = s.agents.find((a) => a.isChief) ?? s.agents[0];
   const value = s.agents.some((a) => a.id === l.agentId) ? l.agentId : chief?.id ?? '';
@@ -113,13 +118,14 @@ function Person({ s, l }: { s: State; l: TgLinkT }) {
       <span className="tg-ava" aria-hidden="true"><Icon n="user" size={14} /></span>
       <span className="grow tg-who"><b>{l.name}</b><small className="faint">{l.username ? `@${l.username} · ` : ''}{l.lastAt ? `zuletzt ${ago(l.lastAt)}` : `verbunden ${ago(l.linkedAt)}`}</small></span>
       <span className="tg-agent"><small className="faint">schreibt mit</small>
-        <Select variant="bare" label={`Agent für ${l.name}`} value={value} options={s.agents.map((a) => ({ value: a.id, label: a.name }))}
+        {admin ? <Select variant="bare" label={`Agent für ${l.name}`} value={value} options={s.agents.map((a) => ({ value: a.id, label: a.name }))}
           onChange={(v) => act(call('PATCH', `/telegram/links/${encodeURIComponent(l.chatId)}`, { agentId: v }))} />
+          : <b>{s.agents.find((a) => a.id === value)?.name ?? 'Agent'}</b>}
       </span>
-      <button className={'btn small ' + (sure ? 'danger' : 'ghost')} onBlur={() => setSure(false)}
+      {admin && <button className={'btn small ' + (sure ? 'danger' : 'ghost')} onBlur={() => setSure(false)}
         onClick={() => (sure ? act(call('DELETE', `/telegram/links/${encodeURIComponent(l.chatId)}`)).then((r) => r && toast(`${l.name} getrennt.`)) : setSure(true))}>
         {sure ? 'Wirklich?' : 'Trennen'}
-      </button>
+      </button>}
     </li>
   );
 }

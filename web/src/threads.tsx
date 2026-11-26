@@ -5,9 +5,13 @@ import { go, act, toast } from './bus';
 
 /** A new conversation this browser asked for; its row unfolds gently when it shows up. */
 let expected: { agentId: string; at: number } | null = null;
+// Ein Doppelklick auf „Neues Gespräch“ legt nur eins an.
+let creating = false;
 export function newThread(agentId: string, body: { title?: string } = {}) {
+  if (creating) return Promise.resolve(undefined);
+  creating = true;
   expected = { agentId, at: Date.now() };
-  return act(call<ThreadT>('POST', `/agents/${agentId}/threads`, body)).then((t) => { if (t) go(`a/${agentId}/${t.id}`); else expected = null; return t; });
+  return act(call<ThreadT>('POST', `/agents/${agentId}/threads`, body)).then((t) => { if (t) go(`a/${agentId}/${t.id}`); else expected = null; return t; }).finally(() => { creating = false; });
 }
 
 /** Gespräche eines Agenten als Baum unter ihm in der Seitenleiste: Hauptgespräch, eigene Themen, eins je Automation. */
@@ -57,7 +61,7 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
       <div key={t.id} data-thr={t.id} className={'thr' + (on ? ' on' : '') + (fresh === t.id ? ' in' : '')} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setFresh(null); }} onMouseLeave={() => sure === t.id && setSure(null)}>
         {edit === t.id ? (
           <input autoFocus className="thr-edit" defaultValue={t.title} maxLength={80} aria-label="Gespräch umbenennen"
-            onBlur={(e) => rename(t, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEdit(null); }} />
+            onBlur={(e) => rename(t, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { e.stopPropagation(); (e.target as HTMLInputElement).value = t.title; setEdit(null); } }} />
         ) : (
           <button className="thr-main" onClick={() => open(t)} onDoubleClick={() => setEdit(t.id)} aria-current={on ? 'page' : undefined} title={t.main ? 'Bekommt auch Übergaben von Kollegen · Doppelklick zum Umbenennen' : 'Doppelklick zum Umbenennen'}>
             {t.routineId && <Icon n="clock" size={12} />}

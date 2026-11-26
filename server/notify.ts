@@ -11,6 +11,8 @@ type TgResponse = { ok: boolean; result?: any; error_code?: number; description?
 type Button = { text: string; data: string };
 
 const TOKEN_RE = /^\d{5,}:[A-Za-z0-9_-]{20,}$/;
+/** Looks like a bot token from @BotFather (checked before saving, so a typo shows up right away). */
+export const tokenOk = (t: string) => TOKEN_RE.test(t);
 export const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n).trimEnd() + ' …' : s);
 const token = () => secrets().telegramToken?.trim() || '';

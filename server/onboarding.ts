@@ -14,7 +14,8 @@ const clean = (qa: unknown): QA[] =>
 const transcript = (qa: QA[]) => qa.map((x, i) => `F${i + 1}: ${x.q}\nA${i + 1}: ${x.a.trim() || '(übersprungen)'}`).join('\n\n');
 const known = () => db.pages.filter((p) => p.body.trim()).map((p) => `## ${p.title}\n${p.body.trim().slice(0, 800)}`).join('\n\n') || '(noch leer)';
 const persona = (agentId: string) => {
-  const a = db.agents.find((x) => x.id === agentId) ?? db.agents.find((x) => x.isChief)!;
+  const a = db.agents.find((x) => x.id === agentId) ?? db.agents.find((x) => x.isChief) ?? db.agents[0];
+  if (!a) return null;
   return { a, intro: `Du bist „${a.name}“, ein neuer KI-Agent im Team „${db.settings.workspace}“. Deine Aufgabe: ${a.role || 'dem Menschen Arbeit abnehmen'}.` };
 };
 
@@ -22,8 +23,9 @@ const persona = (agentId: string) => {
 export async function nextQuestion(body: any): Promise<{ done: true } | { done: false; question: string; options: string[] } | { error: string }> {
   const qa = clean(body?.qa);
   if (qa.length >= MAX_Q) return { done: true };
-  const { intro } = persona(String(body?.agentId ?? ''));
-  const raw = await quick(`${intro}
+  const who = persona(String(body?.agentId ?? ''));
+  if (!who) return { error: 'Es gibt noch keinen Agenten, der dich kennenlernen kann.' };
+  const raw = await quick(`${who.intro}
 
 Du lernst gerade den Menschen kennen, mit dem du ab jetzt arbeitest. Ziel: verstehen, wer er ist, was er erreichen will, welche Arbeit sich wiederholt oder lästig ist, mit welchen Tools er arbeitet und wie er Ergebnisse haben möchte. Daraus leitest du später ab, wie du konkret helfen kannst.
 
@@ -55,7 +57,9 @@ const KINDS = ['weekdays', 'daily', 'weekly', 'monthly'];
 export async function summarize(body: any) {
   const qa = clean(body?.qa);
   if (!qa.some((x) => x.a.trim())) return { error: 'Beantworte mindestens eine Frage, dann kann ich mir etwas merken.' };
-  const { a, intro } = persona(String(body?.agentId ?? ''));
+  const who = persona(String(body?.agentId ?? ''));
+  if (!who) return { error: 'Es gibt noch keinen Agenten, der sich etwas merken kann.' };
+  const { a, intro } = who;
   const apps = CATALOG.map((e) => `${e.id}: ${e.name} (${e.short})`).join('\n');
   const raw = await quick(`${intro}
 

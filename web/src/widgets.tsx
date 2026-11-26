@@ -4,7 +4,7 @@
  * attachments. Messages from before these existed have neither and keep their plain lines.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { clock, cadence, type State, type MessageT, type RunT, type Step, type StepCard, type Attachment, type ApprovalT } from './api';
+import { clock, cadence, dur, type State, type MessageT, type RunT, type Step, type StepCard, type Attachment, type ApprovalT } from './api';
 import { Bot, Icon, Md } from './ui';
 import { go, calm } from './bus';
 import './widgets.css';
@@ -270,7 +270,12 @@ export function LiveCards({ run, hold }: { run: RunT; hold: boolean }) {
 
 type Shown = { key: string; label: string; icon: string };
 /** The one line that says what the agent is doing right now. A new step slides in from below, the old one leaves upwards. */
-export function LiveNow({ steps, waiting, elapsed }: { steps: Step[]; waiting?: string; elapsed: string }) {
+export function LiveNow({ steps, waiting, elapsed, since }: { steps: Step[]; waiting?: string; elapsed: string; since?: number }) {
+  // Mit since läuft die Zeit selbst weiter, auch wenn ein Schritt lange dauert und sonst nichts neu zeichnet.
+  const [, tick] = useState(0);
+  useEffect(() => { if (since == null) return; const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [since]);
+  const ms = since != null ? Date.now() - since : 0;
+  const time = since != null ? (ms < 1000 ? '0 s' : dur(ms)) : elapsed;
   const x = steps.at(-1);
   const now: Shown = waiting ? { key: 'wait', label: waiting, icon: 'clock' } : x ? { key: x.ts + x.label, label: x.label, icon: stepIcon(x) } : { key: 'start', label: 'liest den Auftrag und das Wissen …', icon: 'book' };
   const last = useRef(now);
@@ -282,12 +287,13 @@ export function LiveNow({ steps, waiting, elapsed }: { steps: Step[]; waiting?: 
     return () => clearTimeout(t);
   }, [now.key]);
   const line = (v: Shown, cls: string) => (
-    <span key={cls + v.key} className={'ln-t ' + cls}><span className="st-ic"><Icon n={v.icon} size={12} /></span><span className={cls === 'gone' ? '' : waiting ? 'wait' : 'wg-shim'}>{v.label}</span></span>
+    <span key={cls + v.key} className={'ln-t ' + cls} aria-hidden={cls === 'gone' || undefined}><span className="st-ic"><Icon n={v.icon} size={12} /></span><span className={cls === 'gone' ? '' : waiting ? 'wait' : 'wg-shim'}>{v.label}</span></span>
   );
   return (
-    <div className="live-now" aria-live="polite">
-      <span className="ln-stage">{prev && line(prev, 'gone')}{line(now, 'cur')}</span>
-      <time>{steps.length ? `Schritt ${steps.length} · ` : ''}{elapsed}</time>
+    <div className="live-now">
+      {/* Nur der Schritt wird vorgelesen, nicht jede Sekunde der Uhr. */}
+      <span className="ln-stage" aria-live="polite">{prev && line(prev, 'gone')}{line(now, 'cur')}</span>
+      <time>{steps.length ? `Schritt ${steps.length} · ` : ''}{time}</time>
     </div>
   );
 }

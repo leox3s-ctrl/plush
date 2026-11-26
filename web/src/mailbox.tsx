@@ -10,7 +10,7 @@ const PRESETS: [RegExp, Preset][] = [
   [/^gmx\.(de|net|at|ch|com)$/, { host: 'imap.gmx.net', port: 993, smtpHost: 'mail.gmx.net', smtpPort: 465, hint: 'IMAP muss bei GMX unter E-Mail › Einstellungen › POP3/IMAP Abruf eingeschaltet sein.' }],
   [/^web\.de$/, { host: 'imap.web.de', port: 993, smtpHost: 'smtp.web.de', smtpPort: 587, hint: 'IMAP muss bei Web.de unter Einstellungen › POP3/IMAP Abruf eingeschaltet sein.' }],
   [/^t-online\.de$/, { host: 'secureimap.t-online.de', port: 993, smtpHost: 'securesmtp.t-online.de', smtpPort: 465, hint: 'Nimm das E-Mail-Passwort aus dem Telekom-Kundencenter, nicht das Login-Passwort.' }],
-  [/^(gmail|googlemail)\.com$/, { host: 'imap.gmail.com', port: 993, smtpHost: 'smtp.gmail.com', smtpPort: 465, hint: 'Einfacher geht es mit dem Eintrag „Gmail“: ein Klick mit deinem Google-Konto, kein Passwort.' }],
+  [/^(gmail|googlemail)\.com$/, { host: 'imap.gmail.com', port: 993, smtpHost: 'smtp.gmail.com', smtpPort: 465, hint: `${APP_PW} Ist der Eintrag „Gmail“ freigeschaltet, geht es dort einfacher: ein Klick mit deinem Google-Konto, kein Passwort.` }],
   [/^(icloud|me|mac)\.com$/, { host: 'imap.mail.me.com', port: 993, smtpHost: 'smtp.mail.me.com', smtpPort: 587, hint: APP_PW }],
   [/^yahoo\.(com|de)$/, { host: 'imap.mail.yahoo.com', port: 993, smtpHost: 'smtp.mail.yahoo.com', smtpPort: 465, hint: APP_PW }],
   [/^posteo\.(de|net)$/, { host: 'posteo.de', port: 993, smtpHost: 'posteo.de', smtpPort: 465 }],

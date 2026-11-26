@@ -146,9 +146,13 @@ function special(list: ListResponse[], use: string): string | undefined {
   return list.find((f) => f.specialUse === use)?.path ?? list.find((f) => SPECIAL[use]?.test(f.name) || SPECIAL[use]?.test(f.path))?.path;
 }
 
-const fmtDate = (d?: Date | string) => { if (!d) return '–'; const x = new Date(d); return isNaN(+x) ? '–' : x.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+// Same time zone as the "Jetzt" stamp in runtime.ts, otherwise the agent misreads mail times on a UTC server.
+const TZ = process.env.TZ || 'Europe/Berlin';
+const fmtDate = (d?: Date | string) => { if (!d) return '–'; const x = new Date(d); return isNaN(+x) ? '–' : x.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ }); };
 const addr = (a?: { name?: string; address?: string }[]) => (a ?? []).map((x) => (x.name ? `${x.name} <${x.address ?? ''}>` : x.address ?? '')).filter(Boolean).join(', ');
 const parsedAddr = (a?: AddressObject | AddressObject[]) => (Array.isArray(a) ? a : a ? [a] : []).map((x) => x.text).join(', ');
+/** Bare addresses, for replying: display names may contain commas ("Muster, Max"), which recipients() would split. */
+const parsedEmails = (a?: AddressObject | AddressObject[]) => (Array.isArray(a) ? a : a ? [a] : []).flatMap((x) => x.value).flatMap((v) => (v.group?.length ? v.group : [v])).map((v) => v.address ?? '').filter(Boolean);
 const hasAttachment = (node: any): boolean => !!node && ((node.disposition === 'attachment') || (Array.isArray(node.childNodes) && node.childNodes.some(hasAttachment)));
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const folderArg = z.string().max(300).optional().describe('Ordner, Standard "INBOX". Namen liefert folders.');
@@ -184,7 +188,9 @@ export function mailTools(con: Connector, hooks: MailHooks) {
   const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] });
   const fail = (t: string) => ({ content: [{ type: 'text' as const, text: t }], isError: true });
   const run = async <T>(fn: (c: ImapFlow) => Promise<T>) => withImap(m, await mailAuth(con), fn);
-  const guard = (fn: (a: any) => Promise<any>) => async (a: any) => { try { return await fn(a); } catch (e: any) { return fail(e?.readable ? e.message : mailError(e)); } };
+  // With Google there is no password: a refused login means the Google access no longer works, not a wrong password.
+  const why = (e: any) => { const t = mailError(e); return m.oauth === 'google' && t.startsWith('Anmeldung abgelehnt') ? 'Gmail lehnt den Google-Zugriff ab. Der Mensch muss sich unter „Verbindungen“ neu bei Google anmelden.' : t; };
+  const guard = (fn: (a: any) => Promise<any>) => async (a: any) => { try { return await fn(a); } catch (e: any) { return fail(e?.readable ? e.message : why(e)); } };
 
   /** Full message, parsed. Read-only (EXAMINE), so nothing gets marked as read. */
   const load = (c: ImapFlow, folder: string, uid: number) => (async () => {
@@ -201,7 +207,8 @@ export function mailTools(con: Connector, hooks: MailHooks) {
   const compose = async (a: any): Promise<{ opts: Mail.Options; summary: string } | string> => {
     let orig: ParsedMail | undefined;
     if (a.reply_to_uid !== undefined) orig = await run((c) => load(c, a.folder || 'INBOX', a.reply_to_uid));
-    const to = recipients(a.to ?? (orig ? (parsedAddr(orig.replyTo) || parsedAddr(orig.from)) : ''));
+    const back = orig ? (parsedEmails(orig.replyTo).length ? parsedEmails(orig.replyTo) : parsedEmails(orig.from)) : [];
+    const to = String(a.to ?? '').trim() ? recipients(a.to) : back;
     const cc = recipients(a.cc), bcc = recipients(a.bcc);
     if (!to.length) return 'Es fehlt ein Empfänger (to).';
     const bad = [...to, ...cc, ...bcc].find((x) => !validAddr(x));
@@ -369,7 +376,8 @@ export function mailTools(con: Connector, hooks: MailHooks) {
               if (sent) { await c.append(sent, await raw(r.opts), ['\\Seen']); extra = ` Kopie in „${sent}“.`; }
               else extra = ' Einen Ordner „Gesendet“ gibt es nicht, deshalb liegt keine Kopie im Postfach.';
             }
-            if (a.reply_to_uid !== undefined) { await c.mailboxOpen(a.folder || 'INBOX'); await c.messageFlagsAdd(String(a.reply_to_uid), ['\\Answered'], { uid: true }); }
+            // Only a nicety: if marking the original as answered fails, the copy above still counts.
+            if (a.reply_to_uid !== undefined) await c.mailboxOpen(a.folder || 'INBOX').then(() => c.messageFlagsAdd(String(a.reply_to_uid), ['\\Answered'], { uid: true })).catch(() => {});
           });
         } catch { extra = ' (Die Kopie in „Gesendet“ hat nicht geklappt.)'; }
         return text(`Verschickt an ${to.join(', ')}.${extra}`);

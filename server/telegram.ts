@@ -50,6 +50,7 @@ export function setLinkAgent(chatId: string, agentId: string): TgLink | string {
   if (!l) return 'Diese Verbindung gibt es nicht mehr.';
   const a = db.agents.find((x) => x.id === agentId);
   if (!a) return 'Diesen Agenten gibt es nicht.';
+  if (l.agentId === a.id) return l; // schon so: keine zweite Nachricht in den Chat
   l.agentId = a.id;
   pushSettings();
   void say(chatId, `Ab jetzt antwortet dir hier <b>${esc(a.name)}</b>.`);
@@ -69,6 +70,18 @@ export function unlink(chatId: string): boolean {
 
 const fallbackAgent = () => db.agents.find((a) => a.isChief) ?? db.agents[0];
 const agentOf = (l: TgLink): Agent | undefined => db.agents.find((a) => a.id === l.agentId) ?? fallbackAgent();
+
+/** When an agent is removed, its chats go to the Koordination, and the people there learn who answers now. */
+export function forgetAgentInTelegram(agentId: string) {
+  const next = db.agents.find((a) => a.isChief && a.id !== agentId) ?? db.agents.find((a) => a.id !== agentId);
+  const hit = cfg().links.filter((l) => l.agentId === agentId);
+  if (!hit.length) return;
+  for (const l of hit) {
+    l.agentId = next?.id ?? '';
+    if (next && cfg().on) void say(l.chatId, `Ab jetzt antwortet dir hier <b>${esc(next.name)}</b>.`);
+  }
+  pushSettings();
+}
 
 // ---- sending ----
 
@@ -270,10 +283,10 @@ export function chatOfRun(runId?: string, depth = 0): string | undefined {
 
 const HELP = (agent?: Agent) => `Du schreibst mit ${agent ? `<b>${esc(agent.name)}</b>` : 'deinem Team'} aus „${esc(db.settings.workspace)}“. Schreib einfach los oder schick eine Sprachnachricht. Dateien und Fotos kannst du mitschicken.
 
-/agent – mit einem anderen Agenten schreiben
-/neu – neues Gespräch beginnen
-/stop – laufende Arbeit anhalten
-/hilfe – diese Übersicht`;
+/agent: mit einem anderen Agenten schreiben
+/neu: neues Gespräch beginnen
+/stop: laufende Arbeit anhalten
+/hilfe: diese Übersicht`;
 
 const COMMANDS = [
   { command: 'agent', description: 'Mit einem anderen Agenten schreiben' },

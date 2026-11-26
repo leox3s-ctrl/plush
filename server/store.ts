@@ -136,7 +136,11 @@ export type Settings = {
    *  Der Schlüssel liegt in secrets().customKey. models: Modell-IDs dieses Endpunkts, das erste ist der Standard. */
   custom: CustomEndpoint;
   /** Freiraum des Teams; Agenten können einen eigenen haben. rules: woran sich der Prüfer im Modus „auto“ hält. */
-  mode: Mode; rules: string; boxes: string[];
+  mode: Mode; rules: string;
+  /** Teams (früher „Bereiche“). Die Koordination (isChief) gehört zu keinem Team. */
+  boxes: string[];
+  /** Leitung pro Team: Agenten-ID. Fehlt sie oder ist der Agent nicht (mehr) im Team, leitet der zuerst eingestellte. */
+  leads?: Record<string, string>;
   notify: { telegram: boolean; chatId: string };
   /** Telegram stays silent in this window; held approvals go out when it ends. Times are HH:MM, server time. */
   quiet: { on: boolean; from: string; to: string };
@@ -219,11 +223,24 @@ export function modelFor(id?: string): string {
 
 const RULES = 'Befehle, die nur lesen oder im Arbeitsordner arbeiten, darfst du freigeben.\nAlles, was etwas löscht, Geld kostet oder Daten aus dem Haus gibt, wartet auf mich.';
 
+const CHIEF_ROLE = 'Nimmt deine Aufträge an und verteilt sie an die Teams.';
+const CHIEF_INSTR = 'Du nimmst Aufträge entgegen, klärst kurz, was gebraucht wird, und gibst die Arbeit an die Leitung des passenden Teams weiter. Du behältst den Überblick über alle Teams, Läufe und Freigaben.';
+const OLD_CHIEF_ROLE = 'Leitet das Team, verteilt Aufträge und stellt neue Agenten ein.';
+const OLD_CHIEF_INSTR = 'Du nimmst Aufträge entgegen, klärst kurz, was gebraucht wird, und gibst die Arbeit an den passenden Agenten weiter. Du behältst den Überblick über alle Läufe und Freigaben.';
+
+/** Agents of a team in hiring order, without the Koordination. */
+export const teamMembers = (team: string) => db.agents.filter((a) => !a.isChief && a.box === team);
+/** Who leads a team: the chosen lead while still in the team, else the first hired. */
+export function teamLead(team: string): Agent | undefined {
+  const m = teamMembers(team);
+  return m.find((a) => a.id === db.settings.leads?.[team]) ?? m[0];
+}
+
 function seed(): DB {
   const t = Date.now();
   const model = 'claude-opus-5-5';
   const a = (p: Partial<Agent>): Agent => ({
-    id: uid('a_'), name: '', role: '', instructions: '', box: 'Zentrale', color: 'ember', model,
+    id: uid('a_'), name: '', role: '', instructions: '', box: 'Vertrieb', color: 'ember', model,
     tools: ['web', 'files'], connectors: [], alwaysAllow: [], starters: [], createdAt: t, ...p,
   });
   return {
@@ -231,17 +248,16 @@ function seed(): DB {
       workspace: 'Teamwerk', provider: 'subscription', defaultModel: model,
       custom: { baseUrl: '', models: [], auth: 'x-api-key' },
       mode: 'edits', rules: RULES,
-      boxes: ['Zentrale', 'Marketing', 'Vertrieb', 'Büro'],
+      boxes: ['Vertrieb', 'Marketing', 'Backoffice'],
       notify: { telegram: false, chatId: '' },
       quiet: { on: false, from: '22:00', to: '07:00' },
       telegramChat: { on: false, links: [], scheduled: [] },
     },
     agents: [
-      a({ id: 'chief', isChief: true, name: 'Teamleitung', color: 'ember', box: 'Zentrale', tools: ['web'],
-        role: 'Leitet das Team, verteilt Aufträge und stellt neue Agenten ein.',
-        instructions: 'Du nimmst Aufträge entgegen, klärst kurz, was gebraucht wird, und gibst die Arbeit an den passenden Agenten weiter. Du behältst den Überblick über alle Läufe und Freigaben.',
+      a({ id: 'chief', isChief: true, name: 'Koordination', color: 'ember', box: '', tools: ['web'],
+        role: CHIEF_ROLE, instructions: CHIEF_INSTR,
         starters: ['Was ist gerade los im Team?', 'Ich brauche jemanden, der jeden Morgen meine Branche nach Neuigkeiten durchsucht', 'Stell mir ein Team für Akquise zusammen'] }),
-      a({ name: 'Recherche', color: 'sky', box: 'Zentrale',
+      a({ name: 'Recherche', color: 'sky', box: 'Vertrieb',
         role: 'Recherchiert im Web und liefert belegte Zusammenfassungen.',
         instructions: 'Du recherchierst gründlich im Web, prüfst Aussagen an mindestens zwei Quellen und lieferst eine kurze, belegte Zusammenfassung mit Links. Trenne Fakten von Einschätzungen.',
         starters: ['Recherchiere die drei wichtigsten Wettbewerber von …', 'Was hat sich diese Woche in meiner Branche getan?', 'Prüfe diese Behauptung: …'] }),
@@ -275,10 +291,13 @@ export function quietNow(at = new Date()): boolean {
   return f < t ? m >= f && m < t : m >= f || m < t;
 }
 
-/** Renames from 0.1: Chief of Staff → Teamleitung, Brain/Handbuch → Wissen. Only touches untouched defaults. */
+/** Renames: Chief of Staff/Teamleitung → Koordination (Teamleitung heißt jetzt die Leitung eines Teams),
+ *  Brain/Handbuch → Wissen. Only touches untouched defaults. */
 function migrate(d: DB): DB {
   for (const a of d.agents) {
-    if (a.isChief && a.name === 'Chief of Staff') a.name = 'Teamleitung';
+    if (a.isChief && (a.name === 'Chief of Staff' || a.name === 'Teamleitung')) a.name = 'Koordination';
+    if (a.isChief && a.role === OLD_CHIEF_ROLE) a.role = CHIEF_ROLE;
+    if (a.isChief && a.instructions === OLD_CHIEF_INSTR) a.instructions = CHIEF_INSTR;
     a.instructions = a.instructions.replace(/\b(im|aus dem|ins) (Brain|Handbuch)\b/g, '$1 Wissen');
   }
   if (!d.settings.notify || typeof d.settings.notify !== 'object') d.settings.notify = { telegram: false, chatId: '' };
@@ -303,6 +322,15 @@ function migrate(d: DB): DB {
   const cu: any = d.settings.custom ?? {};
   d.settings.custom = { baseUrl: typeof cu.baseUrl === 'string' ? cu.baseUrl : '', models: Array.isArray(cu.models) ? cu.models.filter((m: unknown) => typeof m === 'string' && m) : [],
     auth: cu.auth === 'bearer' ? 'bearer' : 'x-api-key' };
+  // Teams: nur Namen, Leitung nur als Agenten-ID. Die Koordination steht über den Teams (früher Bereich „Zentrale“).
+  if (!Array.isArray(d.settings.boxes)) d.settings.boxes = [];
+  d.settings.boxes = [...new Set(d.settings.boxes.filter((b) => typeof b === 'string' && b.trim()))];
+  for (const a of d.agents) if (a.isChief) a.box = '';
+  if (!d.settings.boxes.length) d.settings.boxes = [...new Set(d.agents.filter((a) => !a.isChief && a.box).map((a) => a.box))].slice(0, 20);
+  if (!d.settings.boxes.length) d.settings.boxes = ['Team'];
+  const ld: any = d.settings.leads;
+  if (ld !== undefined) d.settings.leads = ld && typeof ld === 'object' && !Array.isArray(ld)
+    ? Object.fromEntries(Object.entries(ld).filter(([k, v]) => typeof v === 'string' && d.settings.boxes.includes(k))) as Record<string, string> : {};
   const q: any = d.settings.quiet ?? {};
   d.settings.quiet = { on: !!q.on, from: HHMM.test(q.from) ? q.from : '22:00', to: HHMM.test(q.to) ? q.to : '07:00' };
   const tc: any = d.settings.telegramChat ?? {};
@@ -312,10 +340,15 @@ function migrate(d: DB): DB {
 }
 
 function load(): DB {
-  try {
-    const d = JSON.parse(fs.readFileSync(FILE, 'utf8')) as DB;
-    if (d && d.agents && d.settings) return migrate(d);
-  } catch {}
+  if (!fs.existsSync(FILE)) return seed();
+  let d: DB | undefined;
+  try { d = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch {}
+  // migrate() bewusst außerhalb des try: ein Fehler dort soll laut abbrechen, nicht die Daten zur Seite legen.
+  if (d && Array.isArray(d.agents) && d.settings) return migrate(d);
+  // Unlesbare Datei nicht beim nächsten Speichern mit einem leeren Team überschreiben: zur Seite legen.
+  const keep = `${FILE}.kaputt-${Date.now()}`;
+  try { fs.renameSync(FILE, keep); } catch {}
+  console.error(`[store] ${FILE} war nicht lesbar und liegt jetzt unter ${keep}. Teamwerk startet mit einem neuen Team.`);
   return seed();
 }
 export const db: DB = load();
@@ -330,8 +363,9 @@ export function save() {
     db.log = db.log.slice(-600);
     db.approvals = db.approvals.slice(-400);
     const tmp = FILE + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(db));
-    fs.renameSync(tmp, FILE);
+    // Ein Fehler beim Schreiben (Platte voll, Rechte) darf den Server nicht beenden; in ein paar Sekunden noch einmal.
+    try { fs.writeFileSync(tmp, JSON.stringify(db)); fs.renameSync(tmp, FILE); }
+    catch (e: any) { console.error('[store] db.json konnte nicht gespeichert werden:', e?.message ?? e); setTimeout(save, 5000); }
   }, 150);
 }
 
@@ -359,8 +393,11 @@ export type GoogleGrant = { refreshToken: string; accessToken?: string; expiresA
 export function secrets(): Secrets {
   try { return JSON.parse(fs.readFileSync(SECRETS, 'utf8')); } catch { return {}; }
 }
+/** Atomar: bricht der Server mitten im Schreiben ab, bleibt die alte Datei ganz (sonst wären alle Schlüssel weg). */
 export function saveSecrets(s: Secrets) {
-  fs.writeFileSync(SECRETS, JSON.stringify(s), { mode: 0o600 });
+  const tmp = SECRETS + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
+  fs.renameSync(tmp, SECRETS);
 }
 export const tail = (s?: string) => (s ? '…' + s.slice(-4) : '');
 

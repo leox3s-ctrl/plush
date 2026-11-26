@@ -104,6 +104,8 @@ export function GroupSheet({ s, g, close }: { s: State; g?: GroupT; close: () =>
   ];
   const save = (e: FormEvent) => {
     e.preventDefault();
+    // Enter im Namensfeld schickt das Formular ab; doppelt gedrückt darf das keine zweite Gruppe anlegen.
+    if (busy) return;
     if (chosen.length < 2) return toast('Wähle mindestens zwei Agenten.');
     if (chosen.filter((a) => picks[a.id].role === MODERATION).length > 1) return toast('Nur ein Mitglied kann die Moderation haben.');
     const body = { title, topic, rounds: Number(rounds), members: chosen.map((a) => ({ agentId: a.id, role: picks[a.id].role.trim(), brief: picks[a.id].brief.trim() })) };
@@ -116,9 +118,18 @@ export function GroupSheet({ s, g, close }: { s: State; g?: GroupT; close: () =>
     });
   };
   const del = () => {
-    if (!g) return;
+    if (!g || busy) return;
     if (!sure) return setSure(true);
-    act(call('DELETE', `/groups/${g.id}`)).then((r) => { if (r) { close(); go('board'); toast(`„${g.title}“ gelöscht.`); } });
+    setBusy(true);
+    act(call('DELETE', `/groups/${g.id}`)).then((r) => {
+      setBusy(false);
+      if (!r) return;
+      close();
+      // Zurück zu den Chats: zur Koordination, wie beim Start ohne Adresse.
+      const chief = s.agents.find((a) => a.isChief);
+      go(chief ? 'a/' + chief.id : 'werkstatt');
+      toast(`„${g.title}“ gelöscht.`);
+    });
   };
   return (
     <Sheet title={g ? 'Gruppe bearbeiten' : 'Gruppenchat starten'} close={close} wide>
@@ -152,6 +163,7 @@ export function GroupSheet({ s, g, close }: { s: State; g?: GroupT; close: () =>
               );
             })}
           </div>
+          {agents.length < 2 && <p className="hint">Für einen Gruppenchat brauchst du mindestens zwei Agenten. <button type="button" className="linkish" onClick={() => { close(); go('hire'); }}>Agent einstellen</button></p>}
         </div>
         <label className="lbl">Wie lange reden sie, bevor du wieder dran bist?
           <Select label="Runden" value={rounds} options={ROUNDS} onChange={setRounds} />
@@ -161,7 +173,7 @@ export function GroupSheet({ s, g, close }: { s: State; g?: GroupT; close: () =>
           <button className="btn shine" disabled={busy || chosen.length < 2}>{g ? 'Speichern' : 'Gruppe starten'}</button>
           <button type="button" className="btn ghost" onClick={close}>Abbrechen</button>
           <span className="grow" />
-          {g && <button type="button" className={'btn ' + (sure ? 'danger' : 'ghost')} onClick={del} onMouseLeave={() => setSure(false)}><Icon n="trash" size={14} />{sure ? 'Wirklich löschen?' : 'Löschen'}</button>}
+          {g && <button type="button" className={'btn ' + (sure ? 'danger' : 'ghost')} disabled={busy} onClick={del} onMouseLeave={() => setSure(false)}><Icon n="trash" size={14} />{sure ? 'Wirklich löschen?' : 'Löschen'}</button>}
         </div>
       </form>
     </Sheet>
@@ -188,13 +200,28 @@ export function GroupView({ s, g }: { s: State; g: GroupT }) {
   const roleOf = (agentId: string) => g.members.find((m) => m.agentId === agentId)?.role;
   useLayoutEffect(() => { const b = box.current; if (b && stick.current) b.scrollTop = b.scrollHeight; }, [msgs.length, live, openAp.length, cur?.steps.length, speaker?.agentId]);
   useEffect(() => { if (document.visibilityState === 'visible') markSeen(seenKey(g), msgs.at(-1)?.ts ?? Date.now()); }, [g.id, msgs.length]);
+  // Kam etwas, während der Tab im Hintergrund war: beim Zurückkommen gilt es als gelesen.
+  useEffect(() => {
+    const f = () => { if (document.visibilityState === 'visible') markSeen(seenKey(g), Date.now()); };
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, [g.id]);
   useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = Math.min(e.scrollHeight, 200) + 'px'; } }, [text]);
   const sg = useSuggest({ ...s, agents: members.map((m) => m.agent) }, ta, text, setText, {});
+  /* Ein Klick, eine Nachricht: solange der Server noch antwortet, gehen Enter und Buttons nicht noch einmal raus. */
+  const [sending, setSending] = useState(false);
   const send = () => {
     const t = text.trim();
-    if (!t) return;
+    if (!t || sending) return;
     stick.current = true;
-    act(call('POST', `/groups/${g.id}/message`, { text: t })).then((r) => { if (r) { setText(''); sg.close(); } });
+    setSending(true);
+    act(call('POST', `/groups/${g.id}/message`, { text: t })).then((r) => { setSending(false); if (r) { setText(''); sg.close(); } });
+  };
+  const carry = () => {
+    if (sending) return;
+    stick.current = true;
+    setSending(true);
+    act(call('POST', `/groups/${g.id}/continue`)).then(() => setSending(false));
   };
   const fileRefs = (m: MessageT) => (m.attachments ?? []).filter((a): a is Extract<Attachment, { kind: 'file' }> => a.kind === 'file').map((a) => ({ agentId: m.agentId, path: a.path, name: a.name }));
 
@@ -224,7 +251,7 @@ export function GroupView({ s, g }: { s: State; g: GroupT }) {
     <div className="agent-view group-view">
       <header className="agent-head">
         <Stack s={s} g={g} size={30} speaker={g.live?.speaker} />
-        <div className="grow"><h1>{g.title}</h1><p>{g.topic || members.map((m) => m.agent.name).join(', ')}</p></div>
+        <div className="grow"><h1>{g.title}</h1><p title={g.topic || undefined}>{g.topic || members.map((m) => m.agent.name).join(', ')}</p></div>
         {running ? <span className="pill running" role="status">{speaker ? `${speaker.agent.name} schreibt` : 'Runde läuft'}</span> : <span className="pill idle" role="status">du bist dran</span>}
         <button className="btn ghost small" onClick={() => setEdit(true)}><Icon n="gear" size={14} />Bearbeiten</button>
       </header>
@@ -279,11 +306,11 @@ export function GroupView({ s, g }: { s: State; g: GroupT }) {
               onBlur={() => setTimeout(sg.close, 120)} />
             <div className="input-row">
               {!running && msgs.some((m) => m.from === 'agent') && members.length >= 2 && (
-                <button className="chip" title="Noch eine Runde, ohne dass du etwas schreibst" onClick={() => { stick.current = true; act(call('POST', `/groups/${g.id}/continue`)); }}><Icon n="play" size={12} />Weiter diskutieren</button>
+                <button className="chip" title="Noch eine Runde, ohne dass du etwas schreibst" disabled={sending} onClick={carry}><Icon n="play" size={12} />Weiter diskutieren</button>
               )}
               <span className="grow" />
               {running && <button className="round stop" aria-label="Runde anhalten" title="Runde anhalten" onClick={() => act(call('POST', `/groups/${g.id}/stop`))}><Icon n="stop" size={16} /></button>}
-              <button className="round relief" aria-label="Abschicken" title="Abschicken (Enter)" disabled={!text.trim() || members.length < 2} onClick={send}><Icon n="send" size={17} /></button>
+              <button className="round relief" aria-label="Abschicken" title="Abschicken (Enter)" disabled={!text.trim() || members.length < 2 || sending} onClick={send}><Icon n="send" size={17} /></button>
             </div>
           </div>
         </div>

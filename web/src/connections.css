@@ -59,7 +59,7 @@
 .cx-hint { font-size: 12.5px; color: var(--mut); }
 .cx-hint.bad { color: var(--bad); }
 .cx-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.cx-foot code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-foot code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* audience */
 .cx-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
@@ -73,7 +73,7 @@
 .cx-gh { display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 600; letter-spacing: -0.005em; }
 .cx-gh small { font: 500 11px var(--mono); color: var(--dim); }
 .cx-ghic { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: color-mix(in oklab, var(--c), var(--fg) 20%); background: color-mix(in srgb, var(--c) 15%, transparent); }
-.cx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+.cx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 8px; }
 .cx-tile { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border-radius: var(--r-card); background: var(--card); border: 1px solid var(--line); text-align: left; min-width: 0;
   transition: border-color 0.2s var(--ease), background 0.2s var(--ease), transform 0.15s var(--ease);
   animation: pv-in 0.4s var(--ease) both; animation-delay: calc(var(--i, 0) * 28ms); }
@@ -87,13 +87,14 @@
 .cx-go { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--dim); opacity: 0; transform: scale(0.85);
   transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), background 0.2s, color 0.2s; }
 .cx-tile:hover .cx-go, .cx-tile:focus-visible .cx-go { opacity: 1; transform: none; background: var(--hover); color: var(--fg); }
+.cx-tile[aria-busy='true'] { cursor: progress; opacity: 0.6; }
 .cx-tile.soon { cursor: default; background: transparent; border-style: dashed; }
 .cx-tile.soon:hover { border-color: var(--line); background: transparent; }
 .cx-tile.soon:active { transform: none; }
 .cx-tile.soon:hover .cx-glyph { transform: none; }
 .cx-tile.soon .cx-glyph, .cx-tile.soon .cx-tt { opacity: 0.55; }
 .cx-soon { flex: none; font-size: 11px; color: var(--dim); padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); white-space: nowrap; }
-.cx-own { border-style: dashed; background: transparent; align-self: flex-start; min-width: 280px; }
+.cx-own { border-style: dashed; background: transparent; align-self: flex-start; min-width: min(280px, 100%); }
 .cx-own .cx-glyph { color: var(--mut); }
 .cx-form { max-width: 620px; animation: rise 0.22s var(--ease); }
 .cx-check { flex-direction: row !important; align-items: center; gap: 8px !important; font-size: 13px !important; color: var(--fg2) !important; }

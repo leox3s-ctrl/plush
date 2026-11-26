@@ -48,7 +48,7 @@ const stepsFor = (s: State) => STEPS.filter((x) => !x.admin || s.me?.role !== 'm
 const isDone = (s: State, o: ObState, x: StepT) => o.done.includes(x.id) || !!x.auto?.(s, o);
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
 
-/* Das Dashboard fragt hier nach einem vorbereiteten Auftrag. Das neue Onboarding legt keinen mehr an. */
+/* Früher holte das Dashboard hier einen vorbereiteten Auftrag ab. Das neue Onboarding legt keinen mehr an; bleibt als Schnittstelle. */
 let draft = '';
 export const takeDraft = () => { const d = draft; draft = ''; return d; };
 
@@ -63,6 +63,9 @@ export function Onboarding({ s }: { s: State }) {
   const doneN = steps.filter((y) => isDone(s, o, y)).length;
   const agent = agentOf(s, o);
   const name = agent?.name ?? 'Dein Agent';
+  /** Mitten im Satz klein: „Damit dein Agent denken kann“. Am Satzanfang („dein Agent stellt dir …“) macht cap() es wieder groß. */
+  const inText = agent?.name ?? 'dein Agent';
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
   const next = () => { if (x) markDone(x.id); setI((k) => Math.min(steps.length, k + 1)); };
   const skip = () => setI((k) => Math.min(steps.length, k + 1));
@@ -113,12 +116,12 @@ export function Onboarding({ s }: { s: State }) {
         <article key={x.id} className={`ob-card c-${x.color}`}>
           <header className="approval-head">
             {host && <Bot color={host.color} seed={host.id} status="waiting" size={24} />}
-            <span><b>{host?.name ?? 'Teamleitung'}</b>{agent ? '' : ' erklärt'}</span>
+            <span><b>{host?.name ?? 'Koordination'}</b>{agent ? '' : ' erklärt'}</span>
             <span className="ob-meta">Schritt {i + 1} von {steps.length}</span>
           </header>
           <div className="ob-lead">
             <span className="ob-ic"><Icon n={x.icon} size={22} /></span>
-            <div><h2>{x.title(name)}</h2><p>{x.text(name)}</p></div>
+            <div><h2>{x.title(name)}</h2><p>{cap(x.text(inText))}</p></div>
           </div>
           {body}
           <div className="ob-actions">
@@ -135,10 +138,10 @@ export function Onboarding({ s }: { s: State }) {
           <div className="ib-dots" aria-hidden="true" />
           <div className="ib-crew">{crew.map((a, k) => <span key={a.id} title={a.name} style={vars({ '--i': k })}><Bot color={a.color} seed={a.id} size={34} /></span>)}</div>
           <b className="ib-head"><span className="ib-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} /></svg></span>Geschafft</b>
-          <p>{agent ? `${agent.name} kennt dich jetzt und ist startklar.` : 'Du kennst jetzt das Wichtigste.'} Mit ⌘K findest du jederzeit jede Seite.</p>
+          <p>{agent ? `${agent.name} ${o.done.includes('interview') ? 'kennt dich jetzt und ist' : 'ist'} startklar.` : 'Du kennst jetzt das Wichtigste.'} {doneN < steps.length ? 'Übersprungene Schritte findest du jederzeit mit ⌘K unter „Erste Schritte“.' : 'Mit ⌘K findest du jederzeit jede Seite.'}</p>
           <div className="ob-actions center">
             <button className="btn ghost" onClick={() => setI(0)}>Nochmal ansehen</button>
-            <button className="btn shine" onClick={() => { setOb({ hidden: true }); go(agent ? 'a/' + agent.id : 'board'); }}>{agent ? `Mit ${agent.name} loslegen` : "Los geht's"}<Icon n="arrow" size={14} /></button>
+            <button className="btn shine" onClick={() => { setOb({ hidden: true }); const chief = s.agents.find((a) => a.isChief); go(agent ? 'a/' + agent.id : chief ? 'a/' + chief.id : 'werkstatt'); }}>{agent ? `Mit ${agent.name} loslegen` : "Los geht's"}<Icon n="arrow" size={14} /></button>
           </div>
         </div>
       )}
@@ -189,7 +192,7 @@ function AgentStep({ s, agent, next }: { s: State; agent?: AgentT; next: () => v
       const conns = tpl?.connect ? s.connectors.filter((c) => c.catalogId === tpl.connect).map((c) => c.id) : undefined;
       const a = await act(call<AgentT>('POST', '/agents', {
         name: name.trim(), role: role.trim(), color,
-        box: tpl?.box ?? 'Zentrale', tools: tpl?.tools ?? ['web', 'files'], connectors: conns,
+        box: tpl?.box ?? s.settings.boxes[0], tools: tpl?.tools ?? ['web', 'files'], connectors: conns,
         instructions: custom ? `${role.trim()} Was du über mich weißt, steht im Wissen. Bevor etwas nach außen geht, etwas gelöscht wird oder Geld kostet, fragst du mich.` : tpl!.instructions,
         starters: custom ? [] : tpl!.starters,
       }));
@@ -225,7 +228,7 @@ function AgentStep({ s, agent, next }: { s: State; agent?: AgentT; next: () => v
           <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Oder in einem Satz: Was soll er für dich tun?" maxLength={160} aria-label="Rolle in einem Satz" />
         </div>
         <div className="ob-row">
-          <small className="faint">{agent ? 'Werkzeuge, Modell und Freiraum stellst du unter „Bearbeiten“ ein.' : 'Startet mit Web und Dateien. Nach außen geht nichts ohne dein Ja.'}</small>
+          <small className="faint">{agent ? 'Werkzeuge, Modell und Freiraum stellst du im Chat mit ihm unter „Einstellungen“ ein.' : 'Startet mit Web und Dateien. Nach außen geht nichts ohne dein Ja.'}</small>
           <span className="grow" />
           <button className="btn relief" disabled={!name.trim() || !role.trim() || busy}>{busy ? <i className="spin" /> : null}{agent ? (changed ? 'Speichern' : 'Passt so') : `${name.trim() || 'Agent'} erstellen`}<Icon n="arrow" size={14} /></button>
         </div>
@@ -246,6 +249,9 @@ function ProviderStep({ s, next }: { s: State; next: () => void }) {
   const stored = provider === 'apikey' ? p.hasApiKey : provider === 'token' ? p.hasToken : true;
   const tail = provider === 'apikey' ? p.apiKeyTail : p.tokenTail;
   const canGo = stored || !!secret.trim();
+  /* Automatisch weiter nach erfolgreichem Test; wer vorher selbst auf „Weiter“ klickt, soll keinen Schritt übersprungen bekommen. */
+  const auto = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(auto.current), []);
 
   const connect = async (e: FormEvent) => {
     e.preventDefault();
@@ -258,7 +264,7 @@ function ProviderStep({ s, next }: { s: State; next: () => void }) {
       setSecret('');
       const r = await call<{ ok: boolean; model: string; error: string }>('POST', '/provider/test');
       setTest(r);
-      if (r.ok) { markDone('provider'); setTimeout(next, 900); }
+      if (r.ok) { markDone('provider'); auto.current = setTimeout(next, 900); }
     } catch (err: any) { setTest({ ok: false, model: '', error: err.message }); }
   };
 
@@ -508,19 +514,25 @@ function RoutineStep({ s, agent }: { s: State; agent: AgentT }) {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!f.name.trim() || !f.prompt.trim() || busy) return;
+    if (!f.name.trim() || !f.prompt.trim() || !f.time || busy) return;
     setBusy(true);
     const r = await act(call<RoutineT>('POST', '/routines', { name: f.name.trim(), agentId: f.agentId, kind: f.kind, weekday: f.weekday, time: f.time, prompt: f.prompt.trim() }));
     setBusy(false);
     if (r) { setMade(r); markDone('routine'); }
   };
-  const tryNow = async () => { if (!live) return; await act(call('POST', `/routines/${live.id}/run`)); setOb({ hidden: true }); go('a/' + live.agentId); };
+  const tryNow = async () => {
+    if (!live || busy) return;
+    setBusy(true);
+    const r = await act(call('POST', `/routines/${live.id}/run`));
+    setBusy(false);
+    if (r) { setOb({ hidden: true }); go('a/' + live.agentId); }
+  };
 
   if (live) return (
     <div className="ob-body ob-made">
       <span className="ob-made-ic"><Icon n="check" size={18} /></span>
       <div className="grow"><b>{live.name}</b><small>{cadence(live)}{live.nextAt ? ` · nächster Lauf ${when(live.nextAt)}` : ''}</small></div>
-      <button className="btn ghost small" onClick={tryNow}><Icon n="play" size={13} />Jetzt einmal ausprobieren</button>
+      <button className="btn ghost small" onClick={tryNow} disabled={busy}>{busy ? <i className="spin" /> : <Icon n="play" size={13} />}Jetzt einmal ausprobieren</button>
     </div>
   );
 
@@ -545,7 +557,7 @@ function RoutineStep({ s, agent }: { s: State; agent: AgentT }) {
       <div className="ob-row">
         <small className="faint">Du kannst sie unter Automationen jederzeit pausieren oder ändern.</small>
         <span className="grow" />
-        <button className="btn relief" disabled={!f.name.trim() || !f.prompt.trim() || busy}>{busy ? <i className="spin" /> : <Icon n="clock" size={14} />}Automation anlegen</button>
+        <button className="btn relief" disabled={!f.name.trim() || !f.prompt.trim() || !f.time || busy}>{busy ? <i className="spin" /> : <Icon n="clock" size={14} />}Automation anlegen</button>
       </div>
     </form>
   );

@@ -3,6 +3,7 @@ import { call, type State, type AgentT, type ModeT } from './api';
 import { Bot, Icon } from './ui';
 import { toast, act, agentName } from './bus';
 import { Select, type Opt } from './select';
+import { AdminOnly, canAdmin } from './members';
 import './freiraum.css';
 
 /**
@@ -46,6 +47,7 @@ export const setAgentMode = (a: AgentT, v: string) => act(call('PATCH', `/agents
 
 /** Shift+Tab in the chat: next mode, like Claude Code. Sets the agent's own mode. */
 export const cycleMode = (s: State, a: AgentT) => {
+  if (!canAdmin(s)) { toast('Den Freiraum können nur Admins ändern.'); return Promise.resolve(undefined); }
   const i = MODES.findIndex((m) => m.id === modeOf(s, a));
   const next = MODES[(i + 1) % MODES.length];
   return setAgentMode(a, next.id).then((r) => r && toast(`Freiraum von ${a.name}: ${next.label}`));
@@ -54,6 +56,7 @@ export const cycleMode = (s: State, a: AgentT) => {
 /** The mode chip in the chat composer. */
 export function ModePicker({ s, agent }: { s: State; agent: AgentT }) {
   const m = modeOf(s, agent);
+  if (!canAdmin(s)) return <span className={'fr-pick fr-ro m-' + m} title="Freiraum · nur Admins können ihn ändern"><Level n={MODES.findIndex((x) => x.id === m)} />{modeLabel(m)}{!agent.mode && <em className="fr-team">Team</em>}</span>;
   return (
     <span className={'fr-pick m-' + m} title="Freiraum · Shift+Tab schaltet weiter">
       <Select variant="bare" placement="up" label={`Freiraum von ${agent.name}`} value={agent.mode ?? ''} options={agentModeOpts(s)}
@@ -73,8 +76,15 @@ export function Freiraum({ s, embedded }: { s: State; embedded?: boolean }) {
   const n = s.settings.notify ?? { telegram: false, chatId: '' };
   const tgReady = !!s.settings.hasTelegramToken && !!n.chatId;
   const [pop, setPop] = useState<'telegram' | null>(null);
-  useEffect(() => { if (!pop) return; const f = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest('.hd-pop, .hd-chip')) setPop(null); }; addEventListener('mousedown', f); return () => removeEventListener('mousedown', f); }, [pop]);
-  const pick = (m: ModeT) => { if (m !== team) act(call('PATCH', '/settings', { mode: m })).then((r) => r && toast(`Freiraum des Teams: ${modeLabel(m)}.`)); };
+  useEffect(() => {
+    if (!pop) return;
+    const f = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest('.hd-pop, .hd-chip')) setPop(null); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setPop(null); } };
+    addEventListener('mousedown', f); addEventListener('keydown', k, true);
+    return () => { removeEventListener('mousedown', f); removeEventListener('keydown', k, true); };
+  }, [pop]);
+  const admin = canAdmin(s);
+  const pick = (m: ModeT) => { if (admin && m !== team) act(call('PATCH', '/settings', { mode: m })).then((r) => r && toast(`Freiraum des Teams: ${modeLabel(m)}.`)); };
   const saveRules = (rules: string) => rules !== s.settings.rules && act(call('PATCH', '/settings', { rules })).then((r) => r && toast('Regeln gespeichert.'));
   const onAuto = s.agents.filter((a) => modeOf(s, a) === 'auto');
   const onFull = s.agents.filter((a) => modeOf(s, a) === 'full');
@@ -93,9 +103,10 @@ export function Freiraum({ s, embedded }: { s: State; embedded?: boolean }) {
           </div>
         </header>}
 
-        <div className="fr-modes" role="radiogroup" aria-label="Freiraum des Teams" onMouseLeave={() => setSel(team)} onBlur={() => setSel(team)}>
+        <AdminOnly s={s} what="den Freiraum" />
+        <div className={'fr-modes' + (admin ? '' : ' ro')} role="radiogroup" aria-label="Freiraum des Teams" onMouseLeave={() => setSel(team)} onBlur={() => setSel(team)}>
           {MODES.map((m, i) => (
-            <button key={m.id} role="radio" aria-checked={team === m.id} className={'fr-mode' + (team === m.id ? ' on' : '') + (m.id === 'full' ? ' hot' : '')} onMouseEnter={() => setSel(m.id)} onFocus={() => setSel(m.id)} onClick={() => pick(m.id)}>
+            <button key={m.id} role="radio" aria-checked={team === m.id} aria-disabled={!admin || undefined} className={'fr-mode' + (team === m.id ? ' on' : '') + (m.id === 'full' ? ' hot' : '')} onMouseEnter={() => setSel(m.id)} onFocus={() => setSel(m.id)} onClick={() => pick(m.id)}>
               <Level n={i} />
               <b>{m.label}</b>
               <small>{m.short}</small>
@@ -119,12 +130,14 @@ export function Freiraum({ s, embedded }: { s: State; embedded?: boolean }) {
         <section className="fr-agents">
           <div className="hd-ideas-head"><span><Icon n="user" size={14} />Pro Agent</span><small className="faint">Ohne eigene Wahl gilt der Freiraum des Teams.</small></div>
           <div className="fr-list">
+            {!crew.length && <p className="fr-none faint small">Noch keine Agenten im Team.</p>}
             {crew.map((a) => { const m = modeOf(s, a); return (
               <div className={'fr-row' + (a.mode ? ' own' : '')} key={a.id}>
                 <Bot color={a.color} seed={a.id} size={30} />
-                <span className="grow"><b>{a.name}</b><small>{a.box}</small></span>
+                <span className="grow"><b>{a.name}</b><small>{a.isChief ? 'Koordination' : `Team ${a.box}`}</small></span>
                 <Level n={MODES.findIndex((x) => x.id === m)} />
-                <Select label={`Freiraum von ${a.name}`} value={a.mode ?? ''} options={agentModeOpts(s)} onChange={(v) => setAgentMode(a, v)} />
+                {admin ? <Select label={`Freiraum von ${a.name}`} value={a.mode ?? ''} options={agentModeOpts(s)} onChange={(v) => setAgentMode(a, v)} />
+                  : <span className="fr-ro">{a.mode ? modeLabel(a.mode) : `Wie das Team · ${modeLabel(team)}`}</span>}
               </div>); })}
           </div>
         </section>
@@ -132,11 +145,11 @@ export function Freiraum({ s, embedded }: { s: State; embedded?: boolean }) {
         <div className={'hd-compose fr-rules' + (onAuto.length ? '' : ' idle')}>
           <p className="fr-rules-h"><Icon n="spark" size={14} />Regeln für den Prüfer<small>{onAuto.length ? `gilt für ${onAuto.length === s.agents.length ? 'alle Agenten' : onAuto.map((a) => a.name).join(', ')}` : 'greift nur im Modus Auto'}</small></p>
           <div className="hd-area">
-            <textarea key={s.settings.rules} rows={3} defaultValue={s.settings.rules} aria-label="Regeln für den Prüfer" placeholder="Was darf der Prüfer ohne dich freigeben?" onBlur={(e) => saveRules(e.target.value)} />
+            <textarea key={s.settings.rules} rows={3} defaultValue={s.settings.rules} readOnly={!admin} aria-label="Regeln für den Prüfer" placeholder="Was darf der Prüfer ohne dich freigeben?" onBlur={(e) => admin && saveRules(e.target.value)} />
           </div>
           <div className="hd-bar">
             <div className="hd-anchor">
-              <button type="button" className={'hd-chip' + (tgReady && n.telegram ? ' set' : '') + (pop === 'telegram' ? ' open' : '')} aria-expanded={pop === 'telegram'} onClick={() => setPop(pop === 'telegram' ? null : 'telegram')}><Icon n="chat" size={14} />{!tgReady ? 'Telegram verbinden' : n.telegram ? 'Telegram an' : 'Telegram aus'}</button>
+              <button type="button" className={'hd-chip' + (tgReady && n.telegram ? ' set' : '') + (pop === 'telegram' ? ' open' : '')} aria-expanded={pop === 'telegram'} disabled={!admin} onClick={() => setPop(pop === 'telegram' ? null : 'telegram')}><Icon n="chat" size={14} />{!tgReady ? 'Telegram verbinden' : n.telegram ? 'Telegram an' : 'Telegram aus'}</button>
               {pop === 'telegram' && <TelegramPop s={s} />}
             </div>
             <span className="grow" />

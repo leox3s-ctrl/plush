@@ -146,11 +146,14 @@ export async function finishGoogleLogin(state: string, code: string): Promise<Co
   if (!p) throw new Error('Diese Anmeldung ist abgelaufen oder unbekannt. Starte sie neu.');
   pending.delete(state);
   const t = await tokenCall(new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: p.redirectUri, code_verifier: p.verifier }));
-  const fail = async (msg: string): Promise<never> => { await revoke(t.refresh_token ?? t.access_token); throw new Error(msg); };
+  const email = emailOf(t.id_token);
+  // Ein Widerruf bei Google nimmt der App den ganzen Zugriff auf das Konto, nicht nur diesen Token. Gibt es für das Konto
+  // schon eine Gmail-Verbindung, würde ein Widerruf nach einer misslungenen Neuanmeldung auch sie trennen.
+  const shared = email ? db.connectors.some((x) => isGoogleMail(x) && x.mail?.user.toLowerCase() === email) : !!p.conId;
+  const fail = async (msg: string): Promise<never> => { if (!shared) await revoke(t.refresh_token ?? t.access_token); throw new Error(msg); };
   // Google lässt einzelne Häkchen auf der Zustimmungsseite abwählen.
   if (!(t.scope ?? '').split(' ').includes(GMAIL_SCOPE)) await fail('Du hast den Zugriff auf Gmail nicht erlaubt. Starte die Anmeldung neu und setz bei Gmail das Häkchen.');
   if (!t.refresh_token) await fail('Google hat keinen Refresh-Token geschickt. Starte die Anmeldung neu.');
-  const email = emailOf(t.id_token);
   if (!email) await fail('Google hat keine E-Mail-Adresse geliefert.');
 
   let con = p.conId ? db.connectors.find((x) => x.id === p.conId) : db.connectors.find((x) => isGoogleMail(x) && x.mail?.user.toLowerCase() === email);
@@ -161,7 +164,6 @@ export async function finishGoogleLogin(state: string, code: string): Promise<Co
   const err = await testMail(m, { accessToken: t.access_token });
   if (err) await fail(`${err} Bei Google-Workspace-Konten muss der Admin IMAP erlauben.`);
 
-  const old = con ? grant(con.id) : undefined;
   if (!con) {
     const taken = (n: string) => db.connectors.some((x) => x.name.toLowerCase() === n.toLowerCase());
     let name = email;
@@ -169,8 +171,8 @@ export async function finishGoogleLogin(state: string, code: string): Promise<Co
     con = { id: uid('c_'), name, url: mailUrl(m), hasToken: false, kind: 'imap', mail: m, catalogId: GMAIL_ENTRY, auth: 'oauth', status: 'ready', account: email, connectedAt: Date.now() };
   }
   saveGrant(con.id, { refreshToken: t.refresh_token!, accessToken: t.access_token, expiresAt: Date.now() + Number(t.expires_in ?? 3600) * 1000, scope: t.scope });
-  // Google gibt bei prompt=consent einen neuen Refresh-Token, der alte bleibt sonst als Zugriff stehen.
-  if (old?.refreshToken && old.refreshToken !== t.refresh_token) void revoke(old.refreshToken);
+  // Den alten Refresh-Token nicht widerrufen: Google widerruft dabei den ganzen Zugriff der App, also auch den neuen Token.
+  // Der alte liegt nirgends mehr und verfällt bei Google von selbst (Obergrenze pro Konto und App).
   Object.assign(con, { status: 'ready', error: undefined, connectedAt: Date.now(), account: email });
   upsert('connectors', con);
   log('Du', `verbindet Gmail ${email}`);

@@ -37,11 +37,13 @@ function docker(args: string[], o: { stdin?: string | Buffer; timeoutMs?: number
     const kill = () => { try { p.kill('SIGKILL'); } catch {} };
     const timer = o.timeoutMs ? setTimeout(() => { stderr += `\n(Abgebrochen nach ${Math.round(o.timeoutMs! / 1000)} s)`; kill(); }, o.timeoutMs) : null;
     const onAbort = () => { stderr += '\n(Angehalten)'; kill(); };
-    o.signal?.addEventListener('abort', onAbort, { once: true });
+    // An already aborted signal never fires 'abort' again: the run was stopped, the command must not go on.
+    if (o.signal?.aborted) onAbort(); else o.signal?.addEventListener('abort', onAbort, { once: true });
     p.stdout.on('data', (d: Buffer) => { if (size < MAX_OUT) { chunks.push(d); size += d.length; } });
     p.stderr.on('data', (d: Buffer) => { if (stderr.length < 100_000) stderr += d.toString(); });
     p.on('error', (e: any) => {
       if (done) return; done = true; if (timer) clearTimeout(timer);
+      o.signal?.removeEventListener('abort', onAbort);
       reject(new Error(e?.code === 'ENOENT' ? 'Docker ist auf diesem Rechner nicht installiert.' : String(e?.message ?? e)));
     });
     p.on('close', (code) => {
@@ -79,6 +81,7 @@ async function ensureNetwork() {
   if ((await docker(['network', 'inspect', NETWORK])).code === 0) return;
   // Containers on this network can't talk to each other (icc off); each agent only reaches the internet.
   const r = await docker(['network', 'create', '--driver', 'bridge', '-o', 'com.docker.network.bridge.enable_icc=false', NETWORK]);
+  if (r.code !== 0 && /Cannot connect to the Docker daemon|docker daemon/i.test(r.stderr)) throw new Error('Docker läuft gerade nicht.');
   if (r.code !== 0 && !/already exists/.test(r.stderr)) throw new Error('Docker-Netz für die Agenten-Rechner ließ sich nicht anlegen: ' + r.stderr.trim());
 }
 

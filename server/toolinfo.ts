@@ -11,6 +11,7 @@ type Cached = { at: number; tools: Map<string, ToolInfo> };
 
 const TTL = 30 * 60_000;
 const TIMEOUT = 4000;
+const RETRY = 2 * 60_000;
 const cache = new Map<string, Cached>();
 const loading = new Map<string, Promise<Map<string, ToolInfo> | null>>();
 const UA = { 'user-agent': 'Teamwerk' };
@@ -77,6 +78,8 @@ export async function toolInfo(con: Connector, headers: Record<string, string> |
   if (!job) { job = load(con, headers).finally(() => loading.delete(con.id)); loading.set(con.id, job); }
   const tools = await job;
   if (tools) cache.set(con.id, { at: Date.now(), tools });
+  // A server that doesn't answer is left alone for a while, so not every approval waits for the timeout again.
+  else cache.set(con.id, { at: Date.now() - TTL + RETRY, tools: hit?.tools ?? new Map() });
   return (tools ?? hit?.tools)?.get(tool);
 }
 

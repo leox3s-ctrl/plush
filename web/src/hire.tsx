@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { call, DAYS, type State, type AgentT } from './api';
 import { Bot, Icon, TEMPLATES, shapeOf, fitPop } from './ui';
-import { go, act, calm } from './bus';
+import { go, act, calm, toast } from './bus';
 
 /* Einstellungsgespräch: describe the job in a sentence, the new colleague takes shape while you type,
    Teamwerk drafts a job profile you can still edit, and a stamp seals the hire. */
@@ -34,7 +34,8 @@ const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.char
 /** A free colour for the newcomer, chosen from the text so it stays put while you type. */
 const colorFor = (seed: string, taken: string[]) => { const free = COLORS.filter((c) => !taken.includes(c)); const pool = free.length ? free : COLORS; return pool[hash(seed) % pool.length]; };
 
-export function HireDialog({ s, close }: { s: State; close: () => void }) {
+/** team: aus #/hire/<Team> (z. B. das Plus in einer Schale der Werkstatt), steht dann im Stellenprofil schon drin. */
+export function HireDialog({ s, close, team }: { s: State; close: () => void; team?: string }) {
   const [text, setText] = useState('');
   const [name, setName] = useState('');
   const [tools, setTools] = useState<string[]>(['web', 'files']);
@@ -71,7 +72,7 @@ export function HireDialog({ s, close }: { s: State; close: () => void }) {
   const [ideasBusy, setIdeasBusy] = useState(true);
   const loadIdeas = (fresh = false) => {
     setIdeasBusy(true);
-    call<{ ideas: Idea[] }>('POST', '/agent-ideas', { fresh }).then((r) => setIdeas(r.ideas), () => setIdeas((x) => x ?? fallback)).finally(() => setIdeasBusy(false));
+    call<{ ideas: Idea[] }>('POST', '/agent-ideas', { fresh }).then((r) => setIdeas(r.ideas), () => { setIdeas((x) => x ?? fallback); if (fresh) toast('Gerade keine neuen Ideen. Versuch es gleich noch mal.'); }).finally(() => setIdeasBusy(false));
   };
   useEffect(() => loadIdeas(), []);
 
@@ -87,13 +88,17 @@ export function HireDialog({ s, close }: { s: State; close: () => void }) {
     setPhase('drafting'); setPop(null);
     act(call<Draft>('POST', '/draft-agent', { sentence: text })).then((d) => {
       if (!d) return setPhase('write');
-      setDraft({ ...d, name: name.trim() || d.name }); setPhase('draft');
+      setDraft({ ...d, name: name.trim() || d.name, box: team && s.settings.boxes.includes(team) ? team : d.box }); setPhase('draft');
     });
   };
 
+  /** Schützt vor Doppelklicks: jeder Klick würde sonst einen weiteren Agenten anlegen. */
+  const [hiring, setHiring] = useState(false);
   const hire = async (t: Partial<AgentT> & { name: string }, prompt?: string) => {
+    if (hiring) return;
+    setHiring(true);
     const a = await act(call<AgentT>('POST', '/agents', { ...t, color: t.color ?? color }));
-    if (!a) return;
+    if (!a) return setHiring(false);
     if (kind !== 'none' && prompt) {
       const label = RHYTHM.find((r) => r.value === kind)!.label;
       await act(call('POST', '/routines', { name: `${a.name} · ${label}`, agentId: a.id, kind, time, weekday, prompt }));
@@ -120,7 +125,7 @@ export function HireDialog({ s, close }: { s: State; close: () => void }) {
             <Bot color={color} seed={seed || 'neu'} shape={seed ? shapeOf(seed) : 'nut'} status={status} size={64} />
           </div>
           <p className="hd-kicker mono">Stelle Nr. {no}{shownName ? ` · ${shownName}` : ''}</p>
-          <h1 id="hd-title">{phase === 'draft' || phase === 'hired' ? 'So würde die Stelle aussehen' : 'Wen holst du ins Team?'}</h1>
+          <h1 id="hd-title">{phase === 'hired' ? 'Willkommen im Team' : phase === 'draft' ? 'So würde die Stelle aussehen' : 'Wen holst du ins Team?'}</h1>
         </header>
 
         {(phase === 'write' || phase === 'drafting') && (
@@ -144,7 +149,7 @@ export function HireDialog({ s, close }: { s: State; close: () => void }) {
                         <i className="check"><Icon n="check" size={12} /></i><Icon n={t.icon} size={15} /><span><b>{t.label}</b><small>{t.hint}</small></span>
                       </button>
                     ))}
-                    <p className="hd-pop-note">{s.connectors.length ? 'Verbindungen gibst du danach in den Einstellungen frei.' : 'Verbindungen wie CRM oder Kalender legst du unter „Verbindungen“ an.'}</p>
+                    <p className="hd-pop-note">{s.connectors.length ? 'Verbindungen gibst du danach in seinen Einstellungen frei.' : 'Verbindungen wie CRM oder Kalender legst du unter „Verbindungen“ an.'}</p>
                   </div>
                 )}
               </div>
@@ -177,11 +182,11 @@ export function HireDialog({ s, close }: { s: State; close: () => void }) {
 
         {(phase === 'draft' || phase === 'hired') && draft && (
           <section className={'hd-profile' + (phase === 'hired' ? ' hired' : '')}>
-            <div className="hd-profile-head mono"><span>Stellenprofil</span><span className="grow" /><span>{draft.box}</span></div>
+            <div className="hd-profile-head mono"><span>Stellenprofil</span><span className="grow" /><span>{draft.box.trim() && `Team ${draft.box.trim()}`}</span></div>
             <div className="hd-profile-body">
               <div className="hd-row2">
                 <label>Name<input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
-                <label>Bereich<input value={draft.box} onChange={(e) => setDraft({ ...draft, box: e.target.value })} list="hd-boxes" /><datalist id="hd-boxes">{s.settings.boxes.map((b) => <option key={b} value={b} />)}</datalist></label>
+                <label>Team<input value={draft.box} onChange={(e) => setDraft({ ...draft, box: e.target.value })} list="hd-boxes" /><datalist id="hd-boxes">{s.settings.boxes.map((b) => <option key={b} value={b} />)}</datalist></label>
               </div>
               <label>Aufgabe in einem Satz<input value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value })} /></label>
               <label>Arbeitsanweisung<textarea rows={5} value={draft.instructions} onChange={(e) => setDraft({ ...draft, instructions: e.target.value })} /></label>
@@ -195,7 +200,7 @@ export function HireDialog({ s, close }: { s: State; close: () => void }) {
             <div className="hd-profile-foot">
               <button className="btn ghost" disabled={phase === 'hired'} onClick={() => { setPhase('write'); requestAnimationFrame(() => ta.current?.focus()); }}>Beschreibung ändern</button>
               <span className="grow" />
-              <button className="btn relief" disabled={phase === 'hired' || !draft.name.trim()} onClick={() => hire({ ...draft, name: draft.name.trim(), tools }, text.trim())}>{draft.name.trim() ? `${draft.name.trim()} einstellen` : 'Einstellen'}</button>
+              <button className="btn relief" disabled={phase === 'hired' || hiring || !draft.name.trim()} onClick={() => hire({ ...draft, name: draft.name.trim(), box: draft.box.trim(), tools }, text.trim())}>{hiring && phase !== 'hired' && <i className="spin" />}{draft.name.trim() ? `${draft.name.trim()} einstellen` : 'Einstellen'}</button>
             </div>
           </section>
         )}
@@ -203,14 +208,14 @@ export function HireDialog({ s, close }: { s: State; close: () => void }) {
         {(phase === 'write' || phase === 'drafting') && (
           <section className={'hd-ideas' + (phase === 'drafting' ? ' wait' : '')} aria-hidden={phase === 'drafting' || undefined}>
             <div className="hd-ideas-head">
-              <span><Icon n="spark" size={14} />Passt zu deinem Handbuch</span>
+              <span><Icon n="spark" size={14} />Passt zu deinem Betrieb</span>
               <button className="hd-link" onClick={() => loadIdeas(true)} disabled={ideasBusy}><Icon n="shuffle" size={14} />{ideasBusy && ideas ? 'Denkt nach …' : 'Andere Ideen'}</button>
             </div>
             <div className="hd-cards">
               {ideas && !(ideasBusy && !ideas.length) ? ideas.map((i) => <IdeaCard key={i.name} i={i} taken={taken} onPick={() => (i.tpl ? useIdea({ ...i, sentence: i.tpl.instructions }) : useIdea(i))} dim={ideasBusy} />)
                 : [0, 1, 2].map((k) => <div key={k} className="hd-card ghost" aria-hidden="true"><span className="sk a" /><span className="sk b" /><span className="sk c" /></div>)}
             </div>
-            {!s.pages.some((p) => p.body.trim()) && <p className="hd-tip">Die Vorschläge werden besser, je mehr im <a href="#/brain">Handbuch</a> steht.</p>}
+            {!s.pages.some((p) => p.body.trim()) && <p className="hd-tip">Die Vorschläge werden besser, je mehr im <a href="#/brain">Wissen</a> steht.</p>}
 
             <div className="hd-or"><span>oder</span></div>
             {!browse ? (
@@ -218,7 +223,7 @@ export function HireDialog({ s, close }: { s: State; close: () => void }) {
             ) : (
               <div className="hd-tpls">
                 {TEMPLATES.filter((t) => !have.has(t.name)).map((t) => (
-                  <button key={t.name} className="hd-tpl" onClick={() => hire({ ...t, tools: (t as any).tools, connectors: consFor(t) })} title="Klick stellt sofort ein">
+                  <button key={t.name} className="hd-tpl" disabled={hiring} onClick={() => hire({ ...t, tools: (t as any).tools, connectors: consFor(t) })} title="Klick stellt sofort ein">
                     <Bot color={t.color} seed={t.name} size={28} /><span className="grow"><b>{t.name}</b><small>{t.role}</small></span><Icon n="plus" size={15} />
                   </button>
                 ))}

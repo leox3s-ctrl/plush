@@ -18,7 +18,14 @@ const ROLE: Record<RoleT, { label: string; icon: string; short: string; does: st
 const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
 /** Absichtlich ohne E-Mail im Link: die würde sonst in Server- und Proxy-Logs landen. */
 export const inviteLink = () => `${location.origin}/app?einladung=1`;
-const copy = (text: string, ok: string) => navigator.clipboard.writeText(text).then(() => toast(ok), () => toast(text));
+const copy = (text: string, ok: string, fail = text) => (navigator.clipboard?.writeText(text) ?? Promise.reject()).then(() => toast(ok), () => toast(fail));
+/** Darf die angemeldete Person Einstellungen, Freiraum, Tresor und Verbindungen ändern? Der Server prüft es ebenso. */
+export const canAdmin = (s: State) => s.me.role === 'admin';
+/** Hinweis für Mitglieder auf Seiten, die nur Admins ändern dürfen. */
+export function AdminOnly({ s, what }: { s: State; what: string }) {
+  if (canAdmin(s)) return null;
+  return <div className="mem-off" role="note"><Icon n="lock" size={15} /><span><b>Nur Admins können {what} ändern.</b> Du siehst hier, was gerade gilt.</span></div>;
+}
 const day = (t: number) => new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 
 const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
@@ -54,6 +61,7 @@ export function Members({ s }: { s: State }) {
       {!s.authOn && (
         <div className="mem-off"><Icon n="lock" size={15} /><span><b>Die Anmeldung ist aus.</b> Teamwerk läuft nur auf diesem Rechner, ohne Login. Die Liste greift, sobald <code>SUPABASE_URL</code> gesetzt ist.</span></div>
       )}
+      {!admin && <AdminOnly s={s} what="Einladungen und Rollen" />}
 
       {list.length > 0 && (
         <section className="card rt-day mem-day">
@@ -84,7 +92,7 @@ export function Members({ s }: { s: State }) {
         <div className="rt-empty">
           <span className="rt-clock mem-icon" aria-hidden="true"><Icon n="user" size={30} /></span>
           <b>Noch niemand im Team</b>
-          <p>{s.authOn ? 'Wer in TEAMWERK_ALLOWED_EMAILS steht, erscheint hier nach der ersten Anmeldung. Lade weitere Leute ein.' : 'Lade die Ersten ein. Sobald die Anmeldung an ist, kommen sie mit ihrer E-Mail-Adresse rein.'}</p>
+          <p>{s.authOn ? `Wer in TEAMWERK_ALLOWED_EMAILS steht, erscheint hier nach der ersten Anmeldung.${admin ? ' Lade weitere Leute ein.' : ''}` : 'Lade die Ersten ein. Sobald die Anmeldung an ist, kommen sie mit ihrer E-Mail-Adresse rein.'}</p>
           {admin && (
             <div className="rt-tpls mem-tpls">
               {(['member', 'admin'] as RoleT[]).map((r, i) => (
@@ -108,9 +116,15 @@ function Card({ m, i, s, canEdit, fixed, lastAdmin }: { m: MemberT; i: number; s
   const self = m.id === s.me.id;
   const [naming, setNaming] = useState(false);
   const [sure, setSure] = useState(false);
-  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 3500); return () => clearTimeout(t); }, [sure]);
+  // Die eigenen Admin-Rechte abgeben lässt sich selbst nicht rückgängig machen: zweiter Klick bestätigt.
+  const [down, setDown] = useState(false);
+  useEffect(() => { if (!sure && !down) return; const t = setTimeout(() => { setSure(false); setDown(false); }, 3500); return () => clearTimeout(t); }, [sure, down]);
   const rename = (v: string) => { setNaming(false); const n = v.trim(); if (n && n !== m.name) act(call('PATCH', `/members/${m.id}`, { name: n })).then((r) => r && toast('Name gespeichert.')); };
-  const setRole = (role: RoleT) => act(call('PATCH', `/members/${m.id}`, { role })).then((r) => r && toast(`${m.name} ist jetzt ${ROLE[role].label}.`));
+  const setRole = (role: RoleT) => {
+    if (self && role === 'member' && !down) return setDown(true);
+    setDown(false);
+    act(call('PATCH', `/members/${m.id}`, { role })).then((r) => r && toast(self ? `Du bist jetzt ${ROLE[role].label}.` : `${m.name} ist jetzt ${ROLE[role].label}.`));
+  };
   const drop = () => { if (!sure) return setSure(true); act(call('DELETE', `/members/${m.id}`)).then((r) => r && toast(`${m.name} hat keinen Zugang mehr.`)); };
   const joined = !!m.joinedAt;
   const active = joined && !!m.lastSeenAt && Date.now() - m.lastSeenAt < 15 * 60_000;
@@ -123,7 +137,7 @@ function Card({ m, i, s, canEdit, fixed, lastAdmin }: { m: MemberT; i: number; s
         <Face m={m} size={34} />
         <div className="rt-name">
           {naming
-            ? <input autoFocus defaultValue={m.name} aria-label="Name" maxLength={40} onBlur={(e) => rename(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setNaming(false); }} />
+            ? <input autoFocus defaultValue={m.name} aria-label="Name" maxLength={40} onBlur={(e) => rename(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { (e.target as HTMLInputElement).value = m.name; setNaming(false); } }} />
             : (self || canEdit)
               ? <button className="mem-name" onClick={() => setNaming(true)} title="Umbenennen"><b>{m.name}</b></button>
               : <b title={m.name}>{m.name}</b>}
@@ -139,7 +153,7 @@ function Card({ m, i, s, canEdit, fixed, lastAdmin }: { m: MemberT; i: number; s
         {canEdit
           ? <div className="seg" role="radiogroup" aria-label={`Rolle von ${m.name}`} title={lockWhy}>
               {(['member', 'admin'] as RoleT[]).map((r) => (
-                <button key={r} type="button" role="radio" aria-checked={m.role === r} className={m.role === r ? 'on' : ''} disabled={roleLocked} onClick={() => m.role !== r && setRole(r)}><span>{ROLE[r].label}</span></button>))}
+                <button key={r} type="button" role="radio" aria-checked={m.role === r} className={m.role === r ? 'on' : ''} disabled={roleLocked} onClick={() => m.role !== r && setRole(r)} title={down && r === 'member' ? 'Danach kann dich nur ein anderer Admin zurückstufen' : undefined}><span>{down && r === 'member' ? 'Wirklich abgeben?' : ROLE[r].label}</span></button>))}
             </div>
           : <span className="mem-role"><Icon n={ROLE[m.role].icon} size={13} />{ROLE[m.role].label}</span>}
       </div>
@@ -168,7 +182,8 @@ function InviteSheet({ s, f, setF }: { s: State; f: Form; setF: (f: Form | null)
     setBusy(false);
     if (!r) return;
     setF(null);
-    copy(inviteLink(), `${r.name} ist eingeladen. Link kopiert, schick ihn an ${r.email}.`);
+    // Nach dem Warten auf den Server darf der Browser die Zwischenablage oft nicht mehr beschreiben.
+    copy(inviteLink(), `${r.name} ist eingeladen. Link kopiert, schick ihn an ${r.email}.`, `${r.name} ist eingeladen. Den Link kopierst du auf der Karte.`);
   };
   return (
     <Sheet title="Jemanden einladen" close={() => setF(null)}>

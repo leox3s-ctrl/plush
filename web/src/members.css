@@ -52,3 +52,14 @@
 
 /* Chat: wer aus dem Team den Auftrag gegeben hat */
 .msg.me .msg-by { align-self: flex-end; font-size: 11.5px; color: var(--dim); margin: 0 4px -2px; }
+
+/* Einstellungen › Teams: Leitung wählen (settings.tsx) */
+.boxlist .box-lead { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; min-width: 0; }
+@media (max-width: 560px) {
+  .boxlist li { flex-wrap: wrap; }
+  .boxlist .box-lead { order: 5; width: 100%; padding-left: 28px; }
+}
+
+/* Tresor für Mitglieder (vault.tsx): Zeilen sind nur zum Ansehen, also kein Klick-Hover */
+div.vault-row { cursor: default; }
+div.vault-row:hover { background: none; }

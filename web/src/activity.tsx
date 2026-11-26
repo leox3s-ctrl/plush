@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ago, clock, dur, type AgentT, type RunT, type State } from './api';
+import { ago, clock, type AgentT, type RunT, type State } from './api';
 import { Bot, Icon } from './ui';
 import { go } from './bus';
 import { saveSynced } from './sync';
-import { Stats } from './stats';
+import { Stats, hrs } from './stats';
 import './stats.css';
 import './activity.css';
 
@@ -16,6 +16,10 @@ const money = (c?: number) => (c == null ? '–' : `${c < 0.1 ? c.toFixed(3) : c
 const live = (r: RunT) => r.status === 'running' || r.status === 'waiting';
 
 const H = 36e5;
+/** "42 s", "3 min 5 s", ab einer Stunde "2 Std 10 min" (statt "130 min 4 s"). */
+const len = (ms: number) => { const s = Math.max(1, Math.round(ms / 1000)); return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : hrs(ms); };
+/** Local UTC offset at t, so day and hour labels stay right across a DST change. */
+const off = (t: number) => -new Date(t).getTimezoneOffset() * 6e4;
 const RANGES = [
   { id: '1h', label: '1 Std', ms: H, bucket: 2 * 6e4, bucketLabel: '2 Minuten', labelMs: 10 * 6e4 },
   { id: '6h', label: '6 Std', ms: 6 * H, bucket: 10 * 6e4, bucketLabel: '10 Minuten', labelMs: H },
@@ -44,8 +48,10 @@ export function Activity({ s, view = 'live' }: { s: State; view?: 'live' | 'stat
   const any = s.runs.some(live);
   const now = useNow(any);
   const [range, setRange] = useState<RangeId>(() => {
-    const saved = localStorage.getItem('tw-act-range') as RangeId | null;
-    if (saved && RANGES.some((x) => x.id === saved)) return saved;
+    let saved: string | null = null;
+    try { saved = localStorage.getItem('tw-act-range'); } catch {}
+    const hit = RANGES.find((x) => x.id === saved);
+    if (hit) return hit.id;
     /* Smallest window that still shows the last few runs. */
     const ref = s.runs.at(-Math.min(5, s.runs.length))?.startedAt ?? 0;
     return (RANGES.find((x) => Date.now() - ref < x.ms * 0.9) ?? RANGES[3]).id;
@@ -90,7 +96,7 @@ export function Activity({ s, view = 'live' }: { s: State; view?: 'live' | 'stat
 
       <div className="act-sum">
         <div><b>{inRange.length}</b><span>Läufe{fails ? <em> · {fails} mit Fehler</em> : null}</span></div>
-        <div><b>{busy ? dur(busy) : '–'}</b><span>Arbeitszeit</span></div>
+        <div title="Summe der Laufzeiten, mit Wartezeit auf deine Freigaben. Die reine Arbeitszeit steht unter Statistik."><b>{busy ? len(busy) : '–'}</b><span>Laufzeit</span></div>
         <div><b>{steps}</b><span>Schritte</span></div>
         <div title={apikey ? 'Abgerechnet über deinen API-Key' : 'Was die Läufe über die API gekostet hätten. Mit Abo zahlst du nichts extra.'}>
           <b>{cost ? money(cost) : '–'}</b><span>{apikey ? 'Kosten' : 'API-Wert, im Abo enthalten'}</span>
@@ -146,7 +152,7 @@ function Heatmap({ s, now, R, only, setOnly }: { s: State; now: number; R: (type
     let max = 0;
     for (const row of m.values()) for (const c of row) max = Math.max(max, c.busy);
     return { m, total, max, tmax: Math.max(0, ...total) };
-  }, [runs, lanes.map((l) => l.id).join(), b0, N, now]);
+  }, [s.runs, s.agents, lanes.map((l) => l.id).join(), b0, N, now]);
 
   const labelEvery = R.labelMs;
   const lbl = (t: number) => (labelEvery >= 24 * H ? new Date(t).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric' }) : clock(t));
@@ -173,8 +179,9 @@ function Heatmap({ s, now, R, only, setOnly }: { s: State; now: number; R: (type
         <span />
         <div className="hm-cells">
           {Array.from({ length: N }, (_, i) => {
-            const t = b0 + i * B;
-            return <time key={i}>{(t + tz) % labelEvery === 0 && i < N - 4 ? lbl(t) : ''}</time>;
+            /* Label the slot that holds a local label boundary (full hour, midnight), with that slot's own offset. */
+            const t = b0 + i * B, lt = t + off(t), at = Math.ceil(lt / labelEvery) * labelEvery;
+            return <time key={i}>{at < lt + B && i < N - 4 ? lbl(at - off(t)) : ''}</time>;
           })}
           <span className="hm-now-lbl">jetzt</span>
         </div>
@@ -202,7 +209,7 @@ function Heatmap({ s, now, R, only, setOnly }: { s: State; now: number; R: (type
                     style={{ '--p': p + '%' } as CSSProperties}
                     onClick={() => open(l.id, c)}
                     onMouseEnter={(e) => show(e, l.id, l.a, i, c)} onFocus={(e) => show(e, l.id, l.a, i, c)} onBlur={() => setTip(null)}
-                    aria-label={`${l.a?.name ?? 'Entfernt'}, ${span(i)}: ${c.runs.length} ${c.runs.length === 1 ? 'Lauf' : 'Läufe'}, ${dur(c.busy)}`}
+                    aria-label={`${l.a?.name ?? 'Entfernt'}, ${span(i)}: ${c.runs.length} ${c.runs.length === 1 ? 'Lauf' : 'Läufe'}, ${len(c.busy)}`}
                   />
                 ) : <i key={i} className="hm-cell off" />;
               })}
@@ -214,7 +221,7 @@ function Heatmap({ s, now, R, only, setOnly }: { s: State; now: number; R: (type
       <div className="hm-row hm-total">
         <span className="hm-total-lbl">Alle</span>
         <div className="hm-cells">
-          {grid.total.map((v, i) => <i key={i} className={'hm-cell' + (v ? '' : ' off')} style={{ '--p': level(v, grid.tmax) + '%' } as CSSProperties} title={v ? `${span(i)}: ${dur(v)}` : undefined} />)}
+          {grid.total.map((v, i) => <i key={i} className={'hm-cell' + (v ? '' : ' off')} style={{ '--p': level(v, grid.tmax) + '%' } as CSSProperties} title={v ? `${span(i)}: ${len(v)}` : undefined} />)}
         </div>
       </div>
 
@@ -227,7 +234,7 @@ function Heatmap({ s, now, R, only, setOnly }: { s: State; now: number; R: (type
         <div className="tl-tip" style={{ left: tip.x, top: tip.y + 8 }}>
           <div className="tl-tip-h">{tip.a && <Bot color={tip.a.color} seed={tip.a.id} size={18} />}<b>{tip.a?.name ?? 'Entfernt'}</b><span className="tl-st">{span(tip.i)}</span></div>
           <div className="tl-tip-m">
-            <span>{tip.c.runs.length} {tip.c.runs.length === 1 ? 'Lauf' : 'Läufe'}</span><span>{dur(tip.c.busy)} aktiv</span>
+            <span>{tip.c.runs.length} {tip.c.runs.length === 1 ? 'Lauf' : 'Läufe'}</span><span>{len(tip.c.busy)} aktiv</span>
             <span>{tip.c.steps} {tip.c.steps === 1 ? 'Schritt' : 'Schritte'}</span>
           </div>
           <ul>{tip.c.runs.slice(-4).reverse().map((r) => <li key={r.id} className={'st-' + r.status}>{r.title}</li>)}</ul>
@@ -271,6 +278,8 @@ function RunList({ s, now, only, setOnly }: { s: State; now: number; only: strin
     return init;
   });
   const [open, setOpen] = useState<Record<string, boolean>>(() => readJSON(OPEN_KEY, {}));
+  /* How many rows each open group shows; "Mehr zeigen" raises it. */
+  const [lim, setLim] = useState<Record<string, number>>({});
   /* Rows keep their "neu" tag while the group stays open: compare against what was seen when it opened. */
   const since = useRef<Record<string, number>>({ ...seen });
   const isOpen = (id: string) => only === id || !!open[id];
@@ -292,14 +301,17 @@ function RunList({ s, now, only, setOnly }: { s: State; now: number; only: strin
     setOpen(next); writeJSON(OPEN_KEY, next);
   };
 
-  if (!s.runs.length) return <div className="blank"><Icon n="runs" size={22} /><b>Noch kein Lauf</b><p>Gib einem Agenten den ersten Auftrag.</p></div>;
+  const chief = s.agents.find((a) => a.isChief);
+  if (!s.runs.length) return <div className="blank"><Icon n="runs" size={22} /><b>Noch kein Lauf</b><p>Gib einem Agenten den ersten Auftrag.</p>{chief && <button className="btn small" onClick={() => go('a/' + chief.id)}>Auftrag an {chief.name}</button>}</div>;
   const shown = only ? groups.filter((g) => g.id === only) : groups;
   const onlyName = only && (s.agents.find((a) => a.id === only)?.name ?? 'Entfernt');
   return (
     <div className="rl">
       {only && <div className="rl-filter">Nur <b>{onlyName}</b><button onClick={() => setOnly(null)} aria-label="Filter aufheben"><Icon n="x" size={13} /></button></div>}
+      {only && !shown.length && <p className="rl-none">{onlyName} hatte noch keinen Lauf.</p>}
       {shown.map((g) => {
         const o = isOpen(g.id);
+        const max = lim[g.id] ?? 60;
         const nNew = fresh(g).length;
         const act = g.runs.find(live);
         const busy = g.runs.reduce((n, r) => n + ((r.endedAt ?? now) - r.startedAt), 0);
@@ -315,13 +327,14 @@ function RunList({ s, now, only, setOnly }: { s: State; now: number; only: strin
                   <span title={g.runs[0].title}>{g.runs[0].title}</span>
                 </small>
               </span>
-              {nNew > 0 && <span className="rl-new" title={`${nNew} ${nNew === 1 ? 'neuer Lauf' : 'neue Läufe'} seit du zuletzt reingeschaut hast`}><Icon n="bell" size={13} />{nNew}</span>}
+              {/* The badge slot always exists, so the counts line up across groups with and without news. */}
+              {nNew > 0 ? <span className="rl-new" title={`${nNew} ${nNew === 1 ? 'neuer Lauf' : 'neue Läufe'} seit du zuletzt reingeschaut hast`}><Icon n="bell" size={13} />{nNew}</span> : <span />}
               <span className="rl-n">{g.runs.length}<small> {g.runs.length === 1 ? 'Lauf' : 'Läufe'}</small></span>
-              <span className="rl-n rl-busy">{dur(busy)}</span>
+              <span className="rl-n rl-busy" title="Laufzeit">{len(busy)}</span>
             </button>
             {o && (
               <div className="rl-rows">
-                {g.runs.slice(0, 60).map((r) => {
+                {g.runs.slice(0, max).map((r) => {
                   const end = r.endedAt ?? now;
                   const span = Math.max(1, end - r.startedAt);
                   const isNew = r.startedAt > (since.current[g.id] ?? seen[g.id] ?? 0);
@@ -341,13 +354,18 @@ function RunList({ s, now, only, setOnly }: { s: State; now: number; only: strin
                         {r.steps.map((st, j) => <i key={j} className={'rl-step k-' + kindOf(st.tool)} style={{ left: `${Math.min(97, Math.max(3, ((st.ts - r.startedAt) / span) * 100))}%` }} />)}
                       </span>
                       <span className="rl-n rl-steps">{r.steps.length}<small> {r.steps.length === 1 ? 'Schritt' : 'Schritte'}</small></span>
-                      <span className="rl-n">{dur(end - r.startedAt)}</span>
+                      <span className="rl-n">{len(end - r.startedAt)}</span>
                       <span className={'rl-n rl-cost' + (apikey ? '' : ' faint')}>{money(r.costUsd)}</span>
                       <time title={new Date(r.startedAt).toLocaleString('de-DE')}>{when(r.startedAt)}</time>
                     </button>
                   );
                 })}
-                {g.runs.length > 60 && <p className="rl-more">{g.runs.length - 60} ältere Läufe ausgeblendet</p>}
+                {g.runs.length > max && (
+                  <p className="rl-more">
+                    {g.runs.length - max} {g.runs.length - max === 1 ? 'älterer Lauf' : 'ältere Läufe'} ausgeblendet
+                    <button onClick={() => setLim({ ...lim, [g.id]: max + 60 })}>{Math.min(60, g.runs.length - max)} weitere zeigen</button>
+                  </p>
+                )}
               </div>
             )}
           </section>

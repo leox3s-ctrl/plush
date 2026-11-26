@@ -1,0 +1,113 @@
+/* Werkstatt (#/werkstatt): Werkbank in Draufsicht. Alles mit ws- vorne. */
+.ws { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: inherit; --ws-sink: rgba(0, 0, 0, .3); --ws-drop: rgba(0, 0, 0, .4); --ws-cast: rgba(0, 0, 0, .7); }
+:root[data-theme='light'] .ws { --ws-sink: rgba(40, 30, 20, .07); --ws-drop: rgba(40, 30, 20, .16); --ws-cast: rgba(40, 30, 20, .22); }
+@media (prefers-color-scheme: light) { :root:not([data-theme]) .ws { --ws-sink: rgba(40, 30, 20, .07); --ws-drop: rgba(40, 30, 20, .16); --ws-cast: rgba(40, 30, 20, .22); } }
+.ws-vp { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none;
+  background-color: var(--bg); background-image: radial-gradient(circle at 1px 1px, var(--line2) 1px, transparent 0); }
+.ws-vp.grabbing { cursor: grabbing; }
+.ws-vp::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(600px 380px at 20% 10%, color-mix(in srgb, var(--signal) 8%, transparent), transparent 70%),
+              radial-gradient(520px 360px at 85% 25%, rgba(139, 123, 255, .07), transparent 70%),
+              radial-gradient(560px 380px at 50% 100%, rgba(63, 193, 176, .06), transparent 70%); }
+.ws-stage { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+
+/* Verbindungen Koordination → Team */
+.ws-links { position: absolute; left: -2000px; top: -1500px; overflow: visible; pointer-events: none; }
+.ws-links path { fill: none; stroke: var(--line2); stroke-width: 2; stroke-dasharray: 2 7; stroke-linecap: round; }
+.ws-links g.live path { stroke: color-mix(in srgb, var(--signal) 55%, transparent); animation: ws-flow 1.2s linear infinite; }
+.ws-links circle { fill: var(--signal-hi); filter: drop-shadow(0 0 6px var(--signal)); }
+@keyframes ws-flow { to { stroke-dashoffset: -18; } }
+
+/* Ein Agent */
+.ws-unit { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 10px 10px; border-radius: 14px; min-width: 96px; transition: background .15s, transform .2s var(--ease); }
+.ws-unit:hover { background: var(--hover); transform: translateY(-2px); }
+.ws-unit.on { background: var(--sel); box-shadow: inset 0 0 0 1px var(--line2); }
+.ws-unit b { font-size: 13.5px; font-weight: 600; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.ws-unit small { font: 11px var(--mono); color: var(--dim); white-space: nowrap; }
+.ws-unit .bot { filter: drop-shadow(0 10px 14px var(--ws-drop)); }
+/* In der Schale hat jeder Agent eine feste Breite (UNIT in werkstatt.tsx), lange Namen und Schritte werden gekürzt. */
+.ws-units .ws-unit { width: 116px; min-width: 0; }
+.ws-units .ws-unit b, .ws-units .ws-chip { max-width: 100%; }
+.ws-unit.flash { animation: flash .9s var(--ease); }
+.ws-unit.caught { animation: caught .35s var(--ease); }
+.ws-chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; max-width: 150px; padding: 0 8px; border-radius: 6px; font: 500 10.5px/20px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-chip.waiting { background: var(--warn); color: #1d1300; font-weight: 600; animation: ws-nudge 2.4s ease-in-out infinite; }
+.ws-chip.running { display: inline-block; background: var(--signal-soft); color: var(--signal-hi); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--signal) 35%, transparent); }
+.ws-chip.idle { background: var(--hover); color: var(--dim); }
+.ws-chip.ghost { visibility: hidden; }
+@keyframes ws-nudge { 0%, 70%, 100% { transform: none; } 78% { transform: translateY(-3px); } 86% { transform: none; } 92% { transform: translateY(-1.5px); } }
+.ws-lead { font: 600 9.5px var(--mono); font-style: normal; letter-spacing: .06em; text-transform: uppercase; color: var(--signal-hi); background: var(--signal-soft); padding: 1px 6px; border-radius: 4px; }
+.ws-lead.ghost { visibility: hidden; }
+.ws-units .ws-unit.add { width: auto; min-width: 64px; align-self: center; color: var(--dim); }
+.ws-unit.add span { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; border: 1px dashed var(--line2); }
+.ws-unit.add:hover span { color: var(--fg); border-color: var(--mut); }
+
+/* Koordination in der Mitte */
+.ws-hub { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); }
+.ws-unit.hub { padding: 14px 24px 16px; }
+.ws-unit.hub b { font-size: 15px; max-width: 200px; }
+.ws-nohub { max-width: 240px; padding: 10px 14px; border-radius: 12px; border: 1px dashed var(--line2); color: var(--dim); font-size: 13px; text-align: center; white-space: normal; }
+.ws-plate { position: absolute; left: 50%; top: 68px; width: 170px; height: 170px; transform: translate(-50%, -50%); border-radius: 50%; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--signal) 15%, transparent), transparent 66%); }
+.ws-plate::after { content: ''; position: absolute; inset: 34px; border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--signal) 40%, transparent); animation: ws-spin 40s linear infinite; }
+@keyframes ws-spin { to { transform: rotate(360deg); } }
+
+/* Team = Schale */
+.ws-tray { position: absolute; transform: translate(-50%, -50%); padding: 12px 12px 10px; border-radius: 20px;
+  background: linear-gradient(180deg, var(--card), color-mix(in srgb, var(--card) 70%, var(--bg)));
+  border: 1px solid var(--line2); box-shadow: inset 0 2px 10px var(--ws-sink), 0 24px 50px -30px var(--ws-cast); transition: box-shadow .3s, border-color .3s; }
+.ws-tray.glow { border-color: var(--warn); box-shadow: 0 0 0 5px var(--warn-soft), inset 0 2px 10px var(--ws-sink); }
+.ws-tray header { display: flex; align-items: baseline; gap: 8px; padding: 0 4px 8px; }
+.ws-tray header b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--fg2); }
+.ws-tray header small { flex: none; white-space: nowrap; font-size: 12px; color: var(--dim); }
+.ws-units { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 6px 4px 2px; border-radius: 14px; background: color-mix(in srgb, var(--frame) 50%, transparent); box-shadow: inset 0 1px 6px var(--ws-sink); }
+
+/* Schwebende Bedienung */
+.ws-float { position: absolute; z-index: 5; display: flex; align-items: center; gap: 8px; }
+.ws-tl { top: 14px; left: 14px; }
+.ws-tr { top: 14px; right: 16px; align-items: flex-start; transition: right .25s var(--ease), top .25s var(--ease); }
+.ws-bl { bottom: 14px; left: 14px; flex-wrap: wrap; max-width: calc(100% - 28px); }
+.ws-bc { bottom: 14px; left: 50%; transform: translateX(-50%); padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--card2) 88%, transparent); border: 1px solid var(--line2); backdrop-filter: blur(8px); box-shadow: var(--shadow-pop); transition: margin .25s var(--ease); }
+.ws-bc > button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; font-size: 13px; color: var(--fg2); }
+.ws-bc > button:hover { background: var(--hover); color: var(--fg); }
+.ws-bc > i { width: 1px; height: 18px; background: var(--line2); }
+.ws-found { display: flex; align-items: center; gap: 6px; }
+.ws-found input { width: 210px; height: 30px; padding: 0 9px; font-size: 13px; }
+.ws-pill { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 11px; font-size: 13px; color: var(--fg2);
+  background: color-mix(in srgb, var(--card2) 88%, transparent); border: 1px solid var(--line2); backdrop-filter: blur(8px); }
+.ws-pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ws-pill i.live { background: var(--signal); animation: pulse 1.6s ease-in-out infinite; }
+.ws-pill i.ok { background: var(--ok); }
+.ws-pill.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn-soft) 70%, var(--card2)); }
+.ws-pill.warn:hover { background: color-mix(in srgb, var(--warn) 22%, var(--card2)); }
+.ws-view { height: 34px; align-items: center; background: color-mix(in srgb, var(--card2) 88%, transparent); backdrop-filter: blur(8px); }
+.ws-cmd { display: flex; align-items: center; gap: 8px; width: 360px; max-width: calc(100vw - 80px); height: 40px; padding: 0 5px 0 9px; border-radius: 12px; background: color-mix(in srgb, var(--card2) 92%, transparent); border: 1px solid var(--line2); backdrop-filter: blur(8px); box-shadow: var(--shadow-pop); }
+.ws-cmd:focus-within { border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal-soft); }
+.ws-cmd input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 13.5px; box-shadow: none !important; padding: 0; }
+.ws-zoom { display: flex; flex-direction: column; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--card2) 88%, transparent); border: 1px solid var(--line2); backdrop-filter: blur(8px); }
+.ws-zoom button { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--mut); }
+.ws-zoom button:hover { background: var(--hover); color: var(--fg); }
+
+/* Chat-Panel rechts: der echte Chat */
+.ws-panel { position: absolute; z-index: 6; top: 0; right: 0; bottom: 0; width: 460px; display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid var(--line2); box-shadow: -30px 0 60px -30px var(--ws-drop); animation: ws-in .25s var(--ease); }
+@keyframes ws-in { from { transform: translateX(24px); opacity: 0; } }
+.ws-panel > header { display: flex; align-items: center; gap: 8px; padding: 12px 10px 12px 14px; border-bottom: 1px solid var(--line); }
+.ws-panel > header .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; margin-left: 3px; }
+.ws-panel > header b { font-size: 15px; }
+.ws-panel > header small { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ws-chat .msgs-in { padding: 16px 16px 8px; }
+.ws-chat .composer { padding: 6px 12px 12px; }
+
+/* Breite und Lage des Auftragsfelds rechnet werkstatt.tsx nach dem freien Platz aus. */
+@media (max-width: 760px) { .ws-panel { width: 100%; border-left: 0; } }
+@media (prefers-reduced-motion: reduce) { .ws-links g.live path, .ws-chip.waiting, .ws-plate::after { animation: none; } }
+
+/* In der Werkstatt hat die App keine Seitenleiste. */
+.app.werk { grid-template-columns: minmax(0, 1fr); }
+.app.werk > .main { margin-left: 8px; }
+.app.werk .menu { display: none; }
+
+/* Umschalter Chats/Werkstatt oben in der Seitenleiste */
+.view-switch { display: flex; margin: -2px 0 2px; }
+.view-switch button { flex: 1; justify-content: center; }

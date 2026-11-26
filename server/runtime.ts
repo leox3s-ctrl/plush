@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { DATA, db, modelFor, save, emit, upsert, log, uid, secrets, publicAgent, createRoutine, cadence, mainThread, type Thread, type Step, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message } from './store.ts';
+import { DATA, db, modelFor, save, emit, upsert, log, uid, secrets, publicAgent, createRoutine, cadence, mainThread, teamLead, teamMembers, type Thread, type Step, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message } from './store.ts';
 import { notifyApproval, notifyDecision } from './notify.ts';
 import { chatRunEnded, agentSend, telegramPeople } from './telegram.ts';
 import { promptSection, referenced, wrapCommand, redactor, redactDeep, scrub, markUsed } from './vault.ts';
@@ -152,9 +152,31 @@ export async function testProvider(): Promise<ProviderStatus> {
   return noteStatus({ ok, source, model, error, code });
 }
 
+/** Who else is on board, grouped by team with the lead first, as the agent sees it in its prompt. */
+function rosterFor(agent: Agent): string {
+  const chief = db.agents.find((a) => a.isChief && a.id !== agent.id);
+  const out: string[] = [];
+  if (chief) out.push(`- ${chief.name} (Koordination, verteilt Aufträge an die Teams)`);
+  for (const t of db.settings.boxes) {
+    const m = teamMembers(t), lead = teamLead(t);
+    if (!m.length || !lead) continue;
+    out.push(`Team ${t} (Leitung: ${lead.name})`);
+    for (const a of [lead, ...m.filter((x) => x !== lead)]) out.push(`- ${a.name}${a.id === agent.id ? ' (du)' : ''}: ${a.role}`);
+  }
+  // Agents whose team no longer exists would otherwise be invisible to everyone else.
+  const stray = db.agents.filter((a) => !a.isChief && !db.settings.boxes.includes(a.box));
+  if (stray.length) { out.push('Ohne Team'); for (const a of stray) out.push(`- ${a.name}${a.id === agent.id ? ' (du)' : ''}: ${a.role}`); }
+  return out.join('\n') || '(noch niemand)';
+}
+
 function systemPrompt(agent: Agent): string {
   const pages = db.pages.filter((p) => p.body.trim()).map((p) => `## ${p.title}\n${p.body.trim().slice(0, 4000)}`).join('\n\n');
-  const team = db.agents.filter((a) => a.id !== agent.id).map((a) => `- ${a.name} (${a.box}): ${a.role}`).join('\n') || '(noch niemand)';
+  const team = rosterFor(agent);
+  // Only a real team has a lead; an agent whose team was removed just works on its own.
+  const inTeam = !agent.isChief && db.settings.boxes.includes(agent.box);
+  const lead = inTeam && teamLead(agent.box)?.id === agent.id;
+  const mates = inTeam ? teamMembers(agent.box).filter((a) => a.id !== agent.id) : [];
+  const staff = db.agents.some((a) => !a.isChief);
   const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ });
   let s = `Du bist „${agent.name}“, ein KI-Agent im Team „${db.settings.workspace}“. ${agent.role}
 
@@ -171,7 +193,7 @@ SO ARBEITEST DU
 - Du arbeitest selbstständig und lieferst das fertige Ergebnis, nicht eine Anleitung. Antworte in der Sprache des Auftrags, knapp und ohne Floskeln.
 - Bevor du etwas tust, das nach außen geht (senden, veröffentlichen, buchen), Geld kostet oder etwas löscht, holst du mit dem Werkzeug request_approval ein Ja ein und handelst erst danach.
 - Fehlt dir eine Angabe, die du nicht selbst herausfinden kannst, fragst du mit ask_human und wartest auf die Antwort. Rate nicht.
-- Ist ein Teammitglied für den nächsten Schritt zuständig, übergibst du mit hand_off und gibst alles mit, was es braucht.
+- Ist ein Teammitglied für den nächsten Schritt zuständig, übergibst du mit hand_off und gibst alles mit, was es braucht. Gehört der Schritt in ein anderes Team, gibst du ihn an dessen Leitung. Gib nichts an den zurück, der es dir gerade übergeben hat, außer mit deinem fertigen Ergebnis.
 - Lernst du etwas Dauerhaftes über den Betrieb, das alle wissen sollten, hältst du es mit remember fest.
 - Erfinde keine Fakten, Zahlen oder Quellen. Nenne Links, wenn du im Web recherchierst.
 - Dateien legst du in deinem Arbeitsordner ab und nennst den Dateinamen.
@@ -186,10 +208,19 @@ SO ARBEITEST DU
 Heute ist ${today}.${promptSection(agent)}`;
   if (agent.isChief) s += `
 
-DU BIST DIE TEAMLEITUNG
-- Facharbeit erledigst du nicht selbst. Du gibst sie mit hand_off an den passenden Agenten und sagst dem Menschen in einem Satz, an wen.
+DU BIST DIE KOORDINATION
+- Facharbeit erledigst du nicht selbst. Passt ein Auftrag zu einem Team, gibst du ihn mit hand_off an die Leitung dieses Teams. Direkt an ein Mitglied nur, wenn eindeutig nur es zuständig ist oder der Mensch es mit @Name will.
+- Betrifft ein Auftrag mehrere Teams, teilst du ihn auf und gibst jedem Team seinen Teil.
+- Sag dem Menschen in einem Satz, an welches Team es geht.
 - Fragen zum Stand beantwortest du mit team_status.
-- Fehlt im Team eine Stelle für eine Aufgabe, schlägst du sie mit hire_agent vor. Der Mensch bestätigt die Einstellung.`;
+- Fehlt eine Stelle für eine Aufgabe, schlägst du sie mit hire_agent vor und nennst das Team, in das sie gehört. Der Mensch bestätigt die Einstellung.${staff ? '' : `
+- Noch gibt es keine Teams. Schlag für den ersten Auftrag mit hire_agent eine passende Stelle vor. Kleine Fragen und kurze Aufgaben erledigst du bis dahin selbst.`}`;
+  else if (lead && mates.length) s += `
+
+DU LEITEST DAS TEAM „${agent.box}“
+- Zum Team gehören außer dir: ${mates.map((a) => a.name).join(', ')}.
+- Kommt ein Auftrag an das Team, erledigst du deinen Teil selbst und gibst Teilaufgaben, für die ein Mitglied besser passt, mit hand_off weiter. Gib dabei alles mit, was es braucht.
+- Wer eine Teilaufgabe bekommt, liefert das Ergebnis in seinem eigenen Verlauf. Warte nicht darauf, sondern sag dem Menschen, wer woran arbeitet.`;
   return s;
 }
 
@@ -280,7 +311,9 @@ function ask(agent: Agent, run: Run, a: Pick<Approval, 'kind' | 'title' | 'detai
     // Telegram only hears about it if the Prüfer left it open.
     if (route === 'review') void autopilot(ap).then(() => { if (ap.status === 'open') void notifyApproval(ap); });
     else void notifyApproval(ap);
-    signal?.addEventListener('abort', () => { if (ap.status === 'open') { ap.status = 'expired'; upsert('approvals', ap); void notifyDecision(ap); waiters.delete(ap.id); resolve(ap); } });
+    const expire = () => { if (ap.status === 'open') { ap.status = 'expired'; upsert('approvals', ap); void notifyDecision(ap); waiters.delete(ap.id); resolve(ap); } };
+    // Stopped before the request even came in: the abort event is already gone, so expire right away.
+    if (signal?.aborted) expire(); else signal?.addEventListener('abort', expire, { once: true });
   });
 }
 
@@ -294,7 +327,8 @@ export function decide(id: string, decision: 'approve' | 'deny', o: { answer?: s
   if (o.always && agent && ap.toolName && !agent.alwaysAllow.includes(ap.toolName)) { agent.alwaysAllow.push(ap.toolName); upsert('agents', agent); }
   upsert('approvals', ap);
   const run = db.runs.find((r) => r.id === ap.runId);
-  if (run && run.status === 'waiting') { run.status = 'running'; upsert('runs', run); }
+  // Parallel tool calls can leave several requests open in one run; it only runs again once none is left.
+  if (run && run.status === 'waiting' && !db.approvals.some((x) => x.runId === run.id && x.status === 'open')) { run.status = 'running'; upsert('runs', run); }
   const who = deciderName(ap.decidedBy);
   const verb = ap.kind === 'question' ? (ap.status === 'answered' ? `${who} antwortet: ${o.answer ?? ''}` : `${who === 'Du' ? 'Du überspringst' : who + ' überspringt'} die Frage: ${ap.title}`) : `${decision === 'approve' ? 'Freigegeben' : 'Abgelehnt'} (${who}): ${ap.title}${o.answer ? ' · ' + o.answer : ''}`;
   if (agent) post({ agentId: agent.id, from: 'system', text: verb, runId: ap.runId });
@@ -355,12 +389,15 @@ function wsRel(agentId: string, file: string): string | null {
   return path.relative(realish(path.resolve(workspaceOf(agentId))), realish(path.resolve(workspaceOf(agentId), file))).split(path.sep).join('/');
 }
 
-/** Finds a teammate by name: exact match first, then partial. */
+/** Finds a teammate by name: exact match first, then a partial match, but only if it is unambiguous. */
 function findAgent(name: string, exclude?: string) {
-  const n = name.toLowerCase().trim();
+  const n = name.toLowerCase().trim().replace(/^@/, '');
   if (!n) return undefined;
   const pool = db.agents.filter((x) => x.id !== exclude);
-  return pool.find((x) => x.name.toLowerCase() === n) ?? pool.find((x) => x.name.toLowerCase().includes(n) || n.includes(x.name.toLowerCase()));
+  const exact = pool.find((x) => x.name.toLowerCase() === n);
+  if (exact) return exact;
+  const part = pool.filter((x) => x.name.toLowerCase().includes(n) || n.includes(x.name.toLowerCase()));
+  return part.length === 1 ? part[0] : undefined;
 }
 
 /** decidedBy of approvals the Prüfer (mode auto) or Freie Hand decided. 'Autopilot' stays for older records. */
@@ -489,8 +526,10 @@ const COLORS = ['ember', 'violet', 'mint', 'sky', 'amber', 'rose', 'lime'];
 export function createAgent(p: Partial<Agent>): Agent {
   const used = db.agents.map((a) => a.color);
   const color = p.color && COLORS.includes(p.color) ? p.color : COLORS.find((c) => !used.includes(c)) ?? COLORS[db.agents.length % COLORS.length];
-  const box = String(p.box || db.settings.boxes[0] || 'Zentrale').slice(0, 40);
-  if (!db.settings.boxes.includes(box)) { db.settings.boxes.push(box); emit({ type: 'settings', item: db.settings }); }
+  const want = String(p.box || db.settings.boxes[0] || 'Team').trim().slice(0, 40) || 'Team';
+  // "vertrieb" from a hire proposal joins the existing team "Vertrieb" instead of opening a second one.
+  const box = db.settings.boxes.find((b) => b.toLowerCase() === want.toLowerCase()) ?? want;
+  if (!db.settings.boxes.includes(box)) { db.settings.boxes.push(box); emit({ type: 'settings', item: { boxes: db.settings.boxes } }); }
   const a: Agent = {
     id: uid('a_'), name: String(p.name || 'Neuer Agent').slice(0, 40), role: String(p.role || '').slice(0, 200),
     instructions: String(p.instructions || p.role || ''), box, color, model: p.model || db.settings.defaultModel,
@@ -527,16 +566,25 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         const ap = await ask(agent, run, { kind: 'action', title: a.action, detail: a.details ?? '', ...extra }, signal);
         return text(ap.status === 'approved' ? `Freigegeben.${ap.answer ? ' Hinweis: ' + ap.answer : ''}` : `Nicht freigegeben.${ap.answer ? ' Hinweis: ' + ap.answer : ''} Führe den Schritt nicht aus.`);
       }),
-    tool('hand_off', 'Übergibt eine Aufgabe an ein Teammitglied. Es arbeitet eigenständig weiter; das Ergebnis erscheint in seinem Verlauf.',
-      { agent: z.string().describe('Name des Teammitglieds'), task: z.string().describe('Die Aufgabe mit allem, was das Teammitglied dafür braucht') },
+    tool('hand_off', 'Übergibt eine Aufgabe an ein Teammitglied. Statt eines Namens geht auch der Name eines Teams, dann bekommt die Leitung des Teams die Aufgabe. Es arbeitet eigenständig weiter; das Ergebnis erscheint in seinem Verlauf.',
+      { agent: z.string().describe('Name des Teammitglieds oder des Teams'), task: z.string().describe('Die Aufgabe mit allem, was das Teammitglied dafür braucht') },
       async (a) => {
-        const target = findAgent(a.agent, agent.id);
-        if (!target) return text(`Im Team gibt es niemanden namens „${a.agent}“. Vorhanden: ${db.agents.filter((x) => x.id !== agent.id).map((x) => x.name).join(', ')}`);
+        const others = () => db.agents.filter((x) => x.id !== agent.id).map((x) => x.name).join(', ') || 'niemand';
+        const n = a.agent.trim().replace(/^@/, '').toLowerCase();
+        if (n && n === agent.name.toLowerCase()) return text('Das bist du selbst. Erledige den Schritt selbst.');
+        if (!a.task.trim()) return text('Die Aufgabe (task) ist leer. Beschreib, was zu tun ist.');
+        // A team name goes to that team's lead; an agent with exactly that name still wins.
+        const team = db.settings.boxes.find((b) => b.toLowerCase() === n) ?? db.settings.boxes.find((b) => b.toLowerCase() === n.replace(/^team\s+/, ''));
+        const exact = db.agents.find((x) => x.id !== agent.id && x.name.toLowerCase() === n);
+        const target = exact ?? (team ? teamLead(team) : findAgent(a.agent, agent.id));
+        if (team && !target) return text(`Im Team „${team}“ ist noch niemand. Vorhanden: ${others()}`);
+        if (!target || target.id === agent.id) return text(target ? 'Du leitest dieses Team selbst. Erledige den Schritt selbst oder gib ihn an ein Mitglied.' : `Kein eindeutiges Teammitglied „${a.agent}“. Vorhanden: ${others()}`);
         if (depth >= 4) return text('Zu viele Übergaben hintereinander. Erledige den Schritt selbst oder frag den Menschen.');
+        const busy = running.has(target.id);
         live()?.attachments.push({ kind: 'handoff', agentId: target.id, text: short(a.task, 140) });
         log(agent.name, `übergibt an ${target.name}: ${short(a.task, 140)}`);
         startRun(target.id, a.task, { trigger: 'handoff', by: `Übergabe von ${agent.name}`, depth: depth + 1, parentRunId: run.id });
-        return text(`Übergeben an ${target.name}. Die Arbeit läuft dort eigenständig weiter.`);
+        return text(busy ? `Übergeben an ${target.name}. ${target.name} arbeitet gerade noch an etwas anderem und fängt danach an.` : `Übergeben an ${target.name}. Die Arbeit läuft dort eigenständig weiter.`);
       }),
     tool('remember', 'Hält etwas Dauerhaftes über den Betrieb als Wissens-Notiz fest. Der Mensch entscheidet, ob es übernommen wird.',
       { page: z.string().describe('Titel der passenden Wissens-Seite'), note: z.string().describe('Die Notiz in ein bis zwei Sätzen') },
@@ -567,7 +615,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         if (a.until !== undefined && (a.kind !== 'hourly' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(a.until.trim()) || a.until.trim() < time)) return text('until geht nur mit kind hourly, im Format HH:MM und nicht vor time.');
         if (a.everyHours !== undefined && (a.kind !== 'hourly' || a.everyHours < 1 || a.everyHours > 12)) return text('everyHours geht nur mit kind hourly und muss zwischen 1 und 12 liegen. Für seltener als alle 12 Stunden nimm daily.');
         const who = a.agent?.trim() ? findAgent(a.agent) : agent;
-        if (!who) return text(`Im Team gibt es niemanden namens „${a.agent}“. Vorhanden: ${db.agents.map((x) => x.name).join(', ')}`);
+        if (!who) return text(`Kein eindeutiges Teammitglied „${a.agent}“. Vorhanden: ${db.agents.map((x) => x.name).join(', ')}`);
         // Guard against one task being split into several automations (e.g. one per time slot).
         const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
         const twin = db.routines.find((x) => x.enabled && x.agentId === who.id && norm(x.prompt) === norm(a.prompt));
@@ -589,13 +637,14 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
   if (agent.isChief) tools.push(
     tool('team_status', 'Gibt den aktuellen Stand im Team zurück: wer arbeitet, wer wartet, offene Freigaben, Automationen, letzte Läufe.', {},
       async () => text(JSON.stringify({
-        agenten: db.agents.map((x) => ({ name: x.name, box: x.box, aufgabe: x.role, stand: running.has(x.id) ? (db.runs.find((r) => r.id === running.get(x.id)!.runId)?.status === 'waiting' ? 'wartet auf den Menschen' : 'arbeitet') : 'frei' })),
+        teams: db.settings.boxes.map((t) => ({ team: t, leitung: teamLead(t)?.name ?? null, mitglieder: teamMembers(t).length })),
+        agenten: db.agents.filter((x) => !x.isChief).map((x) => ({ name: x.name, team: x.box, leitung: db.settings.boxes.includes(x.box) && teamLead(x.box)?.id === x.id, aufgabe: x.role, stand: running.has(x.id) ? (db.runs.find((r) => r.id === running.get(x.id)!.runId)?.status === 'waiting' ? 'wartet auf den Menschen' : 'arbeitet') : 'frei' })),
         offeneFreigaben: db.approvals.filter((x) => x.status === 'open').map((x) => ({ von: db.agents.find((g) => g.id === x.agentId)?.name, frage: x.title })),
         routinen: db.routines.map((r) => ({ name: r.name, agent: db.agents.find((g) => g.id === r.agentId)?.name, aktiv: r.enabled, naechsterLauf: r.nextAt ? new Date(r.nextAt).toLocaleString('de-DE') : null })),
         letzteLaeufe: db.runs.slice(-8).map((r) => ({ agent: db.agents.find((g) => g.id === r.agentId)?.name, titel: r.title, status: r.status, wann: new Date(r.startedAt).toLocaleString('de-DE') })),
       }))) as any,
     tool('hire_agent', 'Schlägt vor, einen neuen Agenten einzustellen. Der Mensch bestätigt die Einstellung.',
-      { name: z.string().describe('Kurzer Name der Stelle, ein bis zwei Wörter'), role: z.string().describe('Ein Satz, was der Agent tut'), instructions: z.string().describe('Arbeitsanweisung in Du-Form, drei bis fünf Sätze'), box: z.string().describe('Bereich, z. B. Marketing, Vertrieb, Büro') },
+      { name: z.string().describe('Kurzer Name der Stelle, ein bis zwei Wörter'), role: z.string().describe('Ein Satz, was der Agent tut'), instructions: z.string().describe('Arbeitsanweisung in Du-Form, drei bis fünf Sätze'), box: z.string().describe(`Team, in das die Stelle gehört. Am besten ein vorhandenes (${db.settings.boxes.join(', ') || 'noch keins'}), sonst ein neues, z. B. Vertrieb, Marketing, Backoffice`) },
       async (a) => {
         const ap = await ask(agent, run, { kind: 'hire', title: `${a.name} einstellen?`, detail: `${a.role}\n\n${a.instructions}`, payload: { name: a.name, role: a.role, instructions: a.instructions, box: a.box } }, signal);
         return text(ap.status === 'approved' ? `${a.name} ist eingestellt und kann ab sofort Aufgaben per hand_off bekommen.` : 'Die Einstellung wurde nicht bestätigt.');
@@ -637,8 +686,10 @@ export function startRun(agentId: string, prompt: string, o: { trigger: Run['tri
   return go();
 }
 
-/** Stops the current run and drops orders still waiting for this agent, so "Anhalten" really ends the work. Returns how many were dropped. */
-export function stopRun(agentId: string): number {
+/** Stops the current run and drops orders still waiting for this agent, so "Anhalten" really ends the work. Returns how many were dropped.
+ *  keepQueue: only the current run ends (a stopped group round must not throw away other work queued for this agent). */
+export function stopRun(agentId: string, keepQueue = false): number {
+  if (keepQueue) { running.get(agentId)?.abort.abort(); return 0; }
   const dropped = queues.get(agentId)?.length ?? 0;
   queues.delete(agentId);
   running.get(agentId)?.abort.abort();
@@ -844,15 +895,17 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   run.endedAt = Date.now(); if (err && !final) run.error = err;
   running.delete(agent.id);
   for (const ap of db.approvals.filter((x) => x.runId === run.id && x.status === 'open')) { ap.status = 'expired'; upsert('approvals', ap); void notifyDecision(ap); }
-  if (text || live.attachments.length) post({ agentId: agent.id, threadId: thread.id, from: 'agent', text, runId: run.id, steps: run.steps, attachments: live.attachments });
+  // Removed while it ran: its threads are gone, so nothing is posted, and it must not come back through upsert.
+  const alive = db.agents.find((a) => a.id === agent.id);
+  if (alive && (text || live.attachments.length)) post({ agentId: agent.id, threadId: thread.id, from: 'agent', text, runId: run.id, steps: run.steps, attachments: live.attachments });
   // In a group the round says it was stopped, once for everyone.
-  if (stopped && !thread.groupId) post({ agentId: agent.id, threadId: thread.id, from: 'system', text: 'Angehalten.', runId: run.id });
-  else if (err && !final) post({ agentId: agent.id, threadId: thread.id, from: 'system', text: err, runId: run.id, error: true });
+  if (alive && stopped && !thread.groupId) post({ agentId: agent.id, threadId: thread.id, from: 'system', text: 'Angehalten.', runId: run.id });
+  else if (alive && err && !final) post({ agentId: agent.id, threadId: thread.id, from: 'system', text: err, runId: run.id, error: true });
   upsert('runs', run);
-  upsert('agents', agent);
+  if (alive) upsert('agents', alive);
   if (db.threads.includes(thread)) upsert('threads', thread);
   emit({ type: 'delta', agentId: agent.id, text: null });
-  void chatRunEnded({ agent, run, thread, text, reaction: asked ? reaction : undefined, attachments: live.attachments, error: err && !final ? err : undefined, stopped });
+  if (alive) void chatRunEnded({ agent, run, thread, text, reaction: asked ? reaction : undefined, attachments: live.attachments, error: err && !final ? err : undefined, stopped });
   log(agent.name, run.status === 'done' ? `fertig: ${run.title}` : run.status === 'stopped' ? `angehalten: ${run.title}` : `Fehler: ${short(err, 120)}`);
   save();
   if (thread.groupId) { try { groupHooks.ended?.({ thread, run, text, done: groupDone }); } catch (e) { console.error('Gruppenchat:', e); } }

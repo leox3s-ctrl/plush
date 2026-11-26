@@ -50,14 +50,21 @@ export function Screen({ s, agent }: { s: State; agent: AgentT }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, tick, agent.id]);
   useEffect(() => { if (rfb.current) { rfb.current.viewOnly = !control; if (control) rfb.current.focus(); } }, [control]);
+  // Hält der Rechner von selbst an, startet die nächste Sitzung wieder im Zuschauen.
+  useEffect(() => { if (!running) setControl(false); }, [running]);
 
+  const [stopping, setStopping] = useState(false);
   const start = async () => {
     setPc('starting');
     const ok = await act(call('POST', `/agents/${agent.id}/computer/start`));
     setPc(ok ? 'running' : 'stopped');
   };
   const stop = async () => {
-    if (await act(call('POST', `/agents/${agent.id}/computer/stop`))) { setControl(false); setPc('stopped'); toast('Rechner angehalten.'); }
+    if (stopping) return;
+    setStopping(true);
+    const ok = await act(call('POST', `/agents/${agent.id}/computer/stop`));
+    setStopping(false);
+    if (ok) { setControl(false); setPc('stopped'); toast('Rechner angehalten.'); }
   };
 
   const label = !pc ? '…' : pc === 'running' ? (conn === 'on' ? 'Live' : 'Verbindet …') : pc === 'starting' ? 'Startet …' : pc === 'unavailable' ? 'Nicht erreichbar' : 'Aus';
@@ -72,7 +79,7 @@ export function Screen({ s, agent }: { s: State; agent: AgentT }) {
         <p className="grow">{hint}</p>
         {running && <button className={'btn small' + (control ? '' : ' ghost')} aria-pressed={control} onClick={() => setControl((c) => !c)}>
           <Icon n={control ? 'x' : 'edit'} size={13} />{control ? 'Nur zuschauen' : 'Eingreifen'}</button>}
-        {running && <button className="btn ghost small" disabled={working} title={working ? `${agent.name} arbeitet gerade darauf.` : 'Hält an; startet beim nächsten Befehl von selbst.'} onClick={stop}>
+        {running && <button className="btn ghost small" disabled={working || stopping} title={working ? `${agent.name} arbeitet gerade darauf.` : 'Hält an; startet beim nächsten Befehl von selbst.'} onClick={stop}>
           <Icon n="stop" size={13} />Anhalten</button>}
       </div>
       {running

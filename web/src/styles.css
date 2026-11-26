@@ -82,7 +82,7 @@ time { font-size: 11.5px; letter-spacing: -0.01em; }
 .bot.s-running .eyes { animation: look 2.4s var(--ease) infinite; }
 .bot.s-running .part { animation: bob 2.4s ease-in-out infinite; }
 .bot.s-waiting .ring { opacity: 1; animation: pulse 1.4s ease-in-out infinite; }
-.agent:hover .bot .part, .tile:hover .bot .part, .swatches button:hover .bot .part { transform: translateY(-1.5px) rotate(-6deg); }
+.agent:hover .bot .part, .swatches button:hover .bot .part { transform: translateY(-1.5px) rotate(-6deg); }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.2px); } }
 @keyframes blink { 0%, 47%, 51%, 100% { transform: scaleY(1); } 49% { transform: scaleY(0.12); } }
 @keyframes look { 0%, 18% { transform: translateX(0); } 30%, 48% { transform: translateX(-2.5px); } 60%, 78% { transform: translateX(2.5px); } 90%, 100% { transform: translateX(0); } }
@@ -225,10 +225,7 @@ input[type='time'] { font-family: var(--mono); }
 .form label > *, .lbl > *, .field > .sel { font-size: 14px; color: var(--fg); }
 .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-/* ---------- dashboard (board) ---------- */
-.hero { padding: 14px 0 4px; display: flex; flex-direction: column; gap: 6px; }
-.hero h1 { font-size: 34px; letter-spacing: -0.035em; font-weight: 650; }
-.hero > p { font-size: 16px; color: var(--mut); letter-spacing: -0.01em; }
+/* ---------- Auftragszeile und Kennzahlen (Menüleiste, Lauf-Detail) ---------- */
 .ask { margin-top: 12px; display: flex; align-items: center; gap: 10px; padding: 7px 7px 7px 12px; border-radius: var(--r-panel); background: var(--card); border: 1px solid var(--line2); max-width: 760px; transition: border-color 0.12s, box-shadow 0.12s; }
 .ask:has(input:focus) { border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal-soft); }
 .ask input { flex: 1; border: 0; background: transparent; padding: 8px 4px; font-size: 15px; box-shadow: none !important; }
@@ -238,30 +235,8 @@ button.stat:hover { background: var(--card2); }
 .stat b { font: 500 24px/1.1 var(--mono); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .stat span { font-size: 12.5px; color: var(--mut); }
 .stat.warn b { color: var(--warn); }
-.board { display: block; }
-.box-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; align-items: start; }
-.boxes { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.box { border: 1px solid var(--line); border-radius: var(--r-panel); padding: 14px; background: var(--card); }
-.box h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.box h2 small { font: 500 11px var(--mono); background: var(--hover); padding: 1px 6px; border-radius: 5px; color: var(--mut); }
-.boxes-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.boxes-head h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; }
-.boxes-head h2 small { font: 500 11px var(--mono); background: var(--hover); padding: 1px 6px; border-radius: 5px; color: var(--mut); }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
-.tile { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 11px 12px; border-radius: var(--r-card); background: var(--card2); border: 1px solid var(--line); min-width: 0; transition: border-color 0.15s, background 0.15s, box-shadow 0.2s; }
-.tile:hover { border-color: var(--line2); background: var(--card3); }
-.tile-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.tile-top b { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tile-line { font: 12px/1.4 var(--mono); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 44px; }
-.tile.s-running { border-color: color-mix(in srgb, var(--signal) 55%, transparent); box-shadow: 0 0 0 3px var(--signal-soft); }
-.tile.s-running .tile-line { color: var(--signal-hi); }
-.tile.s-waiting { border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
-.tile.s-waiting .tile-line { color: var(--warn); }
-.tile.flash { animation: flash 0.9s var(--ease); }
-.tile.flash::after { content: ''; position: absolute; right: 12px; bottom: 11px; width: 6px; height: 11px; border: solid var(--ok); border-width: 0 2px 2px 0; transform: rotate(45deg); animation: tick 0.9s var(--ease) forwards; }
-.tile.caught { animation: caught 0.35s var(--ease); }
+/* Werkstatt (.ws-unit): fertiger Lauf blitzt kurz, eine Übergabe kommt an. */
 @keyframes flash { 0% { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); } 100% { border-color: var(--line); box-shadow: 0 0 0 0 transparent; } }
-@keyframes tick { 0% { opacity: 0; transform: rotate(45deg) scale(.4); } 25%, 70% { opacity: 1; transform: rotate(45deg) scale(1); } 100% { opacity: 0; } }
 @keyframes caught { 40% { transform: scale(1.025); } }
 .slip { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; max-width: 200px; padding: 6px 9px; border-radius: 7px; background: var(--btn); color: var(--on-btn); font: 500 11px/1.3 var(--mono); box-shadow: var(--shadow-pop); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat.zero b { color: var(--dim); }
@@ -464,7 +439,7 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 13.5px; min-widt
 .draft { display: flex; flex-direction: column; gap: 14px; padding-top: 4px; animation: rise 0.22s var(--ease); }
 .card .ask { max-width: none; margin-top: 0; }
 
-@media (max-width: 1020px) { .board { grid-template-columns: minmax(0, 1fr); } .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1020px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 860px) {
   .app { grid-template-columns: minmax(0, 1fr); }
   .side-resize { display: none; }
@@ -475,7 +450,6 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 13.5px; min-widt
   .page { padding: 64px 16px 40px; }
   .agent-head { padding: 12px 16px 12px 62px; }
   .msgs-in, .composer { padding-left: 16px; padding-right: 16px; }
-  .hero h1 { font-size: 28px; }
   .brain { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .kb-list { position: static; flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 2px; }
   .kb-cap { display: none; }
@@ -491,8 +465,6 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 13.5px; min-widt
   .ask { flex-wrap: wrap; }
   .ask input { min-width: 180px; }
   .keyrow { padding-left: 14px; flex-wrap: wrap; }
-  .tiles { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .box { padding: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
@@ -829,20 +801,12 @@ button.ev-line:hover .ev-tx { color: var(--fg); }
 .shine { --sheen: color-mix(in srgb, var(--on-btn) 22%, transparent); }
 
 /* 2. Shimmer auf Live-Text */
-.agent-t small.live, .tile.s-running .tile-line, .tb-row.s-running small, .live-steps li.cur span, .by.live, .run-text {
+.agent-t small.live, .tb-row.s-running small, .live-steps li.cur span, .by.live, .run-text {
   background: linear-gradient(90deg, currentColor 0 35%, color-mix(in srgb, currentColor 40%, var(--fg)) 50%, currentColor 65% 100%);
   background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   animation: text-run 2.4s linear infinite;
 }
 .by.live .spin { -webkit-text-fill-color: initial; }
-
-/* 3. Umlaufender Rand: Kachel, die arbeitet */
-.tile.s-running { --fill: var(--card2); border-color: transparent; box-shadow: 0 0 0 3px var(--signal-soft);
-  background: linear-gradient(var(--fill), var(--fill)) padding-box,
-    conic-gradient(from var(--run-a), color-mix(in srgb, var(--signal) 25%, transparent), var(--signal) 10%, var(--signal-hi) 14%, color-mix(in srgb, var(--signal) 25%, transparent) 30%, color-mix(in srgb, var(--signal) 25%, transparent)) border-box;
-  animation: run-border 3s linear infinite; }
-.tile.s-running:hover { --fill: var(--card3); }
-.tile.s-running.caught { animation: caught 0.35s var(--ease), run-border 3s linear infinite; }
 
 /* … Dinge, die auf dich warten */
 .pchip.warn, .approval.active { border-color: transparent;
@@ -872,7 +836,6 @@ button.ev-line:hover .ev-tx { color: var(--fg); }
 :root[data-density='compact'] .nav, :root[data-density='compact'] .agent { padding-top: 5px; padding-bottom: 5px; }
 :root[data-density='compact'] .side { gap: 10px; }
 :root[data-density='compact'] .line { padding: 6px 0; }
-:root[data-density='compact'] .tiles { gap: 8px; }
 
 /* Calm motion, chosen in settings */
 :root[data-motion='calm'] *, :root[data-motion='calm'] *::before, :root[data-motion='calm'] *::after { animation: none !important; transition: none !important; }
@@ -993,7 +956,7 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 @media (max-width: 860px) {
   .settings .set-grid { grid-template-columns: 1fr; }
   .set-nav { position: static; flex-direction: row; overflow-x: auto; gap: 4px; }
-  .set-nav .nav { width: auto; white-space: nowrap; }
+  .set-nav .nav { width: auto; white-space: nowrap; flex: none; }
   .set-nav .set-keys { margin: 0 0 0 auto; padding-top: 7px; border-top: 0; border-radius: var(--r-ctl); }
   .bar { grid-template-columns: 110px 1fr auto; }
 }
@@ -1123,27 +1086,9 @@ button.brand.on > .ic { transform: rotate(-90deg); }
   .aset-colors { flex-wrap: wrap; height: auto; }
 }
 
-/* ---------- startseite: zentrierter kopf, verschiebbare bereiche, lebendiges punktraster ---------- */
-.page.home > :not(.home-bg) { position: relative; z-index: 1; }
-.page.home > .hero { z-index: 2; align-items: center; text-align: center; padding-top: 44px; }
-.page.home .ask { width: 100%; max-width: 720px; text-align: left; }
-.page.home .pulse-row { justify-content: center; margin-bottom: 18px; }
-
-.box-h { cursor: grab; user-select: none; }
-.box-h .grip { margin-left: auto; color: var(--dim); opacity: 0; transition: opacity 0.15s var(--ease); display: inline-flex; }
-.box:hover .box-h .grip { opacity: 1; }
-.box { transition: opacity 0.15s var(--ease), border-color 0.15s, transform 0.2s var(--ease); }
-.box.dragging { opacity: 0.45; border-style: dashed; border-color: var(--signal); }
-.box.dragging .box-h { cursor: grabbing; }
-
+/* ---------- lebendiges Punktraster (HomeDots, Startseite unter /) ---------- */
 /* Das Raster: feine Punkte wie auf der Werkbank, über die langsam farbiges Licht wandert. */
 .home-bg { position: absolute; inset: 0 0 auto 0; width: 100%; height: 820px; z-index: 0; pointer-events: none; display: block; }
-/* Ein warmer Schein hinter dem Kopf, ungerastert. */
-.page.home > .hero::before { content: ''; position: absolute; left: 50%; top: 0; width: 760px; height: 300px; transform: translateX(-50%); z-index: -1; pointer-events: none;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--signal) 11%, transparent), transparent); }
-/* Text über dem Raster bekommt einen dunklen Rand, damit er nie untergeht. */
-.page.home .hero h1, .page.home .hero > p, .page.home .boxes-head h2 { text-shadow: 0 0 18px var(--bg), 0 0 6px var(--bg), 0 1px 2px var(--bg); }
-.page.home .pchip { background: var(--card); }
 
 /* ---------- agent: chat, Gesprächsbaum links, Detail-Panel rechts ---------- */
 .agent-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -1377,8 +1322,8 @@ button.ap-row:hover { background: var(--hover); }
 @keyframes pill-ping-signal { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 65%, transparent); } 70%, 100% { box-shadow: 0 0 0 5px transparent; } }
 @keyframes pill-sonar { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent), 0 0 0 0 color-mix(in srgb, var(--ok) 35%, transparent); } 60% { box-shadow: 0 0 0 4px transparent, 0 0 0 0 color-mix(in srgb, var(--ok) 35%, transparent); } 100% { box-shadow: 0 0 0 4px transparent, 0 0 0 7px transparent; } }
 /* Statuswechsel: Pille springt kurz an (key={st} remountet sie) */
-.tile .pill, .agent-head > .pill { animation: pill-in 0.34s cubic-bezier(.3, 1.5, .5, 1); }
-.tile .pill.running, .agent-head > .pill.running { animation: pill-in 0.34s cubic-bezier(.3, 1.5, .5, 1), pill-sheen 2.4s linear infinite; }
+.agent-head > .pill { animation: pill-in 0.34s cubic-bezier(.3, 1.5, .5, 1); }
+.agent-head > .pill.running { animation: pill-in 0.34s cubic-bezier(.3, 1.5, .5, 1), pill-sheen 2.4s linear infinite; }
 @keyframes pill-in { from { opacity: 0; transform: scale(0.82); } }
 
 /* Zähl-Badges: ploppen bei neuem Wert, Warn-Badge klingelt leise */

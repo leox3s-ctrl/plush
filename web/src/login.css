@@ -9,6 +9,7 @@
 .auth-form { display: flex; flex-direction: column; gap: 14px; }
 .auth-wide { width: 100%; padding-block: 10px; }
 .auth-card > .auth-wide { margin-top: -4px; }
+.auth-card > .auth-wide + .auth-wide { margin-top: -12px; }
 .auth-pw { position: relative; display: flex; }
 .auth-pw input { padding-right: 84px; }
 .auth-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); padding: 4px 8px; border-radius: 6px; font-size: 12px; color: var(--mut); }

@@ -81,7 +81,7 @@ async function tokenRequest(endpoint: string, form: URLSearchParams, headers: Re
   const text = await r.text();
   let j: any = {};
   try { j = JSON.parse(text); } catch { j = Object.fromEntries(new URLSearchParams(text)); }
-  if (!r.ok || !j.access_token) throw new Error(j.error_description || j.error || `Anmeldung abgelehnt (${r.status}).`);
+  if (!r.ok || !j.access_token) throw Object.assign(new Error(j.error_description || j.error || `Anmeldung abgelehnt (${r.status}).`), { status: r.status });
   return j as { access_token: string; refresh_token?: string; expires_in?: number | string; scope?: string };
 }
 
@@ -177,9 +177,12 @@ async function refresh(con: Connector): Promise<string | null> {
     if (!fg) return null;
     Object.assign(fg, { accessToken: t.access_token, refreshToken: t.refresh_token ?? fg.refreshToken, expiresAt: t.expires_in ? Date.now() + Number(t.expires_in) * 1000 : undefined });
     saveSecrets(fresh);
+    // A hiccup earlier may have left "Bitte neu anmelden" on the connection although it works again.
+    if (con.status === 'login') mark(con, { status: 'ready', error: undefined });
     return t.access_token;
   } catch (e: any) {
-    mark(con, { status: 'login', error: 'Anmeldung abgelaufen. Bitte neu anmelden.' });
+    // Only a refusal by the service ends the login. Timeouts, network errors, 408/429 and 5xx are temporary: try again next run.
+    if (e?.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) mark(con, { status: 'login', error: 'Anmeldung abgelaufen. Bitte neu anmelden.' });
     return null;
   }
 }

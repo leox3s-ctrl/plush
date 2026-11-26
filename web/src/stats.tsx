@@ -11,9 +11,9 @@ const H = 36e5, D = 864e5;
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const WD_LONG = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 const RANGES = [
-  { id: '7d', label: '7 Tage', ms: 7 * D },
-  { id: '30d', label: '30 Tage', ms: 30 * D },
-  { id: 'all', label: 'Alles', ms: Infinity },
+  { id: '7d', label: '7 Tage', since: 'in den letzten 7 Tagen', ms: 7 * D },
+  { id: '30d', label: '30 Tage', since: 'in den letzten 30 Tagen', ms: 30 * D },
+  { id: 'all', label: 'Alles', since: '', ms: Infinity },
 ] as const;
 type RangeId = (typeof RANGES)[number]['id'];
 
@@ -78,7 +78,7 @@ function compute(s: State, from: number, now: number) {
     const pieces = workPieces(r, waitsByRun.get(r.id) ?? [], now);
     let rw = 0;
     for (const [ps, pe] of pieces) {
-      eachHour(Math.max(ps, from), pe, (h, ms) => {
+      eachHour(Math.max(ps, from), Math.min(pe, now), (h, ms) => {
         const d = new Date(h), wd = wdOf(h), hr = d.getHours();
         const c = grid[wd][hr]; c.ms += ms; c.runs.add(r.id);
         byDay.set(dayKey(h), (byDay.get(dayKey(h)) ?? 0) + ms);
@@ -87,7 +87,8 @@ function compute(s: State, from: number, now: number) {
         rw += ms;
       });
     }
-    waited += Math.max(0, ((r.endedAt ?? now) - Math.max(r.startedAt, from)) - rw);
+    /* now is the end of the window: for the previous period, a run reaching into this one is cut there. */
+    waited += Math.max(0, (Math.min(r.endedAt ?? now, now) - Math.max(r.startedAt, from)) - rw);
     work += rw;
     steps += r.steps.length;
     if (r.status === 'done') ok++;
@@ -131,7 +132,11 @@ function compute(s: State, from: number, now: number) {
 }
 
 export function Stats({ s, now }: { s: State; now: number }) {
-  const [range, setRange] = useState<RangeId>(() => (localStorage.getItem('tw-stats-range') as RangeId) || '30d');
+  const [range, setRange] = useState<RangeId>(() => {
+    let saved: string | null = null;
+    try { saved = localStorage.getItem('tw-stats-range'); } catch {}
+    return RANGES.find((x) => x.id === saved)?.id ?? '30d';
+  });
   const pick = (id: RangeId) => { setRange(id); try { localStorage.setItem('tw-stats-range', id); } catch {} };
   const R = RANGES.find((x) => x.id === range) ?? RANGES[1];
   const from = R.ms === Infinity ? 0 : now - R.ms;
@@ -144,7 +149,7 @@ export function Stats({ s, now }: { s: State; now: number }) {
   if (!st.runs.length) return (
     <>
       <StatsHead range={range} pick={pick} oldest={oldest} capped={s.runs.length >= 400} />
-      <div className="blank"><b>Noch nichts zu zählen</b><p>In diesem Zeitraum hat kein Agent gearbeitet.</p></div>
+      <div className="blank"><b>Noch nichts zu zählen</b><p>{s.runs.length ? 'In diesem Zeitraum hat kein Agent gearbeitet.' : 'Sobald deine Agenten arbeiten, siehst du hier ihre Stunden.'}</p></div>
     </>
   );
 
@@ -164,8 +169,8 @@ export function Stats({ s, now }: { s: State; now: number }) {
         <div className="st-big">
           <b>{hrs(st.work)}</b>
           <span>
-            gearbeitet{range === 'all' ? '' : ` in den letzten ${R.label}`}
-            {delta != null && <em className={'st-badge ' + (delta >= 0 ? 'ok' : 'mute')}><Icon n="trend" size={12} />{delta >= 0 ? '+' : '−'}{Math.abs(delta) > 9.99 ? '×' + (delta + 1).toFixed(0) : pct(Math.abs(delta))} zum Zeitraum davor</em>}
+            gearbeitet{R.since ? ` ${R.since}` : ''}
+            {delta != null && <em className={'st-badge ' + (delta >= 0 ? 'ok' : 'mute')}><Icon n="trend" size={12} />{delta > 9.99 ? '×' + (delta + 1).toFixed(0) : (delta >= 0 ? '+' : '−') + pct(Math.abs(delta))} zum Zeitraum davor</em>}
           </span>
         </div>
         <dl className="st-kv">
@@ -309,7 +314,7 @@ function Facts({ st }: { st: St }) {
       <h2>Fun Facts</h2>
       <ul>
         {items.map((it) => {
-          const body = <><span className={'st-ico ' + it.c}><Icon n={it.icon} size={14} /></span><span className="fx-k">{it.k}</span><b>{it.v}</b></>;
+          const body = <><span className={'st-ico ' + it.c}><Icon n={it.icon} size={14} /></span><span className="fx-k">{it.k}</span><b title={it.v}>{it.v}</b></>;
           return (
             <li key={it.k}>
               {it.run

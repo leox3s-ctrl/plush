@@ -50,6 +50,13 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
   const mode = modeOf(s, agent);
   const mi = MODES.findIndex((x) => x.id === mode);
   const st = statusOf(s, agent.id);
+  /** Werkzeuge, Verbindungen, Freiraum, Tresor und Entfernen lässt der Server nur Admins ändern. */
+  const admin = s.me?.role !== 'member';
+  const lockHint = admin ? undefined : 'Das ändert ein Admin.';
+  /** Leitung des Teams: die gewählte, solange sie noch im Team ist, sonst der zuerst eingestellte Agent. */
+  const mates = s.agents.filter((a) => !a.isChief && a.box === agent.box);
+  const isLead = !agent.isChief && (mates.find((a) => a.id === s.settings.leads?.[agent.box]) ?? mates[0])?.id === agent.id;
+  const chief = s.agents.find((a) => a.isChief);
 
   const tile = (icon: string, label: string, n: string, v: View | (() => void)) => (
     <button className="ap-tile" onClick={() => (typeof v === 'function' ? v() : setView(v))}><Icon n={icon} size={17} /><b>{label}</b><small>{n}</small></button>
@@ -57,7 +64,7 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
   const row = (icon: string, label: string, value: ReactNode, v: View | (() => void)) => (
     <button className="ap-row" onClick={() => (typeof v === 'function' ? v() : setView(v))}><Icon n={icon} size={16} /><span className="grow">{label}</span><small>{value}</small><Icon n="chev" size={14} /></button>
   );
-  const TITLES: Record<View, string> = { main: '', tools: 'Werkzeuge', conns: 'Verbindungen', instr: 'Arbeitsanweisung', routines: 'Automationen', vault: 'Tresor', look: 'Aussehen & Bereich' };
+  const TITLES: Record<View, string> = { main: '', tools: 'Werkzeuge', conns: 'Verbindungen', instr: 'Arbeitsanweisung', routines: 'Automationen', vault: 'Tresor', look: agent.isChief ? 'Aussehen' : 'Aussehen & Team' };
 
   return (
     <aside className={`apanel c-${agent.color}`} aria-label={`Details zu ${agent.name}`}>
@@ -73,10 +80,10 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
           <header className="ap-id">
             <button className="ap-av" title="Aussehen ändern" onClick={() => setView('look')}><Bot color={agent.color} seed={agent.id} status={st} size={72} /></button>
             <input className="ap-name" defaultValue={agent.name} key={'n' + agent.name} disabled={agent.isChief} aria-label="Name" maxLength={40}
-              title={agent.isChief ? 'Die Teamleitung behält ihren Namen.' : 'Name ändern'}
+              title={agent.isChief ? 'Die Koordination behält ihren Namen.' : 'Name ändern'}
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-              onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== agent.name && patch({ name: e.target.value.trim() })} />
-            <small className="ap-box">{agent.box}</small>
+              onBlur={(e) => { const v = e.target.value.trim(); if (!v) e.target.value = agent.name; else if (v !== agent.name) patch({ name: v }); }} />
+            <small className="ap-box">{agent.isChief ? 'Koordination' : agent.box ? `Team ${agent.box}${isLead ? ' · Leitung' : ''}` : 'Ohne Team'}</small>
             <textarea className="ap-role" rows={2} defaultValue={agent.role} key={'r' + agent.role} placeholder="Aufgabe in einem Satz" aria-label="Aufgabe in einem Satz" maxLength={160}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
               onBlur={(e) => e.target.value.trim() !== agent.role && patch({ role: e.target.value.trim() })} />
@@ -92,7 +99,8 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
           <div className="ap-rows">
             {row('book', 'Arbeitsanweisung', agent.instructions.trim() ? `${agent.instructions.trim().split(/\s+/).length} Wörter` : 'leer', 'instr')}
             <div className="ap-row ap-inline"><Icon n="shield" size={16} /><span className="grow">Freiraum</span>
-              <Select variant="bare" label={`Freiraum von ${agent.name}`} value={agent.mode ?? ''} options={agentModeOpts(s)} onChange={(v) => setAgentMode(agent, v)} /></div>
+              {admin ? <Select variant="bare" label={`Freiraum von ${agent.name}`} value={agent.mode ?? ''} options={agentModeOpts(s)} onChange={(v) => setAgentMode(agent, v)} />
+                : <small title={lockHint}>{agentModeOpts(s).find((o) => o.value === (agent.mode ?? ''))?.label}</small>}</div>
             <div className="ap-row ap-inline"><Icon n="cpu" size={16} /><span className="grow">Modell</span>
               <Select variant="bare" label="Modell" value={modelShown(s, agent.model)} options={modelOpts(s, true)} onChange={(v) => patch({ model: v })} /></div>
             {row('lock', 'Tresor', vaultOn.length ? `${vaultOn.length} freigegeben` : 'nichts', 'vault')}
@@ -105,21 +113,22 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
         </>}
 
         {view === 'tools' && <div className="ap-list">
-          <p className="ap-hint">Fragen, Freigaben holen, übergeben und notieren kann jeder Agent.</p>
-          {TOOLS.map(([id, name, hint, ic]) => <SwitchRow key={id} icon={ic} name={name} hint={hint} on={agent.tools.includes(id)} onClick={() => toggle('tools', id)} />)}
+          <p className="ap-hint">Fragen, Freigaben holen, übergeben und notieren kann jeder Agent.{lockHint && ` ${lockHint}`}</p>
+          {TOOLS.map(([id, name, hint, ic]) => <SwitchRow key={id} icon={ic} name={name} hint={hint} on={agent.tools.includes(id)} disabled={!admin} onClick={() => toggle('tools', id)} />)}
           {agent.alwaysAllow.length > 0 && (
             <div className="ap-allow"><small>Fragt nicht mehr nach bei</small>
-              <div className="chips">{agent.alwaysAllow.map((t) => <button key={t} className="chip" title="Wieder nachfragen" onClick={() => patch({ alwaysAllow: agent.alwaysAllow.filter((x) => x !== t) })}>{t.replace(/^mcp__/, '').replace(/__/g, ' · ')}<Icon n="x" size={12} /></button>)}</div>
+              <div className="chips">{agent.alwaysAllow.map((t) => <button key={t} className="chip" title={admin ? 'Wieder nachfragen' : lockHint} disabled={!admin} onClick={() => patch({ alwaysAllow: agent.alwaysAllow.filter((x) => x !== t) })}>{t.replace(/^mcp__/, '').replace(/__/g, ' · ')}<Icon n="x" size={12} /></button>)}</div>
             </div>
           )}
         </div>}
 
         {view === 'conns' && <div className="ap-list">
+          {lockHint && conns.length > 0 && <p className="ap-hint">{lockHint}</p>}
           {conns.length ? conns.map((c) => {
             const login = (c.status ?? 'ready') !== 'ready';
-            return <SwitchRow key={c.id} icon={connIcon(s, c.catalogId)} name={c.name} warn={login} hint={login ? 'Braucht erst eine Anmeldung' : c.account} on={agent.connectors.includes(c.id)} onClick={() => toggle('connectors', c.id)} />;
+            return <SwitchRow key={c.id} icon={connIcon(s, c.catalogId)} name={c.name} warn={login} hint={login ? 'Braucht erst eine Anmeldung' : c.account} on={agent.connectors.includes(c.id)} disabled={!admin} onClick={() => toggle('connectors', c.id)} />;
           }) : <p className="ap-hint">Noch keine Verbindung im Team.</p>}
-          <button className="btn ghost small ap-more" onClick={() => go('connections')}><Icon n="plus" size={13} />Dienst verbinden</button>
+          {admin && <button className="btn ghost small ap-more" onClick={() => go('connections')}><Icon n="plus" size={13} />Dienst verbinden</button>}
         </div>}
 
         {view === 'instr' && <Instructions agent={agent} save={(t) => patch({ instructions: t }).then((r) => r && toast('Arbeitsanweisung gespeichert.'))} />}
@@ -132,10 +141,10 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
         </div>}
 
         {view === 'vault' && <div className="ap-list">
-          <p className="ap-hint">Zugangsdaten, die {agent.name} in Befehlen benutzen darf, ohne sie zu sehen.</p>
+          <p className="ap-hint">Zugangsdaten, die {agent.name} in Befehlen benutzen darf, ohne sie zu sehen.{lockHint && ` ${lockHint}`}</p>
           {vault.length ? vault.map((e) => {
             const on = e.sharedWithAll || e.agentIds.includes(agent.id);
-            return <SwitchRow key={e.id} icon="key" name={e.name} disabled={e.sharedWithAll} on={on} hint={<span className="mono">{varNames(e).map((v) => '$' + v).join(' · ')}{e.sharedWithAll ? ' · für alle' : ''}</span>} onClick={() => vaultPatch(e, !on)} />;
+            return <SwitchRow key={e.id} icon="key" name={e.name} disabled={e.sharedWithAll || !admin} on={on} hint={<span className="mono">{varNames(e).map((v) => '$' + v).join(' · ')}{e.sharedWithAll ? ' · für alle' : ''}</span>} onClick={() => vaultPatch(e, !on)} />;
           }) : <p className="ap-hint">Noch nichts im Tresor.</p>}
           {vaultOn.length > 0 && !agent.tools.includes('shell') && !agent.tools.includes('computer') && <p className="hint">Tresor-Einträge wirken nur mit dem Werkzeug „Befehle“.</p>}
           <button className="btn ghost small ap-more" onClick={() => go('vault')}><Icon n="lock" size={13} />Tresor öffnen</button>
@@ -147,9 +156,10 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
               {COLORS.map((c) => <button key={c} role="radio" aria-checked={agent.color === c} aria-label={NAMES[c]} title={NAMES[c]} className={`c-${c}` + (agent.color === c ? ' on' : '')} onClick={() => patch({ color: c })} />)}
             </div>
           </div>
-          <div className="ap-field"><small>Bereich</small>
-            <Select label="Bereich" value={agent.box} options={s.settings.boxes.map((b) => ({ value: b, label: b }))} newLabel="Neuer Bereich" onChange={(v) => v.trim() && v !== agent.box && patch({ box: v.trim() })} />
-          </div>
+          {/* Die Koordination steht über den Teams und gehört zu keinem. */}
+          {!agent.isChief && <div className="ap-field"><small>Team</small>
+            <Select label="Team" value={agent.box} options={s.settings.boxes.map((b) => ({ value: b, label: b }))} newLabel="Neues Team" onChange={(v) => v.trim() && v !== agent.box && patch({ box: v.trim() })} />
+          </div>}
         </div>}
       </div>
 
@@ -157,11 +167,12 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
         <footer className="ap-foot">
           <div className="ap-pair">
             <button className="btn ghost small" onClick={() => go('runs')}><Icon n="runs" size={14} />Aktivität</button>
-            <button className="btn ghost small" onBlur={() => setSure('')} onClick={() => (sure === 'reset' ? (setSure(''), act(call('POST', `/agents/${agent.id}/reset`)).then(() => toast('Verlauf geleert. Das Wissen bleibt.'))) : setSure('reset'))}>
+            <button className="btn ghost small" onBlur={() => setSure('')} onClick={() => (sure === 'reset' ? (setSure(''), act(call('POST', `/agents/${agent.id}/reset`)).then((r) => r && toast('Verlauf geleert. Das Wissen bleibt.'))) : setSure('reset'))}>
               <Icon n="shuffle" size={14} />{sure === 'reset' ? 'Wirklich leeren?' : 'Verlauf leeren'}</button>
           </div>
-          {!agent.isChief && (
-            <button className="ap-del" onBlur={() => setSure('')} onClick={() => (sure === 'del' ? act(call('DELETE', `/agents/${agent.id}`)).then(() => go('board')) : setSure('del'))}>
+          {/* Nach dem Entfernen geht es zurück in den Chat mit der Koordination, nur bei Erfolg. */}
+          {!agent.isChief && admin && (
+            <button className="ap-del" onBlur={() => setSure('')} onClick={() => (sure === 'del' ? (setSure(''), act(call('DELETE', `/agents/${agent.id}`)).then((r) => r && go(chief ? 'a/' + chief.id : 'werkstatt'))) : setSure('del'))}>
               <Icon n="trash" size={14} />{sure === 'del' ? 'Wirklich entfernen? Samt Automationen' : 'Agent entfernen'}</button>
           )}
         </footer>

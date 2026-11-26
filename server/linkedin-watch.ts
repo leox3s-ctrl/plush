@@ -10,6 +10,7 @@ import { catalogEntry } from './catalog.ts';
 import { incoming, liSettings, stopConnection, LiError, type Conv, type Msg } from './linkedin.ts';
 
 const busy = new Set<string>();
+const GONE = 'Der Agent, der bei Antworten aufwachen soll, existiert nicht mehr. Wähl in den Einstellungen der Verbindung einen anderen.';
 const isLinkedIn = (c: Connector) => catalogEntry(c.catalogId)?.native === 'linkedin-session';
 
 function threadFor(agentId: string, conv: Conv): Thread {
@@ -39,14 +40,30 @@ Entscheide nach deinem Auftrag, ob eine Antwort sinnvoll ist. Wenn ja, schick si
 export async function pollOnce(con: Connector, now = Date.now()): Promise<number> {
   const s = liSettings(con);
   const agent = db.agents.find((a) => a.id === s.watch.agentId);
-  if (!agent) return 0;
+  if (!agent) {
+    // Agent gelöscht: sichtbar machen statt jede Minute stumm zu überspringen.
+    if (s.pollError !== GONE) { s.pollError = GONE; s.lastPoll = now; upsert('connectors', con); }
+    return 0;
+  }
   s.lastPoll = now;
   try {
     const news = await incoming(con);
     s.pollError = undefined;
+    // Mehrere neue Nachrichten in einem Gespräch: ein Lauf mit allen, sonst antwortet der Agent mehrmals hintereinander.
+    const byConv = new Map<string, { conv: Conv; msgs: Msg[] }>();
     for (const { conv, msg } of news) {
       s.seen = [...(s.seen ?? []), msg.urn].slice(-300);
       s.seenAt = Math.max(s.seenAt ?? 0, msg.at);
+      const g = byConv.get(conv.urn) ?? { conv, msgs: [] };
+      g.msgs.push(msg); byConv.set(conv.urn, g);
+    }
+    for (const { conv, msgs } of byConv.values()) {
+      const last = msgs[msgs.length - 1];
+      // In Gruppengesprächen schreiben mehrere Personen: dann jeden Text mit Namen, sonst gingen Absender verloren.
+      const from = [...new Set(msgs.map((m) => m.from))];
+      const msg = msgs.length > 1
+        ? { ...last, from: from.join(', '), text: msgs.map((m) => (from.length > 1 ? `${m.from}: ${m.text}` : m.text)).join('\n\n') }
+        : last;
       const thread = threadFor(agent.id, conv);
       startRun(agent.id, wakePrompt(con, conv, msg), { trigger: 'webhook', by: `LinkedIn · ${msg.from}`, threadId: thread.id });
     }

@@ -39,9 +39,10 @@ export async function popup(getUrl: () => Promise<{ url: string }>) {
 export const login = (con: ConnectorT) => popup(() => call<{ url: string }>('POST', `/connectors/${con.id}/login`));
 /** First login of a new connection. Closed, failed or abandoned: the connection is removed again, so only working ones stay in the list.
  *  'app' means the service wants your own OAuth app first. */
-function firstLogin(con: ConnectorT): Promise<'ok' | 'app' | 'off'> {
+function firstLogin(con: ConnectorT, pre?: Window | null): Promise<'ok' | 'app' | 'off'> {
   return new Promise((resolve) => {
-    const w = window.open('', 'tw-oauth', 'width=560,height=760');
+    // pre: popup opened right on the click, before the connection was created, so blockers let it through.
+    const w = pre ?? window.open('', 'tw-oauth', 'width=560,height=760');
     let done = false;
     const finish = async (r: 'ok' | 'app' | 'off') => {
       if (done) return;
@@ -91,24 +92,34 @@ export function Connections({ s }: { s: State }) {
     && (aud === 'all' || e.for.includes(aud))
     && (!n || `${e.name} ${e.short} ${e.does} ${e.cat}`.toLowerCase().includes(n))), [s.catalog, s.connectors, n, aud]);
   const groups = s.categories.map((c) => [c, list.filter((e) => e.cat === c)] as const).filter(([, l]) => l.length);
+  const tg = !n || 'telegram chat bot messenger handy'.includes(n);
 
+  /** Tile whose connection is being created: a second click must not create a second connection. */
+  const [adding, setAdding] = useState<string | null>(null);
   const pick = async (e: CatalogT) => {
+    if (e.auth === 'mailbox') { setMailNew(e); setTimeout(() => document.getElementById('cx-mailnew')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); return; }
+    // Every other tile can end in the shared tw-oauth popup: while one login is open, a second must not take it over.
+    if (adding) return void toast(adding === e.id ? `${e.name} wird gerade verbunden.` : 'Schließ zuerst die laufende Anmeldung ab.');
     // Gmail per Google-Login: straight to Google; the connection appears once the login worked.
     if (e.auth === 'google' || e.auth === 'composio') return popup(() => call<{ url: string }>('POST', '/connectors', { catalogId: e.id }));
-    if (e.auth === 'mailbox') { setMailNew(e); setTimeout(() => document.getElementById('cx-mailnew')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); return; }
     // Own app or access data: open the form here first; the connection only appears once it is set up.
     if (e.auth === 'app' || e.auth === 'fields') return showSetup(e);
-    const con = await act(call<ConnectorT>('POST', '/connectors', { catalogId: e.id }));
-    if (!con) return;
-    if (con.status === 'login') {
-      const r = await firstLogin(con);
-      if (r === 'ok') setOpen(con.id);
-      else if (r === 'app') { toast(`${e.name} erlaubt keine automatische Anmeldung. Trag deine eigene App ein.`); showSetup({ ...e, auth: 'app' }); }
-      return;
-    }
-    setOpen(con.id);
-    if (con.status === 'setup') scrollTo({ top: 0, behavior: 'smooth' });
-    else toast(`${e.name} ist verbunden.`);
+    setAdding(e.id);
+    const pre = e.auth === 'oauth' ? window.open('', 'tw-oauth', 'width=560,height=760') : null;
+    try {
+      const con = await act(call<ConnectorT>('POST', '/connectors', { catalogId: e.id }));
+      if (!con) { pre?.close(); return; }
+      if (con.status === 'login') {
+        const r = await firstLogin(con, pre);
+        if (r === 'ok') setOpen(con.id);
+        else if (r === 'app') { toast(`${e.name} erlaubt keine automatische Anmeldung. Trag deine eigene App ein.`); showSetup({ ...e, auth: 'app' }); }
+        return;
+      }
+      pre?.close();
+      setOpen(con.id);
+      if (con.status === 'setup') scrollTo({ top: 0, behavior: 'smooth' });
+      else toast(`${e.name} ist verbunden.`);
+    } finally { setAdding(null); }
   };
   /** Setup form sent: create the connection with its app or access data in one go, then log in if needed. */
   const created = async (con: ConnectorT) => {
@@ -129,7 +140,7 @@ export function Connections({ s }: { s: State }) {
       {connected.length > 0 && (
         <section className="cx-block">
           <div className="cx-sh">
-            <h2>Verbunden<small>{s.connectors.length}</small></h2>
+            <h2>Verbunden<small>{connected.length}</small></h2>
             <span className={'cx-sh-note ' + (waiting ? 'warn' : 'ok')}>{waiting ? `${waiting} ${waiting === 1 ? 'braucht' : 'brauchen'} noch Einrichtung` : 'alle bereit'}</span>
           </div>
           <div className="card cx-mine">
@@ -160,7 +171,7 @@ export function Connections({ s }: { s: State }) {
           </section>
         )}
 
-        {(!n || 'telegram chat bot messenger handy'.includes(n)) && (
+        {tg && (
           <section className="cx-group">
             <h3 className="cx-gh"><span className="cx-ghic c-sky"><Icon n="chat" size={13} /></span>Chat-Kanäle</h3>
             <TelegramCard s={s} />
@@ -181,7 +192,7 @@ export function Connections({ s }: { s: State }) {
                       <span className="cx-soon">Bald verfügbar</span>
                     </div>
                   ) : (
-                  <button key={e.id} className={`cx-tile c-${tone}`} style={{ '--i': Math.min(i, 8) } as any} onClick={() => pick(e)}
+                  <button key={e.id} className={`cx-tile c-${tone}`} style={{ '--i': Math.min(i, 8) } as any} onClick={() => pick(e)} aria-busy={adding === e.id || undefined}
                     title={e.does + (e.auth === 'app' ? '\nBraucht eine eigene OAuth-App.' : e.auth === 'fields' ? '\nBraucht Zugangsdaten aus dem Entwicklerportal.' : e.auth === 'cookie' ? '\nAnmeldung mit deinem LinkedIn-Konto (E-Mail-Code).' : '')}>
                     <Glyph name={e.name} tone={tone} logo={e.logo ?? e.id} />
                     <span className="cx-tt"><b>{e.name}{(e.auth === 'app' || e.auth === 'fields') && <i className="cx-key" aria-label="braucht eigene App"><Icon n="key" size={11} /></i>}</b><small>{e.short}</small></span>
@@ -193,7 +204,7 @@ export function Connections({ s }: { s: State }) {
             </section>
           );
         })}
-        {!groups.length && <p className="mut cx-none">{n ? 'Nichts gefunden. Probier Zapier oder trag unten eine eigene Adresse ein.' : 'Alles aus dieser Auswahl ist schon verbunden.'}</p>}
+        {!groups.length && !(n && tg) && <p className="mut cx-none">{n ? `${connected.length ? 'Im Katalog nichts weiter gefunden.' : 'Nichts gefunden.'} Probier Zapier oder trag unten eine eigene Adresse ein.` : 'Alles aus dieser Auswahl ist schon verbunden.'}</p>}
       </section>
 
       <section className="cx-group">
@@ -246,10 +257,14 @@ function Setup({ entry, done, cancel }: { entry: CatalogT; done: (c: ConnectorT)
 }
 
 function Custom({ done, cancel }: { done: (c: ConnectorT) => void; cancel: () => void }) {
+  const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (busy) return;
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    setBusy(true);
     const con = await act(call<ConnectorT>('POST', '/connectors', { name: f.name, url: f.url, token: f.token, header: f.header, oauth: f.mode === 'oauth' }));
+    setBusy(false);
     if (!con) return;
     done(con);
     if (con.status === 'login') await login(con);
@@ -261,7 +276,7 @@ function Custom({ done, cancel }: { done: (c: ConnectorT) => void; cancel: () =>
       <label>Token<input name="token" type="password" autoComplete="off" placeholder="optional" /></label>
       <label title="Die meisten Server erwarten den Token als „Authorization: Bearer …“. Manche wollen einen eigenen Header, Composio zum Beispiel x-api-key.">Header für den Token<input name="header" autoComplete="off" spellCheck={false} placeholder="Authorization: Bearer" /></label>
       <label className="wide cx-check"><input type="checkbox" name="mode" value="oauth" />Ohne Token per OAuth anmelden</label>
-      <div className="wide actions"><button className="btn small">Anlegen</button><button type="button" className="btn ghost small" onClick={cancel}>Abbrechen</button></div>
+      <div className="wide actions"><button className="btn small" disabled={busy}>{busy ? 'Lege an…' : 'Anlegen'}</button><button type="button" className="btn ghost small" onClick={cancel}>Abbrechen</button></div>
     </form>
   );
 }
@@ -308,6 +323,14 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
       toast(`${c.name} ist eingerichtet. Gib die Verbindung jetzt einem Agenten frei.`);
     });
   };
+  const [removing, setRemoving] = useState(false);
+  const remove = async () => {
+    if (!sure) return setSure(true);
+    setRemoving(true);
+    const r = await act(call<{ warning?: string }>('DELETE', `/connectors/${c.id}`));
+    setRemoving(false); setSure(false);
+    if (r) toast(r.warning ?? `${c.name} ist entfernt.`);
+  };
   const saveTok = (e: FormEvent) => { e.preventDefault(); if (tok.trim()) act(call('PATCH', `/connectors/${c.id}`, { token: tok, ...(c.catalogId ? {} : { header: hdr }) })).then((r) => r && (setTok(''), setTokOpen(false), toast('Token gespeichert.'))); };
 
   return (
@@ -320,7 +343,7 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
             ? <span className="cx-crew">{users.slice(0, 5).map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={18} />)}<small>{users.length === 1 ? users[0].name : `${users.length} Agenten`}</small></span>
             : <small className="faint">für keinen Agenten frei</small>}
         </button>
-        <span className={'cx-light ' + (ok ? 'ok' : 'warn')}><i />{ok ? 'bereit' : li ? (c.status === 'login' ? 'angehalten' : 'nicht angemeldet') : mailbox && !gmail ? 'Zugang prüfen' : c.status === 'app' ? 'App fehlt' : c.status === 'setup' ? 'Einrichtung' : 'Anmeldung'}</span>
+        <span className={'cx-light ' + (ok ? 'ok' : 'warn')}><i />{ok ? 'bereit' : li ? (c.status === 'login' ? 'angehalten' : 'nicht angemeldet') : mailbox && !gmail ? 'Zugang prüfen' : c.status === 'app' ? 'App fehlt' : c.status === 'setup' ? 'Einrichtung fehlt' : 'Anmeldung nötig'}</span>
         {c.status === 'login' && !li && (!mailbox || gmail) && <button className="btn small" onClick={() => login(c)}>Anmelden</button>}
         <button className="mini cx-chev" title="Details" aria-label={`${c.name} Details`} onClick={toggle}><Icon n="chev" size={15} /></button>
       </div>
@@ -369,6 +392,7 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
               <input type="password" autoComplete="off" autoFocus value={tok} onChange={(e) => setTok(e.target.value)} placeholder="Token oder API-Key" aria-label="Token" />
               {!c.catalogId && <input className="cx-hdr" autoComplete="off" spellCheck={false} value={hdr} onChange={(e) => setHdr(e.target.value)} placeholder="Authorization: Bearer" aria-label="Header für den Token" title="Leer lassen für Authorization: Bearer. Composio braucht x-api-key." />}
               <button className="btn small ghost" disabled={!tok.trim()}>Speichern</button>
+              <button type="button" className="btn small ghost" onClick={() => { setTokOpen(false); setTok(''); }}>Abbrechen</button>
             </form>
           )}
           <div className="cx-foot">
@@ -377,8 +401,8 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
             {mailbox && !gmail && !mailEdit && <button className="btn ghost small" onClick={() => setMailEdit(true)}><Icon n="key" size={13} />Zugang ändern</button>}
             {!tokOpen && !native && !mailbox && !composio && <button className="btn ghost small" onClick={() => setTokOpen(true)}><Icon n="key" size={13} />{c.hasToken ? 'Neuer Token' : 'Token statt Login'}</button>}
             {ok && canLogin && !c.hasToken && <button className="btn ghost small" onClick={() => login(c)}>Neu anmelden</button>}
-            <button className={'btn small ' + (sure ? 'danger' : 'ghost')} onBlur={() => setSure(false)} onClick={() => (sure ? act(call<{ warning?: string }>('DELETE', `/connectors/${c.id}`)).then((r) => r?.warning && toast(r.warning)) : setSure(true))}>
-              <Icon n="trash" size={13} />{sure ? 'Wirklich?' : 'Entfernen'}
+            <button className={'btn small ' + (sure ? 'danger' : 'ghost')} disabled={removing} onBlur={() => setSure(false)} onClick={remove}>
+              <Icon n="trash" size={13} />{removing ? 'Entferne…' : sure ? 'Wirklich?' : 'Entfernen'}
             </button>
           </div>
         </div>

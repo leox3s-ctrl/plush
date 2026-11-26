@@ -1,4 +1,4 @@
-import { authHeaders } from './auth';
+import { authHeaders, tokenNow } from './auth';
 
 /**
  * Persönliches pro Mitglied: Darstellung, Onboarding, Gelesen-Stand. Liegt auf dem Server (db.personal)
@@ -37,17 +37,23 @@ async function flush(keepalive = false) {
   const data = pending;
   pending = {};
   try {
+    // Beim Schließen der Seite muss der Request sofort raus: kein await vor fetch, Token synchron.
+    const t = keepalive ? tokenNow() : undefined;
+    const auth = keepalive ? (t ? { authorization: `Bearer ${t}` } : {}) : await authHeaders();
     const r = await fetch('/api/me/personal', {
       method: 'PATCH', keepalive,
-      headers: { 'content-type': 'application/json', ...(await authHeaders()) },
+      headers: { 'content-type': 'application/json', ...auth },
       body: JSON.stringify({ data, origin: ORIGIN }),
     });
-    if (!r.ok && r.status >= 500) pending = { ...data, ...pending };
+    // 401: das synchron gelesene Token (keepalive) kann veraltet sein; dann beim nächsten Speichern noch einmal.
+    if (!r.ok && (r.status >= 500 || r.status === 401)) pending = { ...data, ...pending };
   } catch {
     pending = { ...data, ...pending }; // offline: beim nächsten Speichern noch einmal
   }
 }
 addEventListener('pagehide', () => { void flush(true); });
+// Mobil (iOS/Safari) kommt pagehide nicht zuverlässig; Wegwechseln in den Hintergrund schon.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void flush(true); });
 
 /** Lokal speichern und (gebündelt) auf den Server schicken. */
 export function saveSynced(key: SyncKey, v: unknown) {

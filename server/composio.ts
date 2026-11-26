@@ -130,14 +130,19 @@ async function accountEmail(toolkit: string, account: string): Promise<string> {
   } catch { return ''; }
 }
 
-const drop = (account: string) => api('DELETE', `/connected_accounts/${enc(account)}?revoke_on_delete=true`).then(() => true, () => false);
+/**
+ * Konto bei Composio löschen. revoke: auch beim Dienst widerrufen. Nicht beim Ersetzen durch eine neue Anmeldung:
+ * Google widerruft dabei den ganzen Zugriff der App auf das Konto, also auch das neue Konto bei Composio.
+ */
+const drop = (account: string, revoke = true) => api('DELETE', `/connected_accounts/${enc(account)}?revoke_on_delete=${revoke}`).then(() => true, () => false);
 
 /** Rücksprung von Composio: Konto prüfen, Verbindung anlegen oder auffrischen. */
 export async function finishComposioLogin(q: Record<string, string>): Promise<Connector> {
   const p = pending.get(String(q.state ?? ''));
   if (!p) throw new Error('Diese Anmeldung ist abgelaufen oder unbekannt. Starte sie neu.');
   pending.delete(String(q.state));
-  const fail = (msg: string): never => { void drop(p.account); throw new Error(msg); };
+  // Bei einer Neuanmeldung hängt die bestehende Verbindung am selben Zugriff beim Dienst: nur bei Composio aufräumen.
+  const fail = (msg: string): never => { void drop(p.account, !p.conId); throw new Error(msg); };
   const entry = catalogEntry(p.catalogId)!;
   // Die Parameter allein beweisen nichts: Konto-ID muss zu dieser Anmeldung passen, der Status kommt von Composio selbst.
   if (q.connected_account_id && q.connected_account_id !== p.account) fail('Die Rückmeldung passt nicht zu dieser Anmeldung. Starte sie neu.');
@@ -162,7 +167,7 @@ export async function finishComposioLogin(q: Record<string, string>): Promise<Co
   const old = s.composioAccounts?.[con.id];
   s.composioAccounts = { ...(s.composioAccounts ?? {}), [con.id]: p.account };
   saveSecrets(s);
-  if (old && old !== p.account) void drop(old);
+  if (old && old !== p.account) void drop(old, false);
   sessions.delete(con.id);
   Object.assign(con, { status: 'ready', error: undefined, connectedAt: Date.now(), ...(email ? { account: email } : {}) });
   upsert('connectors', con);

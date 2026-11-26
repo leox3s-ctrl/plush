@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { call, useOffline, type State } from './api';
-import { deskTry, inDesktop } from './desktop';
+import { deskTry, inDesktop, inIOS } from './desktop';
 import './desktopset.css';
 import { Bot, Icon, Sheet } from './ui';
 import { go, toast, act, typing } from './bus';
 import { usePrefs, setPrefs, ACCENTS, chime, confetti, askDesktop, type Theme } from './prefs';
 import { authEnabled, setMode as setAuthMode, signOut, useAuth, withToken } from './auth';
-import { Face } from './members';
+import { AdminOnly, Face, canAdmin } from './members';
+import { Select } from './select';
 
 const money = (c: number) => `${c < 0.1 ? c.toFixed(3) : c.toFixed(2)} $`.replace('.', ',');
 const compact = (n: number) => n.toLocaleString('de-DE', { notation: 'compact', maximumFractionDigits: 1 });
@@ -43,18 +44,18 @@ const Row = ({ title, sub, children }: { title: string; sub?: ReactNode; childre
 /* ---------------- keyboard ---------------- */
 export const SHORTCUTS: [string[], string][] = [
   [['⌘', 'K'], 'Suche öffnen'], [['?'], 'Diese Übersicht'],
-  [['G', 'D'], 'Dashboard'], [['G', 'I'], 'Inbox'], [['G', 'A'], 'Automationen'], [['G', 'W'], 'Wissen'],
+  [['G', 'D'], 'Werkstatt'], [['G', 'I'], 'Inbox'], [['G', 'A'], 'Automationen'], [['G', 'W'], 'Wissen'],
   [['G', 'L'], 'Aktivität'], [['G', 'E'], 'Einstellungen'], [['G', 'M'], 'Modelle'], [['G', 'T'], 'Darstellung wechseln'],
-  [['J', 'K'], 'Inbox: Anfrage wechseln'], [['A', 'R'], 'Inbox: freigeben, ablehnen'], [['Esc'], 'Schließen'],
+  [['J', 'K'], 'Inbox: Anfrage wechseln'], [['A', 'R'], 'Inbox: freigeben, ablehnen'], [['⇧', 'Tab'], 'Chat: Freiraum wechseln'], [['Esc'], 'Schließen'],
 ];
-const GO: Record<string, string> = { d: 'board', i: 'inbox', a: 'routines', w: 'brain', l: 'runs', e: 'settings/team', m: 'settings/modelle' };
+const GO: Record<string, string> = { d: 'werkstatt', i: 'inbox', a: 'routines', w: 'brain', l: 'runs', e: 'settings/team', m: 'settings/modelle' };
 
 /** "?" opens the cheat sheet, "g" then a letter jumps to a page. */
 export function useGoKeys(openKeys: () => void, cycleTheme: () => void) {
   useEffect(() => {
     let armed = 0;
     const f = (e: KeyboardEvent) => {
-      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.sheet-veil, .pal, .wsm')) return;
+      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.sheet-veil, .hd-veil, .pal, .wsm')) return;
       const k = e.key.toLowerCase();
       if (e.key === '?') { e.preventDefault(); openKeys(); return; }
       if (armed && Date.now() - armed < 1200) {
@@ -85,7 +86,15 @@ function useMenu(close: () => void, opener: string) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const down = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest(opener)) close(); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+      // Pfeiltasten, Pos1 und Ende wandern durch die Einträge, wie in einem echten Menü.
+      const items = [...(box.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])];
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      const to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? (i < 0 ? items.length - 1 : i - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : null;
+      if (to === null || !items.length) return;
+      e.preventDefault(); items[(to + items.length) % items.length].focus();
+    };
     addEventListener('mousedown', down); addEventListener('keydown', key, true);
     box.current?.querySelector<HTMLElement>('button')?.focus();
     return () => { removeEventListener('mousedown', down); removeEventListener('keydown', key, true); };
@@ -112,7 +121,7 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
     <div className="wsm" ref={box} role="menu" aria-label="Team-Menü">
       <button className="wsm-head" onClick={() => to('settings/team')}>
         <Bot color={p.accent} shape="nut" size={34} />
-        <span className="grow"><b>{s.settings.workspace}</b><small>{s.members.length > 1 ? `${s.members.length} Menschen · ` : ''}{s.agents.length} Agenten · {provider}</small></span>
+        <span className="grow"><b>{s.settings.workspace}</b><small>{s.members.length > 1 ? `${s.members.length} Menschen · ` : ''}{s.agents.length} {s.agents.length === 1 ? 'Agent' : 'Agenten'} · {provider}</small></span>
         <Icon n="chev" size={15} />
       </button>
       <div className="wsm-stats">
@@ -127,7 +136,7 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
         {item('clock', 'Automationen', () => to('routines'), s.routines.some((r) => r.enabled) ? <small>{s.routines.filter((r) => r.enabled).length} aktiv</small> : undefined)}
         {item('brain', 'Wissen', () => to('brain'))}
         {item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
-        {item('board', 'Dashboard', () => to('board'))}
+        {item('grid', 'Werkstatt', () => to('werkstatt'))}
         {item('runs', 'Aktivität', () => to('runs'), today.length ? <small>{today.length} heute</small> : undefined)}
       </div>
       {/* Was nur dich betrifft: wer angemeldet ist, Aussehen, Abmelden. */}
@@ -160,8 +169,9 @@ const SECTIONS: { id: string; label: string; icon: string; scope: string }[] = [
   { id: 'darstellung', label: 'Darstellung', icon: 'sun', scope: 'Nur für diesen Browser.' },
   { id: 'benachrichtigungen', label: 'Benachrichtigungen', icon: 'inbox', scope: 'Browser-Hinweise gelten nur hier, Ruhezeiten für das ganze Team.' },
   { id: 'daten', label: 'Daten & Nutzung', icon: 'runs', scope: 'Verbrauch, Speicher und Sicherung.' },
-  // Nur in der Mac-App (desktop/): mit welchem Server sie verbunden ist.
+  // Nur in den Apps (desktop/, ios/): mit welchem Server sie verbunden sind.
   ...(inDesktop ? [{ id: 'desktop', label: 'Desktop-App', icon: 'cloud', scope: 'Nur für die Teamwerk-App auf diesem Mac.' }] : []),
+  ...(inIOS ? [{ id: 'desktop', label: 'iPhone-App', icon: 'cloud', scope: 'Nur für die Teamwerk-App auf diesem iPhone.' }] : []),
 ];
 
 /** models/freiraum: die Ansichten kommen aus App.tsx herein, damit settings.tsx App nicht importieren muss. */
@@ -193,10 +203,41 @@ export function Settings({ s, section, onKeys, models, freiraum }: { s: State; s
   );
 }
 
-type DeskStatus = { server: string | null; servers: string[]; autostart: boolean; keepInTray: boolean; online: boolean | null };
+type DeskStatus = { server: string | null; servers: string[]; autostart: boolean; keepInTray: boolean; online: boolean | null; icon?: string; icons?: { id: string; label: string }[] };
+
+/** Vorschau der App-Symbole (Bilder: ios/scripts/make-icon.swift). */
+function IconArt({ id }: { id: string }) {
+  if (id === 'glut') return <svg viewBox="0 0 40 40" className="dicon-flat"><polygon points="11,4.5 29,4.5 37.5,20 29,35.5 11,35.5 2.5,20" /><rect x="13.5" y="14.5" width="4" height="9" rx="2" /><rect x="22.5" y="14.5" width="4" height="9" rx="2" /></svg>;
+  if (id === 'team') return <><span className="dicon-b1"><Bot color="violet" shape="nut" size={22} /></span><span className="dicon-b2"><Bot color="mint" shape="nut" size={22} /></span><span className="dicon-b3"><Bot color="ember" shape="nut" size={30} /></span></>;
+  return <Bot color="ember" shape="nut" size={40} />;
+}
+
+/** iPhone-App: App-Symbol wählen. iOS bestätigt den Wechsel mit einem eigenen Hinweis. */
+function IconPicker({ st, reload }: { st: DeskStatus; reload: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const pick = async (id: string) => {
+    if (busy || id === st.icon) return;
+    setBusy(id);
+    try { await deskTry('set_icon', { id }); reload(); } catch (e) { toast((e as Error).message); } finally { setBusy(null); }
+  };
+  return (
+    <section className="card">
+      <h3>App-Symbol</h3>
+      <p className="mut">So sieht Teamwerk auf deinem Home-Bildschirm aus.</p>
+      <div className="dicons" role="radiogroup" aria-label="App-Symbol">
+        {st.icons!.map((x) => (
+          <button key={x.id} role="radio" aria-checked={st.icon === x.id} className={'dicon-opt' + (st.icon === x.id ? ' on' : '')} disabled={!!busy} onClick={() => void pick(x.id)}>
+            <span className={'dicon v-' + x.id}><IconArt id={x.id} /></span>
+            <small>{x.label}</small>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
 const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u; } };
 
-/** Mac-App: Verbindung, Server wechseln und hinzufügen, App-Schalter. Alles hier, ohne eigenes Fenster. */
+/** Mac- und iPhone-App: Verbindung, Server wechseln und hinzufügen, App-Schalter (nur Mac). Alles hier, ohne eigenes Fenster. */
 function DesktopSection() {
   const offline = useOffline();
   const [st, setSt] = useState<DeskStatus | null>(null);
@@ -253,7 +294,9 @@ function DesktopSection() {
         {note && <p className={note.ok ? 'dnote ok' : 'dnote err'} role={note.ok ? 'status' : 'alert'}><Icon n={note.ok ? 'check' : 'x'} size={14} />{note.text}</p>}
       </section>
 
-      {st && (
+      {st?.icons && inIOS && <IconPicker st={st} reload={() => void load()} />}
+
+      {st && inDesktop && (
         <section className="card">
           <h3>App auf diesem Mac</h3>
           <Toggle on={st.autostart} icon="laptop" title="Beim Anmelden am Mac starten" sub="Freigaben kommen auch an, wenn du Teamwerk nicht geöffnet hast." onClick={() => void prefs({ autostart: !st.autostart })} />
@@ -269,35 +312,49 @@ function TeamSection({ s }: { s: State }) {
   const boxes = s.settings.boxes;
   const [edit, setEdit] = useState<string | null>(null);
   const [add, setAdd] = useState('');
-  const count = (b: string) => s.agents.filter((a) => a.box === b).length;
+  const inTeam = (b: string) => s.agents.filter((a) => !a.isChief && a.box === b);
+  const count = (b: string) => inTeam(b).length;
+  const leadOf = (b: string) => inTeam(b).find((a) => a.id === s.settings.leads?.[b]) ?? inTeam(b)[0];
+  const admin = canAdmin(s);
+  const setLead = (team: string, agentId: string) => { const a = inTeam(team).find((x) => x.id === agentId); if (a && a.id !== leadOf(team)?.id) act(call('PATCH', '/settings', { lead: { team, agentId } })).then((r) => r && toast(`${a.name} leitet jetzt Team „${team}“.`)); };
+  const saveWorkspace = (el: HTMLInputElement) => {
+    const v = el.value.trim();
+    if (!v) { el.value = s.settings.workspace; return; }
+    if (v !== s.settings.workspace) act(call('PATCH', '/settings', { workspace: v })).then((r) => r && toast('Gespeichert.'));
+  };
   const setBoxes = (next: string[]) => act(call('PATCH', '/settings', { boxes: next }));
   const move = (i: number, d: number) => { const n = [...boxes]; [n[i], n[i + d]] = [n[i + d], n[i]]; setBoxes(n); };
-  const rename = (from: string, to: string) => { setEdit(null); if (to.trim() && to.trim() !== from) act(call('PATCH', '/settings', { renameBox: { from, to: to.trim() } })).then((r) => r && toast('Bereich umbenannt.')); };
+  const rename = (from: string, to: string) => { setEdit(null); if (to.trim() && to.trim() !== from) act(call('PATCH', '/settings', { renameBox: { from, to: to.trim() } })).then((r) => r && toast('Team umbenannt.')); };
   return (
     <section className="card">
       <h3>Allgemein</h3>
+      <AdminOnly s={s} what="Teamname und Teams" />
       <div className="form flat">
-        <label>Firma oder Projekt<input defaultValue={s.settings.workspace} placeholder="z. B. Beispiel GmbH" maxLength={60} onBlur={(e) => e.target.value.trim() && e.target.value !== s.settings.workspace && act(call('PATCH', '/settings', { workspace: e.target.value.trim() })).then(() => toast('Gespeichert.'))} /></label>
-        <label>Wie soll dich das Dashboard begrüßen?<input defaultValue={p.name} placeholder="Dein Vorname" maxLength={30} onBlur={(e) => e.target.value.trim() !== p.name && setPrefs({ name: e.target.value.trim() })} /></label>
+        <label>Firma oder Projekt<input key={s.settings.workspace} defaultValue={s.settings.workspace} placeholder="z. B. Beispiel GmbH" maxLength={60} disabled={!admin} onBlur={(e) => saveWorkspace(e.target)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
+        {/* Mit Anmeldung kommt dein Name aus der Mitgliederliste, dort änderst du ihn auch. */}
+        {!s.me.id && <label>Dein Name<input defaultValue={p.name} placeholder="Dein Vorname" maxLength={30} onBlur={(e) => e.target.value.trim() !== p.name && setPrefs({ name: e.target.value.trim() })} /></label>}
       </div>
-      <div className="sub-h"><b>Bereiche</b><small>Gruppieren die Agenten in der Seitenleiste und auf dem Dashboard.</small></div>
+      <div className="sub-h"><b>Teams</b><small>Jedes Team hat eine Leitung, die Aufträge im Team verteilt. Die Koordination gibt Aufträge an die Teams.</small></div>
       <ul className="boxlist">
         {boxes.map((b, i) => (
           <li key={b}>
             <span className="grip mono">{String(i + 1).padStart(2, '0')}</span>
             {edit === b
-              ? <input autoFocus defaultValue={b} aria-label="Neuer Name" maxLength={40} onBlur={(e) => rename(b, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEdit(null); }} />
-              : <button className="grow boxname" onClick={() => setEdit(b)} title="Umbenennen">{b}</button>}
+              ? <input autoFocus defaultValue={b} aria-label="Neuer Name" maxLength={40} onBlur={(e) => rename(b, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { (e.target as HTMLInputElement).value = b; setEdit(null); } }} />
+              : admin ? <button className="grow boxname" onClick={() => setEdit(b)} title="Umbenennen">{b}</button> : <span className="grow boxname">{b}</span>}
             <small className="faint">{count(b) ? `${count(b)} ${count(b) === 1 ? 'Agent' : 'Agenten'}` : 'leer'}</small>
-            <button className="mini" aria-label={`${b} nach oben`} disabled={i === 0} onClick={() => move(i, -1)}><Icon n="send" size={14} /></button>
-            <button className="mini flip" aria-label={`${b} nach unten`} disabled={i === boxes.length - 1} onClick={() => move(i, 1)}><Icon n="send" size={14} /></button>
-            <button className="mini" aria-label={`${b} entfernen`} title={count(b) ? 'Hat noch Agenten' : 'Entfernen'} disabled={!!count(b) || boxes.length < 2} onClick={() => setBoxes(boxes.filter((x) => x !== b))}><Icon n="trash" size={14} /></button>
+            {count(b) > 1 && (admin
+              ? <span className="box-lead"><small className="faint">Leitung</small><Select variant="bare" label={`Leitung von ${b}`} value={leadOf(b)!.id} options={inTeam(b).map((a) => ({ value: a.id, label: a.name }))} onChange={(v) => setLead(b, v)} /></span>
+              : <small className="faint">· Leitung: {leadOf(b)!.name}</small>)}
+            <button className="mini" aria-label={`${b} nach oben`} disabled={!admin || i === 0} onClick={() => move(i, -1)}><Icon n="send" size={14} /></button>
+            <button className="mini flip" aria-label={`${b} nach unten`} disabled={!admin || i === boxes.length - 1} onClick={() => move(i, 1)}><Icon n="send" size={14} /></button>
+            <button className="mini" aria-label={`${b} entfernen`} title={count(b) ? 'Hat noch Agenten. Verschieb sie zuerst in ein anderes Team.' : boxes.length < 2 ? 'Das letzte Team bleibt' : 'Entfernen'} disabled={!admin || !!count(b) || boxes.length < 2} onClick={() => setBoxes(boxes.filter((x) => x !== b))}><Icon n="trash" size={14} /></button>
           </li>
         ))}
       </ul>
-      <form className="keyrow flat" onSubmit={(e) => { e.preventDefault(); const v = add.trim(); if (!v) return; if (boxes.includes(v)) return toast(`„${v}“ gibt es schon.`); setBoxes([...boxes, v]).then((r) => r && setAdd('')); }}>
-        <input value={add} onChange={(e) => setAdd(e.target.value)} placeholder="Neuer Bereich, z. B. Recruiting" maxLength={40} aria-label="Neuer Bereich" /><button className="btn small" disabled={!add.trim()}>Hinzufügen</button>
-      </form>
+      {admin && <form className="keyrow flat" onSubmit={(e) => { e.preventDefault(); const v = add.trim(); if (!v) return; if (boxes.includes(v)) return toast(`„${v}“ gibt es schon.`); setBoxes([...boxes, v]).then((r) => r && setAdd('')); }}>
+        <input value={add} onChange={(e) => setAdd(e.target.value)} placeholder="Neues Team, z. B. Recruiting" maxLength={40} aria-label="Neues Team" /><button className="btn small" disabled={!add.trim()}>Hinzufügen</button>
+      </form>}
     </section>
   );
 }
@@ -350,7 +407,13 @@ function AlertsSection() {
 function QuietSection({ s }: { s: State }) {
   const q = s.settings.quiet ?? { on: false, from: '22:00', to: '07:00' };
   const tg = !!s.settings.hasTelegramToken && !!s.settings.notify?.chatId;
+  const admin = canAdmin(s);
+  // Eigene Kopie der Zeiten: sonst springt das Feld beim Tippen zurück, bis der Server geantwortet hat.
+  const [ft, setFt] = useState({ from: q.from, to: q.to });
+  useEffect(() => setFt({ from: q.from, to: q.to }), [q.from, q.to]);
   const set = (b: Partial<typeof q>) => act(call('PATCH', '/settings', { quiet: { ...q, ...b } }));
+  // Beide Zeiten aus der lokalen Kopie mitschicken: sonst setzt ein zweites Feld, bevor der Server geantwortet hat, das erste zurück.
+  const time = (k: 'from' | 'to', v: string) => { if (!v) return; const next = { ...ft, [k]: v }; setFt(next); if (v !== q[k]) set(next); };
   const held = s.approvals.filter((a: any) => a.tgHeld && a.status === 'open').length;
   const m = new Date().getHours() * 60 + new Date().getMinutes();
   const [f, t] = [q.from, q.to].map((x) => { const [h, mm] = x.split(':').map(Number); return h * 60 + mm; });
@@ -358,11 +421,12 @@ function QuietSection({ s }: { s: State }) {
   return (
     <section className="card">
       <h3>Ruhezeiten für Telegram</h3>
-      <Toggle on={q.on} title="Telegram nachts stumm" onClick={() => set({ on: !q.on })}
+      <AdminOnly s={s} what="die Ruhezeiten" />
+      <Toggle on={q.on} title="Telegram nachts stumm" disabled={!admin} onClick={() => set({ on: !q.on })}
         sub={!tg ? <>Gilt für Freigaben per Telegram. Verbinde den Bot unter <a href="#/settings/freiraum">Einstellungen → Freiraum</a>.</> : 'Freigaben warten in der Inbox und kommen gesammelt aufs Handy, sobald die Ruhezeit endet.'}>
         <div className="times">
-          <label>von<input type="time" value={q.from} onChange={(e) => e.target.value && set({ from: e.target.value })} /></label>
-          <label>bis<input type="time" value={q.to} onChange={(e) => e.target.value && set({ to: e.target.value })} /></label>
+          <label>von<input type="time" value={ft.from} disabled={!admin} onChange={(e) => time('from', e.target.value)} /></label>
+          <label>bis<input type="time" value={ft.to} disabled={!admin} onChange={(e) => time('to', e.target.value)} /></label>
           {now && <span className="pill waiting">gerade Ruhezeit{held ? ` · ${held} wartet` : ''}</span>}
         </div>
       </Toggle>
@@ -382,6 +446,7 @@ function DataSection({ s }: { s: State }) {
   const per = s.agents.map((a) => ({ a, n: runs.filter((r) => r.agentId === a.id).length, c: runs.filter((r) => r.agentId === a.id).reduce((x, r) => x + (r.costUsd ?? 0), 0) })).filter((x) => x.n).sort((x, y) => y.c - x.c || y.n - x.n);
   const max = Math.max(...per.map((x) => x.c), 0.0001);
   const api = s.settings.provider === 'apikey';
+  const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
   return (
     <section className="card">
       <h3>Nutzung <small className="faint">letzte 30 Tage</small></h3>
@@ -401,10 +466,10 @@ function DataSection({ s }: { s: State }) {
         </div>
       )}
       <div className="row data-row">
-        <span className="grow mut small">{st ? `Datenbank ${(st.bytes / 1024).toFixed(0)} KB · ${st.messages} Nachrichten · ${st.runs} Läufe gespeichert · Zeitzone des Servers ${st.tz}` : ' '}</span>
-        <a className="btn ghost small" href="/api/export" download onClick={(e) => { e.currentTarget.href = withToken('/api/export'); }}><Icon n="file" size={14} />Sicherung herunterladen</a>
+        <span className="grow mut small">{st ? `Datenbank ${size(st.bytes)} · ${st.messages} Nachrichten · ${st.runs} Läufe gespeichert · Zeitzone des Servers ${st.tz}` : ' '}</span>
+        {canAdmin(s) && <a className="btn ghost small" href="/api/export" download onClick={(e) => { e.currentTarget.href = withToken('/api/export'); }}><Icon n="file" size={14} />Sicherung herunterladen</a>}
       </div>
-      <p className="faint small">Die Sicherung enthält Agenten, Gespräche, Automationen und Wissen. Schlüssel und Token bleiben in <code>data/secrets.json</code>.</p>
+      <p className="faint small">{canAdmin(s) ? <>Die Sicherung enthält Agenten, Gespräche, Automationen und Wissen. Schlüssel und Token bleiben in <code>data/secrets.json</code>.</> : 'Sicherungen laden nur Admins herunter.'}</p>
     </section>
   );
 }

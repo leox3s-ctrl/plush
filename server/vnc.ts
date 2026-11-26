@@ -43,12 +43,15 @@ export function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer
     if (!agent?.tools.includes('computer')) return refuse(socket, 404, 'Not Found');
     const st = await status(agentId);
     if (st.state !== 'running' || !st.vncPort) return refuse(socket, 409, 'Conflict');
+    // The browser may have gone while we checked: its 'close' is already past, the viewer would count forever.
+    if (socket.destroyed) return;
 
     const up = net.connect(st.vncPort, '127.0.0.1');
     let counted = false;
     const close = () => { up.destroy(); socket.destroy(); if (counted) { counted = false; viewing(agentId, -1); } };
     up.on('error', close); up.on('close', close); socket.on('close', close);
     up.on('connect', () => {
+      if (socket.destroyed) return close();
       // The browser's handshake, minus anything personal (token in the URL, cookies, auth), to websockify in the container.
       const lines = ['GET /websockify HTTP/1.1', `Host: 127.0.0.1:${st.vncPort}`];
       for (let i = 0; i < req.rawHeaders.length; i += 2) {

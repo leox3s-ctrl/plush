@@ -33,7 +33,7 @@ export const suggestKey = (name: string) =>
   name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'SS').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^[^A-Z]+|_+$/g, '').slice(0, 40);
 export type ProviderT = 'subscription' | 'token' | 'apikey' | 'custom';
 export type CustomT = { baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer' };
-export type SettingsT = { workspace: string; provider: ProviderT; defaultModel: string; custom?: CustomT; hasCustomKey?: boolean; customKeyTail?: string; mode: ModeT; rules: string; boxes: string[]; hasApiKey: boolean; apiKeyTail: string; hasToken: boolean; tokenTail: string; notify?: { telegram: boolean; chatId: string }; quiet?: { on: boolean; from: string; to: string }; hasTelegramToken?: boolean; telegramTokenTail?: string; telegramConflict?: number; telegramChat?: { on: boolean; links: TgLinkT[] } };
+export type SettingsT = { workspace: string; provider: ProviderT; defaultModel: string; custom?: CustomT; hasCustomKey?: boolean; customKeyTail?: string; mode: ModeT; rules: string; boxes: string[]; leads?: Record<string, string>; hasApiKey: boolean; apiKeyTail: string; hasToken: boolean; tokenTail: string; notify?: { telegram: boolean; chatId: string }; quiet?: { on: boolean; from: string; to: string }; hasTelegramToken?: boolean; telegramTokenTail?: string; telegramConflict?: number; telegramChat?: { on: boolean; links: TgLinkT[] } };
 export type TgLinkT = { chatId: string; name: string; username?: string; agentId: string; linkedAt: number; lastAt?: number };
 export type LogT = { id: string; ts: number; who: string; what: string };
 export type GroupMemberT = { agentId: string; role: string; brief: string };
@@ -61,12 +61,12 @@ function apply(ev: any) {
   if (ev.type === 'mine') { applyRemote(ev); return; }
   if (!state) return;
   if (ev.type === 'upsert') {
-    const arr = (state as any)[ev.coll] as any[];
+    const arr = ((state as any)[ev.coll] ?? []) as any[];
     const i = arr.findIndex((x) => x.id === ev.item.id);
     state = { ...state, [ev.coll]: i >= 0 ? arr.map((x, j) => (j === i ? ev.item : x)) : [...arr, ev.item] };
     if (ev.coll === 'members' && ev.item.id === state.me?.id) state = { ...state, me: { ...state.me, name: ev.item.name, role: ev.item.role } };
   } else if (ev.type === 'remove') {
-    state = { ...state, [ev.coll]: ((state as any)[ev.coll] as any[]).filter((x) => x.id !== ev.id) };
+    state = { ...state, [ev.coll]: (((state as any)[ev.coll] ?? []) as any[]).filter((x) => x.id !== ev.id) };
   } else if (ev.type === 'settings') {
     state = { ...state, settings: { ...state.settings, ...ev.item } };
   } else if (ev.type === 'delta') {
@@ -81,14 +81,22 @@ function apply(ev: any) {
 
 /** Server lehnt die Anmeldung ab (401/403): Text für den Hinweis, sonst null. */
 let denied: string | null = null;
+/** Grund dazu: 'not_allowed' (nicht freigeschaltet) oder 'auth' (Anmeldung fehlt oder ist abgelaufen). */
+let deniedCode: 'not_allowed' | 'auth' | null = null;
 export const useDenied = () => useSyncExternalStore(subscribe, () => denied);
+export const useDeniedCode = () => useSyncExternalStore(subscribe, () => deniedCode);
 const checkAuth = async (r: Response) => {
   if (r.status !== 401 && r.status !== 403) return;
   const j = await r.clone().json().catch(() => ({}));
   // 403 „forbidden“ heißt nur: deine Rolle darf das nicht. Das ist ein normaler Fehler, kein Rauswurf.
   if (j.code === 'forbidden') return;
-  if (denied !== (j.error || 'Kein Zugang.')) { denied = j.error || 'Kein Zugang.'; notify(); }
+  const text = j.error || 'Kein Zugang.';
+  if (denied !== text) { denied = text; deniedCode = r.status === 401 ? 'auth' : 'not_allowed'; notify(); }
   throw new Error(denied!);
+};
+/** Netzwerkfehler (Server weg, offline) mit verständlichem Text statt „Failed to fetch“. */
+const net = async (url: string, init?: RequestInit) => {
+  try { return await fetch(url, init); } catch { throw new Error('Der Server ist gerade nicht erreichbar. Prüf deine Verbindung.'); }
 };
 
 /** Ein älterer Server (noch nicht neu gestartet) kennt Mitglieder noch nicht. Dann gilt: nur du, als Admin. */
@@ -96,6 +104,8 @@ const withDefaults = (j: any): State => ({ ...j, members: j.members ?? [], fixed
 async function load() {
   const r = await fetch('/api/state', { headers: await authHeaders() });
   await checkAuth(r);
+  // Ein Fehler (z. B. 500 mit { error }) darf den Zustand nicht durch ein halbes Objekt ersetzen.
+  if (!r.ok) throw new Error('state ' + r.status);
   state = withDefaults(await r.json());
   hydrate(state.me.id, state.mine);
   notify();
@@ -104,26 +114,37 @@ let booted = false;
 export function boot() {
   if (booted) return;
   booted = true;
-  load().catch(() => { if (!denied) { offline = true; notify(); } });
+  const reload = () => load().catch(() => { if (!denied) { offline = true; notify(); } });
+  void reload();
   let es: EventSource | null = null;
   let retry = 0;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   const connect = () => {
+    if (timer) { clearTimeout(timer); timer = null; }
     es?.close();
     es = new EventSource(withToken('/api/events'));
     es.onopen = () => { retry = 0; };
-    es.onmessage = (e) => { if (offline) { offline = false; void load(); } apply(JSON.parse(e.data)); };
+    es.onmessage = (e) => {
+      // Nach einer Unterbrechung alles neu laden; scheitert das, bleibt der Hinweis stehen und der nächste Ping versucht es wieder.
+      if (offline) { offline = false; notify(); void reload(); }
+      let ev: any;
+      try { ev = JSON.parse(e.data); } catch { return; }
+      apply(ev);
+    };
     es.onerror = () => {
       if (!offline && !denied) { offline = true; notify(); }
       // Bei 401/403 oder falscher Antwort gibt EventSource auf; dann selbst neu verbinden (mit frischem Token).
-      if (es?.readyState === EventSource.CLOSED && !denied) setTimeout(connect, Math.min(30000, 2000 * 2 ** retry++));
+      if (es?.readyState === EventSource.CLOSED && !denied && !timer) timer = setTimeout(connect, Math.min(30000, 2000 * 2 ** retry++));
     };
   };
   connect();
   onTokenRefresh(connect);
+  // Netz wieder da: nicht erst auf den nächsten Versuch nach bis zu 30 s warten.
+  addEventListener('online', () => { if (offline && !denied) { retry = 0; connect(); } });
 }
 
 export async function call<T = any>(method: string, url: string, body?: unknown): Promise<T> {
-  const r = await fetch('/api' + url, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(await authHeaders()) }, body: body ? JSON.stringify(body) : undefined });
+  const r = await net('/api' + url, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(await authHeaders()) }, body: body ? JSON.stringify(body) : undefined });
   await checkAuth(r);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error || 'Das hat nicht geklappt.'), { data: j });
@@ -135,17 +156,22 @@ export function ago(t: number) {
   const m = Math.round((Date.now() - t) / 60000);
   if (m < 1) return 'gerade eben';
   if (m < 60) return `vor ${m} Min.`;
-  if (m < 60 * 24) return `vor ${Math.round(m / 60)} Std.`;
-  return new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+  if (m < 60 * 24) return `vor ${Math.min(23, Math.round(m / 60))} Std.`;
+  const d = new Date(t);
+  return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
 }
 export function when(t: number) {
   const c = new Date(t), n = new Date();
   const d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
   const dd = Math.round((new Date(c.getFullYear(), c.getMonth(), c.getDate()).getTime() - d0) / 864e5);
   const z = clock(t);
-  return dd === 0 ? `heute ${z}` : dd === 1 ? `morgen ${z}` : `${c.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })} ${z}`;
+  return dd === 0 ? `heute ${z}` : dd === 1 ? `morgen ${z}` : dd === -1 ? `gestern ${z}` : `${c.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })} ${z}`;
 }
-export const dur = (ms: number) => (ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.floor(ms / 60000)} min ${Math.round((ms % 60000) / 1000)} s`);
+/** Dauer: erst auf ganze Sekunden runden (sonst „1 min 60 s“), ab einer Stunde in h und min. */
+export const dur = (ms: number) => {
+  const s = Math.max(1, Math.round(ms / 1000));
+  return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+};
 export const DAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 /** Hours between runs of an hourly routine (1 = every full hour). */
 export const everyOf = (r: { every?: number }) => Math.min(12, Math.max(1, Math.round(Number(r.every) || 1)));

@@ -191,10 +191,18 @@ function Cases() {
     <section id="einsatz" className="lp-sec">
       <div className="lp-head rv"><span className="lp-kicker">Einsatzbereiche</span><h2>Wo Teamwerk in deinem Unternehmen mit anpackt</h2>
         <p>Jede Abteilung bekommt Agenten mit eigener Rolle, eigenem Wissen und Zugriff nur auf die Werkzeuge, die sie braucht.</p></div>
-      <div className="lp-cases rv" onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)}>
-        <div className="lp-tabs" role="tablist">
+      <div className="lp-cases rv" onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)}
+        onFocus={() => setHold(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHold(false); }}>
+        <div className="lp-tabs" role="tablist" aria-label="Einsatzbereiche" onKeyDown={(e) => {
+          // Pfeiltasten wechseln den Bereich, wie bei Tabs üblich.
+          const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+          if (!d) return;
+          e.preventDefault();
+          const i = (CASES.indexOf(c) + d + CASES.length) % CASES.length;
+          pick(i); (e.currentTarget.children[i] as HTMLElement | undefined)?.focus();
+        }}>
           {CASES.map((x, i) => (
-            <button key={x.key} role="tab" aria-selected={x === c} className={x === c ? 'on' : ''} onClick={() => pick(i)}>
+            <button key={x.key} role="tab" aria-selected={x === c} tabIndex={x === c ? 0 : -1} className={x === c ? 'on' : ''} onClick={() => pick(i)}>
               <Icon n={x.icon} size={16} /><span>{x.label}</span>
               {x === c && <i key={n} className={`lp-prog${hold ? ' held' : ''}`} />}
             </button>

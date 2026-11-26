@@ -181,7 +181,7 @@ body.lp-body, body.lp-body #root { height: auto; min-height: 100%; }
   .lp-final { margin-top: 64px; }
 }
 @media (max-width: 560px) {
-  .lp-tabs { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
+  .lp-tabs { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; margin: -4px -16px 0; padding: 4px 16px; scrollbar-width: none; }
   .lp-tabs button { flex: none; }
   .lp-case { padding: 16px; }
   .lp-case h3 { font-size: 18px; }

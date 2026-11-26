@@ -92,3 +92,14 @@
 .fr-pick.m-full .fr-level i.on { background: var(--warn); }
 .fr-team { font-style: normal; font: 500 10px var(--mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); border: 1px solid var(--line2); border-radius: 4px; padding: 0 4px; }
 .fr-pick .sel-lbl { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Nur ansehen: Mitglieder ohne Admin-Rechte */
+.fr-modes.ro .fr-mode { cursor: default; }
+.fr-ro { flex: none; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--mut); padding: 0 6px; }
+.fr-pick.fr-ro.m-auto { color: var(--signal-hi); }
+.fr-pick.fr-ro.m-full { color: var(--warn); }
+.fr-none { padding: 10px 12px; }
+.fr-rules textarea[readonly] { cursor: default; }
+
+/* Telegram-Karte (telegram.tsx): neuer Code unter dem Befehl */
+.tg-invite > .btn { align-self: flex-start; }

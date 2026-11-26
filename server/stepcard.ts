@@ -59,7 +59,7 @@ function resultText(content: unknown): string {
   return '';
 }
 
-const FAILED = /^(nicht freigegeben|der mensch hat das nicht freigegeben|fehler|ungültig|der text ist leer|mit telegram ist (noch )?niemand|nicht eindeutig|keine berechtigung)/i;
+const FAILED = /^(nicht freigegeben|der mensch hat das nicht freigegeben|fehler|ungültig|der text ist leer|mit telegram ist (noch )?niemand|der chat über telegram ist in teamwerk ausgeschaltet|nicht eindeutig|kein eindeutiges teammitglied|die aufgabe \(task\) ist leer|zu viele übergaben|keine berechtigung)/i;
 
 /** Fills in what only the result knows: success, and the sources of a web search. */
 export function finishCard(card: StepCard | undefined, content: unknown, isError: boolean): { card?: StepCard; ok: boolean } {

@@ -7,6 +7,7 @@ import { go, act, toast, modelOpts, modelShown, typing, calm, markSeen } from '.
 import { newThread } from './threads';
 import { saveSynced } from './sync';
 import { useRecorder, RecordBar, VoiceNote, canRecord } from './voice';
+import './chatbg.css';
 import { ActionCards, Check, DecidedCard, LiveCards, LiveNow, Open, decidedApproval, fileNote, stepIcon } from './widgets';
 
 /* ---------------- helpers ---------------- */
@@ -37,7 +38,13 @@ function offered(t: string): string[] {
 }
 export const cleanLive = (t: string) => splitReplies(t).text.replace(/\[\[Reaktion:[^\]]*\]\]/g, '').replace(/\[\[[^\]]*$/, '').trimEnd();
 export const plus = (ms: number) => (ms < 1000 ? '0 s' : dur(ms));
-const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast('Kopiert.'), () => toast('Kopieren hat nicht geklappt.'));
+// Ohne HTTPS gibt es navigator.clipboard nicht; dann soll eine Meldung kommen statt eines stillen Fehlers.
+// Der Aufruf bleibt synchron im Klick, sonst verweigert WebKit (Safari, Mac-App) das Schreiben mangels Nutzergeste.
+const copy = (t: string) => {
+  let p: Promise<void>;
+  try { p = navigator.clipboard.writeText(t); } catch (e) { p = Promise.reject(e); }
+  p.then(() => toast('Kopiert.'), () => toast('Kopieren hat nicht geklappt.'));
+};
 const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Highlights @Name mentions of real teammates. */
@@ -52,6 +59,23 @@ export function Mentions({ s, text }: { s: State; text: string }) {
 function Event({ icon, tone = '', children, to }: { icon: string; tone?: string; children: ReactNode; to?: string }) {
   const body = <><span className="ev-ic"><Icon n={icon} size={13} /></span><span className="ev-tx">{children}</span></>;
   return to ? <button className={'ev-line ' + tone} onClick={() => go(to)}>{body}</button> : <div className={'ev-line ' + tone}>{body}</div>;
+}
+
+/** Von einer Automation oder einem Webhook gestartet: eine schmale Trennlinie im Verlauf statt einer Blase; der Auftrag klappt auf Klick auf. */
+function Trigger({ m }: { m: MessageT }) {
+  const [open, setOpen] = useState(false);
+  const kind = m.by?.startsWith('Webhook') ? 'Webhook' : 'Automation';
+  const name = m.by?.match(/„(.+)“/)?.[1];
+  return (
+    <div className="msg trig">
+      <button className={'trig-line' + (open ? ' open' : '')} onClick={() => setOpen(!open)} aria-expanded={open} title={open ? 'Auftrag ausblenden' : 'Auftrag der Automation anzeigen'}>
+        <i aria-hidden="true" />
+        <span className="trig-chip"><Icon n="clock" size={12} /><span>{kind}</span>{name && <b>{name}</b>}<time>{clock(m.ts)}</time><Icon n="chev" size={11} /></span>
+        <i aria-hidden="true" />
+      </button>
+      {open && <div className="trig-body">{m.text}</div>}
+    </div>
+  );
 }
 
 /** With s, decisions a person made show as a small card (question and answer, or what was approved). */
@@ -94,7 +118,7 @@ function TeamBlock({ s, runs }: { s: State; runs: RunT[] }) {
 /* ---------------- files ---------------- */
 export type FileRef = { agentId: string; path: string; name: string };
 export function FileCard({ f, open, note }: { f: FileRef; open: (f: FileRef) => void; note?: string }) {
-  const ext = f.name.split('.').pop()?.toUpperCase().slice(0, 4) ?? '';
+  const ext = f.name.includes('.') ? f.name.split('.').pop()!.toUpperCase().slice(0, 4) : '';
   return (
     <button className="file-card" onClick={() => open(f)}>
       <span className="fc-ic">{ext || <Icon n="file" size={14} />}</span>
@@ -195,7 +219,7 @@ export function ApprovalCard({ s, a, compact, active, onPick }: { s: State; a: A
 
 /* ---------------- suggestions for @ and / ---------------- */
 type Item = { key: string; label: string; sub?: string; agent?: AgentT; insert: string; whole?: boolean };
-/** Shared by the chat composer and the dashboard: @ brings in a teammate, / offers ready-made orders. */
+/** Shared by the chat composer and the Werkstatt: @ brings in a teammate, / offers ready-made orders. */
 export function useSuggest(s: State, el: RefObject<HTMLTextAreaElement | HTMLInputElement | null>, text: string, setText: (t: string) => void, o: { self?: AgentT; slash?: Item[] }) {
   const [st, setSt] = useState<{ kind: '@' | '/'; q: string; start: number; i: number } | null>(null);
   const items: Item[] = !st ? [] : st.kind === '@'
@@ -240,8 +264,10 @@ export function useSuggest(s: State, el: RefObject<HTMLTextAreaElement | HTMLInp
 type Up = { name: string; path: string; size: number };
 type Voice = { path: string; ms: number };
 
-type ComposerApi = { fill: (t: string) => void; send: (t: string) => void };
-function Composer({ s, agent, busy, api, onSend }: { s: State; agent: AgentT; busy: boolean; api: RefObject<ComposerApi | null>; onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown> }) {
+type ComposerApi = { fill: (t: string) => void; send: (t: string) => void; upload: (list: FileList) => void };
+/** Höchstens so viele Dateien nimmt der Server pro Auftrag an. */
+const MAX_FILES = 10;
+function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State; agent: AgentT; busy: boolean; elsewhere?: string; waits?: boolean; api: RefObject<ComposerApi | null>; onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown> }) {
   const [text, setText] = useState('');
   const [files, setFiles] = useState<Up[]>([]);
   const [loading, setLoading] = useState(0);
@@ -256,13 +282,16 @@ function Composer({ s, agent, busy, api, onSend }: { s: State; agent: AgentT; bu
   const sg = useSuggest(s, ta, text, setText, { self: agent, slash });
   useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = Math.min(e.scrollHeight, 200) + 'px'; } }, [text]);
   const upload = (list: FileList | File[]) => {
+    let room = MAX_FILES - files.length - loading;
     for (const f of Array.from(list)) {
       if (f.size > 10 * 1024 * 1024) { toast(`${f.name} ist größer als 10 MB.`); continue; }
+      if (room-- <= 0) { toast(`Höchstens ${MAX_FILES} Dateien pro Auftrag.`); break; }
       setLoading((n) => n + 1);
       const r = new FileReader();
       r.onload = () => {
         const data = String(r.result).split(',')[1] ?? '';
-        act(call<Up>('POST', `/agents/${agent.id}/upload`, { name: f.name, data })).then((u) => { if (u) setFiles((x) => [...x, u]); }).finally(() => setLoading((n) => n - 1));
+        // Der Server vergibt eindeutige Pfade; sicherheitshalber trotzdem keinen Pfad doppelt zeigen (gleicher React-Key).
+        act(call<Up>('POST', `/agents/${agent.id}/upload`, { name: f.name, data })).then((u) => { if (u) setFiles((x) => (x.some((y) => y.path === u.path) ? x : [...x, u])); }).finally(() => setLoading((n) => n - 1));
       };
       r.onerror = () => { toast(`${f.name} ließ sich nicht lesen.`); setLoading((n) => n - 1); };
       r.readAsDataURL(f);
@@ -280,21 +309,25 @@ function Composer({ s, agent, busy, api, onSend }: { s: State; agent: AgentT; bu
   };
   const vr = useRecorder(agent.id, () => void voiceDone(false));
   const send = (t = text) => {
-    if (!t.trim() || busy || loading || vr.busy) return;
+    if (!t.trim()) return;
+    // Enter soll nicht einfach nichts tun: sagen, warum es gerade nicht geht. Der Text bleibt stehen.
+    if (busy) { toast(elsewhere ? `${agent.name} arbeitet gerade in „${elsewhere}“. Schick den Auftrag, sobald das fertig ist.` : waits ? `${agent.name} wartet oben auf deine Entscheidung. Antworte dort oder halte den Auftrag an.` : `${agent.name} arbeitet noch. Schick den Auftrag, sobald die Antwort da ist.`); return; }
+    if (loading || vr.busy) { toast(vr.busy ? 'Die Sprachnachricht wird noch verschriftet.' : 'Warte kurz, die Datei lädt noch hoch.'); return; }
     onSend(t.trim(), files.map((f) => f.path)).then((ok) => { if (ok) { setText(''); setFiles([]); sg.close(); } });
   };
-  // Die Vorschläge stehen im leeren Chat oben; sie füllen oder senden über diese Schnittstelle.
-  (api as { current: ComposerApi | null }).current = { fill: (t) => { setText(t); ta.current?.focus(); }, send: (t) => send(t) };
+  // Die Vorschläge stehen im leeren Chat oben; sie füllen oder senden über diese Schnittstelle. Dateien, die auf den Verlauf fallen, landen auch hier.
+  (api as { current: ComposerApi | null }).current = { fill: (t) => { setText(t); ta.current?.focus(); }, send: (t) => send(t), upload };
   return (
     <div className="composer">
       <div className="composer-in">
         <div className={'input' + (drag ? ' drag' : '')}
-          onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(true); } }} onDragLeave={() => setDrag(false)}
-          onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files); } }}>
+          onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(true); } }}
+          onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); }}
+          onDrop={(e) => { setDrag(false); if (e.dataTransfer.files.length) { e.preventDefault(); upload(e.dataTransfer.files); } }}>
           {sg.menu}
           {(files.length > 0 || loading > 0 || vr.busy) && (
             <div className="up-row">
-              {files.map((f) => <span key={f.path} className="up-chip"><Icon n="file" size={13} />{f.name}<button aria-label={`${f.name} entfernen`} onClick={() => setFiles((x) => x.filter((y) => y !== f))}><Icon n="x" size={12} /></button></span>)}
+              {files.map((f) => <span key={f.path} className="up-chip" title={f.name}><Icon n="file" size={13} /><span className="up-name">{f.name}</span><button aria-label={`${f.name} entfernen`} onClick={() => setFiles((x) => x.filter((y) => y !== f))}><Icon n="x" size={12} /></button></span>)}
               {loading > 0 && <span className="up-chip loading"><i className="spin" />lädt hoch …</span>}
               {vr.busy && <span className="up-chip loading"><i className="spin" />Sprachnachricht wird verschriftet …</span>}
             </div>
@@ -302,7 +335,12 @@ function Composer({ s, agent, busy, api, onSend }: { s: State; agent: AgentT; bu
           {vr.on ? <RecordBar ms={vr.ms} levels={vr.levels} canSend={!busy} who={agent.name} onCancel={vr.cancel} onText={() => void voiceDone(false)} onSend={() => void voiceDone(true)} /> : <>
           <textarea ref={ta} rows={1} value={text} placeholder={`Auftrag für ${agent.name} · @ holt Kollegen dazu, / für Vorlagen`} aria-label={`Auftrag für ${agent.name}`}
             onChange={(e) => { setText(e.target.value); sg.scan(e.target.value, e.target.selectionStart ?? e.target.value.length); }}
-            onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); upload(e.clipboardData.files); } }}
+            onPaste={(e) => {
+              // Text aus Word, Excel oder Webseiten bringt oft ein Bild mit; dann soll der Text eingefügt werden, nicht das Bild hochgeladen.
+              const d = e.clipboardData;
+              if (!d.files.length || (d.types.includes('text/html') && d.getData('text/plain').trim())) return;
+              e.preventDefault(); upload(d.files);
+            }}
             onKeyDown={(e) => { if (sg.onKey(e)) return; if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); cycleMode(s, agent); return; } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
             onBlur={() => setTimeout(sg.close, 120)} />
           <div className="input-row">
@@ -312,7 +350,7 @@ function Composer({ s, agent, busy, api, onSend }: { s: State; agent: AgentT; bu
             <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) upload(e.target.files); e.target.value = ''; }} />
             <button className="mini lg" title="Datei anhängen (oder hineinziehen)" aria-label="Datei anhängen" onClick={() => picker.current?.click()}><Icon n="clip" size={16} /></button>
             {canRecord && <button className="mini lg" title="Sprachnachricht aufnehmen" aria-label="Sprachnachricht aufnehmen" disabled={vr.busy} onClick={() => void vr.start()}><Icon n="mic" size={16} /></button>}
-            {busy ? <button className="round stop" aria-label="Anhalten" title="Anhalten" onClick={() => act(call<{ dropped: number }>('POST', `/agents/${agent.id}/stop`)).then((r) => r?.dropped && toast(`Angehalten. ${r.dropped} ${r.dropped === 1 ? 'wartender Auftrag' : 'wartende Aufträge'} verworfen.`))}><Icon n="stop" size={16} /></button>
+            {busy ? <button className="round stop" aria-label="Anhalten" title={elsewhere ? `Anhalten (arbeitet gerade in „${elsewhere}“)` : 'Anhalten'} onClick={() => act(call<{ dropped: number }>('POST', `/agents/${agent.id}/stop`)).then((r) => r?.dropped && toast(`Angehalten. ${r.dropped} ${r.dropped === 1 ? 'wartender Auftrag' : 'wartende Aufträge'} verworfen.`))}><Icon n="stop" size={16} /></button>
               : <button className="round relief" aria-label="Abschicken" title="Abschicken (Enter)" disabled={!text.trim() || loading > 0 || vr.busy} onClick={() => send()}><Icon n="send" size={17} /></button>}
           </div>
           </>}
@@ -362,10 +400,44 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
   const openAp = s.approvals.filter((a) => a.agentId === agent.id && a.status === 'open' && inThread(a.runId));
   const lastAgent = [...msgs].reverse().find((m) => m.from === 'agent');
   useLayoutEffect(() => { const b = box.current; if (b && stick.current) b.scrollTop = b.scrollHeight; }, [msgs.length, live, openAp.length, cur?.steps.length]);
-  useEffect(() => { if (document.visibilityState === 'visible') markSeen(agent.id, msgs.at(-1)?.ts ?? Date.now()); }, [agent.id, msgs.length]);
+  /* Karten klappen animiert auf, Markdown und Bilder wachsen nach: am Ende kleben, solange niemand hochgescrollt hat. Auch wenn das Eingabefeld wächst. */
+  useEffect(() => {
+    const b = box.current;
+    if (!b || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => { if (stick.current) b.scrollTop = b.scrollHeight; });
+    ro.observe(b); if (b.firstElementChild) ro.observe(b.firstElementChild);
+    return () => ro.disconnect();
+  }, []);
+  /* Weit oben im Verlauf: ein Knopf zurück ans Ende, hervorgehoben, wenn inzwischen etwas Neues kam. */
+  const [away, setAway] = useState(false);
+  const [unread, setUnread] = useState(false);
+  const count = useRef(msgs.length);
+  useEffect(() => { if (msgs.length > count.current && !stick.current) setUnread(true); count.current = msgs.length; }, [msgs.length]);
+  const onScroll = (b: HTMLDivElement) => {
+    const d = b.scrollHeight - b.scrollTop - b.clientHeight;
+    stick.current = d < 80;
+    const far = d > 320;
+    if (far !== away) setAway(far);
+    if (!far && unread) setUnread(false);
+  };
+  const toEnd = () => { const b = box.current; if (!b) return; stick.current = true; setUnread(false); b.scrollTo({ top: b.scrollHeight, behavior: calm() ? 'auto' : 'smooth' }); };
+  /* Gelesen ist, was sichtbar war: auch wenn du zum Tab zurückkommst und inzwischen etwas Neues kam. */
+  const lastTs = msgs.at(-1)?.ts;
+  useEffect(() => {
+    const f = () => { if (document.visibilityState === 'visible') markSeen(agent.id, lastTs ?? Date.now()); };
+    f(); document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, [agent.id, lastTs]);
   const known = s.threads?.some((t) => t.id === threadId);
   const composer = useRef<ComposerApi | null>(null);
-  const send = (text: string, files: string[] = [], voice?: Voice) => { stick.current = true; return act(call('POST', `/agents/${agent.id}/message`, { text, ...(files.length ? { files } : {}), ...(voice ? { voice } : {}), ...(known ? { threadId } : {}) })); };
+  /* Doppelklick oder zweimal Enter schickt nicht zweimal (der zweite Versuch käme sonst als Fehler zurück). */
+  const sending = useRef(false);
+  const send = async (text: string, files: string[] = [], voice?: Voice) => {
+    if (sending.current) return undefined;
+    sending.current = true; stick.current = true;
+    try { return await act(call('POST', `/agents/${agent.id}/message`, { text, ...(files.length ? { files } : {}), ...(voice ? { voice } : {}), ...(known ? { threadId } : {}) })); }
+    finally { sending.current = false; }
+  };
   const runOf = (id?: string) => s.runs.find((r) => r.id === id);
   const kids = (runId?: string) => (runId ? s.runs.filter((r) => r.parentRunId === runId) : []);
   const fileRefs = (m: MessageT) => (m.attachments ?? []).filter((a): a is Extract<Attachment, { kind: 'file' }> => a.kind === 'file').map((a) => ({ agentId: m.agentId, path: a.path, name: a.name }));
@@ -380,16 +452,17 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
           {m.by && m.by !== s.me?.name && <span className="msg-by">{m.by}</span>}
           {vo ? <div className="bub voice"><VoiceNote agentId={m.agentId} path={vo.path} ms={vo.ms} /><p className="vn-said" title="Automatisch verschriftet">{m.text}</p></div>
             : <div className="bub"><Mentions s={s} text={m.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '')} /></div>}
-          {m.reaction && <span className="react" title={`Reaktion von ${agent.name}`}>{m.reaction}</span>}
+          {m.reaction && <span className="react" role="img" aria-label={`Reaktion von ${agent.name}: ${m.reaction}`} title={`Reaktion von ${agent.name}`}>{m.reaction}</span>}
           {fs.length > 0 && <div className="files mine">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} />)}</div>}
         </div>
       );
     }
+    if (m.from === 'handoff' && !m.by?.startsWith('Übergabe')) return <Trigger key={m.id} m={m} />;
     if (m.from === 'handoff') {
       const src = s.agents.find((a) => a.name === m.by?.replace(/^Übergabe von /, ''));
       return (
         <div key={m.id} className="msg">
-          <span className="who-line">{src ? <BotLink agent={src} size={18} /> : <Icon n="clock" size={14} />}<b>{m.by?.startsWith('Übergabe') ? m.by : `Ausgelöst von ${m.by ?? 'einem Automation'}`}</b><time>{clock(m.ts)}</time></span>
+          <span className="who-line">{src ? <BotLink agent={src} size={18} /> : <Icon n="arrow" size={14} />}<b>{m.by}</b><time>{clock(m.ts)}</time></span>
           <Fold className="bub ghost" text={m.text} />
         </div>
       );
@@ -408,7 +481,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
         {fs.length > 0 && <div className="files">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} note={fileNote(m.steps, f.path)} />)}</div>}
         <ActionCards s={s} m={m} handoffs={!children.length} />
         <TeamBlock s={s} runs={children} />
-        {isLast && options.length > 0 && <div className="replies">{options.map((o) => <button key={o} className="chip reply" onClick={() => send(o)}>{o}</button>)}</div>}
+        {isLast && options.length > 0 && <div className="replies">{options.map((o) => <button key={o} className="chip reply" disabled={agentBusy} title={agentBusy ? `Erst wenn ${agent.name} fertig ist` : undefined} onClick={() => send(o)}>{o}</button>)}</div>}
         <span className="meta">{r ? <a href={'#/runs/' + r.id}>Lauf ansehen</a> : null}{text ? <button onClick={() => copy(text)}>Kopieren</button> : null}</span>
       </div>
     );
@@ -417,7 +490,9 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
   const steps = cur?.steps ?? [];
   return (
     <>
-      <div className="msgs" ref={box} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }}>
+      <div className={'msgs c-' + agent.color} data-state={openAp.length ? 'wait' : busy ? 'work' : undefined} ref={box} onScroll={(e) => onScroll(e.currentTarget)}
+        onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+        onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); composer.current?.upload(e.dataTransfer.files); } }}>
         <div className="msgs-in">
           {!msgs.length && !busy && (
             <div className="empty"><BotLink agent={agent} size={64} /><h2>{agent.name}</h2><p>{agent.role}</p><p className="mut">Gib den ersten Auftrag. {agent.name} arbeitet selbstständig und fragt, bevor etwas nach außen geht. Mit @ holst du Kollegen dazu.</p>
@@ -429,18 +504,19 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
           {busy && (
             <div className="msg agent live">
               <span className="who-line"><BotLink agent={agent} size={18} status={openAp.length ? 'waiting' : 'running'} /><b>{agent.name}</b>{!openAp.length && <span className="typing" aria-label="arbeitet"><i /><i /><i /></span>}</span>
-              {(steps.length > 0 || !live || openAp.length > 0) && <LiveNow steps={steps} elapsed={cur ? plus(Date.now() - cur.startedAt) : '0 s'} waiting={openAp.length ? (openAp[0].kind === 'question' ? 'wartet auf deine Antwort' : 'wartet auf dein Ja') : undefined} />}
+              {(steps.length > 0 || !live || openAp.length > 0) && <LiveNow steps={steps} elapsed={cur ? plus(Date.now() - cur.startedAt) : '0 s'} since={cur?.startedAt} waiting={openAp.length ? (openAp[0].kind === 'question' ? 'wartet auf deine Antwort' : 'wartet auf dein Ja') : undefined} />}
               {cur && <LiveCards run={cur} hold={openAp.length > 0} />}
               <TeamBlock s={s} runs={kids(cur?.id)} />
               {live && cleanLive(live) ? <div className="bub streaming"><Md text={cleanLive(live)} /></div> : null}
             </div>
           )}
           {openAp.map((a) => <ApprovalCard key={a.id} s={s} a={a} compact />)}
+          {away && <div className="to-end"><button className={unread ? 'on' : ''} onClick={toEnd} title="Zum Ende des Chats"><Icon n="chev" size={13} />{unread ? 'Neue Nachrichten' : 'Nach unten'}</button></div>}
         </div>
       </div>
       {elsewhere && <div className="elsewhere"><span className="dot live" /><span className="grow">{agent.name} arbeitet gerade in <b>„{elsewhere.title}“</b>. Neue Aufträge hier gehen, sobald das fertig ist.</span><button className="btn ghost small" onClick={() => go(elsewhere.groupId ? `g/${elsewhere.groupId}` : `a/${agent.id}/${elsewhere.id}`)}>Ansehen</button></div>}
       {!busy && <LongContext agent={agent} thread={s.threads?.find((t) => t.id === threadId)} />}
-      <Composer s={s} agent={agent} busy={agentBusy} api={composer} onSend={send} />
+      <Composer s={s} agent={agent} busy={agentBusy} elsewhere={elsewhere?.title} waits={busy && openAp.length > 0} api={composer} onSend={send} />
       {preview && <FilePreview f={preview} close={() => setPreview(null)} />}
     </>
   );

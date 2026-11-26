@@ -33,7 +33,7 @@ export function LinkedInPanel({ s, c }: { s: State; c: ConnectorT }) {
     setChecking(true);
     const r = await act(call<ConnectorT>('POST', `/connectors/${c.id}/test`));
     setChecking(false);
-    if (r) toast(`Cookie funktioniert: ${r.linkedin?.me?.name ?? r.account}.`);
+    if (r) toast(`Sitzung funktioniert: ${r.linkedin?.me?.name ?? r.account ?? 'dein Konto'}.`);
   };
 
   return (
@@ -133,7 +133,14 @@ function SignIn({ c, done, cancel }: { c: ConnectorT; done: () => void; cancel?:
   const url = `/connectors/${c.id}/linkedin-login`;
   const ok = (r: ConnectorT | undefined) => { toast(`Verbunden als ${r?.linkedin?.me?.name ?? r?.account ?? 'dein Konto'}.`); done(); };
   const answer = (r: any) => { if (!r) return; if (r.done) ok(r.connector); else setStep(r); };
-  const run = async (p: Promise<any>) => { setBusy(true); try { answer(await act(p)); } finally { setBusy(false); } };
+  /** Errors without retry end LinkedIn's login flow (expired, captcha, blocked): back to the start instead of a dead code field. */
+  const run = async (p: Promise<any>) => {
+    setBusy(true);
+    try { answer(await p); }
+    // Without e.data the server never answered (network): its login flow may still be alive, so the step stays.
+    catch (e: any) { toast(e.message); if (e.data && !e.data.retry) setStep(null); }
+    finally { setBusy(false); }
+  };
 
   const login = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -163,7 +170,7 @@ function SignIn({ c, done, cancel }: { c: ConnectorT; done: () => void; cancel?:
         <form onSubmit={code} className="li-code">
           <p>LinkedIn hat dir einen Bestätigungscode {VIA[step.via]} geschickt. Gib ihn hier ein.</p>
           <div className="cx-fields">
-            <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} required placeholder="6-stelliger Code" aria-label="Bestätigungscode" autoFocus />
+            <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{3} ?\d{3}" maxLength={7} title="Sechs Ziffern" required placeholder="6-stelliger Code" aria-label="Bestätigungscode" autoFocus />
             <button className="btn small" disabled={busy}>{busy ? 'Prüfe…' : 'Bestätigen'}</button>
             <button type="button" className="btn ghost small" onClick={back}>Abbrechen</button>
           </div>

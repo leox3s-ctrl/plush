@@ -1,7 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useStore, useOffline, call, ago, clock, when, dur, cadence, everyOf, lastStarts, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, threadsOf, openAsks } from './api';
 import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, SecLabel } from './ui';
-import { Chat, ApprovalCard, useSuggest } from './chat';
+import { Chat, ApprovalCard } from './chat';
 import { go, toast, act, agentName, modelOpts, modelShown, modelsOf, typing, setToastSink, useSeen, unreadOf, markSeen, seenNow, type ToastT } from './bus';
 import { Select, type Opt } from './select';
 import { usePrefs, setPrefs, getPrefs, nextTheme, useAlerts, confetti, calmNow } from './prefs';
@@ -15,7 +15,7 @@ import './hire.css';
 import './provider.css';
 import './routines.css';
 import { Vault, AgentVault } from './vault';
-import { HomeDots } from './homebg';
+import { Werkstatt } from './werkstatt';
 import { Activity } from './activity';
 import { Connections } from './connections';
 import { Freiraum, modeLabel } from './freiraum';
@@ -23,11 +23,13 @@ import { tokenNow } from './auth';
 import { GroupNav, GroupSheet, GroupView, groupUnread } from './groups';
 import './groups.css';
 import { Members, Face } from './members';
-import { Onboarding, StartNav, useFirstRun, takeDraft } from './onboarding';
+import { inIOS } from './desktop';
+import { useNativeSync } from './native-sync';
+import { Onboarding, StartNav, useFirstRun } from './onboarding';
 
 function useRoute() {
-  const [h, setH] = useState(location.hash || '#/board');
-  useEffect(() => { const f = () => setH(location.hash || '#/board'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  const [h, setH] = useState(location.hash || '#/werkstatt');
+  useEffect(() => { const f = () => setH(location.hash || '#/werkstatt'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   return h.replace(/^#\//, '').split('/');
 }
 const STATUS: Record<Status, string> = { running: 'arbeitet', waiting: 'wartet auf dich', idle: 'bereit' };
@@ -89,12 +91,15 @@ export function App() {
   const [sideW, setSideW] = useSideWidth();
   const s = useStore();
   const offline = useOffline();
-  const [route0, arg0, sub0] = useRoute();
+  const hashRoute = useRoute();
+  /* Ohne Adresse gleich den Chat mit der Koordination zeigen, statt kurz die Werkstatt aufblitzen zu lassen (die Adresse folgt per Effekt). */
+  const chief0 = s && (!location.hash || location.hash === '#/') ? s.agents.find((a) => a.isChief) : undefined;
+  const [route0, arg0, sub0] = chief0 ? ['a', chief0.id] : hashRoute;
   /* #/hire opens the hiring dialog over whatever page you were on. */
   const hiring = route0 === 'hire';
   /* #/g/new opens the group dialog the same way. */
   const grouping = route0 === 'g' && arg0 === 'new';
-  const behind = useRef<string[]>(['board']);
+  const behind = useRef<string[]>(['werkstatt']);
   if (!hiring && !grouping) behind.current = [route0, arg0, sub0];
   const [route, arg, sub] = hiring || grouping ? behind.current : [route0, arg0, sub0];
   const [nav, setNav] = useState(false);
@@ -105,7 +110,7 @@ export function App() {
   useGoKeys(() => setKeys(true), cycleTheme);
   useEffect(() => { let t: any, n = 0; setToastSink((x) => { setMsg({ ...x, id: ++n }); clearTimeout(t); t = setTimeout(() => setMsg(null), x.undo ? 6000 : 3200); }); }, []);
   useEffect(() => {
-    const f = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPal(true); } if (e.key === 'Escape') { setPal(false); setNav(false); } };
+    const f = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPal((p) => !p); } if (e.key === 'Escape') { setPal(false); setNav(false); } };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   }, []);
   useEffect(() => setNav(false), [route, arg]);
@@ -114,12 +119,15 @@ export function App() {
   const seenMap = seenNow();
   const newCount = !s ? 0 : s.agents.reduce((n, a) => n + (agent?.id === a.id ? 0 : unreadOf(s, seenMap, a.id)), 0) + (s.groups ?? []).reduce((n, g) => n + (route === 'g' && arg === g.id ? 0 : groupUnread(s, seenMap, g)), 0) + s.approvals.filter((a) => a.status === 'open').length;
   useAlerts(s, newCount);
+  // iPhone-App (ios/): Mitteilungen, Zahl am Symbol und Dynamic Island. Auf dem Mac macht das die Menüleiste.
+  useNativeSync(s, offline, inIOS);
   useFirstRun(s);
-  // Ohne Adresse öffnet Teamwerk den Chat mit der Teamleitung. Läuft nach useFirstRun, das frische Teams auf „Erste Schritte“ schickt.
+  // Ohne Adresse öffnet Teamwerk den Chat mit der Koordination. Läuft nach useFirstRun, das frische Teams auf „Erste Schritte“ schickt.
   useEffect(() => { const c = s?.agents.find((a) => a.isChief); if (c && (!location.hash || location.hash === '#/')) location.replace('#/a/' + c.id); }, [!!s]);
-  if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? 'Der Server ist nicht erreichbar. Starte ihn mit „npm start“.' : 'Teamwerk startet …'}</p></div>;
+  if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? 'Der Server ist gerade nicht erreichbar. Teamwerk verbindet sich automatisch neu.' : 'Teamwerk startet …'}</p></div>;
   document.title = newCount ? `(${newCount}) Teamwerk` : 'Teamwerk';
   let view: ReactNode;
+  let werk = false;
   if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : sub === 'screen' && agent.tools.includes('computer') ? 'screen' : 'chat'} thread={sub && sub !== 'setup' && sub !== 'screen' ? sub : undefined} key={agent.id} />;
   else if (route === 'g' && s.groups?.some((g) => g.id === arg)) { const g = s.groups.find((x) => x.id === arg)!; view = <GroupView s={s} g={g} key={g.id} />; }
   else if (route === 'start') view = <Onboarding s={s} />;
@@ -132,13 +140,15 @@ export function App() {
   // Freiraum lebt in den Einstellungen; alte Adressen (#/freiraum, #/autopilot) führen dorthin.
   else if (route === 'settings' || route === 'provider' || route === 'freiraum' || route === 'autopilot') view = <Settings s={s} section={route === 'provider' ? 'modelle' : route === 'freiraum' || route === 'autopilot' ? 'freiraum' : arg} onKeys={() => setKeys(true)} models={<Provider s={s} />} freiraum={<Freiraum s={s} embedded />} />;
   else if (route === 'vault') view = <Vault s={s} />;
-  else view = <Board s={s} />;
+  // Das frühere Dashboard (#/board) ist jetzt die Werkstatt.
+  else { view = <WerkstattView s={s} />; werk = true; }
   return (
-    <div className={'app' + (nav ? ' nav-open' : '')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
-      <Sidebar s={s} route={route} arg={arg} sub={sub} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />
+    <div className={'app' + (nav ? ' nav-open' : '') + (werk ? ' werk' : '')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
+      {/* Die Werkstatt braucht die ganze Breite; zurück zu den Chats geht es über den Umschalter oben links. */}
+      {!werk && <Sidebar s={s} route={route} arg={arg} sub={sub} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />}
       {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} onKeys={() => setKeys(true)} />}
       {keys && <Shortcuts close={() => setKeys(false)} />}
-      <Resizer width={sideW} set={setSideW} app={appRef} />
+      {!werk && <Resizer width={sideW} set={setSideW} app={appRef} />}
       <div className="veil" onClick={() => setNav(false)} />
       <main className="main">
         <button className="menu" aria-label="Menü" onClick={() => setNav(true)}><Icon n="menu" /></button>
@@ -146,7 +156,7 @@ export function App() {
         {view}
       </main>
       {pal && <Palette s={s} close={() => setPal(false)} />}
-      {hiring && <HireDialog s={s} close={() => go(behind.current.filter(Boolean).join('/'))} />}
+      {hiring && <HireDialog s={s} team={arg0 ? decodeURIComponent(arg0) : undefined} close={() => go(behind.current.filter(Boolean).join('/'))} />}
       {grouping && <GroupSheet s={s} close={() => go(behind.current.filter(Boolean).join('/'))} />}
       {msg && <div className="toast" role="status" key={msg.id}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Rückgängig</button>}</div>}
     </div>
@@ -180,7 +190,7 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
         <span className="agent-acts">
           {!a.isChief && <button className={'mini' + (a.pinned ? ' on' : '')} title={a.pinned ? 'Lösen' : 'Anheften'} aria-label={`${a.name} ${a.pinned ? 'lösen' : 'anheften'}`} aria-pressed={!!a.pinned} onClick={() => act(call('PATCH', `/agents/${a.id}`, { pinned: !a.pinned }))}><Icon n="pin" size={15} /></button>}
           <button className="mini" title="Bearbeiten" aria-label={`${a.name} bearbeiten`} onClick={() => go(`a/${a.id}/setup`)}><Icon n="edit" size={15} /></button>
-          {!a.isChief && <button className="mini danger" title="Löschen" aria-label={`${a.name} löschen`} onClick={() => { if (here) go('board'); softDelete(a.id, `/agents/${a.id}`, `„${a.name}“`); }}><Icon n="trash" size={15} /></button>}
+          {!a.isChief && <button className="mini danger" title="Löschen" aria-label={`${a.name} löschen`} onClick={() => { if (here) go(chief ? 'a/' + chief.id : 'werkstatt'); softDelete(a.id, `/agents/${a.id}`, `„${a.name}“`); }}><Icon n="trash" size={15} /></button>}
         </span>
       </div>
       {/* Gespräche des offenen Agenten hängen als Baum direkt darunter. */}
@@ -193,6 +203,8 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
   const pinned = team.filter((a) => a.pinned);
   const inBox = (b: string) => team.filter((a) => !a.pinned && a.box === b);
   const boxes = s.settings.boxes.filter((b) => inBox(b).length);
+  // Agenten, deren Team es nicht mehr gibt, sollen nicht aus der Seitenleiste verschwinden.
+  const loose = team.filter((a) => !a.pinned && !s.settings.boxes.includes(a.box));
   const connWarn = s.connectors.some((c) => (c.status ?? 'ready') !== 'ready');
   const prefs = usePrefs();
   const accent = prefs.accent;
@@ -202,13 +214,18 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
       <div className="side-top">
         <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Team und Konto"><span className="brand-mark"><Bot color={accent} shape="nut" size={28} /><Face m={{ name: s.me.name || prefs.name || 'Du', email: s.me.email }} size={15} /></span><b className="grow">{s.settings.workspace}</b>{connWarn && !menu ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}<Icon n="chev" size={14} /></button>
         <button className="nav search" onClick={onSearch}><Icon n="search" /><span>Suchen …</span><kbd>⌘K</kbd></button>
+        <div className="seg view-switch" role="tablist" aria-label="Ansicht">
+          <button role="tab" aria-selected="true" className="on"><Icon n="chat" size={14} />Chats</button>
+          <button role="tab" aria-selected="false" onClick={() => go('werkstatt')}><Icon n="grid" size={14} />Werkstatt</button>
+        </div>
       </div>
-      {/* Darunter nur die Chats. Was dich braucht, zeigt ein Badge am Chat; Dashboard, Automationen, Mitglieder, Wissen und Aktivität stehen im Team-Menü. */}
+      {/* Darunter nur die Chats, gruppiert nach Team. Was dich braucht, zeigt ein Badge am Chat; Automationen, Mitglieder, Wissen und Aktivität stehen im Team-Menü. */}
       <div className="team">
-        <SecLabel text="Team" n={team.length + (chief ? 1 : 0)}><button className="mini" title="Agent einstellen" aria-label="Agent einstellen" onClick={() => go('hire')}><Icon n="plus" size={15} /></button></SecLabel>
+        <SecLabel text="Agenten" n={team.length + (chief ? 1 : 0)}><button className="mini" title="Agent einstellen" aria-label="Agent einstellen" onClick={() => go('hire')}><Icon n="plus" size={15} /></button></SecLabel>
         {chief && row(chief)}
         {pinned.length > 0 && <div><SecLabel text="Angeheftet" n={pinned.length} />{pinned.map(row)}</div>}
         {boxes.map((b) => (<div key={b}><SecLabel text={b} n={inBox(b).length} />{inBox(b).map(row)}</div>))}
+        {loose.length > 0 && <div><SecLabel text="Ohne Team" n={loose.length} />{loose.map(row)}</div>}
       </div>
       <GroupNav s={s} route={route} arg={arg} />
       <div className="side-foot"><StartNav s={s} on={route === 'start'} /><SidePulse s={s} /></div>
@@ -216,7 +233,7 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
   );
 }
 
-/* Eine Zeile Team-Puls unten in der Seitenleiste: was dich braucht, wer arbeitet, wann es weitergeht. Führt zum Dashboard. */
+/* Eine Zeile Team-Puls unten in der Seitenleiste: was dich braucht, wer arbeitet, wann es weitergeht. Führt zur Werkstatt. */
 function SidePulse({ s }: { s: State }) {
   const gone = usePending();
   const asks = s.approvals.filter((a) => a.status === 'open').length;
@@ -225,7 +242,7 @@ function SidePulse({ s }: { s: State }) {
   const tone = asks ? 'warn' : busy ? 'live' : 'ok';
   const head = asks ? `${asks} ${asks === 1 ? 'wartet' : 'warten'} auf dich` : busy ? `${busy} ${busy === 1 ? 'arbeitet' : 'arbeiten'}` : 'Alle bereit';
   return (
-    <button className={'side-pulse ' + tone} onClick={() => go(asks ? 'inbox' : 'board')} title={asks ? 'Zur Inbox' : 'Zum Dashboard'}>
+    <button className={'side-pulse ' + tone} onClick={() => go(asks ? 'inbox' : 'werkstatt')} title={asks ? 'Zur Inbox' : 'Zur Werkstatt'}>
       <i className="dot" aria-hidden="true" /><span>{head}{next ? <small> · nächster Lauf {when(next.nextAt!).replace('heute ', '')}</small> : null}</span>
     </button>
   );
@@ -240,20 +257,22 @@ function Palette({ s, close }: { s: State; close: () => void }) {
     ...(s.groups ?? []).map((g) => ({ to: 'g/' + g.id, label: g.title, sub: 'Gruppenchat · ' + g.members.map((m) => s.agents.find((a) => a.id === m.agentId)?.name).filter(Boolean).join(', ') })),
     { to: 'g/new', label: 'Gruppenchat starten', sub: 'Agenten mit Rollen miteinander reden lassen' },
     { to: 'start', label: 'Erste Schritte', sub: 'Einrichtung und alles erklärt' },
-    { to: 'board', label: 'Dashboard', sub: 'Alle Agenten auf einen Blick' }, { to: 'inbox', label: 'Inbox', sub: 'Ja, Nein und Fragen deiner Agenten' },
+    { to: 'werkstatt', label: 'Werkstatt', sub: 'Alle Teams und Agenten auf einer Werkbank' }, { to: 'inbox', label: 'Inbox', sub: 'Ja, Nein und Fragen deiner Agenten' },
     { to: 'routines', label: 'Automationen', sub: 'Zeitpläne und Webhooks' }, { to: 'brain', label: 'Wissen', sub: 'Was jeder Agent über deinen Betrieb weiß' },
     { to: 'runs', label: 'Aktivität', sub: 'Was gelaufen ist' }, { to: 'hire', label: 'Agent einstellen', sub: 'Vorlage oder eigene Stelle' },
     { to: 'settings/modelle', label: 'Modelle', sub: 'Einstellungen · Abo, Token, API-Key, eigener Endpunkt' }, { to: 'settings/freiraum', label: 'Freiraum', sub: 'Einstellungen · Wie viel Agenten ohne dich dürfen' },
     { to: 'settings', label: 'Einstellungen', sub: 'Team, Modelle, Darstellung, Benachrichtigungen, Ruhezeiten' },
     { to: 'vault', label: 'Tresor', sub: 'Passwörter, Logins und Schlüssel für Agenten' },
+    { to: 'connections', label: 'Verbindungen', sub: 'Gmail, Kalender und weitere Dienste anbinden' },
+    { to: 'mitglieder', label: 'Mitglieder', sub: 'Menschen in dein Teamwerk einladen' },
   ] as { to: string; label: string; sub: string; bot?: AgentT }[];
   const hits = all.filter((x) => !q || (x.label + ' ' + x.sub).toLowerCase().includes(q.toLowerCase())).slice(0, 9);
   const pick = (x?: { to: string }) => { if (x) { close(); go(x.to); } };
   return (
     <div className="pal" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div className="pal-box">
-        <input autoFocus placeholder="Agent oder Seite suchen …" value={q} onChange={(e) => { setQ(e.target.value); setI(0); }}
-          onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setI(Math.min(i + 1, hits.length - 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setI(Math.max(i - 1, 0)); } else if (e.key === 'Enter') pick(hits[i]); }} />
+      <div className="pal-box" role="dialog" aria-modal="true" aria-label="Suche">
+        <input autoFocus placeholder="Agent oder Seite suchen …" aria-label="Agent oder Seite suchen" value={q} onChange={(e) => { setQ(e.target.value); setI(0); }}
+          onKeyDown={(e) => { const n = hits.length; if (!n) return; if (e.key === 'ArrowDown') { e.preventDefault(); setI((i + 1) % n); } else if (e.key === 'ArrowUp') { e.preventDefault(); setI((i - 1 + n) % n); } else if (e.key === 'Enter') { e.preventDefault(); pick(hits[i]); } }} />
         <div className="pal-list">{hits.map((x, j) => (
           <button key={x.to} className={j === i ? 'on' : ''} onMouseEnter={() => setI(j)} onClick={() => pick(x)}>
             {x.bot ? <Bot color={x.bot.color} seed={x.bot.id} size={24} /> : <span className="pal-ic"><Icon n="arrow" size={15} /></span>}<b>{x.label}</b><small>{x.sub}</small>
@@ -265,112 +284,12 @@ function Palette({ s, close }: { s: State; close: () => void }) {
   );
 }
 
-/* ---------------- board ---------------- */
-function Board({ s }: { s: State }) {
-  const [text, setText] = useState(takeDraft);
-  const open = s.approvals.filter((a) => a.status === 'open');
-  const running = s.agents.filter((a) => statusOf(s, a.id) === 'running');
-  const h = new Date().getHours();
-  const name = usePrefs().name;
-  const hello = (h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend') + (name ? `, ${name}` : '');
-  const line = running.length || open.length
-    ? [running.length ? `${running.length} ${running.length === 1 ? 'Agent arbeitet' : 'Agenten arbeiten'}` : '', open.length ? `${open.length} ${open.length === 1 ? 'Anfrage braucht' : 'Anfragen brauchen'} dich` : ''].filter(Boolean).join(', ') + '.'
-    : 'Dein Team ist bereit. Was soll erledigt werden?';
-  const chief = s.agents.find((a) => a.isChief);
-  const gone = usePending();
-  const askRef = useRef<HTMLInputElement>(null);
-  const sg = useSuggest(s, askRef, text, setText, {});
-  useEffect(() => { if (text) askRef.current?.focus(); }, []);
-  const target = s.agents.slice().sort((a, b) => b.name.length - a.name.length).find((a) => text.trimStart().startsWith('@' + a.name)) ?? chief;
-  const send = (e: FormEvent) => {
-    e.preventDefault(); if (!text.trim() || !target) return;
-    const body = target === chief ? text : text.trimStart().slice(target.name.length + 1).trim() || text;
-    act(call('POST', `/agents/${target.id}/message`, { text: body })).then((r) => { if (r) { setText(''); go('a/' + target.id); } });
-  };
-  const next = s.routines.filter((r) => r.enabled && r.nextAt).sort((a, b) => a.nextAt! - b.nextAt!).slice(0, 4);
-  const boxes = s.settings.boxes.filter((b) => s.agents.some((a) => a.box === b && !gone(a.id)));
-  const today = s.runs.filter((r) => r.startedAt > Date.now() - 864e5);
-  const enabled = s.routines.filter((r) => r.enabled).length;
+/* ---------------- werkstatt ---------------- */
+/** Die zweite Ansicht neben den Chats. Übergaben fliegen als Zettel von Agent zu Agent wie früher auf dem Dashboard. */
+function WerkstattView({ s }: { s: State }) {
   const wrap = useRef<HTMLDivElement>(null);
   useLeitstandMotion(s, wrap);
-  /* Bereiche per Drag & Drop umsortieren: live während des Ziehens, gespeichert beim Loslassen. */
-  const [order, setOrder] = useState<string[] | null>(null);
-  const [dragging, setDragging] = useState<string | null>(null);
-  const grip = useRef(false);
-  const lastEnter = useRef<string | null>(null);
-  useEffect(() => setOrder(null), [boxes.join('|')]);
-  const shown = order ?? boxes;
-  const endDrag = () => {
-    setDragging(null); grip.current = false;
-    if (!order || order.join('|') === boxes.join('|')) return setOrder(null);
-    const rest = s.settings.boxes.filter((x) => !order.includes(x));
-    act(call('PATCH', '/settings', { boxes: [...order, ...rest] })).then((r) => { if (!r) setOrder(null); });
-  };
-  const sub = (a: AgentT, st: Status) => {
-    if (st === 'running') return currentStep(s, a.id) ?? 'denkt nach …';
-    if (st === 'waiting') return s.approvals.find((x) => x.agentId === a.id && x.status === 'open')?.title ?? 'wartet auf dich';
-    const r = [...s.runs].reverse().find((x) => x.agentId === a.id && x.endedAt);
-    return r ? `${r.status === 'error' ? 'Fehler' : r.status === 'stopped' ? 'angehalten' : 'fertig'} ${ago(r.endedAt!)}` : a.role;
-  };
-  return (
-    <div className="page home" ref={wrap}>
-      <HomeDots />
-      <header className="hero">
-        <h1>{hello}.</h1>
-        <p>{line}</p>
-        <form className="ask" onSubmit={send}>
-          {sg.menu}
-          {target && <Bot color={target.color} seed={target.id} status={statusOf(s, target.id)} size={28} />}
-          <input ref={askRef} value={text} onChange={(e) => { setText(e.target.value); sg.scan(e.target.value, e.target.selectionStart ?? e.target.value.length); }} onKeyDown={(e) => { sg.onKey(e); }} onBlur={() => setTimeout(sg.close, 120)}
-            placeholder={`Sag der ${chief?.name ?? 'Teamleitung'}, was du brauchst · oder @Name direkt an jemanden`} aria-label={`Auftrag an ${target?.name ?? 'die Teamleitung'}`} />
-          <button className="btn relief" disabled={!text.trim()}>{target && target !== chief ? `An ${target.name}` : 'Losschicken'}</button>
-        </form>
-      </header>
-      <nav className="pulse-row" aria-label="Kurzüberblick">
-        {open.length > 0 && <button className="pchip warn" onClick={() => go('inbox')}><b key={open.length}>{open.length}</b> {open.length === 1 ? 'Freigabe wartet' : 'Freigaben warten'}</button>}
-        <button className="pchip" onClick={() => go('runs')}><b key={today.length}>{today.length}</b> {today.length === 1 ? 'Lauf' : 'Läufe'} heute</button>
-        <button className="pchip" onClick={() => go('routines')}><b key={enabled}>{enabled}</b> {enabled === 1 ? 'Automation aktiv' : 'Automationen aktiv'}</button>
-        {next[0] && <button className="pchip" onClick={() => go('routines')}>Nächster Start <b key={next[0].nextAt}>{when(next[0].nextAt!)}</b></button>}
-      </nav>
-      <div className="board">
-        <div className="boxes">
-          <div className="boxes-head"><h2>Team <small>{s.agents.filter((a) => !gone(a.id)).length}</small></h2><button className="btn ghost small" onClick={() => go('hire')}><Icon n="plus" size={14} />Agent einstellen</button></div>
-          <div className="box-grid">
-          {shown.map((b) => (
-            <section className={'box' + (dragging === b ? ' dragging' : '')} key={b} draggable
-              onPointerDown={(e) => { grip.current = !!(e.target as HTMLElement).closest('.box-h'); }}
-              onDragStart={(e) => { if (!grip.current) { e.preventDefault(); return; } lastEnter.current = b; setDragging(b); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b); }}
-              onDragEnter={() => {
-                if (!dragging || lastEnter.current === b) return;
-                lastEnter.current = b;
-                if (b === dragging) return;
-                const cur = order ?? boxes; const from = cur.indexOf(dragging), to = cur.indexOf(b);
-                if (from < 0 || to < 0) return;
-                const n = [...cur]; n.splice(from, 1); n.splice(to, 0, dragging); setOrder(n);
-              }}
-              onDragOver={(e) => { if (dragging) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } }}
-              onDrop={(e) => e.preventDefault()}
-              onDragEnd={endDrag}>
-              <h2 className="box-h" title="Ziehen zum Verschieben">{b}<small>{s.agents.filter((a) => a.box === b && !gone(a.id)).length}</small><span className="grip"><Icon n="menu" size={14} /></span></h2>
-              <div className="tiles">
-                {s.agents.filter((a) => a.box === b && !gone(a.id)).map((a) => {
-                  const st = statusOf(s, a.id);
-                  const line = sub(a, st);
-                  return (
-                    <button key={a.id} data-agent={a.id} className={'tile s-' + st} onClick={() => go('a/' + a.id)}>
-                      <span className="tile-top"><Bot color={a.color} seed={a.id} status={st} size={34} /><b>{a.name}</b><span key={st} className={'pill ' + st}>{STATUS[st]}</span></span>
-                      <small className="tile-line" title={line}>{line}</small>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  return <Werkstatt s={s} wrap={wrap} gone={usePending()} />;
 }
 
 /** Hand-offs fly as a slip from one tile to the other; a finished run flashes its tile once. */
@@ -504,7 +423,13 @@ function Inbox({ s }: { s: State }) {
   }
   let n = 0;
   const [cur, setCur] = useState<string | undefined>();
-  const idx = Math.max(0, open.findIndex((a) => a.id === cur));
+  // Ist die markierte Anfrage erledigt, bleibt die Markierung an derselben Stelle statt nach oben zu springen.
+  const lastIdx = useRef(0);
+  const found = open.findIndex((a) => a.id === cur);
+  const idx = found >= 0 ? found : Math.min(lastIdx.current, Math.max(0, open.length - 1));
+  lastIdx.current = idx;
+  // Die Markierung an die nachgerückte Anfrage binden, sonst verschiebt eine neu oben einlaufende Anfrage sie.
+  useEffect(() => { if (cur && found < 0 && open[idx]) setCur(open[idx].id); }, [cur, found, idx, open.length]);
   const had = useRef(open.length);
   const [cleared, setCleared] = useState(false);
   const blankRef = useRef<HTMLDivElement>(null);
@@ -616,21 +541,36 @@ function useTick(ms: number) {
   return now;
 }
 function Routines({ s }: { s: State }) {
-  const blank: RoutineForm = { name: '', agentId: s.agents[0]?.id ?? '', kind: 'weekdays', weekday: '1', time: '07:00', prompt: '' };
+  const gone = usePending();
+  const agents = s.agents.filter((a) => !gone(a.id));
+  // Nach Team sortiert, damit jede Gruppe in der Auswahl nur einmal auftaucht.
+  const rank = (a: AgentT) => (a.isChief ? -1 : s.settings.boxes.indexOf(a.box) + 1 || 999);
+  const agentOpts: Opt[] = [...agents].sort((x, y) => rank(x) - rank(y)).map((a) => ({ value: a.id, label: a.name, group: a.isChief ? 'Koordination' : s.settings.boxes.includes(a.box) ? a.box : 'Ohne Team' }));
+  const blank: RoutineForm = { name: '', agentId: agents[0]?.id ?? '', kind: 'weekdays', weekday: '1', time: '07:00', prompt: '' };
   const [f, setF] = useState<RoutineForm | null>(null);
   const set = (k: keyof RoutineForm) => (v: string) => setF((x) => x && { ...x, [k]: v });
-  const gone = usePending();
+  // Gegen Doppelklicks: Anlegen und „Jetzt ausführen“ schicken jeweils nur eine Anfrage.
+  const [saving, setSaving] = useState(false);
+  const [starting, setStarting] = useState<string | null>(null);
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!f) return;
+    if (!f || saving) return;
     if (!f.name.trim() || !f.prompt.trim()) return toast('Name und Auftrag fehlen noch.');
-    act(call('POST', '/routines', { ...f, weekday: Number(f.weekday), every: Number(f.every ?? 1), until: f.kind === 'hourly' && f.until ? f.until : undefined })).then((r) => { if (r) { setF(null); toast('Automation angelegt.'); } });
+    if (!agents.some((a) => a.id === f.agentId)) return toast('Wähl einen Agenten aus.');
+    setSaving(true);
+    act(call('POST', '/routines', { ...f, weekday: Number(f.weekday), every: Number(f.every ?? 1), until: f.kind === 'hourly' && f.until ? f.until : undefined })).then((r) => { if (r) { setF(null); toast('Automation angelegt.'); } }).finally(() => setSaving(false));
   };
+  const runNow = (r: RoutineT) => {
+    if (starting) return;
+    setStarting(r.id);
+    act(call('POST', `/routines/${r.id}/run`)).then((x) => x && go('a/' + r.agentId)).finally(() => setStarting(null));
+  };
+  const copyHook = (url: string) => (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Adresse kopiert.'), () => toast(url));
   const fromTpl = (t: (typeof ROUTINE_TPL)[number]) => {
     const viaCon = t.connect ? new Set(s.connectors.filter((c) => c.catalogId === t.connect).map((c) => c.id)) : null;
-    const pickAgent = (t.chief && s.agents.find((a) => a.isChief)) || (viaCon && s.agents.find((a) => a.connectors.some((id) => viaCon.has(id))))
-      || (t.tool && s.agents.find((a) => !a.isChief && a.tools.includes(t.tool!))) || s.agents[0];
+    const pickAgent = (t.chief && agents.find((a) => a.isChief)) || (viaCon && agents.find((a) => a.connectors.some((id) => viaCon.has(id))))
+      || (t.tool && agents.find((a) => !a.isChief && a.tools.includes(t.tool!))) || agents[0];
     const { tool, chief, connect, ...rest } = t;
     setF({ ...rest, agentId: pickAgent?.id ?? '' });
   };
@@ -695,9 +635,9 @@ function Routines({ s }: { s: State }) {
           </div>
         )}
         <blockquote className="rt-prompt clamp2" title={r.prompt}>{r.prompt}</blockquote>
-        {r.kind === 'webhook' && <button className="hook" title="Adresse kopieren" onClick={() => navigator.clipboard.writeText(url).then(() => toast('Adresse kopiert.'), () => toast(url))}><code>POST {url}</code><Icon n="copy" size={14} /></button>}
+        {r.kind === 'webhook' && <button className="hook" title="Adresse kopieren" onClick={() => copyHook(url)}><code>POST {url}</code><Icon n="copy" size={14} /></button>}
         <footer className="rt-foot">
-          <button className="btn small rt-run" disabled={busy} onClick={() => act(call('POST', `/routines/${r.id}/run`)).then((x) => x && go('a/' + r.agentId))}><Icon n="play" size={12} />Jetzt ausführen</button>
+          <button className="btn small rt-run" disabled={busy || !a || starting === r.id} title={a ? undefined : 'Der Agent dieser Automation fehlt.'} onClick={() => runNow(r)}>{starting === r.id ? <i className="spin" /> : <Icon n="play" size={12} />}Jetzt ausführen</button>
           <span className="rt-last">{r.lastRunAt ? `zuletzt ${ago(r.lastRunAt)}` : 'noch nie gelaufen'}</span>
           <button className="mini" title="Löschen" aria-label={`„${r.name}“ löschen`} onClick={() => softDelete(r.id, `/routines/${r.id}`, `„${r.name}“`)}><Icon n="trash" size={15} /></button>
         </footer>
@@ -779,7 +719,7 @@ function Routines({ s }: { s: State }) {
               <div className="wide rt-chips"><span className="mut small">Vorlage</span>{tpls.map((t) => <button key={t.name} type="button" className="btn ghost small" onClick={() => fromTpl(t)}>{t.name}</button>)}</div>
             )}
             <label className="wide">Name<input value={f.name} onChange={(e) => set('name')(e.target.value)} placeholder="z. B. Branchen-News am Morgen" /></label>
-            <div className="field wide"><span>Agent</span><Select label="Agent" value={f.agentId} options={s.agents.map((a) => ({ value: a.id, label: a.name, group: a.box }))} onChange={set('agentId')} /></div>
+            <div className="field wide"><span>Agent</span><Select label="Agent" value={f.agentId} options={agentOpts} onChange={set('agentId')} /></div>
             <div className="field"><span>Wann</span><Select label="Wann" value={f.kind} options={KINDS} onChange={set('kind')} /></div>
             {f.kind === 'weekly' && <div className="field"><span>Wochentag</span><Select label="Wochentag" value={f.weekday} options={[1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: String(d), label: DAYS[d % 7] }))} onChange={set('weekday')} /></div>}
             {f.kind === 'hourly' && <div className="field"><span>Abstand</span><Select label="Abstand" value={f.every ?? '1'} options={EVERY} onChange={(v) => setF((x) => x && { ...x, every: v, until: '' })} /></div>}
@@ -787,7 +727,7 @@ function Routines({ s }: { s: State }) {
             {f.kind === 'hourly' && <div className="field"><span>Letzter Lauf am Tag</span><Select label="Letzter Lauf am Tag" value={f.until ?? ''} options={untilOpts(f.time, Number(f.every ?? 1))} onChange={set('until')} /></div>}
             <label className="wide">Auftrag<textarea rows={5} value={f.prompt} onChange={(e) => set('prompt')(e.target.value)} placeholder="Was soll der Agent jedes Mal tun?" /></label>
             <p className="wide mut small">{f.kind === 'webhook' ? 'Nach dem Anlegen bekommst du eine Adresse, die eine App aufrufen kann.' : `Zeitzone ${tz}. Läuft, solange der Server läuft.`}</p>
-            <div className="wide actions"><button className="btn">Anlegen</button><button type="button" className="btn ghost" onClick={() => setF(null)}>Abbrechen</button></div>
+            <div className="wide actions"><button className="btn" disabled={saving}>{saving ? <i className="spin" /> : null}Anlegen</button><button type="button" className="btn ghost" onClick={() => setF(null)}>Abbrechen</button></div>
           </form>
         </Sheet>
       )}
@@ -812,6 +752,7 @@ function Brain({ s }: { s: State }) {
   const gone = usePending();
   const pages = s.pages.filter((x) => !gone(x.id));
   const [id, setId] = useState<string | undefined>(pages[0]?.id);
+  const [adding, setAdding] = useState(false);
   const p = pages.find((x) => x.id === id) ?? pages[0];
   const filled = pages.filter((x) => snippet(x.body)).length;
   return (
@@ -834,7 +775,7 @@ function Brain({ s }: { s: State }) {
               </button>
             );
           })}
-          <button className="kb-add" onClick={() => act(call('POST', '/pages', { title: 'Neue Seite' })).then((r: any) => r && setId(r.id))}><span className="kb-ic"><Icon n="plus" size={15} /></span><span>Neue Seite</span></button>
+          <button className="kb-add" disabled={adding} onClick={() => { setAdding(true); act(call('POST', '/pages', { title: 'Neue Seite' })).then((r: any) => r && setId(r.id)).finally(() => setAdding(false)); }}><span className="kb-ic"><Icon n="plus" size={15} /></span><span>Neue Seite</span></button>
         </nav>
         {p && <BrainDoc key={p.id} p={p} agents={s.agents} canDelete={pages.length > 1} onDelete={() => { softDelete(p.id, `/pages/${p.id}`, `„${p.title}“`); setId(pages.find((x) => x.id !== p.id)?.id); }} />}
       </div>
@@ -870,7 +811,7 @@ function BrainDoc({ p, agents, canDelete, onDelete }: { p: State['pages'][number
         <span className="kb-badge"><Icon n={k.icon} size={20} /></span>
         <input className="kb-title" defaultValue={p.title} aria-label="Titel" spellCheck={false}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ta.current?.focus(); } }}
-          onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== p.title && act(call('PATCH', `/pages/${p.id}`, { title: e.target.value.trim() }))} />
+          onBlur={(e) => { const v = e.target.value.trim(); if (!v) e.target.value = p.title; else if (v !== p.title) act(call('PATCH', `/pages/${p.id}`, { title: v })); }} />
         {canDelete && <button className="kb-del" title="Seite löschen" aria-label={`Seite „${p.title}“ löschen`} onClick={onDelete}><Icon n="trash" size={16} /></button>}
       </header>
       <div className="kb-meta">

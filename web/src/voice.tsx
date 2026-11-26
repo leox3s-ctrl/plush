@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 
 import { authHeaders } from './auth';
 import { call } from './api';
 import { Icon } from './ui';
-import { toast } from './bus';
+import { toast, typing } from './bus';
 
 /* ---------------- Sprachnachrichten: aufnehmen im Composer, abspielen im Verlauf ---------------- */
 
@@ -33,6 +33,9 @@ export function useRecorder(agentId: string, onLimit: () => void) {
   const [levels, setLevels] = useState<number[]>([]);
   const rec = useRef<Rec | null>(null);
   const limit = useRef(onLimit); limit.current = onLimit;
+  /* Zwischen Klick und Mikrofonfreigabe vergeht Zeit: ein zweiter Klick oder ein Wechsel des Chats darf kein Mikrofon offen zurücklassen. */
+  const starting = useRef(false);
+  const alive = useRef(true);
 
   const release = () => {
     const r = rec.current; rec.current = null;
@@ -42,17 +45,23 @@ export function useRecorder(agentId: string, onLimit: () => void) {
     void r.ctx?.close().catch(() => {});
     setOn(false); setLevels([]); setMs(0);
   };
-  useEffect(() => release, []);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; release(); }; }, []);
 
   const start = async () => {
-    if (rec.current || busy) return;
+    if (rec.current || busy || starting.current) return;
+    starting.current = true;
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
     catch (e: any) {
       toast(e?.name === 'NotFoundError' ? 'Kein Mikrofon gefunden.' : 'Kein Zugriff aufs Mikrofon. Erlaube es in den Einstellungen deines Browsers oder des Macs.');
       return;
     }
-    const mr = new MediaRecorder(stream, MIME ? { mimeType: MIME } : undefined);
+    finally { starting.current = false; }
+    const stop = () => stream.getTracks().forEach((t) => t.stop());
+    if (!alive.current) { stop(); return; }
+    let mr: MediaRecorder;
+    try { mr = new MediaRecorder(stream, MIME ? { mimeType: MIME } : undefined); }
+    catch { stop(); toast('Aufnehmen klappt in diesem Browser nicht.'); return; }
     const r: Rec = { mr, stream, chunks: [], started: Date.now(), raf: 0 };
     mr.ondataavailable = (e) => { if (e.data.size) r.chunks.push(e.data); };
     mr.start(250);
@@ -110,7 +119,12 @@ export function useRecorder(agentId: string, onLimit: () => void) {
 export function RecordBar({ ms, levels, canSend, who, onCancel, onText, onSend }: { ms: number; levels: number[]; canSend: boolean; who: string; onCancel: () => void; onText: () => void; onSend: () => void }) {
   const bars = [...Array(Math.max(0, 48 - levels.length)).fill(0), ...levels];
   useEffect(() => {
-    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onCancel(); } else if (e.key === 'Enter' && !e.shiftKey && canSend) { e.preventDefault(); onSend(); } };
+    const f = (e: KeyboardEvent) => {
+      // Tasten in Feldern, Menüs und auf Knöpfen gehören denen: Enter auf „Als Text“ soll nicht senden.
+      if (e.defaultPrevented || e.isComposing || typing(e)) return;
+      if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
+      else if (e.key === 'Enter' && !e.shiftKey && canSend && !(e.target as HTMLElement | null)?.closest?.('button, a')) { e.preventDefault(); onSend(); }
+    };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   });
   return (

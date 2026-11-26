@@ -148,13 +148,14 @@ groupHooks.ended = ({ thread, run, text, done }) => {
   c.speaker = undefined;
   if (run.status === 'stopped') return finish(g, 'Runde angehalten.');
   if (run.status === 'error') return finish(g, `${nameOf(thread.agentId)} ist ausgefallen, die Runde ist beendet.`);
+  const ends = done && isMod(memberOf(g, thread.agentId));
   if (done) {
     c.done.add(thread.agentId);
     // The Moderation ends the round, there is nothing left to sum up.
-    if (isMod(memberOf(g, thread.agentId))) { c.queue = []; c.roundsLeft = 0; c.done.add('#closing'); }
+    if (ends) { c.queue = []; c.roundsLeft = 0; c.done.add('#closing'); }
   }
-  // @Name: that member answers next, ahead of the round.
-  for (const id of mentioned(g, text, thread.agentId).reverse()) {
+  // @Name: that member answers next, ahead of the round. Not after the Moderation has ended the round.
+  if (!ends) for (const id of mentioned(g, text, thread.agentId).reverse()) {
     if (c.done.has(id)) continue;
     c.queue = c.queue.filter((q) => q.agentId !== id || q.closing);
     c.queue.unshift({ agentId: id });
@@ -225,7 +226,7 @@ export function stopGroup(g: Group) {
   // Only stop the agent if its current run is this group's; other work keeps going.
   if (speaker) {
     const t = db.threads.find((x) => x.groupId === g.id && x.agentId === speaker);
-    if (t && db.runs.some((r) => r.agentId === speaker && r.threadId === t.id && (r.status === 'running' || r.status === 'waiting'))) stopRun(speaker);
+    if (t && db.runs.some((r) => r.agentId === speaker && r.threadId === t.id && (r.status === 'running' || r.status === 'waiting'))) stopRun(speaker, true);
   }
   postGroup(g, { from: 'system', text: 'Runde angehalten.' });
   upsert('groups', g);

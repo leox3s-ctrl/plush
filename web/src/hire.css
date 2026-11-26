@@ -112,7 +112,8 @@
 .hd-browse { align-self: center; }
 .hd-tpls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; animation: rise 0.22s var(--ease); }
 .hd-tpl { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); text-align: left; color: var(--mut); transition: background 0.12s, border-color 0.12s; }
-.hd-tpl:hover { background: var(--card2); border-color: var(--line2); color: var(--fg); }
+.hd-tpl:hover:not(:disabled) { background: var(--card2); border-color: var(--line2); color: var(--fg); }
+.hd-tpl:disabled { opacity: 0.55; cursor: progress; }
 .hd-tpl .grow { display: flex; flex-direction: column; min-width: 0; }
 .hd-tpl b { font-size: 13.5px; font-weight: 600; color: var(--fg); }
 .hd-tpl small { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -147,8 +148,9 @@
 .ap-step small { font-size: 12px; color: var(--dim); }
 .ap-n { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 600 10.5px var(--mono); color: var(--mut); border: 1px solid var(--line2); margin-top: 1px; }
 .ap-step.done .ap-n { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
-.ap-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-.ap-row input { flex: 1; min-width: 0; padding: 6px 8px; font-size: 13px; }
+/* Nur in den Telegram-Schritten; ohne .ap-step verbog das die Zeilen im Agent-Panel (styles.css). */
+.ap-step .ap-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.ap-step .ap-row input { flex: 1; min-width: 0; padding: 6px 8px; font-size: 13px; }
 .ap-log { display: flex; flex-direction: column; gap: 6px; }
 .ap-log .hd-tpl { color: var(--mut); }
 .ap .hd-compose { position: relative; z-index: 3; }

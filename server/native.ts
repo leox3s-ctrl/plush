@@ -105,12 +105,17 @@ function whatsapp(con: Connector, approve: Approve) {
     return `WhatsApp antwortet mit ${r.status}: ${e?.error_user_msg ?? e?.message ?? r.body.slice(0, 300)}`;
   };
   const send = async (payload: any) => {
-    const r = await call(`${GRAPH}/${id}/messages`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', ...payload }) });
+    let r: Awaited<ReturnType<typeof call>>;
+    try { r = await call(`${GRAPH}/${id}/messages`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', ...payload }) }); }
+    // Timeout or dropped connection: the message may still have gone out. Sending again could deliver it twice.
+    catch { return text('Keine Antwort von WhatsApp. Ob die Nachricht angekommen ist, ist unklar. Schick sie nicht einfach noch einmal, sondern sag dem Menschen Bescheid.'); }
     return r.ok ? text(`Gesendet. Nachrichten-ID: ${r.j?.messages?.[0]?.id ?? 'unbekannt'}`) : text(fail(r));
   };
+  const unreachable = 'WhatsApp ist gerade nicht erreichbar. Versuch es später noch einmal.';
   const tools = [
     tool('whatsapp_account', 'Zeigt die verbundene WhatsApp-Business-Nummer, den angezeigten Namen und die Qualitätsbewertung.', {}, async () => {
-      const r = await call(`${GRAPH}/${id}?fields=display_phone_number,verified_name,quality_rating`, { headers: auth });
+      const r = await call(`${GRAPH}/${id}?fields=display_phone_number,verified_name,quality_rating`, { headers: auth }).catch(() => null);
+      if (!r) return text(unreachable);
       return text(r.ok ? `Nummer ${r.j.display_phone_number}, Name „${r.j.verified_name}“, Qualität ${r.j.quality_rating ?? 'unbekannt'}.` : fail(r));
     }),
     tool('whatsapp_send_text', 'Schickt eine WhatsApp-Textnachricht an einen Kunden. Geht nur, wenn der Kunde in den letzten 24 Stunden geschrieben hat; sonst whatsapp_send_template nutzen. Der Mensch sieht den Text und muss zustimmen.',
@@ -134,7 +139,8 @@ function whatsapp(con: Connector, approve: Approve) {
       }),
   ];
   if (waba) tools.push(tool('whatsapp_templates', 'Listet die WhatsApp-Vorlagen des Business-Kontos mit Status und Text.', {}, async () => {
-    const r = await call(`${GRAPH}/${waba}/message_templates?fields=name,status,language,category,components&limit=100`, { headers: auth });
+    const r = await call(`${GRAPH}/${waba}/message_templates?fields=name,status,language,category,components&limit=100`, { headers: auth }).catch(() => null);
+    if (!r) return text(unreachable);
     if (!r.ok) return text(fail(r));
     const list = (r.j?.data ?? []).map((t: any) => `- ${t.name} (${t.language}, ${t.status}, ${t.category}): ${t.components?.find((c: any) => c.type === 'BODY')?.text ?? ''}`);
     return text(list.length ? list.join('\n') : 'Keine Vorlagen angelegt.');

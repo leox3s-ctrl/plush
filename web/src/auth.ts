@@ -63,9 +63,14 @@ const MSG: Record<string, string> = {
   bad_code_verifier: 'Der Link gehört zu einer anderen Sitzung. Öffne ihn im selben Browser, in dem du ihn angefordert hast, oder fordere einen neuen an.',
   session_not_found: 'Deine Sitzung ist abgelaufen. Melde dich neu an.',
   reauthentication_needed: 'Melde dich zur Sicherheit neu an und ändere dann dein Passwort.',
+  user_banned: 'Dieses Konto ist gesperrt.',
+  email_provider_disabled: 'Anmelden per E-Mail ist gerade abgeschaltet.',
+  captcha_failed: 'Die Sicherheitsprüfung hat nicht geklappt. Lade die Seite neu und versuch es noch einmal.',
+  refresh_token_not_found: 'Deine Sitzung ist abgelaufen. Melde dich neu an.',
+  refresh_token_already_used: 'Deine Sitzung ist abgelaufen. Melde dich neu an.',
 };
 export const authMessage = (e: AuthError | Error | null | undefined) =>
-  !e ? '' : MSG[(e as AuthError).code ?? ''] ?? (/fetch|network/i.test(e.message) ? 'Supabase ist gerade nicht erreichbar. Prüf deine Verbindung.' : e.message);
+  !e ? '' : MSG[(e as AuthError).code ?? ''] ?? (/fetch|network/i.test(e.message) ? 'Die Anmeldung ist gerade nicht erreichbar. Prüf deine Verbindung.' : e.message);
 
 /** Liest Rückkehr-Links aus den Mails aus und räumt die Adresse danach auf. */
 async function consumeUrl() {
@@ -112,6 +117,10 @@ export async function initAuth() {
 }
 
 export async function signOut() {
-  await sb?.auth.signOut();
+  // Scheitert die Abmeldung am Server (offline), wenigstens dieses Gerät abmelden; sonst wäre man nach dem Neuladen wieder drin.
+  try {
+    const { error } = (await sb?.auth.signOut()) ?? {};
+    if (error) await sb?.auth.signOut({ scope: 'local' });
+  } catch { /* weiter zur Anmeldung */ }
   location.replace('/app');
 }
