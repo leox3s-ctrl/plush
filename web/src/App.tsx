@@ -29,6 +29,7 @@ import { Members, Face, useMe } from './members';
 import { inIOS } from './desktop';
 import { useNativeSync } from './native-sync';
 import { Setup, useSetupNeeded, restartSetup } from './onboarding';
+import { Home, useNarrow, NARROW } from './home';
 
 function useRoute() {
   const [h, setH] = useState(location.hash || '#/werkstatt');
@@ -95,9 +96,12 @@ export function App() {
   const s = useStore();
   const offline = useOffline();
   const hashRoute = useRoute();
-  /* Ohne Adresse gleich den Chat mit der Koordination zeigen, statt kurz die Werkstatt aufblitzen zu lassen (die Adresse folgt per Effekt). */
-  const chief0 = s && (!location.hash || location.hash === '#/') ? s.agents.find((a) => a.isChief) : undefined;
-  const [route0, arg0, sub0] = chief0 ? ['a', chief0.id] : hashRoute;
+  /* Schmal (iPhone): Startseite ist die Chatliste (home.tsx) statt der Seitenleiste, wie in der Rerun-App. */
+  const narrow = useNarrow();
+  const bare = !location.hash || location.hash === '#/';
+  /* Ohne Adresse gleich den Chat mit der Koordination zeigen (schmal: die Chatliste), statt kurz die Werkstatt aufblitzen zu lassen (die Adresse folgt per Effekt). */
+  const chief0 = s && bare && !narrow ? s.agents.find((a) => a.isChief) : undefined;
+  const [route0, arg0, sub0] = chief0 ? ['a', chief0.id] : bare && narrow ? ['chats'] : hashRoute;
   /* #/hire opens the hiring dialog over whatever page you were on. */
   const hiring = route0 === 'hire';
   /* #/g/new opens the group dialog the same way. */
@@ -134,8 +138,8 @@ export function App() {
       if (x0 < 0) return;
       const dx = e.touches[0].clientX - x0, dy = Math.abs(e.touches[0].clientY - y0);
       if (dy > 40) { x0 = -1; return; }
-      if (fromEdge && dx > 50) { setNav(true); x0 = -1; }
-      else if (dx < -60 && document.querySelector('.app.nav-open')) { setNav(false); x0 = -1; }
+      // Schmal gibt es keine Seitenleiste mehr: vom Rand wischen führt zurück zur Chatliste, wie „Zurück“ in iOS.
+      if (fromEdge && dx > 50) { if (!/^#\/chats/.test(location.hash) && !document.querySelector('.home')) go('chats'); x0 = -1; }
     };
     addEventListener('touchstart', start, { passive: true });
     addEventListener('touchmove', move, { passive: true });
@@ -151,14 +155,18 @@ export function App() {
   /* Wer sich neu registriert hat, richtet zuerst ein (onboarding.tsx): eigener Bildschirm vor der App. */
   const setup = useSetupNeeded(s);
   // Ohne Adresse öffnet Teamwerk den Chat mit der Koordination.
-  useEffect(() => { const c = s?.agents.find((a) => a.isChief); if (c && (!location.hash || location.hash === '#/')) location.replace('#/a/' + c.id); }, [!!s]);
+  useEffect(() => { const c = s?.agents.find((a) => a.isChief); if (c && (!location.hash || location.hash === '#/')) location.replace(matchMedia(NARROW).matches ? '#/chats' : '#/a/' + c.id); }, [!!s]);
+  // Die Chatliste gibt es nur schmal; im breiten Fenster führt #/chats zur Koordination (z. B. nach dem Drehen eines Tablets).
+  useEffect(() => { const c = s?.agents.find((a) => a.isChief); if (c && !narrow && route === 'chats') location.replace('#/a/' + c.id); }, [narrow, route, !!s]);
   if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? 'Der Server ist gerade nicht erreichbar. Teamwerk verbindet sich automatisch neu.' : 'Teamwerk startet …'}</p></div>;
   const toastEl = msg && <div className="toast" role="status" key={msg.id}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Rückgängig</button>}</div>;
   if (setup) { document.title = 'Teamwerk einrichten'; return <><Setup s={s} />{toastEl}</>; }
   document.title = newCount ? `(${newCount}) Teamwerk` : 'Teamwerk';
   let view: ReactNode;
   let werk = false;
-  if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : sub === 'screen' && agent.tools.includes('computer') ? 'screen' : 'chat'} thread={sub && sub !== 'setup' && sub !== 'screen' ? sub : undefined} key={agent.id} />;
+  const home = narrow && route === 'chats';
+  if (home) view = <Home s={s} menuOpen={wsm} onMenu={() => setWsm(!wsm)} />;
+  else if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : sub === 'screen' && agent.tools.includes('computer') ? 'screen' : 'chat'} thread={sub && sub !== 'setup' && sub !== 'screen' ? sub : undefined} key={agent.id} />;
   else if (route === 'g' && s.groups?.some((g) => g.id === arg)) { const g = s.groups.find((x) => x.id === arg)!; view = <GroupView s={s} g={g} key={g.id} />; }
   else if (route === 'inbox') view = <Inbox s={s} />;
   else if (route === 'routines') view = <Routines s={s} />;
@@ -172,15 +180,16 @@ export function App() {
   // Das frühere Dashboard (#/board) ist jetzt die Werkstatt.
   else { view = <WerkstattView s={s} />; werk = true; }
   return (
-    <div className={'app' + (nav ? ' nav-open' : '') + (werk ? ' werk' : '')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
-      {/* Die Werkstatt braucht die ganze Breite; zurück zu den Chats geht es über den Umschalter oben links. */}
-      {!werk && <Sidebar s={s} route={route} arg={arg} sub={sub} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />}
+    <div className={'app' + (nav ? ' nav-open' : '') + (werk ? ' werk' : '') + (narrow ? ' narrow' : '') + (home ? ' at-home' : '')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
+      {/* Die Werkstatt braucht die ganze Breite; zurück zu den Chats geht es über den Umschalter oben links. Schmal ersetzt die Chatliste die Seitenleiste. */}
+      {!werk && !narrow && <Sidebar s={s} route={route} arg={arg} sub={sub} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />}
       {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} />}
       {keys && <Shortcuts close={() => setKeys(false)} />}
-      {!werk && <Resizer width={sideW} set={setSideW} app={appRef} />}
+      {!werk && !narrow && <Resizer width={sideW} set={setSideW} app={appRef} />}
       <div className="veil" onClick={() => setNav(false)} />
       <main className="main">
-        <button className="menu" aria-label="Menü" onClick={() => setNav(true)}><Icon n="menu" /></button>
+        {narrow ? !home && <button className="menu back" aria-label="Zurück zu den Chats" onClick={() => go('chats')}><Icon n="chev" /></button>
+          : <button className="menu" aria-label="Menü" onClick={() => setNav(true)}><Icon n="menu" /></button>}
         {offline && <div className="banner">Die Verbindung zum Server ist unterbrochen. Sie wird automatisch wieder aufgebaut.</div>}
         {view}
       </main>

@@ -25,6 +25,9 @@
   .main { overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
   /* Menüknopf scrollt mit dem Titel weg (wie eine Navigationsleiste); die Seitenleiste öffnet auch per Wisch vom linken Rand. */
   .menu { top: 12px; left: 12px; }
+  /* Schmal gibt es keine Seitenleiste: der Knopf führt als „‹“ zurück zur Chatliste (home.tsx). */
+  .menu.back .ic { transform: rotate(180deg); }
+  .menu.back { border-radius: 50%; }
   .page { padding: 12px 16px 48px; gap: 16px; }
   .page > .title, .page > header.title { padding-left: 50px; min-height: 38px; flex-wrap: wrap; row-gap: 10px; }
   .page > .title > .grow { flex: 1 1 100%; flex-direction: column; align-items: flex-start; gap: 3px; }

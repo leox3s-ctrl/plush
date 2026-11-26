@@ -1,0 +1,38 @@
+/* Startseite fürs iPhone (home.tsx): nur Chats, nach dem Vorbild der Rerun-App, im Glut-Look. */
+.home { position: relative; min-height: 100%; display: flex; flex-direction: column; background: var(--bg); padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+.home-top { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+.home-me, .home-me.brand { flex: none; width: auto; height: auto; background: none; box-shadow: none; border-radius: 50%; padding: 0; line-height: 0; transition: transform 0.12s; }
+.home-me > * { border-radius: 50% !important; overflow: hidden; }
+.home-me:active { transform: scale(0.96); }
+.home-btn { position: relative; flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: var(--btn, #141414); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line2); transition: transform 0.12s, background 0.12s; }
+.home-btn:active, .home-btn.on { transform: scale(0.96); background: var(--btn-hi, #1a1a1a); }
+.home-badge { position: absolute; top: -3px; right: -3px; min-width: 20px; height: 20px; padding: 0 6px; display: grid; place-items: center; border-radius: 10px; background: var(--warn); color: #120a04; font: 600 11.5px var(--ui); font-style: normal; box-shadow: 0 0 0 2px var(--bg); }
+
+.home-add { position: relative; }
+.home-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; min-width: 220px; padding: 6px; border-radius: 14px; background: var(--card2); box-shadow: var(--shadow-pop); display: flex; flex-direction: column; animation: home-pop 0.16s var(--ease-glut, ease) both; transform-origin: top right; }
+.home-pop button { display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 12px; border-radius: 9px; font-size: 15.5px; font-weight: 500; color: var(--fg); text-align: left; }
+.home-pop button .ic { color: var(--mut); }
+.home-pop button:active { background: var(--hover); }
+@keyframes home-pop { from { opacity: 0; transform: scale(0.94); } }
+
+.home-list { list-style: none; margin: 6px 0 0; padding: 0 8px; display: flex; flex-direction: column; }
+.home-row { width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px 8px; border-radius: 14px; text-align: left; transition: background 0.12s; }
+.home-row:active { background: var(--hover); }
+.home-av { position: relative; flex: none; width: 50px; height: 50px; display: grid; place-items: center; }
+.home-av .av-badge { position: absolute; right: -2px; bottom: -2px; }
+.home-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.home-l1 { display: flex; align-items: baseline; gap: 10px; }
+.home-l1 b { flex: 1; min-width: 0; font-size: 17px; font-weight: 500; letter-spacing: -0.02em; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-l1 time { flex: none; font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.home-t small { font-size: 15px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
+.home-t small.live { color: var(--fg2); }
+.home-t small.warn { color: var(--warn); }
+.home-row.unread .home-l1 b { font-weight: 600; }
+.home-empty { padding: 28px 16px; text-align: center; color: var(--mut); font-size: 15px; }
+
+/* Suche unten wie in der Rerun-App: schwebende Pille über der Home-Leiste. */
+.home-search { position: fixed; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 20; display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 16px 0 18px; border-radius: 27px; background: color-mix(in srgb, var(--card3) 82%, transparent); backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2); box-shadow: inset 0 0 0 1px var(--line2), 0 10px 30px -12px rgba(0, 0, 0, 0.8); color: var(--mut); }
+.home-search input { flex: 1; min-width: 0; height: 100%; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; font-size: 17px !important; color: var(--fg); outline: none; }
+.home-search input::placeholder { color: var(--mut); }
+.home-search button { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--line2); color: var(--fg2); }

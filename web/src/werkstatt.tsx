@@ -187,7 +187,7 @@ export function Werkstatt({ s, wrap, gone }: { s: State; wrap: RefObject<HTMLDiv
       {/* Schwebende Bedienung */}
       <div className="ws-float ws-tl">
         <div className="seg ws-view" role="tablist" aria-label="Ansicht">
-          <button role="tab" aria-selected="false" onClick={() => go(chief ? 'a/' + chief.id : 'start')}><Icon n="chat" size={14} />Chats</button>
+          <button role="tab" aria-selected="false" onClick={() => go(matchMedia('(max-width: 860px)').matches ? 'chats' : chief ? 'a/' + chief.id : 'start')}><Icon n="chat" size={14} />Chats</button>
           <button role="tab" aria-selected="true" className="on"><Icon n="grid" size={14} />Werkstatt</button>
         </div>
       </div>

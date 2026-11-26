@@ -116,6 +116,8 @@ export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
   const provider = s.settings.provider === 'apikey' ? `API-Key ${s.settings.apiKeyTail}` : s.settings.provider === 'token' ? 'Abo-Token' : 'Claude-Abo';
   const to = (r: string) => { close(); go(r); };
   const item = menuItem;
+  // Schmal (iPhone): wie in der Rerun-App aufs Nötigste gekürzt. Design, Akzentfarbe und Zahlen stehen in den Einstellungen.
+  const slim = matchMedia('(max-width: 860px)').matches;
   return (
     <div className="wsm" ref={box} role="menu" aria-label="Profil und Teamwerk">
       {/* Profil: was nur dich betrifft. */}
@@ -126,15 +128,15 @@ export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
         <Icon n="chev" size={15} />
       </button>
       <div className="wsm-group wsm-me">
-        {item('user', 'Profil bearbeiten', () => to('settings/profil'))}
-        <div className="wsm-row wsm-look">
+        {!slim && item('user', 'Profil bearbeiten', () => to('settings/profil'))}
+        {!slim && <div className="wsm-row wsm-look">
           <div className="seg seg-icons" role="radiogroup" aria-label="Design">{THEMES.map(([t, ic, label]) => (
             <button key={t} role="radio" aria-checked={p.theme === t} aria-label={label} title={label} className={p.theme === t ? 'on' : ''} onClick={() => setPrefs({ theme: t })}><Icon n={ic} size={14} /></button>))}
           </div>
           <div className="dots" role="group" aria-label="Akzentfarbe">{ACCENTS.map((a) => (
             <button key={a.id} aria-label={a.label} title={a.label} aria-pressed={p.accent === a.id} className={p.accent === a.id ? 'on' : ''} style={{ ['--a' as any]: a.hex }} onClick={() => setPrefs({ accent: a.id })} />))}
           </div>
-        </div>
+        </div>}
         {authEnabled && item('arrow', 'Abmelden', () => { close(); void signOut(); })}
       </div>
 
@@ -145,19 +147,19 @@ export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
         <span className="grow"><b>{s.settings.workspace}</b><small>{s.members.length > 1 ? `${s.members.length} Menschen · ` : ''}{s.agents.length} {s.agents.length === 1 ? 'Agent' : 'Agenten'} · {provider}</small></span>
         <Icon n="chev" size={15} />
       </button>
-      <div className="wsm-stats">
+      {!slim && <div className="wsm-stats">
         <div><b>{today.length}</b><span>{today.length === 1 ? 'Lauf' : 'Läufe'} heute</span></div>
         <div><b>{money(cost)}</b><span>{s.settings.provider === 'apikey' ? 'Kosten heute' : 'API-Wert heute'}</span></div>
         <div><b>{s.routines.filter((r) => r.enabled).length}</b><span>Automationen</span></div>
-      </div>
+      </div>}
       <div className="wsm-group">
-        {item('gear', 'Teamwerk-Einstellungen', () => to('settings/team'))}
+        {item('gear', slim ? 'Einstellungen' : 'Teamwerk-Einstellungen', () => to(slim ? 'settings' : 'settings/team'))}
         {item('user', 'Mitglieder', () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
         {item('plug', 'Verbindungen', () => to('connections'), <>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</>)}
         {item('clock', 'Automationen', () => to('routines'), s.routines.some((r) => r.enabled) ? <small>{s.routines.filter((r) => r.enabled).length} aktiv</small> : undefined)}
         {item('brain', 'Wissen', () => to('brain'))}
-        {item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
-        {item('grid', 'Werkstatt', () => to('werkstatt'))}
+        {!slim && item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
+        {!slim && item('grid', 'Werkstatt', () => to('werkstatt'))}
         {item('runs', 'Aktivität', () => to('runs'), today.length ? <small>{today.length} heute</small> : undefined)}
       </div>
     </div>

@@ -32,10 +32,10 @@ export const groupUnread = (s: State, seen: Record<string, number>, g: GroupT) =
   if (since === undefined) return 0;
   return s.messages.filter((m) => m.groupId === g.id && m.from === 'agent' && m.ts > since).length;
 };
-const plain = (t: string) => splitReplies(t).text.replace(/[#*`>\n]+/g, ' ').trim();
+export const plain = (t: string) => splitReplies(t).text.replace(/[#*`>\n]+/g, ' ').trim();
 
 /** Up to three overlapping avatars. */
-function Stack({ s, g, size = 22, speaker }: { s: State; g: GroupT; size?: number; speaker?: string }) {
+export function Stack({ s, g, size = 22, speaker }: { s: State; g: GroupT; size?: number; speaker?: string }) {
   const ms = membersOf(s, g).slice(0, 3);
   return (
     <span className="g-stack" style={{ '--sz': size + 'px' } as React.CSSProperties}>
