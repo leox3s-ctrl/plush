@@ -9,7 +9,7 @@ import { Settings, WorkspaceMenu, Shortcuts, useGoKeys } from './settings';
 import { AgentPanel } from './agent-setup';
 // noVNC only loads when someone opens the screen tab.
 const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })));
-import { ThreadTree } from './threads';
+import { ThreadTree, newThread } from './threads';
 import { QuickSend } from './quick';
 import { TaskHost, openTask } from './task';
 import { ShareRun } from './runshare';
@@ -400,11 +400,16 @@ function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'c
   const th = threads.find((t) => t.id === thread) ?? threads[0];
   useEffect(() => { if (thread && s.threads && !s.threads.some((t) => t.id === thread)) go('a/' + agent.id); }, [thread, s.threads?.length]);
   const st = statusOf(s, agent.id);
+  // Schmal (iPhone) gibt es keine Seitenleiste mit dem Gesprächsbaum: ein Knopf im Kopf öffnet die Gespräche und „Neues Gespräch“.
+  const narrow = useNarrow();
+  const [convos, setConvos] = useState(false);
+  useEffect(() => setConvos(false), [th.id]);
   return (
     <div className={`agent-view c-${agent.isChief ? 'chief' : agent.color}` + (agent.isChief ? ' is-chief' : '')}>
       <header className="agent-head">
         <BotLink agent={agent} status={st} size={38} />
-        <div className="grow"><h1>{agent.name}</h1><p>{agent.role}</p></div>
+        <div className="grow"><h1>{agent.name}</h1><p>{narrow && !th.main ? th.title : agent.role}</p></div>
+        {narrow && <button className="convo-btn" onClick={() => setConvos(true)} aria-haspopup="dialog" aria-label={`Gespräche mit ${agent.name}, neues Gespräch`}><Icon n="edit" size={17} /></button>}
         <span key={st} className={'pill ' + st} role="status">{STATUS[st]}</span>
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'chat'} aria-label="Gespräch" onClick={() => setTab('chat')}><Icon n="chat" size={15} /><span>Gespräch</span></button>
@@ -413,6 +418,15 @@ function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'c
         </div>
         <Crew s={s} here={agent} />
       </header>
+      {convos && (
+        <div className="convo-veil" onClick={(e) => e.target === e.currentTarget && setConvos(false)}>
+          <div className="convo-sheet" role="dialog" aria-modal="true" aria-label={`Gespräche mit ${agent.name}`}>
+            <i className="convo-grip" aria-hidden="true" />
+            <button className="btn convo-new" onClick={() => { setConvos(false); void newThread(agent.id); }}><Icon n="plus" size={15} />Neues Gespräch</button>
+            <ThreadTree s={s} agent={agent} current={th.id} />
+          </div>
+        </div>
+      )}
       {/* Details öffnen sich als Panel rechts neben dem Chat; die Gespräche stehen links unter dem Agenten. */}
       {tab === 'screen' ? <Suspense fallback={null}><Screen s={s} agent={agent} /></Suspense>
         : <div className={'agent-body' + (tab === 'setup' ? ' with-panel' : '')}><div className="agent-chat"><Chat s={s} agent={agent} threadId={th.id} key={th.id} /></div>{tab === 'setup' && <AgentPanel s={s} agent={agent} close={() => setTab('chat')} key={agent.id} />}</div>}
