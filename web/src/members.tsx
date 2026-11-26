@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { ago, call, type MemberT, type RoleT, type State } from './api';
 import { Icon, Sheet } from './ui';
 import { act, toast } from './bus';
+import { usePrefs, setPrefs } from './prefs';
 import { Select } from './select';
 import './routines.css';
 import './members.css';
@@ -35,8 +36,44 @@ const initials = (name: string, email: string) => {
   return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
 };
 /** Kachel mit Initialen, in den Farben der Agenten. */
-export function Face({ m, size = 32 }: { m: Pick<MemberT, 'name' | 'email'>; size?: number }) {
+export function Face({ m, size = 32 }: { m: Pick<MemberT, 'name' | 'email'> & { avatar?: string }; size?: number }) {
+  if (m.avatar) return <img className="face pic" src={m.avatar} alt="" style={{ ['--s' as any]: size + 'px' }} aria-hidden="true" draggable={false} />;
   return <span className={`face c-${colorOf(m)}`} style={{ ['--s' as any]: size + 'px' }} aria-hidden="true">{initials(m.name, m.email)}</span>;
+}
+
+/** Wer du bist: mit Anmeldung aus der Mitgliederliste, sonst aus den persönlichen Einstellungen. */
+export function useMe(s: State) {
+  const p = usePrefs();
+  const signed = !!s.me.id;
+  return {
+    name: (signed ? s.me.name : p.name) || 'Du', email: s.me.email || '', signed,
+    avatar: signed ? s.me.avatar : p.avatar,
+  };
+}
+/** Speichert Name und/oder Profilbild am richtigen Ort. avatar: '' entfernt das Bild. */
+export async function saveMe(s: State, patch: { name?: string; avatar?: string }) {
+  if (!s.me.id) { setPrefs({ ...(patch.name !== undefined ? { name: patch.name } : {}), ...(patch.avatar !== undefined ? { avatar: patch.avatar || undefined } : {}) }); return true; }
+  return !!(await act(call('PATCH', `/members/${s.me.id}`, patch)));
+}
+/** Verkleinert ein Bild auf ein Quadrat (Mitte) mit 160 px Kante, als JPEG. */
+export function squareImage(file: File, edge = 160): Promise<string> {
+  return new Promise((ok, fail) => {
+    if (!/^image\//.test(file.type)) return fail(new Error('Bitte wähle ein Bild (PNG, JPEG, WebP).'));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = edge;
+      const g = cv.getContext('2d')!;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, edge, edge);
+      URL.revokeObjectURL(url);
+      ok(cv.toDataURL('image/jpeg', 0.86));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fail(new Error('Das Bild ließ sich nicht öffnen.')); };
+    img.src = url;
+  });
 }
 
 type Form = { email: string; name: string; role: RoleT };

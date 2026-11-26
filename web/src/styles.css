@@ -851,8 +851,7 @@ button.ev-line:hover .ev-tx { color: var(--fg); }
 .side-top { display: flex; flex-direction: column; gap: 6px; }
 .side-top .nav.search { margin-bottom: 0; }
 .brand-mark { position: relative; flex: none; display: grid; }
-.brand-mark > .face { position: absolute; right: -4px; bottom: -3px; border-radius: 50%; font-size: 6.5px; box-shadow: 0 0 0 2px var(--side); }
-button.brand:hover .brand-mark > .face, button.brand.on .brand-mark > .face { box-shadow: 0 0 0 2px color-mix(in srgb, var(--side), var(--fg) 6%); }
+.brand-mark > .face { border-radius: 50%; }
 button.brand > b { min-width: 0; font-size: 14.5px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 button.brand { width: 100%; border-radius: var(--r-ctl); padding: 6px 8px; text-align: left; transition: background 0.12s; }
 button.brand:hover, button.brand.on { background: var(--hover); }
@@ -904,6 +903,20 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 .set-head h2 { font-size: 19px; letter-spacing: -0.02em; }
 .set-nav .set-keys { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); border-radius: 0 0 var(--r-ctl) var(--r-ctl); color: var(--mut); }
 .set-nav .set-keys kbd { min-width: 20px; height: 20px; display: inline-grid; place-items: center; border-radius: 5px; background: var(--card2); border: 1px solid var(--line2); }
+.set-nav-label { padding: 12px 10px 4px; font: 500 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+.set-nav-label:first-child { padding-top: 0; }
+/* Profil */
+.prof-pic { display: flex; align-items: center; gap: 18px; padding-top: 6px; }
+.prof-pic .mut { margin: 0 0 10px; }
+.prof-face { position: relative; flex: none; border-radius: 22px; padding: 0; }
+.prof-face:focus-visible { outline: 2px solid var(--accent, var(--fg)); outline-offset: 3px; }
+.prof-edit { position: absolute; right: -4px; bottom: -4px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--card); color: var(--fg2); box-shadow: 0 0 0 1px var(--line2), var(--shadow-pop); transition: transform 0.15s var(--ease); }
+.prof-face:hover .prof-edit { transform: scale(1.08); }
+.prof-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Menü oben links: Abschnitte Profil und Teamwerk */
+.wsm-sec { padding: 8px 10px 2px; font: 500 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+.wsm-sec-team { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.wsm .wsm-me { border-top: 0; padding-top: 0; }
 .set-body > section > h3 { margin-bottom: 6px; display: flex; align-items: baseline; gap: 8px; }
 .prow { border-top: 1px solid var(--line); padding: 12px 0; display: flex; flex-direction: column; gap: 10px; }
 .set-body h3 + .prow, .set-body h3 + .form + .prow { border-top: 0; padding-top: 4px; }
@@ -957,6 +970,7 @@ button.brand.on > .ic { transform: rotate(-90deg); }
   .settings .set-grid { grid-template-columns: 1fr; }
   .set-nav { position: static; flex-direction: row; overflow-x: auto; gap: 4px; }
   .set-nav .nav { width: auto; white-space: nowrap; flex: none; }
+  .set-nav-label { display: none; }
   .set-nav .set-keys { margin: 0 0 0 auto; padding-top: 7px; border-top: 0; border-radius: var(--r-ctl); }
   .bar { grid-template-columns: 110px 1fr auto; }
 }

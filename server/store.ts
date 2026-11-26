@@ -188,6 +188,8 @@ export type Member = {
   id: string; email: string; name: string; role: Role; invitedAt: number; invitedBy?: string;
   /** Erste Anmeldung; fehlt, solange die Einladung offen ist. */
   joinedAt?: number; lastSeenAt?: number;
+  /** Profilbild als data:-URL (vom Browser auf 160 px verkleinert). Fehlt = Kürzel. */
+  avatar?: string;
 };
 export type DB = {
   settings: Settings; agents: Agent[]; messages: Message[]; runs: Run[]; approvals: Approval[];

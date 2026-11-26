@@ -7,7 +7,7 @@ import { saveSynced, onSynced } from './sync';
 export type Theme = 'system' | 'light' | 'dark';
 export type Prefs = {
   theme: Theme; accent: string; density: 'cozy' | 'compact'; motion: 'auto' | 'calm';
-  name: string; desktop: boolean; sound: boolean; confetti: boolean; sleepy: boolean; favicon: boolean;
+  name: string; /** Profilbild ohne Anmeldung (data:-URL); mit Anmeldung liegt es am Mitglied. */ avatar?: string; desktop: boolean; sound: boolean; confetti: boolean; sleepy: boolean; favicon: boolean;
 };
 export const ACCENTS: { id: string; label: string; hex: string }[] = [
   { id: 'ember', label: 'Glut', hex: '#ff6a3d' }, { id: 'amber', label: 'Bernstein', hex: '#f5b13d' }, { id: 'mint', label: 'Minze', hex: '#3fcf95' },

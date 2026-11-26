@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { call, useOffline, type State } from './api';
 import { deskTry, inDesktop, inIOS } from './desktop';
 import './desktopset.css';
@@ -6,7 +6,7 @@ import { Bot, Icon, Sheet } from './ui';
 import { go, toast, act, typing } from './bus';
 import { usePrefs, setPrefs, ACCENTS, chime, confetti, askDesktop, type Theme } from './prefs';
 import { authEnabled, setMode as setAuthMode, signOut, useAuth, withToken } from './auth';
-import { AdminOnly, Face, canAdmin } from './members';
+import { AdminOnly, Face, canAdmin, useMe, saveMe, squareImage } from './members';
 
 const money = (c: number) => `${c < 0.1 ? c.toFixed(3) : c.toFixed(2)} $`.replace('.', ',');
 const compact = (n: number) => n.toLocaleString('de-DE', { notation: 'compact', maximumFractionDigits: 1 });
@@ -104,12 +104,12 @@ const menuItem = (icon: string, label: string, onClick: () => void, extra?: Reac
   <button className="wsm-item" role="menuitem" onClick={onClick}><Icon n={icon} size={16} /><span>{label}</span>{extra}</button>
 );
 
-/* ---------------- Team-Menü (Klick auf den Teamnamen): oben das Team, unten du ---------------- */
+/* ---------------- Menü oben links: zuerst du (Profil), darunter das Teamwerk ---------------- */
 export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => void; onKeys: () => void }) {
   const p = usePrefs();
   const box = useMenu(close, '.brand');
-  const account = useAuth().session?.user.email || s.me.email;
-  const me = { name: s.me.name || p.name || 'Du', email: account || '' };
+  const me = useMe(s);
+  const account = useAuth().session?.user.email || me.email;
   const role = s.members.length ? (s.me.role === 'admin' ? 'Admin' : 'Mitglied') : '';
   const today = s.runs.filter((r) => r.startedAt > Date.now() - 864e5);
   const cost = today.reduce((n, r) => n + (r.costUsd ?? 0), 0);
@@ -117,33 +117,16 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
   const to = (r: string) => { close(); go(r); };
   const item = menuItem;
   return (
-    <div className="wsm" ref={box} role="menu" aria-label="Team-Menü">
-      <button className="wsm-head" onClick={() => to('settings/team')}>
-        <Bot color={p.accent} shape="nut" size={34} />
-        <span className="grow"><b>{s.settings.workspace}</b><small>{s.members.length > 1 ? `${s.members.length} Menschen · ` : ''}{s.agents.length} {s.agents.length === 1 ? 'Agent' : 'Agenten'} · {provider}</small></span>
+    <div className="wsm" ref={box} role="menu" aria-label="Profil und Teamwerk">
+      {/* Profil: was nur dich betrifft. */}
+      <div className="wsm-sec" role="presentation">Profil</div>
+      <button className="wsm-head" role="menuitem" onClick={() => to('settings/profil')}>
+        <Face m={me} size={34} />
+        <span className="grow"><b>{me.name}</b><small>{[account, role].filter(Boolean).join(' · ') || 'Nur auf diesem Rechner'}</small></span>
         <Icon n="chev" size={15} />
       </button>
-      <div className="wsm-stats">
-        <div><b>{today.length}</b><span>{today.length === 1 ? 'Lauf' : 'Läufe'} heute</span></div>
-        <div><b>{money(cost)}</b><span>{s.settings.provider === 'apikey' ? 'Kosten heute' : 'API-Wert heute'}</span></div>
-        <div><b>{s.routines.filter((r) => r.enabled).length}</b><span>Automationen</span></div>
-      </div>
-      <div className="wsm-group">
-        {item('gear', 'Einstellungen', () => to('settings/team'))}
-        {item('user', 'Mitglieder', () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
-        {item('plug', 'Verbindungen', () => to('connections'), <>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</>)}
-        {item('clock', 'Automationen', () => to('routines'), s.routines.some((r) => r.enabled) ? <small>{s.routines.filter((r) => r.enabled).length} aktiv</small> : undefined)}
-        {item('brain', 'Wissen', () => to('brain'))}
-        {item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
-        {item('grid', 'Werkstatt', () => to('werkstatt'))}
-        {item('runs', 'Aktivität', () => to('runs'), today.length ? <small>{today.length} heute</small> : undefined)}
-      </div>
-      {/* Was nur dich betrifft: wer angemeldet ist, Aussehen, Abmelden. */}
       <div className="wsm-group wsm-me">
-        <div className="wsm-who">
-          <Face m={me} size={26} />
-          <span className="grow"><b>{me.name}</b><small>{[account, role].filter(Boolean).join(' · ') || 'Nur auf diesem Rechner'}</small></span>
-        </div>
+        {item('user', 'Profil bearbeiten', () => to('settings/profil'))}
         <div className="wsm-row wsm-look">
           <div className="seg seg-icons" role="radiogroup" aria-label="Design">{THEMES.map(([t, ic, label]) => (
             <button key={t} role="radio" aria-checked={p.theme === t} aria-label={label} title={label} className={p.theme === t ? 'on' : ''} onClick={() => setPrefs({ theme: t })}><Icon n={ic} size={14} /></button>))}
@@ -154,41 +137,74 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
         </div>
         {item('menu', 'Tastenkürzel', () => { close(); onKeys(); }, <kbd>?</kbd>)}
         {authEnabled && item('key', 'Passwort ändern', () => { close(); setAuthMode('change'); })}
-        {authEnabled && item('user', 'Abmelden', () => { close(); void signOut(); })}
+        {authEnabled && item('arrow', 'Abmelden', () => { close(); void signOut(); })}
+      </div>
+
+      {/* Teamwerk: gilt für alle im Team. */}
+      <div className="wsm-sec wsm-sec-team" role="presentation">Teamwerk</div>
+      <button className="wsm-head" role="menuitem" onClick={() => to('settings/team')}>
+        <Bot color={p.accent} shape="nut" size={34} />
+        <span className="grow"><b>{s.settings.workspace}</b><small>{s.members.length > 1 ? `${s.members.length} Menschen · ` : ''}{s.agents.length} {s.agents.length === 1 ? 'Agent' : 'Agenten'} · {provider}</small></span>
+        <Icon n="chev" size={15} />
+      </button>
+      <div className="wsm-stats">
+        <div><b>{today.length}</b><span>{today.length === 1 ? 'Lauf' : 'Läufe'} heute</span></div>
+        <div><b>{money(cost)}</b><span>{s.settings.provider === 'apikey' ? 'Kosten heute' : 'API-Wert heute'}</span></div>
+        <div><b>{s.routines.filter((r) => r.enabled).length}</b><span>Automationen</span></div>
+      </div>
+      <div className="wsm-group">
+        {item('gear', 'Teamwerk-Einstellungen', () => to('settings/team'))}
+        {item('user', 'Mitglieder', () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
+        {item('plug', 'Verbindungen', () => to('connections'), <>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</>)}
+        {item('clock', 'Automationen', () => to('routines'), s.routines.some((r) => r.enabled) ? <small>{s.routines.filter((r) => r.enabled).length} aktiv</small> : undefined)}
+        {item('brain', 'Wissen', () => to('brain'))}
+        {item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
+        {item('grid', 'Werkstatt', () => to('werkstatt'))}
+        {item('runs', 'Aktivität', () => to('runs'), today.length ? <small>{today.length} heute</small> : undefined)}
       </div>
     </div>
   );
 }
 
 /* ---------------- settings page: one sub-page per section, each with its own address ---------------- */
-const SECTIONS: { id: string; label: string; icon: string; scope: string }[] = [
-  { id: 'team', label: 'Team', icon: 'board', scope: 'Gilt für alle, die dieses Teamwerk benutzen.' },
-  { id: 'modelle', label: 'Modelle', icon: 'cpu', scope: 'Worauf deine Agenten laufen und womit sie sich verbinden. Gilt für das ganze Team.' },
-  { id: 'freiraum', label: 'Freiraum', icon: 'shield', scope: 'Wie viel deine Agenten ohne dich tun dürfen. Gilt für das ganze Team, pro Agent änderbar.' },
-  { id: 'darstellung', label: 'Darstellung', icon: 'sun', scope: 'Nur für diesen Browser.' },
-  { id: 'benachrichtigungen', label: 'Benachrichtigungen', icon: 'inbox', scope: 'Browser-Hinweise gelten nur hier, Ruhezeiten für das ganze Team.' },
-  { id: 'daten', label: 'Daten & Nutzung', icon: 'runs', scope: 'Verbrauch, Speicher und Sicherung.' },
+type Section = { id: string; label: string; icon: string; scope: string; group: 'me' | 'team' };
+const SECTIONS: Section[] = [
+  // Dein Profil: gilt nur für dich.
+  { id: 'profil', label: 'Profil', icon: 'user', scope: 'Wie du im Team erscheinst: Name und Profilbild.', group: 'me' },
+  { id: 'darstellung', label: 'Darstellung', icon: 'sun', scope: 'Nur für dich.', group: 'me' },
   // Nur in den Apps (desktop/, ios/): mit welchem Server sie verbunden sind.
-  ...(inDesktop ? [{ id: 'desktop', label: 'Desktop-App', icon: 'cloud', scope: 'Nur für die Teamwerk-App auf diesem Mac.' }] : []),
-  ...(inIOS ? [{ id: 'desktop', label: 'iPhone-App', icon: 'cloud', scope: 'Nur für die Teamwerk-App auf diesem iPhone.' }] : []),
+  ...(inDesktop ? [{ id: 'desktop', label: 'Desktop-App', icon: 'cloud', scope: 'Nur für die Teamwerk-App auf diesem Mac.', group: 'me' as const }] : []),
+  ...(inIOS ? [{ id: 'desktop', label: 'iPhone-App', icon: 'cloud', scope: 'Nur für die Teamwerk-App auf diesem iPhone.', group: 'me' as const }] : []),
+  // Teamwerk: gilt für alle im Team.
+  { id: 'team', label: 'Allgemein', icon: 'board', scope: 'Gilt für alle, die dieses Teamwerk benutzen.', group: 'team' },
+  { id: 'modelle', label: 'Modelle', icon: 'cpu', scope: 'Worauf deine Agenten laufen und womit sie sich verbinden. Gilt für das ganze Team.', group: 'team' },
+  { id: 'freiraum', label: 'Freiraum', icon: 'shield', scope: 'Wie viel deine Agenten ohne dich tun dürfen. Gilt für das ganze Team, pro Agent änderbar.', group: 'team' },
+  { id: 'benachrichtigungen', label: 'Benachrichtigungen', icon: 'inbox', scope: 'Browser-Hinweise gelten nur hier, Ruhezeiten für das ganze Team.', group: 'team' },
+  { id: 'daten', label: 'Daten & Nutzung', icon: 'runs', scope: 'Verbrauch, Speicher und Sicherung.', group: 'team' },
 ];
+const GROUPS: [Section['group'], string][] = [['me', 'Dein Profil'], ['team', 'Teamwerk']];
 
 /** models/freiraum: die Ansichten kommen aus App.tsx herein, damit settings.tsx App nicht importieren muss. */
 export function Settings({ s, section, onKeys, models, freiraum }: { s: State; section?: string; onKeys: () => void; models: ReactNode; freiraum: ReactNode }) {
-  const cur = SECTIONS.find((x) => x.id === section) ?? SECTIONS[0];
+  const cur = SECTIONS.find((x) => x.id === section) ?? SECTIONS.find((x) => x.id === 'team')!;
   return (
     <div className="page settings">
       <header className="title"><div className="grow"><h1>Einstellungen</h1></div></header>
       <div className="set-grid">
         <nav className="set-nav" aria-label="Einstellungen">
-          {SECTIONS.map((x) => (
-            <button key={x.id} className={'nav' + (cur.id === x.id ? ' on' : '')} aria-current={cur.id === x.id ? 'page' : undefined} onClick={() => go('settings/' + x.id)}>
-              <Icon n={x.icon} size={16} /><span>{x.label}</span>
-            </button>))}
+          {GROUPS.map(([g, title]) => (
+            <Fragment key={g}>
+              <span className="set-nav-label">{title}</span>
+              {SECTIONS.filter((x) => x.group === g).map((x) => (
+                <button key={x.id} className={'nav' + (cur.id === x.id ? ' on' : '')} aria-current={cur.id === x.id ? 'page' : undefined} onClick={() => go('settings/' + x.id)}>
+                  <Icon n={x.icon} size={16} /><span>{x.label}</span>
+                </button>))}
+            </Fragment>))}
           <button className="nav set-keys" onClick={onKeys}><Icon n="menu" size={16} /><span>Tastenkürzel</span><kbd>?</kbd></button>
         </nav>
         <div className="set-body" key={cur.id}>
           <header className="set-head"><h2>{cur.label}</h2><p className="mut">{cur.scope}</p></header>
+          {cur.id === 'profil' && <ProfileSection s={s} />}
           {cur.id === 'team' && <TeamSection s={s} />}
           {cur.id === 'modelle' && models}
           {cur.id === 'freiraum' && freiraum}
@@ -306,8 +322,67 @@ function DesktopSection() {
   );
 }
 
+/* Profil: Name und Bild. Mit Anmeldung am Mitglied (sehen alle im Team), ohne in deinen persönlichen Einstellungen. */
+function ProfileSection({ s }: { s: State }) {
+  const me = useMe(s);
+  const account = useAuth().session?.user.email || me.email;
+  const file = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const pick = async (f?: File) => {
+    if (!f) return;
+    setBusy(true);
+    try {
+      const avatar = await squareImage(f);
+      if (await saveMe(s, { avatar })) toast('Profilbild gespeichert.');
+    } catch (e) { toast((e as Error).message); }
+    setBusy(false);
+  };
+  const saveName = (el: HTMLInputElement) => {
+    const v = el.value.trim();
+    if (v === (me.name === 'Du' && !s.me.id ? '' : me.name)) return;
+    if (!v && s.me.id) { el.value = me.name; return; }
+    void saveMe(s, { name: v }).then((ok) => ok && toast('Gespeichert.'));
+  };
+  return (
+    <>
+      <section className="card prof">
+        <h3>Profilbild</h3>
+        <div className="prof-pic">
+          <button className="prof-face" onClick={() => file.current?.click()} disabled={busy} aria-label="Profilbild ändern" title="Profilbild ändern">
+            <Face m={me} size={72} /><span className="prof-edit"><Icon n="edit" size={14} /></span>
+          </button>
+          <div className="grow">
+            <p className="mut">{me.avatar ? 'Erscheint oben links und in der Mitgliederliste.' : 'Ohne Bild zeigen wir dein Kürzel. Ein Foto macht dich für das Team leichter erkennbar.'}</p>
+            <div className="prof-actions">
+              <button className="btn" onClick={() => file.current?.click()} disabled={busy}><Icon n="plus" size={14} />{me.avatar ? 'Anderes Bild' : 'Bild hochladen'}</button>
+              {me.avatar && <button className="btn ghost" disabled={busy} onClick={() => void saveMe(s, { avatar: '' }).then((ok) => ok && toast('Profilbild entfernt.'))}>Entfernen</button>}
+            </div>
+          </div>
+          <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
+        </div>
+      </section>
+      <section className="card">
+        <h3>Angaben</h3>
+        <div className="form flat">
+          <label>Dein Name<input key={me.name} defaultValue={me.name === 'Du' && !s.me.id ? '' : me.name} placeholder="Dein Vorname" maxLength={40} onBlur={(e) => saveName(e.target)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
+          {account && <label>E-Mail<input value={account} readOnly disabled /></label>}
+        </div>
+        {!s.me.id && <p className="mut small">Die Anmeldung ist aus. Name und Bild gelten nur für dich auf diesem Teamwerk.</p>}
+      </section>
+      {authEnabled && (
+        <section className="card">
+          <h3>Konto</h3>
+          <div className="prof-actions">
+            <button className="btn" onClick={() => setAuthMode('change')}><Icon n="key" size={14} />Passwort ändern</button>
+            <button className="btn ghost" onClick={() => void signOut()}>Abmelden</button>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
 function TeamSection({ s }: { s: State }) {
-  const p = usePrefs();
   const admin = canAdmin(s);
   const saveWorkspace = (el: HTMLInputElement) => {
     const v = el.value.trim();
@@ -320,8 +395,6 @@ function TeamSection({ s }: { s: State }) {
       <AdminOnly s={s} what="den Namen" />
       <div className="form flat">
         <label>Firma oder Projekt<input key={s.settings.workspace} defaultValue={s.settings.workspace} placeholder="z. B. Beispiel GmbH" maxLength={60} disabled={!admin} onBlur={(e) => saveWorkspace(e.target)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
-        {/* Mit Anmeldung kommt dein Name aus der Mitgliederliste, dort änderst du ihn auch. */}
-        {!s.me.id && <label>Dein Name<input defaultValue={p.name} placeholder="Dein Vorname" maxLength={30} onBlur={(e) => e.target.value.trim() !== p.name && setPrefs({ name: e.target.value.trim() })} /></label>}
       </div>
     </section>
   );

@@ -22,7 +22,7 @@ import { Freiraum, modeLabel } from './freiraum';
 import { tokenNow } from './auth';
 import { GroupNav, GroupSheet, GroupView, groupUnread } from './groups';
 import './groups.css';
-import { Members, Face } from './members';
+import { Members, Face, useMe } from './members';
 import { inIOS } from './desktop';
 import { useNativeSync } from './native-sync';
 import { Setup, useSetupNeeded, restartSetup } from './onboarding';
@@ -205,13 +205,12 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
   // Keine Abschnitte: Angeheftete oben, danach alle anderen. Der Name des Bots reicht als Beschriftung.
   const list = [...team.filter((a) => a.pinned), ...team.filter((a) => !a.pinned)];
   const connWarn = s.connectors.some((c) => (c.status ?? 'ready') !== 'ready');
-  const prefs = usePrefs();
-  const accent = prefs.accent;
+  const me = useMe(s);
   return (
     <aside className="side">
-      {/* Ein Kopf: Team und du in einem Menü (dein Gesicht als Plakette am Bot), die Suche direkt darunter. */}
+      {/* Ein Kopf: dein Profilbild öffnet das Menü mit Profil und Teamwerk, die Suche direkt darunter. */}
       <div className="side-top">
-        <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Team und Konto"><span className="brand-mark"><Bot color={accent} shape="nut" size={28} /><Face m={{ name: s.me.name || prefs.name || 'Du', email: s.me.email }} size={15} /></span><b className="grow">{s.settings.workspace}</b>{connWarn && !menu ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}<Icon n="chev" size={14} /></button>
+        <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Profil und Teamwerk"><span className="brand-mark"><Face m={me} size={28} /></span><b className="grow">{s.settings.workspace}</b>{connWarn && !menu ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}<Icon n="chev" size={14} /></button>
         <button className="nav search" onClick={onSearch}><Icon n="search" /><span>Suchen …</span><kbd>⌘K</kbd></button>
         <div className="seg view-switch" role="tablist" aria-label="Ansicht">
           <button role="tab" aria-selected="true" className="on"><Icon n="chat" size={14} />Chats</button>

@@ -67,7 +67,7 @@ const state = () => ({
   members: db.members, fixedIds: db.members.filter((m) => isFixed(m.email)).map((m) => m.id), authOn, me: whoAmI(),
   mine: db.personal[actor()?.id ?? ''] ?? {},
 });
-const whoAmI = () => { const m = actor(); return m ? { id: m.id, email: m.email, name: m.name, role: m.role } : { id: '', email: '', name: 'Du', role: 'admin' as const }; };
+const whoAmI = () => { const m = actor(); return m ? { id: m.id, email: m.email, name: m.name, role: m.role, avatar: m.avatar } : { id: '', email: '', name: 'Du', role: 'admin' as const }; };
 const pushSettings = () => { save(); emit({ type: 'settings', item: publicSettings() }); };
 onTelegramConflict(() => emit({ type: 'settings', item: publicSettings() }));
 
@@ -464,6 +464,8 @@ api.post('/approvals/:id', async (c) => {
 const ROLES = ['admin', 'member'] as const;
 const roleOk = (r: unknown): r is Member['role'] => ROLES.includes(r as any);
 const ROLE_NAME: Record<Member['role'], string> = { admin: 'Admin', member: 'Mitglied' };
+const AVATAR_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const AVATAR_MAX = 200_000;
 api.post('/members', async (c) => {
   if (!isAdmin()) return adminOnly(c, 'Mitglieder');
   const b = await c.req.json().catch(() => ({}));
@@ -482,7 +484,13 @@ api.patch('/members/:id', async (c) => {
   const self = actor()?.id === m.id;
   if (!self && !isAdmin()) return adminOnly(c, 'Andere Mitglieder');
   const b = await c.req.json().catch(() => ({}));
+  // Profilbild nur für dich selbst; '' oder null entfernt es. Erst prüfen, dann ändern.
+  if (b.avatar !== undefined) {
+    if (!self) return c.json({ error: 'Das Profilbild ändert nur die Person selbst.' }, 403);
+    if (b.avatar && !(typeof b.avatar === 'string' && AVATAR_RE.test(b.avatar) && b.avatar.length <= AVATAR_MAX)) return c.json({ error: 'Das Bild ist zu groß oder kein PNG, JPEG oder WebP.' }, 400);
+  }
   if (b.name !== undefined) m.name = String(b.name).trim().slice(0, 40) || m.name;
+  if (b.avatar !== undefined) { if (b.avatar) m.avatar = b.avatar; else delete m.avatar; }
   if (b.role !== undefined && b.role !== m.role) {
     if (!isAdmin()) return adminOnly(c, 'Rollen');
     if (!roleOk(b.role)) return c.json({ error: 'Unbekannte Rolle.' }, 400);
