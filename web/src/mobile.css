@@ -7,6 +7,10 @@
   html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   kbd, .keys, .set-nav .set-keys { display: none !important; }
   button, .nav, .btn, .tabs, .crew-m, .side a, .side button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* iOS wertet den ersten Tipp als „Hover“, wenn dabei etwas erscheint, und schluckt den Klick.
+     Darum ändern sich Gesprächszeilen beim Antippen nicht: Umbenennen/Löschen steht fest am offenen Gespräch. */
+  .thr .thr-act, .thr:hover .thr-act, .thr:focus-within .thr-act { display: none; }
+  .thr.on .thr-act, .thr.on:hover .thr-act, .thr.on:focus-within .thr-act { display: flex; }
   /* Fokusrahmen nur für Tastatur: beim Antippen bleibt sonst ein oranger Rahmen stehen. */
   .wsm :focus-visible, .side :focus-visible, .set-nav :focus-visible { outline: none; box-shadow: none; }
   /* iOS zoomt in jedes Feld mit weniger als 16 px Schrift. */

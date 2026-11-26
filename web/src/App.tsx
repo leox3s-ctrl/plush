@@ -116,7 +116,15 @@ export function App() {
     const f = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPal((p) => !p); } if (e.key === 'Escape') { setPal(false); setNav(false); } };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   }, []);
-  useEffect(() => setNav(false), [route, arg]);
+  useEffect(() => setNav(false), [route, arg, sub]);
+  // Schmal (iPhone): Tippen auf einen Chat in der Seitenleiste klappt sie ein, auch wenn es der schon offene Chat ist
+  // (dann ändert sich die Adresse nicht). Gilt für Agenten, Gruppen, die Koordination und Gespräche im Baum.
+  useEffect(() => {
+    if (!nav) return;
+    const f = (e: MouseEvent) => { if ((e.target as Element | null)?.closest?.('.side .agent, .side .cc-main, .side .thr-main')) setNav(false); };
+    addEventListener('click', f);
+    return () => removeEventListener('click', f);
+  }, [nav]);
   // Schmal und mit Finger (iPhone): vom linken Rand nach rechts wischen öffnet die Seitenleiste, nach links wischen schließt sie.
   useEffect(() => {
     const narrow = matchMedia('(max-width: 860px) and (pointer: coarse)');
