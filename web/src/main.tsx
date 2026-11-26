@@ -10,6 +10,7 @@ import { AuthGate } from './login';
 import { TrayRoot } from './tray';
 import '@fontsource-variable/inter';
 import './glut.css';
+import './sparkle';
 
 /** Fängt Renderfehler ab, damit statt eines schwarzen Bildschirms wenigstens eine Meldung kommt. */
 class Crash extends Component<{ children: ReactNode }, { err: Error | null }> {

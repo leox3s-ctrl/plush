@@ -1,0 +1,19 @@
+/* Funkeln beim Einschalten (sparkle.ts). Hier nur die Formen; die Bewegung kommt aus der Web Animations API.
+   --bc = Farbe des Agenten. */
+.tw-burst { position: fixed; z-index: 9999; width: 0; height: 0; pointer-events: none; }
+.tw-burst i { position: absolute; left: 0; top: 0; display: block; opacity: 0; will-change: transform, opacity; }
+
+/* Weicher Schein hinter dem Knopf */
+.tw-glow { width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--bc) 55%, transparent) 0%, color-mix(in srgb, var(--bc) 18%, transparent) 45%, transparent 70%); }
+.tw-ring { width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--bc) 80%, #fff), 0 0 10px color-mix(in srgb, var(--bc) 45%, transparent); }
+
+/* Vierzackiger Stern: weißer Kern, Schein in Agentenfarbe */
+.tw-star { width: 26px; height: 26px; margin: -13px 0 0 -13px; background: radial-gradient(circle, #fff 16%, var(--bc) 46%, transparent 72%);
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+  filter: drop-shadow(0 0 5px var(--bc)); }
+
+/* Funken: kleine Sterne */
+.tw-spark { background: var(--bc); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.tw-spark.w { background: #fff; }
