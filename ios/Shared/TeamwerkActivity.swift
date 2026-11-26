@@ -15,6 +15,8 @@ struct TeamwerkAttributes: ActivityAttributes {
         /// Verb für den Ja-Knopf. Fehlt bei Fragen und wenn die Freigabe etwas löscht oder überschreibt: dann erst ansehen.
         var approve: String?
         var question: Bool
+        /// Form der Agentenfigur wie in der App: star (Koordination), nut, washer, block. Fehlt bei älteren Servern.
+        var shape: String?
     }
 
     struct Worker: Codable, Hashable {
@@ -22,6 +24,7 @@ struct TeamwerkAttributes: ActivityAttributes {
         var name: String
         var color: String
         var step: String
+        var shape: String?
     }
 
     struct ContentState: Codable, Hashable {
@@ -166,6 +169,70 @@ struct EyesShape: Shape {
             p.addRoundedRect(in: CGRect(x: o.x + x * s, y: o.y + 14.5 * s, width: 4 * s, height: 9 * s), cornerSize: CGSize(width: 2 * s, height: 2 * s))
         }
         return p
+    }
+}
+
+/// Formen der Agentenfiguren aus web/src/ui.tsx (40er Raster): Unterlegscheibe, Block, Stern der Koordination.
+struct WasherShape: Shape {
+    func path(in r: CGRect) -> Path {
+        let s = min(r.width, r.height) / 40
+        return Path(ellipseIn: CGRect(x: r.midX - 16.5 * s, y: r.midY - 16.5 * s, width: 33 * s, height: 33 * s))
+    }
+}
+
+struct PolyShape: Shape {
+    let pts: [(CGFloat, CGFloat)]
+    func path(in r: CGRect) -> Path {
+        let s = min(r.width, r.height) / 40
+        let o = CGPoint(x: r.midX - 20 * s, y: r.midY - 20 * s)
+        var p = Path()
+        p.move(to: CGPoint(x: o.x + pts[0].0 * s, y: o.y + pts[0].1 * s))
+        for q in pts.dropFirst() { p.addLine(to: CGPoint(x: o.x + q.0 * s, y: o.y + q.1 * s)) }
+        p.closeSubpath()
+        return p
+    }
+    static let block = PolyShape(pts: [(11, 3.5), (29, 3.5), (36.5, 11), (36.5, 29), (29, 36.5), (11, 36.5), (3.5, 29), (3.5, 11)])
+    static let star = PolyShape(pts: [(20, 1.4), (25.4, 6.9), (33.2, 6.8), (33.1, 14.6), (38.6, 20), (33.1, 25.4), (33.2, 33.2), (25.4, 33.1), (20, 38.6), (14.6, 33.1), (6.8, 33.2), (6.9, 25.4), (1.4, 20), (6.9, 14.6), (6.8, 6.8), (14.6, 6.9)])
+}
+
+extension Color {
+    /// Wie color-mix in styles.css: Anteil Weiß (positiv) oder Schwarz (negativ) beimischen.
+    static func mix(_ hex: String, _ amount: Double) -> Color {
+        var s = hex.trimmingCharacters(in: .whitespaces)
+        if s.hasPrefix("#") { s.removeFirst() }
+        let v = UInt32(s, radix: 16) ?? 0xec5b2c
+        let rgb = [Double((v >> 16) & 255), Double((v >> 8) & 255), Double(v & 255)].map { $0 / 255 }
+        let t = amount >= 0 ? 1.0 : 0.0, a = abs(amount)
+        let m = rgb.map { $0 + (t - $0) * a }
+        return Color(red: m[0], green: m[1], blue: m[2])
+    }
+}
+
+/// Die Agentenfigur wie in der App (Bot in web/src/ui.tsx): Rand mit Verlauf, gebürstetes Gesicht, Glanzpunkt, zwei Augen.
+struct AgentFigure: View {
+    var color: String
+    var shape: String?
+    var body: some View {
+        GeometryReader { g in
+            let w = min(g.size.width, g.size.height)
+            let chief = shape == "star"
+            let c = chief ? "#dcdcdc" : color
+            let form: AnyShape = chief ? AnyShape(PolyShape.star) : shape == "washer" ? AnyShape(WasherShape()) : shape == "block" ? AnyShape(PolyShape.block) : AnyShape(NutShape())
+            ZStack {
+                form.fill(LinearGradient(colors: [chief ? Color(hex: "#f2f2f2") : .mix(c, 0.12), chief ? Color(hex: "#5c5c5c") : .mix(c, -0.58)], startPoint: .top, endPoint: .bottom))
+                form.stroke(chief ? Color(hex: "#5c5c5c") : .mix(c, -0.58), style: StrokeStyle(lineWidth: 3.5 * w / 40, lineJoin: .round))
+                Group {
+                    form.fill(LinearGradient(stops: [.init(color: chief ? .white : .mix(c, 0.34), location: 0), .init(color: Color(hex: c), location: 0.55), .init(color: chief ? Color(hex: "#8d8d8d") : .mix(c, -0.26), location: 1)], startPoint: UnitPoint(x: 0.15, y: 0), endPoint: UnitPoint(x: 0.85, y: 1)))
+                    form.fill(RadialGradient(colors: [.white.opacity(0.55), .white.opacity(0)], center: UnitPoint(x: 0.3, y: 0.18), startRadius: 0, endRadius: w * 0.45))
+                }
+                .scaleEffect(0.82)
+                .offset(y: -0.6 * w / 40)
+                EyesShape().fill(Color(hex: chief ? "#121212" : "#17130f")).scaleEffect(0.82).offset(y: -0.6 * w / 40)
+            }
+            .frame(width: w, height: w)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .aspectRatio(1, contentMode: .fit)
     }
 }
 

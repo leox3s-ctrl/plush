@@ -10,6 +10,7 @@ import { go, unreadOf, useSeen } from './bus';
 import { Face, useMe } from './members';
 import { groupUnread, plain, Stack } from './groups';
 import { openTask } from './task';
+import { agentPath } from './threads';
 import './home.css';
 
 /** Schmal genug für die Handy-Ansicht (wie die Media-Queries in mobile.css). */
@@ -29,7 +30,8 @@ function agentRow(s: State, seen: Record<string, number>, a: AgentT): Row {
   const last = [...s.messages].reverse().find((m) => m.agentId === a.id && m.from !== 'system' && !m.groupId);
   const mine = openAsks(s).filter((x) => !x.groupId && x.a.agentId === a.id);
   // Wartet eine Freigabe oder Frage, führt der Tipp in das Gespräch, in dem sie steht.
-  const to = mine.length && !(s.threads ?? []).find((t) => t.id === mine[0].threadId)?.main ? `a/${a.id}/${mine[0].threadId}` : 'a/' + a.id;
+  // Sonst zurück ins zuletzt offene Gespräch (threads.tsx), nicht immer ins Hauptgespräch.
+  const to = mine.length ? (!(s.threads ?? []).find((t) => t.id === mine[0].threadId)?.main ? `a/${a.id}/${mine[0].threadId}` : 'a/' + a.id) : agentPath(s, a.id);
   const sub = st === 'running' ? currentStep(s, a.id) ?? 'arbeitet …' : st === 'waiting' ? 'wartet auf dich' : last ? (last.from === 'user' ? 'Du: ' : '') + short(last.text) : a.role;
   return { key: a.id, to, name: a.name, sub, live: st !== 'idle', ts: st === 'idle' ? last?.ts : undefined, asks: mine.length, unread: unreadOf(s, seen, a.id), av: <Bot color={a.color} seed={a.id} status={st} size={46} />, tone: a.color };
 }

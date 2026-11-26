@@ -20,6 +20,16 @@ private func leadColor(_ s: TWState) -> Color {
     return .ember
 }
 
+/// Figur vorne: wer gerade auf dich wartet, sonst wer arbeitet, sonst die Koordination.
+private struct LeadFigure: View {
+    var s: TWState
+    var body: some View {
+        if let t = s.top { AgentFigure(color: t.color, shape: t.shape) }
+        else if let w = s.working.first { AgentFigure(color: w.color, shape: w.shape) }
+        else { AgentFigure(color: "#dcdcdc", shape: "star") }
+    }
+}
+
 /// Tippen öffnet die passende Stelle der App.
 private func link(_ s: TWState) -> URL {
     if s.top != nil { return URL(string: "teamwerk://inbox")! }
@@ -38,14 +48,15 @@ struct TeamwerkLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TeamwerkAttributes.self) { context in
             LockScreenView(workspace: context.attributes.workspace, s: context.state, stale: context.isStale)
-                .activityBackgroundTint(Color.twBackground.opacity(0.92))
+                // Deckend wie die App (#080808), sonst scheint das Hintergrundbild farbig durch.
+                .activityBackgroundTint(Color.twBackground)
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(link(context.state))
         } dynamicIsland: { context in
             let s = context.state
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    HexBot(color: leadColor(s))
+                    LeadFigure(s: s)
                         .frame(width: 34, height: 34)
                         .padding(.leading, 4)
                         .padding(.top, 2)
@@ -72,14 +83,14 @@ struct TeamwerkLiveActivity: Widget {
                         .padding(.bottom, 4)
                 }
             } compactLeading: {
-                HexBot(color: leadColor(s))
+                LeadFigure(s: s)
                     .frame(width: 22, height: 22)
                     .padding(.leading, 2)
             } compactTrailing: {
                 CompactTrailing(s: s)
             } minimal: {
                 ZStack(alignment: .topTrailing) {
-                    HexBot(color: leadColor(s)).frame(width: 22, height: 22)
+                    LeadFigure(s: s).frame(width: 22, height: 22)
                     if s.open > 0 {
                         Circle().fill(Color.glut).frame(width: 8, height: 8).offset(x: 3, y: -2)
                     }
@@ -100,10 +111,11 @@ struct CountPill: View {
             Image(systemName: "hand.raised.fill").font(.system(size: 10, weight: .bold))
             Text("\(n)").font(.system(size: 13, weight: .bold, design: .rounded)).monospacedDigit()
         }
-        .foregroundStyle(.black)
-        .padding(.horizontal, 7)
+        .foregroundStyle(Color.glut)
+        .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(Capsule().fill(Color.glut))
+        .background(Capsule().fill(Color.glut.opacity(0.14)))
+        .overlay(Capsule().strokeBorder(Color.glut.opacity(0.45), lineWidth: 1))
     }
 }
 
@@ -183,30 +195,39 @@ struct Detail: View {
     }
 }
 
+/// Knopf im Glut-Look wie .btn in der App: dunkle Fläche, heller Rand, Licht an der Unterkante (Orange = Ja, Weiß = Nein).
+struct GlutLabel: View {
+    var text: String
+    var icon: String? = nil
+    var tone: Color = .glut
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        HStack(spacing: 6) {
+            if let icon { Image(systemName: icon).font(.system(size: 12, weight: .semibold)) }
+            Text(text).lineLimit(1)
+        }
+        .font(.system(size: 14, weight: .medium))
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity)
+        .frame(height: 38)
+        .background(shape.fill(Color.twCard2))
+        .overlay(shape.strokeBorder(Color.twLine, lineWidth: 1))
+        .overlay(shape.strokeBorder(RadialGradient(colors: [tone, tone.opacity(0)], center: .bottom, startRadius: 0, endRadius: 90), lineWidth: 1))
+    }
+}
+
 struct Decide: View {
     var top: TeamwerkAttributes.Top
     var body: some View {
         HStack(spacing: 8) {
             if let verb = top.approve {
-                Button(intent: DecideIntent(approvalId: top.id, decision: "approve")) {
-                    Text(verb).font(.system(size: 14, weight: .semibold)).lineLimit(1).frame(maxWidth: .infinity)
-                        .foregroundStyle(Color.twBackground)
-                }
-                .tint(.glut)
-                .buttonStyle(.borderedProminent)
-                Button(intent: DecideIntent(approvalId: top.id, decision: "deny")) {
-                    Text("Ablehnen").font(.system(size: 14, weight: .medium)).frame(maxWidth: .infinity)
-                }
-                .tint(.white.opacity(0.14))
-                .buttonStyle(.borderedProminent)
+                Button(intent: DecideIntent(approvalId: top.id, decision: "approve")) { GlutLabel(text: verb) }
+                    .buttonStyle(.plain)
+                Button(intent: DecideIntent(approvalId: top.id, decision: "deny")) { GlutLabel(text: "Ablehnen", tone: .white.opacity(0.35)) }
+                    .buttonStyle(.plain)
             } else {
                 Link(destination: URL(string: "teamwerk://inbox")!) {
-                    Label(top.question ? "In der App antworten" : "Erst ansehen", systemImage: top.question ? "text.bubble" : "eye")
-                        .font(.system(size: 14, weight: .semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                        .background(Capsule().fill(Color.white.opacity(0.14)))
-                        .foregroundStyle(.white)
+                    GlutLabel(text: top.question ? "In der App antworten" : "Erst ansehen", icon: top.question ? "text.bubble" : "eye")
                 }
             }
         }
@@ -217,7 +238,7 @@ struct WorkerRow: View {
     var w: TeamwerkAttributes.Worker
     var body: some View {
         HStack(spacing: 8) {
-            HexBot(color: Color(hex: w.color)).frame(width: 16, height: 16)
+            AgentFigure(color: w.color, shape: w.shape).frame(width: 18, height: 18)
             Text(w.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
             Text(w.step).font(.system(size: 13)).foregroundStyle(Color.twMuted).lineLimit(1)
         }
@@ -231,9 +252,9 @@ struct LockScreenView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                HexBot(color: leadColor(s)).frame(width: 30, height: 30)
+                LeadFigure(s: s).frame(width: 30, height: 30)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(workspace).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                    Text(workspace).font(.system(size: 15, weight: .medium)).tracking(-0.2).foregroundStyle(.white).lineLimit(1)
                     Text(summary(s)).font(.system(size: 12)).foregroundStyle(Color.twMuted).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -241,7 +262,7 @@ struct LockScreenView: View {
             }
             if let t = s.top {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("\(Text(t.agent).bold()) \(t.kind)").font(.system(size: 14)).foregroundStyle(.white).lineLimit(1)
+                    Text("\(Text(t.agent).fontWeight(.semibold)) \(t.kind)").font(.system(size: 14.5)).foregroundStyle(.white).lineLimit(1)
                     Text(t.title).font(.system(size: 13)).foregroundStyle(Color.twMuted).lineLimit(2)
                 }
                 Decide(top: t)
@@ -265,6 +286,6 @@ struct LockScreenView: View {
 #Preview("Insel", as: .dynamicIsland(.expanded), using: TeamwerkAttributes(workspace: "Mandatswerk")) {
     TeamwerkLiveActivity()
 } contentStates: {
-    TWState(online: true, open: 2, top: .init(id: "a1", agent: "Mara", color: "#7d5cf2", kind: "braucht dein Ja", title: "E-Mail an Kunde Müller senden: Angebot Q1", approve: "Senden", question: false), working: [], sending: nil, updatedAt: .now)
-    TWState(online: true, open: 0, top: nil, working: [.init(id: "w1", name: "Nora", color: "#1faa78", step: "Durchsucht LinkedIn nach Kandidaten")], sending: nil, updatedAt: .now)
+    TWState(online: true, open: 2, top: .init(id: "a1", agent: "Mara", color: "#7d5cf2", kind: "braucht dein Ja", title: "E-Mail an Kunde Müller senden: Angebot Q1", approve: "Senden", question: false, shape: "washer"), working: [], sending: nil, updatedAt: .now)
+    TWState(online: true, open: 0, top: nil, working: [.init(id: "w1", name: "Nora", color: "#1faa78", step: "Durchsucht LinkedIn nach Kandidaten", shape: "block")], sending: nil, updatedAt: .now)
 }

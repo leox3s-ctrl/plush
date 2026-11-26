@@ -9,7 +9,7 @@ import { Settings, WorkspaceMenu, Shortcuts, useGoKeys } from './settings';
 import { AgentPanel } from './agent-setup';
 // noVNC only loads when someone opens the screen tab.
 const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })));
-import { ThreadTree, newThread } from './threads';
+import { ThreadTree, newThread, rememberThread, agentPath } from './threads';
 import { QuickSend } from './quick';
 import { TaskHost, openTask } from './task';
 import { ShareRun } from './runshare';
@@ -403,7 +403,7 @@ function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'c
   // Schmal (iPhone) gibt es keine Seitenleiste mit dem Gesprächsbaum: ein Knopf im Kopf öffnet die Gespräche und „Neues Gespräch“.
   const narrow = useNarrow();
   const [convos, setConvos] = useState(false);
-  useEffect(() => setConvos(false), [th.id]);
+  useEffect(() => { setConvos(false); rememberThread(agent.id, th.id); }, [th.id]);
   return (
     <div className={`agent-view c-${agent.isChief ? 'chief' : agent.color}` + (agent.isChief ? ' is-chief' : '')}>
       <header className="agent-head">
@@ -449,7 +449,7 @@ function Crew({ s, here }: { s: State; here: AgentT }) {
       {team.map((a) => {
         const st = statusOf(s, a.id);
         const on = a.id === here.id;
-        return <button key={a.id} ref={on ? cur : undefined} className={'crew-m s-' + st + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} onClick={() => !on && go('a/' + a.id)} title={`${a.name}: ${STATUS[st]}`}><Bot color={a.color} seed={a.id} status={st} size={20} />{a.name}</button>;
+        return <button key={a.id} ref={on ? cur : undefined} className={'crew-m s-' + st + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} onClick={() => !on && go(agentPath(s, a.id))} title={`${a.name}: ${STATUS[st]}`}><Bot color={a.color} seed={a.id} status={st} size={20} />{a.name}</button>;
       })}
     </nav>
   );

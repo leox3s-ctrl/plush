@@ -16,6 +16,22 @@ export function newThread(agentId: string, body: { title?: string } = {}) {
   return act(call<ThreadT>('POST', `/agents/${agentId}/threads`, body)).then((t) => { if (t) go(`a/${agentId}/${t.id}`); else expected = null; return t; }).finally(() => { creating = false; });
 }
 
+/** Zuletzt offenes Gespräch je Agent (nur auf diesem Gerät). Tippt man einen Agenten an, geht es dorthin zurück,
+ *  statt immer ins Hauptgespräch. */
+const LAST_KEY = 'tw-last-thread';
+const lastMap = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(LAST_KEY) || '{}'); } catch { return {}; } };
+export function rememberThread(agentId: string, threadId: string) {
+  const m = lastMap();
+  if (m[agentId] === threadId) return;
+  m[agentId] = threadId;
+  try { localStorage.setItem(LAST_KEY, JSON.stringify(m)); } catch { /* voll oder gesperrt: dann eben Hauptgespräch */ }
+}
+/** Adresse des Agenten mit seinem zuletzt offenen Gespräch; gibt es das nicht mehr, das Hauptgespräch. */
+export function agentPath(s: State, agentId: string) {
+  const t = threadsOf(s, agentId).find((x) => x.id === lastMap()[agentId]);
+  return t && !t.main ? `a/${agentId}/${t.id}` : `a/${agentId}`;
+}
+
 /** Gespräche eines Agenten als Baum unter ihm in der Seitenleiste: Hauptgespräch, eigene Themen, eins je Automation. */
 export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; current: string }) {
   const [edit, setEdit] = useState<string | null>(null);

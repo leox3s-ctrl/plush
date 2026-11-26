@@ -6,12 +6,15 @@
 import { useEffect, useRef } from 'react';
 import { call, currentStep, type ApprovalT, type State } from './api';
 import { desk, inIOS } from './desktop';
+import { shapeOf, CHIEF_ID } from './ui';
 
 export const KIND: Record<ApprovalT['kind'], string> = { tool: 'möchte ein Werkzeug benutzen', action: 'braucht dein Ja', question: 'hat eine Frage', hire: 'schlägt eine Einstellung vor' };
 
 /** Agentenfarben wie in styles.css (.c-…), für die Live-Aktivität. */
 const HEX: Record<string, string> = { ember: '#ec5b2c', violet: '#7d5cf2', mint: '#1faa78', sky: '#2f86e0', amber: '#e3a21c', rose: '#e0487a', lime: '#7aae1f', teal: '#109a9c', clay: '#b5694a', slate: '#64748a' };
 const hex = (c?: string) => HEX[c ?? ''] ?? HEX.ember;
+/** Form der Figur wie im Bot (ui.tsx), damit Dynamic Island und Sperrbildschirm dieselben Agenten zeigen. */
+const shape = (a?: { id: string }) => (!a ? 'nut' : a.id === CHIEF_ID ? 'star' : shapeOf(a.id));
 
 /** Freigeben gibt es nur, wenn nichts gelöscht oder überschrieben wird: sonst erst ansehen. */
 const approveVerb = (a: ApprovalT) => a.kind === 'question' || a.effect === 'destructive' ? undefined : a.verb?.trim() || (a.kind === 'hire' ? 'Einstellen' : 'Freigeben');
@@ -30,14 +33,14 @@ function activityOf(s: State, offline: boolean) {
   const top = open[0];
   const ag = top && s.agents.find((x) => x.id === top.agentId);
   const working = s.agents.filter((a) => a.id in s.live).slice(0, 3).map((a) => ({
-    id: a.id, name: a.name, color: hex(a.color),
+    id: a.id, name: a.name, color: hex(a.color), shape: shape(a),
     step: (currentStep(s, a.id) ?? s.live[a.id] ?? 'arbeitet …').replace(/\s+/g, ' ').slice(0, 90),
   }));
   return {
     workspace: s.settings.workspace,
     online: !offline,
     open: open.length,
-    top: top ? { id: top.id, agent: ag?.name ?? 'Ein Agent', color: hex(ag?.color), kind: KIND[top.kind], title: top.title.slice(0, 120), approve: approveVerb(top) ?? null, question: top.kind === 'question' } : null,
+    top: top ? { id: top.id, agent: ag?.name ?? 'Ein Agent', color: hex(ag?.color), kind: KIND[top.kind], title: top.title.slice(0, 120), approve: approveVerb(top) ?? null, question: top.kind === 'question', shape: shape(ag) } : null,
     working,
   };
 }
