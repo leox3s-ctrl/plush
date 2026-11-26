@@ -314,6 +314,13 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 .chief-card.warn .cc-t small:first-of-type { color: var(--fg2); }
 .cc-ask { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 11px; border-radius: 8px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line2); color: var(--dim); font-size: 13px; text-align: left; transition: color 0.12s, box-shadow 0.12s; }
 .cc-ask:hover { color: var(--fg2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.cc-row { display: flex; gap: 6px; }
+.cc-row .cc-ask { flex: 1; min-width: 0; }
+.cc-row .cc-ask span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-row .ic { flex: none; }
+.cc-task { flex: none; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 11px; border-radius: 8px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line2); color: var(--fg2); font-size: 13px; transition: color 0.12s, box-shadow 0.12s; }
+.cc-task:hover { color: var(--fg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glut) 55%, transparent); }
+.cc-task .ic { color: var(--glut); }
 
 .crew { flex-basis: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
 .crew > span { font-size: 12px; color: var(--mut); margin-right: 4px; }

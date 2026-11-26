@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { DATA, db, modelFor, save, emit, upsert, remove, log, uid, secrets, publicAgent, createRoutine, cadence, fixRoutine, MODELS, mainThread, type Routine, type Thread, type Step, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message } from './store.ts';
+import { DATA, db, modelFor, save, emit, upsert, remove, log, uid, secrets, publicAgent, createRoutine, cadence, fixRoutine, MODELS, mainThread, type Routine, type Thread, type Step, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message, type PlanStep, type Task } from './store.ts';
 import { notifyApproval, notifyDecision } from './notify.ts';
 import { chatRunEnded, agentSend, telegramPeople } from './telegram.ts';
 import { promptSection, referenced, wrapCommand, redactor, redactDeep, scrub, markUsed } from './vault.ts';
@@ -215,6 +215,30 @@ DU BIST DIE KOORDINATION
   return s;
 }
 
+/** Der erste Auftrag einer neuen Aufgabe. Der Mensch sieht in der Blase nur das Ziel; das hier geht als Kontext mit. */
+export function taskBrief(agent: Agent): string {
+  const team = db.agents.some((a) => a.id !== agent.id);
+  return `[NEUE AUFGABE. Oben steht nur das Endergebnis, das der Mensch haben will. Den Weg planst du.]
+So gehst du vor:
+1. Prüf zuerst selbst, was du schon weißt oder nachsehen kannst: Wissen, deine Verbindungen, deinen Arbeitsordner.
+2. Was dann noch fehlt und das Ergebnis ändert, klärst du mit ask_human, bevor du loslegst. Vor allem: woher Daten, Material oder Zugänge kommen. Danach, wenn es zählt: Format, Umfang, für wen und bis wann. Eine Frage pro Aufruf, mit 2 bis 4 Antwortvorschlägen. Frag nichts, was du selbst herausfinden kannst. Meist reichen null bis drei Fragen.
+3. Leg dann mit set_plan den Weg fest: 3 bis 8 Schritte, jeder ein konkretes Zwischenergebnis.
+4. Arbeite den Plan ab und halte ihn mit set_plan aktuell (doing, done). Merkst du, dass ein anderer Weg besser ist, änderst du den Plan. Tauchen neue Lücken auf, fragst du wieder.${team ? `
+5. Passt ein Schritt besser zu einem Kollegen, gibst du ihn mit hand_off ab und trägst seinen Namen im Plan unter who ein. Sein Ergebnis kommt automatisch in dieses Gespräch zurück; dann machst du mit dem Plan weiter.` : ''}
+Zum Schluss lieferst du das Endergebnis selbst (Datei oder Text) und sagst in einem Satz, ob das Ziel erreicht ist.`;
+}
+
+/** Steht bei jedem Lauf in einem Aufgaben-Gespräch im System-Prompt, damit Ziel und Plan auch nach Rückfragen und Rückmeldungen bleiben. */
+function taskSection(task: Task): string {
+  const mark: Record<PlanStep['status'], string> = { todo: '[ ]', doing: '[>]', done: '[x]', skip: '[-]' };
+  const plan = task.plan?.length ? task.plan.map((p, i) => `${mark[p.status]} ${i + 1}. ${p.text}${p.who ? ` (${p.who})` : ''}`).join('\n') : 'Noch keiner. Kläre, was fehlt, und leg ihn dann mit set_plan an.';
+  return `\n\nDIESES GESPRÄCH IST EINE AUFGABE
+Ziel (Endergebnis, das der Mensch will): ${task.goal}
+Aktueller Plan:
+${plan}
+Halte den Plan mit set_plan aktuell. Fehlt dir etwas, das du nicht selbst herausfinden kannst, frag mit ask_human.`;
+}
+
 /** Emojis an agent may react with. All of them are valid Telegram reactions. */
 export const REACTIONS = ['👍', '❤️', '🙏', '👌', '🎉', '🔥', '😁', '🤝', '🫡'];
 const REACT = /\[\[Reaktion:\s*([^\]]*)\]\]/g;
@@ -270,6 +294,7 @@ function stepLabel(name: string, input: any, cons?: ConMap, mails?: MailMap): st
     if (n === 'Glob' || n === 'Grep') return 'Durchsucht Dateien';
     if (n === 'hand_off') return `Übergibt an ${short(input.agent, 30)}`;
     if (n === 'ask_human') return 'Fragt dich etwas';
+    if (n === 'set_plan') { const st: any[] = Array.isArray(input.steps) ? input.steps : []; const d = st.filter((x) => x?.status === 'done' || x?.status === 'skip').length; return d ? `Hakt im Plan ab (${d}/${st.length})` : `Plant den Weg (${st.length} Schritte)`; }
     if (n === 'request_approval') return 'Bittet um Freigabe';
     if (n === 'remember') return 'Notiert etwas als Wissen';
     if (n === 'team_status') return 'Prüft den Stand im Team';
@@ -555,6 +580,7 @@ export function createAgent(p: Partial<Agent>): Agent {
 function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
   const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] });
   const live = () => running.get(agent.id);
+  const taskThread = db.threads.find((t) => t.id === run.threadId && t.task);
   const tools = [
     tool('ask_human', 'Stellt dem Menschen eine Frage und wartet auf die Antwort. Nutze es, wenn dir eine Angabe fehlt, die du nicht selbst herausfinden kannst. Gibt es naheliegende Antworten, schlag sie in options vor; der Mensch kann trotzdem frei antworten.',
       { question: z.string().describe('Die Frage, kurz und eindeutig'), context: z.string().optional().describe('Warum du das wissen musst'),
@@ -589,7 +615,9 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         const busy = running.has(target.id);
         live()?.attachments.push({ kind: 'handoff', agentId: target.id, text: short(a.task, 140) });
         log(agent.name, `übergibt an ${target.name}: ${short(a.task, 140)}`);
-        startRun(target.id, a.task, { trigger: 'handoff', by: `Übergabe von ${agent.name}`, depth: depth + 1, parentRunId: run.id });
+        // Aus einer Aufgabe heraus: Das Ergebnis kommt automatisch in die Aufgabe zurück, der Kollege muss nichts zurückgeben.
+        const back = taskThread ? `\n\n[Teil der Aufgabe „${short(taskThread.task!.goal, 120)}“ von ${agent.name}. Dein Ergebnis geht automatisch an ${agent.name} zurück; übergib es nicht selbst zurück.]` : '';
+        startRun(target.id, a.task + back, { trigger: 'handoff', by: `Übergabe von ${agent.name}`, depth: depth + 1, parentRunId: run.id, ...(taskThread ? { reportTo: taskThread.id } : {}) });
         return text(busy ? `Übergeben an ${target.name}. ${target.name} arbeitet gerade noch an etwas anderem und fängt danach an.` : `Übergeben an ${target.name}. Die Arbeit läuft dort eigenständig weiter.`);
       }),
     tool('remember', 'Hält etwas Dauerhaftes über den Betrieb als Wissens-Notiz fest. Der Mensch entscheidet, ob es übernommen wird. Korrigierst du etwas, das schon auf der Seite steht, gib in replaces den alten Satz wörtlich an; note ist dann der neue Satz, der ihn ersetzt.',
@@ -638,6 +666,27 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
       }),
     ...(routineTools(agent, run, signal, text, live) as any[]),
   ];
+  if (taskThread) tools.push(
+    tool('set_plan', 'Legt den Plan dieser Aufgabe fest oder aktualisiert ihn. Gib immer alle Schritte in der richtigen Reihenfolge mit, auch die erledigten. Der Mensch sieht den Plan oben im Gespräch.',
+      { steps: z.array(z.object({
+          text: z.string().describe('Der Schritt als kurzes Zwischenergebnis, höchstens 90 Zeichen, z. B. „Liste der Bäckereien aus Google Maps“'),
+          status: z.enum(['todo', 'doing', 'done', 'skip']).describe('todo = offen, doing = läuft gerade, done = erledigt, skip = fällt weg'),
+          who: z.string().optional().describe('Nur wenn ein Kollege den Schritt übernimmt: sein Name'),
+        })).describe('Alle Schritte, 1 bis 12') },
+      async (a) => {
+        const t = db.threads.find((x) => x.id === taskThread.id);
+        if (!t?.task) return text('Diese Aufgabe gibt es nicht mehr.');
+        const steps = a.steps.slice(0, 12).map((x) => ({ text: x.text.replace(/\s+/g, ' ').trim().slice(0, 140), status: x.status, ...(x.who?.trim() ? { who: x.who.trim().replace(/^@/, '').slice(0, 40) } : {}) })).filter((x) => x.text);
+        if (!steps.length) return text('Der Plan ist leer. Gib mindestens einen Schritt an.');
+        const first = !t.task.plan?.length;
+        t.task = { ...t.task, plan: steps };
+        t.updatedAt = Date.now();
+        upsert('threads', t);
+        const done = steps.filter((x) => x.status === 'done' || x.status === 'skip').length;
+        if (first) log(agent.name, `plant ${steps.length} Schritte: ${short(t.task.goal, 80)}`);
+        return text(`Plan gespeichert (${done}/${steps.length} erledigt).`);
+      }) as any,
+  );
   const people = telegramPeople();
   if (people.length) tools.push(
     tool('send_telegram', `Schickt einem verbundenen Menschen eine Nachricht per Telegram, sofort oder nach delayMinutes Minuten (z. B. Erinnerungen, „schreib mir in 10 Minuten“, Ergebnisse aufs Handy). Erreichbar sind nur: ${people.join(', ')}.`,
@@ -822,7 +871,7 @@ const TZ = process.env.TZ || 'Europe/Berlin';
 /** Datum und Uhrzeit für das Modell; steht in der Nachricht statt im System-Prompt, damit der Prompt-Cache hält. */
 const stamp = () => `[Jetzt: ${new Date().toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ })} Uhr, ${TZ}]`;
 
-export function startRun(agentId: string, prompt: string, o: { trigger: Run['trigger']; by?: string; depth?: number; parentRunId?: string; files?: string[]; threadId?: string; queue?: boolean; tgMsg?: number; skipIf?: () => boolean; voice?: { path: string; ms: number }; context?: string; attach?: Attachment[] }): Run | null {
+export function startRun(agentId: string, prompt: string, o: { trigger: Run['trigger']; by?: string; depth?: number; parentRunId?: string; files?: string[]; threadId?: string; queue?: boolean; tgMsg?: number; skipIf?: () => boolean; voice?: { path: string; ms: number }; context?: string; attach?: Attachment[]; reportTo?: string }): Run | null {
   const agent = db.agents.find((a) => a.id === agentId);
   if (!agent) return null;
   const files = o.files ?? [];
@@ -834,7 +883,7 @@ export function startRun(agentId: string, prompt: string, o: { trigger: Run['tri
   const go = (): Run | null => {
     if (o.skipIf?.()) return null;
     const thread = db.threads.find((t) => t.id === o.threadId && t.agentId === agentId) ?? mainThread(agentId);
-    const run: Run = { id: uid('r_'), agentId, threadId: thread.id, trigger: o.trigger, title: short(prompt, 90), status: 'running', startedAt: Date.now(), steps: [], ...(o.parentRunId ? { parentRunId: o.parentRunId } : {}), ...(o.tgMsg ? { tgMsg: o.tgMsg } : {}) };
+    const run: Run = { id: uid('r_'), agentId, threadId: thread.id, trigger: o.trigger, title: short(prompt, 90), status: 'running', startedAt: Date.now(), steps: [], ...(o.parentRunId ? { parentRunId: o.parentRunId } : {}), ...(o.tgMsg ? { tgMsg: o.tgMsg } : {}), ...(o.reportTo ? { reportTo: o.reportTo } : {}) };
     upsert('runs', run);
     // A group turn's prompt is Teamwerk talking to the agent; the group shows the conversation itself.
     if (o.trigger !== 'group') post({ agentId, threadId: thread.id, from: o.trigger === 'chat' ? 'user' : 'handoff', by: o.by, text: prompt, runId: run.id, ...(attachments.length ? { attachments } : {}) });
@@ -950,6 +999,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     sys += `\n\nKANAL: TELEGRAM\nDieses Gespräch läuft über den Telegram-Bot von Teamwerk${who ? ` mit ${who}` : ''}. Deine Antworten gehen automatisch als Telegram-Nachricht zurück; die Verbindung besteht also schon und funktioniert. Für deine Antworten hier brauchst du kein Werkzeug; send_telegram nur für Nachrichten zu einem späteren Zeitpunkt oder an andere verbundene Menschen. Schreib kurz und handytauglich, ohne Tabellen. Dateien, die du in deinem Arbeitsordner anlegst, gehen automatisch als Datei in den Chat (bis 5 Stück, je bis 50 MB); erwähne nur den Dateinamen. Dateien aus dem Chat findest du unter uploads/.`;
   }
   if (thread.groupId && groupHooks.system) sys += groupHooks.system(agent, thread);
+  if (thread.task) sys += taskSection(thread.task);
   if (offline.length) sys += `\n\nGerade nicht verfügbar (Anmeldung fehlt oder ist abgelaufen): ${offline.join(', ')}. Brauchst du sie, sag dem Menschen, dass er sie unter „Verbindungen“ neu anmelden muss.`;
   const options: any = {
     systemPrompt: sys, cwd, model: modelFor(agent.model), env: childEnv(),
@@ -1110,8 +1160,30 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   log(agent.name, run.status === 'done' ? `fertig: ${run.title}` : run.status === 'stopped' ? `angehalten: ${run.title}` : `Fehler: ${short(err, 120)}`);
   save();
   if (thread.groupId) { try { groupHooks.ended?.({ thread, run, text, done: groupDone }); } catch (e) { console.error('Gruppenchat:', e); } }
+  if (run.reportTo && alive) reportBack(agent, run, text, err && !final ? err : undefined, stopped);
   // Skipped orders (a stopped group round) return null; then the next one gets its turn.
   while (!running.has(agent.id)) { const next = queues.get(agent.id)?.shift(); if (!next) break; next(); }
+}
+
+/** Höchstens so viele Rückmeldungen von Kollegen pro Aufgabe, damit sich zwei Agenten nicht endlos Arbeit zuschieben. */
+const MAX_ROUNDS = 12;
+/** Ein Kollege ist mit seinem Teil einer Aufgabe fertig: Sein Ergebnis geht in das Aufgaben-Gespräch zurück, und der Besitzer macht mit dem Plan weiter. */
+function reportBack(from: Agent, run: Run, text: string, err: string | undefined, stopped: boolean) {
+  const t = db.threads.find((x) => x.id === run.reportTo && x.task);
+  const owner = t && db.agents.find((a) => a.id === t.agentId);
+  if (!t || !owner || owner.id === from.id) return;
+  const rounds = (t.task!.rounds ?? 0) + 1;
+  t.task = { ...t.task!, rounds };
+  upsert('threads', t);
+  const body = stopped ? `${from.name} wurde angehalten, bevor der Teil fertig war.${text ? `\n\nBis dahin:\n${text}` : ''}`
+    : err ? `${from.name} konnte den Teil nicht abschließen: ${err}`
+    : text || `${from.name} ist fertig, hat aber keinen Text zurückgegeben. Dateien liegen in ${from.name}s Arbeitsordner.`;
+  if (rounds > MAX_ROUNDS) {
+    post({ agentId: owner.id, threadId: t.id, from: 'handoff', by: `Übergabe von ${from.name}`, text: body });
+    post({ agentId: owner.id, threadId: t.id, from: 'system', text: `Schon ${MAX_ROUNDS} Rückmeldungen in dieser Aufgabe. ${owner.name} macht erst weiter, wenn du schreibst.` });
+    return;
+  }
+  startRun(owner.id, body, { trigger: 'handoff', by: `Übergabe von ${from.name}`, threadId: t.id, queue: true, context: `[Ergebnis von ${from.name} zu einem Schritt deiner Aufgabe. Hake ihn mit set_plan ab und mach mit dem Plan weiter. Ist alles fertig, liefere das Endergebnis.]` });
 }
 
 /** Runs and approvals that were open when the server stopped cannot continue. */

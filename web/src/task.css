@@ -1,0 +1,45 @@
+/* Neue Aufgabe: Dialog und Plan-Karte oben im Gespräch. */
+.tk { padding: 18px 18px 14px; display: flex; flex-direction: column; gap: 8px; }
+.tk-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 6px; }
+.tk-head h2 { margin: 0 0 3px; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+.tk-head p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--mut); }
+.tk-ic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--glut, var(--signal)) 14%, transparent); color: var(--glut, var(--signal)); }
+.tk-lab { font-size: 12px; font-weight: 500; color: var(--fg2); margin-top: 4px; }
+.tk textarea { width: 100%; min-height: 96px; padding: 10px 12px; font-size: 15px; line-height: 1.45; resize: vertical; }
+.tk-ex { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.tk-ex .chip { font-size: 12.5px; color: var(--mut); }
+.tk-who { display: flex; flex-wrap: wrap; gap: 6px; }
+.tk-ag { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 5px; border-radius: 7px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font-size: 12.5px; font-weight: 500; color: var(--fg2); transition: box-shadow 0.15s, color 0.15s; }
+.tk-ag:hover { color: var(--fg); box-shadow: inset 0 0 0 1px var(--line2); }
+.tk-ag.on { color: var(--fg); box-shadow: inset 0 0 0 1.5px var(--glut, var(--signal)); }
+.tk-ag small { font-size: 11px; font-weight: 400; color: var(--dim); }
+.tk-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.tk-foot .mut { margin-right: auto; font-size: 11.5px; color: var(--dim); }
+@media (hover: none) { .tk-foot .mut { visibility: hidden; } }
+
+.tk-plan { flex: none; margin: 10px 16px 0; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.tk-top { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px 8px 8px; text-align: left; }
+.tk-top .tk-ic { width: 24px; height: 24px; border-radius: 6px; }
+.tk-top > .ic:last-child { flex: none; color: var(--dim); transition: transform 0.15s; }
+.tk-plan.open .tk-top > .ic:last-child { transform: rotate(90deg); }
+.tk-goal { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-state { flex: none; font-size: 12px; color: var(--dim); }
+.tk-state.live { color: var(--fg2); }
+.tk-state.warn { color: var(--warn); }
+.tk-n { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--fg2); }
+.tk-bar { height: 2px; background: var(--line); }
+.tk-bar i { display: block; height: 100%; background: var(--glut, var(--signal)); transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.tk-plan.fin .tk-ic { color: var(--ok, #4ade80); background: color-mix(in srgb, var(--ok, #4ade80) 14%, transparent); }
+.tk-plan.fin .tk-bar i { background: var(--ok, #4ade80); }
+.tk-steps { list-style: none; margin: 0; padding: 6px 12px 10px 14px; display: flex; flex-direction: column; gap: 4px; max-height: 34vh; overflow: auto; }
+.tk-steps li { display: flex; align-items: center; gap: 9px; font-size: 13px; line-height: 1.4; color: var(--fg2); }
+.tk-mark { flex: none; display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line2); color: #111; }
+.st-done .tk-mark { background: var(--fg2); box-shadow: none; }
+.st-done .tk-txt { color: var(--dim); }
+.st-skip .tk-mark { color: var(--dim); }
+.st-skip .tk-txt { color: var(--dim); text-decoration: line-through; }
+.st-doing .tk-txt { color: var(--fg); font-weight: 500; }
+.st-doing .tk-mark { box-shadow: inset 0 0 0 1.5px var(--glut, var(--signal)); position: relative; }
+.st-doing .tk-mark::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--glut, var(--signal)); animation: pulse 1.6s ease-in-out infinite; }
+.tk-txt { flex: 1; min-width: 0; }
+.tk-by { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--mut); }

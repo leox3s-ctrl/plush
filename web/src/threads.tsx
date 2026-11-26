@@ -81,6 +81,7 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
         ) : (
           <button className="thr-main" onClick={() => open(t)} onDoubleClick={() => setEdit(t.id)} aria-current={on ? 'page' : undefined} title={t.main ? 'Bekommt auch Übergaben von Kollegen · Doppelklick zum Umbenennen' : 'Doppelklick zum Umbenennen'}>
             {t.routineId && <Icon n="clock" size={12} />}
+            {t.task && <span title={t.task.plan?.length ? `Aufgabe · ${t.task.plan.filter((p) => p.status === 'done' || p.status === 'skip').length}/${t.task.plan.length} erledigt` : 'Aufgabe'}><Icon n="target" size={12} /></span>}
             <b>{t.title}</b>
             {busyIn === t.id ? <em className="live">arbeitet</em> : waitIn.has(t.id) ? <em className="warn">wartet</em> : <small>{n && last ? ago(last).replace('vor ', '') : n ? '' : 'leer'}</small>}
           </button>

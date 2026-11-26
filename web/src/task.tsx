@@ -1,0 +1,120 @@
+import { useEffect, useState } from 'react';
+import { call, type State, type ThreadT, type PlanStepT } from './api';
+import { Bot, Icon } from './ui';
+import { go, act } from './bus';
+import './task.css';
+
+/* „Neue Aufgabe“: Du beschreibst nur das Endergebnis. Der Agent klärt, was ihm fehlt (vor allem woher Daten kommen),
+   plant den Weg und arbeitet ihn ab. Öffnen geht von überall über openTask(). */
+const OPEN = 'tw-task-open';
+export const openTask = () => window.dispatchEvent(new Event(OPEN));
+
+/** Hängt einmal in der App und zeigt den Dialog, sobald jemand openTask() ruft. */
+export function TaskHost({ s }: { s: State }) {
+  const [open, setOpen] = useState(false);
+  // Das neue Gespräch erst öffnen, wenn es im Zustand angekommen ist; sonst springt die Ansicht ins Hauptgespräch zurück.
+  const [pending, setPending] = useState<ThreadT | null>(null);
+  useEffect(() => { const f = () => setOpen(true); window.addEventListener(OPEN, f); return () => window.removeEventListener(OPEN, f); }, []);
+  useEffect(() => {
+    if (!pending) return;
+    const to = () => { go(`a/${pending.agentId}/${pending.id}`); setPending(null); };
+    if (s.threads?.some((t) => t.id === pending.id)) { to(); return; }
+    const t = window.setTimeout(to, 3000);
+    return () => window.clearTimeout(t);
+  }, [pending, s.threads]);
+  return open ? <TaskDialog s={s} close={() => setOpen(false)} started={setPending} /> : null;
+}
+
+const EXAMPLES = [
+  'Eine Liste mit 30 Bäckereien rund um Lindau, mit Ansprechpartner und E-Mail, als Excel',
+  'Ein Angebot für Kunde Müller als PDF, Preise wie beim letzten Mal',
+  'Jeden offenen Posten aus dem Postfach in einer Übersicht, sortiert nach Fälligkeit',
+];
+
+function TaskDialog({ s, close, started }: { s: State; close: () => void; started: (t: ThreadT) => void }) {
+  const chief = s.agents.find((a) => a.isChief);
+  const [goal, setGoal] = useState('');
+  const [who, setWho] = useState(chief?.id ?? s.agents[0]?.id ?? '');
+  const [busy, setBusy] = useState(false);
+  const agents = [...(chief ? [chief] : []), ...s.agents.filter((a) => !a.isChief)];
+  const start = () => {
+    const g = goal.trim();
+    if (!g || busy || !who) return;
+    setBusy(true);
+    act(call<{ thread: ThreadT }>('POST', '/tasks', { goal: g, agentId: who })).then((r) => {
+      setBusy(false);
+      if (!r) return;
+      close();
+      started(r.thread);
+    });
+  };
+  const sel = s.agents.find((a) => a.id === who);
+  return (
+    <div className="pal" onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
+      <div className="pal-box tk" role="dialog" aria-modal="true" aria-labelledby="tk-h">
+        <div className="tk-head">
+          <span className="tk-ic"><Icon n="target" size={16} /></span>
+          <div><h2 id="tk-h">Neue Aufgabe</h2><p>Beschreib nur, was am Ende rauskommen soll. Den Weg plant {sel?.isChief ? 'das Team' : sel?.name ?? 'der Agent'}, und was fehlt, etwa woher die Daten kommen, wird nachgefragt.</p></div>
+        </div>
+        <label className="tk-lab" htmlFor="tk-goal">Was soll am Ende rauskommen?</label>
+        <textarea id="tk-goal" autoFocus rows={4} value={goal} maxLength={4000} placeholder="Das Ergebnis, nicht den Weg: was, in welcher Form, für wen"
+          onChange={(e) => setGoal(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); start(); } }} />
+        {!goal && <div className="tk-ex">{EXAMPLES.map((x) => <button key={x} className="chip" onClick={() => setGoal(x)}>{x}</button>)}</div>}
+        <div className="tk-lab">Wer kümmert sich?</div>
+        <div className="tk-who" role="radiogroup" aria-label="Wer kümmert sich?">
+          {agents.map((a) => (
+            <button key={a.id} role="radio" aria-checked={a.id === who} className={'tk-ag' + (a.id === who ? ' on' : '')} onClick={() => setWho(a.id)} title={a.isChief ? 'Plant und verteilt die Schritte ans Team' : a.role}>
+              <Bot color={a.color} seed={a.id} size={20} /><span>{a.name}</span>{a.isChief && <small>verteilt</small>}
+            </button>
+          ))}
+        </div>
+        <div className="tk-foot">
+          <span className="mut"><kbd>⌘↵</kbd> starten</span>
+          <button className="btn ghost small" onClick={close}>Abbrechen</button>
+          <button className="btn small" disabled={!goal.trim() || busy || !who} onClick={start}><Icon n="play" size={13} />Aufgabe starten</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const ST_LABEL: Record<PlanStepT['status'], string> = { todo: 'offen', doing: 'läuft', done: 'erledigt', skip: 'fällt weg' };
+
+/** Ziel und Plan oben im Aufgaben-Gespräch. Vor dem Plan: der Agent klärt noch, was fehlt. */
+export function TaskPlan({ s, thread, busy, waiting }: { s: State; thread: ThreadT; busy: boolean; waiting: boolean }) {
+  const task = thread.task!;
+  const plan = task.plan ?? [];
+  const done = plan.filter((p) => p.status === 'done' || p.status === 'skip').length;
+  const finished = plan.length > 0 && done === plan.length;
+  const [open, setOpen] = useState(!finished);
+  // Arbeitet gerade ein Kollege an einem übergebenen Schritt, steht die Aufgabe nicht still, auch wenn der Besitzer frei ist.
+  const away = plan.find((p) => p.status === 'doing' && p.who);
+  const state = finished ? 'Fertig' : waiting ? 'Wartet auf dich' : !plan.length ? (busy ? 'Klärt, was fehlt …' : 'Noch kein Plan') : busy ? 'Arbeitet' : away ? `Bei ${away.who}` : 'Offen';
+  return (
+    <section className={'tk-plan' + (finished ? ' fin' : '') + (open ? ' open' : '')} aria-label="Aufgabe">
+      <button className="tk-top" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span className="tk-ic"><Icon n={finished ? 'check' : 'target'} size={14} /></span>
+        <span className="tk-goal" title={task.goal}>{task.goal}</span>
+        <span className={'tk-state' + (waiting ? ' warn' : (busy || away) && !finished ? ' live' : '')}>{state}</span>
+        {plan.length > 0 && <span className="tk-n">{done}/{plan.length}</span>}
+        <Icon n="chev" size={12} />
+      </button>
+      {plan.length > 0 && <div className="tk-bar" aria-hidden="true"><i style={{ width: `${(done / plan.length) * 100}%` }} /></div>}
+      {open && plan.length > 0 && (
+        <ol className="tk-steps">
+          {plan.map((p, i) => {
+            const a = p.who ? s.agents.find((x) => x.name.toLowerCase() === p.who!.toLowerCase()) : undefined;
+            return (
+              <li key={i} className={'st-' + p.status} aria-label={`${p.text}, ${ST_LABEL[p.status]}`}>
+                <span className="tk-mark" aria-hidden="true">{p.status === 'done' ? <Icon n="check" size={11} /> : p.status === 'skip' ? <Icon n="x" size={10} /> : null}</span>
+                <span className="tk-txt">{p.text}</span>
+                {p.who && <span className="tk-by">{a && <Bot color={a.color} seed={a.id} size={14} />}{p.who}</span>}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}

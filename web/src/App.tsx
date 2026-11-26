@@ -11,6 +11,7 @@ import { AgentPanel } from './agent-setup';
 const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })));
 import { ThreadTree } from './threads';
 import { QuickSend } from './quick';
+import { TaskHost, openTask } from './task';
 import { ShareRun } from './runshare';
 import { HireDialog } from './hire';
 import './hire.css';
@@ -162,6 +163,7 @@ export function App() {
       {pal && <Palette s={s} close={() => setPal(false)} />}
       {hiring && <HireDialog s={s} team={arg0 ? decodeURIComponent(arg0) : undefined} close={() => go(behind.current.filter(Boolean).join('/'))} />}
       {grouping && <GroupSheet s={s} close={() => go(behind.current.filter(Boolean).join('/'))} />}
+      <TaskHost s={s} />
       {toastEl}
     </div>
   );
@@ -264,7 +266,10 @@ function ChiefCard({ s, chief, here, unread, mine }: { s: State; chief: AgentT; 
         <span className="av-wrap"><Bot color={chief.color} seed={chief.id} status={st} size={38} />{mine.length ? <em className="av-badge ask" title="Braucht dein Ja oder eine Antwort">{mine.length}</em> : unread ? <em className="av-badge">{unread}</em> : null}</span>
         <span className="cc-t"><b>{chief.name}</b><small><i className="dot" aria-hidden="true" />{head}</small>{next && !open && !busy ? <small className="cc-next">Nächster Lauf {when(next.nextAt!).replace('heute ', '')}</small> : null}</span>
       </button>
-      <button className="cc-ask" onClick={() => setQuick(true)} aria-haspopup="dialog"><Icon n="send" size={14} /><span>Sag’s dem Team …</span></button>
+      <div className="cc-row">
+        <button className="cc-ask" onClick={() => setQuick(true)} aria-haspopup="dialog"><Icon n="send" size={14} /><span>Sag’s dem Team …</span></button>
+        <button className="cc-task" onClick={openTask} aria-haspopup="dialog" title="Neue Aufgabe: Endergebnis beschreiben, der Agent plant den Weg"><Icon n="target" size={14} /><span>Aufgabe</span></button>
+      </div>
     </div>
   );
 }
@@ -276,6 +281,7 @@ function Palette({ s, close }: { s: State; close: () => void }) {
   const all = [
     ...s.agents.filter((a) => !gone(a.id)).map((a) => ({ to: 'a/' + a.id, label: a.name, sub: a.role, bot: a })),
     ...(s.groups ?? []).map((g) => ({ to: 'g/' + g.id, label: g.title, sub: 'Gruppenchat · ' + g.members.map((m) => s.agents.find((a) => a.id === m.agentId)?.name).filter(Boolean).join(', ') })),
+    { to: 'task', label: 'Neue Aufgabe', sub: 'Endergebnis beschreiben, der Agent plant den Weg und fragt nach' },
     { to: 'g/new', label: 'Gruppenchat starten', sub: 'Agenten mit Rollen miteinander reden lassen' },
     { to: 'start', label: 'Einrichtung', sub: 'Business, Vorschläge und Einstellungen noch einmal durchgehen' },
     { to: 'werkstatt', label: 'Werkstatt', sub: 'Alle Agenten auf einer Werkbank' }, { to: 'inbox', label: 'Inbox', sub: 'Ja, Nein und Fragen deiner Agenten' },
@@ -288,7 +294,7 @@ function Palette({ s, close }: { s: State; close: () => void }) {
     { to: 'mitglieder', label: 'Mitglieder', sub: 'Menschen in dein Teamwerk einladen' },
   ] as { to: string; label: string; sub: string; bot?: AgentT }[];
   const hits = all.filter((x) => !q || (x.label + ' ' + x.sub).toLowerCase().includes(q.toLowerCase())).slice(0, 9);
-  const pick = (x?: { to: string }) => { if (!x) return; close(); if (x.to === 'start') restartSetup(s); else go(x.to); };
+  const pick = (x?: { to: string }) => { if (!x) return; close(); if (x.to === 'start') restartSetup(s); else if (x.to === 'task') openTask(); else go(x.to); };
   return (
     <div className="pal" onClick={(e) => e.target === e.currentTarget && close()}>
       <div className="pal-box" role="dialog" aria-modal="true" aria-label="Suche">

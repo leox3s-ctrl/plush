@@ -9,7 +9,7 @@ import { HTTPException } from 'hono/http-exception';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, PROVIDERS, createRoutine, fixRoutine, HHMM, DATA, isMode, MODE_LABEL, actor, isAdmin, me, type Mode, type Routine, type Page, type Connector, type Member } from './store.ts';
-import { startRun, stopRun, instruct, decide, createAgent, liveText, isBusy, quick, parseJson, providerStatus, recover, workspaceOf, appHooks } from './runtime.ts';
+import { startRun, stopRun, instruct, decide, createAgent, liveText, isBusy, quick, parseJson, providerStatus, recover, workspaceOf, appHooks, taskBrief } from './runtime.ts';
 import { syncTelegram, testTelegram, findTelegramChat, telegramConflict, onTelegramConflict, tokenOk } from './notify.ts';
 import { createLink, setLinkAgent, unlink, ensureCommands, forgetAgentInTelegram } from './telegram.ts';
 import { createEntry, updateEntry, deleteEntry, forgetAgent } from './vault.ts';
@@ -259,6 +259,23 @@ api.post('/agents/:id/reset', (c) => {
   return c.json({ ok: true });
 });
 // ---- conversations (threads) ----
+// Neue Aufgabe: nur das Endergebnis beschreiben. Es entsteht ein eigenes Gespräch; der Agent klärt, was fehlt, und plant den Weg.
+api.post('/tasks', async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const goal = String(b.goal ?? '').trim().slice(0, 4000);
+  if (!goal) return c.json({ error: 'Beschreib, was am Ende rauskommen soll.' }, 400);
+  const agent = db.agents.find((a) => a.id === b.agentId) ?? db.agents.find((a) => a.isChief) ?? db.agents[0];
+  if (!agent) return c.json({ error: 'Es gibt noch keinen Agenten.' }, 404);
+  mainThread(agent.id);
+  const now = Date.now();
+  const line = goal.split('\n').find((l) => l.trim())!.trim();
+  const title = line.length > 60 ? line.slice(0, 59).replace(/\s+\S*$/, '') + ' …' : line;
+  const t = { id: uid('t_'), agentId: agent.id, title, task: { goal, createdAt: now }, createdAt: now, updatedAt: now };
+  upsert('threads', t);
+  const busy = isBusy(agent.id);
+  startRun(agent.id, goal, { trigger: 'chat', threadId: t.id, by: actor()?.name, queue: true, context: taskBrief(agent) });
+  return c.json({ thread: publicThread(t), how: busy ? 'queued' : 'started' });
+});
 api.post('/agents/:id/threads', async (c) => {
   const id = c.req.param('id');
   if (!db.agents.some((a) => a.id === id)) return c.json({ error: 'Agent nicht gefunden.' }, 404);

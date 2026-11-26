@@ -4,6 +4,7 @@ import { Bot, BotLink, Icon, Md, Sheet, Fold } from './ui';
 import { Select } from './select';
 import { go, act, toast, modelOpts, modelShown, typing, calm, markSeen } from './bus';
 import { newThread } from './threads';
+import { TaskPlan } from './task';
 import { saveSynced } from './sync';
 import { useRecorder, RecordBar, VoiceNote, canRecord } from './voice';
 import './chatbg.css';
@@ -497,8 +498,10 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
   };
 
   const steps = cur?.steps ?? [];
+  const thread = s.threads?.find((t) => t.id === threadId);
   return (
     <>
+      {thread?.task && <TaskPlan s={s} thread={thread} busy={busy} waiting={busy && openAp.length > 0} />}
       <div className={'msgs c-' + (agent.isChief ? 'chief' : agent.color)} data-state={openAp.length ? 'wait' : busy ? 'work' : undefined} ref={box} onScroll={(e) => onScroll(e.currentTarget)}
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
         onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); composer.current?.upload(e.dataTransfer.files); } }}>

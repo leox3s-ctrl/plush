@@ -51,6 +51,13 @@ export type Mode = 'ask' | 'edits' | 'auto' | 'full';
 export const MODES: Mode[] = ['ask', 'edits', 'auto', 'full'];
 export const isMode = (v: unknown): v is Mode => MODES.includes(v as Mode);
 export const MODE_LABEL: Record<Mode, string> = { ask: 'Fragen', edits: 'Dateien frei', auto: 'Auto', full: 'Freie Hand' };
+/** Ein Schritt im Plan einer Aufgabe. who: Name des Kollegen, an den der Schritt übergeben ist. */
+export type PlanStep = { text: string; status: 'todo' | 'doing' | 'done' | 'skip'; who?: string };
+/**
+ * Eine Aufgabe: Der Mensch beschreibt nur das Endergebnis, der Agent klärt, was fehlt, und plant den Weg (set_plan).
+ * rounds: wie oft Ergebnisse von Kollegen schon zurückkamen (Bremse gegen endlose Übergaben).
+ */
+export type Task = { goal: string; plan?: PlanStep[]; rounds?: number; createdAt: number };
 /** A conversation with one agent. Each has its own model session, so contexts stay apart.
  *  The main thread (main: true) also receives hand-offs; messages without threadId belong to it. */
 export type Thread = { id: string; agentId: string; title: string; main?: boolean; routineId?: string; sessionId?: string; createdAt: number; updatedAt: number;
@@ -61,7 +68,9 @@ export type Thread = { id: string; agentId: string; title: string; main?: boolea
   /** Hidden thread of one member in a group chat: the agent's own session for that group. */
   groupId?: string;
   /** LinkedIn-Gespräch (urn:li:msg_conversation:…), dessen neue Nachrichten hier ankommen (server/linkedin-watch.ts). */
-  liConv?: string };
+  liConv?: string;
+  /** Gespräch, das als „Neue Aufgabe“ entstanden ist: Ziel und Plan. */
+  task?: Task };
 export type Message = {
   id: string; agentId: string; from: 'user' | 'agent' | 'system' | 'handoff'; by?: string;
   text: string; ts: number; runId?: string; steps?: Step[]; attachments?: Attachment[]; error?: boolean; threadId?: string;
@@ -79,6 +88,8 @@ export type Run = {
   threadId?: string;
   /** Telegram message that started this run, so the agent can react to it. */
   tgMsg?: number;
+  /** Übergabe aus einer Aufgabe: Das Ergebnis geht automatisch in dieses Aufgaben-Gespräch zurück. */
+  reportTo?: string;
 };
 export type Approval = {
   id: string; agentId: string; runId: string; kind: 'tool' | 'action' | 'question' | 'hire';
