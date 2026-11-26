@@ -153,6 +153,26 @@ export async function call<T = any>(method: string, url: string, body?: unknown)
   return j;
 }
 
+/** Wie call('POST', …), aber über XHR, damit der Fortschritt des Hochladens sichtbar wird (fetch kann das nicht). onProgress bekommt 0…1. */
+export async function callWithProgress<T = any>(url: string, body: unknown, onProgress: (p: number) => void, signal?: AbortSignal): Promise<T> {
+  const headers: Record<string, string> = { 'content-type': 'application/json', ...(await authHeaders()) };
+  const r = await new Promise<Response>((done, fail) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api' + url);
+    for (const [k, v] of Object.entries(headers)) x.setRequestHeader(k, v);
+    x.upload.onprogress = (e) => { if (e.lengthComputable && e.total) onProgress(e.loaded / e.total); };
+    x.onload = () => done(new Response(x.responseText || '{}', { status: x.status || 500, headers: { 'content-type': 'application/json' } }));
+    x.onerror = () => fail(new Error('Der Server ist gerade nicht erreichbar. Prüf deine Verbindung.'));
+    x.onabort = () => fail(Object.assign(new Error(''), { name: 'AbortError' }));
+    signal?.addEventListener('abort', () => x.abort(), { once: true });
+    x.send(JSON.stringify(body));
+  });
+  await checkAuth(r);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Das hat nicht geklappt.'), { data: j });
+  return j;
+}
+
 export const clock = (t: number) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 export function ago(t: number) {
   const m = Math.round((Date.now() - t) / 60000);

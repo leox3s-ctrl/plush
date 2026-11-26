@@ -371,6 +371,8 @@ fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .title("Teamwerk")
         .inner_size(1280.0, 840.0)
         .min_inner_size(820.0, 560.0)
+        // Sonst fängt Tauri hineingezogene Dateien selbst ab und die Web-App bekommt kein drop (Dateien in den Chat ziehen ginge nicht).
+        .disable_drag_drop_handler()
         .on_navigation(move |u| allow_nav(&h1, u))
         .on_new_window(move |u, _| new_window(&h2, u))
         .on_permission_request(move |wv, kind| media_permission(&h4, &wv, kind))

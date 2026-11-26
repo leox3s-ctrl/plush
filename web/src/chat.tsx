@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject, type KeyboardEvent as RKE } from 'react';
-import { call, clock, dur, ago, type State, type AgentT, type MessageT, type ApprovalT, type RunT, type ThreadT, type Attachment, threadOf } from './api';
+import { call, callWithProgress, clock, dur, ago, type State, type AgentT, type MessageT, type ApprovalT, type RunT, type ThreadT, type Attachment, threadOf } from './api';
 import { Bot, BotLink, Icon, Md, Sheet, Fold } from './ui';
 import { Select } from './select';
 import { go, act, toast, modelOpts, modelShown, typing, calm, markSeen } from './bus';
@@ -9,6 +9,7 @@ import { saveSynced } from './sync';
 import { useRecorder, RecordBar, VoiceNote, canRecord } from './voice';
 import './chatbg.css';
 import './marks.css';
+import './upload.css';
 import { SharedRunCard } from './runshare';
 import { ActionCards, Check, DecidedCard, LiveCards, LiveNow, Open, decidedApproval, fileNote, stepIcon } from './widgets';
 
@@ -270,15 +271,20 @@ export function useSuggest(s: State, el: RefObject<HTMLTextAreaElement | HTMLInp
 
 /* ---------------- composer ---------------- */
 type Up = { name: string; path: string; size: number };
+/** Eine Datei im Eingabefeld: erst lädt sie hoch (p 0…1, kein path), dann ist sie angehängt. fresh = gerade fertig geworden, zeigt kurz den Haken. */
+type UpItem = { key: string; name: string; size: number; p: number; path?: string; fresh?: boolean };
+let upSeq = 0;
 type Voice = { path: string; ms: number };
 
-type ComposerApi = { fill: (t: string) => void; send: (t: string) => void; upload: (list: FileList) => void };
+type ComposerApi = { fill: (t: string) => void; send: (t: string) => void; upload: (list: FileList) => void; drag: (on: boolean) => void };
 /** Höchstens so viele Dateien nimmt der Server pro Auftrag an. */
 const MAX_FILES = 10;
 function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State; agent: AgentT; busy: boolean; elsewhere?: string; waits?: boolean; api: RefObject<ComposerApi | null>; onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown> }) {
   const [text, setText] = useState('');
-  const [files, setFiles] = useState<Up[]>([]);
-  const [loading, setLoading] = useState(0);
+  const [items, setItems] = useState<UpItem[]>([]);
+  const files = items.filter((f): f is UpItem & { path: string } => !!f.path);
+  const loading = items.length - files.length;
+  const aborts = useRef(new Map<string, AbortController>());
   const [drag, setDrag] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -289,22 +295,37 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
   ];
   const sg = useSuggest(s, ta, text, setText, { self: agent, slash });
   useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = Math.min(e.scrollHeight, 200) + 'px'; } }, [text]);
+  const patch = (key: string, f: (x: UpItem) => UpItem | null) => setItems((xs) => xs.flatMap((x) => (x.key !== key ? [x] : (f(x) ?? []))));
   const upload = (list: FileList | File[]) => {
-    let room = MAX_FILES - files.length - loading;
+    let room = MAX_FILES - items.length;
     for (const f of Array.from(list)) {
       if (f.size > 10 * 1024 * 1024) { toast(`${f.name} ist größer als 10 MB.`); continue; }
       if (room-- <= 0) { toast(`Höchstens ${MAX_FILES} Dateien pro Auftrag.`); break; }
-      setLoading((n) => n + 1);
+      const key = 'u' + ++upSeq, ctl = new AbortController();
+      aborts.current.set(key, ctl);
+      setItems((xs) => [...xs, { key, name: f.name, size: f.size, p: 0 }]);
+      const end = () => aborts.current.delete(key);
       const r = new FileReader();
       r.onload = () => {
+        if (ctl.signal.aborted) return end();
         const data = String(r.result).split(',')[1] ?? '';
         // Der Server vergibt eindeutige Pfade; sicherheitshalber trotzdem keinen Pfad doppelt zeigen (gleicher React-Key).
-        act(call<Up>('POST', `/agents/${agent.id}/upload`, { name: f.name, data })).then((u) => { if (u) setFiles((x) => (x.some((y) => y.path === u.path) ? x : [...x, u])); }).finally(() => setLoading((n) => n - 1));
+        callWithProgress<Up>(`/agents/${agent.id}/upload`, { name: f.name, data }, (p) => patch(key, (x) => ({ ...x, p: Math.max(x.p, p) })), ctl.signal)
+          .then((u) => {
+            setItems((xs) => (xs.some((y) => y.path === u.path) ? xs.filter((y) => y.key !== key) : xs.map((y) => (y.key === key ? { ...y, name: u.name, path: u.path, size: u.size, p: 1, fresh: true } : y))));
+            setTimeout(() => patch(key, (x) => ({ ...x, fresh: false })), 1400);
+          })
+          .catch((e: Error) => { patch(key, () => null); if (e.name !== 'AbortError') toast(e.message); })
+          .finally(end);
       };
-      r.onerror = () => { toast(`${f.name} ließ sich nicht lesen.`); setLoading((n) => n - 1); };
+      r.onerror = () => { toast(`${f.name} ließ sich nicht lesen.`); patch(key, () => null); end(); };
       r.readAsDataURL(f);
     }
   };
+  /** Nach dem Senden gehen die angehängten Dateien mit; was noch hochlädt, bleibt stehen. */
+  const clearSent = () => setItems((xs) => xs.filter((x) => !x.path));
+  /** × am Chip: lädt die Datei noch, wird das Hochladen abgebrochen. */
+  const drop = (f: UpItem) => { aborts.current.get(f.key)?.abort(); setItems((xs) => xs.filter((y) => y.key !== f.key)); };
   /* Sprachnachricht: senden schickt die Aufnahme samt Verschriftung, „Als Text“ setzt nur den Text ins Feld. */
   const intoField = (t: string) => { setText((x) => (x ? x.replace(/\s*$/, ' ') : '') + t); requestAnimationFrame(() => ta.current?.focus()); };
   const voiceDone = async (sendIt: boolean) => {
@@ -313,7 +334,7 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
     if (!sendIt || !v.path) return intoField(v.text);
     // Klappt das Senden nicht (Agent inzwischen beschäftigt), geht der Text nicht verloren.
     const ok = await onSend(v.text, files.map((f) => f.path), { path: v.path, ms: v.ms });
-    if (ok) setFiles([]); else intoField(v.text);
+    if (ok) clearSent(); else intoField(v.text);
   };
   const vr = useRecorder(agent.id, () => void voiceDone(false));
   const send = (t = text) => {
@@ -321,10 +342,10 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
     // Enter soll nicht einfach nichts tun: sagen, warum es gerade nicht geht. Der Text bleibt stehen.
     if (busy) { toast(elsewhere ? `${agent.name} arbeitet gerade in „${elsewhere}“. Schick den Auftrag, sobald das fertig ist.` : waits ? `${agent.name} wartet oben auf deine Entscheidung. Antworte dort oder halte den Auftrag an.` : `${agent.name} arbeitet noch. Schick den Auftrag, sobald die Antwort da ist.`); return; }
     if (loading || vr.busy) { toast(vr.busy ? 'Die Sprachnachricht wird noch verschriftet.' : 'Warte kurz, die Datei lädt noch hoch.'); return; }
-    onSend(t.trim(), files.map((f) => f.path)).then((ok) => { if (ok) { setText(''); setFiles([]); sg.close(); } });
+    onSend(t.trim(), files.map((f) => f.path)).then((ok) => { if (ok) { setText(''); clearSent(); sg.close(); } });
   };
   // Die Vorschläge stehen im leeren Chat oben; sie füllen oder senden über diese Schnittstelle. Dateien, die auf den Verlauf fallen, landen auch hier.
-  (api as { current: ComposerApi | null }).current = { fill: (t) => { setText(t); ta.current?.focus(); }, send: (t) => send(t), upload };
+  (api as { current: ComposerApi | null }).current = { fill: (t) => { setText(t); ta.current?.focus(); }, send: (t) => send(t), upload, drag: setDrag };
   return (
     <div className="composer">
       <div className="composer-in">
@@ -333,10 +354,10 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); }}
           onDrop={(e) => { setDrag(false); if (e.dataTransfer.files.length) { e.preventDefault(); upload(e.dataTransfer.files); } }}>
           {sg.menu}
-          {(files.length > 0 || loading > 0 || vr.busy) && (
+          {drag && <div className="drop-veil" aria-hidden="true"><span className="drop-ic"><Icon n="file" size={18} /><Icon n="file" size={18} /></span><b>Loslassen zum Anhängen</b><span className="mut">bis zu {MAX_FILES} Dateien, je 10 MB</span></div>}
+          {(items.length > 0 || vr.busy) && (
             <div className="up-row">
-              {files.map((f) => <span key={f.path} className="up-chip" title={f.name}><Icon n="file" size={13} /><span className="up-name">{f.name}</span><button aria-label={`${f.name} entfernen`} onClick={() => setFiles((x) => x.filter((y) => y !== f))}><Icon n="x" size={12} /></button></span>)}
-              {loading > 0 && <span className="up-chip loading"><i className="spin" />lädt hoch …</span>}
+              {items.map((f) => <UpChip key={f.key} f={f} onRemove={() => drop(f)} />)}
               {vr.busy && <span className="up-chip loading"><i className="spin" />Sprachnachricht wird verschriftet …</span>}
             </div>
           )}
@@ -364,6 +385,24 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
         </div>
       </div>
     </div>
+  );
+}
+
+/** Datei im Eingabefeld. Beim Hochladen wandert ein Lichtpunkt an der Unterkante mit dem echten Fortschritt, fertig gibt es kurz einen Haken. */
+const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+function UpChip({ f, onRemove }: { f: UpItem; onRemove: () => void }) {
+  const up = !f.path;
+  const pct = Math.round(f.p * 100);
+  return (
+    <span className={'up-chip' + (up ? ' up' : '') + (f.fresh ? ' fresh' : '')} title={f.name} style={{ '--p': f.p } as React.CSSProperties}
+      {...(up ? { role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': `${f.name} wird hochgeladen` } : {})}>
+      <span className="up-ic">{f.fresh ? <Icon n="check" size={13} /> : <Icon n="file" size={13} />}</span>
+      <span className="up-name">{f.name}</span>
+      {up && <span className="up-pct">{pct < 100 ? `${pct} %` : 'prüft …'}</span>}
+      {!up && f.fresh && <span className="up-pct">{kb(f.size)}</span>}
+      <button aria-label={up ? `Hochladen von ${f.name} abbrechen` : `${f.name} entfernen`} title={up ? 'Abbrechen' : 'Entfernen'} onClick={onRemove}><Icon n="x" size={12} /></button>
+      <i className="up-bar" aria-hidden="true" />
+    </span>
   );
 }
 
@@ -503,8 +542,9 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
     <>
       {thread?.task && <TaskPlan s={s} thread={thread} busy={busy} waiting={busy && openAp.length > 0} />}
       <div className={'msgs c-' + (agent.isChief ? 'chief' : agent.color)} data-state={openAp.length ? 'wait' : busy ? 'work' : undefined} ref={box} onScroll={(e) => onScroll(e.currentTarget)}
-        onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
-        onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); composer.current?.upload(e.dataTransfer.files); } }}>
+        onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); composer.current?.drag(true); } }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) composer.current?.drag(false); }}
+        onDrop={(e) => { composer.current?.drag(false); if (e.dataTransfer.files.length) { e.preventDefault(); composer.current?.upload(e.dataTransfer.files); } }}>
         <div className="msgs-in">
           {!msgs.length && !busy && (
             <div className="empty"><BotLink agent={agent} size={64} /><h2>{agent.name}</h2><p>{agent.role}</p><p className="mut">Gib den ersten Auftrag. {agent.name} arbeitet selbstständig und fragt, bevor etwas nach außen geht. Mit @ holst du Kollegen dazu.</p>

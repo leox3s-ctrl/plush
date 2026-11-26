@@ -204,6 +204,8 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
     const last = [...s.messages].reverse().find((m) => m.agentId === a.id && m.from !== 'system' && !m.groupId);
     const sub = st === 'running' ? currentStep(s, a.id) ?? 'arbeitet …' : st === 'waiting' ? 'wartet auf dich' : last ? last.text.replace(/\[\[Antworten:[^\]]*\]\]/g, '').replace(/[#*`>\n]+/g, ' ').slice(0, 80) : a.role;
     const here = route === 'a' && arg === a.id;
+    // Im Chat mit einem Agenten lenkt die Vorschau der anderen ab: dort nur Name und Zustand (arbeitet, wartet), kein Nachrichtentext.
+    const quiet = route === 'a' && !here && st === 'idle';
     const unread = here ? 0 : unreadOf(s, seen, a.id);
     // Wartet hier eine Freigabe oder Frage, führt der Klick in das Gespräch, in dem sie steht.
     const mine = asks.filter((x) => x.a.agentId === a.id);
@@ -214,7 +216,7 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
       <div className={`agent-row tint c-${a.color}` + (a.isChief ? ' chief' : '')}>
         <button className={'agent' + (here ? ' on' : '') + (unread || mine.length ? ' unread' : '')} aria-current={here ? 'page' : undefined} onClick={() => go(to)} aria-label={label}>
           <span className="av-wrap"><Bot color={a.color} seed={a.id} status={st} size={32} />{mine.length ? <em key={'ask' + mine.length} className="av-badge ask" title="Braucht dein Ja oder eine Antwort">{mine.length}</em> : unread ? <em key={unread} className="av-badge">{unread}</em> : null}</span>
-          <span className="agent-t"><b>{a.name}</b><small className={st !== 'idle' ? 'live' : ''}>{sub}</small></span>
+          <span className="agent-t"><b>{a.name}</b>{!quiet && <small className={st !== 'idle' ? 'live' : ''}>{sub}</small>}</span>
           {last && st === 'idle' ? <time>{ago(last.ts).replace('vor ', '')}</time> : null}
         </button>
         <span className="agent-acts">
