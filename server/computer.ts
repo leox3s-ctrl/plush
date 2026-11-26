@@ -142,7 +142,8 @@ export function ensure(agentId: string, workspace: string): Promise<void> {
         throw new Error('Der Rechner des Agenten ließ sich nicht anlegen: ' + r.stderr.trim());
       }
     }
-    const up = await docker(['exec', name, 'bash', '-c', 'for _ in $(seq 1 100); do [ -e /tmp/.X11-unix/X99 ] && exit 0; sleep 0.1; done; exit 1'], { timeoutMs: 20_000 });
+    // Ask the X server itself; a socket file left over from the last run would pass a file check too early.
+    const up = await docker(['exec', '-e', 'DISPLAY=:99', name, 'bash', '-c', 'for _ in $(seq 1 100); do xdotool getdisplaygeometry >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1'], { timeoutMs: 20_000 });
     if (up.code !== 0) throw new Error('Der Bildschirm des Rechners ist nicht hochgefahren.');
     startReaper();
   })().finally(() => starting.delete(agentId));

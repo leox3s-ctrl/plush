@@ -25,6 +25,7 @@ COPY pw.cjs /opt/pw/pw.cjs
 COPY chromium-policy.json /etc/chromium/policies/managed/teamwerk.json
 COPY start.sh /usr/local/bin/start-computer
 COPY browser /usr/local/bin/browser
+COPY start.html /usr/share/teamwerk/start.html
 RUN chmod 755 /usr/local/bin/start-computer /usr/local/bin/browser
 
 WORKDIR /home/agent/work

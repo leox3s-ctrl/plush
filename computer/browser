@@ -2,6 +2,6 @@
 # Chromium auf dem Bildschirm des Agenten. --no-sandbox, weil der Container selbst die Sandbox ist
 # (ohne Capabilities kann Chromium seine eigene nicht aufbauen); --test-type blendet den Hinweis dazu aus.
 # Die Debug-Schnittstelle (CDP) hört nur auf 127.0.0.1 im Container, für pw.cjs; nach außen ist sie nicht freigegeben.
-exec chromium --no-sandbox --test-type --no-first-run --no-default-browser-check --disable-dev-shm-usage \
+exec chromium --no-sandbox --test-type --no-first-run --no-default-browser-check --hide-crash-restore-bubble --disable-dev-shm-usage \
   --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 --password-store=basic --disable-features=Translate,TranslateUI,BackForwardCache --lang=de-DE \
   --user-data-dir="$HOME/.browser" --window-position=0,0 --window-size=1280,800 --start-maximized "$@" >/dev/null 2>&1
