@@ -9,7 +9,7 @@ import { HTTPException } from 'hono/http-exception';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, PROVIDERS, createRoutine, fixRoutine, HHMM, DATA, isMode, MODE_LABEL, actor, isAdmin, me, type Mode, type Routine, type Page, type Connector, type Member } from './store.ts';
-import { startRun, stopRun, decide, createAgent, liveText, isBusy, quick, parseJson, providerStatus, recover, workspaceOf } from './runtime.ts';
+import { startRun, stopRun, decide, createAgent, liveText, isBusy, quick, parseJson, providerStatus, recover, workspaceOf, appHooks } from './runtime.ts';
 import { syncTelegram, testTelegram, findTelegramChat, telegramConflict, onTelegramConflict, tokenOk } from './notify.ts';
 import { createLink, setLinkAgent, unlink, ensureCommands, forgetAgentInTelegram } from './telegram.ts';
 import { createEntry, updateEntry, deleteEntry, forgetAgent } from './vault.ts';
@@ -577,6 +577,7 @@ function fire(r: Routine, by: string, extra = ''): boolean {
   startRun(a.id, r.prompt + extra, { trigger: by === 'Webhook' ? 'webhook' : 'routine', by: `${by === 'Webhook' ? 'Webhook' : 'Automation'} „${r.name}“`, threadId: t.id });
   return true;
 }
+appHooks.fireRoutine = (r, by) => fire(r, by);
 api.post('/routines/:id/run', (c) => {
   const r = db.routines.find((x) => x.id === c.req.param('id'));
   if (!r) return c.json({ error: 'Diese Automation gibt es nicht mehr.' }, 404);

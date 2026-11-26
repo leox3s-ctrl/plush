@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { DATA, db, modelFor, save, emit, upsert, log, uid, secrets, publicAgent, createRoutine, cadence, mainThread, teamLead, teamMembers, type Thread, type Step, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message } from './store.ts';
+import { DATA, db, modelFor, save, emit, upsert, remove, log, uid, secrets, publicAgent, createRoutine, cadence, fixRoutine, MODELS, mainThread, type Routine, teamLead, teamMembers, type Thread, type Step, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message } from './store.ts';
 import { notifyApproval, notifyDecision } from './notify.ts';
 import { chatRunEnded, agentSend, telegramPeople } from './telegram.ts';
 import { promptSection, referenced, wrapCommand, redactor, redactDeep, scrub, markUsed } from './vault.ts';
@@ -27,6 +27,12 @@ const waiters = new Map<string, (a: Approval) => void>();
 export const groupHooks: {
   system?: (agent: Agent, thread: Thread) => string;
   ended?: (e: { thread: Thread; run: Run; text: string; done: boolean }) => void;
+} = {};
+
+/** Set by server/index.ts: what the app does that runtime can't import without a cycle. */
+export const appHooks: {
+  /** Starts an automation now, like „Jetzt ausführen“. false = its agent is gone. */
+  fireRoutine?: (r: Routine, by: string) => boolean;
 } = {};
 
 export const liveText = () => Object.fromEntries([...running].map(([id, l]) => [id, l.text]));
@@ -202,7 +208,8 @@ SO ARBEITEST DU
 - Wenn du dem Menschen am Ende eine Entscheidung anbietest, schreib als allerletzte Zeile genau: [[Antworten: Option A | Option B]] (2–3 kurze Optionen, je höchstens 40 Zeichen). Die Oberfläche macht daraus Knöpfe. Sonst keine solche Zeile.
 - Braucht eine Nachricht keine inhaltliche Antwort (z. B. „danke“, „ok“, „passt“, „super“, ein Daumen), schreibst du kein „Okay“, „Alles klar“, „Gern“ oder Ähnliches. Deine ganze Antwort ist dann nur: [[Reaktion: 👍]] (erlaubt: ${REACTIONS.join(' ')}). Die Oberfläche setzt das Emoji als Reaktion an die Nachricht des Menschen. Ist „ok“ die Zustimmung zu einem Vorschlag von dir, führst du ihn aus und antwortest normal.
 - Erwähnt der Mensch einen Kollegen mit @Name, beziehst du ihn per hand_off ein.
-- Wiederkehrende Aufgaben legst du mit create_routine an, wenn der Mensch das möchte.
+- Wiederkehrende Aufgaben legst du mit create_routine an, wenn der Mensch das möchte. Bestehende Automationen siehst du mit list_routines und änderst, pausierst, startest oder löschst sie mit update_routine, run_routine und delete_routine. Soll sich der Rhythmus einer Automation ändern, änderst du sie, statt eine zweite anzulegen.
+- Bevor du sagst, dass du etwas nicht kannst, prüf deine Werkzeuge. Nur der Mensch selbst kann in Teamwerk: Verbindungen anmelden, den Tresor füllen, Freiraum, Werkzeuge und Verbindungen eines Agenten einstellen, Agenten entfernen und Freigaben entscheiden. Dafür nennst du ihm die Stelle in Teamwerk.
 - Fragt der Mensch, ob du einen Dienst, ein Konto oder ein Postfach nutzen kannst, das dir fehlt: Er verbindet es in Teamwerk unter „Verbindungen“ (fertige Dienste wie Gmail oder Notion, eigene MCP-Adressen und E-Mail-Postfächer per IMAP/SMTP, z. B. GMX, Web.de, IONOS oder die eigene Domain) und gibt es dort für dich frei. Passwörter und Schlüssel für Befehle legt er im „Tresor“ ab. Behaupte nicht, etwas sei verbunden, das nicht unter DEINE VERBINDUNGEN steht.
 
 Heute ist ${today}.${promptSection(agent)}`;
@@ -213,6 +220,7 @@ DU BIST DIE KOORDINATION
 - Betrifft ein Auftrag mehrere Teams, teilst du ihn auf und gibst jedem Team seinen Teil.
 - Sag dem Menschen in einem Satz, an welches Team es geht.
 - Fragen zum Stand beantwortest du mit team_status.
+- Aufgabe, Arbeitsanweisung, Name, Modell oder Team eines Agenten änderst du mit update_agent, laufende Arbeit hältst du mit stop_agent an. Alle Automationen im Team verwaltest du, auch die anderer Agenten.
 - Fehlt eine Stelle für eine Aufgabe, schlägst du sie mit hire_agent vor und nennst das Team, in das sie gehört. Der Mensch bestätigt die Einstellung.${staff ? '' : `
 - Noch gibt es keine Teams. Schlag für den ersten Auftrag mit hire_agent eine passende Stelle vor. Kleine Fragen und kurze Aufgaben erledigst du bis dahin selbst.`}`;
   else if (lead && mates.length) s += `
@@ -273,6 +281,14 @@ function stepLabel(name: string, input: any, cons?: ConMap, mails?: MailMap): st
     if (n === 'remember') return 'Notiert etwas als Wissen';
     if (n === 'team_status') return 'Prüft den Stand im Team';
     if (n === 'create_routine') return `Legt Automation an: ${short(input.name, 40)}`;
+    if (n === 'list_routines') return 'Sieht die Automationen durch';
+    if (n === 'update_routine') return input.enabled === false ? `Pausiert Automation: ${short(input.routine, 40)}` : input.enabled === true ? `Schaltet Automation ein: ${short(input.routine, 40)}` : `Ändert Automation: ${short(input.routine, 40)}`;
+    if (n === 'run_routine') return `Startet Automation: ${short(input.routine, 40)}`;
+    if (n === 'delete_routine') return `Will Automation löschen: ${short(input.routine, 40)}`;
+    if (n === 'update_agent') return `Ändert ${short(input.agent, 30)}`;
+    if (n === 'stop_agent') return `Hält ${short(input.agent, 30)} an`;
+    if (n === 'send_telegram') return input.delayMinutes ? `Plant Telegram-Nachricht in ${input.delayMinutes} Min.` : 'Schreibt per Telegram';
+    if (n === 'hire_agent') return `Schlägt eine Einstellung vor: ${short(input.name, 30)}`;
     if (n === 'send_telegram') return input.delayMinutes ? `Plant Telegram-Nachricht in ${input.delayMinutes} Min.` : 'Schreibt per Telegram';
     if (n === 'hire_agent') return `Schlägt eine Einstellung vor: ${short(input.name, 30)}`;
   } catch {}
@@ -591,8 +607,9 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         replaces: z.string().optional().describe('Nur bei einer Korrektur: der bisherige Satz, wörtlich aus der Seite kopiert, innerhalb einer Zeile. Weglassen, wenn die Notiz etwas Neues ergänzt.') },
       async (a) => {
         const n = a.page.toLowerCase();
-        const p = db.pages.find((x) => x.title.toLowerCase() === n) ?? db.pages.find((x) => n.includes(x.title.toLowerCase())) ?? db.pages[0];
-        if (!p) return text('Es gibt noch keine Wissens-Seite.');
+        // Gibt es keine passende Seite, entsteht sie (leer, mit der Notiz als Vorschlag), statt dass die Notiz auf einer fremden Seite landet.
+        const p = db.pages.find((x) => x.title.toLowerCase() === n) ?? db.pages.find((x) => n.includes(x.title.toLowerCase()))
+          ?? { id: uid('p_'), title: a.page.trim().slice(0, 80) || 'Notizen', body: '', updatedAt: Date.now(), notes: [] };
         const old = a.replaces?.trim();
         const found = !!old && !old.includes('\n') && p.body.includes(old);
         p.notes.push({ id: uid('n_'), by: agent.name, text: a.note, ts: Date.now(), ...(found ? { replaces: old } : {}) });
@@ -623,12 +640,13 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         // Guard against one task being split into several automations (e.g. one per time slot).
         const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
         const twin = db.routines.find((x) => x.enabled && x.agentId === who.id && norm(x.prompt) === norm(a.prompt));
-        if (twin) return text(`Es gibt schon eine Automation mit genau diesem Auftrag: „${twin.name}“ (${cadence(twin)}). Leg keine zweite an. Für mehrere Läufe am Tag nimm kind hourly mit everyHours.`);
+        if (twin) return text(`Es gibt schon eine Automation mit genau diesem Auftrag: „${twin.name}“ (${cadence(twin)}, id ${twin.id}). Leg keine zweite an, sondern ändere sie mit update_routine.`);
         const r = createRoutine({ name: a.name.trim() || 'Automation', agentId: who.id, prompt: a.prompt.trim(), kind: a.kind, time, weekday: a.kind === 'weekly' ? a.weekday : 1, every: a.everyHours, until: a.until?.trim() }, agent.name);
         live()?.attachments.push({ kind: 'routine', id: r.id, text: `${r.name} · ${cadence(r)}`, name: r.name, cadence: cadence(r), ...(r.nextAt ? { nextAt: r.nextAt } : {}), agentId: who.id });
         const when = r.nextAt ? `Nächster Lauf: ${new Date(r.nextAt).toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Er läuft, wenn eine App den Webhook aufruft. Die Adresse steht in Teamwerk unter Automationen.';
         return text(`Automation „${r.name}“ angelegt für ${who.id === agent.id ? 'dich' : who.name}: ${cadence(r)}. ${when}`);
       }),
+    ...(routineTools(agent, run, signal, text, live) as any[]),
   ];
   const people = telegramPeople();
   if (people.length) tools.push(
@@ -654,7 +672,169 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         return text(ap.status === 'approved' ? `${a.name} ist eingestellt und kann ab sofort Aufgaben per hand_off bekommen.` : 'Die Einstellung wurde nicht bestätigt.');
       }) as any,
   );
+  if (agent.isChief) tools.push(...(chiefTools(agent, text) as any[]));
   return createSdkMcpServer({ name: 'team', version: '1.0.0', tools });
+}
+
+type ToolText = (t: string) => { content: { type: 'text'; text: string }[] };
+const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const dateDe = (ts?: number) => ts ? new Date(ts).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : null;
+const routineCard = (r: Routine) => ({ kind: 'routine' as const, id: r.id, text: `${r.name} · ${cadence(r)}`, name: r.name, cadence: cadence(r), ...(r.nextAt && r.enabled ? { nextAt: r.nextAt } : {}), agentId: r.agentId });
+
+/**
+ * Everything the Automationen page can do, as tools: list, change, pause, run now, delete.
+ * The Koordination manages every automation; everyone else only their own. Deleting asks first.
+ */
+function routineTools(agent: Agent, run: Run, signal: AbortSignal, text: ToolText, live: () => Live | undefined) {
+  const mine = (r: Routine) => agent.isChief || r.agentId === agent.id;
+  const nameOf = (id: string) => db.agents.find((g) => g.id === id)?.name ?? 'niemand mehr';
+  /** id first, then exact name, then a unique partial name. Ambiguous or unknown: an error text listing the candidates. */
+  const pick = (ref: string): Routine | string => {
+    const want = ref.trim(), n = want.toLowerCase();
+    const pool = db.routines.filter(mine);
+    const hit = pool.find((r) => r.id === want) ?? pool.find((r) => r.name.toLowerCase() === n);
+    if (hit) return hit;
+    const part = pool.filter((r) => r.name.toLowerCase().includes(n) || (n.length > 3 && r.prompt.toLowerCase().includes(n)));
+    if (part.length === 1) return part[0];
+    const list = (part.length ? part : pool).map((r) => `„${r.name}“ (id ${r.id}, ${cadence(r)})`).join('; ');
+    return part.length ? `„${ref}“ ist nicht eindeutig. In Frage kommen: ${list}. Nimm die id.` : `Keine Automation „${ref}“${agent.isChief ? '' : ' von dir'}. Vorhanden: ${list || 'keine'}.`;
+  };
+  return [
+    tool('list_routines', `Listet ${agent.isChief ? 'alle Automationen im Team' : 'deine Automationen'} mit id, Rhythmus, Stand und dem vollständigen Auftrag. Nutze es, bevor du eine Automation änderst, pausierst oder löschst.`, {},
+      async () => {
+        const rs = db.routines.filter(mine);
+        if (!rs.length) return text('Es gibt keine Automationen.');
+        return text(JSON.stringify(rs.map((r) => ({
+          id: r.id, name: r.name, agent: nameOf(r.agentId), rhythmus: cadence(r), aktiv: r.enabled,
+          kind: r.kind, time: r.time, ...(r.kind === 'hourly' ? { everyHours: r.every ?? 1, until: r.until ?? null } : {}), ...(r.kind === 'weekly' ? { weekday: r.weekday % 7 || 7 } : {}),
+          naechsterLauf: r.enabled ? dateDe(r.nextAt) : null, letzterLauf: dateDe(r.lastRunAt), auftrag: r.prompt.slice(0, 6000),
+        }))));
+      }),
+    tool('update_routine', 'Ändert eine bestehende Automation: Name, Auftrag, Rhythmus, Uhrzeit, Zeitfenster, wer sie ausführt, oder pausiert sie bzw. schaltet sie wieder ein (enabled). Gib nur die Felder an, die sich ändern. Für einen neuen Rhythmus änderst du die vorhandene Automation, statt eine zweite anzulegen.',
+      { routine: z.string().describe('id (aus list_routines) oder genauer Name der Automation'),
+        name: z.string().optional().describe('Neuer Name (höchstens 80 Zeichen)'),
+        prompt: z.string().optional().describe('Neuer vollständiger Auftrag. Ersetzt den bisherigen ganz; hol ihn vorher mit list_routines, wenn du nur etwas ergänzt.'),
+        enabled: z.boolean().optional().describe('false = pausieren, true = wieder einschalten'),
+        kind: z.enum(['hourly', 'daily', 'weekdays', 'weekly', 'monthly', 'webhook']).optional().describe('Neuer Rhythmus, Bedeutung wie bei create_routine'),
+        everyHours: z.number().int().optional().describe('Nur bei hourly: alle N Stunden (1–12)'),
+        time: z.string().optional().describe('Uhrzeit bzw. Start der Reihe "HH:MM"'),
+        until: z.string().optional().describe('Nur bei hourly: letzter Start am Tag "HH:MM". Leerer Text entfernt das Zeitfenster.'),
+        weekday: z.number().int().optional().describe('Nur bei weekly: 1 = Montag … 7 = Sonntag'),
+        agent: z.string().optional().describe(agent.isChief ? 'Name des Agenten, der sie künftig ausführt' : 'Nicht verwenden') },
+      async (a) => {
+        const r = pick(a.routine);
+        if (typeof r === 'string') return text(r);
+        const kind = a.kind ?? r.kind, time = a.time?.trim() ?? r.time;
+        if (a.time !== undefined && !HHMM_RE.test(time)) return text('Die Uhrzeit muss im Format HH:MM sein, z. B. 07:00.');
+        if (a.prompt !== undefined && !a.prompt.trim()) return text('Der Auftrag (prompt) darf nicht leer sein.');
+        if (a.everyHours !== undefined && (kind !== 'hourly' || a.everyHours < 1 || a.everyHours > 12)) return text('everyHours geht nur mit kind hourly und muss zwischen 1 und 12 liegen.');
+        const until = a.until === undefined ? undefined : a.until.trim();
+        if (until && (kind !== 'hourly' || !HHMM_RE.test(until) || until < time)) return text('until geht nur mit kind hourly, im Format HH:MM und nicht vor time.');
+        const weekday = a.weekday ?? (kind === 'weekly' && r.kind !== 'weekly' ? undefined : r.weekday);
+        if (kind === 'weekly' && (weekday === undefined || weekday < 0 || weekday > 7)) return text('Bei weekly brauchst du weekday von 1 (Montag) bis 7 (Sonntag).');
+        let who: Agent | undefined;
+        if (a.agent?.trim()) {
+          if (!agent.isChief) return text('Wer eine Automation ausführt, ändert nur die Koordination oder der Mensch.');
+          who = findAgent(a.agent);
+          if (!who) return text(`Kein eindeutiger Agent „${a.agent}“. Vorhanden: ${db.agents.map((x) => x.name).join(', ')}`);
+        }
+        const before = `${r.name} · ${cadence(r)}${r.enabled ? '' : ' · pausiert'}`;
+        if (a.name?.trim()) r.name = a.name.trim().slice(0, 80);
+        if (a.prompt !== undefined) r.prompt = a.prompt.trim();
+        if (a.enabled !== undefined) r.enabled = a.enabled;
+        r.kind = kind; r.time = time; r.weekday = weekday ?? r.weekday;
+        if (kind === 'hourly') { if (a.everyHours !== undefined) r.every = a.everyHours; if (until !== undefined) { if (until) r.until = until; else delete r.until; } }
+        else { delete r.every; delete r.until; }
+        if (who) r.agentId = who.id;
+        upsert('routines', fixRoutine(r));
+        const after = `${r.name} · ${cadence(r)}${r.enabled ? '' : ' · pausiert'}`;
+        log(agent.name, `ändert Automation: ${before} → ${after}`);
+        live()?.attachments.push(routineCard(r));
+        const next = r.enabled && r.nextAt ? ` Nächster Lauf: ${dateDe(r.nextAt)}.` : r.enabled ? '' : ' Sie ist pausiert und läuft erst wieder, wenn sie eingeschaltet wird.';
+        return text(`Automation geändert: ${after}${r.agentId !== agent.id ? ` (führt ${nameOf(r.agentId)} aus)` : ''}.${next}`);
+      }),
+    tool('run_routine', 'Startet eine Automation sofort einmal, zusätzlich zum Plan (wie „Jetzt ausführen“). Das Ergebnis erscheint in ihrem eigenen Gespräch.',
+      { routine: z.string().describe('id (aus list_routines) oder genauer Name der Automation') },
+      async (a) => {
+        const r = pick(a.routine);
+        if (typeof r === 'string') return text(r);
+        if (r.agentId === agent.id) return text('Das ist deine eigene Automation. Erledige den Auftrag jetzt direkt, statt sie zu starten.');
+        if (!appHooks.fireRoutine?.(r, agent.name)) return text('Der Agent dieser Automation ist nicht mehr im Team. Weise sie mit update_routine jemand anderem zu.');
+        return text(`„${r.name}“ läuft bei ${nameOf(r.agentId)}${isBusy(r.agentId) ? ' (startet, sobald die laufende Arbeit fertig ist)' : ''}.`);
+      }),
+    tool('delete_routine', 'Löscht eine Automation endgültig. Der Mensch bestätigt das per Knopf. Soll sie nur vorübergehend nicht laufen, pausiere sie stattdessen mit update_routine (enabled false).',
+      { routine: z.string().describe('id (aus list_routines) oder genauer Name der Automation'), reason: z.string().optional().describe('Kurz, warum (z. B. „ersetzt durch den 5-Stunden-Check“)') },
+      async (a) => {
+        const r = pick(a.routine);
+        if (typeof r === 'string') return text(r);
+        const ap = await ask(agent, run, { kind: 'action', title: `Automation „${r.name}“ löschen?`, detail: a.reason ?? '', verb: 'Löschen', channel: 'Teamwerk · Automationen',
+          draft: `**${r.name}** · ${cadence(r)}${r.enabled ? '' : ' · pausiert'} · führt ${nameOf(r.agentId)} aus\n\n${r.prompt.slice(0, 3000)}` }, signal);
+        if (ap.status !== 'approved') return text(`Nicht gelöscht.${ap.answer ? ' Hinweis: ' + ap.answer : ''}`);
+        if (!db.routines.some((x) => x.id === r.id)) return text(`„${r.name}“ gibt es schon nicht mehr.`);
+        remove('routines', r.id);
+        log(agent.name, `löscht Automation: ${r.name}`);
+        live()?.attachments.push(routineCard(r));
+        return text(`Automation „${r.name}“ gelöscht.`);
+      }),
+  ];
+}
+
+/** What only the Koordination may do about the team itself: change a colleague's job, stop work in progress. */
+function chiefTools(agent: Agent, text: ToolText) {
+  const others = () => db.agents.map((x) => x.name).join(', ');
+  return [
+    tool('update_agent', 'Ändert einen Agenten (auch dich selbst): Name, Aufgabe (role), Arbeitsanweisung, Modell oder Team. Freiraum, Werkzeuge, Verbindungen und das Entfernen eines Agenten stellt der Mensch selbst in Teamwerk ein.',
+      { agent: z.string().describe('Name des Agenten'),
+        name: z.string().optional().describe('Neuer Name (höchstens 40 Zeichen)'),
+        role: z.string().optional().describe('Neue Aufgabe in einem Satz'),
+        instructions: z.string().optional().describe('Neue vollständige Arbeitsanweisung in Du-Form. Ersetzt die bisherige ganz.'),
+        model: z.string().optional().describe(`Modell, z. B. ${MODELS.map((m) => m.label).join(', ')}`),
+        team: z.string().optional().describe('Name des Teams, in das er wechselt (gibt es das Team nicht, entsteht es)') },
+      async (a) => {
+        const n = a.agent.trim().replace(/^@/, '').toLowerCase();
+        const target = n === agent.name.toLowerCase() ? agent : findAgent(a.agent);
+        if (!target) return text(`Kein eindeutiger Agent „${a.agent}“. Vorhanden: ${others()}`);
+        const changed: string[] = [];
+        if (a.model?.trim()) {
+          const w = a.model.trim().toLowerCase();
+          const custom = db.settings.provider === 'custom' ? db.settings.custom.models : [];
+          const id = MODELS.find((m) => m.id === w || m.label.toLowerCase() === w || m.label.toLowerCase().split(' ')[0] === w)?.id ?? custom.find((m) => m.toLowerCase() === w);
+          if (!id) return text(`Unbekanntes Modell „${a.model}“. Möglich: ${[...MODELS.map((m) => m.label), ...custom].join(', ')}`);
+          target.model = id; changed.push(`Modell ${MODELS.find((m) => m.id === id)?.label ?? id}`);
+        }
+        if (a.name?.trim()) {
+          const nn = a.name.trim().slice(0, 40);
+          if (db.agents.some((x) => x.id !== target.id && x.name.toLowerCase() === nn.toLowerCase())) return text(`Den Namen „${nn}“ hat schon ein anderer Agent.`);
+          changed.push(`Name „${nn}“`); target.name = nn;
+        }
+        if (a.role?.trim()) { target.role = a.role.trim().slice(0, 200); changed.push('Aufgabe'); }
+        if (a.instructions?.trim()) { target.instructions = a.instructions.trim(); changed.push('Arbeitsanweisung'); }
+        if (a.team?.trim() && !target.isChief) {
+          const want = a.team.trim().slice(0, 40);
+          const box = db.settings.boxes.find((b) => b.toLowerCase() === want.toLowerCase()) ?? want;
+          if (box !== target.box) {
+            if (db.settings.leads?.[target.box] === target.id) delete db.settings.leads[target.box];
+            if (!db.settings.boxes.includes(box)) db.settings.boxes.push(box);
+            target.box = box; changed.push(`Team „${box}“`);
+            emit({ type: 'settings', item: { boxes: db.settings.boxes, leads: db.settings.leads } });
+          }
+        }
+        if (!changed.length) return text('Nichts zu ändern. Gib mindestens ein Feld an.');
+        upsert('agents', target);
+        log(agent.name, `ändert ${target.name}: ${changed.join(', ')}`);
+        return text(`${target.name} geändert: ${changed.join(', ')}. Gilt ab dem nächsten Auftrag.`);
+      }),
+    tool('stop_agent', 'Hält die laufende Arbeit eines Agenten an und verwirft Aufträge, die bei ihm noch warten (wie „Anhalten“).',
+      { agent: z.string().describe('Name des Agenten') },
+      async (a) => {
+        const target = findAgent(a.agent, agent.id);
+        if (!target) return text(`Kein eindeutiger Agent „${a.agent}“. Vorhanden: ${others()}`);
+        if (!isBusy(target.id)) return text(`${target.name} arbeitet gerade an nichts.`);
+        const dropped = stopRun(target.id);
+        log(agent.name, `hält ${target.name} an`);
+        return text(`${target.name} ist angehalten.${dropped ? ` ${dropped} wartende Aufträge verworfen.` : ''}`);
+      }),
+  ];
 }
 
 /** files: workspace-relative paths (already validated), listed in the prompt and shown on the message.
