@@ -7,7 +7,6 @@ import { go, toast, act, typing } from './bus';
 import { usePrefs, setPrefs, ACCENTS, chime, confetti, askDesktop, type Theme } from './prefs';
 import { authEnabled, setMode as setAuthMode, signOut, useAuth, withToken } from './auth';
 import { AdminOnly, Face, canAdmin } from './members';
-import { Select } from './select';
 
 const money = (c: number) => `${c < 0.1 ? c.toFixed(3) : c.toFixed(2)} $`.replace('.', ',');
 const compact = (n: number) => n.toLocaleString('de-DE', { notation: 'compact', maximumFractionDigits: 1 });
@@ -309,52 +308,21 @@ function DesktopSection() {
 
 function TeamSection({ s }: { s: State }) {
   const p = usePrefs();
-  const boxes = s.settings.boxes;
-  const [edit, setEdit] = useState<string | null>(null);
-  const [add, setAdd] = useState('');
-  const inTeam = (b: string) => s.agents.filter((a) => !a.isChief && a.box === b);
-  const count = (b: string) => inTeam(b).length;
-  const leadOf = (b: string) => inTeam(b).find((a) => a.id === s.settings.leads?.[b]) ?? inTeam(b)[0];
   const admin = canAdmin(s);
-  const setLead = (team: string, agentId: string) => { const a = inTeam(team).find((x) => x.id === agentId); if (a && a.id !== leadOf(team)?.id) act(call('PATCH', '/settings', { lead: { team, agentId } })).then((r) => r && toast(`${a.name} leitet jetzt Team „${team}“.`)); };
   const saveWorkspace = (el: HTMLInputElement) => {
     const v = el.value.trim();
     if (!v) { el.value = s.settings.workspace; return; }
     if (v !== s.settings.workspace) act(call('PATCH', '/settings', { workspace: v })).then((r) => r && toast('Gespeichert.'));
   };
-  const setBoxes = (next: string[]) => act(call('PATCH', '/settings', { boxes: next }));
-  const move = (i: number, d: number) => { const n = [...boxes]; [n[i], n[i + d]] = [n[i + d], n[i]]; setBoxes(n); };
-  const rename = (from: string, to: string) => { setEdit(null); if (to.trim() && to.trim() !== from) act(call('PATCH', '/settings', { renameBox: { from, to: to.trim() } })).then((r) => r && toast('Team umbenannt.')); };
   return (
     <section className="card">
       <h3>Allgemein</h3>
-      <AdminOnly s={s} what="Teamname und Teams" />
+      <AdminOnly s={s} what="den Namen" />
       <div className="form flat">
         <label>Firma oder Projekt<input key={s.settings.workspace} defaultValue={s.settings.workspace} placeholder="z. B. Beispiel GmbH" maxLength={60} disabled={!admin} onBlur={(e) => saveWorkspace(e.target)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
         {/* Mit Anmeldung kommt dein Name aus der Mitgliederliste, dort änderst du ihn auch. */}
         {!s.me.id && <label>Dein Name<input defaultValue={p.name} placeholder="Dein Vorname" maxLength={30} onBlur={(e) => e.target.value.trim() !== p.name && setPrefs({ name: e.target.value.trim() })} /></label>}
       </div>
-      <div className="sub-h"><b>Teams</b><small>Jedes Team hat eine Leitung, die Aufträge im Team verteilt. Die Koordination gibt Aufträge an die Teams.</small></div>
-      <ul className="boxlist">
-        {boxes.map((b, i) => (
-          <li key={b}>
-            <span className="grip mono">{String(i + 1).padStart(2, '0')}</span>
-            {edit === b
-              ? <input autoFocus defaultValue={b} aria-label="Neuer Name" maxLength={40} onBlur={(e) => rename(b, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { (e.target as HTMLInputElement).value = b; setEdit(null); } }} />
-              : admin ? <button className="grow boxname" onClick={() => setEdit(b)} title="Umbenennen">{b}</button> : <span className="grow boxname">{b}</span>}
-            <small className="faint">{count(b) ? `${count(b)} ${count(b) === 1 ? 'Agent' : 'Agenten'}` : 'leer'}</small>
-            {count(b) > 1 && (admin
-              ? <span className="box-lead"><small className="faint">Leitung</small><Select variant="bare" label={`Leitung von ${b}`} value={leadOf(b)!.id} options={inTeam(b).map((a) => ({ value: a.id, label: a.name }))} onChange={(v) => setLead(b, v)} /></span>
-              : <small className="faint">· Leitung: {leadOf(b)!.name}</small>)}
-            <button className="mini" aria-label={`${b} nach oben`} disabled={!admin || i === 0} onClick={() => move(i, -1)}><Icon n="send" size={14} /></button>
-            <button className="mini flip" aria-label={`${b} nach unten`} disabled={!admin || i === boxes.length - 1} onClick={() => move(i, 1)}><Icon n="send" size={14} /></button>
-            <button className="mini" aria-label={`${b} entfernen`} title={count(b) ? 'Hat noch Agenten. Verschieb sie zuerst in ein anderes Team.' : boxes.length < 2 ? 'Das letzte Team bleibt' : 'Entfernen'} disabled={!admin || !!count(b) || boxes.length < 2} onClick={() => setBoxes(boxes.filter((x) => x !== b))}><Icon n="trash" size={14} /></button>
-          </li>
-        ))}
-      </ul>
-      {admin && <form className="keyrow flat" onSubmit={(e) => { e.preventDefault(); const v = add.trim(); if (!v) return; if (boxes.includes(v)) return toast(`„${v}“ gibt es schon.`); setBoxes([...boxes, v]).then((r) => r && setAdd('')); }}>
-        <input value={add} onChange={(e) => setAdd(e.target.value)} placeholder="Neues Team, z. B. Recruiting" maxLength={40} aria-label="Neues Team" /><button className="btn small" disabled={!add.trim()}>Hinzufügen</button>
-      </form>}
     </section>
   );
 }

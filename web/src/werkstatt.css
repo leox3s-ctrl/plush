@@ -44,6 +44,9 @@
 
 /* Koordination in der Mitte */
 .ws-hub { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); }
+.ws-node { position: absolute; transform: translate(-50%, -50%); }
+.ws-node .ws-unit { width: 124px; min-width: 0; }
+.ws-node .ws-unit b, .ws-node .ws-chip { max-width: 100%; }
 .ws-unit.hub { padding: 14px 24px 16px; }
 .ws-unit.hub b { font-size: 15px; max-width: 200px; }
 .ws-nohub { max-width: 240px; padding: 10px 14px; border-radius: 12px; border: 1px dashed var(--line2); color: var(--dim); font-size: 13px; text-align: center; white-space: normal; }

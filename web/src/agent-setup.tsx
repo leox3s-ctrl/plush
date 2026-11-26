@@ -53,9 +53,6 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
   /** Werkzeuge, Verbindungen, Freiraum, Tresor und Entfernen lässt der Server nur Admins ändern. */
   const admin = s.me?.role !== 'member';
   const lockHint = admin ? undefined : 'Das ändert ein Admin.';
-  /** Leitung des Teams: die gewählte, solange sie noch im Team ist, sonst der zuerst eingestellte Agent. */
-  const mates = s.agents.filter((a) => !a.isChief && a.box === agent.box);
-  const isLead = !agent.isChief && (mates.find((a) => a.id === s.settings.leads?.[agent.box]) ?? mates[0])?.id === agent.id;
   const chief = s.agents.find((a) => a.isChief);
 
   const tile = (icon: string, label: string, n: string, v: View | (() => void)) => (
@@ -83,7 +80,7 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
               title={agent.isChief ? 'Die Koordination behält ihren Namen.' : 'Name ändern'}
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
               onBlur={(e) => { const v = e.target.value.trim(); if (!v) e.target.value = agent.name; else if (v !== agent.name) patch({ name: v }); }} />
-            <small className="ap-box">{agent.isChief ? 'Koordination' : agent.box ? `Team ${agent.box}${isLead ? ' · Leitung' : ''}` : 'Ohne Team'}</small>
+            {agent.isChief && <small className="ap-box">Koordination</small>}
             <textarea className="ap-role" rows={2} defaultValue={agent.role} key={'r' + agent.role} placeholder="Aufgabe in einem Satz" aria-label="Aufgabe in einem Satz" maxLength={160}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
               onBlur={(e) => e.target.value.trim() !== agent.role && patch({ role: e.target.value.trim() })} />
@@ -158,10 +155,6 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
                 {COLORS.map((c) => <button key={c} role="radio" aria-checked={agent.color === c} aria-label={NAMES[c]} title={NAMES[c]} className={`c-${c}` + (agent.color === c ? ' on' : '')} onClick={() => patch({ color: c })} />)}
               </div>
             </div>}
-          {/* Die Koordination steht über den Teams und gehört zu keinem. */}
-          {!agent.isChief && <div className="ap-field"><small>Team</small>
-            <Select label="Team" value={agent.box} options={s.settings.boxes.map((b) => ({ value: b, label: b }))} newLabel="Neues Team" onChange={(v) => v.trim() && v !== agent.box && patch({ box: v.trim() })} />
-          </div>}
         </div>}
       </div>
 

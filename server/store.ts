@@ -224,18 +224,14 @@ export function modelFor(id?: string): string {
 
 const RULES = 'Befehle, die nur lesen oder im Arbeitsordner arbeiten, darfst du freigeben.\nAlles, was etwas löscht, Geld kostet oder Daten aus dem Haus gibt, wartet auf mich.';
 
-const CHIEF_ROLE = 'Nimmt deine Aufträge an und verteilt sie an die Teams.';
-const CHIEF_INSTR = 'Du nimmst Aufträge entgegen, klärst kurz, was gebraucht wird, und gibst die Arbeit an die Leitung des passenden Teams weiter. Du behältst den Überblick über alle Teams, Läufe und Freigaben.';
+const CHIEF_ROLE = 'Nimmt deine Aufträge an und verteilt sie an die passenden Agenten.';
+const CHIEF_INSTR = 'Du nimmst Aufträge entgegen, klärst kurz, was gebraucht wird, und gibst die Arbeit an den passenden Agenten weiter. Du behältst den Überblick über alle Agenten, Läufe und Freigaben.';
+/** Texte aus der Zeit mit Teams und Leitungen; werden beim Laden auf die neuen umgestellt. */
+const TEAM_CHIEF_ROLE = 'Nimmt deine Aufträge an und verteilt sie an die Teams.';
+const TEAM_CHIEF_INSTR = 'Du nimmst Aufträge entgegen, klärst kurz, was gebraucht wird, und gibst die Arbeit an die Leitung des passenden Teams weiter. Du behältst den Überblick über alle Teams, Läufe und Freigaben.';
 const OLD_CHIEF_ROLE = 'Leitet das Team, verteilt Aufträge und stellt neue Agenten ein.';
 const OLD_CHIEF_INSTR = 'Du nimmst Aufträge entgegen, klärst kurz, was gebraucht wird, und gibst die Arbeit an den passenden Agenten weiter. Du behältst den Überblick über alle Läufe und Freigaben.';
 
-/** Agents of a team in hiring order, without the Koordination. */
-export const teamMembers = (team: string) => db.agents.filter((a) => !a.isChief && a.box === team);
-/** Who leads a team: the chosen lead while still in the team, else the first hired. */
-export function teamLead(team: string): Agent | undefined {
-  const m = teamMembers(team);
-  return m.find((a) => a.id === db.settings.leads?.[team]) ?? m[0];
-}
 
 function seed(): DB {
   const t = Date.now();
@@ -297,8 +293,8 @@ export function quietNow(at = new Date()): boolean {
 function migrate(d: DB): DB {
   for (const a of d.agents) {
     if (a.isChief && (a.name === 'Chief of Staff' || a.name === 'Teamleitung')) a.name = 'Koordination';
-    if (a.isChief && a.role === OLD_CHIEF_ROLE) a.role = CHIEF_ROLE;
-    if (a.isChief && a.instructions === OLD_CHIEF_INSTR) a.instructions = CHIEF_INSTR;
+    if (a.isChief && (a.role === OLD_CHIEF_ROLE || a.role === TEAM_CHIEF_ROLE)) a.role = CHIEF_ROLE;
+    if (a.isChief && (a.instructions === OLD_CHIEF_INSTR || a.instructions === TEAM_CHIEF_INSTR)) a.instructions = CHIEF_INSTR;
     a.instructions = a.instructions.replace(/\b(im|aus dem|ins) (Brain|Handbuch)\b/g, '$1 Wissen');
   }
   if (!d.settings.notify || typeof d.settings.notify !== 'object') d.settings.notify = { telegram: false, chatId: '' };

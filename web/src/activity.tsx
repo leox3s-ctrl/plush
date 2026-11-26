@@ -38,10 +38,10 @@ function useNow(fast: boolean) {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), fast ? 1000 : 30000); return () => clearInterval(t); }, [fast]);
   return now;
 }
-/** Chief first, then agents in the order of their boxes, then the rest. */
+/** Chief first, then everyone else in hiring order. */
 function agentOrder(s: State) {
   const chief = s.agents.filter((a) => a.isChief);
-  return [...chief, ...s.settings.boxes.flatMap((b) => s.agents.filter((a) => !a.isChief && a.box === b)), ...s.agents.filter((a) => !a.isChief && !s.settings.boxes.includes(a.box))];
+  return [...chief, ...s.agents.filter((a) => !a.isChief)];
 }
 
 export function Activity({ s, view = 'live' }: { s: State; view?: 'live' | 'stats' }) {

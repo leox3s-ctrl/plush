@@ -113,7 +113,7 @@ export function Freiraum({ s, embedded }: { s: State; embedded?: boolean }) {
             {crew.map((a) => { const m = modeOf(s, a); return (
               <div className={'fr-row' + (a.mode ? ' own' : '')} key={a.id}>
                 <Bot color={a.color} seed={a.id} size={30} />
-                <span className="grow"><b>{a.name}</b><small>{a.isChief ? 'Koordination' : `Team ${a.box}`}</small></span>
+                <span className="grow"><b>{a.name}</b><small>{a.isChief ? 'Koordination' : a.role}</small></span>
                 <Level n={MODES.findIndex((x) => x.id === m)} />
                 {admin ? <Select label={`Freiraum von ${a.name}`} value={a.mode ?? ''} options={agentModeOpts(s)} onChange={(v) => setAgentMode(a, v)} />
                   : <span className="fr-ro">{a.mode ? modeLabel(a.mode) : `Wie das Team · ${modeLabel(team)}`}</span>}

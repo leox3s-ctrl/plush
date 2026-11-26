@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useStore, useOffline, call, ago, clock, when, dur, cadence, everyOf, lastStarts, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, threadsOf, openAsks } from './api';
-import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, SecLabel, markToken } from './ui';
+import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, markToken } from './ui';
 import { Chat, ApprovalCard } from './chat';
 import { go, toast, act, agentName, modelOpts, modelShown, modelsOf, typing, setToastSink, useSeen, unreadOf, markSeen, seenNow, type ToastT } from './bus';
 import { Select, type Opt } from './select';
@@ -200,11 +200,8 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
   };
   const chief = s.agents.find((a) => a.isChief);
   const team = s.agents.filter((a) => !a.isChief && !gone(a.id));
-  const pinned = team.filter((a) => a.pinned);
-  const inBox = (b: string) => team.filter((a) => !a.pinned && a.box === b);
-  const boxes = s.settings.boxes.filter((b) => inBox(b).length);
-  // Agenten, deren Team es nicht mehr gibt, sollen nicht aus der Seitenleiste verschwinden.
-  const loose = team.filter((a) => !a.pinned && !s.settings.boxes.includes(a.box));
+  // Keine Abschnitte: Angeheftete oben, danach alle anderen. Der Name des Bots reicht als Beschriftung.
+  const list = [...team.filter((a) => a.pinned), ...team.filter((a) => !a.pinned)];
   const connWarn = s.connectors.some((c) => (c.status ?? 'ready') !== 'ready');
   const prefs = usePrefs();
   const accent = prefs.accent;
@@ -219,14 +216,12 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
           <button role="tab" aria-selected="false" onClick={() => go('werkstatt')}><Icon n="grid" size={14} />Werkstatt</button>
         </div>
       </div>
-      {/* Darunter nur die Chats, gruppiert nach Team. Was dich braucht, zeigt ein Badge am Chat; Automationen, Mitglieder, Wissen und Aktivität stehen im Team-Menü. */}
+      {/* Darunter nur die Chats. Was dich braucht, zeigt ein Badge am Chat; Automationen, Mitglieder, Wissen und Aktivität stehen im Team-Menü. */}
       {chief && <ChiefCard s={s} chief={chief} here={route === 'a' && arg === chief.id} unread={route === 'a' && arg === chief.id ? 0 : unreadOf(s, seen, chief.id)} mine={asks.filter((x) => x.a.agentId === chief.id)} />}
       {chief && route === 'a' && arg === chief.id && <ThreadTree s={s} agent={chief} current={threadsOf(s, chief.id).find((t) => t.id === openThread)?.id ?? threadsOf(s, chief.id)[0].id} />}
-      {/* Kein eigener „Agenten“-Kopf mehr: die Teams sind die Abschnitte, „Agent einstellen“ steht leise am Ende. */}
+      {/* Keine Überschriften: nur die Bots mit Namen, „Agent einstellen“ steht leise am Ende. */}
       <div className="team">
-        {pinned.length > 0 && <div><SecLabel text="Angeheftet" n={pinned.length} />{pinned.map(row)}</div>}
-        {boxes.map((b) => (<div key={b}><SecLabel text={b} n={inBox(b).length} />{inBox(b).map(row)}</div>))}
-        {loose.length > 0 && <div><SecLabel text="Ohne Team" n={loose.length} />{loose.map(row)}</div>}
+        {list.map(row)}
         <button className="side-add" onClick={() => go('hire')}><Icon n="plus" size={14} /><span>Agent einstellen</span></button>
       </div>
       <GroupNav s={s} route={route} arg={arg} />
@@ -267,7 +262,7 @@ function Palette({ s, close }: { s: State; close: () => void }) {
     ...(s.groups ?? []).map((g) => ({ to: 'g/' + g.id, label: g.title, sub: 'Gruppenchat · ' + g.members.map((m) => s.agents.find((a) => a.id === m.agentId)?.name).filter(Boolean).join(', ') })),
     { to: 'g/new', label: 'Gruppenchat starten', sub: 'Agenten mit Rollen miteinander reden lassen' },
     { to: 'start', label: 'Erste Schritte', sub: 'Einrichtung und alles erklärt' },
-    { to: 'werkstatt', label: 'Werkstatt', sub: 'Alle Teams und Agenten auf einer Werkbank' }, { to: 'inbox', label: 'Inbox', sub: 'Ja, Nein und Fragen deiner Agenten' },
+    { to: 'werkstatt', label: 'Werkstatt', sub: 'Alle Agenten auf einer Werkbank' }, { to: 'inbox', label: 'Inbox', sub: 'Ja, Nein und Fragen deiner Agenten' },
     { to: 'routines', label: 'Automationen', sub: 'Zeitpläne und Webhooks' }, { to: 'brain', label: 'Wissen', sub: 'Was jeder Agent über deinen Betrieb weiß' },
     { to: 'runs', label: 'Aktivität', sub: 'Was gelaufen ist' }, { to: 'hire', label: 'Agent einstellen', sub: 'Vorlage oder eigene Stelle' },
     { to: 'settings/modelle', label: 'Modelle', sub: 'Einstellungen · Abo, Token, API-Key, eigener Endpunkt' }, { to: 'settings/freiraum', label: 'Freiraum', sub: 'Einstellungen · Wie viel Agenten ohne dich dürfen' },
@@ -371,8 +366,7 @@ function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'c
 /** Leitstand im Kopf der Koordination: das ganze Team mit Zustand, ein Klick öffnet den jeweiligen Chat. */
 function Crew({ s }: { s: State }) {
   const gone = usePending();
-  const rank = (a: AgentT) => s.settings.boxes.indexOf(a.box) + 1 || 999;
-  const team = s.agents.filter((a) => !a.isChief && !gone(a.id)).sort((x, y) => rank(x) - rank(y));
+  const team = s.agents.filter((a) => !a.isChief && !gone(a.id));
   if (!team.length) return null;
   return (
     <nav className="crew" aria-label="Dein Team">
@@ -571,9 +565,7 @@ function useTick(ms: number) {
 function Routines({ s }: { s: State }) {
   const gone = usePending();
   const agents = s.agents.filter((a) => !gone(a.id));
-  // Nach Team sortiert, damit jede Gruppe in der Auswahl nur einmal auftaucht.
-  const rank = (a: AgentT) => (a.isChief ? -1 : s.settings.boxes.indexOf(a.box) + 1 || 999);
-  const agentOpts: Opt[] = [...agents].sort((x, y) => rank(x) - rank(y)).map((a) => ({ value: a.id, label: a.name, group: a.isChief ? 'Koordination' : s.settings.boxes.includes(a.box) ? a.box : 'Ohne Team' }));
+  const agentOpts: Opt[] = [...agents].sort((x, y) => Number(!!y.isChief) - Number(!!x.isChief)).map((a) => ({ value: a.id, label: a.name }));
   const blank: RoutineForm = { name: '', agentId: agents[0]?.id ?? '', kind: 'weekdays', weekday: '1', time: '07:00', prompt: '' };
   const [f, setF] = useState<RoutineForm | null>(null);
   const set = (k: keyof RoutineForm) => (v: string) => setF((x) => x && { ...x, [k]: v });

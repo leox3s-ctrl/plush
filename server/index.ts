@@ -297,14 +297,13 @@ api.post('/draft-agent', async (c) => {
   try {
     const raw = await quick(`Für das Team „${db.settings.workspace}“ soll ein neuer KI-Agent eingestellt werden. Beschreibung vom Menschen: „${String(sentence).slice(0, 600)}“
 
-Vorhandene Teams: ${db.settings.boxes.join(', ')}.
-Der Agent kann im Web recherchieren, Dateien schreiben, Fragen stellen, um Freigabe bitten und Arbeit an Teammitglieder übergeben.
+Der Agent kann im Web recherchieren, Dateien schreiben, Fragen stellen, um Freigabe bitten und Arbeit an andere Agenten übergeben.
 
 Antworte nur mit JSON in dieser Form:
-{"name":"ein bis zwei Wörter","role":"ein Satz, was der Agent tut","instructions":"drei bis fünf Sätze Arbeitsanweisung in Du-Form, mit dem Hinweis, wofür er eine Freigabe braucht","box":"eines der Teams oder ein neues","starters":["drei kurze typische Aufträge"]}`);
+{"name":"ein bis zwei Wörter","role":"ein Satz, was der Agent tut","instructions":"drei bis fünf Sätze Arbeitsanweisung in Du-Form, mit dem Hinweis, wofür er eine Freigabe braucht","starters":["drei kurze typische Aufträge"]}`);
     const r = parseJson(raw);
     if (!r?.name) return c.json({ error: 'Der Entwurf war nicht lesbar. Versuch es noch einmal.' }, 502);
-    return c.json({ name: String(r.name), role: String(r.role ?? ''), instructions: String(r.instructions ?? ''), box: String(r.box ?? db.settings.boxes[0]), starters: Array.isArray(r.starters) ? r.starters.map(String).slice(0, 3) : [] });
+    return c.json({ name: String(r.name), role: String(r.role ?? ''), instructions: String(r.instructions ?? ''), box: db.settings.boxes[0] ?? '', starters: Array.isArray(r.starters) ? r.starters.map(String).slice(0, 3) : [] });
   } catch (e: any) { return c.json({ error: String(e?.message ?? e) }, 502); }
 });
 
@@ -322,7 +321,7 @@ let ideaCache: { key: string; ideas: unknown[] } | null = null;
 api.post('/agent-ideas', async (c) => {
   const { fresh } = await c.req.json().catch(() => ({}));
   const book = db.pages.filter((p) => p.body.trim()).map((p) => `## ${p.title}\n${p.body.slice(0, 1200)}`).join('\n\n');
-  const team = db.agents.map((a) => `- ${a.name} (${a.isChief ? 'Koordination' : `Team ${a.box}`}): ${a.role}`).join('\n');
+  const team = db.agents.map((a) => `- ${a.name}${a.isChief ? ' (Koordination)' : ''}: ${a.role}`).join('\n');
   const key = JSON.stringify([book, team]);
   if (!fresh && ideaCache?.key === key) return c.json({ ideas: ideaCache.ideas });
   const seen = fresh && ideaCache ? (ideaCache.ideas as any[]).map((i) => i.name).join(', ') : '';

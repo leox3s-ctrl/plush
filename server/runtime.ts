@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { DATA, db, modelFor, save, emit, upsert, remove, log, uid, secrets, publicAgent, createRoutine, cadence, fixRoutine, MODELS, mainThread, type Routine, teamLead, teamMembers, type Thread, type Step, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message } from './store.ts';
+import { DATA, db, modelFor, save, emit, upsert, remove, log, uid, secrets, publicAgent, createRoutine, cadence, fixRoutine, MODELS, mainThread, type Routine, type Thread, type Step, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message } from './store.ts';
 import { notifyApproval, notifyDecision } from './notify.ts';
 import { chatRunEnded, agentSend, telegramPeople } from './telegram.ts';
 import { promptSection, referenced, wrapCommand, redactor, redactDeep, scrub, markUsed } from './vault.ts';
@@ -158,30 +158,18 @@ export async function testProvider(): Promise<ProviderStatus> {
   return noteStatus({ ok, source, model, error, code });
 }
 
-/** Who else is on board, grouped by team with the lead first, as the agent sees it in its prompt. */
+/** Who else is on board, as the agent sees it in its prompt: the Koordination first, then everyone by name. */
 function rosterFor(agent: Agent): string {
   const chief = db.agents.find((a) => a.isChief && a.id !== agent.id);
   const out: string[] = [];
-  if (chief) out.push(`- ${chief.name} (Koordination, verteilt Aufträge an die Teams)`);
-  for (const t of db.settings.boxes) {
-    const m = teamMembers(t), lead = teamLead(t);
-    if (!m.length || !lead) continue;
-    out.push(`Team ${t} (Leitung: ${lead.name})`);
-    for (const a of [lead, ...m.filter((x) => x !== lead)]) out.push(`- ${a.name}${a.id === agent.id ? ' (du)' : ''}: ${a.role}`);
-  }
-  // Agents whose team no longer exists would otherwise be invisible to everyone else.
-  const stray = db.agents.filter((a) => !a.isChief && !db.settings.boxes.includes(a.box));
-  if (stray.length) { out.push('Ohne Team'); for (const a of stray) out.push(`- ${a.name}${a.id === agent.id ? ' (du)' : ''}: ${a.role}`); }
+  if (chief) out.push(`- ${chief.name} (Koordination, verteilt Aufträge)`);
+  for (const a of db.agents.filter((x) => !x.isChief)) out.push(`- ${a.name}${a.id === agent.id ? ' (du)' : ''}: ${a.role}`);
   return out.join('\n') || '(noch niemand)';
 }
 
 function systemPrompt(agent: Agent): string {
   const pages = db.pages.filter((p) => p.body.trim()).map((p) => `## ${p.title}\n${p.body.trim().slice(0, 4000)}`).join('\n\n');
   const team = rosterFor(agent);
-  // Only a real team has a lead; an agent whose team was removed just works on its own.
-  const inTeam = !agent.isChief && db.settings.boxes.includes(agent.box);
-  const lead = inTeam && teamLead(agent.box)?.id === agent.id;
-  const mates = inTeam ? teamMembers(agent.box).filter((a) => a.id !== agent.id) : [];
   const staff = db.agents.some((a) => !a.isChief);
   const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ });
   let s = `Du bist „${agent.name}“, ein KI-Agent im Team „${db.settings.workspace}“. ${agent.role}
@@ -199,7 +187,7 @@ SO ARBEITEST DU
 - Du arbeitest selbstständig und lieferst das fertige Ergebnis, nicht eine Anleitung. Antworte in der Sprache des Auftrags, knapp und ohne Floskeln.
 - Bevor du etwas tust, das nach außen geht (senden, veröffentlichen, buchen), Geld kostet oder etwas löscht, holst du mit dem Werkzeug request_approval ein Ja ein und handelst erst danach.
 - Fehlt dir eine Angabe, die du nicht selbst herausfinden kannst, fragst du mit ask_human und wartest auf die Antwort. Rate nicht.
-- Ist ein Teammitglied für den nächsten Schritt zuständig, übergibst du mit hand_off und gibst alles mit, was es braucht. Gehört der Schritt in ein anderes Team, gibst du ihn an dessen Leitung. Gib nichts an den zurück, der es dir gerade übergeben hat, außer mit deinem fertigen Ergebnis.
+- Ist ein Kollege für den nächsten Schritt zuständig, übergibst du mit hand_off an ihn (mit Namen) und gibst alles mit, was er braucht. Gib nichts an den zurück, der es dir gerade übergeben hat, außer mit deinem fertigen Ergebnis.
 - Lernst du etwas Dauerhaftes über den Betrieb, das alle wissen sollten, hältst du es mit remember fest.
 - Erfinde keine Fakten, Zahlen oder Quellen. Nenne Links, wenn du im Web recherchierst.
 - Dateien legst du in deinem Arbeitsordner ab und nennst den Dateinamen.
@@ -216,19 +204,13 @@ Heute ist ${today}.${promptSection(agent)}`;
   if (agent.isChief) s += `
 
 DU BIST DIE KOORDINATION
-- Facharbeit erledigst du nicht selbst. Passt ein Auftrag zu einem Team, gibst du ihn mit hand_off an die Leitung dieses Teams. Direkt an ein Mitglied nur, wenn eindeutig nur es zuständig ist oder der Mensch es mit @Name will.
-- Betrifft ein Auftrag mehrere Teams, teilst du ihn auf und gibst jedem Team seinen Teil.
-- Sag dem Menschen in einem Satz, an welches Team es geht.
+- Facharbeit erledigst du nicht selbst. Du gibst einen Auftrag mit hand_off an den Agenten, dessen Aufgabe am besten passt, und nennst ihn beim Namen.
+- Betrifft ein Auftrag mehrere Agenten, teilst du ihn auf und gibst jedem seinen Teil.
+- Sag dem Menschen in einem Satz, an wen es geht.
 - Fragen zum Stand beantwortest du mit team_status.
-- Aufgabe, Arbeitsanweisung, Name, Modell oder Team eines Agenten änderst du mit update_agent, laufende Arbeit hältst du mit stop_agent an. Alle Automationen im Team verwaltest du, auch die anderer Agenten.
-- Fehlt eine Stelle für eine Aufgabe, schlägst du sie mit hire_agent vor und nennst das Team, in das sie gehört. Der Mensch bestätigt die Einstellung.${staff ? '' : `
-- Noch gibt es keine Teams. Schlag für den ersten Auftrag mit hire_agent eine passende Stelle vor. Kleine Fragen und kurze Aufgaben erledigst du bis dahin selbst.`}`;
-  else if (lead && mates.length) s += `
-
-DU LEITEST DAS TEAM „${agent.box}“
-- Zum Team gehören außer dir: ${mates.map((a) => a.name).join(', ')}.
-- Kommt ein Auftrag an das Team, erledigst du deinen Teil selbst und gibst Teilaufgaben, für die ein Mitglied besser passt, mit hand_off weiter. Gib dabei alles mit, was es braucht.
-- Wer eine Teilaufgabe bekommt, liefert das Ergebnis in seinem eigenen Verlauf. Warte nicht darauf, sondern sag dem Menschen, wer woran arbeitet.`;
+- Aufgabe, Arbeitsanweisung, Name oder Modell eines Agenten änderst du mit update_agent, laufende Arbeit hältst du mit stop_agent an. Alle Automationen verwaltest du, auch die anderer Agenten.
+- Fehlt eine Stelle für eine Aufgabe, schlägst du sie mit hire_agent vor. Der Mensch bestätigt die Einstellung.${staff ? '' : `
+- Noch gibt es keine weiteren Agenten. Schlag für den ersten Auftrag mit hire_agent eine passende Stelle vor. Kleine Fragen und kurze Aufgaben erledigst du bis dahin selbst.`}`;
   return s;
 }
 
@@ -582,19 +564,16 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         const ap = await ask(agent, run, { kind: 'action', title: a.action, detail: a.details ?? '', ...extra }, signal);
         return text(ap.status === 'approved' ? `Freigegeben.${ap.answer ? ' Hinweis: ' + ap.answer : ''}` : `Nicht freigegeben.${ap.answer ? ' Hinweis: ' + ap.answer : ''} Führe den Schritt nicht aus.`);
       }),
-    tool('hand_off', 'Übergibt eine Aufgabe an ein Teammitglied. Statt eines Namens geht auch der Name eines Teams, dann bekommt die Leitung des Teams die Aufgabe. Es arbeitet eigenständig weiter; das Ergebnis erscheint in seinem Verlauf.',
-      { agent: z.string().describe('Name des Teammitglieds oder des Teams'), task: z.string().describe('Die Aufgabe mit allem, was das Teammitglied dafür braucht') },
+    tool('hand_off', 'Übergibt eine Aufgabe an einen anderen Agenten. Er arbeitet eigenständig weiter; das Ergebnis erscheint in seinem Verlauf.',
+      { agent: z.string().describe('Name des Agenten'), task: z.string().describe('Die Aufgabe mit allem, was das Teammitglied dafür braucht') },
       async (a) => {
         const others = () => db.agents.filter((x) => x.id !== agent.id).map((x) => x.name).join(', ') || 'niemand';
         const n = a.agent.trim().replace(/^@/, '').toLowerCase();
         if (n && n === agent.name.toLowerCase()) return text('Das bist du selbst. Erledige den Schritt selbst.');
         if (!a.task.trim()) return text('Die Aufgabe (task) ist leer. Beschreib, was zu tun ist.');
-        // A team name goes to that team's lead; an agent with exactly that name still wins.
-        const team = db.settings.boxes.find((b) => b.toLowerCase() === n) ?? db.settings.boxes.find((b) => b.toLowerCase() === n.replace(/^team\s+/, ''));
         const exact = db.agents.find((x) => x.id !== agent.id && x.name.toLowerCase() === n);
-        const target = exact ?? (team ? teamLead(team) : findAgent(a.agent, agent.id));
-        if (team && !target) return text(`Im Team „${team}“ ist noch niemand. Vorhanden: ${others()}`);
-        if (!target || target.id === agent.id) return text(target ? 'Du leitest dieses Team selbst. Erledige den Schritt selbst oder gib ihn an ein Mitglied.' : `Kein eindeutiges Teammitglied „${a.agent}“. Vorhanden: ${others()}`);
+        const target = exact ?? findAgent(a.agent, agent.id);
+        if (!target || target.id === agent.id) return text(target ? 'Das bist du selbst. Erledige den Schritt selbst.' : `Kein eindeutiger Agent „${a.agent}“. Vorhanden: ${others()}`);
         if (depth >= 4) return text('Zu viele Übergaben hintereinander. Erledige den Schritt selbst oder frag den Menschen.');
         const busy = running.has(target.id);
         live()?.attachments.push({ kind: 'handoff', agentId: target.id, text: short(a.task, 140) });
@@ -659,16 +638,15 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
   if (agent.isChief) tools.push(
     tool('team_status', 'Gibt den aktuellen Stand im Team zurück: wer arbeitet, wer wartet, offene Freigaben, Automationen, letzte Läufe.', {},
       async () => text(JSON.stringify({
-        teams: db.settings.boxes.map((t) => ({ team: t, leitung: teamLead(t)?.name ?? null, mitglieder: teamMembers(t).length })),
-        agenten: db.agents.filter((x) => !x.isChief).map((x) => ({ name: x.name, team: x.box, leitung: db.settings.boxes.includes(x.box) && teamLead(x.box)?.id === x.id, aufgabe: x.role, stand: running.has(x.id) ? (db.runs.find((r) => r.id === running.get(x.id)!.runId)?.status === 'waiting' ? 'wartet auf den Menschen' : 'arbeitet') : 'frei' })),
+        agenten: db.agents.filter((x) => !x.isChief).map((x) => ({ name: x.name, aufgabe: x.role, stand: running.has(x.id) ? (db.runs.find((r) => r.id === running.get(x.id)!.runId)?.status === 'waiting' ? 'wartet auf den Menschen' : 'arbeitet') : 'frei' })),
         offeneFreigaben: db.approvals.filter((x) => x.status === 'open').map((x) => ({ von: db.agents.find((g) => g.id === x.agentId)?.name, frage: x.title })),
         routinen: db.routines.map((r) => ({ name: r.name, agent: db.agents.find((g) => g.id === r.agentId)?.name, aktiv: r.enabled, naechsterLauf: r.nextAt ? new Date(r.nextAt).toLocaleString('de-DE') : null })),
         letzteLaeufe: db.runs.slice(-8).map((r) => ({ agent: db.agents.find((g) => g.id === r.agentId)?.name, titel: r.title, status: r.status, wann: new Date(r.startedAt).toLocaleString('de-DE') })),
       }))) as any,
     tool('hire_agent', 'Schlägt vor, einen neuen Agenten einzustellen. Der Mensch bestätigt die Einstellung.',
-      { name: z.string().describe('Kurzer Name der Stelle, ein bis zwei Wörter'), role: z.string().describe('Ein Satz, was der Agent tut'), instructions: z.string().describe('Arbeitsanweisung in Du-Form, drei bis fünf Sätze'), box: z.string().describe(`Team, in das die Stelle gehört. Am besten ein vorhandenes (${db.settings.boxes.join(', ') || 'noch keins'}), sonst ein neues, z. B. Vertrieb, Marketing, Backoffice`) },
+      { name: z.string().describe('Kurzer Name der Stelle, ein bis zwei Wörter'), role: z.string().describe('Ein Satz, was der Agent tut'), instructions: z.string().describe('Arbeitsanweisung in Du-Form, drei bis fünf Sätze') },
       async (a) => {
-        const ap = await ask(agent, run, { kind: 'hire', title: `${a.name} einstellen?`, detail: `${a.role}\n\n${a.instructions}`, payload: { name: a.name, role: a.role, instructions: a.instructions, box: a.box } }, signal);
+        const ap = await ask(agent, run, { kind: 'hire', title: `${a.name} einstellen?`, detail: `${a.role}\n\n${a.instructions}`, payload: { name: a.name, role: a.role, instructions: a.instructions } }, signal);
         return text(ap.status === 'approved' ? `${a.name} ist eingestellt und kann ab sofort Aufgaben per hand_off bekommen.` : 'Die Einstellung wurde nicht bestätigt.');
       }) as any,
   );
@@ -783,13 +761,12 @@ function routineTools(agent: Agent, run: Run, signal: AbortSignal, text: ToolTex
 function chiefTools(agent: Agent, text: ToolText) {
   const others = () => db.agents.map((x) => x.name).join(', ');
   return [
-    tool('update_agent', 'Ändert einen Agenten (auch dich selbst): Name, Aufgabe (role), Arbeitsanweisung, Modell oder Team. Freiraum, Werkzeuge, Verbindungen und das Entfernen eines Agenten stellt der Mensch selbst in Teamwerk ein.',
+    tool('update_agent', 'Ändert einen Agenten (auch dich selbst): Name, Aufgabe (role), Arbeitsanweisung oder Modell. Freiraum, Werkzeuge, Verbindungen und das Entfernen eines Agenten stellt der Mensch selbst in Teamwerk ein.',
       { agent: z.string().describe('Name des Agenten'),
         name: z.string().optional().describe('Neuer Name (höchstens 40 Zeichen)'),
         role: z.string().optional().describe('Neue Aufgabe in einem Satz'),
         instructions: z.string().optional().describe('Neue vollständige Arbeitsanweisung in Du-Form. Ersetzt die bisherige ganz.'),
-        model: z.string().optional().describe(`Modell, z. B. ${MODELS.map((m) => m.label).join(', ')}`),
-        team: z.string().optional().describe('Name des Teams, in das er wechselt (gibt es das Team nicht, entsteht es)') },
+        model: z.string().optional().describe(`Modell, z. B. ${MODELS.map((m) => m.label).join(', ')}`) },
       async (a) => {
         const n = a.agent.trim().replace(/^@/, '').toLowerCase();
         const target = n === agent.name.toLowerCase() ? agent : findAgent(a.agent);
@@ -809,16 +786,6 @@ function chiefTools(agent: Agent, text: ToolText) {
         }
         if (a.role?.trim()) { target.role = a.role.trim().slice(0, 200); changed.push('Aufgabe'); }
         if (a.instructions?.trim()) { target.instructions = a.instructions.trim(); changed.push('Arbeitsanweisung'); }
-        if (a.team?.trim() && !target.isChief) {
-          const want = a.team.trim().slice(0, 40);
-          const box = db.settings.boxes.find((b) => b.toLowerCase() === want.toLowerCase()) ?? want;
-          if (box !== target.box) {
-            if (db.settings.leads?.[target.box] === target.id) delete db.settings.leads[target.box];
-            if (!db.settings.boxes.includes(box)) db.settings.boxes.push(box);
-            target.box = box; changed.push(`Team „${box}“`);
-            emit({ type: 'settings', item: { boxes: db.settings.boxes, leads: db.settings.leads } });
-          }
-        }
         if (!changed.length) return text('Nichts zu ändern. Gib mindestens ein Feld an.');
         upsert('agents', target);
         log(agent.name, `ändert ${target.name}: ${changed.join(', ')}`);

@@ -182,12 +182,9 @@ export function HireDialog({ s, close, team }: { s: State; close: () => void; te
 
         {(phase === 'draft' || phase === 'hired') && draft && (
           <section className={'hd-profile' + (phase === 'hired' ? ' hired' : '')}>
-            <div className="hd-profile-head mono"><span>Stellenprofil</span><span className="grow" /><span>{draft.box.trim() && `Team ${draft.box.trim()}`}</span></div>
+            <div className="hd-profile-head mono"><span>Stellenprofil</span></div>
             <div className="hd-profile-body">
-              <div className="hd-row2">
-                <label>Name<input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
-                <label>Team<input value={draft.box} onChange={(e) => setDraft({ ...draft, box: e.target.value })} list="hd-boxes" /><datalist id="hd-boxes">{s.settings.boxes.map((b) => <option key={b} value={b} />)}</datalist></label>
-              </div>
+              <label>Name<input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
               <label>Aufgabe in einem Satz<input value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value })} /></label>
               <label>Arbeitsanweisung<textarea rows={5} value={draft.instructions} onChange={(e) => setDraft({ ...draft, instructions: e.target.value })} /></label>
               <div className="hd-facts">
@@ -200,7 +197,7 @@ export function HireDialog({ s, close, team }: { s: State; close: () => void; te
             <div className="hd-profile-foot">
               <button className="btn ghost" disabled={phase === 'hired'} onClick={() => { setPhase('write'); requestAnimationFrame(() => ta.current?.focus()); }}>Beschreibung ändern</button>
               <span className="grow" />
-              <button className="btn relief" disabled={phase === 'hired' || hiring || !draft.name.trim()} onClick={() => hire({ ...draft, name: draft.name.trim(), box: draft.box.trim(), tools }, text.trim())}>{hiring && phase !== 'hired' && <i className="spin" />}{draft.name.trim() ? `${draft.name.trim()} einstellen` : 'Einstellen'}</button>
+              <button className="btn relief" disabled={phase === 'hired' || hiring || !draft.name.trim()} onClick={() => hire({ ...draft, name: draft.name.trim(), box: draft.box.trim() || s.settings.boxes[0] || '', tools }, text.trim())}>{hiring && phase !== 'hired' && <i className="spin" />}{draft.name.trim() ? `${draft.name.trim()} einstellen` : 'Einstellen'}</button>
             </div>
           </section>
         )}
