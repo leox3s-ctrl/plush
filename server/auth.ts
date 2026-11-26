@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import type { MiddlewareHandler } from 'hono';
 import { db, upsert, uid, actorStore, type Member } from './store.ts';
 
@@ -9,6 +9,8 @@ import { db, upsert, uid, actorStore, type Member } from './store.ts';
  */
 const BASE = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
 const SECRET = process.env.SUPABASE_JWT_SECRET?.trim();
+/** Optional: Service-Role-Key, nur damit „Konto löschen“ auch das Login bei Supabase entfernt. Nie an die Oberfläche. */
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 const ALLOWED = (process.env.TEAMWERK_ALLOWED_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 export const authOn = !!BASE;
 /** Fest eingetragene Admins aus der Umgebung. Sie kommen immer rein, auch wenn die Mitgliederliste leer ist. */
@@ -89,4 +91,16 @@ export function assertSafeBind(hostname: string) {
     console.error(`HOST=${hostname} ohne Anmeldung ist gesperrt. Setze SUPABASE_URL und TEAMWERK_ALLOWED_EMAILS (siehe .env.example).`);
     process.exit(1);
   }
+}
+
+/** Löscht das Login bei Supabase zum (schon geprüften) Token der Anfrage. false: kein Service-Role-Key oder Supabase lehnt ab. */
+export async function deleteAuthUser(authorization: string | undefined): Promise<boolean> {
+  if (!BASE || !SERVICE_KEY || !authorization?.startsWith('Bearer ')) return false;
+  const sub = decodeJwt(authorization.slice(7)).sub;
+  if (!sub) return false;
+  try {
+    const r = await fetch(`${BASE}/auth/v1/admin/users/${encodeURIComponent(sub)}`, { method: 'DELETE', headers: { apikey: SERVICE_KEY, authorization: `Bearer ${SERVICE_KEY}` } });
+    if (!r.ok) console.warn(`Supabase-Login nicht gelöscht (${r.status}).`);
+    return r.ok;
+  } catch (e) { console.warn('Supabase-Login nicht gelöscht:', (e as Error).message); return false; }
 }

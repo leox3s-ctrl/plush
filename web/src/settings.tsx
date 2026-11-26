@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { call, useOffline, type State } from './api';
 import { deskTry, inDesktop, inIOS } from './desktop';
 import './desktopset.css';
@@ -376,7 +376,56 @@ function ProfileSection({ s }: { s: State }) {
           </div>
         </section>
       )}
+      {authEnabled && s.me.id && <DeleteAccount s={s} />}
     </>
+  );
+}
+
+/** Konto löschen: du trittst aus diesem Teamwerk aus. Was du mit den Agenten gebaut hast, bleibt beim Team. */
+function DeleteAccount({ s }: { s: State }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const email = s.me.email;
+  const others = s.members.filter((m) => m.id !== s.me.id);
+  // Gleiche Regeln wie DELETE /api/me; der Server prüft sie noch einmal.
+  const blocked = (s.fixedIds ?? []).includes(s.me.id) ? 'Deine Adresse steht in der Server-Konfiguration (TEAMWERK_ALLOWED_EMAILS). Löschen geht nur dort.'
+    : s.me.role === 'admin' && !others.some((m) => m.role === 'admin')
+      ? (others.length ? 'Du bist die letzte Person mit Admin-Rechten. Mach zuerst jemand anderen unter „Mitglieder“ zum Admin.' : 'Du bist die einzige Person in diesem Teamwerk. Ohne dich käme niemand mehr hinein.')
+      : '';
+  const ok = typed.trim().toLowerCase() === email.toLowerCase();
+  const close = () => { if (!busy) { setOpen(false); setTyped(''); } };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!ok || busy) return;
+    setBusy(true);
+    try {
+      await call('DELETE', '/me', { confirm: typed.trim() });
+      toast('Dein Konto ist gelöscht.');
+      window.setTimeout(() => void signOut(), 900);
+    } catch (er) { toast((er as Error).message); setBusy(false); }
+  };
+  return (
+    <section className="card">
+      <h3>Konto löschen</h3>
+      <div className="prow"><div className="prow-main static">
+        <span className="grow"><b>Aus diesem Teamwerk austreten</b><small>{blocked || 'Dein Zugang, dein Profilbild und deine persönlichen Einstellungen werden gelöscht. Agenten, Chats und Wissen bleiben beim Team.'}</small></span>
+        <button className="btn danger" disabled={!!blocked} onClick={() => setOpen(true)}><Icon n="trash" size={14} />Konto löschen</button>
+      </div></div>
+      {open && (
+        <Sheet title="Konto löschen?" close={close}>
+          <form className="form sheet-form" onSubmit={submit}>
+            <p className="wide mut">Du verlierst sofort den Zugang zu {s.settings.workspace}. Das lässt sich nicht rückgängig machen. Zurück kommst du nur, wenn dich jemand mit Admin-Rechten neu einlädt.</p>
+            <ul className="wide del-list">
+              <li><Icon n="x" size={13} />Gelöscht: dein Zugang, Profilbild, Darstellung und Gelesen-Stand</li>
+              <li><Icon n="check" size={13} />Bleibt beim Team: Agenten, Chats, Automationen, Wissen und Tresor</li>
+            </ul>
+            <label className="wide">Tipp zur Bestätigung deine E-Mail-Adresse ein<input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={email} autoComplete="off" spellCheck={false} autoCapitalize="off" /></label>
+            <div className="wide actions"><button className="btn danger" disabled={!ok || busy}>{busy ? <i className="spin" /> : <Icon n="trash" size={14} />}Endgültig löschen</button><button type="button" className="btn ghost" disabled={busy} onClick={close}>Abbrechen</button></div>
+          </form>
+        </Sheet>
+      )}
+    </section>
   );
 }
 
