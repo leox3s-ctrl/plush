@@ -219,6 +219,17 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
           <button role="tab" aria-selected="true" className="on"><Icon n="chat" size={14} />Chats</button>
           <button role="tab" aria-selected="false" onClick={() => go('werkstatt')}><Icon n="grid" size={14} />Werkstatt</button>
         </div>
+        {/* Direktzugriff oben: drei kleine Kacheln unter dem Umschalter. */}
+        <nav className="side-tiles" aria-label="Direktzugriff">
+          {([
+            ['connections', 'plug', 'Verbindungen', connWarn ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null],
+            ['routines', 'clock', 'Automationen', activeRoutines ? <em className="tile-n">{activeRoutines}</em> : null],
+            ['settings', 'gear', 'Einstellungen', null],
+          ] as [string, string, string, ReactNode][]).map(([to, icon, label, mark]) => (
+            <button key={to} className={'side-tile' + (route === to ? ' on' : '')} title={label} aria-current={route === to ? 'page' : undefined} onClick={() => go(to)}>
+              <Icon n={icon} size={14} /><span>{label}</span>{mark}
+            </button>))}
+        </nav>
       </div>
       {/* Darunter nur die Chats. Was dich braucht, zeigt ein Badge am Chat; Automationen, Mitglieder, Wissen und Aktivität stehen im Team-Menü. */}
       {chief && <ChiefCard s={s} chief={chief} here={route === 'a' && arg === chief.id} unread={route === 'a' && arg === chief.id ? 0 : unreadOf(s, seen, chief.id)} mine={asks.filter((x) => x.a.agentId === chief.id)} />}
@@ -229,17 +240,6 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
         <button className="side-add" onClick={() => go('hire')}><Icon n="plus" size={14} /><span>Agent einstellen</span></button>
       </div>
       <GroupNav s={s} route={route} arg={arg} />
-      {/* Direktzugriff unten: drei Kacheln, bleiben stehen, auch wenn die Liste scrollt. */}
-      <nav className="side-foot side-tiles" aria-label="Direktzugriff">
-        {([
-          ['connections', 'plug', 'Verbindungen', connWarn ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null],
-          ['routines', 'clock', 'Automationen', activeRoutines ? <em className="tile-n">{activeRoutines}</em> : null],
-          ['settings', 'gear', 'Einstellungen', null],
-        ] as [string, string, string, ReactNode][]).map(([to, icon, label, mark]) => (
-          <button key={to} className={'side-tile' + (route === to ? ' on' : '')} title={label} aria-current={route === to ? 'page' : undefined} onClick={() => go(to)}>
-            <Icon n={icon} size={18} /><span>{label}</span>{mark}
-          </button>))}
-      </nav>
     </aside>
   );
 }
