@@ -18,7 +18,8 @@ import { humanize, toolInfo, readableInput } from './toolinfo.ts';
 import { stepCard, finishCard, scrubCard } from './stepcard.ts';
 import { computerServer, computerPrompt, setBusyCheck, adoptRunning, isPcTool, PC, PC_SHELL, PC_SAFE } from './computer.ts';
 
-type Live = { runId: string; threadId: string; abort: AbortController; text: string; attachments: Attachment[] };
+/** inject: hands a message from the human to the running query (between two steps); false once the run is winding down. */
+type Live = { runId: string; threadId: string; abort: AbortController; text: string; attachments: Attachment[]; inject?: (text: string) => boolean };
 const running = new Map<string, Live>();
 const queues = new Map<string, Array<() => Run | null>>();
 const waiters = new Map<string, (a: Approval) => void>();
@@ -849,6 +850,21 @@ export function startRun(agentId: string, prompt: string, o: { trigger: Run['tri
 
 /** Stops the current run and drops orders still waiting for this agent, so "Anhalten" really ends the work. Returns how many were dropped.
  *  keepQueue: only the current run ends (a stopped group round must not throw away other work queued for this agent). */
+/**
+ * A message from the human while the agent works: it goes into the running run and the agent takes it into
+ * account at its next step. Shows in the conversation like any message. false: nothing is running (or the run is
+ * just ending), the caller starts or queues a normal run instead.
+ */
+export function instruct(agentId: string, text: string, by?: string): boolean {
+  const l = running.get(agentId);
+  if (!l?.inject) return false;
+  const ok = l.inject(`[Nachricht vom Menschen, während du arbeitest. Er sieht dir dabei auf deinem Bildschirm zu. Berücksichtige sie ab deinem nächsten Schritt.]\n${text}`);
+  if (!ok) return false;
+  post({ agentId, threadId: l.threadId, from: 'user', by, text, runId: l.runId });
+  log(by ?? 'Du', `Anweisung an ${db.agents.find((a) => a.id === agentId)?.name ?? 'Agent'} während der Arbeit: ${short(text, 120)}`);
+  return true;
+}
+
 export function stopRun(agentId: string, keepQueue = false): number {
   if (keepQueue) { running.get(agentId)?.abort.abort(); return 0; }
   const dropped = queues.get(agentId)?.length ?? 0;
@@ -997,8 +1013,26 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     },
   };
   if (thread.sessionId) options.resume = thread.sessionId;
+  // Streaming input, so the human can add instructions while the agent works (e.g. while watching its screen).
+  // The CLI folds a message sent mid-run into the next step. Input closes with the first result; a message that
+  // still arrived before that runs as one more turn, and its result replaces the earlier one below.
+  const inbox: any[] = [];
+  let wake: (() => void) | null = null, closed = false;
+  const userMsg = (content: string, priority?: 'next') => ({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, ...(priority ? { priority } : {}) });
+  const close = () => { closed = true; live.inject = undefined; wake?.(); };
+  async function* input() {
+    while (true) {
+      while (inbox.length) yield inbox.shift();
+      if (closed) return;
+      await new Promise<void>((r) => { wake = r; });
+      wake = null;
+    }
+  }
+  inbox.push(userMsg(prompt));
+  live.inject = (t) => { if (closed || abort.signal.aborted) return false; inbox.push(userMsg(t, 'next')); wake?.(); return true; };
+  abort.signal.addEventListener('abort', close, { once: true });
   try {
-    for await (const m of query({ prompt, options }) as AsyncIterable<any>) {
+    for await (const m of query({ prompt: input(), options }) as AsyncIterable<any>) {
       if (m.type === 'stream_event' && !m.parent_tool_use_id) {
         const ev = m.event;
         if (ev.type === 'message_start' && live.text) { live.text += '\n\n'; }
@@ -1035,13 +1069,15 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         const u = m.usage ?? {};
         run.tokens = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0);
         if (m.session_id) thread.sessionId = m.session_id;
-        if (m.subtype === 'success' && !m.is_error) { final = m.result ?? ''; noteRun(true); }
+        close();
+        // A later turn (an instruction that came in as the answer was being written) has the whole context and answers in full.
+        if (m.subtype === 'success' && !m.is_error) { final = m.result || final; noteRun(true); }
         else err ||= m.subtype === 'error_max_turns' ? 'Der Lauf wurde nach zu vielen Schritten beendet.' : short(m.result ?? (m.errors ?? []).join(' ') ?? m.subtype, 300) || 'Der Lauf ist fehlgeschlagen.';
       }
     }
   } catch (e: any) {
     if (!abort.signal.aborted) err ||= short(e?.message ?? e, 300);
-  }
+  } finally { close(); }
   if (pending) clearTimeout(pending);
   if (err && !final && builtin.includes('Bash') && /sandbox/i.test(err) && /unavailable|not available|bubblewrap|bwrap|socat|dependenc|unsupported/i.test(err)) err = SANDBOX_MISSING;
   const stopped = abort.signal.aborted;

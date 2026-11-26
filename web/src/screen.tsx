@@ -67,6 +67,21 @@ export function Screen({ s, agent }: { s: State; agent: AgentT }) {
     if (ok) { setControl(false); setPc('stopped'); toast('Rechner angehalten.'); }
   };
 
+  // Anweisungen beim Zuschauen: gehen in den laufenden Auftrag (ab dem nächsten Schritt), sonst als neuer Auftrag.
+  const [say, setSay] = useState('');
+  const [sending, setSending] = useState(false);
+  const instruct = async () => {
+    const t = say.trim();
+    if (!t || sending) return;
+    setSending(true);
+    const r = await act(call<{ how: 'live' | 'queued' | 'started' }>('POST', `/agents/${agent.id}/instruct`, { text: t }));
+    setSending(false);
+    if (!r) return;
+    setSay('');
+    toast(r.how === 'live' ? `Angekommen. ${agent.name} berücksichtigt es ab dem nächsten Schritt.`
+      : r.how === 'queued' ? `${agent.name} ist gleich fertig und macht danach damit weiter.` : `Auftrag an ${agent.name} gestartet.`);
+  };
+
   const label = !pc ? '…' : pc === 'running' ? (conn === 'on' ? 'Live' : 'Verbindet …') : pc === 'starting' ? 'Startet …' : pc === 'unavailable' ? 'Nicht erreichbar' : 'Aus';
   const tone = pc === 'running' ? (conn === 'on' ? 'running' : 'waiting') : pc === 'unavailable' ? 'bad' : '';
   const hint = control ? 'Du steuerst. Maus und Tastatur gehen direkt an den Rechner, gut für eine Anmeldung, die der Agent nicht sehen soll.'
@@ -92,6 +107,12 @@ export function Screen({ s, agent }: { s: State; agent: AgentT }) {
                   <p>Er startet von selbst, sobald {agent.name} ihn braucht, und hält nach ein paar Minuten ohne Arbeit wieder an.</p>
                   {pc && <button className="btn small" onClick={start}><Icon n="play" size={13} />Jetzt starten</button>}</>}
           </div>}
+      <form className="screen-say" onSubmit={(e) => { e.preventDefault(); void instruct(); }}>
+        <input value={say} onChange={(e) => setSay(e.target.value)} maxLength={4000} disabled={sending}
+          placeholder={working ? `Anweisung an ${agent.name}, z. B. „Nimm lieber das zweite Ergebnis“` : `Auftrag an ${agent.name}, du schaust dabei zu`}
+          aria-label={`Anweisung an ${agent.name}`} />
+        <button className="round" type="submit" disabled={!say.trim() || sending} aria-label="Senden"><Icon n="send" size={15} /></button>
+      </form>
     </div>
   );
 }

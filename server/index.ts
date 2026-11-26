@@ -9,7 +9,7 @@ import { HTTPException } from 'hono/http-exception';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, PROVIDERS, createRoutine, fixRoutine, HHMM, DATA, isMode, MODE_LABEL, actor, isAdmin, me, type Mode, type Routine, type Page, type Connector, type Member } from './store.ts';
-import { startRun, stopRun, decide, createAgent, liveText, isBusy, quick, parseJson, providerStatus, recover, workspaceOf, appHooks } from './runtime.ts';
+import { startRun, stopRun, instruct, decide, createAgent, liveText, isBusy, quick, parseJson, providerStatus, recover, workspaceOf, appHooks } from './runtime.ts';
 import { syncTelegram, testTelegram, findTelegramChat, telegramConflict, onTelegramConflict, tokenOk } from './notify.ts';
 import { createLink, setLinkAgent, unlink, ensureCommands, forgetAgentInTelegram } from './telegram.ts';
 import { createEntry, updateEntry, deleteEntry, forgetAgent } from './vault.ts';
@@ -200,6 +200,18 @@ api.post('/agents/:id/message', async (c) => {
   if (isBusy(id)) return c.json({ error: 'Der Agent arbeitet gerade. Warte, bis er fertig ist, oder halte ihn an.' }, 409);
   const run = startRun(id, String(text).trim(), { trigger: 'chat', files: rels, threadId, by: actor()?.name, voice: spoken });
   return run ? c.json(run) : c.json({ error: 'Agent nicht gefunden.' }, 404);
+});
+// Instruction from the live view: into the running run if there is one, otherwise a normal order (queued while busy).
+api.post('/agents/:id/instruct', async (c) => {
+  const id = c.req.param('id');
+  const text = String((await c.req.json().catch(() => ({})))?.text ?? '').trim().slice(0, 4000);
+  if (!text) return c.json({ error: 'Die Anweisung ist leer.' }, 400);
+  if (!db.agents.some((a) => a.id === id)) return c.json({ error: 'Agent nicht gefunden.' }, 404);
+  const by = actor()?.name;
+  if (instruct(id, text, by)) return c.json({ ok: true, how: 'live' });
+  const busy = isBusy(id);
+  startRun(id, text, { trigger: 'chat', by, queue: true });
+  return c.json({ ok: true, how: busy ? 'queued' : 'started' });
 });
 api.post('/agents/:id/stop', (c) => c.json({ ok: true, dropped: stopRun(c.req.param('id')) }));
 api.post('/agents/:id/reset', (c) => {
