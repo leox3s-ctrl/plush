@@ -45,27 +45,6 @@ export const agentModeOpts = (s: State): Opt[] => [
 ];
 export const setAgentMode = (a: AgentT, v: string) => act(call('PATCH', `/agents/${a.id}`, { mode: v || null }));
 
-/** Shift+Tab in the chat: next mode, like Claude Code. Sets the agent's own mode. */
-export const cycleMode = (s: State, a: AgentT) => {
-  if (!canAdmin(s)) { toast('Den Freiraum können nur Admins ändern.'); return Promise.resolve(undefined); }
-  const i = MODES.findIndex((m) => m.id === modeOf(s, a));
-  const next = MODES[(i + 1) % MODES.length];
-  return setAgentMode(a, next.id).then((r) => r && toast(`Freiraum von ${a.name}: ${next.label}`));
-};
-
-/** The mode chip in the chat composer. */
-export function ModePicker({ s, agent }: { s: State; agent: AgentT }) {
-  const m = modeOf(s, agent);
-  if (!canAdmin(s)) return <span className={'fr-pick fr-ro m-' + m} title="Freiraum · nur Admins können ihn ändern"><Level n={MODES.findIndex((x) => x.id === m)} />{modeLabel(m)}{!agent.mode && <em className="fr-team">Team</em>}</span>;
-  return (
-    <span className={'fr-pick m-' + m} title="Freiraum · Shift+Tab schaltet weiter">
-      <Select variant="bare" placement="up" label={`Freiraum von ${agent.name}`} value={agent.mode ?? ''} options={agentModeOpts(s)}
-        render={(o) => { const id = (o.value || s.settings.mode) as ModeT; return <><Level n={MODES.findIndex((x) => x.id === id)} />{modeLabel(id)}{!o.value && <em className="fr-team">Team</em>}</>; }}
-        onChange={(v) => setAgentMode(agent, v)} />
-    </span>
-  );
-}
-
 /** embedded: als Bereich in den Einstellungen, ohne eigene Seite und Kopfzeile. */
 export function Freiraum({ s, embedded }: { s: State; embedded?: boolean }) {
   const team = s.settings.mode;

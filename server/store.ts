@@ -107,7 +107,8 @@ export type Routine = {
   /** Only for hourly: last start of the day "HH:MM". With it the series runs only from `time` to `until` (z. B. Geschäftszeiten). */
   until?: string;
 };
-export type Page = { id: string; title: string; body: string; updatedAt: number; notes: { id: string; by: string; text: string; ts: number }[] };
+/** updatedBy: wer den Inhalt zuletzt geändert hat ('human' oder Agentenname). notes[].replaces: wörtliche Stelle im Text, die der Vorschlag ersetzt. */
+export type Page = { id: string; title: string; body: string; updatedAt: number; updatedBy?: string; notes: { id: string; by: string; text: string; ts: number; replaces?: string }[] };
 /**
  * A MCP server the agents may use. catalogId links it to a ready-made entry (server/catalog.ts).
  * status: ready = usable; login = needs (re-)login; app = needs client ID first.

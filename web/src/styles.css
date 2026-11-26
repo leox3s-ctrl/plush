@@ -1095,18 +1095,23 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 .agent-body.with-panel { grid-template-columns: minmax(0, 1fr) 360px; }
 .agent-chat { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
-/* Gespräche als Baum unter dem offenen Agenten in der Seitenleiste */
-.ttree { position: relative; display: flex; flex-direction: column; gap: 1px; margin: 2px 0 6px 25px; padding-left: 12px; animation: rise 0.18s var(--ease); }
-.ttree::before { content: ''; position: absolute; left: 0; top: 0; bottom: 14px; width: 1px; background: var(--line2); }
-.thr { position: relative; display: flex; align-items: center; border-radius: var(--r-ctl); transition: background 0.12s; }
-.thr::before { content: ''; position: absolute; left: -12px; top: 50%; width: 9px; height: 1px; background: var(--line2); }
+/* Gespräche als Strang unter dem offenen Agenten: jedes Gespräch ein Knoten auf einer Linie in der Agentenfarbe.
+   Hohl = Gespräch, gefüllt mit Ring = offen, pulsierend = arbeitet, gelb = wartet auf Freigabe. */
+.ttree { --node: color-mix(in srgb, var(--c, var(--fg)) 55%, var(--line2)); position: relative; display: flex; flex-direction: column; margin: 2px 0 8px 25px; padding-left: 12px; animation: rise 0.18s var(--ease); }
+.ttree::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 1px; background: color-mix(in srgb, var(--c, var(--fg)) 30%, transparent); }
+.thr { position: relative; display: flex; align-items: center; min-height: 28px; border-radius: var(--r-ctl); transition: background 0.12s; }
+.thr::before { content: ''; position: absolute; left: -14px; top: 50%; width: 5px; height: 5px; box-sizing: border-box; border-radius: 50%; transform: translateY(-50%); border: 1px solid var(--node); background: var(--frame); transition: border-color 0.12s, background 0.12s; }
 .thr:hover { background: var(--hover); }
-.thr.on { background: var(--sel); }
-.thr.on::before { background: var(--signal); }
-.thr-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 5px 8px; text-align: left; font-size: 13px; color: var(--fg2); }
+.thr:hover::before { border-color: var(--c, var(--fg)); }
+.thr.on::before, .thr.live::before, .thr.wait::before { left: -15px; width: 7px; height: 7px; border: 0; }
+.thr.on::before { background: var(--c, var(--signal)); box-shadow: 0 0 0 2px var(--frame), 0 0 0 3px color-mix(in srgb, var(--c, var(--signal)) 35%, transparent); }
+.thr.live::before { background: var(--signal); animation: pulse 1.6s ease-in-out infinite; }
+.thr.wait::before { background: var(--warn); }
+.thr-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; text-align: left; font-size: 13px; color: var(--mut); transition: color 0.12s; }
+.thr:hover .thr-main { color: var(--fg2); }
 .thr.on .thr-main { color: var(--fg); }
 .thr-main > .ic { flex: none; color: var(--dim); }
-.thr-main b { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thr-main b { flex: 1; min-width: 0; font-weight: 450; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .thr.on .thr-main b { font-weight: 600; }
 .thr-main small { flex: none; font: 500 10.5px var(--mono); color: var(--dim); }
 .thr-main em { flex: none; font: 600 10.5px var(--mono); font-style: normal; }
@@ -1119,9 +1124,15 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 .thr-act .mini.danger { width: auto; padding: 0 6px; color: var(--bad); background: var(--bad-soft); }
 .thr-act .mini.danger small { color: inherit; font-size: 11px; font-weight: 600; }
 .thr-edit { margin: 2px 3px; padding: 4px 7px; font-size: 13px; }
-.thr-new { position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: var(--r-ctl); font-size: 12.5px; color: var(--dim); text-align: left; }
-.thr-new::before { content: ''; position: absolute; left: -12px; top: 50%; width: 9px; height: 1px; background: var(--line2); }
+/* „Neues Gespräch“ ist der Anfang des Strangs: das Plus sitzt als Knoten auf der Linie. */
+.thr-new { position: relative; display: flex; align-items: center; min-height: 28px; padding: 0 8px; border-radius: var(--r-ctl); font-size: 12.5px; color: var(--dim); text-align: left; transition: color 0.12s, background 0.12s; }
+.thr-new > .ic { position: absolute; left: -17px; top: 50%; transform: translateY(-50%); border-radius: 50%; background: var(--frame); color: var(--node); transition: color 0.12s; }
 .thr-new:hover { color: var(--fg); background: var(--hover); }
+.thr-new:hover > .ic { color: var(--c, var(--fg)); }
+.thr-more { position: relative; display: flex; align-items: center; min-height: 26px; padding: 0 8px; border-radius: var(--r-ctl); font: 500 11px var(--mono); color: var(--dim); text-align: left; transition: color 0.12s, background 0.12s; }
+.thr-more::before { content: ''; position: absolute; left: -13px; top: 50%; width: 3px; height: 3px; border-radius: 50%; transform: translateY(-50%); background: var(--node); box-shadow: 0 -5px 0 var(--node), 0 5px 0 var(--node); }
+.thr-more:hover { color: var(--fg2); background: var(--hover); }
+.thr-sub { padding: 10px 8px 3px; font: 500 10px var(--mono); letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
 /* Neues Gespräch klappt ruhig auf: Platz öffnet sich, die Zeile blendet ein, der Rest rutscht mit. */
 .thr.in { overflow: hidden; animation: thr-in 0.26s var(--ease) both; }
 @keyframes thr-in { from { max-height: 0; opacity: 0; transform: translateY(-3px); } 60% { opacity: 1; } to { max-height: 34px; opacity: 1; transform: none; } }
@@ -1357,13 +1368,6 @@ button.ap-row:hover { background: var(--hover); }
 .agent-row.tint .agent.on { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 20%, transparent), color-mix(in srgb, var(--c) 4%, transparent) 85%); }
 .agent-row.tint:hover .agent.on { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 27%, transparent), color-mix(in srgb, var(--c) 7%, transparent) 85%); }
 .agent-row.tint .agent.on::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c); animation: fade 0.2s var(--ease); }
-
-/* Gesprächsbaum: Linie in der Agentenfarbe, das offene Gespräch als Punkt darauf, kein zweiter Auswahlblock. */
-.ttree::before { background: color-mix(in srgb, var(--c, var(--fg)) 42%, transparent); }
-.ttree .thr:not(.on)::before, .ttree .thr-new::before { content: none; }
-.ttree .thr.on { background: none; }
-.ttree .thr.on:hover { background: var(--hover); }
-.ttree .thr.on::before { left: -15.5px; width: 7px; height: 7px; border-radius: 50%; transform: translateY(-50%); background: var(--c, var(--signal)); box-shadow: 0 0 0 2px var(--frame); }
 
 /* Team-Puls ganz unten; der Fuß bleibt stehen, auch wenn die Liste scrollt. */
 .side-foot { position: sticky; bottom: -10px; z-index: 2; margin-bottom: -10px; padding-bottom: 10px; background: var(--frame); }

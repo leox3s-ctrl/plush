@@ -67,7 +67,7 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
   const TITLES: Record<View, string> = { main: '', tools: 'Werkzeuge', conns: 'Verbindungen', instr: 'Arbeitsanweisung', routines: 'Automationen', vault: 'Tresor', look: agent.isChief ? 'Aussehen' : 'Aussehen & Team' };
 
   return (
-    <aside className={`apanel c-${agent.color}`} aria-label={`Details zu ${agent.name}`}>
+    <aside className={`apanel c-${agent.isChief ? 'chief' : agent.color}`} aria-label={`Details zu ${agent.name}`}>
       <div className="ap-bar">
         {view === 'main'
           ? <span className="ap-crumb"><span className={'pill ' + st}>{st === 'running' ? 'arbeitet' : st === 'waiting' ? 'wartet auf dich' : 'bereit'}</span></span>
@@ -151,11 +151,13 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
         </div>}
 
         {view === 'look' && <div className="ap-list">
-          <div className="ap-field"><small>Farbe</small>
-            <div className="aset-colors" role="radiogroup" aria-label="Farbe">
-              {COLORS.map((c) => <button key={c} role="radio" aria-checked={agent.color === c} aria-label={NAMES[c]} title={NAMES[c]} className={`c-${c}` + (agent.color === c ? ' on' : '')} onClick={() => patch({ color: c })} />)}
-            </div>
-          </div>
+          {agent.isChief
+            ? <div className="ap-field"><small>Aussehen</small><p className="ap-hint">Die Koordination hat als Einzige den Stern und leuchtet weiß, damit sie sich vom farbigen Team abhebt.</p></div>
+            : <div className="ap-field"><small>Farbe</small>
+              <div className="aset-colors" role="radiogroup" aria-label="Farbe">
+                {COLORS.map((c) => <button key={c} role="radio" aria-checked={agent.color === c} aria-label={NAMES[c]} title={NAMES[c]} className={`c-${c}` + (agent.color === c ? ' on' : '')} onClick={() => patch({ color: c })} />)}
+              </div>
+            </div>}
           {/* Die Koordination steht über den Teams und gehört zu keinem. */}
           {!agent.isChief && <div className="ap-field"><small>Team</small>
             <Select label="Team" value={agent.box} options={s.settings.boxes.map((b) => ({ value: b, label: b }))} newLabel="Neues Team" onChange={(v) => v.trim() && v !== agent.box && patch({ box: v.trim() })} />

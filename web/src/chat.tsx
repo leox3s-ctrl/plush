@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { call, clock, dur, ago, type State, type AgentT, type MessageT, type ApprovalT, type RunT, type ThreadT, type Attachment, threadOf } from './api';
 import { Bot, BotLink, Icon, Md, Sheet, Fold } from './ui';
 import { Select } from './select';
-import { ModePicker, cycleMode } from './freiraum';
 import { go, act, toast, modelOpts, modelShown, typing, calm, markSeen } from './bus';
 import { newThread } from './threads';
 import { saveSynced } from './sync';
@@ -341,11 +340,10 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
               if (!d.files.length || (d.types.includes('text/html') && d.getData('text/plain').trim())) return;
               e.preventDefault(); upload(d.files);
             }}
-            onKeyDown={(e) => { if (sg.onKey(e)) return; if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); cycleMode(s, agent); return; } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
+            onKeyDown={(e) => { if (sg.onKey(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
             onBlur={() => setTimeout(sg.close, 120)} />
           <div className="input-row">
             <Select variant="bare" placement="up" label="Modell" value={modelShown(s, agent.model)} options={modelOpts(s, true)} onChange={(v) => act(call('PATCH', `/agents/${agent.id}`, { model: v }))} />
-            <ModePicker s={s} agent={agent} />
             <span className="grow" />
             <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) upload(e.target.files); e.target.value = ''; }} />
             <button className="mini lg" title="Datei anhängen (oder hineinziehen)" aria-label="Datei anhängen" onClick={() => picker.current?.click()}><Icon n="clip" size={16} /></button>
@@ -490,7 +488,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
   const steps = cur?.steps ?? [];
   return (
     <>
-      <div className={'msgs c-' + agent.color} data-state={openAp.length ? 'wait' : busy ? 'work' : undefined} ref={box} onScroll={(e) => onScroll(e.currentTarget)}
+      <div className={'msgs c-' + (agent.isChief ? 'chief' : agent.color)} data-state={openAp.length ? 'wait' : busy ? 'work' : undefined} ref={box} onScroll={(e) => onScroll(e.currentTarget)}
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
         onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); composer.current?.upload(e.dataTransfer.files); } }}>
         <div className="msgs-in">

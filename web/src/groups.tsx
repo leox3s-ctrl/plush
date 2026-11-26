@@ -51,8 +51,9 @@ export function GroupNav({ s, route, arg }: { s: State; route: string; arg?: str
   const groups = [...(s.groups ?? [])].sort((a, b) => b.updatedAt - a.updatedAt);
   return (
     <div className="team g-nav">
-      <SecLabel text="Gruppen" n={groups.length}><button className="mini" title="Gruppenchat starten" aria-label="Gruppenchat starten" onClick={() => go('g/new')}><Icon n="plus" size={15} /></button></SecLabel>
-      {!groups.length && <button className="g-empty" onClick={() => go('g/new')}><Icon n="chat" size={14} /><span>Agenten miteinander reden lassen</span></button>}
+      {/* Ohne Gruppen kein eigener Abschnitt, nur eine leise Zeile. */}
+      {groups.length > 0 && <SecLabel text="Gruppen" n={groups.length}><button className="mini" title="Gruppenchat starten" aria-label="Gruppenchat starten" onClick={() => go('g/new')}><Icon n="plus" size={15} /></button></SecLabel>}
+      {!groups.length && <button className="side-add" onClick={() => go('g/new')}><Icon n="chat" size={14} /><span>Gruppenchat starten</span></button>}
       {groups.map((g) => {
         const here = route === 'g' && arg === g.id;
         const unread = here ? 0 : groupUnread(s, seen, g);

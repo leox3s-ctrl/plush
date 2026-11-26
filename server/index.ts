@@ -602,10 +602,20 @@ api.patch('/pages/:id', async (c) => {
   if (!p) return c.json({ error: 'Nicht gefunden' }, 404);
   const b = await c.req.json();
   if (b.title !== undefined) p.title = String(b.title).slice(0, 80);
-  if (b.body !== undefined) p.body = String(b.body);
-  if (b.acceptNote) { const n = p.notes.find((x) => x.id === b.acceptNote); if (n) { p.body = (p.body.trimEnd() ? p.body.trimEnd() + '\n' : '') + n.text; p.notes = p.notes.filter((x) => x !== n); } }
+  if (b.body !== undefined && String(b.body) !== p.body) { p.body = String(b.body); p.updatedBy = 'human'; }
+  if (b.acceptNote) {
+    const n = p.notes.find((x) => x.id === b.acceptNote);
+    if (n) {
+      // Korrektur an ihrer Stelle einsetzen; steht die Stelle nicht mehr im Text, als neuen Absatz anhängen.
+      if (n.replaces && p.body.includes(n.replaces)) p.body = p.body.replace(n.replaces, () => n.text);
+      else p.body = (p.body.trimEnd() ? p.body.trimEnd() + '\n' : '') + n.text;
+      p.notes = p.notes.filter((x) => x !== n);
+      p.updatedBy = n.by;
+    }
+  }
   if (b.discardNote) p.notes = p.notes.filter((x) => x.id !== b.discardNote);
-  p.updatedAt = Date.now();
+  // Verwerfen ändert den Inhalt nicht, also auch nicht „zuletzt geändert“.
+  if (b.title !== undefined || b.body !== undefined || b.acceptNote) p.updatedAt = Date.now();
   upsert('pages', p);
   return c.json(p);
 });

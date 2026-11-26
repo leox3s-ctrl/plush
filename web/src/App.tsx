@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useStore, useOffline, call, ago, clock, when, dur, cadence, everyOf, lastStarts, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, threadsOf, openAsks } from './api';
-import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, SecLabel } from './ui';
+import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, SecLabel, markToken } from './ui';
 import { Chat, ApprovalCard } from './chat';
 import { go, toast, act, agentName, modelOpts, modelShown, modelsOf, typing, setToastSink, useSeen, unreadOf, markSeen, seenNow, type ToastT } from './bus';
 import { Select, type Opt } from './select';
@@ -220,31 +220,41 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
         </div>
       </div>
       {/* Darunter nur die Chats, gruppiert nach Team. Was dich braucht, zeigt ein Badge am Chat; Automationen, Mitglieder, Wissen und Aktivität stehen im Team-Menü. */}
+      {chief && <ChiefCard s={s} chief={chief} here={route === 'a' && arg === chief.id} unread={route === 'a' && arg === chief.id ? 0 : unreadOf(s, seen, chief.id)} mine={asks.filter((x) => x.a.agentId === chief.id)} />}
+      {chief && route === 'a' && arg === chief.id && <ThreadTree s={s} agent={chief} current={threadsOf(s, chief.id).find((t) => t.id === openThread)?.id ?? threadsOf(s, chief.id)[0].id} />}
+      {/* Kein eigener „Agenten“-Kopf mehr: die Teams sind die Abschnitte, „Agent einstellen“ steht leise am Ende. */}
       <div className="team">
-        <SecLabel text="Agenten" n={team.length + (chief ? 1 : 0)}><button className="mini" title="Agent einstellen" aria-label="Agent einstellen" onClick={() => go('hire')}><Icon n="plus" size={15} /></button></SecLabel>
-        {chief && row(chief)}
         {pinned.length > 0 && <div><SecLabel text="Angeheftet" n={pinned.length} />{pinned.map(row)}</div>}
         {boxes.map((b) => (<div key={b}><SecLabel text={b} n={inBox(b).length} />{inBox(b).map(row)}</div>))}
         {loose.length > 0 && <div><SecLabel text="Ohne Team" n={loose.length} />{loose.map(row)}</div>}
+        <button className="side-add" onClick={() => go('hire')}><Icon n="plus" size={14} /><span>Agent einstellen</span></button>
       </div>
       <GroupNav s={s} route={route} arg={arg} />
-      <div className="side-foot"><StartNav s={s} on={route === 'start'} /><SidePulse s={s} /></div>
+      <div className="side-foot"><StartNav s={s} on={route === 'start'} /></div>
     </aside>
   );
 }
 
-/* Eine Zeile Team-Puls unten in der Seitenleiste: was dich braucht, wer arbeitet, wann es weitergeht. Führt zur Werkstatt. */
-function SidePulse({ s }: { s: State }) {
+/* Die Koordination als feste Karte oben in der Seitenleiste: Tür zum Team, mit dem Zustand des ganzen Teams.
+   Ersetzt den früheren Team-Puls unten. */
+function ChiefCard({ s, chief, here, unread, mine }: { s: State; chief: AgentT; here: boolean; unread: number; mine: { a: ApprovalT; threadId: string }[] }) {
   const gone = usePending();
-  const asks = s.approvals.filter((a) => a.status === 'open').length;
+  const st = statusOf(s, chief.id);
+  const open = s.approvals.filter((a) => a.status === 'open').length;
   const busy = s.agents.filter((a) => !gone(a.id) && statusOf(s, a.id) === 'running').length;
   const next = s.routines.filter((r) => r.enabled && r.nextAt && r.nextAt > Date.now()).sort((a, b) => a.nextAt! - b.nextAt!)[0];
-  const tone = asks ? 'warn' : busy ? 'live' : 'ok';
-  const head = asks ? `${asks} ${asks === 1 ? 'wartet' : 'warten'} auf dich` : busy ? `${busy} ${busy === 1 ? 'arbeitet' : 'arbeiten'}` : 'Alle bereit';
+  const tone = open ? 'warn' : busy ? 'live' : 'ok';
+  const head = [open ? `${open} ${open === 1 ? 'wartet' : 'warten'} auf dich` : '', busy ? `${busy} ${busy === 1 ? 'arbeitet' : 'arbeiten'}` : ''].filter(Boolean).join(' · ') || 'Alle bereit';
+  const to = mine.length && !(s.threads ?? []).find((t) => t.id === mine[0].threadId)?.main ? `a/${chief.id}/${mine[0].threadId}` : 'a/' + chief.id;
+  const ask = () => { go('a/' + chief.id); window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus(), 80); };
   return (
-    <button className={'side-pulse ' + tone} onClick={() => go(asks ? 'inbox' : 'werkstatt')} title={asks ? 'Zur Inbox' : 'Zur Werkstatt'}>
-      <i className="dot" aria-hidden="true" /><span>{head}{next ? <small> · nächster Lauf {when(next.nextAt!).replace('heute ', '')}</small> : null}</span>
-    </button>
+    <div className={'chief-card ' + tone + (here ? ' on' : '')}>
+      <button className="cc-main" onClick={() => go(to)} aria-current={here ? 'page' : undefined} aria-label={`${chief.name}: ${head}`}>
+        <span className="av-wrap"><Bot color={chief.color} seed={chief.id} status={st} size={38} />{mine.length ? <em className="av-badge ask" title="Braucht dein Ja oder eine Antwort">{mine.length}</em> : unread ? <em className="av-badge">{unread}</em> : null}</span>
+        <span className="cc-t"><b>{chief.name}</b><small><i className="dot" aria-hidden="true" />{head}</small>{next && !open && !busy ? <small className="cc-next">Nächster Lauf {when(next.nextAt!).replace('heute ', '')}</small> : null}</span>
+      </button>
+      <button className="cc-ask" onClick={ask}><Icon n="send" size={14} /><span>Sag’s dem Team …</span></button>
+    </div>
   );
 }
 
@@ -339,7 +349,7 @@ function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'c
   useEffect(() => { if (thread && s.threads && !s.threads.some((t) => t.id === thread)) go('a/' + agent.id); }, [thread, s.threads?.length]);
   const st = statusOf(s, agent.id);
   return (
-    <div className="agent-view">
+    <div className={`agent-view c-${agent.isChief ? 'chief' : agent.color}` + (agent.isChief ? ' is-chief' : '')}>
       <header className="agent-head">
         <BotLink agent={agent} status={st} size={38} />
         <div className="grow"><h1>{agent.name}</h1><p>{agent.role}</p></div>
@@ -349,11 +359,29 @@ function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'c
           {agent.tools.includes('computer') && <button role="tab" aria-selected={tab === 'screen'} aria-label="Bildschirm" onClick={() => setTab('screen')}><Icon n="laptop" size={15} /><span>Bildschirm</span></button>}
           <button role="tab" aria-selected={tab === 'setup'} aria-label="Einstellungen" onClick={() => setTab('setup')}><Icon n="gear" size={15} /><span>Einstellungen</span></button>
         </div>
+        {agent.isChief && <Crew s={s} />}
       </header>
       {/* Details öffnen sich als Panel rechts neben dem Chat; die Gespräche stehen links unter dem Agenten. */}
       {tab === 'screen' ? <Suspense fallback={null}><Screen s={s} agent={agent} /></Suspense>
         : <div className={'agent-body' + (tab === 'setup' ? ' with-panel' : '')}><div className="agent-chat"><Chat s={s} agent={agent} threadId={th.id} key={th.id} /></div>{tab === 'setup' && <AgentPanel s={s} agent={agent} close={() => setTab('chat')} key={agent.id} />}</div>}
     </div>
+  );
+}
+
+/** Leitstand im Kopf der Koordination: das ganze Team mit Zustand, ein Klick öffnet den jeweiligen Chat. */
+function Crew({ s }: { s: State }) {
+  const gone = usePending();
+  const rank = (a: AgentT) => s.settings.boxes.indexOf(a.box) + 1 || 999;
+  const team = s.agents.filter((a) => !a.isChief && !gone(a.id)).sort((x, y) => rank(x) - rank(y));
+  if (!team.length) return null;
+  return (
+    <nav className="crew" aria-label="Dein Team">
+      <span>Dein Team</span>
+      {team.map((a) => {
+        const st = statusOf(s, a.id);
+        return <button key={a.id} className={'crew-m s-' + st} onClick={() => go('a/' + a.id)} title={`${a.name}: ${STATUS[st]}`}><Bot color={a.color} seed={a.id} status={st} size={20} />{a.name}</button>;
+      })}
+    </nav>
   );
 }
 
@@ -787,14 +815,17 @@ function BrainDoc({ p, agents, canDelete, onDelete }: { p: State['pages'][number
   const k = brainKind(p.title, p.id);
   const [body, setBody] = useState(p.body);
   const [st, setSt] = useState<'saved' | 'dirty' | 'saving'>('saved');
+  // Wie eine Notion-Seite: formatiert lesen, ein Klick macht den Text bearbeitbar.
+  const [edit, setEdit] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
+  const openEdit = () => { setEdit(true); requestAnimationFrame(() => { const el = ta.current; if (!el) return; el.focus(); el.setSelectionRange(el.value.length, el.value.length); }); };
   const timer = useRef<number>();
   const latest = useRef(body);
   const saved = useRef(p.body);
   latest.current = body;
   // Text von außen (z. B. ein übernommener Vorschlag) nur einspielen, solange hier nichts Ungespeichertes steht.
   useEffect(() => { if (st === 'saved') { saved.current = p.body; setBody(p.body); } }, [p.body]);
-  useLayoutEffect(() => { const el = ta.current; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }, [body]);
+  useLayoutEffect(() => { const el = ta.current; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }, [body, edit]);
   const save = () => {
     window.clearTimeout(timer.current);
     const v = latest.current;
@@ -804,7 +835,34 @@ function BrainDoc({ p, agents, canDelete, onDelete }: { p: State['pages'][number
   };
   useEffect(() => () => { window.clearTimeout(timer.current); if (latest.current !== saved.current) call('PATCH', `/pages/${p.id}`, { body: latest.current }).catch(() => {}); }, []);
   const words = body.trim() ? body.trim().split(/\s+/).length : 0;
-  const status = st === 'saving' ? 'Speichert …' : st === 'dirty' ? 'Nicht gespeichert' : !body.trim() ? 'Noch leer' : `Gespeichert ${ago(p.updatedAt)}`;
+  // Steckbrief: ein Satz statt Eigenschaften-Tabelle.
+  const byAgent = p.updatedBy && p.updatedBy !== 'human' ? agents.find((a) => a.name === p.updatedBy) : undefined;
+  const status = st === 'saving' ? 'Speichert …' : st === 'dirty' ? 'Nicht gespeichert' : !body.trim() ? 'Noch leer'
+    : `${p.updatedBy === 'human' ? 'Von dir geändert' : p.updatedBy ? `Von ${p.updatedBy} ergänzt` : 'Geändert'}, ${ago(p.updatedAt)}`;
+  // Vorschläge mit Textstelle sitzen im Text, alle anderen hängen als neuer Absatz unten an.
+  const placed: typeof p.notes = [];
+  let shown = body;
+  for (const n of p.notes) {
+    if (n.replaces && !n.replaces.includes('\n') && shown.includes(n.replaces)) { shown = shown.replace(n.replaces, () => markToken(n.id)); placed.push(n); }
+  }
+  const extra = p.notes.filter((n) => !placed.includes(n));
+  const decide = (n: typeof p.notes[number], how: 'accept' | 'discard' | 'edit') =>
+    act(call('PATCH', `/pages/${p.id}`, how === 'discard' ? { discardNote: n.id } : { acceptNote: n.id })).then((r) => { if (r !== undefined && how === 'edit') openEdit(); });
+  const sug = (n: typeof p.notes[number]) => {
+    const a = agents.find((x) => x.name === n.by);
+    return (
+      <span className="kb-sug" key={n.id} onClick={(e) => e.stopPropagation()}>
+        {n.replaces && <del>{n.replaces}</del>}
+        <ins tabIndex={0}>{a && <Bot color={a.color} seed={a.id} size={15} />}{n.text}</ins>
+        <span className="kb-sug-pop" role="group" aria-label={`Vorschlag von ${n.by}`}>
+          <small>{n.by} {n.replaces ? 'korrigiert' : 'ergänzt'}</small>
+          <button onClick={() => decide(n, 'accept')}><Icon n="check" size={14} />Stimmt</button>
+          <button onClick={() => decide(n, 'discard')}><Icon n="x" size={14} />Stimmt nicht</button>
+          <button onClick={() => decide(n, 'edit')}><Icon n="edit" size={14} />Ändern</button>
+        </span>
+      </span>
+    );
+  };
   return (
     <article className={`kb-doc c-${k.color}`}>
       <header className="kb-head">
@@ -814,32 +872,36 @@ function BrainDoc({ p, agents, canDelete, onDelete }: { p: State['pages'][number
           onBlur={(e) => { const v = e.target.value.trim(); if (!v) e.target.value = p.title; else if (v !== p.title) act(call('PATCH', `/pages/${p.id}`, { title: v })); }} />
         {canDelete && <button className="kb-del" title="Seite löschen" aria-label={`Seite „${p.title}“ löschen`} onClick={onDelete}><Icon n="trash" size={16} /></button>}
       </header>
-      <div className="kb-meta">
-        <span className={'kb-dot ' + (st === 'saved' && !body.trim() ? 'is-empty' : st)} />{status}<span className="sep">·</span><span className="num">{words} {words === 1 ? 'Wort' : 'Wörter'}</span>
-        {agents.length > 0 && <span className="kb-readers" title={'Liest jeder Agent: ' + agents.map((a) => a.name).join(', ')}><span className="kb-stack">{agents.slice(0, 5).map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={20} />)}</span>liest {agents.length === 1 ? agents[0].name : `jeder der ${agents.length} Agenten`}</span>}
-      </div>
+      <p className="kb-brief">
+        <span className={'kb-dot ' + (st === 'saved' && !body.trim() ? 'is-empty' : st)} />
+        {byAgent && st === 'saved' && <Bot color={byAgent.color} seed={byAgent.id} size={16} />}
+        <span>{status}</span>
+        {words > 0 && <><span className="sep">·</span><span className="num">{words} {words === 1 ? 'Wort' : 'Wörter'}</span></>}
+        {agents.length > 0 && <><span className="sep">·</span><span className="kb-readers" title={'Liest jeder Agent: ' + agents.map((a) => a.name).join(', ')}>liest {agents.length === 1 ? agents[0].name : 'das ganze Team'}<span className="kb-stack">{agents.slice(0, 5).map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={16} />)}</span></span></>}
+        {p.notes.length > 0 && <><span className="sep">·</span><span className="kb-open">{p.notes.length === 1 ? '1 Vorschlag' : `${p.notes.length} Vorschläge`} im Text</span></>}
+      </p>
       {!body.trim() && k.hint && (
         <div className="kb-empty">
           <p className="kb-q">{k.hint}</p>
-          {k.starts && <div className="kb-starts"><span>Gerüst einfügen:</span>{k.starts.map((x) => <button key={x} className="kb-chip" onClick={() => { const v = k.starts!.map((y) => `${y}: `).join('\n'); setBody(v); setSt('dirty'); requestAnimationFrame(() => { const el = ta.current; if (!el) return; el.focus(); const at = v.indexOf(`${x}: `) + x.length + 2; el.setSelectionRange(at, at); }); }}>{x}</button>)}</div>}
+          {k.starts && <div className="kb-starts"><span>Gerüst einfügen:</span>{k.starts.map((x) => <button key={x} className="kb-chip" onClick={() => { const v = k.starts!.map((y) => `${y}: `).join('\n'); setBody(v); setSt('dirty'); setEdit(true); requestAnimationFrame(() => { const el = ta.current; if (!el) return; el.focus(); const at = v.indexOf(`${x}: `) + x.length + 2; el.setSelectionRange(at, at); }); }}>{x}</button>)}</div>}
         </div>
       )}
-      <textarea ref={ta} className="kb-body" value={body} aria-label="Inhalt" rows={8}
-        placeholder={k.hint ? 'Oder einfach losschreiben, Stichpunkte reichen.' : 'Schreib auf, was jeder Agent wissen muss.'}
-        onChange={(e) => { setBody(e.target.value); setSt('dirty'); window.clearTimeout(timer.current); timer.current = window.setTimeout(save, 1200); }}
-        onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); } }}
-        onBlur={save} />
-      {p.notes.length > 0 && (
-        <section className="kb-notes">
-          <h3>Vorschläge von Agenten</h3>
-          {p.notes.map((n) => (
-            <div className="kb-note" key={n.id}>
-              <p><b>{n.by}</b>{n.text}</p>
-              <div className="actions"><button className="btn small" onClick={() => act(call('PATCH', `/pages/${p.id}`, { acceptNote: n.id }))}>Übernehmen</button><button className="btn ghost small" onClick={() => act(call('PATCH', `/pages/${p.id}`, { discardNote: n.id }))}>Verwerfen</button></div>
-            </div>
-          ))}
-        </section>
+      {!edit && body.trim() ? (
+        <div className="kb-read" tabIndex={0} aria-label="Inhalt, zum Bearbeiten klicken"
+          onClick={(e) => { if (!(e.target as HTMLElement).closest('a') && !window.getSelection()?.toString()) openEdit(); }}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); openEdit(); } }}>
+          <Md text={shown} marks={Object.fromEntries(placed.map((n) => [n.id, sug(n)]))} />
+          {extra.length > 0 && <div className="kb-adds">{extra.map((n) => <p key={n.id}>{sug(n)}</p>)}</div>}
+        </div>
+      ) : (
+        <textarea ref={ta} className="kb-body" value={body} aria-label="Inhalt" rows={8}
+          placeholder={k.hint ? 'Oder einfach losschreiben. # für Überschriften, - für Listen.' : 'Schreib auf, was jeder Agent wissen muss. # für Überschriften, - für Listen.'}
+          onChange={(e) => { setBody(e.target.value); setSt('dirty'); window.clearTimeout(timer.current); timer.current = window.setTimeout(save, 1200); }}
+          onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); } if (e.key === 'Escape') ta.current?.blur(); }}
+          onBlur={() => { save(); setEdit(false); }} />
       )}
+      {edit && p.notes.length > 0 && <p className="kb-hint">{p.notes.length === 1 ? 'Ein Vorschlag wartet' : `${p.notes.length} Vorschläge warten`}, du siehst sie wieder, wenn du fertig bist.</p>}
+      {!edit && !body.trim() && extra.length > 0 && <div className="kb-adds">{extra.map((n) => <p key={n.id}>{sug(n)}</p>)}</div>}
     </article>
   );
 }

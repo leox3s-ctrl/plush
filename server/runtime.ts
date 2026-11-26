@@ -586,17 +586,21 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         startRun(target.id, a.task, { trigger: 'handoff', by: `Übergabe von ${agent.name}`, depth: depth + 1, parentRunId: run.id });
         return text(busy ? `Übergeben an ${target.name}. ${target.name} arbeitet gerade noch an etwas anderem und fängt danach an.` : `Übergeben an ${target.name}. Die Arbeit läuft dort eigenständig weiter.`);
       }),
-    tool('remember', 'Hält etwas Dauerhaftes über den Betrieb als Wissens-Notiz fest. Der Mensch entscheidet, ob es übernommen wird.',
-      { page: z.string().describe('Titel der passenden Wissens-Seite'), note: z.string().describe('Die Notiz in ein bis zwei Sätzen') },
+    tool('remember', 'Hält etwas Dauerhaftes über den Betrieb als Wissens-Notiz fest. Der Mensch entscheidet, ob es übernommen wird. Korrigierst du etwas, das schon auf der Seite steht, gib in replaces den alten Satz wörtlich an; note ist dann der neue Satz, der ihn ersetzt.',
+      { page: z.string().describe('Titel der passenden Wissens-Seite'), note: z.string().describe('Die Notiz in ein bis zwei Sätzen, bei einer Korrektur der neue Wortlaut'),
+        replaces: z.string().optional().describe('Nur bei einer Korrektur: der bisherige Satz, wörtlich aus der Seite kopiert, innerhalb einer Zeile. Weglassen, wenn die Notiz etwas Neues ergänzt.') },
       async (a) => {
         const n = a.page.toLowerCase();
         const p = db.pages.find((x) => x.title.toLowerCase() === n) ?? db.pages.find((x) => n.includes(x.title.toLowerCase())) ?? db.pages[0];
         if (!p) return text('Es gibt noch keine Wissens-Seite.');
-        p.notes.push({ id: uid('n_'), by: agent.name, text: a.note, ts: Date.now() });
+        const old = a.replaces?.trim();
+        const found = !!old && !old.includes('\n') && p.body.includes(old);
+        p.notes.push({ id: uid('n_'), by: agent.name, text: a.note, ts: Date.now(), ...(found ? { replaces: old } : {}) });
         upsert('pages', p);
         live()?.attachments.push({ kind: 'memory', pageId: p.id, text: p.title, note: short(scrub(agent.id, a.note), 400) });
         log(agent.name, `notiert als Wissen (${p.title}): ${short(a.note, 120)}`);
-        return text(`Notiert auf der Seite „${p.title}“.`);
+        if (old && !found) return text(`Notiert auf der Seite „${p.title}“, als Ergänzung: Die Stelle „${short(old, 80)}“ steht so nicht (in einer Zeile) auf der Seite.`);
+        return text(found ? `Korrektur auf der Seite „${p.title}“ vorgeschlagen. Der Mensch sieht sie an der Stelle im Text.` : `Notiert auf der Seite „${p.title}“.`);
       }),
     tool('create_routine', 'Legt eine Automation an, die regelmäßig (oder per Webhook) automatisch läuft. Nur verwenden, wenn der Mensch ausdrücklich etwas Wiederkehrendes möchte. Eine Aufgabe = genau eine Automation: für „alle 3 Stunden“ kind hourly mit everyHours 3, nie mehrere Automationen mit verschiedenen Uhrzeiten. Soll sie nur zu bestimmten Zeiten laufen (z. B. „von 8 bis 18 Uhr“), setz time und until, statt die Uhrzeit im prompt prüfen zu lassen.',
       { name: z.string().describe('Kurzer Name, z. B. „Branchen-News“ (höchstens 80 Zeichen)'),

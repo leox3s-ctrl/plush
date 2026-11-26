@@ -7,6 +7,8 @@ import { go, act, toast } from './bus';
 let expected: { agentId: string; at: number } | null = null;
 // Ein Doppelklick auf „Neues Gespräch“ legt nur eins an.
 let creating = false;
+/** Ab so vielen eigenen Gesprächen klappt der Baum ein. */
+const LIMIT = 5;
 export function newThread(agentId: string, body: { title?: string } = {}) {
   if (creating) return Promise.resolve(undefined);
   creating = true;
@@ -50,15 +52,29 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
   // Leere Nebengespräche bleiben unsichtbar, solange sie nicht offen sind; „Neues Gespräch“ nimmt dann so eins wieder auf, statt das nächste anzulegen.
   const empty = (t: ThreadT) => !t.main && !t.routineId && !t.hasSession && of(t).length === 0;
   const blank = threads.find(empty);
+  // „Neu“ öffnet zuerst ein Namensfeld. Leer bestätigt, benennt der Server das Gespräch nach der ersten Nachricht.
+  const [naming, setNaming] = useState(false);
+  const create = (v: string) => {
+    setNaming(false);
+    const title = v.trim();
+    if (blank) { if (title) act(call('PATCH', `/threads/${blank.id}`, { title })); open(blank); }
+    else newThread(agent.id, title ? { title } : {});
+  };
   const mine = threads.filter((t) => !t.routineId && (!empty(t) || t.id === current)).sort((a, b) => b.updatedAt - a.updatedAt);
   const auto = threads.filter((t) => t.routineId);
+  // Lange Listen klappen ein: die neuesten, dazu immer das offene und alles, was gerade arbeitet oder wartet.
+  const [all, setAll] = useState(false);
+  const keep = (t: ThreadT, i: number) => i < LIMIT - 1 || t.id === current || busyIn === t.id || waitIn.has(t.id);
+  const shown = all || mine.length <= LIMIT ? mine : mine.filter(keep);
+  const hidden = mine.length - shown.length;
   const item = (t: ThreadT) => {
     const on = t.id === current;
     const ms = of(t);
     const n = ms.length;
     const last = ms.at(-1)?.ts;
+    const state = busyIn === t.id ? ' live' : waitIn.has(t.id) ? ' wait' : '';
     return (
-      <div key={t.id} data-thr={t.id} className={'thr' + (on ? ' on' : '') + (fresh === t.id ? ' in' : '')} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setFresh(null); }} onMouseLeave={() => sure === t.id && setSure(null)}>
+      <div key={t.id} data-thr={t.id} className={'thr' + (on ? ' on' : '') + state +(fresh === t.id ? ' in' : '')} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setFresh(null); }} onMouseLeave={() => sure === t.id && setSure(null)}>
         {edit === t.id ? (
           <input autoFocus className="thr-edit" defaultValue={t.title} maxLength={80} aria-label="Gespräch umbenennen"
             onBlur={(e) => rename(t, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { e.stopPropagation(); (e.target as HTMLInputElement).value = t.title; setEdit(null); } }} />
@@ -85,10 +101,24 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
     );
   };
   return (
-    <div className={`ttree c-${agent.color}`} aria-label={`Gespräche mit ${agent.name}`} title="Jedes Gespräch hat sein eigenes Gedächtnis. Das Wissen teilen alle.">
+    <div className={`ttree c-${agent.isChief ? 'chief' : agent.color}`} aria-label={`Gespräche mit ${agent.name}`} title="Jedes Gespräch hat sein eigenes Gedächtnis. Das Wissen teilen alle.">
       {/* Oben, damit das neue Gespräch direkt darunter auftaucht (die Liste ist nach neuestem sortiert). */}
-      <button className="thr-new" onClick={() => (blank ? open(blank) : newThread(agent.id))}><Icon n="plus" size={12} /><span>Neues Gespräch</span></button>
-      {mine.map(item)}
+      {/* Kopfzeile mit Knopf, damit „Neu“ nicht wie ein Gesprächsname aussieht. */}
+      <div className="thr-head"><span>Gespräche</span><button className="thr-new" onClick={() => setNaming(true)} aria-expanded={naming} aria-label={`Neues Gespräch mit ${agent.name}`}><Icon n="plus" size={12} /><span>Neu</span></button></div>
+      {naming && (
+        <div className="thr thr-naming in">
+          <input autoFocus className="thr-edit" placeholder="Worum geht’s?" maxLength={80} aria-label="Name des neuen Gesprächs"
+            onKeyDown={(e) => { if (e.key === 'Enter') create(e.currentTarget.value); if (e.key === 'Escape') { e.stopPropagation(); setNaming(false); } }}
+            onBlur={(e) => (e.target.value.trim() ? create(e.target.value) : setNaming(false))} />
+        </div>
+      )}
+      {shown.map(item)}
+      {mine.length > LIMIT && (
+        <button className="thr-more" onClick={() => setAll(!all)} aria-expanded={all}>
+          {all ? 'Weniger zeigen' : `${hidden} ${hidden === 1 ? 'weiteres' : 'weitere'}`}
+        </button>
+      )}
+      {auto.length > 0 && <div className="thr-sub">Automationen</div>}
       {auto.map(item)}
     </div>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Status } from './api';
 
 /** Workshop parts as faces: a hex nut, a washer, a chamfered block. */
@@ -7,6 +7,9 @@ const SHAPES = {
   washer: (p: any) => <circle cx="20" cy="20" r="16.5" {...p} />,
   block: (p: any) => <polygon points="11,3.5 29,3.5 36.5,11 36.5,29 29,36.5 11,36.5 3.5,29 3.5,11" {...p} />,
 };
+/** Nur die Koordination: ein Stern mit acht Zacken, den kein anderer Agent bekommt. */
+const STAR = (p: any) => <polygon points="20.0,1.4 25.4,6.9 33.2,6.8 33.1,14.6 38.6,20.0 33.1,25.4 33.2,33.2 25.4,33.1 20.0,38.6 14.6,33.1 6.8,33.2 6.9,25.4 1.4,20.0 6.9,14.6 6.8,6.8 14.6,6.9" {...p} />;
+export const CHIEF_ID = 'chief';
 export type Shape = keyof typeof SHAPES;
 const KEYS = Object.keys(SHAPES) as Shape[];
 export const shapeOf = (seed: string) => { let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return KEYS[h % KEYS.length]; };
@@ -16,11 +19,12 @@ const FACE = 'translate(20 19.4) scale(.82) translate(-20 -20)';
 /** The agent figure: an anodised workshop part with a machined rim, a brushed face and engraved eyes.
  *  Eyes blink when idle, look around while working; a ring pulses when it needs you. */
 export function Bot({ color, status = 'idle', size = 36, seed, shape }: { color: string; status?: Status; size?: number; seed?: string; shape?: Shape }) {
-  const S = SHAPES[shape ?? (seed ? shapeOf(seed) : 'nut')];
+  const chief = seed === CHIEF_ID && !shape;
+  const S = chief ? STAR : SHAPES[shape ?? (seed ? shapeOf(seed) : 'nut')];
   const id = 'b' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const detail = size >= 30;
   return (
-    <span className={`bot c-${color} s-${status}`} style={{ ['--s' as any]: `${size}px` }} aria-hidden="true">
+    <span className={`bot c-${color} s-${status}` + (chief ? ' is-chief' : '')} style={{ ['--s' as any]: `${size}px` }} aria-hidden="true">
       <svg viewBox="0 0 40 40">
         <defs>
           <linearGradient id={id + 'r'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: 'var(--c-rim-hi)' }} /><stop offset="1" style={{ stopColor: 'var(--c-rim-lo)' }} /></linearGradient>
@@ -133,22 +137,27 @@ export function Icon({ n, size = 18 }: { n: string; size?: number }) {
   );
 }
 
-function inline(s: string): ReactNode[] {
+/** Platzhalter im Text, den Md durch ein Element aus `marks` ersetzt (z. B. ein Vorschlag mitten im Wissen). */
+export const markToken = (id: string) => `\uE000${id}\uE001`;
+
+function inline(s: string, marks?: Record<string, ReactNode>): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s)<>\]]+)|\*([^*\s][^*]*)\*/g;
+  const re = /\uE000([\w-]+)\uE001|\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s)<>\]]+)|\*([^*\s][^*]*)\*/g;
   let i = 0, m: RegExpExecArray | null, k = 0;
   while ((m = re.exec(s))) {
     if (m.index > i) out.push(s.slice(i, m.index));
-    if (m[1] != null) out.push(<strong key={k++}>{m[1]}</strong>);
-    else if (m[2] != null) out.push(<code key={k++}>{m[2]}</code>);
-    else if (m[3] != null) out.push(<a key={k++} href={m[4]} target="_blank" rel="noreferrer">{m[3]}</a>);
-    else if (m[5] != null) {
+    const [, mark, bold, code, label, href, url0, em] = m;
+    if (mark != null) out.push(<Fragment key={k++}>{marks?.[mark] ?? null}</Fragment>);
+    else if (bold != null) out.push(<strong key={k++}>{inline(bold, marks)}</strong>);
+    else if (code != null) out.push(<code key={k++}>{code}</code>);
+    else if (label != null) out.push(<a key={k++} href={href} target="_blank" rel="noreferrer">{label}</a>);
+    else if (url0 != null) {
       // Satzzeichen am Ende („siehe https://x.de.“) gehören nicht zum Link.
-      const url = m[5].replace(/[.,;:!?'"]+$/, ''), short = url.replace(/^https?:\/\/(www\.)?/, '');
+      const url = url0.replace(/[.,;:!?'"]+$/, ''), short = url.replace(/^https?:\/\/(www\.)?/, '');
       out.push(<a key={k++} href={url} target="_blank" rel="noreferrer" title={short.length > 48 ? url : undefined}>{short.length > 48 ? short.slice(0, 47) + '…' : short}</a>);
-      if (url.length < m[5].length) out.push(m[5].slice(url.length));
+      if (url.length < url0.length) out.push(url0.slice(url.length));
     }
-    else out.push(<em key={k++}>{m[6]}</em>);
+    else out.push(<em key={k++}>{inline(em, marks)}</em>);
     i = re.lastIndex;
   }
   if (i < s.length) out.push(s.slice(i));
@@ -157,7 +166,7 @@ function inline(s: string): ReactNode[] {
 
 const LIST = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/;
 /** Small Markdown renderer for agent replies: headings, lists, tables, code, links. */
-export function Md({ text }: { text: string }) {
+export function Md({ text, marks }: { text: string; marks?: Record<string, ReactNode> }) {
   const lines = text.split('\n');
   const out: ReactNode[] = [];
   let i = 0, k = 0;
@@ -173,11 +182,11 @@ export function Md({ text }: { text: string }) {
       const head = cells(l); i += 2;
       const rows: string[][] = [];
       while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(cells(lines[i++]));
-      out.push(<div className="tbl" key={k++}><table><thead><tr>{head.map((c, j) => <th key={j}>{inline(c)}</th>)}</tr></thead><tbody>{rows.map((r, a) => <tr key={a}>{r.map((c, j) => <td key={j}>{inline(c)}</td>)}</tr>)}</tbody></table></div>);
+      out.push(<div className="tbl" key={k++}><table><thead><tr>{head.map((c, j) => <th key={j}>{inline(c, marks)}</th>)}</tr></thead><tbody>{rows.map((r, a) => <tr key={a}>{r.map((c, j) => <td key={j}>{inline(c, marks)}</td>)}</tr>)}</tbody></table></div>);
       continue;
     }
     const h = l.match(/^(#{1,4})\s+(.*)$/);
-    if (h) { out.push(<p className={`mh mh${h[1].length}`} key={k++}>{inline(h[2])}</p>); i++; continue; }
+    if (h) { out.push(<p className={`mh mh${h[1].length}`} key={k++}>{inline(h[2], marks)}</p>); i++; continue; }
     if (LIST.test(l)) {
       const ordered = /^\s*\d+[.)]/.test(l);
       const items: string[] = [];
@@ -186,15 +195,15 @@ export function Md({ text }: { text: string }) {
         if (m) items.push(m[1]); else items[items.length - 1] += ' ' + lines[i].trim();
         i++;
       }
-      const li = items.map((t, j) => <li key={j}>{inline(t)}</li>);
+      const li = items.map((t, j) => <li key={j}>{inline(t, marks)}</li>);
       out.push(ordered ? <ol key={k++}>{li}</ol> : <ul key={k++}>{li}</ul>); continue;
     }
-    if (/^\s*>/.test(l)) { out.push(<blockquote key={k++}>{inline(l.replace(/^\s*>\s?/, ''))}</blockquote>); i++; continue; }
+    if (/^\s*>/.test(l)) { out.push(<blockquote key={k++}>{inline(l.replace(/^\s*>\s?/, ''), marks)}</blockquote>); i++; continue; }
     if (/^\s*(---|\*\*\*|___)\s*$/.test(l)) { out.push(<hr key={k++} />); i++; continue; }
     if (!l.trim()) { i++; continue; }
     const buf = [l]; i++;
     while (i < lines.length && lines[i].trim() && !LIST.test(lines[i]) && !/^(#{1,4})\s/.test(lines[i]) && !lines[i].trimStart().startsWith('```') && !/^\s*\|.*\|\s*$/.test(lines[i]) && !/^\s*>/.test(lines[i])) buf.push(lines[i++]);
-    out.push(<p key={k++}>{buf.flatMap((b, j) => (j ? [<br key={`b${j}`} />, ...inline(b)] : inline(b)))}</p>);
+    out.push(<p key={k++}>{buf.flatMap((b, j) => (j ? [<br key={`b${j}`} />, ...inline(b, marks)] : inline(b, marks)))}</p>);
   }
   return <div className="md">{out}</div>;
 }
