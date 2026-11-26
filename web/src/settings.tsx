@@ -105,7 +105,7 @@ const menuItem = (icon: string, label: string, onClick: () => void, extra?: Reac
 );
 
 /* ---------------- Menü oben links: zuerst du (Profil), darunter das Teamwerk ---------------- */
-export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => void; onKeys: () => void }) {
+export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
   const p = usePrefs();
   const box = useMenu(close, '.brand');
   const me = useMe(s);
@@ -135,8 +135,6 @@ export function WorkspaceMenu({ s, close, onKeys }: { s: State; close: () => voi
             <button key={a.id} aria-label={a.label} title={a.label} aria-pressed={p.accent === a.id} className={p.accent === a.id ? 'on' : ''} style={{ ['--a' as any]: a.hex }} onClick={() => setPrefs({ accent: a.id })} />))}
           </div>
         </div>
-        {item('menu', 'Tastenkürzel', () => { close(); onKeys(); }, <kbd>?</kbd>)}
-        {authEnabled && item('key', 'Passwort ändern', () => { close(); setAuthMode('change'); })}
         {authEnabled && item('arrow', 'Abmelden', () => { close(); void signOut(); })}
       </div>
 
@@ -177,9 +175,9 @@ const SECTIONS: Section[] = [
   ...(inIOS ? [{ id: 'desktop', label: 'iPhone-App', icon: 'cloud', scope: 'Nur für die Teamwerk-App auf diesem iPhone.', group: 'me' as const }] : []),
   // Teamwerk: gilt für alle im Team.
   { id: 'team', label: 'Allgemein', icon: 'board', scope: 'Gilt für alle, die dieses Teamwerk benutzen.', group: 'team' },
-  { id: 'modelle', label: 'Modelle', icon: 'cpu', scope: 'Worauf deine Agenten laufen und womit sie sich verbinden. Gilt für das ganze Team.', group: 'team' },
-  { id: 'freiraum', label: 'Freiraum', icon: 'shield', scope: 'Wie viel deine Agenten ohne dich tun dürfen. Gilt für das ganze Team, pro Agent änderbar.', group: 'team' },
-  { id: 'benachrichtigungen', label: 'Benachrichtigungen', icon: 'inbox', scope: 'Browser-Hinweise gelten nur hier, Ruhezeiten für das ganze Team.', group: 'team' },
+  { id: 'modelle', label: 'Modelle', icon: 'cpu', scope: 'Worauf deine Agenten laufen. Gilt für das ganze Team.', group: 'team' },
+  { id: 'freiraum', label: 'Freiraum', icon: 'shield', scope: 'Wie viel deine Agenten ohne dich tun dürfen.', group: 'team' },
+  { id: 'benachrichtigungen', label: 'Benachrichtigungen', icon: 'inbox', scope: 'Browser-Hinweise gelten nur hier, Telegram und Ruhezeiten für das ganze Team.', group: 'team' },
   { id: 'daten', label: 'Daten & Nutzung', icon: 'runs', scope: 'Verbrauch, Speicher und Sicherung.', group: 'team' },
 ];
 const GROUPS: [Section['group'], string][] = [['me', 'Dein Profil'], ['team', 'Teamwerk']];
@@ -209,7 +207,7 @@ export function Settings({ s, section, onKeys, models, freiraum }: { s: State; s
           {cur.id === 'modelle' && models}
           {cur.id === 'freiraum' && freiraum}
           {cur.id === 'darstellung' && <LookSection />}
-          {cur.id === 'benachrichtigungen' && <><AlertsSection /><QuietSection s={s} /></>}
+          {cur.id === 'benachrichtigungen' && <><AlertsSection /><TelegramApprovals s={s} /><QuietSection s={s} /></>}
           {cur.id === 'daten' && <DataSection s={s} />}
           {cur.id === 'desktop' && <DesktopSection />}
         </div>
@@ -374,7 +372,7 @@ function ProfileSection({ s }: { s: State }) {
           <h3>Konto</h3>
           <div className="prof-actions">
             <button className="btn" onClick={() => setAuthMode('change')}><Icon n="key" size={14} />Passwort ändern</button>
-            <button className="btn ghost" onClick={() => void signOut()}>Abmelden</button>
+            <button className="btn danger" onClick={() => void signOut()}><Icon n="arrow" size={14} />Abmelden</button>
           </div>
         </section>
       )}
@@ -445,6 +443,45 @@ function AlertsSection() {
   );
 }
 
+/** Freigaben aufs Handy: Ja/Nein direkt in Telegram. Steht unter Einstellungen → Benachrichtigungen. */
+export function TelegramApprovals({ s }: { s: State }) {
+  const n = s.settings.notify ?? { telegram: false, chatId: '' };
+  const has = !!s.settings.hasTelegramToken;
+  const admin = canAdmin(s);
+  const [tok, setTok] = useState('');
+  const [busy, setBusy] = useState('');
+  const [found, setFound] = useState<{ chatId: string; name: string } | null>(null);
+  const set = (b: any) => act(call('PATCH', '/settings', b));
+  const findChat = () => { setBusy('chat'); setFound(null); call<{ chatId?: string; name?: string; error?: string }>('POST', '/notify/telegram/chat').then((r) => { if (r.chatId) setFound({ chatId: r.chatId, name: r.name || 'Unbekannt' }); else toast(r.error || 'Kein Chat gefunden.'); }, (e) => toast(e.message)).finally(() => setBusy('')); };
+  const test = () => { setBusy('test'); call<{ ok: boolean; error?: string }>('POST', '/notify/test').then((r) => toast(r.ok ? 'Testnachricht gesendet.' : r.error || 'Das hat nicht geklappt.'), (e) => toast(e.message)).finally(() => setBusy('')); };
+  const ready = has && !!n.chatId;
+  return (
+    <section className="card tg-ap">
+      <h3>Freigaben per Telegram</h3>
+      <AdminOnly s={s} what="Telegram" />
+      <Toggle on={ready && n.telegram} disabled={!ready || !admin} title="Freigaben aufs Handy" onClick={() => set({ notify: { telegram: !n.telegram } })}
+        sub={ready ? 'Ja und Nein direkt in Telegram. In Gruppen kann jedes Mitglied freigeben.' : 'Erst Bot und Chat verbinden.'} />
+      {admin && (<>
+        <div className={'ap-step' + (has ? ' done' : '')}>
+          <span className="ap-n">{has ? <Icon n="check" size={11} /> : 1}</span>
+          <div className="grow"><b>Bot-Token</b><small>von <code>@BotFather</code> → <code>/newbot</code></small>
+            <form className="ap-row" onSubmit={(e) => { e.preventDefault(); if (tok.trim()) set({ telegramToken: tok.trim() }).then((r) => { if (r) { setTok(''); toast('Bot-Token gespeichert.'); } }); }}>
+              <input type="password" autoComplete="off" value={tok} onChange={(e) => setTok(e.target.value)} placeholder={has ? `Gespeichert ${s.settings.telegramTokenTail ?? ''}` : '123456:ABC…'} aria-label="Telegram-Bot-Token" /><button className="btn small" disabled={!tok.trim()}>Speichern</button>
+            </form>
+          </div>
+        </div>
+        <div className={'ap-step' + (n.chatId ? ' done' : '')}>
+          <span className="ap-n">{n.chatId ? <Icon n="check" size={11} /> : 2}</span>
+          <div className="grow"><b>Chat</b><small>{n.chatId ? 'Verbunden' : 'Bot anschreiben, dann suchen'}</small>
+            {found ? <div className="ap-row"><span className="grow"><b>{found.name}</b>, bist du das?</span><button className="btn small" onClick={() => set({ notify: { chatId: found.chatId } }).then((r) => { if (r) { setFound(null); toast('Chat verbunden.'); } })}>Ja</button><button className="btn ghost small" onClick={() => setFound(null)}>Nein</button></div>
+              : <div className="ap-row"><button className="btn ghost small" disabled={!has || busy === 'chat'} onClick={findChat}>{busy === 'chat' ? 'Sucht …' : n.chatId ? 'Neu verbinden' : 'Chat finden'}</button><button className="btn ghost small" disabled={!ready || busy === 'test'} onClick={test}>{busy === 'test' ? 'Sendet …' : 'Test senden'}</button></div>}
+          </div>
+        </div>
+      </>)}
+    </section>
+  );
+}
+
 function QuietSection({ s }: { s: State }) {
   const q = s.settings.quiet ?? { on: false, from: '22:00', to: '07:00' };
   const tg = !!s.settings.hasTelegramToken && !!s.settings.notify?.chatId;
@@ -464,7 +501,7 @@ function QuietSection({ s }: { s: State }) {
       <h3>Ruhezeiten für Telegram</h3>
       <AdminOnly s={s} what="die Ruhezeiten" />
       <Toggle on={q.on} title="Telegram nachts stumm" disabled={!admin} onClick={() => set({ on: !q.on })}
-        sub={!tg ? <>Gilt für Freigaben per Telegram. Verbinde den Bot unter <a href="#/settings/freiraum">Einstellungen → Freiraum</a>.</> : 'Freigaben warten in der Inbox und kommen gesammelt aufs Handy, sobald die Ruhezeit endet.'}>
+        sub={!tg ? 'Gilt für Freigaben per Telegram. Verbinde dafür oben den Bot.' : 'Freigaben warten in der Inbox und kommen gesammelt aufs Handy, sobald die Ruhezeit endet.'}>
         <div className="times">
           <label>von<input type="time" value={ft.from} disabled={!admin} onChange={(e) => time('from', e.target.value)} /></label>
           <label>bis<input type="time" value={ft.to} disabled={!admin} onChange={(e) => time('to', e.target.value)} /></label>

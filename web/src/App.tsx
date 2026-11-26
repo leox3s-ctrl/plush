@@ -140,7 +140,7 @@ export function App() {
   else if (route === 'runs') view = <Runs s={s} id={arg} key={arg ?? 'list'} />;
   else if (route === 'connections') view = <Connections s={s} />;
   // Freiraum lebt in den Einstellungen; alte Adressen (#/freiraum, #/autopilot) führen dorthin.
-  else if (route === 'settings' || route === 'provider' || route === 'freiraum' || route === 'autopilot') view = <Settings s={s} section={route === 'provider' ? 'modelle' : route === 'freiraum' || route === 'autopilot' ? 'freiraum' : arg} onKeys={() => setKeys(true)} models={<Provider s={s} />} freiraum={<Freiraum s={s} embedded />} />;
+  else if (route === 'settings' || route === 'provider' || route === 'freiraum' || route === 'autopilot') view = <Settings s={s} section={route === 'provider' ? 'modelle' : route === 'freiraum' || route === 'autopilot' ? 'freiraum' : arg} onKeys={() => setKeys(true)} models={<Provider s={s} />} freiraum={<Freiraum s={s} />} />;
   else if (route === 'vault') view = <Vault s={s} />;
   // Das frühere Dashboard (#/board) ist jetzt die Werkstatt.
   else { view = <WerkstattView s={s} />; werk = true; }
@@ -148,7 +148,7 @@ export function App() {
     <div className={'app' + (nav ? ' nav-open' : '') + (werk ? ' werk' : '')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
       {/* Die Werkstatt braucht die ganze Breite; zurück zu den Chats geht es über den Umschalter oben links. */}
       {!werk && <Sidebar s={s} route={route} arg={arg} sub={sub} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />}
-      {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} onKeys={() => setKeys(true)} />}
+      {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} />}
       {keys && <Shortcuts close={() => setKeys(false)} />}
       {!werk && <Resizer width={sideW} set={setSideW} app={appRef} />}
       <div className="veil" onClick={() => setNav(false)} />
@@ -205,6 +205,7 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
   // Keine Abschnitte: Angeheftete oben, danach alle anderen. Der Name des Bots reicht als Beschriftung.
   const list = [...team.filter((a) => a.pinned), ...team.filter((a) => !a.pinned)];
   const connWarn = s.connectors.some((c) => (c.status ?? 'ready') !== 'ready');
+  const activeRoutines = s.routines.filter((r) => r.enabled).length;
   const me = useMe(s);
   return (
     <aside className="side">
@@ -226,6 +227,17 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
         <button className="side-add" onClick={() => go('hire')}><Icon n="plus" size={14} /><span>Agent einstellen</span></button>
       </div>
       <GroupNav s={s} route={route} arg={arg} />
+      {/* Direktzugriff unten: drei Kacheln, bleiben stehen, auch wenn die Liste scrollt. */}
+      <nav className="side-foot side-tiles" aria-label="Direktzugriff">
+        {([
+          ['connections', 'plug', 'Verbindungen', connWarn ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null],
+          ['routines', 'clock', 'Automationen', activeRoutines ? <em className="tile-n">{activeRoutines}</em> : null],
+          ['settings', 'gear', 'Einstellungen', null],
+        ] as [string, string, string, ReactNode][]).map(([to, icon, label, mark]) => (
+          <button key={to} className={'side-tile' + (route === to ? ' on' : '')} title={label} aria-current={route === to ? 'page' : undefined} onClick={() => go(to)}>
+            <Icon n={icon} size={18} /><span>{label}</span>{mark}
+          </button>))}
+      </nav>
     </aside>
   );
 }
@@ -1002,13 +1014,34 @@ function Provider({ s }: { s: State }) {
     setPick(null);
     set({ provider: id });
   };
-  const opt = (id: ProviderT, icon: string, tone: string, tag: string, title: string, sub: string, body?: ReactNode) => (
-    <div className={`provider pv tone-${tone}` + (p.provider === id ? ' on' : '')}>
-      <button className="provider-head" aria-pressed={p.provider === id} onClick={() => choose(id)}>
-        <span className="pv-ic"><Icon n={icon} size={19} /></span>
-        <span className="pv-t"><b>{title}<em className="pv-tag">{tag}</em></b><small>{sub}</small></span>
-        <i className="pv-check"><Icon n="check" size={13} /></i>
+  /* Gespeicherte Anbindung entfernen. War sie aktiv, laufen die Agenten danach wieder über das Abo dieses Rechners. */
+  const [rm, setRm] = useState<ProviderT | null>(null);
+  const remove = (id: ProviderT) => {
+    const back = p.provider === id ? { provider: 'subscription' } : {};
+    const body = id === 'token' ? { oauthToken: '' } : id === 'apikey' ? { apiKey: '' } : { custom: { baseUrl: '', models: [] }, customKey: '' };
+    setRm(null); setPick(null);
+    void set({ ...body, ...back }).then((r) => r && toast(`${NAME[id as keyof typeof NAME]} entfernt.`));
+  };
+  const saved: Partial<Record<ProviderT, string>> = {
+    ...(p.hasToken ? { token: `Token ${p.tokenTail ?? ''}` } : {}),
+    ...(p.hasApiKey ? { apikey: `Key ${p.apiKeyTail ?? ''}` } : {}),
+    ...(p.custom?.baseUrl ? { custom: (() => { try { return new URL(p.custom!.baseUrl).host; } catch { return p.custom!.baseUrl; } })() } : {}),
+  };
+  const opt = (id: ProviderT, tag: string, title: string, sub: string, body?: ReactNode) => (
+    <div className={'pv' + (p.provider === id ? ' on' : '')}>
+      <button className="pv-head" aria-pressed={p.provider === id} onClick={() => choose(id)}>
+        <i className="radio" aria-hidden="true" />
+        <span className="grow pv-t"><b>{title}</b><small>{sub}</small></span>
+        <em className="pv-tag">{tag}</em>
       </button>
+      {saved[id] && (
+        <div className="pv-saved">
+          <Icon n="lock" size={13} /><span className="grow mono">Gespeichert · {saved[id]}</span>
+          {rm === id
+            ? <><button className="btn danger small" onClick={() => remove(id)}>Entfernen</button><button className="btn ghost small" onClick={() => setRm(null)}>Abbrechen</button></>
+            : <button className="mini danger" title="Anbindung entfernen" aria-label={`${title} entfernen`} onClick={() => setRm(id)}><Icon n="trash" size={14} /></button>}
+        </div>
+      )}
       {(p.provider === id || pick === id) && body}
     </div>
   );
@@ -1045,56 +1078,53 @@ function Provider({ s }: { s: State }) {
         text: p.hasApiKey ? 'Prüf in der Anthropic Console, ob der Key noch gilt und Guthaben da ist.' : 'Einen Key legst du in der Anthropic Console an.',
         act: 'Neuen Key eintragen', run: () => focus(keyRef) };
   return (
-    <div className="pv-page pv-embed">
-      <div className={'pv-now s-' + state} style={{ '--i': 0 } as any}>
-        <span className="pv-now-ic"><Icon n="cpu" size={20} /></span>
-        <span className="grow pv-now-t">
-          <small>Deine Agenten laufen über</small>
-          <b>{NAME[p.provider as keyof typeof NAME] ?? p.provider}<span className="pv-sep">·</span><span className="pv-model">{model}</span></b>
-        </span>
-        <span className="pv-light"><i />{state === 'run' ? 'prüft …' : state === 'ok' ? 'verbunden' : state === 'bad' ? 'keine Verbindung' : 'nicht geprüft'}</span>
-        {help
-          ? <button className="btn small shine" onClick={help.run}><Icon n="plug" size={13} />Neu verbinden</button>
-          : <button className="btn small shine" disabled={test === 'run'} onClick={runTest}>{test === 'run' ? <i className="spin" /> : <Icon n="play" size={13} />}{test === 'run' ? 'Prüft …' : bad ? 'Erneut prüfen' : 'Verbindung testen'}</button>}
-      </div>
-      {test && test !== 'run' && (test.ok
-        ? <p className="pv-result ok"><Icon n="check" size={15} />{test.source ? <>Verbunden über {SRC[test.source] ?? test.source}</> : 'Verbunden'}{test.model ? ` · ${test.model}` : ''}{test.at && Date.now() - test.at > 60_000 ? <span className="faint"> · geprüft {ago(test.at)}</span> : null}</p>
-        : <p className="pv-result bad"><Icon n="x" size={15} />{test.error || 'Keine Antwort erhalten.'}</p>)}
-      {help && (
-        <div className="pv-help" role="status">
-          <b>{help.title}</b>
-          <p>{help.text}</p>
-          {help.steps && <ol>{help.steps.map((x, i) => <li key={i}>{x}</li>)}</ol>}
-          <div className="row"><button className="btn small" onClick={help.run}>{help.act}</button><button className="btn ghost small" onClick={runTest}>Erneut prüfen</button></div>
+    <div className="pv-embed">
+      <section className={'card pv-now s-' + state}>
+        <div className="pv-now-row">
+          <span className="grow pv-now-t">
+            <small>Deine Agenten laufen über</small>
+            <b>{NAME[p.provider as keyof typeof NAME] ?? p.provider}<span className="pv-sep">·</span><span className="pv-model">{model}</span></b>
+          </span>
+          <span className="pv-light"><i />{state === 'run' ? 'prüft …' : state === 'ok' ? 'verbunden' : state === 'bad' ? 'keine Verbindung' : 'nicht geprüft'}</span>
+          {help
+            ? <button className="btn small" onClick={help.run}>Neu verbinden</button>
+            : <button className="btn ghost small" disabled={test === 'run'} onClick={runTest}>{test === 'run' ? <i className="spin" /> : null}{test === 'run' ? 'Prüft …' : bad ? 'Erneut prüfen' : 'Verbindung testen'}</button>}
         </div>
-      )}
-      <div className="split">
-        <section className="card stack" style={{ '--i': 1 } as any}>
-          <h3 className="pv-h"><span className="pv-hic tone-ember"><Icon n="spark" size={15} /></span>Anbieter<small className="mono faint" title="Schlüssel und Token werden nie an die Oberfläche zurückgegeben."><Icon n="lock" size={12} />data/secrets.json</small></h3>
-          {opt('subscription', 'laptop', 'mint', 'ohne Zusatzkosten', 'Claude-Abo auf diesem Rechner', 'Anmeldung von Claude Code (Pro oder Max). Nichts einzutragen.')}
-          {opt('token', 'server', 'sky', 'für VPS', 'Abo-Token für einen Server', 'Token im Terminal mit „claude setup-token“ erzeugen.',
+        {test && test !== 'run' && (test.ok
+          ? <p className="pv-result ok"><Icon n="check" size={14} />{test.source ? <>Verbunden über {SRC[test.source] ?? test.source}</> : 'Verbunden'}{test.model ? ` · ${test.model}` : ''}{test.at && Date.now() - test.at > 60_000 ? <span className="faint"> · geprüft {ago(test.at)}</span> : null}</p>
+          : <p className="pv-result bad"><Icon n="x" size={14} />{test.error || 'Keine Antwort erhalten.'}</p>)}
+        {help && (
+          <div className="pv-help" role="status">
+            <b>{help.title}</b>
+            <p>{help.text}</p>
+            {help.steps && <ol>{help.steps.map((x, i) => <li key={i}>{x}</li>)}</ol>}
+            <div className="row"><button className="btn small" onClick={help.run}>{help.act}</button><button className="btn ghost small" onClick={runTest}>Erneut prüfen</button></div>
+          </div>
+        )}
+      </section>
+      <section className="card">
+        <h3>Anbieter<small className="faint" title="Schlüssel und Token werden nie an die Oberfläche zurückgegeben.">Schlüssel bleiben auf dem Server</small></h3>
+        <div className="pv-list">
+          {opt('subscription', 'ohne Zusatzkosten', 'Claude-Abo auf diesem Rechner', 'Anmeldung von Claude Code (Pro oder Max). Nichts einzutragen.')}
+          {opt('token', 'für Server', 'Abo-Token für einen Server', 'Token im Terminal mit „claude setup-token“ erzeugen.',
             <form className="keyrow" onSubmit={(e) => { e.preventDefault(); if (tok.trim()) set({ oauthToken: tok }).then(() => { setTok(''); toast('Token gespeichert.'); }); }}>
-              <input ref={tokRef} type="password" autoComplete="off" value={tok} onChange={(e) => setTok(e.target.value)} placeholder={p.hasToken ? `Gespeichert ${p.tokenTail} · neuen Token einfügen` : 'Token einfügen'} aria-label="Abo-Token" /><button className="btn small" disabled={!tok.trim()}>Speichern</button>
+              <input ref={tokRef} type="password" autoComplete="off" value={tok} onChange={(e) => setTok(e.target.value)} placeholder={p.hasToken ? 'Neuen Token einfügen' : 'Token einfügen'} aria-label="Abo-Token" /><button className="btn small" disabled={!tok.trim()}>Speichern</button>
             </form>)}
-          {opt('apikey', 'key', 'violet', 'pro Token', 'Anthropic API-Key', 'Abrechnung pro Token über die Anthropic Console.',
+          {opt('apikey', 'pro Token', 'Anthropic API-Key', 'Abrechnung pro Token über die Anthropic Console.',
             <form className="keyrow" onSubmit={(e) => { e.preventDefault(); if (key.trim()) set({ apiKey: key }).then(() => { setKey(''); toast('API-Key gespeichert.'); }); }}>
-              <input ref={keyRef} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={p.hasApiKey ? `Gespeichert ${p.apiKeyTail} · neuen Key einfügen` : 'sk-ant-…'} aria-label="API-Key" /><button className="btn small" disabled={!key.trim()}>Speichern</button>
+              <input ref={keyRef} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={p.hasApiKey ? 'Neuen Key einfügen' : 'sk-ant-…'} aria-label="API-Key" /><button className="btn small" disabled={!key.trim()}>Speichern</button>
             </form>)}
-          {opt('custom', 'plug', 'amber', 'Anthropic-kompatibel', 'Eigener Endpunkt', 'Andere Modelle über eine Schnittstelle mit /v1/messages, z. B. LiteLLM.',
+          {opt('custom', 'Anthropic-kompatibel', 'Eigener Endpunkt', 'Andere Modelle über eine Schnittstelle mit /v1/messages, z. B. LiteLLM.',
             <CustomEndpoint s={s} use={p.provider !== 'custom'} urlRef={curlRef} keyRef={ckeyRef} onDone={() => { setPick(null); check(true); }} />)}
-        </section>
-        <div className="col">
-          <section className="card form" style={{ '--i': 2 } as any}>
-            <h3 className="wide pv-h"><span className="pv-hic tone-amber"><Icon n="gear" size={15} /></span>Allgemein</h3>
-            <div className="field"><span>Standard-Modell</span><Select label="Standard-Modell" value={shown} options={modelOpts(s, true)} onChange={(v) => set({ defaultModel: v })} /></div>
-            <p className="wide mut small">Das Modell gilt für neue Agenten, Entwürfe und den Prüfer.</p>
-          </section>
-          <section className="card" style={{ '--i': 3 } as any}>
-            <div className="row"><h3 className="grow pv-h"><span className="pv-hic tone-sky"><Icon n="plug" size={15} /></span>Verbindungen{s.connectors.length > 0 && <small className="pv-count">{s.connectors.length}</small>}</h3><button className="btn ghost small" onClick={() => go('connections')}>Öffnen<Icon n="arrow" size={13} /></button></div>
-            <p className="mut small">{s.catalog.length} Dienste zum Anbinden, von Gmail über Stripe bis Canva. Freigabe pro Agent, jeder Aufruf braucht dein Ja.</p>
-          </section>
         </div>
-      </div>
+      </section>
+      <section className="card">
+        <h3>Standard-Modell</h3>
+        <div className="prow"><div className="prow-main static pv-default">
+          <span className="grow"><b>Modell</b><small>Gilt für neue Agenten, Entwürfe und den Prüfer. Pro Agent änderbar.</small></span>
+          <Select label="Standard-Modell" value={shown} options={modelOpts(s, true)} onChange={(v) => set({ defaultModel: v })} />
+        </div></div>
+      </section>
     </div>
   );
 }

@@ -200,11 +200,11 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 :root:not([data-theme='light']) .ap-sw.on .ap-ic { background: rgba(255, 255, 255, 0.08); color: #fff; }
 
 /* ---------- Icon-Kacheln: dunkel, helle Kante, weißes Icon. Aktiv: Schein in der eigenen Farbe von unten ---------- */
-:root:not([data-theme='light']) :is(.kb-ic, .kb-badge, .ob-ic, .ob-pv-ic, .pv-ic, .pv-now-ic, .ob-made-ic, .ap-ic, .prow-main > .prow-ic, .dconn-ic, .wg-ic, .pal-ic, .sg-ic) {
+:root:not([data-theme='light']) :is(.kb-ic, .kb-badge, .ob-ic, .ob-pv-ic, .ob-made-ic, .ap-ic, .prow-main > .prow-ic, .dconn-ic, .wg-ic, .pal-ic, .sg-ic) {
   background: #0f0f0f; color: var(--fg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09); border: 0;
 }
-:root:not([data-theme='light']) :is(.kb-badge, .pv-now-ic) { border-radius: 10px; }
-:root:not([data-theme='light']) :is(.kb-item.on .kb-ic, .kb-badge, .pv.on .pv-ic, .pv-now-ic, .ob-ic) {
+:root:not([data-theme='light']) .kb-badge { border-radius: 10px; }
+:root:not([data-theme='light']) :is(.kb-item.on .kb-ic, .kb-badge, .ob-ic) {
   color: #fff;
   background: radial-gradient(90% 70% at 50% 125%, color-mix(in srgb, var(--c, var(--t, var(--glut))) 50%, transparent) 0%, #0f0f0f 72%);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--t, var(--glut))) 45%, transparent), 0 12px 26px -14px var(--c, var(--t, var(--glut)));
