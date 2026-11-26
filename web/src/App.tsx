@@ -25,7 +25,7 @@ import './groups.css';
 import { Members, Face } from './members';
 import { inIOS } from './desktop';
 import { useNativeSync } from './native-sync';
-import { Onboarding, StartNav, useFirstRun } from './onboarding';
+import { Setup, useSetupNeeded, restartSetup } from './onboarding';
 
 function useRoute() {
   const [h, setH] = useState(location.hash || '#/werkstatt');
@@ -121,16 +121,18 @@ export function App() {
   useAlerts(s, newCount);
   // iPhone-App (ios/): Mitteilungen, Zahl am Symbol und Dynamic Island. Auf dem Mac macht das die Menüleiste.
   useNativeSync(s, offline, inIOS);
-  useFirstRun(s);
-  // Ohne Adresse öffnet Teamwerk den Chat mit der Koordination. Läuft nach useFirstRun, das frische Teams auf „Erste Schritte“ schickt.
+  /* Wer sich neu registriert hat, richtet zuerst ein (onboarding.tsx): eigener Bildschirm vor der App. */
+  const setup = useSetupNeeded(s);
+  // Ohne Adresse öffnet Teamwerk den Chat mit der Koordination.
   useEffect(() => { const c = s?.agents.find((a) => a.isChief); if (c && (!location.hash || location.hash === '#/')) location.replace('#/a/' + c.id); }, [!!s]);
   if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? 'Der Server ist gerade nicht erreichbar. Teamwerk verbindet sich automatisch neu.' : 'Teamwerk startet …'}</p></div>;
+  const toastEl = msg && <div className="toast" role="status" key={msg.id}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Rückgängig</button>}</div>;
+  if (setup) { document.title = 'Teamwerk einrichten'; return <><Setup s={s} />{toastEl}</>; }
   document.title = newCount ? `(${newCount}) Teamwerk` : 'Teamwerk';
   let view: ReactNode;
   let werk = false;
   if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : sub === 'screen' && agent.tools.includes('computer') ? 'screen' : 'chat'} thread={sub && sub !== 'setup' && sub !== 'screen' ? sub : undefined} key={agent.id} />;
   else if (route === 'g' && s.groups?.some((g) => g.id === arg)) { const g = s.groups.find((x) => x.id === arg)!; view = <GroupView s={s} g={g} key={g.id} />; }
-  else if (route === 'start') view = <Onboarding s={s} />;
   else if (route === 'inbox') view = <Inbox s={s} />;
   else if (route === 'routines') view = <Routines s={s} />;
   else if (route === 'mitglieder') view = <Members s={s} />;
@@ -158,7 +160,7 @@ export function App() {
       {pal && <Palette s={s} close={() => setPal(false)} />}
       {hiring && <HireDialog s={s} team={arg0 ? decodeURIComponent(arg0) : undefined} close={() => go(behind.current.filter(Boolean).join('/'))} />}
       {grouping && <GroupSheet s={s} close={() => go(behind.current.filter(Boolean).join('/'))} />}
-      {msg && <div className="toast" role="status" key={msg.id}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Rückgängig</button>}</div>}
+      {toastEl}
     </div>
   );
 }
@@ -225,7 +227,6 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
         <button className="side-add" onClick={() => go('hire')}><Icon n="plus" size={14} /><span>Agent einstellen</span></button>
       </div>
       <GroupNav s={s} route={route} arg={arg} />
-      <div className="side-foot"><StartNav s={s} on={route === 'start'} /></div>
     </aside>
   );
 }
@@ -261,7 +262,7 @@ function Palette({ s, close }: { s: State; close: () => void }) {
     ...s.agents.filter((a) => !gone(a.id)).map((a) => ({ to: 'a/' + a.id, label: a.name, sub: a.role, bot: a })),
     ...(s.groups ?? []).map((g) => ({ to: 'g/' + g.id, label: g.title, sub: 'Gruppenchat · ' + g.members.map((m) => s.agents.find((a) => a.id === m.agentId)?.name).filter(Boolean).join(', ') })),
     { to: 'g/new', label: 'Gruppenchat starten', sub: 'Agenten mit Rollen miteinander reden lassen' },
-    { to: 'start', label: 'Erste Schritte', sub: 'Einrichtung und alles erklärt' },
+    { to: 'start', label: 'Einrichtung', sub: 'Business, Vorschläge und Einstellungen noch einmal durchgehen' },
     { to: 'werkstatt', label: 'Werkstatt', sub: 'Alle Agenten auf einer Werkbank' }, { to: 'inbox', label: 'Inbox', sub: 'Ja, Nein und Fragen deiner Agenten' },
     { to: 'routines', label: 'Automationen', sub: 'Zeitpläne und Webhooks' }, { to: 'brain', label: 'Wissen', sub: 'Was jeder Agent über deinen Betrieb weiß' },
     { to: 'runs', label: 'Aktivität', sub: 'Was gelaufen ist' }, { to: 'hire', label: 'Agent einstellen', sub: 'Vorlage oder eigene Stelle' },
@@ -272,7 +273,7 @@ function Palette({ s, close }: { s: State; close: () => void }) {
     { to: 'mitglieder', label: 'Mitglieder', sub: 'Menschen in dein Teamwerk einladen' },
   ] as { to: string; label: string; sub: string; bot?: AgentT }[];
   const hits = all.filter((x) => !q || (x.label + ' ' + x.sub).toLowerCase().includes(q.toLowerCase())).slice(0, 9);
-  const pick = (x?: { to: string }) => { if (x) { close(); go(x.to); } };
+  const pick = (x?: { to: string }) => { if (!x) return; close(); if (x.to === 'start') restartSetup(s); else go(x.to); };
   return (
     <div className="pal" onClick={(e) => e.target === e.currentTarget && close()}>
       <div className="pal-box" role="dialog" aria-modal="true" aria-label="Suche">

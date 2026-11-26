@@ -1,101 +1,115 @@
-import { db } from './store.ts';
+import { db, MODES, type Mode } from './store.ts';
 import { quick, parseJson } from './runtime.ts';
 import { CATALOG } from './catalog.ts';
 
-/* Kennenlern-Gespräch im Onboarding: der erste Agent stellt ein paar gezielte Fragen
-   und fasst danach zusammen, was er sich merkt und wie er helfen kann.
-   Gespeichert wird nichts hier: die Oberfläche zeigt den Entwurf und legt ihn erst auf dein Ja im Wissen ab. */
+/* Einrichtung nach der Registrierung (web/src/onboarding.tsx): Aus den Angaben zum Business entsteht ein Vorschlag,
+   wie Teamwerk dort hilft: Agenten, Automationen, Apps, Wissen und Freiraum. Gespeichert wird hier nichts;
+   die Oberfläche zeigt den Vorschlag und legt nur an, was der Mensch abhakt.
+   scope 'team': erste Einrichtung durch einen Admin. scope 'me': ein neues Mitglied in einem eingerichteten Team. */
 
-export type QA = { q: string; a: string };
-const MAX_Q = 5;
-
-const clean = (qa: unknown): QA[] =>
-  (Array.isArray(qa) ? qa : []).slice(0, MAX_Q).map((x: any) => ({ q: String(x?.q ?? '').slice(0, 300), a: String(x?.a ?? '').slice(0, 1500) })).filter((x) => x.q);
-const transcript = (qa: QA[]) => qa.map((x, i) => `F${i + 1}: ${x.q}\nA${i + 1}: ${x.a.trim() || '(übersprungen)'}`).join('\n\n');
-const known = () => db.pages.filter((p) => p.body.trim()).map((p) => `## ${p.title}\n${p.body.trim().slice(0, 800)}`).join('\n\n') || '(noch leer)';
-const persona = (agentId: string) => {
-  const a = db.agents.find((x) => x.id === agentId) ?? db.agents.find((x) => x.isChief) ?? db.agents[0];
-  if (!a) return null;
-  return { a, intro: `Du bist „${a.name}“, ein neuer KI-Agent im Team „${db.settings.workspace}“. Deine Aufgabe: ${a.role || 'dem Menschen Arbeit abnehmen'}.` };
-};
-
-/** Nächste Frage oder done, wenn genug bekannt ist. */
-export async function nextQuestion(body: any): Promise<{ done: true } | { done: false; question: string; options: string[] } | { error: string }> {
-  const qa = clean(body?.qa);
-  if (qa.length >= MAX_Q) return { done: true };
-  const who = persona(String(body?.agentId ?? ''));
-  if (!who) return { error: 'Es gibt noch keinen Agenten, der dich kennenlernen kann.' };
-  const raw = await quick(`${who.intro}
-
-Du lernst gerade den Menschen kennen, mit dem du ab jetzt arbeitest. Ziel: verstehen, wer er ist, was er erreichen will, welche Arbeit sich wiederholt oder lästig ist, mit welchen Tools er arbeitet und wie er Ergebnisse haben möchte. Daraus leitest du später ab, wie du konkret helfen kannst.
-
-Was schon im Wissen des Teams steht (nicht noch einmal fragen):
-${known()}
-
-Bisheriges Gespräch:
-${transcript(qa) || '(noch keine Frage)'}
-
-Stell die nächste Frage. Regeln:
-- Genau eine Frage, höchstens 20 Wörter, Du-Form, freundlich und direkt.
-- Knüpf an die letzte Antwort an, wenn sie etwas Konkretes enthält. Frag nichts, was schon beantwortet ist.
-- Keine Fragen nach Passwörtern, Kontodaten oder privaten Kontaktdaten.
-- Gib zwei bis vier kurze Antwortvorschläge (je höchstens 6 Wörter), die zur Frage passen.
-- Wenn du nach ${Math.max(3, qa.length)} Antworten genug weißt, um sinnvoll zu helfen, setz "done": true.
-
-Antworte nur mit JSON:
-{"done":false,"question":"…","options":["…","…"]}`);
-  const r = parseJson(raw);
-  if (r?.done && qa.length >= 3) return { done: true };
-  if (!r?.question) return { error: 'Die Frage war nicht lesbar. Versuch es noch einmal.' };
-  return { done: false, question: String(r.question).slice(0, 240), options: (Array.isArray(r.options) ? r.options : []).map((o: unknown) => String(o).slice(0, 60)).filter(Boolean).slice(0, 4) };
-}
-
-const PAGES = ['Angebot', 'Zielgruppe', 'Ton', 'Regeln'] as const;
+const str = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
+const list = (v: unknown, n: number, len = 80) => (Array.isArray(v) ? v : []).map((x) => str(x, len)).filter(Boolean).slice(0, n);
+const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
 const KINDS = ['weekdays', 'daily', 'weekly', 'monthly'];
+const PAGES = ['Angebot', 'Zielgruppe', 'Ton', 'Regeln'] as const;
 
-/** Zusammenfassung des Gesprächs: Notiz „Über mich“, passende Wissensseiten, Ideen für Apps und Automationen. */
-export async function summarize(body: any) {
-  const qa = clean(body?.qa);
-  if (!qa.some((x) => x.a.trim())) return { error: 'Beantworte mindestens eine Frage, dann kann ich mir etwas merken.' };
-  const who = persona(String(body?.agentId ?? ''));
-  if (!who) return { error: 'Es gibt noch keinen Agenten, der sich etwas merken kann.' };
-  const { a, intro } = who;
-  const apps = CATALOG.map((e) => `${e.id}: ${e.name} (${e.short})`).join('\n');
-  const raw = await quick(`${intro}
+export type PlanInput = {
+  scope: 'team' | 'me';
+  company: string; industry: string; about: string; size: string; website: string;
+  focus: string[]; tools: string[];
+  name: string; role: string; pain: string;
+};
+const input = (b: any): PlanInput => ({
+  scope: b?.scope === 'me' ? 'me' : 'team',
+  company: str(b?.company, 80), industry: str(b?.industry, 80), about: str(b?.about, 1500), size: str(b?.size, 30), website: str(b?.website, 200),
+  focus: list(b?.focus, 10), tools: list(b?.tools, 20, 40),
+  name: str(b?.name, 40), role: str(b?.role, 120), pain: str(b?.pain, 800),
+});
 
-Du hast den Menschen gerade kennengelernt:
-${transcript(qa)}
+/** Agenten ohne Verlauf: Vorlagen aus dem Start, die die Einrichtung entfernen darf, wenn sie nicht passen. */
+const untouched = (id: string) => !db.messages.some((m) => m.agentId === id) && !db.runs.some((r: any) => r.agentId === id) && !db.routines.some((r) => r.agentId === id);
 
-Halte fest, was du dir merkst. Nur, was im Gespräch steht, nichts erfinden.
+export async function plan(body: any) {
+  const p = input(body);
+  const team = p.scope === 'team';
+  if (team && (!p.company || !p.about)) return { error: 'Sag uns kurz, wie dein Business heißt und was ihr macht.' };
+  if (!team && !p.role && !p.focus.length && !p.pain) return { error: 'Sag uns kurz, was du machst und wobei Teamwerk helfen soll.' };
+
+  const agents = db.agents.map((a) => `- ${a.name}${a.isChief ? ' (Koordination, bleibt immer)' : ''}: ${a.role}${!a.isChief && untouched(a.id) ? ' [Vorlage, noch unbenutzt]' : ''}`).join('\n');
+  const apps = CATALOG.filter((e) => !e.soon).map((e) => `${e.id}: ${e.name} (${e.short})`).join('\n');
+  const knows = db.pages.filter((x) => x.body.trim()).map((x) => `## ${x.title}\n${x.body.trim().slice(0, 600)}`).join('\n\n') || '(noch leer)';
+  const biz = team
+    ? `Firma: ${p.company}\nBranche: ${p.industry || 'k. A.'}\nGröße: ${p.size || 'k. A.'}\nWebsite: ${p.website || 'k. A.'}\nWas sie machen: ${p.about}\nWobei Teamwerk helfen soll: ${p.focus.join(', ') || 'k. A.'}\nGenutzte Tools: ${p.tools.join(', ') || 'k. A.'}`
+    : `Neues Mitglied im Team „${db.settings.workspace}“\nName: ${p.name || 'k. A.'}\nRolle: ${p.role || 'k. A.'}\nWobei Teamwerk helfen soll: ${p.focus.join(', ') || 'k. A.'}\nWas gerade viel Zeit kostet: ${p.pain || 'k. A.'}\nGenutzte Tools: ${p.tools.join(', ') || 'k. A.'}`;
+
+  const raw = await quick(`Teamwerk ist eine App, in der KI-Agenten für ein Unternehmen arbeiten: Sie recherchieren im Web, schreiben Texte und Entwürfe, arbeiten in verbundenen Apps (Postfach, Kalender, CRM …), laufen per Automation zu festen Zeiten und fragen vor allem, was nach außen geht, um Freigabe. Eine „Koordination“ nimmt Aufträge an und verteilt sie. Im „Wissen“ steht, was jeder Agent über den Betrieb weiß.
+
+Jemand hat sich gerade registriert. Mach einen konkreten Vorschlag, wie ${team ? 'dieses Unternehmen' : 'diese Person'} Teamwerk nutzen sollte.
+
+${biz}
+
+Agenten, die es schon gibt:
+${agents}
+
+Wissen des Teams:
+${knows}
 
 Verfügbare Apps (id: Name):
 ${apps}
 
+Regeln:
+- Konkret für dieses Business, keine Allgemeinplätze. Deutsch, Du-Form, sachlich.
+- Nichts über das Unternehmen erfinden, was nicht oben steht. Wo etwas fehlt, lieber allgemeiner formulieren.
+${team ? `- "agents": zwei bis vier NEUE Agenten, die es so noch nicht gibt und die den größten Hebel haben. Name ein bis zwei Wörter. "instructions": drei bis fünf Sätze in Du-Form, mit dem Hinweis, wofür der Agent eine Freigabe braucht (alles nach außen, Löschen, Geld).
+- "drop": Namen von Agenten mit [Vorlage, noch unbenutzt], die für dieses Business keinen Sinn ergeben. Sonst leere Liste.` : `- "agents" und "drop" bleiben leere Listen; neue Agenten stellt ein Admin ein.`}
+- "automations": zwei bis drei wiederkehrende Aufgaben. "agent" ist der Name eines vorhandenen oder vorgeschlagenen Agenten.
+- "tips": drei erste Aufträge, die man sofort geben kann, je höchstens 15 Wörter. "agent" wie oben.
+- "apps": bis zu fünf ids aus der Liste, zuerst die genannten Tools, dann was sonst am meisten hilft.
+- "mode": empfohlener Freiraum: "ask" (fragt vor jeder Änderung), "edits" (arbeitet im eigenen Ordner frei, Standard), "auto" (Prüfer entscheidet nach Regeln). Nie "full".
+${team ? '- "pages": kurze Einträge fürs Wissen, nur aus den Angaben oben ableitbar, sonst leerer Text.' : '- "pages" bleibt leer.'}
+
 Antworte nur mit JSON:
 {
- "about": "Notiz in Markdown, 4 bis 8 knappe Stichpunkte über den Menschen, sachlich ohne Ich und Du (z. B. „Inhaber einer Webdesign-Agentur, 3 Leute“): was er macht, Ziele, wiederkehrende Aufgaben, Tools, Vorlieben für Ton und Rückmeldungen",
- "help": ["drei konkrete Arten, wie du (${a.name}) ab jetzt hilfst, je ein Satz in Ich-Form"],
- "pages": {"Angebot":"nur falls genannt, sonst leer","Zielgruppe":"…","Ton":"…","Regeln":"…"},
- "starters": ["drei kurze Aufträge, die der Mensch dir gleich geben könnte"],
- "apps": ["bis zu vier ids aus der Liste, die zu seinen genannten Tools passen"],
- "automations": [{"name":"zwei bis vier Wörter","kind":"weekdays|daily|weekly|monthly","weekday":1,"time":"HH:MM","prompt":"Auftrag an dich in ein bis zwei Sätzen"}]
+ "summary": "zwei Sätze: wo Teamwerk hier am meisten Zeit spart",
+ "agents": [{"name":"…","role":"ein Satz, was er tut","instructions":"…","starters":["drei kurze typische Aufträge"],"why":"ein Satz, warum er hier hilft"}],
+ "drop": [],
+ "automations": [{"name":"zwei bis vier Wörter","agent":"…","kind":"weekdays|daily|weekly|monthly","weekday":1,"time":"HH:MM","prompt":"Auftrag in ein bis zwei Sätzen","why":"ein kurzer Satz"}],
+ "tips": [{"agent":"…","text":"…"}],
+ "apps": ["…"],
+ "mode": "edits",
+ "pages": {"Angebot":"","Zielgruppe":"","Ton":"","Regeln":""}
 }
-Bei automations zwei bis drei Vorschläge, die eine genannte wiederkehrende Aufgabe übernehmen. weekday: 1 = Montag … 5 = Freitag.`);
+weekday: 1 = Montag … 5 = Freitag.`);
   const r = parseJson(raw);
-  if (!r?.about) return { error: 'Die Zusammenfassung war nicht lesbar. Versuch es noch einmal.' };
-  const ids = new Set(CATALOG.map((e) => e.id));
+  if (!r?.summary) return { error: 'Der Vorschlag war nicht lesbar. Versuch es noch einmal.' };
+
+  const ids = new Set(CATALOG.filter((e) => !e.soon).map((e) => e.id));
+  const taken = new Set(db.agents.map((a) => a.name.toLowerCase()));
+  const used = db.agents.map((a) => a.color);
+  const newAgents = !team ? [] : (Array.isArray(r.agents) ? r.agents : []).map((a: any, i: number) => ({
+    name: str(a?.name, 40), role: str(a?.role, 200), instructions: str(a?.instructions, 1500), why: str(a?.why, 200),
+    starters: list(a?.starters, 3, 120),
+    color: COLORS.filter((c) => !used.includes(c))[i] ?? COLORS[(i * 3) % COLORS.length],
+  })).filter((a: any) => a.name && a.role && a.instructions && !taken.has(a.name.toLowerCase())).slice(0, 4);
+  const names = new Set([...db.agents.map((a) => a.name), ...newAgents.map((a: any) => a.name)]);
+  const chief = db.agents.find((a) => a.isChief)?.name ?? '';
+  const ref = (v: unknown) => { const n = str(v, 40); return names.has(n) ? n : chief; };
+  const drop = !team ? [] : list(r.drop, 6, 40).filter((n) => db.agents.some((a) => a.name === n && !a.isChief && untouched(a.id)));
   const pages: Record<string, string> = {};
-  for (const k of PAGES) { const v = String(r.pages?.[k] ?? '').trim(); if (v && !/^(nur falls|leer|-|…)/i.test(v)) pages[k] = v.slice(0, 1500); }
+  if (team) for (const k of PAGES) { const v = str(r.pages?.[k], 1500); if (v && !/^(k\. ?a\.|leer|-|…)$/i.test(v)) pages[k] = v; }
+
   return {
-    about: String(r.about).slice(0, 3000),
-    help: (Array.isArray(r.help) ? r.help : []).map(String).slice(0, 3),
-    pages,
-    starters: (Array.isArray(r.starters) ? r.starters : []).map(String).filter(Boolean).slice(0, 3),
-    apps: (Array.isArray(r.apps) ? r.apps : []).map(String).filter((x: string) => ids.has(x)).slice(0, 4),
+    summary: str(r.summary, 400),
+    agents: newAgents,
+    drop,
     automations: (Array.isArray(r.automations) ? r.automations : []).slice(0, 3).map((x: any) => ({
-      name: String(x?.name ?? '').slice(0, 60), prompt: String(x?.prompt ?? '').slice(0, 600),
+      name: str(x?.name, 60), agent: ref(x?.agent), prompt: str(x?.prompt, 600), why: str(x?.why, 160),
       kind: KINDS.includes(x?.kind) ? x.kind : 'weekdays', weekday: Math.min(7, Math.max(1, Number(x?.weekday) || 1)),
       time: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(x?.time)) ? String(x.time) : '08:00',
-    })).filter((x: any) => x.name && x.prompt),
+    })).filter((x: any) => x.name && x.prompt && x.agent),
+    tips: (Array.isArray(r.tips) ? r.tips : []).slice(0, 3).map((t: any) => ({ agent: ref(t?.agent), text: str(t?.text, 160) })).filter((t: any) => t.text),
+    apps: list(r.apps, 5, 40).filter((x) => ids.has(x)),
+    mode: (MODES as string[]).includes(r.mode) && r.mode !== 'full' ? (r.mode as Mode) : 'edits',
+    pages,
   };
 }

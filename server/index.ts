@@ -18,7 +18,7 @@ import { say, carryOn, stopGroup, createGroup, updateGroup, deleteGroup, forgetA
 import { CATALOG, CATEGORIES, catalogEntry, type CatalogEntry } from './catalog.ts';
 import { remove as removeComputer, status as computerStatus, stop as stopComputer, ensure as startComputer } from './computer.ts';
 import { handleUpgrade } from './vnc.ts';
-import { nextQuestion, summarize } from './onboarding.ts';
+import { plan } from './onboarding.ts';
 import { saveVoice, MAX_VOICE_MS } from './voice.ts';
 import { startComposioLogin, finishComposioLogin, isComposioState, isComposio, disconnectComposio, withComposio } from './composio.ts';
 import { startLogin, finishLogin, setClient, forget, originOf, parseTokenHeader, clientMetadata } from './oauth.ts';
@@ -307,13 +307,11 @@ Antworte nur mit JSON in dieser Form:
   } catch (e: any) { return c.json({ error: String(e?.message ?? e) }, 502); }
 });
 
-// ---- Onboarding: Kennenlern-Gespräch des ersten Agenten (server/onboarding.ts) ----
-const onb = (f: (b: any) => Promise<any>) => async (c: any) => {
-  try { const r = await f(await c.req.json().catch(() => ({}))); return 'error' in r ? c.json(r, 502) : c.json(r); }
+// ---- Einrichtung nach der Registrierung: Vorschlag aus den Angaben zum Business (server/onboarding.ts) ----
+api.post('/onboarding/plan', async (c) => {
+  try { const r = await plan(await c.req.json().catch(() => ({}))); return 'error' in r ? c.json(r, 502) : c.json(r); }
   catch (e: any) { return c.json({ error: String(e?.message ?? e) }, 502); }
-};
-api.post('/onboarding/question', onb(nextQuestion));
-api.post('/onboarding/summary', onb(summarize));
+});
 
 /** Three hiring ideas that fit this team, from the handbook and who is already on board.
  *  Cached until the handbook or the team changes, so opening the dialog costs nothing twice. */
