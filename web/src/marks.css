@@ -1,0 +1,17 @@
+/* Das offene Gespräch in der Seitenleiste: farbig hinterlegt mit Kante in der Agentenfarbe, nicht nur ein Punkt. */
+.ttree .thr.on { background: linear-gradient(90deg, color-mix(in srgb, var(--c, var(--fg)) 18%, transparent), color-mix(in srgb, var(--c, var(--fg)) 5%, transparent) 90%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--fg)) 16%, transparent); }
+.ttree .thr.on:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--c, var(--fg)) 24%, transparent), color-mix(in srgb, var(--c, var(--fg)) 8%, transparent) 90%); }
+.ttree .thr.on::after { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; border-radius: 0 2px 2px 0; background: var(--c, var(--fg)); animation: fade 0.2s var(--ease); }
+.ttree .thr.on .thr-main small { color: var(--mut); }
+/* Ist ein Gesprächsbaum offen, trägt das Gespräch die Markierung; der Agent darüber bleibt nur leicht getönt. */
+.agent-row.tint:has(+ .ttree) .agent.on { background: color-mix(in srgb, var(--c) 9%, transparent); }
+.agent-row.tint:has(+ .ttree) .agent.on::before { opacity: 0.45; }
+/* Die Koordination: offene Karte bekommt dieselbe Hinterlegung wie ein offener Agent. */
+.chief-card.on .cc-main { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+
+/* Kopieren als Icon unter jeder Nachricht, eigene und Antworten der Agenten. */
+.meta .msg-copy { display: inline-grid; place-items: center; width: 24px; height: 22px; margin-left: -4px; border-radius: 6px; color: var(--mut); text-decoration: none; transition: color 0.12s, background 0.12s; }
+.meta .msg-copy:hover { color: var(--fg); background: var(--hover); }
+.meta .msg-copy.done { color: var(--ok, var(--fg)); }
+.msg.me > .meta { padding: 0 2px 0 0; justify-content: flex-end; }
+.msg.me > .meta .msg-copy { margin: 0 -4px 0 0; }
