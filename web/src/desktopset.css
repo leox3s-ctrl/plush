@@ -26,3 +26,22 @@
 .dnote { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 0; }
 .dnote.ok { color: var(--ok); }
 .dnote.err { color: var(--bad); }
+
+/* iPhone-App: App-Symbol wählen. Kacheln wie die Icons aus ios/scripts/make-icon.swift. */
+.dicons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 4px; max-width: 420px; }
+.dicon-opt { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 0; background: none; border: 0; color: var(--fg2); cursor: pointer; }
+.dicon-opt small { font-size: 12.5px; }
+.dicon-opt.on small { color: var(--fg); font-weight: 600; }
+.dicon { position: relative; width: 100%; max-width: 72px; aspect-ratio: 1; border-radius: 22.5%; display: grid; place-items: center; overflow: hidden; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); outline: 2px solid transparent; outline-offset: 3px; transition: outline-color 0.15s; }
+.dicon-opt.on .dicon { outline-color: var(--signal); }
+.dicon-opt:focus-visible .dicon { outline-color: var(--fg2); }
+.dicon.v-werkstueck, .dicon.v-team { background: linear-gradient(#2a2522, #141210); }
+.dicon.v-hell { background: linear-gradient(#fbfaf7, #ece7df); }
+.dicon.v-glut { background: linear-gradient(#f2703f, #d9461b); }
+.dicon-flat { width: 56%; }
+.dicon-flat polygon { fill: #1b1714; }
+.dicon-flat rect { fill: #ec5b2c; }
+.dicon-b1, .dicon-b2, .dicon-b3 { position: absolute; display: flex; }
+.dicon-b1 { left: 9%; top: 13%; }
+.dicon-b2 { right: 9%; top: 13%; }
+.dicon-b3 { left: 50%; bottom: 10%; transform: translateX(-50%); }

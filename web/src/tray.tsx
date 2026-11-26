@@ -4,15 +4,15 @@
  * Anmeldung teilt es mit dem Hauptfenster (gleiche Adresse, gleicher Speicher).
  */
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { boot, call, currentStep, useDenied, useOffline, useStore, type ApprovalT, type State } from './api';
+import { boot, call, currentStep, useDenied, useOffline, useStore, type State } from './api';
 import { authEnabled, useAuth } from './auth';
 import { setToastSink } from './bus';
 import { ApprovalCard } from './chat';
 import { desk, inDesktop } from './desktop';
+import { KIND, useNativeSync } from './native-sync';
 import { Bot, Icon } from './ui';
 import './tray.css';
 
-const KIND: Record<ApprovalT['kind'], string> = { tool: 'möchte ein Werkzeug benutzen', action: 'braucht dein Ja', question: 'hat eine Frage', hire: 'schlägt eine Einstellung vor' };
 const openMain = (route?: string) => desk('open_main', { route: route ?? null });
 
 /** Meldet der App die Höhe, damit das Fenster genau so groß ist wie der Inhalt. */
@@ -64,73 +64,13 @@ export function TrayRoot() {
   return <Tray />;
 }
 
-/** Knöpfe in der Mitteilung, wie auf der Karte. Löscht oder überschreibt etwas, gibt es dort kein Ja: dann erst ansehen. */
-function buttons(a: ApprovalT) {
-  if (a.kind === 'question') return { options: (a.options ?? []).slice(0, 4), reply: true };
-  const verb = a.verb?.trim() || (a.kind === 'hire' ? 'Einstellen' : 'Freigeben');
-  return { approve: a.effect === 'destructive' ? undefined : verb, deny: true };
-}
-
-type DeskAction = { id: string; decision: 'approve' | 'deny'; answer?: string };
-
-/** Zahl neben dem Symbol, Mitteilungen für neue Anfragen und Antworten aus deren Knöpfen. Beim ersten Laden gibt es keine Mitteilung für Altes. */
-function useDesktopSync(s: State | null, offline: boolean) {
-  const seen = useRef<Set<string> | null>(null);
-  const shown = useRef<Set<string>>(new Set());
-  const latest = useRef(s);
-  latest.current = s;
-  const approvals = s?.approvals;
-  useEffect(() => {
-    if (!s || !inDesktop) return;
-    const open = s.approvals.filter((a) => a.status === 'open');
-    void desk('set_badge', { count: open.length });
-    const ids = new Set(open.map((a) => a.id));
-    // Anderswo erledigt (Hauptfenster, Telegram …): Mitteilung wegräumen.
-    const done = [...shown.current].filter((id) => !ids.has(id));
-    if (done.length) { done.forEach((id) => shown.current.delete(id)); void desk('notify_clear', { ids: done }); }
-    if (!seen.current) { seen.current = ids; return; }
-    for (const a of open) {
-      if (seen.current.has(a.id)) continue;
-      seen.current.add(a.id);
-      shown.current.add(a.id);
-      const ag = s.agents.find((x) => x.id === a.agentId);
-      void desk('notify', { title: `${ag?.name ?? 'Ein Agent'} ${KIND[a.kind]}`, body: a.title, id: a.id, buttons: buttons(a) });
-    }
-  }, [approvals]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { void desk('set_online', { online: !offline }); }, [offline]);
-
-  // Knopf in einer Mitteilung geklickt: Die App sammelt die Antworten, die Seite schickt sie mit ihrer Anmeldung.
-  const ready = !!s;
-  useEffect(() => {
-    if (!inDesktop || !ready) return;
-    let busy = false, again = false;
-    const run = async (): Promise<void> => {
-      if (busy) { again = true; return; }
-      busy = true;
-      try {
-        const list = ((await desk('take_actions')) ?? []) as DeskAction[];
-        for (const x of list) {
-          const a = latest.current?.approvals.find((y) => y.id === x.id);
-          if (!a || a.status !== 'open') continue;
-          try { await call('POST', `/approvals/${a.id}`, { decision: x.decision, answer: x.answer || undefined }); }
-          catch (e) { void desk('notify', { title: 'Antwort nicht angekommen', body: `${a.title}: ${(e as Error).message}` }); }
-        }
-      } finally { busy = false; }
-      if (again) { again = false; return run(); }
-    };
-    void run();
-    addEventListener('tw-desk-action', run);
-    return () => removeEventListener('tw-desk-action', run);
-  }, [ready]);
-}
-
 function Tray() {
   const s = useStore();
   const offline = useOffline();
   const [note, setNote] = useState<string | null>(null);
   useEffect(() => { setToastSink((t) => setNote(t.text)); }, []);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(null), 4000); return () => clearTimeout(t); }, [note]);
-  useDesktopSync(s, offline);
+  useNativeSync(s, offline, inDesktop);
 
   if (!s) return <Shell><section className="tr-msg"><Bot color="ember" shape="nut" status="running" size={34} /><span>{offline ? 'Server nicht erreichbar. Neuer Versuch läuft …' : 'Verbinde …'}</span></section></Shell>;
 
