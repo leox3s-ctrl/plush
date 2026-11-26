@@ -25,10 +25,11 @@ export function TaskHost({ s }: { s: State }) {
   return open ? <TaskDialog s={s} close={() => setOpen(false)} started={setPending} /> : null;
 }
 
+// Kurz genug für eine Zeile, damit die Beispiele als gleichmäßige Liste stehen.
 const EXAMPLES = [
-  'Eine Liste mit 30 Bäckereien rund um Lindau, mit Ansprechpartner und E-Mail, als Excel',
-  'Ein Angebot für Kunde Müller als PDF, Preise wie beim letzten Mal',
-  'Jeden offenen Posten aus dem Postfach in einer Übersicht, sortiert nach Fälligkeit',
+  '30 Bäckereien rund um Lindau mit Ansprechpartner und E-Mail, als Excel',
+  'Angebot für Kunde Müller als PDF, Preise wie beim letzten Mal',
+  'Offene Posten aus dem Postfach, sortiert nach Fälligkeit',
 ];
 
 function TaskDialog({ s, close, started }: { s: State; close: () => void; started: (t: ThreadT) => void }) {
@@ -60,7 +61,7 @@ function TaskDialog({ s, close, started }: { s: State; close: () => void; starte
         <textarea id="tk-goal" autoFocus rows={4} value={goal} maxLength={4000} placeholder="Das Ergebnis, nicht den Weg: was, in welcher Form, für wen"
           onChange={(e) => setGoal(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); start(); } }} />
-        {!goal && <div className="tk-ex">{EXAMPLES.map((x) => <button key={x} className="chip" onClick={() => setGoal(x)}>{x}</button>)}</div>}
+        {!goal && <div className="tk-ex" aria-label="Beispiele">{EXAMPLES.map((x) => <button key={x} className="tk-exb" title={x} onClick={() => setGoal(x)}><Icon n="arrow" size={12} /><span>{x}</span></button>)}</div>}
         <div className="tk-lab">Wer kümmert sich?</div>
         <div className="tk-who" role="radiogroup" aria-label="Wer kümmert sich?">
           {agents.map((a) => (
