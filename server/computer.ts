@@ -6,12 +6,18 @@
  * Arbeitsordner (data/workspaces/<id> → /home/agent/work), also dieselben Dateien wie für die Datei-Werkzeuge.
  *
  * Ein Container startet beim ersten Werkzeugaufruf und hält nach TEAMWERK_COMPUTER_IDLE_MIN Minuten ohne Aufruf an.
- * Angehalten bleibt er erhalten (installierte Programme, Browser-Profil); erst das Löschen des Agenten entfernt ihn.
+ * Das Home (/home/agent: Browser-Profil mit Logins, mit pip --user installierte Programme) liegt dauerhaft auf dem Host
+ * unter data/computers/<id>/home und übersteht so auch ein neues Image. Erst das Löschen des Agenten entfernt es.
+ *
+ * Den Browser bedient der Agent auf zwei Wegen: über Pixel (screenshot, click, …) oder über die Seitenstruktur
+ * (browser_*, computer/pw.cjs per CDP im Container). Beides wirkt auf dasselbe sichtbare Chromium.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 import { tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
+import { DATA } from './store.ts';
 
 const IMAGE = process.env.TEAMWERK_COMPUTER_IMAGE || 'teamwerk-computer';
 const IDLE_MIN = Number(process.env.TEAMWERK_COMPUTER_IDLE_MIN) || 10;
@@ -23,10 +29,14 @@ export const SCREEN = { width: 1280, height: 800 };
 /** Tool names as Claude Code sees them; the server key is fixed. */
 export const PC = 'computer';
 export const PC_SHELL = `mcp__${PC}__shell`;
-export const PC_SAFE = new Set([`mcp__${PC}__screenshot`]);
+/** Only look, never change anything: no Freiraum check. */
+export const PC_SAFE = new Set(['screenshot', 'zoom', 'wait', 'browser_read', 'browser_text'].map((t) => `mcp__${PC}__${t}`));
 export const isPcTool = (name: string) => name.startsWith(`mcp__${PC}__`);
 
-const nameOf = (agentId: string) => 'teamwerk-' + agentId.replace(/[^a-zA-Z0-9_.-]/g, '');
+const safeId = (agentId: string) => agentId.replace(/[^a-zA-Z0-9_.-]/g, '');
+const nameOf = (agentId: string) => 'teamwerk-' + safeId(agentId);
+/** The agent's persistent home on the host (logins, installed programs). */
+const homeOf = (agentId: string) => path.join(DATA, 'computers', safeId(agentId), 'home');
 const MAX_OUT = 20 * 1024 * 1024;
 
 type Out = { code: number; stdout: Buffer; stderr: string };
@@ -57,6 +67,8 @@ function docker(args: string[], o: { stdin?: string | Buffer; timeoutMs?: number
 }
 
 const lastUsed = new Map<string, number>();
+/** Containers checked against the current image in this process. */
+const current = new Set<string>();
 const starting = new Map<string, Promise<void>>();
 /** Open live views per agent (server/vnc.ts). While someone watches or steers, the computer stays on. */
 const viewers = new Map<string, number>();
@@ -98,25 +110,29 @@ export function ensure(agentId: string, workspace: string): Promise<void> {
   if (pending) return pending;
   const p = (async () => {
     let s = await state(agentId);
-    if (s === 'running') return;
+    if (s === 'running' && current.has(agentId)) return;
     const name = nameOf(agentId);
-    // docker start keeps the old image: a stopped computer built from an outdated image is created anew.
-    // Only the container goes; the workspace is a bind mount and stays.
-    if (s === 'stopped') {
+    // docker start keeps the old image: a computer built from an outdated image is created anew (a running one too,
+    // once after a deploy). Only the container goes; home and workspace are bind mounts and stay.
+    if (s !== 'none') {
       const [have, want] = await Promise.all([docker(['inspect', '-f', '{{.Image}}', name]), docker(['image', 'inspect', '-f', '{{.Id}}', IMAGE])]);
       if (want.code === 0 && have.stdout.toString().trim() !== want.stdout.toString().trim()) { await docker(['rm', '-f', name]); s = 'none'; }
     }
+    current.add(agentId);
+    if (s === 'running') return;
     if (s === 'stopped') {
       const r = await docker(['start', name]);
       if (r.code !== 0) throw new Error('Der Rechner des Agenten ließ sich nicht starten: ' + r.stderr.trim());
     } else {
       await ensureNetwork();
       fs.mkdirSync(workspace, { recursive: true });
+      const home = homeOf(agentId);
+      fs.mkdirSync(path.join(home, 'work'), { recursive: true });
       const r = await docker(['run', '-d', '--name', name, '--init', '--hostname', 'computer',
         '--label', `teamwerk.agent=${agentId}`, '--network', NETWORK,
         '--memory', MEMORY, '--cpus', CPUS, '--pids-limit', '512', '--shm-size', '512m',
         '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--user', userArg(),
-        '-v', `${workspace}:${WORKDIR}`,
+        '-v', `${home}:/home/agent`, '-v', `${workspace}:${WORKDIR}`,
         // noVNC for the live view later; bound to localhost only, never to the network.
         '-p', '127.0.0.1::6080',
         IMAGE]);
@@ -148,8 +164,22 @@ function startReaper() {
 }
 
 export async function stop(agentId: string) { lastUsed.delete(agentId); await docker(['stop', '-t', '3', nameOf(agentId)]).catch(() => {}); }
-/** Removes the container for good (agent deleted). The workspace folder stays where it is. */
-export async function remove(agentId: string) { lastUsed.delete(agentId); await docker(['rm', '-f', nameOf(agentId)]).catch(() => {}); }
+/** Removes the container and its home (logins, programs) for good (agent deleted). The workspace folder stays where it is. */
+export async function remove(agentId: string) {
+  lastUsed.delete(agentId); current.delete(agentId);
+  await docker(['rm', '-f', nameOf(agentId)]).catch(() => {});
+  fs.rmSync(path.dirname(homeOf(agentId)), { recursive: true, force: true });
+}
+
+/** After a server restart: computers still running are unknown to the idle timer. Count them as just used. */
+export async function adoptRunning() {
+  try {
+    const r = await docker(['ps', '--filter', 'label=teamwerk.agent', '--format', '{{.Label "teamwerk.agent"}}']);
+    const ids = r.stdout.toString().split('\n').map((x) => x.trim()).filter(Boolean);
+    for (const id of ids) if (!lastUsed.has(id)) lastUsed.set(id, Date.now());
+    if (ids.length) startReaper();
+  } catch {}
+}
 
 export async function status(agentId: string): Promise<{ state: 'none' | 'stopped' | 'running' | 'unavailable'; vncPort?: number }> {
   try {
@@ -184,47 +214,106 @@ function clip(s: string): string {
 const BUTTON = { left: '1', middle: '2', right: '3' } as const;
 const inScreen = { x: z.number().int().min(0).max(SCREEN.width - 1), y: z.number().int().min(0).max(SCREEN.height - 1) };
 
+type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
+
 /** The in-process MCP server with the computer tools. The Freiraum decides in canUseTool like for every other tool. */
 export function computerServer(agentId: string, workspace: string, signal: AbortSignal) {
   const ready = () => ensure(agentId, workspace);
   const guarded = <A,>(fn: (a: A) => Promise<any>) => async (a: A) => {
     try { await ready(); return await fn(a); } catch (e: any) { return fail(String(e?.message ?? e)); }
   };
-  const act = async (argv: string[], ok: string, stdin?: string) => {
-    const r = await run(agentId, argv, { signal, stdin });
-    return r.code === 0 ? text(ok + ' Mach einen Screenshot, um das Ergebnis zu sehen.') : fail(r.stderr.trim() || `Fehlgeschlagen (Exit-Code ${r.code}).`);
+  /** The screen as an image block, optionally a region scaled up to the full screen size. */
+  const capture = async (region?: { x: number; y: number; width: number; height: number }): Promise<Content | null> => {
+    const r = region
+      ? await run(agentId, ['bash', '-c', 'import -window root png:- | convert png:- -crop "$1" +repage -resize "$2" png:-', '_',
+          `${region.width}x${region.height}+${region.x}+${region.y}`, `${SCREEN.width}x${SCREEN.height}`], { signal })
+      : await run(agentId, ['import', '-window', 'root', 'png:-'], { signal });
+    return r.code === 0 && r.stdout.length ? { type: 'image', data: r.stdout.toString('base64'), mimeType: 'image/png' } : null;
   };
+  /** Text plus the screen right after, so the agent sees the result without an extra step. */
+  const withShot = async (t: string, waitMs: number) => {
+    if (waitMs) await new Promise((r) => setTimeout(r, waitMs));
+    const img = await capture();
+    return { content: [{ type: 'text' as const, text: img ? t : t + ' (Kein Bildschirmfoto erhalten.)' }, ...(img ? [img] : [])] };
+  };
+  const act = async (argv: string[], ok: string, waitMs: number, stdin?: string) => {
+    const r = await run(agentId, argv, { signal, stdin });
+    return r.code === 0 ? withShot(ok, waitMs) : fail(r.stderr.trim() || `Fehlgeschlagen (Exit-Code ${r.code}).`);
+  };
+  /** One action of the structure browser (computer/pw.cjs), job as JSON on stdin. */
+  const pw = async (job: Record<string, unknown>) => {
+    const r = await run(agentId, ['node', '/opt/pw/pw.cjs'], { signal, stdin: JSON.stringify(job), timeoutMs: 60_000 });
+    let o: { ok?: boolean; text?: string } | null = null;
+    try { o = JSON.parse(r.stdout.toString()); } catch {}
+    if (!o) return { ok: false, text: r.stderr.trim().split('\n').slice(-3).join(' ') || `Browser-Werkzeug fehlgeschlagen (Exit-Code ${r.code}).` };
+    return { ok: !!o.ok, text: String(o.text ?? '') };
+  };
+  const pwTool = async (job: Record<string, unknown>) => {
+    const o = await pw(job);
+    return o.ok ? text(clip(o.text)) : fail(o.text);
+  };
+  const ref = z.number().int().min(1).describe('Nummer aus browser_read, z. B. 12 für [12]');
   return createSdkMcpServer({
-    name: PC, version: '0.1.0',
+    name: PC, version: '0.2.0',
     tools: [
-      tool('shell', `Führt einen Befehl in bash auf deinem eigenen Linux-Rechner aus (Debian, Python 3, Node, git, curl, Chromium). Startverzeichnis ist dein Arbeitsordner ${WORKDIR}. Programme installierst du mit pip/npm im Arbeitsordner (kein sudo).`,
+      tool('shell', `Führt einen Befehl in bash auf deinem eigenen Linux-Rechner aus (Debian, Python 3, Node, git, curl, Chromium). Startverzeichnis ist dein Arbeitsordner ${WORKDIR}. Programme installierst du ohne sudo, z. B. mit pip install --user; sie bleiben erhalten.`,
         { command: z.string().min(1), timeout_seconds: z.number().int().min(1).max(600).optional() },
         guarded(async (a: { command: string; timeout_seconds?: number }) => {
           const r = await sh(agentId, a.command, { timeoutMs: (a.timeout_seconds ?? 120) * 1000, signal });
           const out = [r.stdout.toString(), r.stderr.trim()].filter(Boolean).join('\n').trim();
           return text(clip(out || '(keine Ausgabe)') + (r.code ? `\n(Exit-Code ${r.code})` : ''));
         })),
-      tool('screenshot', `Zeigt den aktuellen Bildschirm deines Rechners (${SCREEN.width}×${SCREEN.height}). Koordinaten für click und scroll beziehen sich auf dieses Bild.`, {},
+      tool('screenshot', `Zeigt den aktuellen Bildschirm deines Rechners (${SCREEN.width}×${SCREEN.height}). Koordinaten für click, scroll und drag beziehen sich auf dieses Bild.`, {},
         guarded(async () => {
-          const r = await run(agentId, ['import', '-window', 'root', 'png:-'], { signal });
-          if (r.code !== 0 || !r.stdout.length) return fail(r.stderr.trim() || 'Kein Bild erhalten.');
-          return { content: [{ type: 'image' as const, data: r.stdout.toString('base64'), mimeType: 'image/png' }] };
+          const img = await capture();
+          return img ? { content: [img] } : fail('Kein Bild erhalten.');
         })),
-      tool('click', 'Klickt auf deinem Bildschirm an die Stelle x,y.', { ...inScreen, button: z.enum(['left', 'middle', 'right']).optional(), double: z.boolean().optional() },
+      tool('zoom', 'Zeigt einen Ausschnitt des Bildschirms vergrößert, um kleine Schrift oder Symbole zu erkennen. Koordinaten wie beim screenshot; klicken musst du danach weiter mit den Koordinaten des ganzen Bildschirms.',
+        { ...inScreen, width: z.number().int().min(20).max(SCREEN.width), height: z.number().int().min(20).max(SCREEN.height) },
+        guarded(async (a: { x: number; y: number; width: number; height: number }) => {
+          const width = Math.min(a.width, SCREEN.width - a.x), height = Math.min(a.height, SCREEN.height - a.y);
+          const img = await capture({ x: a.x, y: a.y, width, height });
+          return img ? { content: [{ type: 'text' as const, text: `Ausschnitt ${width}×${height} ab ${a.x},${a.y}, vergrößert.` }, img] } : fail('Kein Bild erhalten.');
+        })),
+      tool('click', 'Klickt auf deinem Bildschirm an die Stelle x,y. Gibt danach ein Bildschirmfoto zurück.', { ...inScreen, button: z.enum(['left', 'middle', 'right']).optional(), double: z.boolean().optional() },
         guarded((a: { x: number; y: number; button?: keyof typeof BUTTON; double?: boolean }) =>
-          act(['xdotool', 'mousemove', String(a.x), String(a.y), 'click', ...(a.double ? ['--repeat', '2'] : []), BUTTON[a.button ?? 'left']], `Geklickt bei ${a.x},${a.y}.`))),
-      tool('type', 'Tippt Text an der Stelle, die gerade den Fokus hat.', { text: z.string().min(1).max(5000) },
-        guarded((a: { text: string }) => act(['xdotool', 'type', '--delay', '12', '--file', '-'], 'Getippt.', a.text))),
-      tool('key', 'Drückt Tasten oder Kombinationen, xdotool-Schreibweise, mehrere mit Leerzeichen getrennt: z. B. "Return", "ctrl+l", "ctrl+a BackSpace".', { keys: z.string().regex(/^[A-Za-z0-9_+\- ]{1,120}$/) },
-        guarded((a: { keys: string }) => act(['xdotool', 'key', '--delay', '40', ...a.keys.trim().split(/\s+/)], `Gedrückt: ${a.keys}.`))),
-      tool('scroll', 'Scrollt an der Stelle x,y.', { ...inScreen, direction: z.enum(['up', 'down', 'left', 'right']), amount: z.number().int().min(1).max(30).optional() },
+          act(['xdotool', 'mousemove', String(a.x), String(a.y), 'click', ...(a.double ? ['--repeat', '2'] : []), BUTTON[a.button ?? 'left']], `Geklickt bei ${a.x},${a.y}.`, 600))),
+      tool('move', 'Bewegt die Maus an x,y, ohne zu klicken (z. B. um ein Menü oder einen Hinweis aufzuklappen). Gibt danach ein Bildschirmfoto zurück.', inScreen,
+        guarded((a: { x: number; y: number }) => act(['xdotool', 'mousemove', String(a.x), String(a.y)], `Maus bei ${a.x},${a.y}.`, 400))),
+      tool('drag', 'Zieht mit gedrückter linker Maustaste von x,y nach to_x,to_y (Schieberegler, Dateien, Markieren). Gibt danach ein Bildschirmfoto zurück.',
+        { ...inScreen, to_x: inScreen.x, to_y: inScreen.y },
+        guarded((a: { x: number; y: number; to_x: number; to_y: number }) =>
+          act(['xdotool', 'mousemove', String(a.x), String(a.y), 'mousedown', '1', 'sleep', '0.15', 'mousemove', String(Math.round((a.x + a.to_x) / 2)), String(Math.round((a.y + a.to_y) / 2)),
+            'sleep', '0.1', 'mousemove', String(a.to_x), String(a.to_y), 'sleep', '0.15', 'mouseup', '1'], `Gezogen von ${a.x},${a.y} nach ${a.to_x},${a.to_y}.`, 400))),
+      tool('type', 'Tippt Text an der Stelle, die gerade den Fokus hat. Gibt danach ein Bildschirmfoto zurück.', { text: z.string().min(1).max(5000) },
+        guarded((a: { text: string }) => act(['xdotool', 'type', '--delay', '12', '--file', '-'], 'Getippt.', 300, a.text))),
+      tool('key', 'Drückt Tasten oder Kombinationen, xdotool-Schreibweise, mehrere mit Leerzeichen getrennt: z. B. "Return", "ctrl+l", "ctrl+a BackSpace". Gibt danach ein Bildschirmfoto zurück.', { keys: z.string().regex(/^[A-Za-z0-9_+\- ]{1,120}$/) },
+        guarded((a: { keys: string }) => act(['xdotool', 'key', '--delay', '40', ...a.keys.trim().split(/\s+/)], `Gedrückt: ${a.keys}.`, 600))),
+      tool('scroll', 'Scrollt an der Stelle x,y. Gibt danach ein Bildschirmfoto zurück.', { ...inScreen, direction: z.enum(['up', 'down', 'left', 'right']), amount: z.number().int().min(1).max(30).optional() },
         guarded((a: { x: number; y: number; direction: 'up' | 'down' | 'left' | 'right'; amount?: number }) =>
-          act(['xdotool', 'mousemove', String(a.x), String(a.y), 'click', '--repeat', String(a.amount ?? 5), { up: '4', down: '5', left: '6', right: '7' }[a.direction]], 'Gescrollt.'))),
-      tool('open_url', 'Öffnet eine Adresse im Browser (Chromium) auf deinem Bildschirm, in einem neuen Tab, falls er schon läuft.', { url: z.string().url().refine((u) => /^https?:\/\//i.test(u), 'Nur http(s)') },
+          act(['xdotool', 'mousemove', String(a.x), String(a.y), 'click', '--repeat', String(a.amount ?? 5), { up: '4', down: '5', left: '6', right: '7' }[a.direction]], 'Gescrollt.', 400))),
+      tool('wait', 'Wartet einige Sekunden (z. B. bis eine Seite oder ein Programm geladen hat) und gibt dann ein Bildschirmfoto zurück.', { seconds: z.number().int().min(1).max(10) },
+        guarded((a: { seconds: number }) => withShot(`${a.seconds} s gewartet.`, a.seconds * 1000))),
+      tool('open_url', 'Öffnet eine Adresse im Browser (Chromium) auf deinem Bildschirm, im aktuellen Tab. Gibt ein Bildschirmfoto zurück; die Bedienelemente liefert danach browser_read.', { url: z.string().url().refine((u) => /^https?:\/\//i.test(u), 'Nur http(s)') },
         guarded(async (a: { url: string }) => {
+          const o = await pw({ action: 'goto', url: a.url, brief: true });
+          if (o.ok) return withShot(o.text, 300);
+          // Without the structure browser (e.g. an old image): the plain way, in a new tab.
           const r = await run(agentId, ['bash', '-c', 'setsid browser "$1" >/dev/null 2>&1 < /dev/null & sleep 2', '_', a.url], { signal });
-          return r.code === 0 ? text(`Geöffnet: ${a.url}. Mach einen Screenshot, um die Seite zu sehen.`) : fail(r.stderr.trim() || 'Browser ließ sich nicht öffnen.');
+          return r.code === 0 ? withShot(`Geöffnet: ${a.url}.`, 500) : fail(o.text || r.stderr.trim() || 'Browser ließ sich nicht öffnen.');
         })),
+      tool('browser_read', 'Liest die Bedienelemente der Seite, die im Browser gerade zu sehen ist: Links, Knöpfe, Eingabefelder, Auswahllisten, jeweils mit Nummer [n], Beschriftung und aktuellem Wert. Mit den Nummern arbeiten browser_click, browser_fill und browser_check. Schneller und genauer als Koordinaten aus dem Bildschirmfoto.', {},
+        guarded(() => pwTool({ action: 'read' }))),
+      tool('browser_text', 'Gibt den sichtbaren Text der aktuellen Seite zurück (zum Lesen von Inhalten, Tabellen, Meldungen).', {},
+        guarded(() => pwTool({ action: 'text' }))),
+      tool('browser_click', 'Klickt auf das Element mit der Nummer aus browser_read. Gibt danach die Bedienelemente der (neuen) Seite zurück.', { ref },
+        guarded((a: { ref: number }) => pwTool({ action: 'click', ref: a.ref }))),
+      tool('browser_fill', 'Füllt ein Eingabefeld (ersetzt den bisherigen Inhalt) oder wählt in einer Auswahlliste die Option mit diesem Text. submit: danach Enter drücken.', { ref, text: z.string().max(10000), submit: z.boolean().optional() },
+        guarded((a: { ref: number; text: string; submit?: boolean }) => pwTool({ action: 'fill', ref: a.ref, text: a.text, submit: !!a.submit }))),
+      tool('browser_check', 'Hakt eine Checkbox oder ein Optionsfeld an (checked true) oder ab (false).', { ref, checked: z.boolean() },
+        guarded((a: { ref: number; checked: boolean }) => pwTool({ action: 'check', ref: a.ref, checked: a.checked }))),
+      tool('browser_back', 'Geht im Browser eine Seite zurück und gibt die Bedienelemente zurück.', {},
+        guarded(() => pwTool({ action: 'back' }))),
     ],
   });
 }
@@ -232,9 +321,10 @@ export function computerServer(agentId: string, workspace: string, signal: Abort
 /** System prompt section for agents with their own computer. */
 export function computerPrompt(): string {
   return `\n\nDEIN RECHNER
-Du hast einen eigenen Linux-Rechner (Debian) mit Bildschirm (${SCREEN.width}×${SCREEN.height}), Chromium, Python 3, Node, git und curl. Dein Arbeitsordner dort ist ${WORKDIR}; es ist derselbe Ordner wie für deine Datei-Werkzeuge.
-- Befehle: mcp__${PC}__shell (statt Bash). Kein sudo; installier Pakete mit pip/npm in deinen Arbeitsordner.
-- Browser: mcp__${PC}__open_url, dann screenshot, click, type, key, scroll. Nach jeder Aktion ein screenshot, bevor du die nächste planst.
-- Auf diesem Rechner bist du nirgends angemeldet. Logins, Käufe und Absenden von Formularen nur, wenn der Mensch es ausdrücklich will.
-- Für reines Lesen von Webseiten sind WebSearch/WebFetch schneller; den Browser nimmst du, wenn eine Seite Klicks oder JavaScript braucht.`;
+Du hast einen eigenen Linux-Rechner (Debian) mit Bildschirm (${SCREEN.width}×${SCREEN.height}), Chromium, Python 3, Node, git und curl. Dein Arbeitsordner dort ist ${WORKDIR}; es ist derselbe Ordner wie für deine Datei-Werkzeuge. Browser-Profil und installierte Programme bleiben erhalten.
+- Befehle: mcp__${PC}__shell (statt Bash). Kein sudo; Pakete mit pip install --user oder npm im Arbeitsordner.
+- Webseiten bedienen: mcp__${PC}__open_url, dann browser_read (Bedienelemente mit Nummern) und browser_click, browser_fill, browser_check per Nummer. Das ist schneller und genauer als Klicken nach Koordinaten. Ändert sich die Seite, gelten die alten Nummern nicht mehr: erneut browser_read. Inhalte liest du mit browser_text.
+- Pixel-Werkzeuge (screenshot, click, type, key, scroll, drag, move, wait, zoom) nimmst du für alles, was browser_read nicht findet: Programme außerhalb des Browsers, Canvas, eingebettete Rahmen, Drag & Drop. click, type, key, scroll, drag, move und wait geben dir das Bildschirmfoto danach gleich mit; ein extra screenshot ist dann nicht nötig.
+- Angemeldet bist du nur dort, wo sich der Mensch über die Live-Ansicht („Bildschirm“) für dich eingeloggt hat; das bleibt erhalten. Brauchst du einen Login, bitte ihn darum. Logins, Käufe und Absenden von Formularen nur, wenn der Mensch es ausdrücklich will.
+- Für reines Lesen von Webseiten ohne Klicks sind WebSearch/WebFetch schneller.`;
 }

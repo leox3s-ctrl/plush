@@ -17,6 +17,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN mkdir -p /home/agent/work && chmod 1777 /home/agent /home/agent/work && chmod 666 /etc/passwd
 
 # Kein Übersetzen-Popup, keine Anmeldung bei Google, kein Passwort- oder Kartenspeicher im Browser des Agenten.
+# Browser über die Seitenstruktur (computer/pw.cjs): playwright-core ohne eigenen Browser, verbindet sich per CDP mit Chromium.
+# Festgelegt auf 1.60: ab 1.62 verlangt Playwright Node 20, Debian bookworm hat Node 18.
+RUN mkdir -p /opt/pw && cd /opt/pw && npm init -y >/dev/null && npm install --omit=dev --no-audit --no-fund playwright-core@1.60 && npm cache clean --force
+COPY pw.cjs /opt/pw/pw.cjs
+
 COPY chromium-policy.json /etc/chromium/policies/managed/teamwerk.json
 COPY start.sh /usr/local/bin/start-computer
 COPY browser /usr/local/bin/browser

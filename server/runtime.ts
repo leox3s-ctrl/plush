@@ -16,7 +16,7 @@ import { linkedinPromptLine } from './linkedin.ts';
 import { mailServer, mailPromptLine, mailReady, MAIL_TOOLS } from './mail.ts';
 import { humanize, toolInfo, readableInput } from './toolinfo.ts';
 import { stepCard, finishCard, scrubCard } from './stepcard.ts';
-import { computerServer, computerPrompt, setBusyCheck, isPcTool, PC, PC_SHELL, PC_SAFE } from './computer.ts';
+import { computerServer, computerPrompt, setBusyCheck, adoptRunning, isPcTool, PC, PC_SHELL, PC_SAFE } from './computer.ts';
 
 type Live = { runId: string; threadId: string; abort: AbortController; text: string; attachments: Attachment[] };
 const running = new Map<string, Live>();
@@ -256,6 +256,16 @@ function stepLabel(name: string, input: any, cons?: ConMap, mails?: MailMap): st
     if (n === `mcp__${PC}__key`) return `Drückt ${short(input.keys, 40)}`;
     if (n === `mcp__${PC}__scroll`) return 'Scrollt';
     if (n === `mcp__${PC}__open_url`) return `Öffnet ${new URL(input.url).hostname} im Browser`;
+    if (n === `mcp__${PC}__zoom`) return 'Schaut sich einen Ausschnitt genauer an';
+    if (n === `mcp__${PC}__move`) return `Zeigt mit der Maus auf ${input.x},${input.y}`;
+    if (n === `mcp__${PC}__drag`) return `Zieht von ${input.x},${input.y} nach ${input.to_x},${input.to_y}`;
+    if (n === `mcp__${PC}__wait`) return `Wartet ${input.seconds} s`;
+    if (n === `mcp__${PC}__browser_read`) return 'Liest die Bedienelemente der Seite';
+    if (n === `mcp__${PC}__browser_text`) return 'Liest den Text der Seite';
+    if (n === `mcp__${PC}__browser_click`) return `Klickt auf Element ${input.ref}`;
+    if (n === `mcp__${PC}__browser_fill`) return `Füllt Feld ${input.ref} aus: ${short(input.text, 40)}`;
+    if (n === `mcp__${PC}__browser_check`) return `${input.checked ? 'Hakt' : 'Entfernt Haken bei'} Element ${input.ref}${input.checked ? ' an' : ''}`;
+    if (n === `mcp__${PC}__browser_back`) return 'Geht im Browser zurück';
     if (n === 'Glob' || n === 'Grep') return 'Durchsucht Dateien';
     if (n === 'hand_off') return `Übergibt an ${short(input.agent, 30)}`;
     if (n === 'ask_human') return 'Fragt dich etwas';
@@ -925,7 +935,9 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   if (offline.length) sys += `\n\nGerade nicht verfügbar (Anmeldung fehlt oder ist abgelaufen): ${offline.join(', ')}. Brauchst du sie, sag dem Menschen, dass er sie unter „Verbindungen“ neu anmelden muss.`;
   const options: any = {
     systemPrompt: sys, cwd, model: modelFor(agent.model), env: childEnv(),
-    settingSources: [], tools: builtin, includePartialMessages: true, maxTurns: 60, abortController: abort,
+    settingSources: [], tools: builtin, includePartialMessages: true, abortController: abort,
+    // Work on the own computer takes many small steps (one per click); 60 would end a form halfway.
+    maxTurns: agent.tools.includes('computer') ? 150 : 60,
     // 'default' so file writes reach canUseTool too; the Freiraum table decides there, read fresh on every call.
     permissionMode: 'default', mcpServers, mcpServersDelivery: 'initialize',
     ...(builtin.includes('Bash') ? { sandbox: shellSandbox(agent.id) } : {}),
@@ -938,7 +950,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       // send is the exception: it asks for an outward approval itself, with the full message as draft.
       const m = splitMcp(toolName), mc = m ? mails.get(m.key) : undefined;
       if (mc && m!.tool === 'send') return { behavior: 'allow', updatedInput: input };
-      // The computer server is in-process too, but its tools act like Bash and go through the Freiraum (screenshot excepted).
+      // The computer server is in-process too, but its tools act like Bash and go through the Freiraum (pure looking excepted, PC_SAFE).
       if (!vars.length && (SAFE.has(toolName) || PC_SAFE.has(toolName) || (ctx?.mcpServer?.source === 'sdk' && !mc && !isPcTool(toolName)) || toolName.startsWith('mcp__team__') || agent.alwaysAllow.includes(toolName))) return { behavior: 'allow', updatedInput: input };
       const names = [...new Set(vars.map((v) => v.name))];
       const req = {
@@ -1069,5 +1081,7 @@ export function recover() {
   for (const r of db.runs) if (r.status === 'running' || r.status === 'waiting') { r.status = 'stopped'; r.endedAt = Date.now(); }
   for (const a of db.approvals) if (a.status === 'open') { a.status = 'expired'; void notifyDecision(a); }
   save();
+  // Computers still running from before the restart: hand them to the idle timer, or they would run forever.
+  void adoptRunning();
 }
 export { publicAgent };

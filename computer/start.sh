@@ -5,6 +5,10 @@
 # Der Container läuft mit der Benutzer-ID des Servers; ohne Eintrag in /etc/passwd stolpern whoami, git und pip.
 whoami >/dev/null 2>&1 || echo "agent:x:$(id -u):$(id -g):Agent:$HOME:/bin/bash" >> /etc/passwd
 
+# Das Home liegt dauerhaft auf dem Server (Logins, installierte Programme). Sperrdateien vom letzten Lauf
+# würden Chromium glauben lassen, das Profil sei noch in Benutzung.
+rm -f "$HOME/.browser/SingletonLock" "$HOME/.browser/SingletonSocket" "$HOME/.browser/SingletonCookie"
+
 # Fenstersystem ohne Hintergrundbild und Taskleiste; der Browser füllt den ganzen Bildschirm.
 mkdir -p "$HOME/.fluxbox"
 cat > "$HOME/.fluxbox/init" <<'EOF'
