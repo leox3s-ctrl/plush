@@ -63,7 +63,7 @@ struct DecideIntent: LiveActivityIntent {
 // MARK: - Aussehen
 
 extension Color {
-    /// "#rrggbb" wie in web/src/styles.css. Unbekanntes wird Glut-Orange.
+    /// "#rrggbb" wie in web/src/styles.css. Unbekanntes wird Logo-Orange.
     init(hex: String) {
         var s = hex.trimmingCharacters(in: .whitespaces)
         if s.hasPrefix("#") { s.removeFirst() }
@@ -74,11 +74,73 @@ extension Color {
         self = Color(red: Double((v >> 16) & 255) / 255, green: Double((v >> 8) & 255) / 255, blue: Double(v & 255) / 255)
     }
 
+    /// Logo-Orange (Favicon, App-Symbol).
     static let ember = Color(hex: "#ec5b2c")
-    static let twBackground = Color(hex: "#121110")
-    static let twCard = Color(hex: "#1a1918")
-    static let twCard2 = Color(hex: "#211f1d")
-    static let twMuted = Color(hex: "#a39d95")
+    /// Glut-Look wie web/src/glut.css: Orange heißt „wartet auf dich“, Weiß heißt „arbeitet“.
+    static let glut = Color(hex: "#fc964c")
+    static let twBackground = Color(hex: "#080808")
+    static let twCard = Color(hex: "#0d0d0d")
+    static let twCard2 = Color(hex: "#141414")
+    static let twLine = Color.white.opacity(0.1)
+    static let twMuted = Color(hex: "#999999")
+    static let twDim = Color(hex: "#808080")
+    static let twBad = Color(hex: "#ff6b6b")
+}
+
+/// Dunkler Knopf mit oranger Lichtkante unten, wie .btn in web/src/glut.css. Beim Drücken wandert das Licht nach oben links.
+struct GlutButtonStyle: ButtonStyle {
+    var tone: Color = .glut
+    var radius: CGFloat = 10
+    func makeBody(configuration: Configuration) -> some View {
+        GlutButtonBody(configuration: configuration, tone: tone, radius: radius)
+    }
+}
+
+private struct GlutButtonBody: View {
+    let configuration: ButtonStyle.Configuration
+    let tone: Color
+    let radius: CGFloat
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        configuration.label
+            .foregroundStyle(.white)
+            .background(shape.fill(Color.twCard2))
+            .overlay(shape.strokeBorder(Color.twLine, lineWidth: 1))
+            .overlay(
+                GeometryReader { g in
+                    shape.strokeBorder(
+                        RadialGradient(colors: [tone, tone.opacity(0)],
+                                       center: configuration.isPressed ? UnitPoint(x: 0.12, y: 0.18) : UnitPoint(x: 0.5, y: 1),
+                                       startRadius: 0, endRadius: g.size.width * 0.45),
+                        lineWidth: 1)
+                }
+                .opacity(enabled ? 1 : 0.35)
+            )
+            .opacity(enabled ? 1 : 0.5)
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .animation(.timingCurve(0.2, 0.7, 0.3, 1, duration: 0.6), value: configuration.isPressed)
+    }
+}
+
+/// Punktraster als Hintergrund, wie auf den Glut-Seiten.
+struct DotGrid: View {
+    var spacing: CGFloat = 22
+    var body: some View {
+        Canvas { ctx, size in
+            var x: CGFloat = spacing / 2
+            while x < size.width {
+                var y: CGFloat = spacing / 2
+                while y < size.height {
+                    ctx.fill(Path(ellipseIn: CGRect(x: x - 0.75, y: y - 0.75, width: 1.5, height: 1.5)), with: .color(.white.opacity(0.07)))
+                    y += spacing
+                }
+                x += spacing
+            }
+        }
+        .allowsHitTesting(false)
+    }
 }
 
 /// Sechseck aus dem Favicon (40er Raster).

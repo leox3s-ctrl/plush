@@ -117,6 +117,22 @@ export function App() {
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   }, []);
   useEffect(() => setNav(false), [route, arg]);
+  // Schmal und mit Finger (iPhone): vom linken Rand nach rechts wischen öffnet die Seitenleiste, nach links wischen schließt sie.
+  useEffect(() => {
+    const narrow = matchMedia('(max-width: 860px) and (pointer: coarse)');
+    let x0 = -1, y0 = 0, fromEdge = false;
+    const start = (e: TouchEvent) => { if (!narrow.matches || e.touches.length !== 1) { x0 = -1; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; fromEdge = x0 < 28; };
+    const move = (e: TouchEvent) => {
+      if (x0 < 0) return;
+      const dx = e.touches[0].clientX - x0, dy = Math.abs(e.touches[0].clientY - y0);
+      if (dy > 40) { x0 = -1; return; }
+      if (fromEdge && dx > 50) { setNav(true); x0 = -1; }
+      else if (dx < -60 && document.querySelector('.app.nav-open')) { setNav(false); x0 = -1; }
+    };
+    addEventListener('touchstart', start, { passive: true });
+    addEventListener('touchmove', move, { passive: true });
+    return () => { removeEventListener('touchstart', start); removeEventListener('touchmove', move); };
+  }, []);
   useEffect(() => { if (s) for (const a of s.agents) if (seenNow()[a.id] === undefined) markSeen(a.id, Math.max(0, ...s.messages.filter((m) => m.agentId === a.id).map((m) => m.ts))); }, [s?.agents.length]);
   const agent = s && route === 'a' ? s.agents.find((a) => a.id === arg) : undefined;
   const seenMap = seenNow();
@@ -376,7 +392,7 @@ function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'c
           {agent.tools.includes('computer') && <button role="tab" aria-selected={tab === 'screen'} aria-label="Bildschirm" onClick={() => setTab('screen')}><Icon n="laptop" size={15} /><span>Bildschirm</span></button>}
           <button role="tab" aria-selected={tab === 'setup'} aria-label="Einstellungen" onClick={() => setTab('setup')}><Icon n="gear" size={15} /><span>Einstellungen</span></button>
         </div>
-        {agent.isChief && <Crew s={s} />}
+        <Crew s={s} here={agent} />
       </header>
       {/* Details öffnen sich als Panel rechts neben dem Chat; die Gespräche stehen links unter dem Agenten. */}
       {tab === 'screen' ? <Suspense fallback={null}><Screen s={s} agent={agent} /></Suspense>
@@ -385,17 +401,22 @@ function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'c
   );
 }
 
-/** Leitstand im Kopf der Koordination: das ganze Team mit Zustand, ein Klick öffnet den jeweiligen Chat. */
-function Crew({ s }: { s: State }) {
+/** Leitstand im Kopf jedes Agenten-Chats: das Team mit Zustand, ein Tipp wechselt zum jeweiligen Chat.
+ *  Bei der Koordination stehen die anderen Agenten, bei allen anderen das ganze Team mit der Koordination vorn; der offene Agent ist markiert. */
+function Crew({ s, here }: { s: State; here: AgentT }) {
   const gone = usePending();
-  const team = s.agents.filter((a) => !a.isChief && !gone(a.id));
-  if (!team.length) return null;
+  const cur = useRef<HTMLButtonElement>(null);
+  const team = s.agents.filter((a) => !gone(a.id) && !(here.isChief && a.isChief)).sort((a, b) => Number(b.isChief) - Number(a.isChief));
+  // Auf schmalen Bildschirmen scrollt die Leiste seitlich: den offenen Agenten sichtbar machen.
+  useEffect(() => { cur.current?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [here.id]);
+  if (team.length < (here.isChief ? 1 : 2)) return null;
   return (
     <nav className="crew" aria-label="Dein Team">
-      <span>Dein Team</span>
+      <span>{here.isChief ? 'Dein Team' : 'Team'}</span>
       {team.map((a) => {
         const st = statusOf(s, a.id);
-        return <button key={a.id} className={'crew-m s-' + st} onClick={() => go('a/' + a.id)} title={`${a.name}: ${STATUS[st]}`}><Bot color={a.color} seed={a.id} status={st} size={20} />{a.name}</button>;
+        const on = a.id === here.id;
+        return <button key={a.id} ref={on ? cur : undefined} className={'crew-m s-' + st + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} onClick={() => !on && go('a/' + a.id)} title={`${a.name}: ${STATUS[st]}`}><Bot color={a.color} seed={a.id} status={st} size={20} />{a.name}</button>;
       })}
     </nav>
   );

@@ -23,13 +23,21 @@ final class WebController: NSObject {
         super.init()
         ucc.addScriptMessageHandler(BridgeHandler(owner: self), contentWorld: .page, name: "teamwerk")
         ucc.addUserScript(WKUserScript(source: Self.chromeScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        ucc.addUserScript(WKUserScript(source: Self.viewportScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         view.navigationDelegate = self
         view.uiDelegate = self
         view.isOpaque = false
         view.backgroundColor = .clear
         view.scrollView.backgroundColor = .clear
         view.scrollView.contentInsetAdjustmentBehavior = .never
-        view.allowsBackForwardNavigationGestures = true
+        // Wie eine App: die Seite als Ganzes federt nicht nach, rutscht nicht seitlich und lässt sich nicht zoomen.
+        // Gescrollt wird in der Web-App selbst (Chat, Seiten), dort bleibt das normale Nachfedern.
+        view.scrollView.bounces = false
+        view.scrollView.alwaysBounceHorizontal = false
+        view.scrollView.showsHorizontalScrollIndicator = false
+        view.scrollView.bouncesZoom = false
+        // Vom linken Rand wischen öffnet in der Web-App die Seitenleiste (App.tsx), nicht „Zurück“.
+        view.allowsBackForwardNavigationGestures = false
         view.allowsLinkPreview = false
         #if DEBUG
         view.isInspectable = true
@@ -104,6 +112,15 @@ final class WebController: NSObject {
         }
     }
 
+    /// Kein Zoom, auch nicht beim Antippen eines Textfelds (das verschiebt sonst die ganze Seite).
+    private static let viewportScript = """
+    (function () {
+      var m = document.querySelector('meta[name=viewport]');
+      if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.appendChild(m); }
+      m.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
+    })();
+    """
+
     /// Meldet die Hintergrundfarbe ganz oben und ganz unten auf der Seite, damit Statusleiste und Home-Leiste passen.
     private static let chromeScript = """
     (function () {
@@ -148,6 +165,29 @@ extension WebController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if webView.url.map(isServer) == true { AppModel.shared.loadError = nil }
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        Self.hideKeyboardBar(in: webView)
+    }
+
+    /// Die Leiste „˄ ˅ ✓“ über der Tastatur gibt es nur im Browser. Dafür bekommt die Inhaltsansicht der WebView
+    /// eine Unterklasse ohne inputAccessoryView (bekannter Weg, nutzt nur öffentliche Laufzeit-Funktionen).
+    private static func hideKeyboardBar(in webView: WKWebView) {
+        guard let content = webView.scrollView.subviews.first(where: { String(describing: type(of: $0)).hasPrefix("WKContent") }) else { return }
+        let base: AnyClass = type(of: content)
+        let name = "TW_" + NSStringFromClass(base)
+        if NSStringFromClass(base).hasPrefix("TW_") { return }
+        var cls: AnyClass? = NSClassFromString(name)
+        if cls == nil, let made = objc_allocateClassPair(base, name, 0) {
+            let block: @convention(block) (AnyObject) -> AnyObject? = { _ in nil }
+            let imp = imp_implementationWithBlock(block)
+            let sel = #selector(getter: UIResponder.inputAccessoryView)
+            if let m = class_getInstanceMethod(UIResponder.self, sel) {
+                class_addMethod(made, sel, imp, method_getTypeEncoding(m))
+            }
+            objc_registerClassPair(made)
+            cls = made
+        }
+        if let cls { object_setClass(content, cls) }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

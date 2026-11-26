@@ -122,7 +122,7 @@ export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
       <div className="wsm-sec" role="presentation">Profil</div>
       <button className="wsm-head" role="menuitem" onClick={() => to('settings/profil')}>
         <Face m={me} size={34} />
-        <span className="grow"><b>{me.name}</b><small>{[account, role].filter(Boolean).join(' · ') || 'Nur auf diesem Rechner'}</small></span>
+        <span className="grow"><b>{me.name}</b><small>{[account, role].filter(Boolean).join(' · ') || 'Nur auf diesem Gerät'}</small></span>
         <Icon n="chev" size={15} />
       </button>
       <div className="wsm-group wsm-me">
@@ -177,7 +177,7 @@ const SECTIONS: Section[] = [
   { id: 'team', label: 'Allgemein', icon: 'board', scope: 'Gilt für alle, die dieses Teamwerk benutzen.', group: 'team' },
   { id: 'modelle', label: 'Modelle', icon: 'cpu', scope: 'Worauf deine Agenten laufen. Gilt für das ganze Team.', group: 'team' },
   { id: 'freiraum', label: 'Freiraum', icon: 'shield', scope: 'Wie viel deine Agenten ohne dich tun dürfen.', group: 'team' },
-  { id: 'benachrichtigungen', label: 'Benachrichtigungen', icon: 'inbox', scope: 'Browser-Hinweise gelten nur hier, Telegram und Ruhezeiten für das ganze Team.', group: 'team' },
+  { id: 'benachrichtigungen', label: 'Benachrichtigungen', icon: 'inbox', scope: inIOS ? 'Ton und Konfetti gelten nur hier, Telegram und Ruhezeiten für das ganze Team.' : 'Browser-Hinweise gelten nur hier, Telegram und Ruhezeiten für das ganze Team.', group: 'team' },
   { id: 'daten', label: 'Daten & Nutzung', icon: 'runs', scope: 'Verbrauch, Speicher und Sicherung.', group: 'team' },
 ];
 const GROUPS: [Section['group'], string][] = [['me', 'Dein Profil'], ['team', 'Teamwerk']];
@@ -186,7 +186,8 @@ const GROUPS: [Section['group'], string][] = [['me', 'Dein Profil'], ['team', 'T
 export function Settings({ s, section, onKeys, models, freiraum }: { s: State; section?: string; onKeys: () => void; models: ReactNode; freiraum: ReactNode }) {
   const cur = SECTIONS.find((x) => x.id === section) ?? SECTIONS.find((x) => x.id === 'team')!;
   return (
-    <div className="page settings">
+    // Schmal (iPhone): ohne Abschnitt in der Adresse zeigt die Seite nur die Liste, mit Abschnitt nur den Abschnitt (mobile.css).
+    <div className={'page settings' + (section && SECTIONS.some((x) => x.id === section) ? ' has-sec' : '')}>
       <header className="title"><div className="grow"><h1>Einstellungen</h1></div></header>
       <div className="set-grid">
         <nav className="set-nav" aria-label="Einstellungen">
@@ -195,12 +196,13 @@ export function Settings({ s, section, onKeys, models, freiraum }: { s: State; s
               <span className="set-nav-label">{title}</span>
               {SECTIONS.filter((x) => x.group === g).map((x) => (
                 <button key={x.id} className={'nav' + (cur.id === x.id ? ' on' : '')} aria-current={cur.id === x.id ? 'page' : undefined} onClick={() => go('settings/' + x.id)}>
-                  <Icon n={x.icon} size={16} /><span>{x.label}</span>
+                  <Icon n={x.icon} size={16} /><span>{x.label}</span><span className="set-chev"><Icon n="chev" size={14} /></span>
                 </button>))}
             </Fragment>))}
           <button className="nav set-keys" onClick={onKeys}><Icon n="menu" size={16} /><span>Tastenkürzel</span><kbd>?</kbd></button>
         </nav>
         <div className="set-body" key={cur.id}>
+          <button className="set-back" onClick={() => go('settings')}><span><Icon n="chev" size={16} /></span>Einstellungen</button>
           <header className="set-head"><h2>{cur.label}</h2><p className="mut">{cur.scope}</p></header>
           {cur.id === 'profil' && <ProfileSection s={s} />}
           {cur.id === 'team' && <TeamSection s={s} />}
@@ -478,13 +480,14 @@ function AlertsSection() {
   const btn = useRef<HTMLButtonElement>(null);
   return (
     <section className="card">
-      <h3>In diesem Browser</h3>
-      <Toggle on={p.desktop && perm === 'granted'} title="Desktop-Benachrichtigungen" onClick={toggleDesktop}
-        sub={perm === 'denied' ? 'Im Browser blockiert. Erlaub sie in den Website-Einstellungen.' : 'Neue Freigaben, fertige Läufe und Fehler, solange Teamwerk im Hintergrund ist.'} />
+      {/* In der iPhone-App kommen Mitteilungen und die Zahl am Symbol nativ (ios/Notifier.swift): Browser-Schalter ausblenden. */}
+      <h3>{inIOS ? 'In dieser App' : 'In diesem Browser'}</h3>
+      {!inIOS && <Toggle on={p.desktop && perm === 'granted'} title="Desktop-Benachrichtigungen" onClick={toggleDesktop}
+        sub={perm === 'denied' ? 'Im Browser blockiert. Erlaub sie in den Website-Einstellungen.' : 'Neue Freigaben, fertige Läufe und Fehler, solange Teamwerk im Hintergrund ist.'} />}
       <Toggle on={p.sound} title="Ton bei neuer Freigabe" sub="Ein kurzer, leiser Zweiklang." onClick={() => { setPrefs({ sound: !p.sound }); if (!p.sound) chime(); }}>
         <button className="btn ghost small" onClick={chime}><Icon n="play" size={12} />Anhören</button>
       </Toggle>
-      <Toggle on={p.favicon} title="Zähler im Tab-Symbol" sub="Offene Freigaben und neue Antworten erscheinen am Symbol im Browser-Tab." onClick={() => setPrefs({ favicon: !p.favicon })} />
+      {!inIOS && <Toggle on={p.favicon} title="Zähler im Tab-Symbol" sub="Offene Freigaben und neue Antworten erscheinen am Symbol im Browser-Tab." onClick={() => setPrefs({ favicon: !p.favicon })} />}
       <Toggle on={p.confetti} title="Konfetti bei leerer Inbox" sub="Kleine Belohnung, wenn du die letzte Anfrage entschieden hast." onClick={() => setPrefs({ confetti: !p.confetti })}>
         <button ref={btn} className="btn ghost small" onClick={() => confetti(btn.current)}>Ausprobieren</button>
       </Toggle>

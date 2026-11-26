@@ -11,64 +11,86 @@ struct SetupView: View {
     var body: some View {
         ZStack {
             Color.twBackground.ignoresSafeArea()
+            DotGrid().ignoresSafeArea()
+                .mask(RadialGradient(colors: [.black, .clear], center: .top, startRadius: 0, endRadius: 520).ignoresSafeArea())
             ScrollView {
-                VStack(spacing: 18) {
-                    HexBot().frame(width: 76, height: 76).padding(.top, 72)
-                    Text("Teamwerk").font(.system(size: 32, weight: .bold)).foregroundStyle(.white)
+                VStack(spacing: 0) {
+                    HexBot().frame(width: 64, height: 64)
+                        .shadow(color: Color.ember.opacity(0.35), radius: 24, y: 6)
+                        .padding(.top, 76)
+                        .padding(.bottom, 26)
+                    GlutLabel(text: "iPhone-App")
+                        .padding(.bottom, 10)
+                    Text("Teamwerk")
+                        .font(.system(size: 36, weight: .medium))
+                        .tracking(-1.4)
+                        .foregroundStyle(.white)
+                        .padding(.bottom, 10)
                     Text("Verbinde die App mit deinem Teamwerk-Server. Deine Agenten arbeiten dort weiter, die App ist dein Fenster dorthin.")
-                        .font(.system(size: 15))
+                        .font(.system(size: 15, weight: .medium))
+                        .tracking(-0.2)
+                        .lineSpacing(2)
                         .foregroundStyle(Color.twMuted)
                         .multilineTextAlignment(.center)
-                        .padding(.bottom, 10)
+                        .padding(.bottom, 32)
 
-                    TextField("", text: $address, prompt: Text("teamwerk.firma.de").foregroundStyle(Color.twMuted.opacity(0.6)))
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                        .textContentType(.URL)
-                        .submitLabel(.go)
-                        .focused($focused)
-                        .onSubmit { connect(address) }
-                        .onChange(of: address) { error = nil }
-                        .font(.system(size: 17, design: .monospaced))
-                        .foregroundStyle(.white)
-                        .padding(14)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Color.twCard))
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.1)))
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Server-Adresse").font(.system(size: 13, weight: .medium)).foregroundStyle(Color.twMuted)
+                        TextField("", text: $address, prompt: Text("teamwerk.firma.de").foregroundStyle(Color.twDim.opacity(0.7)))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                            .textContentType(.URL)
+                            .submitLabel(.go)
+                            .focused($focused)
+                            .onSubmit { connect(address) }
+                            .onChange(of: address) { error = nil }
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .frame(height: 48)
+                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(hex: "#0f0f0f")))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(focused ? Color.white.opacity(0.22) : Color.twLine, lineWidth: 1))
+                            .animation(.easeOut(duration: 0.15), value: focused)
+                    }
+                    .padding(.bottom, 12)
 
                     if let error {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .font(.system(size: 14))
-                            .foregroundStyle(Color(hex: "#ff8a6b"))
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Color.twBad)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.bottom, 12)
                     }
 
                     Button { connect(address) } label: {
                         Group {
-                            if busy == address && busy != nil { ProgressView().tint(.black) } else { Text("Verbinden") }
+                            if busy == address && busy != nil { ProgressView().tint(.white) } else { Text("Verbinden") }
                         }
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 16, weight: .medium))
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Color.ember))
-                        .foregroundStyle(.black)
+                        .frame(height: 48)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(GlutButtonStyle())
                     .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || busy != nil)
-                    .opacity(address.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
 
                     if !model.servers.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Gespeicherte Server").font(.system(size: 13, weight: .medium)).foregroundStyle(Color.twMuted)
                             ForEach(model.servers, id: \.self) { u in
-                                HStack {
-                                    Image(systemName: "server.rack").foregroundStyle(Color.twMuted)
-                                    Text(u.port.map { "\(u.host ?? ""):\($0)" } ?? u.host ?? u.absoluteString).font(.system(size: 15, design: .monospaced)).foregroundStyle(.white).lineLimit(1)
+                                HStack(spacing: 12) {
+                                    Image(systemName: "server.rack").font(.system(size: 14)).foregroundStyle(Color.twDim)
+                                    Text(u.port.map { "\(u.host ?? ""):\($0)" } ?? u.host ?? u.absoluteString)
+                                        .font(.system(size: 15, weight: .medium)).foregroundStyle(.white).lineLimit(1)
                                     Spacer()
                                     if busy == u.absoluteString { ProgressView().tint(.white) }
-                                    else { Image(systemName: "chevron.right").foregroundStyle(Color.twMuted) }
+                                    else { Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.twDim) }
                                 }
-                                .padding(14)
-                                .background(RoundedRectangle(cornerRadius: 12).fill(Color.twCard))
+                                .padding(.horizontal, 14)
+                                .frame(height: 50)
+                                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.twCard))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
                                 .contentShape(Rectangle())
                                 .onTapGesture { connect(u.absoluteString) }
                                 .contextMenu {
@@ -76,13 +98,14 @@ struct SetupView: View {
                                 }
                             }
                         }
-                        .padding(.top, 18)
+                        .padding(.top, 34)
                     }
                 }
                 .padding(.horizontal, 24)
                 .frame(maxWidth: 480)
                 .frame(maxWidth: .infinity)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .preferredColorScheme(.dark)
     }
@@ -106,28 +129,46 @@ struct OfflineView: View {
 
     var body: some View {
         ZStack {
-            Color.twBackground.opacity(0.94).ignoresSafeArea()
+            Color.twBackground.opacity(0.96).ignoresSafeArea()
             VStack(spacing: 14) {
-                HexBot(color: Color(hex: "#64748a")).frame(width: 56, height: 56)
+                HexBot(color: Color(hex: "#64748a")).frame(width: 52, height: 52).opacity(0.8)
                 Text(message)
-                    .font(.system(size: 15))
+                    .font(.system(size: 16, weight: .medium))
+                    .tracking(-0.2)
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                 if let host = model.server?.host {
-                    Text(host).font(.system(size: 13, design: .monospaced)).foregroundStyle(Color.twMuted)
+                    Text(host).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.twMuted)
                 }
                 HStack(spacing: 10) {
-                    Button("Jetzt versuchen") { model.web.reload() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.ember)
-                    Button("Server ändern") { model.disconnect() }
-                        .buttonStyle(.bordered)
-                        .tint(.white)
+                    Button { model.web.reload() } label: {
+                        Text("Jetzt versuchen").font(.system(size: 15, weight: .medium)).padding(.horizontal, 16).frame(height: 42)
+                    }
+                    .buttonStyle(GlutButtonStyle())
+                    Button { model.disconnect() } label: {
+                        Text("Server ändern").font(.system(size: 15, weight: .medium)).padding(.horizontal, 16).frame(height: 42)
+                    }
+                    .buttonStyle(GlutButtonStyle(tone: .white.opacity(0.35)))
                 }
-                .padding(.top, 6)
+                .padding(.top, 8)
             }
             .padding(32)
         }
         // Kein preferredColorScheme hier: Das würde auch das Farbschema der Seite darunter umstellen.
+    }
+}
+
+/// Kleines Label mit Verlauf Orange → Weiß, wie die Abschnittslabels der Glut-Seiten.
+struct GlutLabel: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.system(size: 13, weight: .medium))
+            .tracking(-0.1)
+            .foregroundStyle(LinearGradient(colors: [.glut, .white], startPoint: .leading, endPoint: .trailing))
+            .padding(.horizontal, 10)
+            .frame(height: 26)
+            .background(Capsule().fill(Color.twCard))
+            .overlay(Capsule().strokeBorder(Color.twLine, lineWidth: 1))
     }
 }

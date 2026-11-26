@@ -1,0 +1,121 @@
+/* Teamwerk auf dem iPhone (und jedem schmalen Fenster). Wird als letztes Stylesheet geladen (main.tsx),
+   damit spätere Desktop-Regeln aus glut.css & Co. die Handy-Ansicht nicht mehr überschreiben.
+   Ziel: alles passt in die Breite, nichts muss seitlich gewischt werden, es fühlt sich wie eine App an. */
+
+/* ---------- Finger statt Maus: keine Tastenkürzel-Hinweise, kein Antipp-Blitz, kein Zoom beim Tippen ---------- */
+@media (hover: none) and (pointer: coarse) {
+  html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  kbd, .keys, .set-nav .set-keys { display: none !important; }
+  button, .nav, .btn, .tabs, .crew-m, .side a, .side button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* Fokusrahmen nur für Tastatur: beim Antippen bleibt sonst ein oranger Rahmen stehen. */
+  .wsm :focus-visible, .side :focus-visible, .set-nav :focus-visible { outline: none; box-shadow: none; }
+  /* iOS zoomt in jedes Feld mit weniger als 16 px Schrift. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select, [contenteditable='true'] { font-size: max(16px, 1em) !important; }
+}
+
+/* Die iPhone-App (ios/) setzt .tw-ios: nichts darf seitlich wegrutschen oder nachfedern. */
+.tw-ios, .tw-ios body { overflow-x: hidden; overscroll-behavior: none; }
+
+@media (max-width: 860px) {
+  /* ---------- Gerüst: Seitentitel sitzt in derselben Zeile wie der Menüknopf ---------- */
+  .main { overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+  /* Menüknopf scrollt mit dem Titel weg (wie eine Navigationsleiste); die Seitenleiste öffnet auch per Wisch vom linken Rand. */
+  .menu { top: 12px; left: 12px; }
+  .page { padding: 12px 16px 48px; gap: 16px; }
+  .page > .title, .page > header.title { padding-left: 50px; min-height: 38px; flex-wrap: wrap; row-gap: 10px; }
+  .page > .title > .grow { flex: 1 1 100%; flex-direction: column; align-items: flex-start; gap: 3px; }
+  .page > .title h1 { font-size: 23px; line-height: 38px; }
+  /* Unterzeile und Knöpfe des Titels laufen unter dem Menüknopf über die volle Breite. */
+  .page > .title > .grow > p { margin-left: -50px; width: calc(100% + 50px); }
+  .page > .title > :not(.grow) { margin-left: -50px; }
+  .page > .title > :not(.grow) ~ :not(.grow) { margin-left: 0; }
+
+  /* ---------- Einstellungen: Liste wie in der iOS-Einstellungen-App, ein Abschnitt pro Seite ---------- */
+  .settings .set-grid { display: block; }
+  .settings .set-nav { position: static; flex-direction: column; overflow: visible; gap: 0; background: var(--card); border-radius: var(--r-panel); box-shadow: inset 0 0 0 1px var(--line); padding: 4px 0; }
+  .settings .set-nav-label { display: block; padding: 14px 16px 6px; }
+  .settings .set-nav-label:first-child { padding-top: 10px; }
+  .settings .set-nav .nav { width: 100%; height: 48px; padding: 0 16px; gap: 12px; border-radius: 0; font-size: 15.5px; background: none !important; box-shadow: none !important; color: var(--fg); }
+  .settings .set-nav .nav + .nav { border-top: 1px solid var(--line); }
+  .settings .set-nav .nav > span:not(.set-chev) { flex: 1; text-align: left; }
+  .settings .set-nav .nav .set-chev { display: inline-flex; flex: none; margin-left: auto; color: var(--dim); }
+  .settings .set-nav .nav:active { background: var(--hover) !important; }
+  .settings.has-sec .set-nav, .settings:not(.has-sec) .set-body { display: none; }
+  .settings.has-sec > .title { display: none; }
+  .settings .set-back { display: inline-flex; align-items: center; gap: 2px; align-self: flex-start; height: 38px; margin: 0 0 -4px 46px; padding: 0 8px 0 2px; color: var(--fg2); font-size: 15px; font-weight: 500; }
+  .settings .set-back > span { display: inline-flex; transform: rotate(180deg); }
+  .settings .set-head h2 { font-size: 23px; letter-spacing: -0.03em; }
+  .settings .set-body { max-width: none; }
+  /* Zeilen mit Auswahl (Design, Dichte, Akzentfarbe …): Text oben in voller Breite, Bedienelement darunter.
+     Schalter (Toggle) bleiben rechts, wie in der iOS-Einstellungen-App. */
+  .prow-main.static { flex-wrap: wrap; row-gap: 10px; }
+  .prow-main.static > .grow { flex: 1 1 100%; min-width: 0; }
+  .prow-main.static > .seg { width: 100%; }
+  .prow-main.static > .sel, .prow-main.static > select, .prow-main.static > input { width: 100%; flex: 1 1 100%; }
+  .prow-main > .grow small { display: block; }
+  /* Kartentitel mit Zusatz („Pro Agent  Ohne eigene Wahl …“): Zusatz in eigene Zeile. */
+  .card > h3:has(> small) { flex-wrap: wrap; row-gap: 2px; }
+  .card > h3 > small { flex-basis: 100%; margin: 0; }
+  /* Freiraum pro Agent: Name in voller Breite, Auswahl darunter. */
+  .fr-row { flex-wrap: wrap; row-gap: 8px; padding: 12px 0; }
+  .fr-row > .grow { flex: 1 1 0; }
+  .fr-row .sel, .fr-row .fr-ro { flex: 1 1 100%; margin-left: 37px; }
+
+  /* ---------- Wissen: Seiten als Leiste oben, die Seite darunter in voller Breite ---------- */
+  .brain, .kb-page .brain { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .kb-list { position: static; flex-direction: row; overflow-x: auto; gap: 6px; margin: 0 -16px; padding: 0 16px 2px; scrollbar-width: none; }
+  .kb-list::-webkit-scrollbar { display: none; }
+  .kb-item { flex: none; width: auto; max-width: 220px; }
+
+  /* ---------- Agent-Panel (Einstellungen eines Agenten): ganzer Bildschirm wie eine eigene Seite ---------- */
+  .apanel { width: 100vw; border-left: 0; z-index: 70; }
+
+  /* ---------- Inbox: große Daumen-Knöpfe, Filter passen in die Breite ---------- */
+  .approval .actions { flex-wrap: wrap; }
+  .approval .actions > .btn { flex: 1 1 0; justify-content: center; min-height: 44px; }
+  .approval .answer { flex-wrap: wrap; }
+  .approval .answer > input { flex: 1 1 100%; }
+  .approval .answer > .btn { flex: 1 1 0; justify-content: center; min-height: 44px; }
+  .ib-log-head { flex-wrap: wrap; gap: 10px; }
+  .ib-log-head .seg { width: 100%; }
+  .ib-log-head .seg button { justify-content: center; padding-inline: 4px; font-size: 13px; }
+  .ib-log-head .seg em { display: none; }
+
+  /* ---------- Profil- und Teamwerk-Menü: fast volle Breite, alles darin passt ---------- */
+  .wsm { left: 10px; right: 10px; width: auto; max-height: calc(100dvh - 80px); overscroll-behavior: contain; }
+  .wsm-look { flex-wrap: wrap; gap: 10px; }
+  .wsm-look .seg { flex: 1 1 auto; }
+  .wsm-item, .wsm-row, .wsm-head { min-height: 44px; }
+
+  /* ---------- Verbindungen: Suche über die volle Breite, „Anmelden“ rutscht in die zweite Zeile ---------- */
+  .cx-search { width: 100%; flex: 1 1 100%; }
+  .cx-line { flex-wrap: wrap; row-gap: 8px; }
+  .cx-name { flex: 1 1 0; }
+  .cx-line > .btn.small { order: 9; margin-left: 52px; }
+
+  /* ---------- Aktivität: Agenten-Symbol in der Heatmap bleibt sichtbar, „Jetzt“ überdeckt kein Datum ---------- */
+  .hm-row .tl-name > span.bot { display: inline-block; }
+  .hm-row .tl-name { justify-content: center; padding: 0; }
+  .hm-now-lbl { display: none; }
+
+  /* ---------- Unterseiten mit „‹ Zurück“ (Lauf, Automation …): Link neben dem Menüknopf, Kopf bricht um ---------- */
+  .page > .back { align-self: flex-start; display: inline-flex; align-items: center; min-height: 38px; margin: 0 0 -6px 50px; font-size: 15px; }
+  .run-head { flex-wrap: wrap; row-gap: 10px; }
+  .run-head > .grow { flex: 1 1 calc(100% - 60px); min-width: 0; }
+  .run-head h1 { font-size: 22px; }
+  .run-head > .pill, .run-head > [class*='pill'] { margin-left: 50px; }
+
+  /* ---------- Werkstatt: randlos wie die übrigen Seiten ---------- */
+  .app.werk .main { margin: 0; border: 0; border-radius: 0; }
+
+  /* ---------- Toasts und Knöpfe unten nicht unter der Home-Leiste ---------- */
+  .toast { bottom: calc(16px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); }
+}
+
+/* Breite Desktop-Dinge, die im iPhone-Fenster keinen Sinn haben. */
+@media (max-width: 860px) {
+  .settings .set-back { display: inline-flex; }
+}
+@media (min-width: 861px) {
+  .settings .set-back, .settings .set-nav .set-chev { display: none; }
+}

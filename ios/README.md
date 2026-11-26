@@ -8,6 +8,7 @@ Dünner Client (SwiftUI) für einen laufenden Teamwerk-Server, wie die Mac-App i
 - **Dynamic Island und Sperrbildschirm** (`Widget/`, `LiveActivities.swift`): Live-Aktivität mit der ältesten offenen Freigabe (Freigeben/Ablehnen direkt in der Insel), sonst wer gerade woran arbeitet. Endet, wenn nichts mehr offen ist und niemand arbeitet.
 - **Antworten:** Die App kennt keine Zugangsdaten. Knöpfe aus Mitteilung und Insel landen in einer Warteschlange (`Actions.swift`), die Seite holt sie mit `take_actions` ab und schickt sie mit ihrer Anmeldung (`web/src/native-sync.ts`, derselbe Weg wie auf dem Mac).
 - Links nach außen öffnen sich in Safari.
+- **App-Gefühl:** Die WebView zoomt nicht, federt als Ganzes nicht nach, zeigt über der Tastatur keine Browser-Leiste und öffnet beim Wischen vom linken Rand die Seitenleiste statt „Zurück“ (`WebController.swift`). Das Handy-Layout der Web-App steht gesammelt in `web/src/mobile.css`, das als letztes Stylesheet geladen wird.
 
 ## Grenze ohne Push
 

@@ -81,12 +81,12 @@ struct TeamwerkLiveActivity: Widget {
                 ZStack(alignment: .topTrailing) {
                     HexBot(color: leadColor(s)).frame(width: 22, height: 22)
                     if s.open > 0 {
-                        Circle().fill(Color.ember).frame(width: 8, height: 8).offset(x: 3, y: -2)
+                        Circle().fill(Color.glut).frame(width: 8, height: 8).offset(x: 3, y: -2)
                     }
                 }
             }
             .widgetURL(link(s))
-            .keylineTint(leadColor(s))
+            .keylineTint(s.open > 0 ? Color.glut : .white)
         }
     }
 }
@@ -103,7 +103,7 @@ struct CountPill: View {
         .foregroundStyle(.black)
         .padding(.horizontal, 7)
         .padding(.vertical, 3)
-        .background(Capsule().fill(Color.ember))
+        .background(Capsule().fill(Color.glut))
     }
 }
 
@@ -115,13 +115,14 @@ struct CompactTrailing: View {
                 Image(systemName: "hand.raised.fill").font(.system(size: 11, weight: .bold))
                 Text("\(s.open)").font(.system(size: 14, weight: .bold, design: .rounded)).monospacedDigit()
             }
-            .foregroundStyle(Color.ember)
+            .foregroundStyle(Color.glut)
         } else if !s.working.isEmpty {
             HStack(spacing: 3) {
                 Image(systemName: "ellipsis").font(.system(size: 11, weight: .heavy))
                 if s.working.count > 1 { Text("\(s.working.count)").font(.system(size: 13, weight: .semibold, design: .rounded)) }
             }
-            .foregroundStyle(Color(hex: s.working[0].color))
+            // Weiß = arbeitet (Glut-Regel), Orange bleibt für „wartet auf dich“.
+            .foregroundStyle(.white)
         } else {
             Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.twMuted)
         }
@@ -189,13 +190,14 @@ struct Decide: View {
             if let verb = top.approve {
                 Button(intent: DecideIntent(approvalId: top.id, decision: "approve")) {
                     Text(verb).font(.system(size: 14, weight: .semibold)).lineLimit(1).frame(maxWidth: .infinity)
+                        .foregroundStyle(Color.twBackground)
                 }
-                .tint(.ember)
+                .tint(.glut)
                 .buttonStyle(.borderedProminent)
                 Button(intent: DecideIntent(approvalId: top.id, decision: "deny")) {
                     Text("Ablehnen").font(.system(size: 14, weight: .medium)).frame(maxWidth: .infinity)
                 }
-                .tint(.white.opacity(0.18))
+                .tint(.white.opacity(0.14))
                 .buttonStyle(.borderedProminent)
             } else {
                 Link(destination: URL(string: "teamwerk://inbox")!) {
