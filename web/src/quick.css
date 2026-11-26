@@ -1,0 +1,14 @@
+/* Schnell-Eingabe aus der Koordinator-Karte: die Befehlspalette, nur mit Nachricht statt Suche. */
+.qs-in { display: flex; align-items: flex-end; gap: 10px; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--line); }
+.qs-in textarea { flex: 1; min-width: 0; min-height: 34px; max-height: 180px; padding: 7px 0; border: 0; background: transparent; outline: none; resize: none; font-size: 16px; line-height: 1.4; box-shadow: none !important; }
+.qs-in .round { flex: none; }
+:root:not([data-theme='light']) .qs .round.relief:not(:disabled) { background: var(--glut); color: #1c0b04; box-shadow: 0 6px 18px -8px rgba(252, 150, 76, 0.7); }
+:root:not([data-theme='light']) .qs .round.relief:not(:disabled):hover { background: var(--glut-hi); }
+.qs-list { padding-top: 4px; }
+.qs-head { padding: 6px 10px 4px; font-size: 11.5px; color: var(--dim); }
+.qs-list button small { max-width: none; margin-left: 0; flex: 1; min-width: 0; text-align: left; color: var(--dim); }
+.qs-list button > .ic { flex: none; margin-left: auto; color: var(--fg2); }
+.qs-gap { flex: none; width: 14px; }
+.qs-foot { display: flex; flex-wrap: wrap; gap: 14px; padding: 9px 16px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--dim); }
+.qs-foot span { display: inline-flex; align-items: center; gap: 5px; }
+@media (hover: none) { .qs-foot { display: none; } }

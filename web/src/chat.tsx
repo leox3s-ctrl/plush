@@ -7,6 +7,8 @@ import { newThread } from './threads';
 import { saveSynced } from './sync';
 import { useRecorder, RecordBar, VoiceNote, canRecord } from './voice';
 import './chatbg.css';
+import './marks.css';
+import { SharedRunCard } from './runshare';
 import { ActionCards, Check, DecidedCard, LiveCards, LiveNow, Open, decidedApproval, fileNote, stepIcon } from './widgets';
 
 /* ---------------- helpers ---------------- */
@@ -42,8 +44,14 @@ export const plus = (ms: number) => (ms < 1000 ? '0 s' : dur(ms));
 const copy = (t: string) => {
   let p: Promise<void>;
   try { p = navigator.clipboard.writeText(t); } catch (e) { p = Promise.reject(e); }
-  p.then(() => toast('Kopiert.'), () => toast('Kopieren hat nicht geklappt.'));
+  return p.then(() => { toast('Kopiert.'); return true; }, () => { toast('Kopieren hat nicht geklappt.'); return false; });
 };
+/** Kopieren als kleines Icon unter jeder Nachricht; nach dem Klick kurz ein Haken. */
+function CopyBtn({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => { if (!done) return; const t = window.setTimeout(() => setDone(false), 1400); return () => window.clearTimeout(t); }, [done]);
+  return <button className={'msg-copy' + (done ? ' done' : '')} title={done ? 'Kopiert' : 'Nachricht kopieren'} aria-label={done ? 'Kopiert' : 'Nachricht kopieren'} onClick={() => copy(text).then(setDone)}><Icon n={done ? 'check' : 'copy'} size={13} /></button>;
+}
 const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Highlights @Name mentions of real teammates. */
@@ -452,6 +460,8 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
             : <div className="bub"><Mentions s={s} text={m.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '')} /></div>}
           {m.reaction && <span className="react" role="img" aria-label={`Reaktion von ${agent.name}: ${m.reaction}`} title={`Reaktion von ${agent.name}`}>{m.reaction}</span>}
           {fs.length > 0 && <div className="files mine">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} />)}</div>}
+          {m.attachments?.map((x) => (x.kind === 'run' ? <SharedRunCard key={x.runId} s={s} runId={x.runId} title={x.title} agentId={x.agentId} /> : null))}
+          {m.text.trim() && <span className="meta"><CopyBtn text={m.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '')} /></span>}
         </div>
       );
     }
@@ -462,6 +472,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
         <div key={m.id} className="msg">
           <span className="who-line">{src ? <BotLink agent={src} size={18} /> : <Icon n="arrow" size={14} />}<b>{m.by}</b><time>{clock(m.ts)}</time></span>
           <Fold className="bub ghost" text={m.text} />
+          <span className="meta"><CopyBtn text={m.text} /></span>
         </div>
       );
     }
@@ -480,7 +491,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
         <ActionCards s={s} m={m} handoffs={!children.length} />
         <TeamBlock s={s} runs={children} />
         {isLast && options.length > 0 && <div className="replies">{options.map((o) => <button key={o} className="chip reply" disabled={agentBusy} title={agentBusy ? `Erst wenn ${agent.name} fertig ist` : undefined} onClick={() => send(o)}>{o}</button>)}</div>}
-        <span className="meta">{r ? <a href={'#/runs/' + r.id}>Lauf ansehen</a> : null}{text ? <button onClick={() => copy(text)}>Kopieren</button> : null}</span>
+        <span className="meta">{text ? <CopyBtn text={text} /> : null}{r ? <a href={'#/runs/' + r.id}>Lauf ansehen</a> : null}</span>
       </div>
     );
   };

@@ -10,6 +10,8 @@ import { AgentPanel } from './agent-setup';
 // noVNC only loads when someone opens the screen tab.
 const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })));
 import { ThreadTree } from './threads';
+import { QuickSend } from './quick';
+import { ShareRun } from './runshare';
 import { HireDialog } from './hire';
 import './hire.css';
 import './provider.css';
@@ -241,14 +243,16 @@ function ChiefCard({ s, chief, here, unread, mine }: { s: State; chief: AgentT; 
   const tone = open ? 'warn' : busy ? 'live' : 'ok';
   const head = [open ? `${open} ${open === 1 ? 'wartet' : 'warten'} auf dich` : '', busy ? `${busy} ${busy === 1 ? 'arbeitet' : 'arbeiten'}` : ''].filter(Boolean).join(' · ') || 'Alle bereit';
   const to = mine.length && !(s.threads ?? []).find((t) => t.id === mine[0].threadId)?.main ? `a/${chief.id}/${mine[0].threadId}` : 'a/' + chief.id;
-  const ask = () => { go('a/' + chief.id); window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus(), 80); };
+  // Öffnet die Schnell-Eingabe: der Text geht in den Chat, in den du zuletzt geschrieben hast.
+  const [quick, setQuick] = useState(false);
   return (
     <div className={'chief-card ' + tone + (here ? ' on' : '')}>
+      {quick && <QuickSend s={s} close={() => setQuick(false)} />}
       <button className="cc-main" onClick={() => go(to)} aria-current={here ? 'page' : undefined} aria-label={`${chief.name}: ${head}`}>
         <span className="av-wrap"><Bot color={chief.color} seed={chief.id} status={st} size={38} />{mine.length ? <em className="av-badge ask" title="Braucht dein Ja oder eine Antwort">{mine.length}</em> : unread ? <em className="av-badge">{unread}</em> : null}</span>
         <span className="cc-t"><b>{chief.name}</b><small><i className="dot" aria-hidden="true" />{head}</small>{next && !open && !busy ? <small className="cc-next">Nächster Lauf {when(next.nextAt!).replace('heute ', '')}</small> : null}</span>
       </button>
-      <button className="cc-ask" onClick={ask}><Icon n="send" size={14} /><span>Sag’s dem Team …</span></button>
+      <button className="cc-ask" onClick={() => setQuick(true)} aria-haspopup="dialog"><Icon n="send" size={14} /><span>Sag’s dem Team …</span></button>
     </div>
   );
 }
@@ -914,6 +918,7 @@ function Runs({ s, id }: { s: State; id?: string }) {
 
 function RunView({ s, r }: { s: State; r: RunT }) {
   const a = s.agents.find((x) => x.id === r.agentId);
+  const [sharing, setSharing] = useState(false);
   const sub = s.settings.provider !== 'apikey';
   const end = r.endedAt ?? Date.now();
   type Ev = { ts: number; kind: string; node: ReactNode };
@@ -935,7 +940,9 @@ function RunView({ s, r }: { s: State; r: RunT }) {
         {a && <Bot color={a.color} seed={a.id} size={38} status={r.status === 'running' ? 'running' : r.status === 'waiting' ? 'waiting' : 'idle'} />}
         <div className="grow"><h1>{r.title}</h1><p className="mut">{a ? <a href={'#/a/' + a.id}>{a.name}</a> : 'Agent entfernt'} · {TRIGGER[r.trigger]} · {new Date(r.startedAt).toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p></div>
         <span className={runPill(r.status)}>{RUNST[r.status]}</span>
+        <button className="btn ghost small" onClick={() => setSharing(true)} aria-haspopup="dialog" title="Auftrag, Schritte und Ergebnis als Kontext an einen Agenten geben"><Icon n="send" size={13} />An Agent geben</button>
       </header>
+      {sharing && <ShareRun s={s} r={r} close={() => setSharing(false)} />}
       <div className="stats facts">
         <div className="stat"><b>{dur(end - r.startedAt)}</b><span>Dauer{r.endedAt ? '' : ' bisher'}</span></div>
         <div className="stat"><b>{r.steps.length}</b><span>Schritte</span></div>
