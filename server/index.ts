@@ -21,7 +21,7 @@ import { handleUpgrade } from './vnc.ts';
 import { nextQuestion, summarize } from './onboarding.ts';
 import { saveVoice, MAX_VOICE_MS } from './voice.ts';
 import { startComposioLogin, finishComposioLogin, isComposioState, isComposio, disconnectComposio, withComposio } from './composio.ts';
-import { startLogin, finishLogin, setClient, forget, originOf, parseTokenHeader } from './oauth.ts';
+import { startLogin, finishLogin, setClient, forget, originOf, parseTokenHeader, clientMetadata } from './oauth.ts';
 import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender, mailAuth } from './mail.ts';
 import { parseCookieInput, connectSession, checkSession, applySettings, forgetSession, liSettings, LiError } from './linkedin.ts';
 import { startLinkedInWatch } from './linkedin-watch.ts';
@@ -825,6 +825,8 @@ api.post('/connectors/:id/login', async (c) => {
   try { return c.json({ url: await startLogin(con, origin) }); }
   catch (e: any) { return c.json({ error: String(e.message ?? e), status: con.status }, 400); }
 });
+/** Teamwerks Client-Metadaten für Dienste ohne Selbstregistrierung (z. B. Vercel). Öffentlich, der Dienst lädt sie selbst. */
+api.get('/oauth/client-metadata', (c) => c.json(clientMetadata(originOf(c.req.url, (n) => c.req.header(n))), 200, { 'cache-control': 'public, max-age=300' }));
 /** The service sends the browser back here after the login. */
 api.get('/oauth/callback', async (c) => {
   const q = c.req.query();

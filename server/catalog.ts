@@ -188,6 +188,9 @@ export const CATALOG: CatalogEntry[] = [
     does: 'Verwaltet Website und Shop auf Wix.' },
   { id: 'hostinger', name: 'Hostinger', short: 'Domains, DNS und Server', cat: 'Website & Shop', url: 'https://mcp.hostinger.com/', auth: 'oauth', for: ['business', 'creator'],
     does: 'Verwaltet Domains, DNS, Websites und Server bei Hostinger.', note: 'Hat auch Zugriff auf VPS und DNS. Gib die Verbindung nur einem Agenten, dem du das zutraust.' },
+  { id: 'vercel', name: 'Vercel', short: 'Deployments, Logs und Projekte', cat: 'Website & Shop', url: 'https://mcp.vercel.com/', auth: 'oauth', for: ['business', 'creator'],
+    does: 'Prüft Deployments und Build-Logs, findet Fehler in der Live-Seite und verwaltet Projekte, Domains und Umgebungsvariablen.',
+    note: 'Hat Schreibzugriff auf deine Vercel-Projekte, auch auf Domains und Umgebungsvariablen. Gib die Verbindung nur einem Agenten, dem du das zutraust.' },
   { id: 'fourthwall', name: 'Fourthwall', short: 'Merch entwerfen, Shop führen', cat: 'Website & Shop', url: 'https://mcp.fourthwall.com/app', auth: 'oauth', for: ['creator'],
     does: 'Entwirft Merch zu deiner Marke und verwaltet deinen Creator-Shop.' },
 

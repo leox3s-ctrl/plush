@@ -67,6 +67,17 @@ async function register(as: Meta, redirectUri: string): Promise<Pick<OAuthGrant,
   throw new Error('Teamwerk konnte sich bei diesem Dienst nicht als App registrieren.');
 }
 
+/** Öffentliche Adresse von Teamwerks Client-Metadaten. Nur über https und nicht lokal, denn der Dienst lädt das Dokument selbst. */
+export function clientMetadataUrl(origin: string): string | '' {
+  const u = new URL(origin);
+  return u.protocol === 'https:' && !/^(localhost|127\.|\[::1\])/.test(u.hostname) && !u.hostname.endsWith('.localhost') ? `${origin}/api/oauth/client-metadata` : '';
+}
+/** Das Dokument hinter clientMetadataUrl: die client_id muss genau seine eigene Adresse sein. */
+export const clientMetadata = (origin: string) => ({
+  client_id: `${origin}/api/oauth/client-metadata`, client_name: 'Teamwerk', client_uri: origin,
+  redirect_uris: [`${origin}/api/oauth/callback`], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none',
+});
+
 /** Basic auth if the server wants it, otherwise the secret goes into the body. */
 function clientAuth(form: URLSearchParams, g: { clientId: string; clientSecret?: string; authMethod?: string }): Record<string, string> {
   form.set('client_id', g.clientId);
@@ -104,11 +115,17 @@ export async function startLogin(con: Connector, origin: string): Promise<string
   const dynamic = g.clientId && !g.manual && !gc;
   if (dynamic && (g.redirectUri !== redirectUri || g.issuer !== d.issuer)) { delete g.clientId; delete g.clientSecret; delete g.authMethod; }
   if (!g.clientId) {
-    if (!d.as.registration_endpoint) {
+    // Erst Selbstregistrierung; lehnt der Dienst sie ab (Vercel lässt nur geprüfte Adressen zu) oder hat keine, weist sich Teamwerk
+    // mit seinem Metadaten-Dokument aus (Client ID Metadata Document): die client_id ist dann dessen öffentliche https-Adresse.
+    const cimd = d.as.client_id_metadata_document_supported === true && clientMetadataUrl(origin);
+    const reg = d.as.registration_endpoint ? await register(d.as, redirectUri).catch((e: Error) => e) : null;
+    if (reg && !(reg instanceof Error)) Object.assign(g, reg);
+    else if (cimd) Object.assign(g, { clientId: cimd, clientSecret: undefined, authMethod: 'none' });
+    else if (reg instanceof Error) throw reg;
+    else {
       mark(con, { status: 'app', auth: 'app' });
       throw new Error('Dieser Dienst erlaubt keine Selbstregistrierung. Leg dort eine App an und trag Client-ID und Secret ein.');
     }
-    Object.assign(g, await register(d.as, redirectUri));
   }
   if (!g.authMethod && g.clientSecret) {
     const sup: string[] = d.as.token_endpoint_auth_methods_supported ?? [];
