@@ -109,6 +109,12 @@
   .run-head h1 { font-size: 22px; }
   .run-head > .pill, .run-head > [class*='pill'] { margin-left: 50px; }
 
+  /* ---------- Hinweis „Dieses Gespräch ist lang geworden“: Text in voller Breite, Knöpfe darunter ---------- */
+  .long-ctx { width: calc(100% - 32px); flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 12px 12px 12px 14px; font-size: 13.5px; }
+  .long-ctx > .ic { margin-top: 3px; }
+  .long-ctx > .grow { flex: 1 1 calc(100% - 30px); min-width: 0; }
+  .long-ctx .btn { flex: 1 1 0; justify-content: center; min-height: 40px; }
+
   /* ---------- Werkstatt: randlos wie die übrigen Seiten ---------- */
   .app.werk .main { margin: 0; border: 0; border-radius: 0; }
 
