@@ -822,13 +822,15 @@ const TZ = process.env.TZ || 'Europe/Berlin';
 /** Datum und Uhrzeit für das Modell; steht in der Nachricht statt im System-Prompt, damit der Prompt-Cache hält. */
 const stamp = () => `[Jetzt: ${new Date().toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ })} Uhr, ${TZ}]`;
 
-export function startRun(agentId: string, prompt: string, o: { trigger: Run['trigger']; by?: string; depth?: number; parentRunId?: string; files?: string[]; threadId?: string; queue?: boolean; tgMsg?: number; skipIf?: () => boolean; voice?: { path: string; ms: number } }): Run | null {
+export function startRun(agentId: string, prompt: string, o: { trigger: Run['trigger']; by?: string; depth?: number; parentRunId?: string; files?: string[]; threadId?: string; queue?: boolean; tgMsg?: number; skipIf?: () => boolean; voice?: { path: string; ms: number }; context?: string; attach?: Attachment[] }): Run | null {
   const agent = db.agents.find((a) => a.id === agentId);
   if (!agent) return null;
   const files = o.files ?? [];
   const said = o.voice ? `[Sprachnachricht, automatisch verschriftet. Einzelne Wörter können falsch verstanden sein.]\n${prompt}` : prompt;
-  const full = files.length ? `${said}\n\nAngehängte Dateien in deinem Arbeitsordner:\n${files.map((f) => '- ' + f).join('\n')}` : said;
-  const attachments = [...(o.voice ? [{ kind: 'voice' as const, ...o.voice }] : []), ...files.map((f) => ({ kind: 'file' as const, name: path.posix.basename(f), path: f }))];
+  // context: geht an den Agenten, steht aber nicht in der Blase (z. B. ein geteilter Lauf, der als Karte erscheint).
+  const withCtx = o.context ? `${said}\n\n${o.context}` : said;
+  const full = files.length ? `${withCtx}\n\nAngehängte Dateien in deinem Arbeitsordner:\n${files.map((f) => '- ' + f).join('\n')}` : withCtx;
+  const attachments: Attachment[] = [...(o.voice ? [{ kind: 'voice' as const, ...o.voice }] : []), ...files.map((f) => ({ kind: 'file' as const, name: path.posix.basename(f), path: f })), ...(o.attach ?? [])];
   const go = (): Run | null => {
     if (o.skipIf?.()) return null;
     const thread = db.threads.find((t) => t.id === o.threadId && t.agentId === agentId) ?? mainThread(agentId);

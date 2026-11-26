@@ -213,6 +213,38 @@ api.post('/agents/:id/instruct', async (c) => {
   startRun(id, text, { trigger: 'chat', by, queue: true });
   return c.json({ ok: true, how: busy ? 'queued' : 'started' });
 });
+/**
+ * Einen gespeicherten Lauf an einen Agenten geben: Titel, Auftrag, Schritte und Ergebnis gehen als Kontext in dessen
+ * Hauptgespräch, im Chat steht nur dein Satz mit einer Karte zum Lauf. Arbeitet der Agent gerade, kommt es danach dran.
+ */
+api.post('/runs/:id/share', async (c) => {
+  const r = db.runs.find((x) => x.id === c.req.param('id'));
+  if (!r) return c.json({ error: 'Diesen Lauf gibt es nicht mehr.' }, 404);
+  const { agentId, note } = await c.req.json().catch(() => ({}));
+  const to = db.agents.find((a) => a.id === agentId);
+  if (!to) return c.json({ error: 'Agent nicht gefunden.' }, 404);
+  const src = db.agents.find((a) => a.id === r.agentId);
+  const cut = (t: string, n: number) => (t.length > n ? t.slice(0, n) + ' […]' : t);
+  const msgs = db.messages.filter((m) => m.runId === r.id && m.text);
+  const asks = msgs.filter((m) => m.from === 'user' || m.from === 'handoff').map((m) => cut(m.text, 3000));
+  const outs = msgs.filter((m) => m.from === 'agent').map((m) => cut(m.text, 6000));
+  const steps = r.steps.slice(-40).map((st) => '- ' + st.label);
+  const how = { chat: 'Chat', routine: 'Automation', webhook: 'Webhook', handoff: 'Übergabe', group: 'Gruppenchat' }[r.trigger];
+  const status = { running: 'läuft noch', waiting: 'wartet auf eine Freigabe', done: 'fertig', error: 'mit Fehler beendet', stopped: 'angehalten' }[r.status];
+  const who = src ? (src.id === to.id ? 'dir selbst' : src.name) : 'einem Agenten, den es nicht mehr gibt';
+  const context = [
+    `[Geteilter Lauf als Kontext, von ${actor()?.name ?? 'deinem Menschen'} an dich gegeben. Gemacht von ${who}.]`,
+    `Lauf: „${r.title}“ · ${how} · ${new Date(r.startedAt).toLocaleString('de-DE')} · ${status}`,
+    asks.length ? `Auftrag:\n${asks.join('\n---\n')}` : '',
+    steps.length ? `Schritte (${r.steps.length}${r.steps.length > steps.length ? ', die letzten 40' : ''}):\n${steps.join('\n')}` : '',
+    outs.length ? `Ergebnis:\n${outs.join('\n---\n')}` : '',
+    r.error ? `Fehler: ${cut(r.error, 1000)}` : '',
+  ].filter(Boolean).join('\n\n');
+  const text = String(note ?? '').trim().slice(0, 2000) || `Hier ist ein Lauf von ${src && src.id !== to.id ? src.name : 'dir'} als Kontext. Schau ihn dir an und sag kurz, was du daraus mitnimmst.`;
+  const busy = isBusy(to.id);
+  startRun(to.id, text, { trigger: 'chat', by: actor()?.name, queue: true, context, attach: [{ kind: 'run', runId: r.id, title: r.title, agentId: r.agentId }] });
+  return c.json({ ok: true, how: busy ? 'queued' : 'started' });
+});
 api.post('/agents/:id/stop', (c) => c.json({ ok: true, dropped: stopRun(c.req.param('id')) }));
 api.post('/agents/:id/reset', (c) => {
   const a = db.agents.find((x) => x.id === c.req.param('id'));

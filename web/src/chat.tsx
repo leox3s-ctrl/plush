@@ -8,6 +8,7 @@ import { saveSynced } from './sync';
 import { useRecorder, RecordBar, VoiceNote, canRecord } from './voice';
 import './chatbg.css';
 import './marks.css';
+import { SharedRunCard } from './runshare';
 import { ActionCards, Check, DecidedCard, LiveCards, LiveNow, Open, decidedApproval, fileNote, stepIcon } from './widgets';
 
 /* ---------------- helpers ---------------- */
@@ -459,6 +460,7 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
             : <div className="bub"><Mentions s={s} text={m.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '')} /></div>}
           {m.reaction && <span className="react" role="img" aria-label={`Reaktion von ${agent.name}: ${m.reaction}`} title={`Reaktion von ${agent.name}`}>{m.reaction}</span>}
           {fs.length > 0 && <div className="files mine">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} />)}</div>}
+          {m.attachments?.map((x) => (x.kind === 'run' ? <SharedRunCard key={x.runId} s={s} runId={x.runId} title={x.title} agentId={x.agentId} /> : null))}
           {m.text.trim() && <span className="meta"><CopyBtn text={m.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '')} /></span>}
         </div>
       );

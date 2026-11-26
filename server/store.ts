@@ -30,7 +30,9 @@ export type Attachment =
   /** Sprachnachricht (mp3 im Arbeitsordner); der Text der Nachricht ist die Verschriftung. */
   | { kind: 'voice'; path: string; ms: number }
   /** name, cadence and nextAt only on newer messages; text stays "name · cadence" for older clients. */
-  | { kind: 'routine'; id: string; text: string; name?: string; cadence?: string; nextAt?: number; agentId?: string };
+  | { kind: 'routine'; id: string; text: string; name?: string; cadence?: string; nextAt?: number; agentId?: string }
+  /** Ein gespeicherter Lauf, den jemand diesem Agenten als Kontext gegeben hat (POST /runs/:id/share). agentId: wer den Lauf gemacht hat. */
+  | { kind: 'run'; runId: string; title: string; agentId: string };
 export type Agent = {
   id: string; name: string; role: string; instructions: string; box: string; color: string;
   model: string; tools: string[]; connectors: string[]; alwaysAllow: string[]; starters: string[];

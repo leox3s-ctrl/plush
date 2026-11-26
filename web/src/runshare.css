@@ -1,0 +1,26 @@
+/* Lauf an Agent geben: Auswahl als Liste mit Bots, darunter ein optionaler Satz. */
+.rs { display: flex; flex-direction: column; gap: 14px; padding: 10px 20px 20px; }
+.rs > p { margin: 0; }
+.rs-who { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.rs-opt { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 6px 10px 6px 8px; border-radius: var(--r-ctl); background: var(--field); box-shadow: inset 0 0 0 1px var(--line2); text-align: left; font-size: 13.5px; color: var(--fg2); transition: box-shadow 0.12s, background 0.12s, color 0.12s; }
+.rs-opt:hover { color: var(--fg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.rs-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.rs-name b { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs-name small { font-size: 11px; color: var(--dim); }
+.rs-opt > .ic { flex: none; margin-left: auto; }
+.rs-opt.on { color: var(--fg); background: var(--sel); box-shadow: inset 0 0 0 1px var(--fg2); }
+:root[data-theme='light'] .rs-opt:hover { box-shadow: inset 0 0 0 1px var(--line2); }
+.rs-note { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--mut); }
+.rs-note small { color: var(--dim); }
+.rs-note textarea { font-size: 14px; color: var(--fg); resize: vertical; }
+.rs .actions { display: flex; gap: 8px; }
+
+/* Karte unter deiner Nachricht im Chat. */
+.rs-card { display: inline-flex; align-items: center; gap: 9px; max-width: min(420px, 100%); margin-top: 4px; padding: 7px 10px 7px 8px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line2); color: var(--fg2); text-decoration: none; transition: box-shadow 0.12s, color 0.12s; }
+a.rs-card:hover { color: var(--fg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.rs-card.gone { opacity: 0.6; }
+.rs-t { display: flex; flex-direction: column; min-width: 0; text-align: left; }
+.rs-t small { font-size: 11px; color: var(--dim); }
+.rs-t b { font-size: 13px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs-card > .ic { flex: none; color: var(--dim); }
+.rs-ic { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 6px; background: var(--card2); color: var(--mut); }
