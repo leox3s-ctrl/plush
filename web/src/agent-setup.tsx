@@ -81,9 +81,6 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
               onBlur={(e) => { const v = e.target.value.trim(); if (!v) e.target.value = agent.name; else if (v !== agent.name) patch({ name: v }); }} />
             {agent.isChief && <small className="ap-box">Koordination</small>}
-            <textarea className="ap-role" rows={2} defaultValue={agent.role} key={'r' + agent.role} placeholder="Aufgabe in einem Satz" aria-label="Aufgabe in einem Satz" maxLength={160}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
-              onBlur={(e) => e.target.value.trim() !== agent.role && patch({ role: e.target.value.trim() })} />
           </header>
 
           <div className="ap-tiles">
@@ -128,7 +125,7 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
           {admin && <button className="btn ghost small ap-more" onClick={() => go('connections')}><Icon n="plus" size={13} />Dienst verbinden</button>}
         </div>}
 
-        {view === 'instr' && <Instructions agent={agent} save={(t) => patch({ instructions: t }).then((r) => r && toast('Arbeitsanweisung gespeichert.'))} />}
+        {view === 'instr' && <Instructions agent={agent} saveRole={(t) => patch({ role: t })} save={(t) => patch({ instructions: t }).then((r) => r && toast('Arbeitsanweisung gespeichert.'))} />}
 
         {view === 'routines' && <div className="ap-list">
           {routines.length ? routines.map((r) => (
@@ -176,17 +173,26 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
   );
 }
 
-function Instructions({ agent, save }: { agent: AgentT; save: (t: string) => Promise<unknown> }) {
+/** Aufgabe (ein Satz, steht im Chat-Kopf) und Arbeitsanweisung. Die Aufgabe stand früher unter dem Namen im Panel. */
+function Instructions({ agent, save, saveRole }: { agent: AgentT; save: (t: string) => Promise<unknown>; saveRole: (t: string) => void }) {
   const [instr, setInstr] = useState(agent.instructions);
   const ta = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => { const e = ta.current; if (!e) return; e.style.height = 'auto'; e.style.height = Math.max(220, e.scrollHeight + 2) + 'px'; }, [instr]);
   const dirty = instr !== agent.instructions;
   return (
     <div className="ap-list">
-      <p className="ap-hint">Liest {agent.name} vor jedem Auftrag, zusammen mit dem Wissen.</p>
-      <textarea ref={ta} className="ap-instr" value={instr} autoFocus onChange={(e) => setInstr(e.target.value)} aria-label="Arbeitsanweisung"
-        placeholder="Wie soll dieser Agent arbeiten? Was soll er nie tun?" onBlur={() => dirty && save(instr)} />
-      <small className={dirty ? 'live' : 'faint'}>{dirty ? 'Nicht gespeichert · speichert beim Verlassen des Felds' : `${instr.trim() ? instr.trim().split(/\s+/).length : 0} Wörter · gespeichert`}</small>
+      <label className="ap-lbl">
+        <span>Aufgabe in einem Satz</span>
+        <textarea className="ap-role" rows={1} defaultValue={agent.role} key={'r' + agent.role} maxLength={160} placeholder="Was macht dieser Agent?"
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
+          onBlur={(e) => { const v = e.target.value.trim(); if (v !== agent.role) saveRole(v); }} />
+      </label>
+      <label className="ap-lbl">
+        <span>Arbeitsanweisung</span>
+        <textarea ref={ta} className="ap-instr" value={instr} autoFocus onChange={(e) => setInstr(e.target.value)}
+          placeholder="Wie soll dieser Agent arbeiten? Was soll er nie tun?" onBlur={() => dirty && save(instr)} />
+      </label>
+      <small className={'ap-count ' + (dirty ? 'live' : 'faint')}>{dirty ? 'Nicht gespeichert · speichert beim Verlassen des Felds' : `${instr.trim() ? instr.trim().split(/\s+/).length : 0} Wörter · gespeichert · liest ${agent.name} vor jedem Auftrag`}</small>
     </div>
   );
 }

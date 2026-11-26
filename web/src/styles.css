@@ -1163,11 +1163,8 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 .ap-id::before { content: ''; position: absolute; inset: -14px -14px auto; height: 150px; background: radial-gradient(60% 70% at 50% 0%, color-mix(in oklab, var(--c) 22%, transparent), transparent 75%); pointer-events: none; }
 .ap-av { position: relative; margin-bottom: 8px; border-radius: 22px; transition: transform 0.18s var(--ease); }
 .ap-av:hover { transform: translateY(-2px) scale(1.03); }
-.ap-name, .ap-role { position: relative; width: 100%; text-align: center; background: transparent; border: 1px solid transparent; border-radius: var(--r-ctl); padding: 3px 6px; }
+.ap-name { position: relative; width: 100%; text-align: center; background: transparent; border: 1px solid transparent; border-radius: var(--r-ctl); padding: 3px 6px; }
 .ap-name { font-size: 18px; font-weight: 650; letter-spacing: -0.015em; }
-.ap-role { font-size: 13px; line-height: 1.45; color: var(--mut); margin-top: 4px; resize: none; overflow: hidden; field-sizing: content; min-height: 0; }
-.ap-name:hover:not(:disabled), .ap-role:hover { border-color: var(--line); }
-.ap-name:focus, .ap-role:focus { border-color: var(--line2); background: var(--field); outline: none; }
 .ap-name:disabled { color: var(--fg); opacity: 1; }
 .ap-box { position: relative; font: 500 11px var(--mono); letter-spacing: 0.05em; color: var(--dim); text-transform: uppercase; }
 .ap-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }

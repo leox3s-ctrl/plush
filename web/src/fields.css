@@ -1,0 +1,53 @@
+/* Teamwerk · Felder. Eingabefelder und Textboxen app-weit, im Glut-Look:
+   ruhige dunkle Fläche, feine Kante, beim Überfahren etwas heller, im Fokus eine warme Kante
+   in der Agentenfarbe (--tone) bzw. Glut. Kein Glas, kein Leuchten.
+   Liegt über glut.css (Import in main.tsx danach). Felder ohne Rahmen (Chat, Wissen, Tresor)
+   setzen border: 0 bzw. box-shadow: none !important und bleiben davon unberührt. */
+
+/* ---------- alle Themes ---------- */
+:where(input, textarea) { caret-color: var(--tone, var(--glut, var(--signal))); }
+:where(input, textarea)::selection { background: color-mix(in srgb, var(--tone, var(--glut, var(--signal))) 32%, transparent); }
+textarea { padding: 10px 12px; line-height: 1.55; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+:is(input, textarea, select):disabled { cursor: not-allowed; color: var(--dim); }
+/* Browser-Autofill färbt sonst gelb/blau ein. */
+input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--fg); caret-color: var(--fg); transition: background-color 600000s 0s, color 600000s 0s;
+}
+:root[data-theme='light'] :is(input, textarea, select):where(:hover:not(:focus, :disabled)) { border-color: rgba(40, 30, 20, 0.3); }
+
+/* ---------- Glut (dunkel) ---------- */
+:root:not([data-theme='light']) :is(input, textarea, select) {
+  background-color: var(--field); border-color: rgba(255, 255, 255, 0.09);
+  transition: border-color 0.14s var(--ease-glut), box-shadow 0.14s var(--ease-glut), background-color 0.14s var(--ease-glut);
+}
+:root:not([data-theme='light']) :is(input, textarea, select):where(:hover:not(:focus, :disabled)) { border-color: rgba(255, 255, 255, 0.17); }
+:root:not([data-theme='light']) :is(input, textarea, select):focus {
+  border-color: color-mix(in srgb, var(--tone, var(--glut)) 60%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone, var(--glut)) 10%, transparent);
+}
+:root:not([data-theme='light']) :is(input, textarea)::placeholder { color: rgba(255, 255, 255, 0.32); }
+:root:not([data-theme='light']) :is(input, textarea, select):disabled { background-color: transparent; border-color: rgba(255, 255, 255, 0.06); }
+
+/* ---------- Agent-Einstellungen ---------- */
+/* Kacheln und Zeilen nicht zusammenquetschen, wenn das Panel niedrig ist. */
+.ap-scroll > * { flex-shrink: 0; }
+
+/* Name: sieht aus wie ein Titel, wird erst beim Überfahren zum Feld. */
+:root .apanel input.ap-name {
+  background-color: transparent; border-color: transparent; box-shadow: none;
+  text-align: center; padding: 4px 8px; border-radius: var(--r-ctl);
+}
+:root .apanel input.ap-name:where(:hover:not(:disabled, :focus)) { background-color: var(--hover); border-color: var(--line); }
+:root .apanel input.ap-name:focus {
+  background-color: var(--field);
+  border-color: color-mix(in srgb, var(--tone, var(--glut, var(--signal))) 60%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone, var(--glut, var(--signal))) 10%, transparent);
+}
+
+/* Beschriftete Felder in den Unteransichten (Aufgabe, Arbeitsanweisung). */
+.ap-lbl { display: flex; flex-direction: column; gap: 6px; }
+.ap-lbl + .ap-lbl { margin-top: 8px; }
+.ap-lbl > span { font-size: 12px; font-weight: 500; color: var(--mut); padding: 0 2px; }
+.ap-role { font-size: 13.5px; padding: 9px 12px; resize: none; field-sizing: content; min-height: 0; }
+.ap-instr { font-size: 13.5px; line-height: 1.6; padding: 11px 13px; }
+.ap-count { font-size: 11.5px; padding: 0 2px; }
