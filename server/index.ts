@@ -2,7 +2,7 @@ import './env.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
-import { requireAuth, assertSafeBind, authOn, isFixed, emailOk, nameFrom } from './auth.ts';
+import { requireAuth, assertSafeBind, authOn, isFixed, emailOk, nameFrom, deleteAuthUser } from './auth.ts';
 import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
@@ -557,6 +557,23 @@ api.delete('/members/:id', (c) => {
   if (db.personal[m.id]) { delete db.personal[m.id]; save(); }
   log('Du', `entfernt ${m.name} aus dem Team`);
   return c.json({ ok: true });
+});
+
+/** Konto löschen: du trittst aus diesem Teamwerk aus. Agenten, Chats und Wissen bleiben beim Team. */
+api.delete('/me', async (c) => {
+  const m = actor();
+  if (!authOn || !m) return c.json({ error: 'Ohne Anmeldung gibt es kein Konto zum Löschen.' }, 400);
+  const b = await c.req.json().catch(() => ({}));
+  if (String(b.confirm ?? '').trim().toLowerCase() !== m.email) return c.json({ error: 'Tipp zur Bestätigung deine E-Mail-Adresse ein.' }, 400);
+  if (isFixed(m.email)) return c.json({ error: `${m.email} steht in TEAMWERK_ALLOWED_EMAILS. Löschen geht nur dort.` }, 400);
+  if (m.role === 'admin' && !db.members.some((x) => x.id !== m.id && x.role === 'admin')) {
+    return c.json({ error: db.members.some((x) => x.id !== m.id) ? 'Du bist die letzte Person mit Admin-Rechten. Mach zuerst jemand anderen unter „Mitglieder“ zum Admin.' : 'Du bist die einzige Person in diesem Teamwerk. Ohne dich käme niemand mehr hinein.' }, 400);
+  }
+  remove('members', m.id);
+  if (db.personal[m.id]) { delete db.personal[m.id]; save(); }
+  log(m.name, 'hat das eigene Konto gelöscht');
+  const loginDeleted = await deleteAuthUser(c.req.header('authorization'));
+  return c.json({ ok: true, loginDeleted });
 });
 
 // ---- persönlich: Darstellung, Onboarding, Gelesen-Stand pro Mitglied (folgt dir über Browser und Mac-App) ----
