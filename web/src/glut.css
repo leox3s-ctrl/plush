@@ -368,3 +368,11 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 /* .relief setzt Hintergrund und Schatten mit !important, deshalb hier ebenso. */
 :root:not([data-theme='light']) .composer .round.relief:not(:disabled) { background: var(--glut) !important; border-color: transparent !important; color: #1c0b04 !important; box-shadow: 0 6px 18px -8px rgba(252, 150, 76, 0.7) !important; }
 :root:not([data-theme='light']) .composer .round.relief:not(:disabled):hover { background: var(--glut-hi) !important; filter: none; }
+
+/* ---------- Schalter ----------
+   An: weiße Bahn, dunkler Knopf. Aus: dunkle Bahn mit feinem Rand, grauer Knopf. Sonst verschwindet der weiße Knopf
+   auf der hellen Bahn (--ok ist im Glut-Theme fast weiß). Gilt auch für die Schalter der Einrichtung (.su-sw). */
+:root:not([data-theme='light']) :is(.switch, .su-sw) { background: #1c1c1c; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+:root:not([data-theme='light']) :is(.switch, .su-sw)::after { background: #8a8a8a; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+:root:not([data-theme='light']) :is(.switch.on, .su-tg.on .su-sw) { background: #f2f2f2; box-shadow: none; }
+:root:not([data-theme='light']) :is(.switch.on, .su-tg.on .su-sw)::after { background: #0a0a0a; box-shadow: none; }
