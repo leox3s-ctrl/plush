@@ -29,7 +29,7 @@ import { inIOS } from './desktop';
 import { useNativeSync } from './native-sync';
 import { Setup, useSetupNeeded, restartSetup } from './onboarding';
 import { Home, useNarrow, NARROW } from './home';
-import { TopBar, NavSide, TabStrip, RightPanel, StatusBar, AgentCardHost, NeedsToast, tabKey, useOpenTab } from './shell';
+import { MainHead, NavSide, TabStrip, RightPanel, StatusBar, AgentCardHost, NeedsToast, tabKey, useOpenTab } from './shell';
 import { HomeDash, AgentsPage, TasksPage, ActivityPage, GroupsPage } from './dash';
 
 function useRoute() {
@@ -210,9 +210,9 @@ export function App() {
     const crumbs = [ws, ...crumbOf(s, route, arg)];
     return (
       <div className={'app au' + (sideOn ? '' : ' no-side') + (panelOn ? '' : ' no-panel')} ref={appRef}>
-        <TopBar s={s} crumbs={crumbs} onSearch={() => setPal(true)} onMenu={() => setWsm(!wsm)} menu={wsm} nav={sideOn} setNav={setSideOn} panel={panelOn} setPanel={setPanelOn} />
-        {sideOn && <NavSide s={s} route={route} arg={arg} onMenu={() => setWsm(!wsm)} onKeys={() => setKeys(true)} />}
+        {sideOn && <NavSide s={s} route={route} arg={arg} onSearch={() => setPal(true)} onHide={() => setSideOn(false)} onMenu={() => setWsm(!wsm)} />}
         <main className="main au-main">
+          <MainHead s={s} crumbs={crumbs} onMenu={() => setWsm(!wsm)} menu={wsm} side={sideOn} setSide={setSideOn} panel={panelOn} setPanel={setPanelOn} />
           {offline && <div className="banner">Die Verbindung zum Server ist unterbrochen. Sie wird automatisch wieder aufgebaut.</div>}
           <TabStrip s={s} current={tk} />
           <div className="au-view">{view}</div>

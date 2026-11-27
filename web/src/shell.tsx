@@ -107,70 +107,90 @@ export function TabStrip({ s, current }: { s: State; current: string }) {
   );
 }
 
-/* ---------------- Kopfzeile ---------------- */
-export function TopBar({ s, crumbs, onSearch, onMenu, menu, nav, setNav, panel, setPanel }: { s: State; crumbs: string[]; onSearch: () => void; onMenu: () => void; menu: boolean; nav: boolean; setNav: (v: boolean) => void; panel: boolean; setPanel: (v: boolean) => void }) {
+/* ---------------- Kopf des Inhaltsbereichs ---------------- */
+export function MainHead({ s, crumbs, onMenu, menu, side, setSide, panel, setPanel }: { s: State; crumbs: string[]; onMenu: () => void; menu: boolean; side: boolean; setSide: (v: boolean) => void; panel: boolean; setPanel: (v: boolean) => void }) {
   const me = useMe(s);
   return (
-    <header className="au-top">
-      <div className="au-top-l">
-        <button className={'au-ib' + (nav ? '' : ' off')} onClick={() => setNav(!nav)} aria-label={nav ? 'Navigation ausblenden' : 'Navigation einblenden'} title="Navigation"><Icon n="panel" size={16} /></button>
-        <span className="au-logo" aria-hidden="true"><i /></span>
-        <nav className="au-crumbs" aria-label="Pfad">
-          {crumbs.map((c, i) => <span key={i} className={i === crumbs.length - 1 ? 'here' : ''}>{i > 0 && <em>/</em>}{c}</span>)}
-        </nav>
-      </div>
-      <button className="au-search" onClick={onSearch}><Icon n="search" size={15} /><span>{s.settings.workspace} durchsuchen</span><kbd>⌘K</kbd></button>
-      <div className="au-top-r">
-        <button className="au-model" onClick={() => go('settings/modelle')} title="Standardmodell"><Icon n="spark" size={14} />{modelName(s, s.settings.defaultModel)}<Icon n="chev" size={12} /></button>
-        <button className={'au-ib' + (panel ? '' : ' off')} onClick={() => setPanel(!panel)} aria-label={panel ? 'Agenten-Panel ausblenden' : 'Agenten-Panel einblenden'} title="Agenten-Panel"><Icon n="panelr" size={16} /></button>
-        <button className={'au-me' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Profil und Teamwerk"><Face m={me} size={26} /></button>
-      </div>
+    <header className="au-mhead">
+      {!side && <button className="au-ib" onClick={() => setSide(true)} aria-label="Seitenleiste einblenden" title="Seitenleiste"><Icon n="panel" size={16} /></button>}
+      <nav className="au-crumbs" aria-label="Pfad">
+        {crumbs.map((c, i) => <span key={i} className={i === crumbs.length - 1 ? 'here' : ''}>{i > 0 && <em>/</em>}{c}</span>)}
+      </nav>
+      <span className="grow" />
+      <button className="au-model" onClick={() => go('settings/modelle')} title="Standardmodell"><Icon n="spark" size={14} />{modelName(s, s.settings.defaultModel)}<Icon n="chev" size={12} /></button>
+      <button className={'au-ib' + (panel ? '' : ' off')} onClick={() => setPanel(!panel)} aria-label={panel ? 'Agenten-Panel ausblenden' : 'Agenten-Panel einblenden'} title="Agenten-Panel"><Icon n="panelr" size={16} /></button>
+      <button className={'au-me' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Profil und Teamwerk"><Face m={me} size={26} /></button>
     </header>
   );
 }
 
-/* ---------------- Navigation links ---------------- */
-export function NavSide({ s, route, arg, onMenu, onKeys }: { s: State; route: string; arg?: string; onMenu: () => void; onKeys: () => void }) {
+/* ---------------- Seitenleiste: Suche, drei Zeilen, Kacheln, dann Agenten und Gruppenchats ---------------- */
+const SHORT: Partial<Record<Look, string>> = { running: 'arbeitet', waiting: 'braucht dich', error: 'blockiert', done: 'fertig' };
+export function NavSide({ s, route, arg, onSearch, onHide, onMenu }: { s: State; route: string; arg?: string; onSearch: () => void; onHide: () => void; onMenu: () => void }) {
   const asks = s.approvals.filter((a) => a.status === 'open').length;
-  const busyRuns = s.runs.filter((r) => r.status === 'running').length;
+  const live = s.runs.filter((r) => r.status === 'running').length;
+  const today0 = new Date().setHours(0, 0, 0, 0);
+  const todayRuns = s.runs.filter((r) => r.startedAt >= today0).length;
   const connWarn = s.connectors.some((c) => (c.status ?? 'ready') !== 'ready');
+  const connOk = s.connectors.some((c) => (c.status ?? 'ready') === 'ready');
+  const autos = s.routines.filter((r) => r.enabled).length;
   const chief = s.agents.find((a) => a.isChief);
   const agents = [...(chief ? [chief] : []), ...s.agents.filter((a) => !a.isChief && a.pinned), ...s.agents.filter((a) => !a.isChief && !a.pinned)];
-  const online = s.agents.length;
-  const item = (to: string, icon: string, label: string, extra?: ReactNode, on = route === to) => (
-    <button key={to} className={'au-nav' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} onClick={() => go(to)}><Icon n={icon} size={16} /><span>{label}</span>{extra}</button>
+  const busy = s.agents.filter((a) => statusOf(s, a.id) === 'running').length;
+  const groups = [...(s.groups ?? [])].sort((x, y) => y.updatedAt - x.updatedAt).slice(0, 6);
+  const row = (to: string, icon: string, label: string, right: ReactNode, on = route === to) => (
+    <button className={'au-row' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} onClick={() => go(to)}><Icon n={icon} size={16} /><span>{label}</span>{right}</button>
+  );
+  const tile = (to: string, icon: string, label: string, dot: '' | 'ok' | 'warn') => (
+    <button className={'au-tile' + (route === to ? ' on' : '')} onClick={() => go(to)} title={label} aria-label={label} aria-current={route === to ? 'page' : undefined}>
+      <Icon n={icon} size={17} />{dot && <i className={'au-tile-dot ' + dot} />}
+    </button>
   );
   return (
     <aside className="au-side">
-      <div className="au-sec">Arbeitsbereich</div>
-      {item('home', 'home', 'Start')}
-      {item('groups', 'folder', 'Gruppenchats', (s.groups?.length ?? 0) > 0 ? <small>{s.groups.length}</small> : null, route === 'groups' || route === 'g')}
-      {item('agents', 'smile', 'Agenten')}
-      {item('tasks', 'task', 'Aufgaben', asks ? <em className="au-need">{asks} {asks === 1 ? 'braucht' : 'brauchen'} dich</em> : busyRuns ? <small>{busyRuns} laufen</small> : null, route === 'tasks' || route === 'inbox')}
-      {item('routines', 'flow', 'Automationen', s.routines.some((r) => r.enabled) ? <small>{s.routines.filter((r) => r.enabled).length}</small> : null)}
-      <div className="au-sec">Ressourcen</div>
-      {item('brain', 'doc', 'Wissen')}
-      {item('connections', 'plug', 'Verbindungen', connWarn ? <i className="au-dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null)}
-      {item('runs', 'play', 'Läufe')}
-      {item('activity', 'pulse', 'Aktivität')}
-      <div className="au-sec">Agenten<small>{online} online</small></div>
-      <div className="au-agents">
+      <div className="au-side-top">
+        <button className="au-ws" onClick={onMenu} title="Profil und Teamwerk"><span className="au-logo" aria-hidden="true"><i /></span><b>{s.settings.workspace}</b></button>
+        <button className="au-ib" onClick={onHide} aria-label="Seitenleiste ausblenden" title="Seitenleiste ausblenden"><Icon n="panel" size={16} /></button>
+      </div>
+      <button className="au-find" onClick={onSearch}><Icon n="search" size={15} /><span>Suchen</span><kbd>⌘K</kbd></button>
+      <div className="au-rows">
+        {row('home', 'home', 'Start', busy ? <small>{busy} live</small> : null)}
+        {row('tasks', 'task', 'Aufgaben', asks ? <small className="warn">{asks} {asks === 1 ? 'braucht' : 'brauchen'} dich</small> : live ? <small>{live} laufen</small> : null, route === 'tasks' || route === 'inbox')}
+        {row('activity', 'pulse', 'Aktivität', todayRuns ? <small>{todayRuns} heute</small> : null, route === 'activity' || route === 'runs')}
+      </div>
+      <div className="au-tiles">
+        {tile('connections', 'plug', 'Verbindungen', connWarn ? 'warn' : connOk ? 'ok' : '')}
+        {tile('routines', 'flow', `Automationen${autos ? ` · ${autos} an` : ''}`, autos ? 'ok' : '')}
+        {tile('brain', 'doc', 'Wissen', s.pages.length ? 'ok' : '')}
+      </div>
+      <div className="au-group">
+        <div className="au-gh"><button onClick={() => go('agents')}>Agenten</button><button className="au-gh-add" onClick={() => go('hire')} aria-label="Agent einstellen" title="Agent einstellen"><Icon n="plus" size={14} /></button></div>
         {agents.map((a) => {
           const look = lookOf(s, a);
           const on = route === 'a' && arg === a.id;
           return (
-            <button key={a.id} className={'au-ag' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} onClick={() => go('a/' + a.id)} title={`${a.name}: ${LOOK[look]}`}>
-              <Bot color={a.color} seed={a.id} status={look === 'running' ? 'running' : look === 'waiting' ? 'waiting' : 'idle'} size={20} />
+            <button key={a.id} className={'au-item' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} onClick={() => go('a/' + a.id)} title={`${a.name}: ${LOOK[look]}`}>
+              <Bot color={a.color} seed={a.id} status={look === 'running' ? 'running' : look === 'waiting' ? 'waiting' : 'idle'} size={18} />
               <span>{a.name}</span>
-              <StateTag look={look} />
+              {SHORT[look] && <small className={'l-' + look}>{SHORT[look]}</small>}
             </button>
           );
         })}
-        <button className="au-ag add" onClick={() => go('hire')}><span className="au-add-ic"><Icon n="plus" size={12} /></span><span>Agent einstellen</span></button>
+      </div>
+      <div className="au-group">
+        <div className="au-gh"><button onClick={() => go('groups')}>Gruppenchats</button><button className="au-gh-add" onClick={() => go('g/new')} aria-label="Gruppenchat starten" title="Gruppenchat starten"><Icon n="plus" size={14} /></button></div>
+        {groups.map((g) => {
+          const on = route === 'g' && arg === g.id;
+          return (
+            <button key={g.id} className={'au-item' + (on ? ' on' : '')} onClick={() => go('g/' + g.id)}>
+              <span className="au-item-ic"><Icon n="chat" size={13} /></span><span>{g.title}</span>{g.live?.speaker ? <small className="l-running">läuft</small> : <small className="num">{g.members.length}</small>}
+            </button>
+          );
+        })}
+        {!groups.length && <button className="au-item ghost" onClick={() => go('g/new')}><span className="au-item-ic"><Icon n="plus" size={12} /></span><span>Agenten miteinander reden lassen</span></button>}
       </div>
       <div className="au-side-foot">
-        <button className={'au-nav' + (route === 'settings' ? ' on' : '')} onClick={() => go('settings')}><Icon n="gear" size={16} /><span>Einstellungen</span><kbd onClick={(e) => { e.stopPropagation(); onKeys(); }} title="Tastenkürzel">⌘,</kbd></button>
-        <button className="au-nav" onClick={onMenu}><Icon n="user" size={16} /><span>Konto</span></button>
+        <button className={'au-row' + (route === 'settings' ? ' on' : '')} onClick={() => go('settings')}><Icon n="gear" size={16} /><span>Einstellungen</span></button>
       </div>
     </aside>
   );
