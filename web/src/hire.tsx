@@ -34,7 +34,7 @@ const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.char
 /** A free colour for the newcomer, chosen from the text so it stays put while you type. */
 const colorFor = (seed: string, taken: string[]) => { const free = COLORS.filter((c) => !taken.includes(c)); const pool = free.length ? free : COLORS; return pool[hash(seed) % pool.length]; };
 
-/** team: aus #/hire/<Team> (z. B. das Plus in einer Schale der Werkstatt), steht dann im Stellenprofil schon drin. */
+/** team: aus #/hire/<Team>, steht dann im Stellenprofil schon drin. */
 export function HireDialog({ s, close, team }: { s: State; close: () => void; team?: string }) {
   const [text, setText] = useState('');
   const [name, setName] = useState('');

@@ -110,7 +110,7 @@ export function Setup({ s }: { s: State }) {
     </div>
   );
 }
-const chiefRoute = (s: State) => { const c = s.agents.find((a) => a.isChief); return c ? 'a/' + c.id : 'werkstatt'; };
+const chiefRoute = (s: State) => { const c = s.agents.find((a) => a.isChief); return c ? 'a/' + c.id : 'chats'; };
 
 function Head({ kicker, title, sub }: { kicker: string; title: ReactNode; sub?: ReactNode }) {
   return <div className="su-head"><small>{kicker}</small><h1>{title}</h1>{sub && <p>{sub}</p>}</div>;

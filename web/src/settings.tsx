@@ -43,11 +43,11 @@ const Row = ({ title, sub, children }: { title: string; sub?: ReactNode; childre
 /* ---------------- keyboard ---------------- */
 export const SHORTCUTS: [string[], string][] = [
   [['⌘', 'K'], 'Suche öffnen'], [['?'], 'Diese Übersicht'],
-  [['G', 'D'], 'Werkstatt'], [['G', 'I'], 'Inbox'], [['G', 'A'], 'Automationen'], [['G', 'W'], 'Wissen'],
+  [['G', 'I'], 'Inbox'], [['G', 'A'], 'Automationen'], [['G', 'W'], 'Wissen'],
   [['G', 'L'], 'Aktivität'], [['G', 'E'], 'Einstellungen'], [['G', 'M'], 'Modelle'], [['G', 'T'], 'Darstellung wechseln'],
   [['J', 'K'], 'Inbox: Anfrage wechseln'], [['A', 'R'], 'Inbox: freigeben, ablehnen'], [['⇧', 'Tab'], 'Chat: Freiraum wechseln'], [['Esc'], 'Schließen'],
 ];
-const GO: Record<string, string> = { d: 'werkstatt', i: 'inbox', a: 'routines', w: 'brain', l: 'runs', e: 'settings/team', m: 'settings/modelle' };
+const GO: Record<string, string> = { i: 'inbox', a: 'routines', w: 'brain', l: 'runs', e: 'settings/team', m: 'settings/modelle' };
 
 /** "?" opens the cheat sheet, "g" then a letter jumps to a page. */
 export function useGoKeys(openKeys: () => void, cycleTheme: () => void) {
@@ -159,7 +159,6 @@ export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
         {item('clock', 'Automationen', () => to('routines'), s.routines.some((r) => r.enabled) ? <small>{s.routines.filter((r) => r.enabled).length} aktiv</small> : undefined)}
         {item('brain', 'Wissen', () => to('brain'))}
         {!slim && item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
-        {!slim && item('grid', 'Werkstatt', () => to('werkstatt'))}
         {item('runs', 'Aktivität', () => to('runs'), today.length ? <small>{today.length} heute</small> : undefined)}
       </div>
     </div>

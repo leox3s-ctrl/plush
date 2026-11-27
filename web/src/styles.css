@@ -235,10 +235,6 @@ button.stat:hover { background: var(--card2); }
 .stat b { font: 500 24px/1.1 var(--mono); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .stat span { font-size: 12.5px; color: var(--mut); }
 .stat.warn b { color: var(--warn); }
-/* Werkstatt (.ws-unit): fertiger Lauf blitzt kurz, eine Übergabe kommt an. */
-@keyframes flash { 0% { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); } 100% { border-color: var(--line); box-shadow: 0 0 0 0 transparent; } }
-@keyframes caught { 40% { transform: scale(1.025); } }
-.slip { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; max-width: 200px; padding: 6px 9px; border-radius: 7px; background: var(--btn); color: var(--on-btn); font: 500 11px/1.3 var(--mono); box-shadow: var(--shadow-pop); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat.zero b { color: var(--dim); }
 .stat.live b { color: var(--signal-hi); }
 .line.clamp > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

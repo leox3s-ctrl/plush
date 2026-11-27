@@ -18,7 +18,6 @@ import './hire.css';
 import './provider.css';
 import './routines.css';
 import { Vault, AgentVault } from './vault';
-import { Werkstatt } from './werkstatt';
 import { Activity } from './activity';
 import { Connections } from './connections';
 import { Freiraum, modeLabel } from './freiraum';
@@ -32,10 +31,12 @@ import { Setup, useSetupNeeded, restartSetup } from './onboarding';
 import { Home, useNarrow, NARROW } from './home';
 
 function useRoute() {
-  const [h, setH] = useState(location.hash || '#/werkstatt');
-  useEffect(() => { const f = () => setH(location.hash || '#/werkstatt'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  const [h, setH] = useState(location.hash || '#/');
+  useEffect(() => { const f = () => setH(location.hash || '#/'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   return h.replace(/^#\//, '').split('/');
 }
+/** Seiten, die die App kennt; alles andere führt zu den Chats. */
+const KNOWN = new Set(['a', 'g', 'chats', 'inbox', 'routines', 'mitglieder', 'brain', 'runs', 'connections', 'settings', 'provider', 'freiraum', 'autopilot', 'vault']);
 const STATUS: Record<Status, string> = { running: 'arbeitet', waiting: 'wartet auf dich', idle: 'bereit' };
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
 
@@ -99,14 +100,14 @@ export function App() {
   /* Schmal (iPhone): Startseite ist die Chatliste (home.tsx) statt der Seitenleiste, wie in der Rerun-App. */
   const narrow = useNarrow();
   const bare = !location.hash || location.hash === '#/';
-  /* Ohne Adresse gleich den Chat mit der Koordination zeigen (schmal: die Chatliste), statt kurz die Werkstatt aufblitzen zu lassen (die Adresse folgt per Effekt). */
+  /* Ohne Adresse gleich den Chat mit der Koordination zeigen (schmal: die Chatliste), statt kurz eine leere Seite zu zeigen (die Adresse folgt per Effekt). */
   const chief0 = s && bare && !narrow ? s.agents.find((a) => a.isChief) : undefined;
   const [route0, arg0, sub0] = chief0 ? ['a', chief0.id] : bare && narrow ? ['chats'] : hashRoute;
   /* #/hire opens the hiring dialog over whatever page you were on. */
   const hiring = route0 === 'hire';
   /* #/g/new opens the group dialog the same way. */
   const grouping = route0 === 'g' && arg0 === 'new';
-  const behind = useRef<string[]>(['werkstatt']);
+  const behind = useRef<string[]>(['chats']);
   if (!hiring && !grouping) behind.current = [route0, arg0, sub0];
   const [route, arg, sub] = hiring || grouping ? behind.current : [route0, arg0, sub0];
   const [nav, setNav] = useState(false);
@@ -156,6 +157,9 @@ export function App() {
   const setup = useSetupNeeded(s);
   // Ohne Adresse öffnet Teamwerk den Chat mit der Koordination.
   useEffect(() => { const c = s?.agents.find((a) => a.isChief); if (c && (!location.hash || location.hash === '#/')) location.replace(matchMedia(NARROW).matches ? '#/chats' : '#/a/' + c.id); }, [!!s]);
+  // Unbekannte Adressen (auch die frühere Werkstatt, #/werkstatt) und gelöschte Agenten oder Gruppen führen zu den Chats.
+  const lost = !!s && !bare && !hiring && !grouping && (!KNOWN.has(route) || (route === 'a' && !agent) || (route === 'g' && !s.groups?.some((g) => g.id === arg)));
+  useEffect(() => { if (lost) location.replace('#/chats'); }, [lost]);
   // Die Chatliste gibt es nur schmal; im breiten Fenster führt #/chats zur Koordination (z. B. nach dem Drehen eines Tablets).
   useEffect(() => { const c = s?.agents.find((a) => a.isChief); if (c && !narrow && route === 'chats') location.replace('#/a/' + c.id); }, [narrow, route, !!s]);
   if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? 'Der Server ist gerade nicht erreichbar. Teamwerk verbindet sich automatisch neu.' : 'Teamwerk startet …'}</p></div>;
@@ -163,7 +167,6 @@ export function App() {
   if (setup) { document.title = 'Teamwerk einrichten'; return <><Setup s={s} />{toastEl}</>; }
   document.title = newCount ? `(${newCount}) Teamwerk` : 'Teamwerk';
   let view: ReactNode;
-  let werk = false;
   const home = narrow && route === 'chats';
   if (home) view = <Home s={s} menuOpen={wsm} onMenu={() => setWsm(!wsm)} />;
   else if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : sub === 'screen' && agent.tools.includes('computer') ? 'screen' : 'chat'} thread={sub && sub !== 'setup' && sub !== 'screen' ? sub : undefined} key={agent.id} />;
@@ -177,15 +180,14 @@ export function App() {
   // Freiraum lebt in den Einstellungen; alte Adressen (#/freiraum, #/autopilot) führen dorthin.
   else if (route === 'settings' || route === 'provider' || route === 'freiraum' || route === 'autopilot') view = <Settings s={s} section={route === 'provider' ? 'modelle' : route === 'freiraum' || route === 'autopilot' ? 'freiraum' : arg} onKeys={() => setKeys(true)} models={<Provider s={s} />} freiraum={<Freiraum s={s} />} />;
   else if (route === 'vault') view = <Vault s={s} />;
-  // Das frühere Dashboard (#/board) ist jetzt die Werkstatt.
-  else { view = <WerkstattView s={s} />; werk = true; }
+  else { const c = s.agents.find((a) => a.isChief); view = c && !narrow ? <AgentView s={s} agent={c} tab="chat" key={c.id} /> : <Home s={s} menuOpen={wsm} onMenu={() => setWsm(!wsm)} />; }
   return (
-    <div className={'app' + (nav ? ' nav-open' : '') + (werk ? ' werk' : '') + (narrow ? ' narrow' : '') + (home ? ' at-home' : '')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
-      {/* Die Werkstatt braucht die ganze Breite; zurück zu den Chats geht es über den Umschalter oben links. Schmal ersetzt die Chatliste die Seitenleiste. */}
-      {!werk && !narrow && <Sidebar s={s} route={route} arg={arg} sub={sub} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />}
+    <div className={'app' + (nav ? ' nav-open' : '') + (narrow ? ' narrow' : '') + (home ? ' at-home' : '')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
+      {/* Schmal ersetzt die Chatliste die Seitenleiste. */}
+      {!narrow && <Sidebar s={s} route={route} arg={arg} sub={sub} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />}
       {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} />}
       {keys && <Shortcuts close={() => setKeys(false)} />}
-      {!werk && !narrow && <Resizer width={sideW} set={setSideW} app={appRef} />}
+      {!narrow && <Resizer width={sideW} set={setSideW} app={appRef} />}
       <div className="veil" onClick={() => setNav(false)} />
       <main className="main">
         {narrow ? !home && <button className="menu back" aria-label="Zurück zu den Chats" onClick={() => go('chats')}><Icon n="chev" /></button>
@@ -231,7 +233,7 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
         <span className="agent-acts">
           {!a.isChief && <button className={'mini' + (a.pinned ? ' on' : '')} title={a.pinned ? 'Lösen' : 'Anheften'} aria-label={`${a.name} ${a.pinned ? 'lösen' : 'anheften'}`} aria-pressed={!!a.pinned} onClick={() => act(call('PATCH', `/agents/${a.id}`, { pinned: !a.pinned }))}><Icon n="pin" size={15} /></button>}
           <button className="mini" title="Bearbeiten" aria-label={`${a.name} bearbeiten`} onClick={() => go(`a/${a.id}/setup`)}><Icon n="edit" size={15} /></button>
-          {!a.isChief && <button className="mini danger" title="Löschen" aria-label={`${a.name} löschen`} onClick={() => { if (here) go(chief ? 'a/' + chief.id : 'werkstatt'); softDelete(a.id, `/agents/${a.id}`, `„${a.name}“`); }}><Icon n="trash" size={15} /></button>}
+          {!a.isChief && <button className="mini danger" title="Löschen" aria-label={`${a.name} löschen`} onClick={() => { if (here) go(chief ? 'a/' + chief.id : 'chats'); softDelete(a.id, `/agents/${a.id}`, `„${a.name}“`); }}><Icon n="trash" size={15} /></button>}
         </span>
       </div>
       {/* Gespräche des offenen Agenten hängen als Baum direkt darunter. */}
@@ -252,11 +254,7 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
       <div className="side-top">
         <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Profil und Teamwerk"><span className="brand-mark"><Face m={me} size={28} /></span><b className="grow">{s.settings.workspace}</b>{connWarn && !menu ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}<Icon n="chev" size={14} /></button>
         <button className="nav search" onClick={onSearch}><Icon n="search" /><span>Suchen …</span><kbd>⌘K</kbd></button>
-        <div className="seg view-switch" role="tablist" aria-label="Ansicht">
-          <button role="tab" aria-selected="true" className="on"><Icon n="chat" size={14} />Chats</button>
-          <button role="tab" aria-selected="false" onClick={() => go('werkstatt')}><Icon n="grid" size={14} />Werkstatt</button>
-        </div>
-        {/* Direktzugriff oben: drei kleine Kacheln unter dem Umschalter. */}
+        {/* Direktzugriff oben: drei kleine Kacheln unter der Suche. */}
         <nav className="side-tiles" aria-label="Direktzugriff">
           {([
             ['connections', 'plug', 'Verbindungen', connWarn ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null],
@@ -319,7 +317,7 @@ function Palette({ s, close }: { s: State; close: () => void }) {
     { to: 'task', label: 'Neue Aufgabe', sub: 'Endergebnis beschreiben, der Agent plant den Weg und fragt nach' },
     { to: 'g/new', label: 'Gruppenchat starten', sub: 'Agenten mit Rollen miteinander reden lassen' },
     { to: 'start', label: 'Einrichtung', sub: 'Business, Vorschläge und Einstellungen noch einmal durchgehen' },
-    { to: 'werkstatt', label: 'Werkstatt', sub: 'Alle Agenten auf einer Werkbank' }, { to: 'inbox', label: 'Inbox', sub: 'Ja, Nein und Fragen deiner Agenten' },
+    { to: 'inbox', label: 'Inbox', sub: 'Ja, Nein und Fragen deiner Agenten' },
     { to: 'routines', label: 'Automationen', sub: 'Zeitpläne und Webhooks' }, { to: 'brain', label: 'Wissen', sub: 'Was jeder Agent über deinen Betrieb weiß' },
     { to: 'runs', label: 'Aktivität', sub: 'Was gelaufen ist' }, { to: 'hire', label: 'Agent einstellen', sub: 'Vorlage oder eigene Stelle' },
     { to: 'settings/modelle', label: 'Modelle', sub: 'Einstellungen · Abo, Token, API-Key, eigener Endpunkt' }, { to: 'settings/freiraum', label: 'Freiraum', sub: 'Einstellungen · Wie viel Agenten ohne dich dürfen' },
@@ -344,53 +342,6 @@ function Palette({ s, close }: { s: State; close: () => void }) {
       </div>
     </div>
   );
-}
-
-/* ---------------- werkstatt ---------------- */
-/** Die zweite Ansicht neben den Chats. Übergaben fliegen als Zettel von Agent zu Agent wie früher auf dem Dashboard. */
-function WerkstattView({ s }: { s: State }) {
-  const wrap = useRef<HTMLDivElement>(null);
-  useLeitstandMotion(s, wrap);
-  return <Werkstatt s={s} wrap={wrap} gone={usePending()} />;
-}
-
-/** Hand-offs fly as a slip from one tile to the other; a finished run flashes its tile once. */
-function useLeitstandMotion(s: State, wrap: RefObject<HTMLDivElement | null>) {
-  const seen = useRef<Set<string> | null>(null);
-  const prev = useRef<Record<string, Status>>({});
-  useEffect(() => {
-    const root = wrap.current;
-    const tile = (id: string) => root?.querySelector<HTMLElement>(`[data-agent="${id}"]`);
-    const calm = calmNow();
-    if (!seen.current) seen.current = new Set(s.messages.map((m) => m.id));
-    else for (const m of s.messages) {
-      if (seen.current.has(m.id)) continue;
-      seen.current.add(m.id);
-      const src = m.by?.replace(/^Übergabe von /, '');
-      const from = m.from === 'handoff' && s.agents.find((a) => a.name === src);
-      const a = from && tile(from.id), b = tile(m.agentId);
-      if (calm || !a || !b) continue;
-      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
-      const slip = document.createElement('div');
-      slip.className = 'slip';
-      slip.textContent = m.text.replace(/\s+/g, ' ').slice(0, 60);
-      document.body.appendChild(slip);
-      const x0 = ra.left + ra.width / 2, y0 = ra.top + 18, x1 = rb.left + rb.width / 2, y1 = rb.top + 18;
-      const lift = Math.min(90, 40 + Math.abs(x1 - x0) / 6);
-      slip.animate([
-        { transform: `translate(${x0}px, ${y0}px) translate(-50%, -50%) scale(.7)`, opacity: 0 },
-        { transform: `translate(${x0}px, ${y0 - 26}px) translate(-50%, -50%) scale(1)`, opacity: 1, offset: 0.18 },
-        { transform: `translate(${(x0 + x1) / 2}px, ${Math.min(y0, y1) - lift}px) translate(-50%, -50%) scale(1)`, opacity: 1, offset: 0.55 },
-        { transform: `translate(${x1}px, ${y1 - 10}px) translate(-50%, -50%) scale(1)`, opacity: 1, offset: 0.85 },
-        { transform: `translate(${x1}px, ${y1}px) translate(-50%, -50%) scale(.6)`, opacity: 0 },
-      ], { duration: 1150, easing: 'cubic-bezier(.45,0,.25,1)' }).onfinish = () => { slip.remove(); b.classList.remove('caught'); void b.offsetWidth; b.classList.add('caught'); };
-    }
-    for (const a of s.agents) {
-      const st = statusOf(s, a.id);
-      if (prev.current[a.id] === 'running' && st === 'idle' && !calm) { const t = tile(a.id); if (t) { t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); } }
-      prev.current[a.id] = st;
-    }
-  }, [s, wrap]);
 }
 
 /* ---------------- agent ---------------- */

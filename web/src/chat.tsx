@@ -238,7 +238,7 @@ export function ApprovalCard({ s, a, compact, active, onPick }: { s: State; a: A
 
 /* ---------------- suggestions for @ and / ---------------- */
 type Item = { key: string; label: string; sub?: string; agent?: AgentT; insert: string; whole?: boolean };
-/** Shared by the chat composer and the Werkstatt: @ brings in a teammate, / offers ready-made orders. */
+/** Chat composer: @ brings in a teammate, / offers ready-made orders. */
 export function useSuggest(s: State, el: RefObject<HTMLTextAreaElement | HTMLInputElement | null>, text: string, setText: (t: string) => void, o: { self?: AgentT; slash?: Item[] }) {
   const [st, setSt] = useState<{ kind: '@' | '/'; q: string; start: number; i: number } | null>(null);
   const items: Item[] = !st ? [] : st.kind === '@'

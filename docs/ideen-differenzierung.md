@@ -4,7 +4,7 @@
 
 - **Rerun:** Cloud, 29 $/Monat für 5 Coworker, eigenes Abo nutzbar, Freigaben, Routinen, eigener Rechner, Vorlagen, Telegram/WhatsApp. AGPL, Self-Hosting mit Einschränkungen. Hat Geld und Tempo.
 - **OpenBot:** lokale Desktop-App, kostenlos, mehrere Agenten mit Übergaben und Browser. **Keine Freigabe pro Aktion**: Nach einer Zustimmung am Anfang dürfen die Agenten alles. Lizenz nicht kommerziell.
-- **Teamwerk heute:** läuft auf dem eigenen Abo und dem eigenen Server, deutsch, mit Freiraum-Stufen, Freigaben (Telegram, Mac-Tray, Dynamic Island), eigenem Rechner mit Live-Ansicht und „Eingreifen“, Whisper lokal, Gruppenchats, Werkstatt-Ansicht, LinkedIn, Composio.
+- **Teamwerk heute:** läuft auf dem eigenen Abo und dem eigenen Server, deutsch, mit Freiraum-Stufen, Freigaben (Telegram, Mac-Tray, Dynamic Island), eigenem Rechner mit Live-Ansicht und „Eingreifen“, Whisper lokal, Gruppenchats, LinkedIn, Composio.
 
 Mehr Features allein holen Rerun nicht ein. Alles, was nur ein Feature ist, kopieren sie in zwei Wochen. Was bleibt, ist eine **Geschichte, die die anderen nicht erzählen können**. Mein Vorschlag:
 

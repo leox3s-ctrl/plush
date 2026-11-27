@@ -172,7 +172,7 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
           </div>
           {/* Nach dem Entfernen geht es zurück in den Chat mit der Koordination, nur bei Erfolg. */}
           {!agent.isChief && admin && (
-            <button className="ap-del" onBlur={() => setSure('')} onClick={() => (sure === 'del' ? (setSure(''), act(call('DELETE', `/agents/${agent.id}`)).then((r) => r && go(chief ? 'a/' + chief.id : 'werkstatt'))) : setSure('del'))}>
+            <button className="ap-del" onBlur={() => setSure('')} onClick={() => (sure === 'del' ? (setSure(''), act(call('DELETE', `/agents/${agent.id}`)).then((r) => r && go(chief ? 'a/' + chief.id : 'chats'))) : setSure('del'))}>
               <Icon n="trash" size={14} />{sure === 'del' ? 'Wirklich entfernen? Samt Automationen' : 'Agent entfernen'}</button>
           )}
         </footer>

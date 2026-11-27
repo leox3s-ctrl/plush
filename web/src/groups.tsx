@@ -128,7 +128,7 @@ export function GroupSheet({ s, g, close }: { s: State; g?: GroupT; close: () =>
       close();
       // Zurück zu den Chats: zur Koordination, wie beim Start ohne Adresse.
       const chief = s.agents.find((a) => a.isChief);
-      go(chief ? 'a/' + chief.id : 'werkstatt');
+      go(chief ? 'a/' + chief.id : 'chats');
       toast(`„${g.title}“ gelöscht.`);
     });
   };

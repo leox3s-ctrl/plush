@@ -118,9 +118,6 @@
   .long-ctx > .grow { flex: 1 1 calc(100% - 30px); min-width: 0; }
   .long-ctx .btn { flex: 1 1 0; justify-content: center; min-height: 40px; }
 
-  /* ---------- Werkstatt: randlos wie die übrigen Seiten ---------- */
-  .app.werk .main { margin: 0; border: 0; border-radius: 0; }
-
   /* ---------- Toasts und Knöpfe unten nicht unter der Home-Leiste ---------- */
   .toast { bottom: calc(16px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); }
 }
