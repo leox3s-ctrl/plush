@@ -394,3 +394,8 @@
 :root.g2 .g2-drawer .ap-del { background: transparent; color: var(--g-bad); border: 1px solid var(--g-line); box-shadow: none; }
 :root.g2 .g2-drawer .ap-del:hover { background: var(--g-hover); }
 :root.g2 .g2-drawer .ap-rows { background: var(--g-surf); border: 0; }
+.g2-side.col .g2-brand { display: none; }
+.g2-side.col .g2-side-top { justify-content: center; padding: var(--s1) 0 var(--s3); }
+.g2-side.col .g2-srow { justify-content: center; padding: 0; }
+.g2-side.col .g2-me { justify-content: center; padding: 6px 0; }
+.g2-side.col .g2-me > .ic { display: none; }

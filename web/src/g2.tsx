@@ -315,7 +315,7 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
       // Esc schließt zuerst Dialoge, die in einem Bereich offen sind.
-      if (e.key !== 'Escape' || document.querySelector('.sheet-veil, .hd-veil, .g2-veil, .sel-menu, .wsm')) return;
+      if (e.key !== 'Escape' || document.querySelector('.sheet-veil, .hd-veil, .g2-palette, .sel-menu, .wsm')) return;
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) { (e.target as HTMLElement).blur(); return; }
       close();
     };
