@@ -1180,6 +1180,15 @@ button.ap-row:hover { background: var(--hover); }
 .ap-row small { color: var(--mut); font-size: 12.5px; white-space: nowrap; }
 .ap-row > .ic:last-child { width: 13px; }
 .ap-inline .select-wrap, .ap-inline .sel { margin-left: auto; }
+.ap-addr { display: flex; align-items: baseline; min-width: 0; margin-left: auto; }
+:root .apanel .ap-addr input { width: auto; field-sizing: content; min-width: 4ch; max-width: 22ch; min-height: 0; text-align: right; background: transparent; border: 1px solid transparent; border-radius: var(--r-ctl); padding: 2px 3px; font: inherit; font-size: 12.5px; color: var(--mut); box-shadow: none; }
+:root .apanel .ap-addr input:hover:not(:focus) { background-color: var(--hover); border-color: var(--line); color: var(--fg); }
+:root .apanel .ap-addr input:focus { outline: none; border-color: var(--line); background: var(--bg); color: var(--fg); }
+.ap-addr small { overflow: hidden; text-overflow: ellipsis; }
+.ap-mail .mini { flex: none; }
+.ap-mail > .grow { flex: 1 0 auto; white-space: nowrap; }
+.ap-mail .ap-addr { flex: 0 1 auto; overflow: hidden; }
+:root .apanel .ap-addr input { padding-right: 1px; }
 .ap-mode { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; line-height: 1.45; color: var(--mut); padding: 0 4px; }
 .ap-mode.warn { color: var(--warn); }
 .ap-mode .fr-level { margin-top: 2px; }

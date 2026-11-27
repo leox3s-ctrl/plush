@@ -14,6 +14,7 @@ import { catalogEntry } from './catalog.ts';
 import { nativeServer } from './native.ts';
 import { linkedinPromptLine } from './linkedin.ts';
 import { mailServer, mailPromptLine, mailReady, MAIL_TOOLS } from './mail.ts';
+import { agentMailOn, agentMailServer, agentMailPromptLine, agentMailChannel, ensureMailName, AGENT_MAIL_KEY, AGENT_MAIL_LABELS } from './agentmail.ts';
 import { humanize, toolInfo, readableInput } from './toolinfo.ts';
 import { stepCard, finishCard, scrubCard } from './stepcard.ts';
 import { computerServer, computerPrompt, setBusyCheck, adoptRunning, isPcTool, PC, PC_SHELL, PC_SAFE } from './computer.ts';
@@ -311,6 +312,7 @@ function stepLabel(name: string, input: any, cons?: ConMap, mails?: MailMap): st
     if (n === 'hire_agent') return `Schlägt eine Einstellung vor: ${short(input.name, 30)}`;
   } catch {}
   const m = splitMcp(n);
+  if (m?.key === AGENT_MAIL_KEY && AGENT_MAIL_LABELS[m.tool]) return AGENT_MAIL_LABELS[m.tool](input);
   const mc = m && mails?.get(m.key);
   if (m && mc) return `${mc.name}: ${MAIL_TOOLS[m.tool]?.label ?? humanize(m.tool)}`;
   if (m) return `${cons?.get(m.key)?.con.name ?? humanize(m.key)}: ${humanize(m.tool)}`;
@@ -581,6 +583,7 @@ export function createAgent(p: Partial<Agent>): Agent {
     connectors: Array.isArray(p.connectors) ? p.connectors.filter((id) => db.connectors.some((c) => c.id === id)) : [], alwaysAllow: [],
     starters: (p.starters ?? []).slice(0, 3).map(String), createdAt: Date.now(),
   };
+  if (agentMailOn()) ensureMailName(a, false);
   upsert('agents', a);
   post({ agentId: a.id, from: 'system', text: `${a.name} ist eingestellt. Auftrag: ${a.role}` });
   log('Team', `stellt ein: ${a.name} (${a.box})`);
@@ -962,6 +965,18 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   const approve = (a: { title: string; verb: string; channel: string; draft: string; strict?: boolean }) =>
     ask(agent, run, { kind: 'action', title: a.title, detail: '', verb: a.verb, channel: a.channel, draft: a.draft.slice(0, 20000), ...(a.strict ? { strict: true } : {}) }, abort.signal).then((ap) => ap.status === 'approved');
   const mails: MailMap = new Map();
+  // Eigene Adresse (Resend): vor den Verbindungen, damit eine Verbindung namens „E-Mail“ einen anderen Schlüssel bekommt.
+  if (agentMailOn()) {
+    mcpServers[AGENT_MAIL_KEY] = agentMailServer(agent, {
+      threadId: thread.id,
+      resolve: (rel) => (insideWorkspace(agent.id, rel) ? realish(path.resolve(workspaceOf(agent.id), rel)) : null),
+      approveSend: async (a) => {
+        const ap = await ask(agent, run, { kind: 'action', title: a.title, detail: a.detail, verb: 'Senden', channel: a.channel, draft: a.draft.slice(0, 20000) }, abort.signal);
+        return { ok: ap.status === 'approved', note: ap.answer };
+      },
+    });
+    usable.push(agentMailPromptLine(agent));
+  }
   for (const c of db.connectors.filter((c) => agent.connectors.includes(c.id))) {
     const entry = catalogEntry(c.catalogId);
     let key = c.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || c.id;
@@ -1009,6 +1024,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     const who = db.settings.telegramChat?.links.find((l) => l.chatId === thread.tgChat)?.name;
     sys += `\n\nKANAL: TELEGRAM\nDieses Gespräch läuft über den Telegram-Bot von Teamwerk${who ? ` mit ${who}` : ''}. Deine Antworten gehen automatisch als Telegram-Nachricht zurück; die Verbindung besteht also schon und funktioniert. Für deine Antworten hier brauchst du kein Werkzeug; send_telegram nur für Nachrichten zu einem späteren Zeitpunkt oder an andere verbundene Menschen. Schreib kurz und handytauglich, ohne Tabellen. Dateien, die du in deinem Arbeitsordner anlegst, gehen automatisch als Datei in den Chat (bis 5 Stück, je bis 50 MB); erwähne nur den Dateinamen. Dateien aus dem Chat findest du unter uploads/.`;
   }
+  if (thread.mailConv && agentMailOn()) sys += agentMailChannel(agent);
   if (thread.groupId && groupHooks.system) sys += groupHooks.system(agent, thread);
   if (thread.task) sys += taskSection(thread.task);
   if (offline.length) sys += `\n\nGerade nicht verfügbar (Anmeldung fehlt oder ist abgelaufen): ${offline.join(', ')}. Brauchst du sie, sag dem Menschen, dass er sie unter „Verbindungen“ neu anmelden muss.`;
@@ -1026,13 +1042,14 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       const isShell = toolName === 'Bash' || toolName === PC_SHELL;
       const vars = isShell ? referenced(agent.id, input.command) : [];
       // Mailbox tools run in-process like the team tools, but count as a connection and go through the Freiraum.
+      // The agent's own address (agentmail.ts) is like the team tools: reading is free, senden asks for an outward approval itself.
       // send is the exception: it asks for an outward approval itself, with the full message as draft.
       const m = splitMcp(toolName), mc = m ? mails.get(m.key) : undefined;
       if (mc && m!.tool === 'send') return { behavior: 'allow', updatedInput: input };
       // The computer server is in-process too, but its tools act like Bash and go through the Freiraum (pure looking excepted, PC_SAFE).
       // Read fresh: a „immer erlauben“ from a card earlier in this run counts right away.
       const allow = db.agents.find((x) => x.id === agent.id)?.alwaysAllow ?? agent.alwaysAllow;
-      if (!vars.length && (SAFE.has(toolName) || PC_SAFE.has(toolName) || (ctx?.mcpServer?.source === 'sdk' && !mc && !isPcTool(toolName)) || toolName.startsWith('mcp__team__') || allow.includes(toolName))) return { behavior: 'allow', updatedInput: input };
+      if (!vars.length && (SAFE.has(toolName) || PC_SAFE.has(toolName) || (ctx?.mcpServer?.source === 'sdk' && !mc && !isPcTool(toolName)) || toolName.startsWith('mcp__team__') || (agentMailOn() && toolName.startsWith(`mcp__${AGENT_MAIL_KEY}__`)) || allow.includes(toolName))) return { behavior: 'allow', updatedInput: input };
       const names = [...new Set(vars.map((v) => v.name))];
       const req = {
         kind: 'tool' as const, toolName, agentId: agent.id,

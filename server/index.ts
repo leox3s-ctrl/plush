@@ -25,6 +25,7 @@ import { startLogin, finishLogin, setClient, forget, originOf, parseTokenHeader,
 import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender, mailAuth } from './mail.ts';
 import { parseCookieInput, connectSession, checkSession, applySettings, forgetSession, liSettings, LiError } from './linkedin.ts';
 import { startLinkedInWatch } from './linkedin-watch.ts';
+import { agentMailOn, agentMailDomain, ensureMailNames, mailNameError, forgetAgentMails, verifySignature, receive as receiveMail } from './agentmail.ts';
 import { startPasswordLogin, submitLoginCode, confirmAppLogin, cancelLogin, LoginError, type LoginStep } from './linkedin-login.ts';
 import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, warnGoogleMissing, GOOGLE_SOON, revoke as revokeGoogle } from './google.ts';
 
@@ -57,7 +58,7 @@ api.use('*', async (c, next) => {
 const publicSettings = () => {
   const s = secrets();
   return { ...db.settings, hasApiKey: !!s.anthropicKey, apiKeyTail: tail(s.anthropicKey), hasToken: !!s.oauthToken, tokenTail: tail(s.oauthToken),
-    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, hasCustomKey: !!s.customKey, customKeyTail: tail(s.customKey) };
+    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, hasCustomKey: !!s.customKey, customKeyTail: tail(s.customKey), agentMailDomain: agentMailDomain() };
 };
 const state = () => ({
   settings: publicSettings(), models: MODELS,
@@ -108,6 +109,13 @@ api.patch('/agents/:id', async (c) => {
   const lists = ['tools', 'connectors', 'starters', 'alwaysAllow'] as const;
   if (lists.some((k) => b[k] !== undefined && !Array.isArray(b[k]))) return c.json({ error: 'Ungültige Liste.' }, 400);
   if (b.mode !== undefined && b.mode !== null && !isMode(b.mode)) return c.json({ error: 'Unbekannter Freiraum.' }, 400);
+  // Eigene E-Mail-Adresse: nur der Teil vor dem @, nur Admins (sie ist das Gesicht nach außen). Vor allen Änderungen prüfen.
+  const wantMail = b.mailName === undefined ? undefined : String(b.mailName ?? '').trim().toLowerCase();
+  if (wantMail !== undefined && wantMail !== a.mailName) {
+    if (!isAdmin()) return adminOnly(c, 'die E-Mail-Adresse eines Agenten');
+    const err = mailNameError(a, wantMail);
+    if (err) return c.json({ error: err }, 400);
+  }
   const oldBox = a.box;
   // null oder ein Objekt soll nicht als „null“ bzw. „[object Object]“ im Namen oder als Team landen.
   const txt = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
@@ -122,6 +130,10 @@ api.patch('/agents/:id', async (c) => {
   for (const k of lists) if (b[k] !== undefined) a[k] = [...new Set<string>(b[k].map(String))];
   if (b.connectors !== undefined) a.connectors = a.connectors.filter((id) => db.connectors.some((x) => x.id === id));
   if (b.pinned !== undefined) a.pinned = !!b.pinned && !a.isChief;
+  if (wantMail !== undefined && wantMail !== a.mailName) {
+    log('Du', `ändert die E-Mail-Adresse von ${a.name} auf ${wantMail}@${agentMailDomain() ?? '…'}`);
+    a.mailName = wantMail;
+  }
   // null = follow the team again
   if (b.mode !== undefined) {
     const before = a.mode;
@@ -148,6 +160,7 @@ api.delete('/agents/:id', (c) => {
   forgetAgent(a.id);
   forgetAgentInGroups(a.id);
   forgetAgentInTelegram(a.id);
+  forgetAgentMails(a.id);
   // War er Leitung, leitet im Team wieder der zuerst eingestellte.
   const leads = db.settings.leads;
   if (leads) for (const k of Object.keys(leads)) if (leads[k] === a.id) delete leads[k];
@@ -674,6 +687,24 @@ api.post('/hooks/:token', async (c) => {
   return c.json({ ok: true });
 });
 
+// ---- eigene E-Mail-Adressen der Agenten (Resend, server/agentmail.ts) ----
+// Öffentlich (auth.ts PUBLIC), geschützt durch die Svix-Signatur. Bei Fehlern 500, dann schickt Resend es später noch einmal.
+api.post('/mail/inbound', async (c) => {
+  if (!agentMailOn()) return c.json({ error: 'Agenten-E-Mail ist nicht eingerichtet.' }, 404);
+  const body = await c.req.text();
+  if (body.length > 1_000_000) return c.json({ error: 'Zu groß.' }, 413);
+  if (!verifySignature(body, (n) => c.req.header(n))) return c.json({ error: 'Signatur ungültig.' }, 401);
+  let evt: any;
+  try { evt = JSON.parse(body); } catch { return c.json({ error: 'Kein JSON.' }, 400); }
+  try {
+    for (const w of await receiveMail(evt, workspaceOf)) startRun(w.agent.id, w.prompt, { trigger: 'webhook', by: w.by, threadId: w.thread.id, queue: true, files: w.files });
+  } catch (e: any) {
+    console.error('Agenten-E-Mail:', e?.message ?? e);
+    return c.json({ error: 'Konnte die E-Mail nicht abholen.' }, 500);
+  }
+  return c.json({ ok: true });
+});
+
 // ---- wissen (pages) ----
 api.post('/pages', async (c) => {
   const b = await c.req.json();
@@ -1070,6 +1101,7 @@ app.get('*', (c) => {
 
 syncTelegram();
 startLinkedInWatch();
+ensureMailNames();
 
 // ---- scheduler: checks every 20 seconds which routines are due ----
 for (const r of db.routines) fixRoutine(r);

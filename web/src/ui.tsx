@@ -54,6 +54,7 @@ export function Bot({ color, status = 'idle', size = 36, seed, shape }: { color:
 const P: Record<string, string> = {
   board: 'M4 5h7v6H4zM13 5h7v9h-7zM4 13h7v6H4zM13 16h7v3h-7z',
   inbox: 'M4 13l2.5-8h11L20 13v6H4zM4 13h5l1 2h4l1-2h5',
+  mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
   clock: 'M12 21a9 9 0 110-18 9 9 0 010 18zM12 7v5l3 2',
   brain: 'M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11',
   runs: 'M4 6h16M4 12h16M4 18h10',

@@ -41,6 +41,8 @@ export type Agent = {
   pinned?: boolean;
   /** Eigener Freiraum; fehlt er, gilt der des Teams (settings.mode). */
   mode?: Mode;
+  /** Teil vor dem @ der eigenen E-Mail-Adresse (server/agentmail.ts). Fehlt, solange Agenten-E-Mail aus ist. */
+  mailName?: string;
 };
 /**
  * Freiraum, wie viel ein Agent ohne dich tun darf. Jede Stufe darf alles der vorigen.
@@ -70,7 +72,9 @@ export type Thread = { id: string; agentId: string; title: string; main?: boolea
   /** LinkedIn-Gespräch (urn:li:msg_conversation:…), dessen neue Nachrichten hier ankommen (server/linkedin-watch.ts). */
   liConv?: string;
   /** Gespräch, das als „Neue Aufgabe“ entstanden ist: Ziel und Plan. */
-  task?: Task };
+  task?: Task;
+  /** E-Mail-Verlauf an die eigene Adresse des Agenten (server/agentmail.ts); Wert = Adresse des Gegenübers. */
+  mailConv?: string };
 export type Message = {
   id: string; agentId: string; from: 'user' | 'agent' | 'system' | 'handoff'; by?: string;
   text: string; ts: number; runId?: string; steps?: Step[]; attachments?: Attachment[]; error?: boolean; threadId?: string;
