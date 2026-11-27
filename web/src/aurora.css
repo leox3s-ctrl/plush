@@ -3,17 +3,17 @@
    Liegt über allen anderen Styles (Import in shell.tsx, das App.tsx lädt). Hell bleibt als ausdrückliche Wahl im alten Look. */
 
 :root:not([data-theme='light']) {
-  --frame: #000000; --bg: #0e0e0e; --side: #000000; --card: #161616; --card2: #1a1a1a; --card3: #222222; --field: #141414;
-  --raised: #161616; --raised-hi: #1d1d1d;
+  --frame: #000000; --bg: #090909; --side: #000000; --card: #111111; --card2: #151515; --card3: #1c1c1c; --field: #0f0f0f;
+  --raised: #111111; --raised-hi: #171717;
   --line: rgba(255, 255, 255, 0.06); --line2: rgba(255, 255, 255, 0.1); --hover: rgba(255, 255, 255, 0.045); --sel: rgba(255, 255, 255, 0.075);
   --fg: #ededed; --fg2: #cfcfcf; --mut: #8c8c8c; --dim: #626262;
   --signal: #ededed; --signal-hi: #ffffff; --signal-soft: rgba(255, 255, 255, 0.08); --on-signal: #0a0a0a;
-  --btn: #161616; --btn-hi: #1d1d1d; --on-btn: #ededed;
+  --btn: #111111; --btn-hi: #171717; --on-btn: #ededed;
   --ok: #4ade80; --ok-soft: rgba(74, 222, 128, 0.1);
   --warn: #f0a23b; --warn-soft: rgba(240, 162, 59, 0.12);
   --bad: #ef5f50; --bad-soft: rgba(239, 95, 80, 0.1);
   --work: #f2c94c;
-  --user-bub: #1a1a1a;
+  --user-bub: #141414;
   --shadow-pop: 0 24px 64px -20px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.08);
   --glut: #cfcfcf; --glut-hi: #ffffff; --kern: #cfcfcf;
   --r-ctl: 8px; --r-card: 10px; --r-panel: 12px;
@@ -59,7 +59,7 @@
 @media (max-width: 1180px) { .app.au:not(.no-panel) { grid-template-columns: var(--au-nav) minmax(0, 1fr); grid-template-areas: 'side main' 'status status'; } .app.au.no-side { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main' 'status'; } .app.au .au-rp { display: none; } }
 .app.au :is(.main.au-main, .au-rp) { background: var(--bg); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); }
 /* Seitenleiste: schwarz wie der Grund, ohne eigene Karte. Felder darin eine Stufe dunkler als im Inhalt. */
-.app.au .au-side { background: var(--side); --raised: #111111; --raised-hi: #181818; padding-left: 4px; padding-right: 6px; }
+.app.au .au-side { background: var(--side); --raised: #0d0d0d; --raised-hi: #141414; padding-left: 4px; padding-right: 6px; }
 .app.au .main.au-main { grid-area: main; margin: 0; border: 0; display: flex; flex-direction: column; overflow: hidden; }
 .au-view { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; }
 .au-view > .agent-view { flex: 1; min-height: 0; height: auto; }
