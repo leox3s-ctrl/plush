@@ -29,8 +29,10 @@ import { inIOS } from './desktop';
 import { useNativeSync } from './native-sync';
 import { Setup, useSetupNeeded, restartSetup } from './onboarding';
 import { Home, useNarrow, NARROW } from './home';
-import { MainHead, NavSide, TabStrip, RightPanel, StatusBar, AgentCardHost, NeedsToast, tabKey, useOpenTab } from './shell';
-import { HomeDash, AgentsPage, TasksPage, ActivityPage, GroupsPage } from './dash';
+import { AgentsPage, TasksPage, ActivityPage, GroupsPage } from './dash';
+import { softDelete, usePending } from './softdel';
+import { G2Side, G2Home, G2AgentView, G2GroupView, CommandPalette, Verwaltung } from './g2';
+import { legacyRoute, VW_IDS } from './g2-actions';
 
 function useRoute() {
   const [h, setH] = useState(location.hash || '#/');
@@ -41,32 +43,10 @@ function useStoredFlag(key: string, def: boolean): [boolean, (v: boolean) => voi
   const [v, setV] = useState(() => { try { const x = localStorage.getItem(key); return x === null ? def : x === '1'; } catch { return def; } });
   return [v, (n) => { setV(n); try { localStorage.setItem(key, n ? '1' : '0'); } catch {} }];
 }
-const PAGE_NAMES: Record<string, string> = { home: 'Start', agents: 'Agenten', tasks: 'Aufgaben', activity: 'Aktivität', groups: 'Gruppenchats', inbox: 'Freigaben', routines: 'Automationen', mitglieder: 'Mitglieder', brain: 'Wissen', runs: 'Läufe', connections: 'Verbindungen', settings: 'Einstellungen', provider: 'Einstellungen', freiraum: 'Einstellungen', autopilot: 'Einstellungen', vault: 'Tresor' };
-/** Pfad in der Kopfzeile: Bereich und, wo es eins gibt, das offene Element. */
-function crumbOf(s: State, route: string, arg?: string): string[] {
-  if (route === 'a') { const a = s.agents.find((x) => x.id === arg); return ['Agenten', a?.name ?? '']; }
-  if (route === 'g') { const g = s.groups?.find((x) => x.id === arg); return ['Gruppenchats', g?.title ?? '']; }
-  if (route === 'runs' && arg && arg !== 'statistik') { const r = s.runs.find((x) => x.id === arg); return ['Läufe', r?.title ?? 'Lauf']; }
-  return [PAGE_NAMES[route] ?? 'Start'];
-}
 /** Seiten, die die App kennt; alles andere führt zu den Chats. */
-const KNOWN = new Set(['home', 'agents', 'tasks', 'activity', 'groups', 'a', 'g', 'chats', 'inbox', 'routines', 'mitglieder', 'brain', 'runs', 'connections', 'settings', 'provider', 'freiraum', 'autopilot', 'vault']);
+const KNOWN = new Set(['verwaltung', 'home', 'agents', 'tasks', 'activity', 'groups', 'a', 'g', 'chats', 'inbox', 'routines', 'mitglieder', 'brain', 'runs', 'connections', 'settings', 'provider', 'freiraum', 'autopilot', 'vault']);
 const STATUS: Record<Status, string> = { running: 'arbeitet', waiting: 'wartet auf dich', idle: 'bereit' };
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
-
-/* Delete with undo: the item disappears at once, the request goes out after a few seconds. */
-const pending = new Map<string, { timer: number; url: string }>();
-const pendSubs = new Set<() => void>();
-let pendVer = 0;
-const bump = () => { pendVer++; pendSubs.forEach((f) => f()); };
-const usePending = () => { useSyncExternalStore((f) => { pendSubs.add(f); return () => pendSubs.delete(f); }, () => pendVer); return (id: string) => pending.has(id); };
-function softDelete(id: string, url: string, what: string) {
-  const fire = () => act(call('DELETE', url)).finally(() => { pending.delete(id); bump(); });
-  pending.set(id, { timer: window.setTimeout(fire, 6000), url });
-  bump();
-  toast(`${what} gelöscht.`, () => { const p = pending.get(id); if (p) { clearTimeout(p.timer); pending.delete(id); bump(); } });
-}
-addEventListener('pagehide', () => { const t = tokenNow(); for (const p of pending.values()) { clearTimeout(p.timer); fetch('/api' + p.url, { method: 'DELETE', keepalive: true, headers: t ? { authorization: `Bearer ${t}` } : undefined }); } });
 
 const cycleTheme = () => setPrefs({ theme: nextTheme(getPrefs().theme) });
 
@@ -115,23 +95,42 @@ export function App() {
   const narrow = useNarrow();
   const bare = !location.hash || location.hash === '#/';
   /* Ohne Adresse gleich den Chat mit der Koordination zeigen (schmal: die Chatliste), statt kurz eine leere Seite zu zeigen (die Adresse folgt per Effekt). */
-  const [route0, arg0, sub0] = bare ? [narrow ? 'chats' : 'home'] : hashRoute;
+  const raw = bare ? [narrow ? 'chats' : 'home'] : hashRoute;
+  /* Breit: frühere Seiten (#/inbox, #/routines, #/settings/… ) öffnen die Verwaltung über dem Chat; die Adresse wird per Effekt ersetzt. */
+  const old = !narrow ? legacyRoute(raw[0], raw[1]) : null;
+  const [route0, arg0, sub0] = (old ? ['verwaltung', old[0], old[1]] : raw) as (string | undefined)[] as [string, string?, string?];
   /* #/hire opens the hiring dialog over whatever page you were on. */
   const hiring = route0 === 'hire';
   /* #/g/new opens the group dialog the same way. */
   const grouping = route0 === 'g' && arg0 === 'new';
-  const behind = useRef<string[]>(['chats']);
-  if (!hiring && !grouping) behind.current = [route0, arg0, sub0];
-  const [route, arg, sub] = hiring || grouping ? behind.current : [route0, arg0, sub0];
+  /* #/verwaltung/<bereich> liegt als Fenster über dem, was vorher offen war (breit). */
+  const managing = !narrow && route0 === 'verwaltung';
+  const behind = useRef<string[]>([narrow ? 'chats' : 'home']);
+  if (!hiring && !grouping && !managing) behind.current = raw;
+  const [route, arg, sub] = hiring || grouping || managing ? behind.current : [route0, arg0, sub0];
+  useEffect(() => { if (old) location.replace(`#/verwaltung/${old[0]}${old[1] ? '/' + old[1] : ''}`); }, [old?.[0], old?.[1]]);
+  // Die Hülle der breiten Ansicht setzt ihre Farben auf <html>, damit auch Dialoge außerhalb der App sie bekommen.
+  useEffect(() => { document.documentElement.classList.toggle('g2', !narrow); }, [narrow]);
   const [nav, setNav] = useState(false);
   const [pal, setPal] = useState(false);
   const [msg, setMsg] = useState<ToastT | null>(null);
   const [keys, setKeys] = useState(false);
   const [wsm, setWsm] = useState(false);
+  // Breit: Seitenleiste einklappbar (⌘\\), pro Browser gemerkt.
+  const [sideOn, setSideOnRaw] = useStoredFlag('tw-g2-side', true);
+  const sideRef = useRef(sideOn); sideRef.current = sideOn;
+  const setSideOn = (v: boolean | ((x: boolean) => boolean)) => setSideOnRaw(typeof v === 'function' ? v(sideRef.current) : v);
   useGoKeys(() => setKeys(true), cycleTheme);
+  useEffect(() => { const k = () => setKeys(true), p = () => setPal(true); addEventListener('tw:keys', k); addEventListener('tw:palette', p); return () => { removeEventListener('tw:keys', k); removeEventListener('tw:palette', p); }; }, []);
   useEffect(() => { let t: any, n = 0; setToastSink((x) => { setMsg({ ...x, id: ++n }); clearTimeout(t); t = setTimeout(() => setMsg(null), x.undo ? 6000 : 3200); }); }, []);
   useEffect(() => {
-    const f = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPal((p) => !p); } if (e.key === 'Escape') { setPal(false); setNav(false); } };
+    const f = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPal((p) => !p); }
+      if (e.key === 'Escape') { setPal(false); setNav(false); }
+      // Breit: ⌘\ klappt die Seitenleiste, ⌘, öffnet die Einstellungen in der Verwaltung.
+      if ((e.metaKey || e.ctrlKey) && e.key === '\\' && !matchMedia(NARROW).matches) { e.preventDefault(); setSideOn((v) => !v); }
+      if ((e.metaKey || e.ctrlKey) && e.key === ',' && !matchMedia(NARROW).matches) { e.preventDefault(); go('verwaltung/allgemein'); }
+    };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   }, []);
   useEffect(() => setNav(false), [route, arg, sub]);
@@ -171,15 +170,10 @@ export function App() {
   // Ohne Adresse öffnet Teamwerk den Chat mit der Koordination.
   useEffect(() => { if (s && (!location.hash || location.hash === '#/')) location.replace(matchMedia(NARROW).matches ? '#/chats' : '#/home'); }, [!!s]);
   // Unbekannte Adressen (auch die frühere Werkstatt, #/werkstatt) und gelöschte Agenten oder Gruppen führen zu den Chats.
-  const lost = !!s && !bare && !hiring && !grouping && (!KNOWN.has(route) || (route === 'a' && !agent) || (route === 'g' && !s.groups?.some((g) => g.id === arg)));
-  useEffect(() => { if (lost) location.replace('#/chats'); }, [lost]);
+  const lost = !!s && !bare && !hiring && !grouping && (!KNOWN.has(route) || (route === 'a' && !agent) || (route === 'g' && !s.groups?.some((g) => g.id === arg)) || (managing && !VW_IDS.has(arg0 ?? '')));
+  useEffect(() => { if (lost) location.replace(managing ? '#/verwaltung/freigaben' : '#/chats'); }, [lost]);
   // Die Chatliste gibt es nur schmal; im breiten Fenster führt #/chats zur Koordination (z. B. nach dem Drehen eines Tablets).
   useEffect(() => { if (s && !narrow && route === 'chats') location.replace('#/home'); }, [narrow, route, !!s]);
-  // Breit: Navigation links und Agenten-Panel rechts lassen sich ausblenden (pro Browser gemerkt).
-  const [sideOn, setSideOn] = useStoredFlag('tw-au-side', true);
-  const [panelOn, setPanelOn] = useStoredFlag('tw-au-panel', true);
-  const tk = tabKey(route, arg);
-  useOpenTab(tk, [route, arg, sub].filter(Boolean).join('/'));
   if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? 'Der Server ist gerade nicht erreichbar. Teamwerk verbindet sich automatisch neu.' : 'Teamwerk startet …'}</p></div>;
   const toastEl = msg && <div className="toast" role="status" key={msg.id}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Rückgängig</button>}</div>;
   if (setup) { document.title = 'Teamwerk einrichten'; return <><Setup s={s} />{toastEl}</>; }
@@ -190,7 +184,6 @@ export function App() {
   if (home) view = <Home s={s} menuOpen={wsm} onMenu={() => setWsm(!wsm)} />;
   else if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : sub === 'screen' && agent.tools.includes('computer') ? 'screen' : 'chat'} thread={sub && sub !== 'setup' && sub !== 'screen' ? sub : undefined} key={agent.id} />;
   else if (route === 'g' && s.groups?.some((g) => g.id === arg)) { const g = s.groups.find((x) => x.id === arg)!; view = <GroupView s={s} g={g} key={g.id} />; }
-  else if (route === 'home') view = <HomeDash s={s} />;
   else if (route === 'agents') view = <AgentsPage s={s} />;
   else if (route === 'tasks') view = <TasksPage s={s} />;
   else if (route === 'activity') view = <ActivityPage s={s} />;
@@ -204,29 +197,26 @@ export function App() {
   // Freiraum lebt in den Einstellungen; alte Adressen (#/freiraum, #/autopilot) führen dorthin.
   else if (route === 'settings' || route === 'provider' || route === 'freiraum' || route === 'autopilot') view = <Settings s={s} section={route === 'provider' ? 'modelle' : route === 'freiraum' || route === 'autopilot' ? 'freiraum' : arg} onKeys={() => setKeys(true)} models={<Provider s={s} />} freiraum={<Freiraum s={s} />} />;
   else if (route === 'vault') view = <Vault s={s} />;
-  else view = narrow ? <Home s={s} menuOpen={wsm} onMenu={() => setWsm(!wsm)} /> : <HomeDash s={s} />;
+  else view = <Home s={s} menuOpen={wsm} onMenu={() => setWsm(!wsm)} />;
   if (!narrow) {
-    const ws = s.settings.workspace;
-    const crumbs = [ws, ...crumbOf(s, route, arg)];
+    const close = () => go(behind.current.filter(Boolean).join('/') || 'home');
+    const wide = agent ? <G2AgentView s={s} agent={agent} rest={managing || hiring || grouping ? behind.current : raw} key={agent.id} />
+      : route === 'g' && s.groups?.some((g) => g.id === arg) ? <G2GroupView s={s} g={s.groups.find((x) => x.id === arg)!} key={arg} />
+        : <G2Home s={s} />;
     return (
-      <div className={'app au' + (sideOn ? '' : ' no-side') + (panelOn ? '' : ' no-panel')} ref={appRef}>
-        {sideOn && <NavSide s={s} route={route} arg={arg} onSearch={() => setPal(true)} onHide={() => setSideOn(false)} onMenu={() => setWsm(!wsm)} />}
-        <main className="main au-main">
-          <MainHead s={s} crumbs={crumbs} onMenu={() => setWsm(!wsm)} menu={wsm} side={sideOn} setSide={setSideOn} panel={panelOn} setPanel={setPanelOn} />
+      <div className={'app g2' + (sideOn ? '' : ' g2-col')} ref={appRef}>
+        <G2Side s={s} route={route} arg={arg} sub={sub} collapsed={!sideOn} toggle={() => setSideOn(!sideOn)} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />
+        <main className="g2-main">
           {offline && <div className="banner">Die Verbindung zum Server ist unterbrochen. Sie wird automatisch wieder aufgebaut.</div>}
-          <TabStrip s={s} current={tk} />
-          <div className="au-view">{view}</div>
+          {wide}
         </main>
-        {panelOn && <RightPanel s={s} route={route} arg={arg} sub={sub} />}
-        <StatusBar s={s} offline={offline} onKeys={() => setKeys(true)} />
         {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} />}
+        {managing && <Verwaltung s={s} sec={arg0!} arg={sub0} close={close} render={(sec, a) => <VwPage s={s} sec={sec} arg={a} onKeys={() => setKeys(true)} />} />}
         {keys && <Shortcuts close={() => setKeys(false)} />}
-        {pal && <Palette s={s} close={() => setPal(false)} />}
+        {pal && <CommandPalette s={s} agent={agent} close={() => setPal(false)} />}
         {hiring && <HireDialog s={s} team={arg0 ? decodeURIComponent(arg0) : undefined} close={() => go(behind.current.filter(Boolean).join('/'))} />}
         {grouping && <GroupSheet s={s} close={() => go(behind.current.filter(Boolean).join('/'))} />}
         <TaskHost s={s} />
-        <AgentCardHost s={s} />
-        <NeedsToast s={s} />
         {toastEl}
       </div>
     );
@@ -252,6 +242,25 @@ export function App() {
       {toastEl}
     </div>
   );
+}
+
+/** Ein Bereich der Verwaltung: bettet die bestehenden Seiten ein. */
+const SET_SEC: Record<string, string> = { allgemein: 'team', profil: 'profil', darstellung: 'darstellung', modelle: 'modelle', freiraum: 'freiraum', benachrichtigungen: 'benachrichtigungen', daten: 'daten', desktop: 'desktop' };
+function VwPage({ s, sec, arg, onKeys }: { s: State; sec: string; arg?: string; onKeys: () => void }) {
+  switch (sec) {
+    case 'freigaben': return <Inbox s={s} title="Freigaben & Fragen" />;
+    case 'aufgaben': return <TasksPage s={s} />;
+    case 'aktivitaet': return <ActivityPage s={s} />;
+    case 'laeufe': return <Runs s={s} id={arg} key={arg ?? 'list'} />;
+    case 'automationen': return <Routines s={s} />;
+    case 'wissen': return <Brain s={s} />;
+    case 'agenten': return <AgentsPage s={s} />;
+    case 'gruppen': return <GroupsPage s={s} />;
+    case 'mitglieder': return <Members s={s} />;
+    case 'verbindungen': return <Connections s={s} />;
+    case 'tresor': return <Vault s={s} />;
+    default: return <Settings s={s} bare section={SET_SEC[sec] ?? 'team'} onKeys={onKeys} models={<Provider s={s} />} freiraum={<Freiraum s={s} />} />;
+  }
 }
 
 /* ---------------- sidebar ---------------- */
@@ -506,7 +515,7 @@ function InboxCalm({ s, cleared, boxRef }: { s: State; cleared: boolean; boxRef:
   );
 }
 
-function Inbox({ s }: { s: State }) {
+function Inbox({ s, title = 'Inbox' }: { s: State; title?: string }) {
   const open = s.approvals.filter((a) => a.status === 'open').reverse();
   const doneAll = s.approvals.filter((a) => a.status !== 'open').sort((a, b) => decidedTs(b) - decidedTs(a)).slice(0, 40);
   const [filter, setFilter] = useState<FilterK>('all');
@@ -546,7 +555,7 @@ function Inbox({ s }: { s: State }) {
     <div className={'page narrow inbox' + (open.length ? ' has-open' : '')}>
       <div className="ib-glow" aria-hidden="true" />
       <header className="title ib-title">
-        <div className="grow"><h1>Inbox</h1><p>Was deine Agenten von dir brauchen, bevor etwas nach außen geht.</p></div>
+        <div className="grow"><h1>{title}</h1><p>Was deine Agenten von dir brauchen, bevor etwas nach außen geht.</p></div>
         <div className="ib-stats">
           <span className={open.length ? 'warn' : ''}><b key={open.length}>{open.length}</b>offen</span>
           <span><b key={todayN}>{todayN}</b>heute entschieden</span>

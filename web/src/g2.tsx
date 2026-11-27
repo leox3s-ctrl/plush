@@ -1,0 +1,351 @@
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { call, openAsks, threadsOf, type State, type AgentT, type GroupT, type ThreadT } from './api';
+import { Bot, Icon } from './ui';
+import { go, act, useSeen, unreadOf, markSeen, seenNow } from './bus';
+import { usePrefs } from './prefs';
+import { Chat, type ComposerApi, type Voice } from './chat';
+import { G2Composer } from './g2-composer';
+import { AgentPanel } from './agent-setup';
+import { ThreadTree, rememberThread, agentPath, newThread } from './threads';
+import { GroupView, GroupSheet, Stack, groupUnread, seenKey } from './groups';
+import { Face, useMe } from './members';
+import { lookOf, shortRole, type Look } from './shell';
+import { softDelete, usePending } from './softdel';
+import { VW, actionGroups, filterGroups, flat, ActionList, openKeys, toggleTheme, isLight, vw, type Act } from './g2-actions';
+
+// noVNC lädt erst, wenn jemand den Rechner eines Agenten öffnet.
+const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })));
+
+/* Hülle der breiten Ansicht (Entwurf G2 · „Eingabefeld als Zentrale“): links nur Chats, oben eine schlanke Kopfzeile,
+   alles andere über das Eingabefeld (@, /, Büroklammer), ⌘K, ein Gesicht (Details rechts) oder die Verwaltung. */
+
+const STL: Record<Look, string> = { running: 'arbeitet', waiting: 'braucht dich', error: 'blockiert', done: 'fertig', idle: 'bereit' };
+/** Punkt am Gesicht: arbeitet, braucht dich, blockiert. */
+const dotOf = (l: Look) => (l === 'running' ? 'running' : l === 'waiting' ? 'waiting' : l === 'error' ? 'error' : undefined);
+function Av({ a, look, size = 22 }: { a: AgentT; look?: Look; size?: number }) {
+  return <span className="g2-av" data-st={look ? dotOf(look) : undefined}><Bot color={a.color} seed={a.id} size={size} /></span>;
+}
+
+/** Hell/Dunkel oben rechts. */
+export function ThemeBtn() {
+  usePrefs();
+  const light = isLight();
+  return <button className="g2-ib" onClick={toggleTheme} title={light ? 'Dunkel' : 'Hell'} aria-label={light ? 'Dunkle Darstellung' : 'Helle Darstellung'}><Icon n={light ? 'moon' : 'sun'} size={17} /></button>;
+}
+
+/* ---------------- Seitenleiste ---------------- */
+/** Klappmenü an einer Chatzeile (…): Anheften, Details, neues Gespräch, Löschen mit Rückgängig. */
+function RowMenu({ close, children }: { close: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const f = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) close(); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    setTimeout(() => addEventListener('mousedown', f), 0); addEventListener('keydown', k);
+    return () => { removeEventListener('mousedown', f); removeEventListener('keydown', k); };
+  }, []);
+  return <div ref={box} className="g2-menu g2-rowmenu" role="menu" onClick={close}>{children}</div>;
+}
+
+export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, onMenu }: { s: State; route: string; arg?: string; sub?: string; collapsed: boolean; toggle: () => void; onSearch: () => void; menu: boolean; onMenu: () => void }) {
+  const seen = useSeen();
+  const gone = usePending();
+  const me = useMe(s);
+  const [more, setMore] = useState<string | null>(null);
+  const asks = openAsks(s);
+  const admin = s.me?.role !== 'member';
+  const chief = s.agents.find((a) => a.isChief);
+  const team = s.agents.filter((a) => !a.isChief && !gone(a.id));
+  const agents = [...(chief ? [chief] : []), ...team.filter((a) => a.pinned), ...team.filter((a) => !a.pinned)];
+  const groups = [...(s.groups ?? [])].sort((a, b) => b.updatedAt - a.updatedAt);
+  // Gruppen, die dieser Browser noch nie gesehen hat, gelten als gelesen (sonst wäre alles alte „neu“).
+  useEffect(() => { for (const g of s.groups ?? []) if (seenNow()[seenKey(g)] === undefined) markSeen(seenKey(g), Math.max(0, ...s.messages.filter((m) => m.groupId === g.id).map((m) => m.ts))); }, [s.groups?.length]);
+  const role = s.members.length ? (s.me.role === 'admin' ? 'Admin' : 'Mitglied') : '';
+
+  const agentRow = (a: AgentT) => {
+    const look = lookOf(s, a);
+    const here = route === 'a' && arg === a.id;
+    const unread = here ? 0 : unreadOf(s, seen, a.id);
+    const mine = asks.filter((x) => x.a.agentId === a.id && !x.groupId);
+    // Wartet eine Anfrage, führt der Klick in das Gespräch, in dem sie steht.
+    const to = mine.length ? ((s.threads ?? []).find((t) => t.id === mine[0].threadId)?.main || mine[0].threadId === 't_' + a.id ? 'a/' + a.id : `a/${a.id}/${mine[0].threadId}`) : agentPath(s, a.id);
+    const right = mine.length ? <span className="g2-badge" title="Braucht dein Ja oder eine Antwort">{mine.length}</span>
+      : look === 'running' ? <span className="g2-meta">arbeitet</span>
+        : look === 'error' ? <span className="g2-meta bad">blockiert</span>
+          : unread ? <span className="g2-n">{unread}</span> : null;
+    const label = mine.length ? `${a.name}, ${mine.length} ${mine.length === 1 ? 'wartet' : 'warten'} auf dich` : unread ? `${a.name}, ${unread} neu` : `${a.name}, ${STL[look]}`;
+    return (
+      <Fragment key={a.id}>
+        <div className="g2-rowwrap">
+          <button className={'g2-chat' + (here ? ' on' : '') + (mine.length || unread ? ' unread' : '')} aria-current={here ? 'page' : undefined} aria-label={label} onClick={() => go(to)}>
+            <Av a={a} look={look} />
+            <span className="t">{a.name}</span>
+            {a.pinned && !right && <Icon n="pin" size={12} />}
+            {right}
+          </button>
+          <button className={'g2-more' + (more === a.id ? ' on' : '')} title="Anheften, Details, neues Gespräch, löschen" aria-label={`Mehr zu ${a.name}`} aria-haspopup="menu" onClick={() => setMore(more === a.id ? null : a.id)}><Icon n="dots" size={15} /></button>
+          {more === a.id && (
+            <RowMenu close={() => setMore(null)}>
+              <button className="g2-mi" onClick={() => void newThread(a.id)}><Icon n="plus" size={15} />Neues Gespräch</button>
+              <button className="g2-mi" onClick={() => go(`a/${a.id}/setup`)}><Icon n="user" size={15} />Details und Einstellungen</button>
+              {!a.isChief && <button className="g2-mi" onClick={() => act(call('PATCH', `/agents/${a.id}`, { pinned: !a.pinned }))}><Icon n="pin" size={15} />{a.pinned ? 'Lösen' : 'Anheften'}</button>}
+              {!a.isChief && admin && <><div className="g2-msep" /><button className="g2-mi bad" onClick={() => { if (here) go(chief ? 'a/' + chief.id : 'home'); softDelete(a.id, `/agents/${a.id}`, `„${a.name}“`); }}><Icon n="trash" size={15} />Entlassen</button></>}
+            </RowMenu>
+          )}
+        </div>
+        {/* Gespräche des offenen Agenten hängen als Baum darunter. */}
+        {here && !collapsed && <div className="g2-tree"><ThreadTree s={s} agent={a} current={threadsOf(s, a.id).find((t) => t.id === sub)?.id ?? threadsOf(s, a.id)[0].id} /></div>}
+      </Fragment>
+    );
+  };
+  const groupRow = (g: GroupT) => {
+    const here = route === 'g' && arg === g.id;
+    const unread = here ? 0 : groupUnread(s, seen, g);
+    const n = asks.filter((x) => x.groupId === g.id).length;
+    const right = n ? <span className="g2-badge">{n}</span> : g.live?.speaker ? <span className="g2-meta">läuft</span> : unread ? <span className="g2-n">{unread}</span> : null;
+    return (
+      <div key={g.id} className="g2-rowwrap">
+        <button className={'g2-chat' + (here ? ' on' : '') + (n || unread ? ' unread' : '')} aria-current={here ? 'page' : undefined} onClick={() => go('g/' + g.id)}>
+          <span className="g2-av"><Stack s={s} g={g} size={16} speaker={g.live?.speaker} /></span><span className="t">{g.title}</span>{right}
+        </button>
+      </div>
+    );
+  };
+  return (
+    <aside className={'g2-side' + (collapsed ? ' col' : '')} aria-label="Chats">
+      <div className="g2-side-top">
+        <button className="g2-brand" onClick={() => go('home')} title="Start"><span className="g2-mark" aria-hidden="true" /><span className="hide-col">Teamwerk</span></button>
+        <span className="grow hide-col" />
+        <button className="g2-ib" onClick={toggle} title={collapsed ? 'Seitenleiste ausklappen (⌘\\)' : 'Seitenleiste einklappen (⌘\\)'} aria-label={collapsed ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'}><Icon n="panel" size={17} /></button>
+      </div>
+      <button className={'g2-srow' + (route === 'home' ? ' on' : '')} onClick={() => { go('home'); requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.g2-composer textarea')?.focus()); }} title="Neuer Chat"><Icon n="edit" size={17} /><span className="hide-col">Neuer Chat</span></button>
+      <button className="g2-srow" onClick={onSearch} title="Chats durchsuchen (⌘K)"><Icon n="search" size={17} /><span className="hide-col">Chats durchsuchen</span><kbd className="hide-col">⌘K</kbd></button>
+      <nav className="g2-chats">
+        {agents.map(agentRow)}
+        {groups.length > 0 && <div className="g2-day">Gruppenchats</div>}
+        {groups.map(groupRow)}
+      </nav>
+      <div className="g2-side-foot">
+        <button className={'g2-me' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Profil, Verwaltung, Abmelden">
+          <Face m={me} size={28} />
+          <span className="hide-col grow"><b>{me.name}</b><small>{[s.settings.workspace, role].filter(Boolean).join(' · ')}</small></span>
+          {asks.length > 0 && <span className="g2-badge hide-col" title="Offene Freigaben und Fragen">{asks.length}</span>}
+          <Icon n="dots" size={15} />
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+/* ---------------- Startseite ---------------- */
+const hello = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? 'Guten Morgen' : h >= 11 && h < 18 ? 'Guten Tag' : 'Guten Abend'; };
+const IDEAS: [string, string][] = [['cal', 'Plan die Woche mit dem Team und sag mir, wer was übernimmt'], ['globe', 'Recherchier die Preise unserer drei wichtigsten Wettbewerber'], ['doc', 'Entwirf einen kurzen Newsletter für diesen Monat']];
+
+/** Eine Zeile Teamstatus: wer wartet, wer arbeitet, wer blockiert ist. Jedes Stück führt in den Chat. */
+function TeamLine({ s }: { s: State }) {
+  const asks = openAsks(s);
+  const parts: [string, string, string][] = [];
+  const seen = new Set<string>();
+  for (const x of asks) {
+    if (seen.has(x.a.agentId)) continue;
+    seen.add(x.a.agentId);
+    const a = s.agents.find((y) => y.id === x.a.agentId);
+    if (!a) continue;
+    const to = x.groupId ? 'g/' + x.groupId : (s.threads ?? []).find((t) => t.id === x.threadId)?.main || x.threadId === 't_' + a.id ? 'a/' + a.id : `a/${a.id}/${x.threadId}`;
+    parts.push([a.id, x.a.kind === 'question' ? `${a.name} hat eine Frage` : `${a.name} wartet auf dein Ja`, to]);
+  }
+  for (const a of s.agents) {
+    if (seen.has(a.id)) continue;
+    const l = lookOf(s, a);
+    if (l === 'running') parts.push([a.id, `${a.name} arbeitet`, agentPath(s, a.id)]);
+    else if (l === 'error') parts.push([a.id, `${a.name} ist blockiert`, agentPath(s, a.id)]);
+  }
+  const next = s.routines.filter((r) => r.enabled && r.nextAt && r.nextAt > Date.now()).sort((x, y) => x.nextAt! - y.nextAt!)[0];
+  if (!parts.length) return <p className="g2-greet-sub">{s.agents.length > 1 ? 'Alle sind bereit.' : 'Dein Team ist bereit.'}{next && <> Nächste Automation: <button onClick={() => vw('automationen')}>„{next.name}“ {new Date(next.nextAt!).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</button></>}</p>;
+  const shown = parts.slice(0, 3);
+  return (
+    <p className="g2-greet-sub">
+      {shown.map(([id, t, to], i) => <Fragment key={id}>{i > 0 && ' · '}<button onClick={() => go(to)}>{t}</button></Fragment>)}
+      {parts.length > 3 && <> · <button onClick={() => vw('agenten')}>+{parts.length - 3}</button></>}
+    </p>
+  );
+}
+
+export function G2Home({ s }: { s: State }) {
+  const me = useMe(s);
+  const chief = s.agents.find((a) => a.isChief) ?? s.agents[0];
+  const [to, setTo] = useState<string | null>(null);
+  const target = s.agents.find((a) => a.id === to) ?? chief;
+  const [panel, setPanel] = useState(false);
+  const [group, setGroup] = useState<{ agents: string[]; topic: string } | null>(null);
+  const api = useRef<ComposerApi | null>(null);
+  const first = me.name && me.name !== 'Du' ? me.name.split(/\s+/)[0] : '';
+  if (!target) return <div className="g2-view"><div className="g2-col-main"><div className="g2-empty"><h1>{hello()}{first ? `, ${first}` : ''}.</h1><p className="g2-greet-sub">Noch kein Agent da. <button onClick={() => go('hire')}>Agent einstellen</button></p></div></div></div>;
+  /* Ein neuer Chat: neues Gespräch beim Empfänger anlegen, Nachricht hinein, dann dorthin. */
+  const send = async (text: string, files: string[], voice?: Voice) => {
+    const t = await act(call<ThreadT>('POST', `/agents/${target.id}/threads`, {}));
+    if (!t) return undefined;
+    const r = await act(call('POST', `/agents/${target.id}/message`, { text, threadId: t.id, ...(files.length ? { files } : {}), ...(voice ? { voice } : {}) }));
+    if (r !== undefined) go(`a/${target.id}/${t.id}`);
+    return r;
+  };
+  const ideas: [string, string][] = chief?.starters?.length ? chief.starters.slice(0, 3).map((t, i) => [IDEAS[i % IDEAS.length][0], t]) : IDEAS;
+  const tbusy = s.live[target.id] !== undefined;
+  return (
+    <div className="g2-view">
+      <div className="g2-col-main">
+        <header className="g2-top">
+          <button className={'g2-who' + (panel ? ' on' : '')} onClick={() => setPanel(!panel)} title={`Details zu ${target.name}`}>
+            <Av a={target} look={lookOf(s, target)} size={24} />
+            <span className="g2-who-t"><b>Neuer Chat</b> <small>· geht an {target.name}</small></span>
+          </button>
+          <span className="grow" />
+          <button className={'g2-ib' + (panel ? ' on' : '')} onClick={() => setPanel(!panel)} title="Agenten-Details" aria-label="Agenten-Details"><Icon n="panelr" size={17} /></button>
+          <ThemeBtn />
+        </header>
+        <section className="g2-stage start">
+          <div className="g2-empty">
+            <h1>{hello()}{first ? `, ${first}` : ''}.</h1>
+            <TeamLine s={s} />
+          </div>
+          <G2Composer s={s} agent={target} mode="home" busy={tbusy} api={api} onSend={send} onTarget={setTo} onGroup={(ids, text) => setGroup({ agents: ids, topic: text })} />
+          <div className="g2-sugs">
+            {ideas.map(([ic, t]) => <button key={t} className="g2-sug" onClick={() => api.current?.fill(t.replace(/…\s*$/, ''))}><Icon n={ic} size={15} />{t}</button>)}
+          </div>
+        </section>
+      </div>
+      {panel && <div className="g2-drawer"><AgentPanel s={s} agent={target} close={() => setPanel(false)} key={target.id} /></div>}
+      {group && <GroupSheet s={s} preset={group} close={() => setGroup(null)} />}
+    </div>
+  );
+}
+
+/* ---------------- Chat mit einem Agenten ---------------- */
+/** rest: die Adresse in Teilen, a/<id>[/<gespräch>][/setup] oder a/<id>/setup bzw. /screen. */
+export function G2AgentView({ s, agent, rest }: { s: State; agent: AgentT; rest: string[] }) {
+  const [, , sub, sub2] = rest;
+  const screen = sub === 'screen' && agent.tools.includes('computer');
+  const threadId = sub && sub !== 'setup' && sub !== 'screen' ? sub : undefined;
+  const panel = sub === 'setup' || sub2 === 'setup';
+  const threads = threadsOf(s, agent.id);
+  const th = threads.find((t) => t.id === threadId) ?? threads[0];
+  useEffect(() => { if (threadId && s.threads && !s.threads.some((t) => t.id === threadId)) go('a/' + agent.id); }, [threadId, s.threads?.length]);
+  useEffect(() => { rememberThread(agent.id, th.id); }, [th.id]);
+  const base = `a/${agent.id}${th.main ? '' : '/' + th.id}`;
+  const togglePanel = () => go(panel ? base : th.main ? `a/${agent.id}/setup` : `${base}/setup`);
+  const look = lookOf(s, agent);
+  return (
+    <div className="g2-view">
+      <div className="g2-col-main">
+        <header className="g2-top">
+          <button className={'g2-who' + (panel ? ' on' : '')} onClick={togglePanel} title={`Details zu ${agent.name}`} aria-expanded={panel}>
+            <Av a={agent} look={look} size={24} />
+            <span className="g2-who-t"><b>{agent.name}</b> <small>· {th.main ? (agent.isChief ? 'Hauptgespräch' : shortRole(agent)) : th.title} · {STL[look]}</small></span>
+            <Icon n="chev" size={13} />
+          </button>
+          <span className="grow" />
+          {screen && <button className="g2-btn ghost" onClick={() => go(base)}><Icon n="chat" size={14} />Zurück zum Chat</button>}
+          {agent.tools.includes('computer') && !screen && <button className="g2-ib" onClick={() => go(`a/${agent.id}/screen`)} title={`Rechner von ${agent.name}`} aria-label={`Rechner von ${agent.name}`}><Icon n="laptop" size={17} /></button>}
+          <button className={'g2-ib' + (panel ? ' on' : '')} onClick={togglePanel} title="Agenten-Details" aria-label="Agenten-Details"><Icon n="panelr" size={17} /></button>
+          <ThemeBtn />
+        </header>
+        {screen ? <div className="g2-screen"><Suspense fallback={null}><Screen s={s} agent={agent} /></Suspense></div>
+          : <div className={`g2-chatbox c-${agent.isChief ? 'chief' : agent.color}`}><Chat s={s} agent={agent} threadId={th.id} key={th.id} g2={(c) => <G2Composer s={s} agent={agent} mode="chat" {...c} />} /></div>}
+      </div>
+      {panel && <div className="g2-drawer"><AgentPanel s={s} agent={agent} close={togglePanel} key={agent.id} /></div>}
+    </div>
+  );
+}
+
+/* ---------------- Gruppenchat ---------------- */
+export function G2GroupView({ s, g }: { s: State; g: GroupT }) {
+  const [edit, setEdit] = useState(false);
+  const n = g.members.filter((m) => s.agents.some((a) => a.id === m.agentId)).length;
+  const sp = g.live?.speaker ? s.agents.find((a) => a.id === g.live!.speaker) : undefined;
+  return (
+    <div className="g2-view">
+      <div className="g2-col-main">
+        <header className="g2-top">
+          <button className="g2-who" onClick={() => setEdit(true)} title="Gruppenchat bearbeiten">
+            <span className="g2-av"><Stack s={s} g={g} size={20} speaker={g.live?.speaker} /></span>
+            <span className="g2-who-t"><b>{g.title}</b> <small>· Gruppenchat, {n} Agenten{sp ? ` · ${sp.name} schreibt` : g.live ? ' · Runde läuft' : ''}</small></span>
+            <Icon n="chev" size={13} />
+          </button>
+          <span className="grow" />
+          <button className="g2-ib" onClick={() => setEdit(true)} title="Mitglieder, Rollen und Thema" aria-label="Gruppenchat bearbeiten"><Icon n="gear" size={17} /></button>
+          <ThemeBtn />
+        </header>
+        <div className="g2-chatbox g2-group"><GroupView s={s} g={g} key={g.id} /></div>
+      </div>
+      {edit && <GroupSheet s={s} g={g} close={() => setEdit(false)} />}
+    </div>
+  );
+}
+
+/* ---------------- ⌘K: dieselbe Liste wie „/“, dazu die Chats ---------------- */
+export function CommandPalette({ s, agent, close }: { s: State; agent?: AgentT; close: () => void }) {
+  const [q, setQ] = useState('');
+  const [i, setI] = useState(0);
+  const groups = filterGroups(actionGroups(s, { agent, chats: true }), q);
+  const items = flat(groups);
+  const pick = (x?: Act) => { if (!x) return; close(); x.run(); };
+  return (
+    <div className="g2-veil" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <div className="g2-palette" role="dialog" aria-modal="true" aria-label="Chats und Aktionen">
+        <div className="g2-pal-in"><Icon n="search" size={17} />
+          <input autoFocus value={q} placeholder="Chat oder Aktion suchen …" aria-label="Chat oder Aktion suchen" onChange={(e) => { setQ(e.target.value); setI(0); }}
+            onKeyDown={(e) => {
+              const n = items.length;
+              if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+              if (!n) return;
+              if (e.key === 'ArrowDown') { e.preventDefault(); setI((i + 1) % n); } else if (e.key === 'ArrowUp') { e.preventDefault(); setI((i - 1 + n) % n); } else if (e.key === 'Enter') { e.preventDefault(); pick(items[Math.min(i, n - 1)]); }
+            }} />
+          <kbd>Esc</kbd>
+        </div>
+        <div className="g2-pal-list"><ActionList groups={groups} idx={Math.min(i, items.length - 1)} setIdx={setI} pick={pick} /></div>
+        <div className="g2-pfoot"><span>↑↓ wählen</span><span>Enter öffnen</span><span>Im Eingabefeld zeigt „/“ dieselben Aktionen</span></div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Verwaltung: ein Fenster statt vieler Seiten ---------------- */
+export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: string; arg?: string; close: () => void; render: (sec: string, arg?: string) => ReactNode }) {
+  const open = openAsks(s).length;
+  const conWarn = s.connectors.some((c) => (c.status ?? 'ready') !== 'ready');
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      // Esc schließt zuerst Dialoge, die in einem Bereich offen sind.
+      if (e.key !== 'Escape' || document.querySelector('.sheet-veil, .hd-veil, .g2-veil, .sel-menu, .wsm')) return;
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) { (e.target as HTMLElement).blur(); return; }
+      close();
+    };
+    addEventListener('keydown', f); return () => removeEventListener('keydown', f);
+  }, []);
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => { body.current?.scrollTo(0, 0); }, [sec]);
+  return (
+    <div className="g2-veil vw" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <div className="g2-vw" role="dialog" aria-modal="true" aria-label="Verwaltung">
+        <nav className="g2-vw-nav" aria-label="Bereiche">
+          <div className="g2-vw-title">Verwaltung</div>
+          {VW.map((g) => (
+            <Fragment key={g.g}>
+              <div className="g2-vw-g">{g.g}</div>
+              {g.items.map(([id, ic, label]) => (
+                <button key={id} className={sec === id ? 'on' : ''} aria-current={sec === id ? 'page' : undefined} onClick={() => (id === 'tasten' ? openKeys() : vw(id))}>
+                  <Icon n={ic} size={15} /><span>{label}</span>
+                  {id === 'freigaben' && open > 0 && <span className="g2-rt">{open}</span>}
+                  {id === 'verbindungen' && conWarn && <i className="g2-warn" title="Eine Verbindung braucht eine Anmeldung" />}
+                </button>
+              ))}
+            </Fragment>
+          ))}
+        </nav>
+        <div className="g2-vw-main" ref={body} key={sec}>
+          <button className="g2-ib g2-vw-x" onClick={close} title="Schließen (Esc)" aria-label="Verwaltung schließen"><Icon n="x" size={17} /></button>
+          {render(sec, arg)}
+        </div>
+      </div>
+    </div>
+  );
+}
