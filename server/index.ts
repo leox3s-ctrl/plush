@@ -517,7 +517,7 @@ api.get('/agents/:id/raw', (c) => {
 // ---- approvals ----
 api.post('/approvals/:id', async (c) => {
   const b = await c.req.json();
-  const ap = decide(c.req.param('id'), b.decision === 'approve' ? 'approve' : 'deny', { answer: b.answer ? String(b.answer) : undefined, always: !!b.always && isAdmin() });
+  const ap = decide(c.req.param('id'), b.decision === 'approve' ? 'approve' : 'deny', { answer: b.answer ? String(b.answer) : undefined, always: !isAdmin() ? undefined : b.always === true ? 'tool' : (['tool', 'read', 'con'] as const).find((x) => x === b.always) });
   return ap ? c.json(ap) : c.json({ error: 'Diese Anfrage ist nicht mehr offen.' }, 409);
 });
 

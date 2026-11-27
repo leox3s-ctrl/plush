@@ -341,6 +341,9 @@ button.stat:hover { background: var(--card2); }
 /* The card is already highlighted, so its fields focus quietly: a lighter border, no orange glow. */
 .approval input:focus { border-color: color-mix(in srgb, var(--fg) 32%, transparent); box-shadow: none; }
 .tick { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--mut); margin-left: 4px; }
+/* „Immer erlauben“: wie weit die Erlaubnis reicht (nur dieser Schritt, alles Lesen, alles außer Löschen). */
+.ap-scope { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ap-scope .chip.on { border-color: color-mix(in srgb, var(--accent, var(--fg)) 55%, transparent); color: var(--fg); background: color-mix(in srgb, var(--accent, var(--fg)) 14%, transparent); }
 
 /* ---------- automationen, wissen, aktivität, modelle ---------- */
 .routine p { overflow-wrap: anywhere; }

@@ -351,14 +351,24 @@ function ask(agent: Agent, run: Run, a: Pick<Approval, 'kind' | 'title' | 'detai
   });
 }
 
-export function decide(id: string, decision: 'approve' | 'deny', o: { answer?: string; by?: string; reason?: string; always?: boolean } = {}) {
+/** What „immer erlauben“ covers: this one tool, every reading tool of the connection, or every tool of it except deleting. */
+export type AllowScope = 'tool' | 'read' | 'con';
+/** The alwaysAllow entry for a scope. Connection entries use the connection id, so renaming it keeps them. */
+export const allowEntry = (ap: Pick<Approval, 'toolName' | 'conId'>, scope: AllowScope): string | undefined =>
+  scope === 'tool' ? ap.toolName : ap.conId ? `con:${ap.conId}${scope === 'read' ? ':read' : ''}` : undefined;
+/** Whether an alwaysAllow list covers a connection call. effect comes from the server's own tool description. */
+export const conAllowed = (list: string[], conId: string, effect?: 'read' | 'destructive') =>
+  (list.includes(`con:${conId}`) && effect !== 'destructive') || (list.includes(`con:${conId}:read`) && effect === 'read');
+
+export function decide(id: string, decision: 'approve' | 'deny', o: { answer?: string; by?: string; reason?: string; always?: AllowScope } = {}) {
   const ap = db.approvals.find((x) => x.id === id);
   if (!ap || ap.status !== 'open') return null;
   const agent = db.agents.find((a) => a.id === ap.agentId);
   // A question can be skipped too (deny): the agent then carries on without the answer.
   ap.status = ap.kind === 'question' && decision === 'approve' ? 'answered' : decision === 'approve' ? 'approved' : 'denied';
   ap.answer = o.answer; ap.decidedBy = o.by ?? 'Du'; ap.reason = o.reason; ap.decidedAt = Date.now();
-  if (o.always && agent && ap.toolName && !agent.alwaysAllow.includes(ap.toolName)) { agent.alwaysAllow.push(ap.toolName); upsert('agents', agent); }
+  const entry = o.always && decision === 'approve' ? allowEntry(ap, o.always) : undefined;
+  if (entry && agent && !agent.alwaysAllow.includes(entry)) { agent.alwaysAllow.push(entry); upsert('agents', agent); }
   upsert('approvals', ap);
   const run = db.runs.find((r) => r.id === ap.runId);
   // Parallel tool calls can leave several requests open in one run; it only runs again once none is left.
@@ -1020,7 +1030,9 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       const m = splitMcp(toolName), mc = m ? mails.get(m.key) : undefined;
       if (mc && m!.tool === 'send') return { behavior: 'allow', updatedInput: input };
       // The computer server is in-process too, but its tools act like Bash and go through the Freiraum (pure looking excepted, PC_SAFE).
-      if (!vars.length && (SAFE.has(toolName) || PC_SAFE.has(toolName) || (ctx?.mcpServer?.source === 'sdk' && !mc && !isPcTool(toolName)) || toolName.startsWith('mcp__team__') || agent.alwaysAllow.includes(toolName))) return { behavior: 'allow', updatedInput: input };
+      // Read fresh: a „immer erlauben“ from a card earlier in this run counts right away.
+      const allow = db.agents.find((x) => x.id === agent.id)?.alwaysAllow ?? agent.alwaysAllow;
+      if (!vars.length && (SAFE.has(toolName) || PC_SAFE.has(toolName) || (ctx?.mcpServer?.source === 'sdk' && !mc && !isPcTool(toolName)) || toolName.startsWith('mcp__team__') || allow.includes(toolName))) return { behavior: 'allow', updatedInput: input };
       const names = [...new Set(vars.map((v) => v.name))];
       const req = {
         kind: 'tool' as const, toolName, agentId: agent.id,
@@ -1030,16 +1042,21 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       };
       // Allowed by the Freiraum: runs without an approval record (the step still shows in the run).
       if (routeOf(req) === 'allow') return { behavior: 'allow', updatedInput: input };
-      // Connector tools: name and description from the server, so the card says what the call does.
+      // Connector tools: name and description from the server, so the card says what the call does (and whether it only reads).
       const c = m ? cons.get(m.key) : undefined;
+      const conId = mc?.id ?? c?.con.id;
       const info = mc ? { title: MAIL_TOOLS[m!.tool]?.label ?? humanize(m!.tool), description: '', readOnly: MAIL_TOOLS[m!.tool]?.effect === 'read', destructive: false }
         : m && c ? await toolInfo(c.con, c.headers, m.tool) : undefined;
+      const effect = info?.readOnly ? 'read' as const : info?.destructive ? 'destructive' as const : undefined;
+      // „Immer erlauben“ for a whole connection, stored per agent (not per tool, so a new chat using another tool of it doesn't ask again).
+      if (!vars.length && conId && conAllowed(allow, conId, effect)) return { behavior: 'allow', updatedInput: input };
       const ap = await ask(agent, run, {
         ...req,
+        ...(conId ? { conId } : {}),
         title: isPcTool(toolName) ? stepLabel(toolName, input) : m ? `${mc?.name ?? c?.con.name ?? humanize(m.key)}: ${info?.title || humanize(m.tool)}` : ctx?.title || stepLabel(toolName, input),
         detail: isShell ? String(input.command ?? '') : readableInput(input),
         ...(info?.description ? { about: info.description } : {}),
-        ...(info?.readOnly ? { effect: 'read' as const } : info?.destructive ? { effect: 'destructive' as const } : {}),
+        ...(effect ? { effect } : {}),
       }, ctx?.signal);
       if (ap.status !== 'approved') return { behavior: 'deny', message: `Der Mensch hat das nicht freigegeben.${ap.answer ? ' Hinweis: ' + ap.answer : ''}` };
       if (!vars.length) return { behavior: 'allow', updatedInput: input };

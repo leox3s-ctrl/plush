@@ -104,6 +104,8 @@ export type Approval = {
   vault?: string[];
   /** Connector tool: the server's own description and what it says the tool does (display only, never routing). */
   about?: string; effect?: 'read' | 'destructive';
+  /** Connector or mailbox tool: the connection it belongs to (for „immer erlauben“ per connection). */
+  conId?: string;
   /** Telegram message that announced this approval (to update it after the decision). */
   tgMessageId?: number;
   /** Held back during quiet hours, still to be announced. */

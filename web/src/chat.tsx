@@ -152,7 +152,8 @@ export function FilePreview({ f, close }: { f: FileRef; close: () => void }) {
 /* ---------------- approvals: the work itself, ready to go ---------------- */
 export function ApprovalCard({ s, a, compact, active, onPick }: { s: State; a: ApprovalT; compact?: boolean; active?: boolean; onPick?: () => void }) {
   const [note, setNote] = useState('');
-  const [always, setAlways] = useState(false);
+  // „Immer erlauben“: '' = nur jetzt, tool = dieses Werkzeug, read = alles Lesen in der Verbindung, con = alles außer Löschen.
+  const [always, setAlways] = useState<'' | 'tool' | 'read' | 'con'>('');
   const [stamp, setStamp] = useState<'approve' | 'deny' | null>(null);
   const [full, setFull] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -161,7 +162,7 @@ export function ApprovalCard({ s, a, compact, active, onPick }: { s: State; a: A
   const answer = (decision: 'approve' | 'deny', text = note) => {
     if (stamp) return;
     setStamp(decision);
-    setTimeout(() => act(call('POST', `/approvals/${a.id}`, { decision, answer: text || undefined, always })).then((r) => { if (!r) setStamp(null); }), calm() ? 0 : 420);
+    setTimeout(() => act(call('POST', `/approvals/${a.id}`, { decision, answer: text || undefined, always: always || undefined })).then((r) => { if (!r) setStamp(null); }), calm() ? 0 : 420);
   };
   useEffect(() => {
     if (!active) return;
@@ -180,6 +181,10 @@ export function ApprovalCard({ s, a, compact, active, onPick }: { s: State; a: A
     };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   });
+  const con = a.conId ? s.connectors.find((c) => c.id === a.conId) : undefined;
+  const scopes: ['tool' | 'read' | 'con', string][] = con
+    ? [['tool', 'Nur diesen Schritt'], ...(a.effect === 'read' ? [['read', `Alles Lesen in ${con.name}`] as ['read', string]] : []), ...(a.effect !== 'destructive' ? [['con', `Alles in ${con.name} außer Löschen`] as ['con', string]] : [])]
+    : [];
   const KIND = { tool: 'möchte ein Werkzeug benutzen', action: 'braucht dein Ja', question: 'hat eine Frage', hire: 'schlägt eine Einstellung vor' }[a.kind];
   const verb = a.verb?.trim() || (a.kind === 'hire' ? 'Einstellen' : 'Freigeben');
   const kb = !compact;
@@ -217,8 +222,13 @@ export function ApprovalCard({ s, a, compact, active, onPick }: { s: State; a: A
           <div className="actions">
             <button className="btn shine" disabled={!!stamp} onClick={() => answer('approve')}>{verb}{kb && <kbd>A</kbd>}</button>
             <button className="btn ghost" disabled={!!stamp} onClick={() => answer('deny')}>Ablehnen{kb && <kbd>R</kbd>}</button>
-            {a.kind === 'tool' && !a.vault?.length && <label className="tick"><input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} />Für diesen Agenten immer erlauben</label>}
+            {a.kind === 'tool' && !a.vault?.length && <label className="tick"><input type="checkbox" checked={!!always} onChange={(e) => setAlways(e.target.checked ? (scopes.some(([k]) => k === 'read') ? 'read' : 'tool') : '')} />Für {ag?.name ?? 'diesen Agenten'} immer erlauben</label>}
           </div>
+          {!!always && scopes.length > 1 && (
+            <div className="ap-scope" role="radiogroup" aria-label="Was immer erlaubt ist">
+              {scopes.map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={always === k} className={'chip' + (always === k ? ' on' : '')} disabled={!!stamp} onClick={() => setAlways(k)}>{label}</button>)}
+            </div>
+          )}
         </>
       )}
       {stamp && <span className={'stamp ' + stamp} aria-live="polite">{stamp === 'approve' ? (a.kind === 'question' ? 'Beantwortet' : a.kind === 'hire' ? 'Eingestellt' : a.verb ? 'Erledigt' : 'Freigegeben') : a.kind === 'question' ? 'Übersprungen' : 'Abgelehnt'} {clock(Date.now())}</span>}

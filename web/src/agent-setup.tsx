@@ -31,6 +31,14 @@ function SwitchRow({ icon, name, hint, on, warn, disabled, onClick }: { icon: st
   );
 }
 
+/** Label for an alwaysAllow entry: a single tool, or a whole connection (con:<id> / con:<id>:read). */
+function allowLabel(t: string, cons: { id: string; name: string }[]): string {
+  const m = /^con:([^:]+)(:read)?$/.exec(t);
+  if (!m) return t.replace(/^mcp__/, '').replace(/__/g, ' · ');
+  const name = cons.find((c) => c.id === m[1])?.name ?? 'Entfernte Verbindung';
+  return m[2] ? `${name} · alles Lesen` : `${name} · alles außer Löschen`;
+}
+
 /**
  * Agent-Details als Panel rechts neben dem Chat (Vorbild: Rerun).
  * Oben wer er ist, dann vier Kacheln, dann Zeilen; jede Kachel/Zeile öffnet eine Unteransicht im Panel.
@@ -111,7 +119,7 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
           {TOOLS.map(([id, name, hint, ic]) => <SwitchRow key={id} icon={ic} name={name} hint={hint} on={agent.tools.includes(id)} disabled={!admin} onClick={() => toggle('tools', id)} />)}
           {agent.alwaysAllow.length > 0 && (
             <div className="ap-allow"><small>Fragt nicht mehr nach bei</small>
-              <div className="chips">{agent.alwaysAllow.map((t) => <button key={t} className="chip" title={admin ? 'Wieder nachfragen' : lockHint} disabled={!admin} onClick={() => patch({ alwaysAllow: agent.alwaysAllow.filter((x) => x !== t) })}>{t.replace(/^mcp__/, '').replace(/__/g, ' · ')}<Icon n="x" size={12} /></button>)}</div>
+              <div className="chips">{agent.alwaysAllow.map((t) => <button key={t} className="chip" title={admin ? 'Wieder nachfragen' : lockHint} disabled={!admin} onClick={() => patch({ alwaysAllow: agent.alwaysAllow.filter((x) => x !== t) })}>{allowLabel(t, s.connectors)}<Icon n="x" size={12} /></button>)}</div>
             </div>
           )}
         </div>}
