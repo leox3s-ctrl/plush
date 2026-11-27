@@ -150,7 +150,11 @@ export function FilePreview({ f, close }: { f: FileRef; close: () => void }) {
 }
 
 /* ---------------- approvals: the work itself, ready to go ---------------- */
-export function ApprovalCard({ s, a, compact, active, onPick }: { s: State; a: ApprovalT; compact?: boolean; active?: boolean; onPick?: () => void }) {
+/** Entscheidung über eine Freigabe oder Frage: dieselbe Anfrage für die Karte im Verlauf, in der Inbox und im Eingabefeld. */
+export const decideApproval = (a: Pick<ApprovalT, 'id'>, decision: 'approve' | 'deny', answer?: string, always?: string) =>
+  act(call('POST', `/approvals/${a.id}`, { decision, answer: answer || undefined, always: always || undefined }));
+/** inline: steht im Eingabefeld (breite Ansicht). Hinweis und Antwort tippt man dann ins Eingabefeld, nav blättert durch mehrere offene. */
+export function ApprovalCard({ s, a, compact, active, onPick, inline, nav, onEdit }: { s: State; a: ApprovalT; compact?: boolean; active?: boolean; onPick?: () => void; inline?: boolean; nav?: ReactNode; onEdit?: () => void }) {
   const [note, setNote] = useState('');
   // „Immer erlauben“: '' = nur jetzt, tool = dieses Werkzeug, read = alles Lesen in der Verbindung, con = alles außer Löschen.
   const [always, setAlways] = useState<'' | 'tool' | 'read' | 'con'>('');
@@ -162,22 +166,23 @@ export function ApprovalCard({ s, a, compact, active, onPick }: { s: State; a: A
   const answer = (decision: 'approve' | 'deny', text = note) => {
     if (stamp) return;
     setStamp(decision);
-    setTimeout(() => act(call('POST', `/approvals/${a.id}`, { decision, answer: text || undefined, always: always || undefined })).then((r) => { if (!r) setStamp(null); }), calm() ? 0 : 420);
+    setTimeout(() => decideApproval(a, decision, text, always).then((r) => { if (!r) setStamp(null); }), calm() ? 0 : 420);
   };
   useEffect(() => {
     if (!active) return;
-    box.current?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+    if (!inline) box.current?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+    const edit = () => (inline ? onEdit?.() : field.current?.focus());
     const f = (e: KeyboardEvent) => {
       if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (a.kind === 'question') {
         const n = Number(k);
         if (a.options?.length && n >= 1 && n <= a.options.length) { e.preventDefault(); answer('approve', a.options[n - 1]); }
-        else if (k === 'a' || k === 'enter') { e.preventDefault(); field.current?.focus(); }
+        else if (k === 'a' || k === 'enter') { e.preventDefault(); edit(); }
         else if (k === 'r') { e.preventDefault(); answer('deny', ''); }
         return;
       }
-      if (k === 'a') { e.preventDefault(); answer('approve'); } else if (k === 'r') { e.preventDefault(); answer('deny'); } else if (k === 'n') { e.preventDefault(); field.current?.focus(); }
+      if (k === 'a') { e.preventDefault(); answer('approve'); } else if (k === 'r') { e.preventDefault(); answer('deny'); } else if (k === 'n' || (inline && k === 'e')) { e.preventDefault(); edit(); }
     };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   });
@@ -187,13 +192,13 @@ export function ApprovalCard({ s, a, compact, active, onPick }: { s: State; a: A
     : [];
   const KIND = { tool: 'möchte ein Werkzeug benutzen', action: 'braucht dein Ja', question: 'hat eine Frage', hire: 'schlägt eine Einstellung vor' }[a.kind];
   const verb = a.verb?.trim() || (a.kind === 'hire' ? 'Einstellen' : 'Freigeben');
-  const kb = !compact;
+  const kb = !compact || !!inline;
   const draft = a.draft?.trim() || (a.kind === 'action' && a.detail.length > 140 ? a.detail.trim() : '');
   return (
-    <div ref={box} className={'approval' + (compact ? ' compact' : '') + (active ? ' active' : '') + (stamp ? ' stamped' : '')} onMouseDown={onPick}>
+    <div ref={box} className={'approval' + (compact ? ' compact' : '') + (inline ? ' inline' : '') + (active && !inline ? ' active' : '') + (stamp ? ' stamped' : '')} onMouseDown={onPick}>
       <div className="approval-head">
-        {ag && <Bot color={ag.color} seed={ag.id} status="waiting" size={24} />}
-        <span><b>{ag?.name ?? 'Agent'}</b> {KIND}{a.channel && <span className="chan"><Icon n="arrow" size={11} />{a.channel}</span>}</span><time>{ago(a.ts)}</time>
+        {ag && <Bot color={ag.color} seed={ag.id} status={inline ? 'idle' : 'waiting'} size={inline ? 20 : 24} />}
+        <span><b>{ag?.name ?? 'Agent'}</b> {KIND}{a.channel && <span className="chan"><Icon n="arrow" size={11} />{a.channel}</span>}</span>{nav}<time>{ago(a.ts)}</time>
       </div>
       <h3>{a.title}{a.effect && <span className={'ap-effect ' + a.effect}>{a.effect === 'read' ? 'nur lesen' : 'löscht oder überschreibt'}</span>}</h3>
       {a.about && <p className="ap-about">{a.about}</p>}
@@ -210,17 +215,24 @@ export function ApprovalCard({ s, a, compact, active, onPick }: { s: State; a: A
       {a.kind === 'question' ? (
         <>
           {!!a.options?.length && <div className="replies">{a.options.map((o, i) => <button key={o} className="chip reply" disabled={!!stamp} onClick={() => answer('approve', o)}>{kb && <kbd>{i + 1}</kbd>}{o}</button>)}</div>}
-          <form className="answer" onSubmit={(e) => { e.preventDefault(); if (note.trim()) answer('approve'); }}>
+          {inline ? (
+            <div className="actions">
+              <button className="btn ghost" disabled={!!stamp} onClick={onEdit}>Antworten{kb && <kbd>A</kbd>}</button>
+              <button className="btn ghost" disabled={!!stamp} title="Der Agent arbeitet ohne diese Angabe weiter" onClick={() => answer('deny', '')}>Überspringen{kb && <kbd>R</kbd>}</button>
+              <span className="ap-tip">Eigene Antwort unten ins Feld schreiben, Enter schickt sie.</span>
+            </div>
+          ) : <form className="answer" onSubmit={(e) => { e.preventDefault(); if (note.trim()) answer('approve'); }}>
             <input ref={field} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()} placeholder={a.options?.length ? 'Oder eigene Antwort …' : 'Deine Antwort …'} aria-label="Antwort" />
             <button className="btn" disabled={!note.trim() || !!stamp}>Antworten</button>
             <button type="button" className="btn ghost" disabled={!!stamp} title="Der Agent arbeitet ohne diese Angabe weiter" onClick={() => answer('deny', '')}>Überspringen{kb && <kbd>R</kbd>}</button>
-          </form>
+          </form>}
         </>
       ) : (
         <>
-          <input ref={field} className="note" value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()} placeholder="Hinweis für den Agenten (optional)" aria-label="Hinweis" />
+          {!inline && <input ref={field} className="note" value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()} placeholder="Hinweis für den Agenten (optional)" aria-label="Hinweis" />}
           <div className="actions">
-            <button className="btn shine" disabled={!!stamp} onClick={() => answer('approve')}>{verb}{kb && <kbd>A</kbd>}</button>
+            <button className="btn shine" disabled={!!stamp} onClick={() => answer('approve')}>{verb}{kb && <kbd>{inline ? '⏎' : 'A'}</kbd>}</button>
+            {inline && <button className="btn" disabled={!!stamp} title="Schreib unten ins Feld, was anders sein soll. Der Agent bekommt es als Hinweis." onClick={onEdit}>Ändern{kb && <kbd>E</kbd>}</button>}
             <button className="btn ghost" disabled={!!stamp} onClick={() => answer('deny')}>Ablehnen{kb && <kbd>R</kbd>}</button>
             {a.kind === 'tool' && !a.vault?.length && <label className="tick"><input type="checkbox" checked={!!always} onChange={(e) => setAlways(e.target.checked ? (scopes.some(([k]) => k === 'read') ? 'read' : 'tool') : '')} />Für {ag?.name ?? 'diesen Agenten'} immer erlauben</label>}
           </div>
@@ -282,29 +294,19 @@ export function useSuggest(s: State, el: RefObject<HTMLTextAreaElement | HTMLInp
 /* ---------------- composer ---------------- */
 type Up = { name: string; path: string; size: number };
 /** Eine Datei im Eingabefeld: erst lädt sie hoch (p 0…1, kein path), dann ist sie angehängt. fresh = gerade fertig geworden, zeigt kurz den Haken. */
-type UpItem = { key: string; name: string; size: number; p: number; path?: string; fresh?: boolean };
+export type UpItem = { key: string; name: string; size: number; p: number; path?: string; fresh?: boolean };
 let upSeq = 0;
-type Voice = { path: string; ms: number };
+export type Voice = { path: string; ms: number };
 
-type ComposerApi = { fill: (t: string) => void; send: (t: string) => void; upload: (list: FileList) => void; drag: (on: boolean) => void };
+export type ComposerApi = { fill: (t: string) => void; send: (t: string) => void; upload: (list: FileList) => void; drag: (on: boolean) => void };
 /** Höchstens so viele Dateien nimmt der Server pro Auftrag an. */
-const MAX_FILES = 10;
-function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State; agent: AgentT; busy: boolean; elsewhere?: string; waits?: boolean; api: RefObject<ComposerApi | null>; onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown> }) {
-  const [text, setText] = useState('');
+export const MAX_FILES = 10;
+/** Dateien anhängen: hochladen mit Fortschritt, abbrechen, nach dem Senden aufräumen. Für beide Eingabefelder (schmal und breit). */
+export function useAttach(agentId: string) {
   const [items, setItems] = useState<UpItem[]>([]);
   const files = items.filter((f): f is UpItem & { path: string } => !!f.path);
   const loading = items.length - files.length;
   const aborts = useRef(new Map<string, AbortController>());
-  const [drag, setDrag] = useState(false);
-  const ta = useRef<HTMLTextAreaElement>(null);
-  const picker = useRef<HTMLInputElement>(null);
-  const slash: Item[] = [
-    ...agent.starters.map((t, i) => ({ key: 's' + i, label: t.replace(/\s*…\s*$/, ' …'), insert: t.replace(/…\s*$/, ''), whole: true })),
-    { key: 'r', label: 'Automation anlegen', sub: 'wiederkehrend, z. B. werktags 7 Uhr', insert: 'Leg eine Automation an: ', whole: true },
-    { key: 'h', label: 'Als Wissen notieren', sub: 'dauerhaft fürs ganze Team', insert: 'Notier als Wissen: ', whole: true },
-  ];
-  const sg = useSuggest(s, ta, text, setText, { self: agent, slash });
-  useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = Math.min(e.scrollHeight, 200) + 'px'; } }, [text]);
   const patch = (key: string, f: (x: UpItem) => UpItem | null) => setItems((xs) => xs.flatMap((x) => (x.key !== key ? [x] : (f(x) ?? []))));
   const upload = (list: FileList | File[]) => {
     let room = MAX_FILES - items.length;
@@ -320,7 +322,7 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
         if (ctl.signal.aborted) return end();
         const data = String(r.result).split(',')[1] ?? '';
         // Der Server vergibt eindeutige Pfade; sicherheitshalber trotzdem keinen Pfad doppelt zeigen (gleicher React-Key).
-        callWithProgress<Up>(`/agents/${agent.id}/upload`, { name: f.name, data }, (p) => patch(key, (x) => ({ ...x, p: Math.max(x.p, p) })), ctl.signal)
+        callWithProgress<Up>(`/agents/${agentId}/upload`, { name: f.name, data }, (p) => patch(key, (x) => ({ ...x, p: Math.max(x.p, p) })), ctl.signal)
           .then((u) => {
             setItems((xs) => (xs.some((y) => y.path === u.path) ? xs.filter((y) => y.key !== key) : xs.map((y) => (y.key === key ? { ...y, name: u.name, path: u.path, size: u.size, p: 1, fresh: true } : y))));
             setTimeout(() => patch(key, (x) => ({ ...x, fresh: false })), 1400);
@@ -336,6 +338,24 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
   const clearSent = () => setItems((xs) => xs.filter((x) => !x.path));
   /** × am Chip: lädt die Datei noch, wird das Hochladen abgebrochen. */
   const drop = (f: UpItem) => { aborts.current.get(f.key)?.abort(); setItems((xs) => xs.filter((y) => y.key !== f.key)); };
+  /** Alles verwerfen (z. B. wenn auf der Startseite der Empfänger wechselt: die Dateien liegen beim alten Agenten). */
+  const reset = () => { for (const c of aborts.current.values()) c.abort(); aborts.current.clear(); setItems([]); };
+  return { items, files, loading, upload, clearSent, drop, reset };
+}
+
+function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State; agent: AgentT; busy: boolean; elsewhere?: string; waits?: boolean; api: RefObject<ComposerApi | null>; onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown> }) {
+  const [text, setText] = useState('');
+  const { items, files, loading, upload, clearSent, drop } = useAttach(agent.id);
+  const [drag, setDrag] = useState(false);
+  const ta = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const slash: Item[] = [
+    ...agent.starters.map((t, i) => ({ key: 's' + i, label: t.replace(/\s*…\s*$/, ' …'), insert: t.replace(/…\s*$/, ''), whole: true })),
+    { key: 'r', label: 'Automation anlegen', sub: 'wiederkehrend, z. B. werktags 7 Uhr', insert: 'Leg eine Automation an: ', whole: true },
+    { key: 'h', label: 'Als Wissen notieren', sub: 'dauerhaft fürs ganze Team', insert: 'Notier als Wissen: ', whole: true },
+  ];
+  const sg = useSuggest(s, ta, text, setText, { self: agent, slash });
+  useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = Math.min(e.scrollHeight, 200) + 'px'; } }, [text]);
   /* Sprachnachricht: senden schickt die Aufnahme samt Verschriftung, „Als Text“ setzt nur den Text ins Feld. */
   const intoField = (t: string) => { setText((x) => (x ? x.replace(/\s*$/, ' ') : '') + t); requestAnimationFrame(() => ta.current?.focus()); };
   const voiceDone = async (sendIt: boolean) => {
@@ -400,7 +420,7 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
 
 /** Datei im Eingabefeld. Beim Hochladen wandert ein Lichtpunkt an der Unterkante mit dem echten Fortschritt, fertig gibt es kurz einen Haken. */
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
-function UpChip({ f, onRemove }: { f: UpItem; onRemove: () => void }) {
+export function UpChip({ f, onRemove }: { f: UpItem; onRemove: () => void }) {
   const up = !f.path;
   const pct = Math.round(f.p * 100);
   return (
@@ -441,7 +461,10 @@ function LongContext({ agent, thread }: { agent: AgentT; thread?: ThreadT }) {
 }
 
 /* ---------------- the conversation ---------------- */
-export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId: string }) {
+/** Was das breite Eingabefeld (g2-composer.tsx) vom Chat braucht: Zustand des Agenten, offene Anfragen, laufender Lauf, Senden. */
+export type ChatComposerCtx = { busy: boolean; busyHere: boolean; elsewhere?: string; asks: ApprovalT[]; run?: RunT; api: RefObject<ComposerApi | null>; onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown>; threadId: string };
+/** g2: breite Ansicht. Dann stehen Freigaben und Fortschritt im Eingabefeld statt als Karten im Verlauf. */
+export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; threadId: string; g2?: (c: ChatComposerCtx) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const [preview, setPreview] = useState<FileRef | null>(null);
@@ -566,19 +589,21 @@ export function Chat({ s, agent, threadId }: { s: State; agent: AgentT; threadId
           {busy && (
             <div className="msg agent live">
               <span className="who-line"><BotLink agent={agent} size={18} status={openAp.length ? 'waiting' : 'running'} /><b>{agent.name}</b>{!openAp.length && <span className="typing" aria-label="arbeitet"><i /><i /><i /></span>}</span>
-              {(steps.length > 0 || !live || openAp.length > 0) && <LiveNow steps={steps} elapsed={cur ? plus(Date.now() - cur.startedAt) : '0 s'} since={cur?.startedAt} waiting={openAp.length ? (openAp[0].kind === 'question' ? 'wartet auf deine Antwort' : 'wartet auf dein Ja') : undefined} />}
+              {!g2 && (steps.length > 0 || !live || openAp.length > 0) && <LiveNow steps={steps} elapsed={cur ? plus(Date.now() - cur.startedAt) : '0 s'} since={cur?.startedAt} waiting={openAp.length ? (openAp[0].kind === 'question' ? 'wartet auf deine Antwort' : 'wartet auf dein Ja') : undefined} />}
               {cur && <LiveCards run={cur} hold={openAp.length > 0} />}
               <TeamBlock s={s} runs={kids(cur?.id)} />
               {live && cleanLive(live) ? <div className="bub streaming"><Md text={cleanLive(live)} /></div> : null}
             </div>
           )}
-          {openAp.map((a) => <ApprovalCard key={a.id} s={s} a={a} compact />)}
+          {g2 ? openAp.length > 0 && <div className="ev-line wait-here"><span className="ev-ic"><Icon n="inbox" size={13} /></span><span className="ev-tx">{openAp.length === 1 ? (openAp[0].kind === 'question' ? 'Wartet auf deine Antwort' : 'Wartet auf dein Ja') : `${openAp.length} Anfragen warten auf dich`} · unten im Eingabefeld</span></div>
+            : openAp.map((a) => <ApprovalCard key={a.id} s={s} a={a} compact />)}
           {away && <div className="to-end"><button className={unread ? 'on' : ''} onClick={toEnd} title="Zum Ende des Chats"><Icon n="chev" size={13} />{unread ? 'Neue Nachrichten' : 'Nach unten'}</button></div>}
         </div>
       </div>
       {elsewhere && <div className="elsewhere"><span className="dot live" /><span className="grow">{agent.name} arbeitet gerade in <b>„{elsewhere.title}“</b>. Neue Aufträge hier gehen, sobald das fertig ist.</span><button className="btn ghost small" onClick={() => go(elsewhere.groupId ? `g/${elsewhere.groupId}` : `a/${agent.id}/${elsewhere.id}`)}>Ansehen</button></div>}
       {!busy && <LongContext agent={agent} thread={s.threads?.find((t) => t.id === threadId)} />}
-      <Composer s={s} agent={agent} busy={agentBusy} elsewhere={elsewhere?.title} waits={busy && openAp.length > 0} api={composer} onSend={send} />
+      {g2 ? g2({ busy: agentBusy, busyHere: busy, elsewhere: elsewhere?.title, asks: openAp, run: busy ? cur : undefined, api: composer, onSend: send, threadId })
+        : <Composer s={s} agent={agent} busy={agentBusy} elsewhere={elsewhere?.title} waits={busy && openAp.length > 0} api={composer} onSend={send} />}
       {preview && <FilePreview f={preview} close={() => setPreview(null)} />}
     </>
   );

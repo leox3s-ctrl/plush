@@ -25,7 +25,7 @@ const ROUNDS: Opt[] = [
   { value: '3', label: 'Dreimal reihum', hint: 'echte Diskussion, kostet mehr' },
 ];
 
-const seenKey = (g: GroupT) => 'g:' + g.id;
+export const seenKey = (g: GroupT) => 'g:' + g.id;
 const membersOf = (s: State, g: GroupT) => g.members.map((m) => ({ ...m, agent: s.agents.find((a) => a.id === m.agentId) })).filter((m): m is typeof m & { agent: AgentT } => !!m.agent);
 export const groupUnread = (s: State, seen: Record<string, number>, g: GroupT) => {
   const since = seen[seenKey(g)];
@@ -77,13 +77,15 @@ export function GroupNav({ s, route, arg }: { s: State; route: string; arg?: str
 
 /* ---------------- create / edit ---------------- */
 type Pick = { on: boolean; role: string; brief: string; custom: boolean };
-export function GroupSheet({ s, g, close }: { s: State; g?: GroupT; close: () => void }) {
+/** preset: neue Gruppe mit diesen Agenten und diesem Thema vorbelegen (z. B. mehrere @ im Eingabefeld der Startseite). */
+export function GroupSheet({ s, g, close, preset }: { s: State; g?: GroupT; close: () => void; preset?: { agents: string[]; topic?: string } }) {
   const [title, setTitle] = useState(g?.title ?? '');
-  const [topic, setTopic] = useState(g?.topic ?? '');
+  const [topic, setTopic] = useState(g?.topic ?? preset?.topic ?? '');
   const [rounds, setRounds] = useState(String(g?.rounds ?? 1));
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
-  const [picks, setPicks] = useState<Record<string, Pick>>(() => Object.fromEntries((g?.members ?? []).map((m) => [m.agentId, { on: true, role: m.role, brief: m.brief, custom: !ROLES.some((r) => r.role === m.role) }])));
+  const [picks, setPicks] = useState<Record<string, Pick>>(() => g ? Object.fromEntries(g.members.map((m) => [m.agentId, { on: true, role: m.role, brief: m.brief, custom: !ROLES.some((r) => r.role === m.role) }]))
+    : Object.fromEntries((preset?.agents ?? []).map((id, i) => { const r = i === 0 ? ROLES[0] : ROLES[1]; return [id, { on: true, role: r.role, brief: r.brief, custom: false }]; })));
   const agents = [...s.agents].sort((a, b) => Number(!!b.isChief) - Number(!!a.isChief));
   const chosen = agents.filter((a) => picks[a.id]?.on);
   const modBy = chosen.find((a) => picks[a.id].role === MODERATION);

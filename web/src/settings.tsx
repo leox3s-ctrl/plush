@@ -42,7 +42,9 @@ const Row = ({ title, sub, children }: { title: string; sub?: ReactNode; childre
 
 /* ---------------- keyboard ---------------- */
 export const SHORTCUTS: [string[], string][] = [
-  [['⌘', 'K'], 'Suche öffnen'], [['?'], 'Diese Übersicht'],
+  [['⌘', 'K'], 'Chats und Aktionen (wie / im Eingabefeld)'], [['?'], 'Diese Übersicht'],
+  [['@'], 'Eingabefeld: Agenten'], [['/'], 'Eingabefeld: Aktionen'], [['⌘', '\\'], 'Seitenleiste ein- und ausklappen'], [['⌘', ','], 'Einstellungen'],
+  [['⏎'], 'Freigabe im Eingabefeld: freigeben'], [['E'], 'Freigabe: ändern (Hinweis ins Feld)'],
   [['G', 'I'], 'Inbox'], [['G', 'A'], 'Automationen'], [['G', 'W'], 'Wissen'],
   [['G', 'L'], 'Aktivität'], [['G', 'E'], 'Einstellungen'], [['G', 'M'], 'Modelle'], [['G', 'T'], 'Darstellung wechseln'],
   [['J', 'K'], 'Inbox: Anfrage wechseln'], [['A', 'R'], 'Inbox: freigeben, ablehnen'], [['⇧', 'Tab'], 'Chat: Freiraum wechseln'], [['Esc'], 'Schließen'],
@@ -107,7 +109,7 @@ const menuItem = (icon: string, label: string, onClick: () => void, extra?: Reac
 /* ---------------- Menü oben links: zuerst du (Profil), darunter das Teamwerk ---------------- */
 export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
   const p = usePrefs();
-  const box = useMenu(close, '.brand');
+  const box = useMenu(close, '.brand, .g2-me');
   const me = useMe(s);
   const account = useAuth().session?.user.email || me.email;
   const role = s.members.length ? (s.me.role === 'admin' ? 'Admin' : 'Mitglied') : '';
@@ -153,6 +155,9 @@ export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
         <div><b>{s.routines.filter((r) => r.enabled).length}</b><span>Automationen</span></div>
       </div>}
       <div className="wsm-group">
+        {/* Breit: alles Weitere liegt in einem Fenster, der Verwaltung. */}
+        {!slim && item('inbox', 'Freigaben & Fragen', () => to('verwaltung/freigaben'), s.approvals.some((a) => a.status === 'open') ? <em className="wsm-n">{s.approvals.filter((a) => a.status === 'open').length}</em> : undefined)}
+        {!slim && item('grid', 'Verwaltung', () => to('verwaltung/agenten'), <small>Agenten, Läufe, Regeln …</small>)}
         {item('gear', slim ? 'Einstellungen' : 'Teamwerk-Einstellungen', () => to(slim ? 'settings' : 'settings/team'))}
         {item('user', 'Mitglieder', () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
         {item('plug', 'Verbindungen', () => to('connections'), <>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</>)}
@@ -160,6 +165,7 @@ export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
         {item('brain', 'Wissen', () => to('brain'))}
         {!slim && item('lock', 'Tresor', () => to('vault'), s.vault.length ? <small>{s.vault.length}</small> : undefined)}
         {item('runs', 'Aktivität', () => to('runs'), today.length ? <small>{today.length} heute</small> : undefined)}
+        {!slim && item('term', 'Tastenkürzel', () => { close(); dispatchEvent(new Event('tw:keys')); }, <kbd>?</kbd>)}
       </div>
     </div>
   );
@@ -184,8 +190,22 @@ const SECTIONS: Section[] = [
 const GROUPS: [Section['group'], string][] = [['me', 'Dein Profil'], ['team', 'Teamwerk']];
 
 /** models/freiraum: die Ansichten kommen aus App.tsx herein, damit settings.tsx App nicht importieren muss. */
-export function Settings({ s, section, onKeys, models, freiraum }: { s: State; section?: string; onKeys: () => void; models: ReactNode; freiraum: ReactNode }) {
+/** bare: nur der Abschnitt, ohne eigene Navigation (in der Verwaltung der breiten Ansicht, die hat ihre eigene Unterleiste). */
+export function Settings({ s, section, onKeys, models, freiraum, bare }: { s: State; section?: string; onKeys: () => void; models: ReactNode; freiraum: ReactNode; bare?: boolean }) {
   const cur = SECTIONS.find((x) => x.id === section) ?? SECTIONS.find((x) => x.id === 'team')!;
+  const body = (
+    <>
+      {cur.id === 'profil' && <ProfileSection s={s} />}
+      {cur.id === 'team' && <TeamSection s={s} />}
+      {cur.id === 'modelle' && models}
+      {cur.id === 'freiraum' && freiraum}
+      {cur.id === 'darstellung' && <LookSection />}
+      {cur.id === 'benachrichtigungen' && <><AlertsSection /><TelegramApprovals s={s} /><QuietSection s={s} /></>}
+      {cur.id === 'daten' && <DataSection s={s} />}
+      {cur.id === 'desktop' && <DesktopSection />}
+    </>
+  );
+  if (bare) return <div className="page settings bare" key={cur.id}><header className="set-head"><h2>{cur.label}</h2><p className="mut">{cur.scope}</p></header>{body}</div>;
   return (
     // Schmal (iPhone): ohne Abschnitt in der Adresse zeigt die Seite nur die Liste, mit Abschnitt nur den Abschnitt (mobile.css).
     <div className={'page settings' + (section && SECTIONS.some((x) => x.id === section) ? ' has-sec' : '')}>
@@ -205,14 +225,7 @@ export function Settings({ s, section, onKeys, models, freiraum }: { s: State; s
         <div className="set-body" key={cur.id}>
           <button className="set-back" onClick={() => go('settings')}><span><Icon n="chev" size={16} /></span>Einstellungen</button>
           <header className="set-head"><h2>{cur.label}</h2><p className="mut">{cur.scope}</p></header>
-          {cur.id === 'profil' && <ProfileSection s={s} />}
-          {cur.id === 'team' && <TeamSection s={s} />}
-          {cur.id === 'modelle' && models}
-          {cur.id === 'freiraum' && freiraum}
-          {cur.id === 'darstellung' && <LookSection />}
-          {cur.id === 'benachrichtigungen' && <><AlertsSection /><TelegramApprovals s={s} /><QuietSection s={s} /></>}
-          {cur.id === 'daten' && <DataSection s={s} />}
-          {cur.id === 'desktop' && <DesktopSection />}
+          {body}
         </div>
       </div>
     </div>
