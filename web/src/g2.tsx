@@ -316,7 +316,8 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
     const f = (e: KeyboardEvent) => {
       // Esc schließt zuerst Dialoge, die in einem Bereich offen sind.
       if (e.key !== 'Escape' || document.querySelector('.sheet-veil, .hd-veil, .g2-palette, .sel-menu, .wsm')) return;
-      if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) { (e.target as HTMLElement).blur(); return; }
+      // Nur ein Feld im Fenster selbst verliert zuerst den Fokus; das Eingabefeld dahinter hält Esc nicht auf.
+      if ((e.target as HTMLElement | null)?.closest?.('.g2-vw input, .g2-vw textarea')) { (e.target as HTMLElement).blur(); return; }
       close();
     };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
