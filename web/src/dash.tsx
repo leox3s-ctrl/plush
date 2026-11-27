@@ -3,9 +3,9 @@ import { call, clock, ago, openAsks, type State, type AgentT, type RunT } from '
 import { Bot, Icon } from './ui';
 import { go, act, agentName } from './bus';
 import { openTask } from './task';
-import { lookOf, nowOf, StateTag, runNo, toolsOf, openCard, approveNow, modelName, shortRole } from './shell';
+import { lookOf, nowOf, StateTag, runNo, toolsOf, approveNow, modelName, shortRole } from './shell';
 
-/* Seiten der Aurora-Hülle: Start, Agenten, Aufgaben, Aktivität, Gruppenchats. Alles Tabellen im selben Raster. */
+/* Seiten in der Verwaltung: Agenten, Aufgaben, Aktivität, Gruppenchats. Alles Tabellen im selben Raster. */
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
 const RUN: Record<RunT['status'], { label: string; icon: string; tone: string }> = {
@@ -29,96 +29,6 @@ function Head({ h, p, children }: { h: string; p?: ReactNode; children?: ReactNo
   return <header className="au-head"><div className="grow"><h1>{h}</h1>{p && <p>{p}</p>}</div>{children}</header>;
 }
 
-/* ---------------- Start ---------------- */
-const IDEAS: [string, string][] = [
-  ['globe', 'Preise der Wettbewerber recherchieren'],
-  ['doc', 'Newsletter für diesen Monat entwerfen'],
-  ['task', 'Offene Angebote nachfassen'],
-  ['pulse', 'Kundenfeedback der Woche zusammenfassen'],
-];
-/** Plätze im Orbit um die Koordination (x, y in Prozent der Bühne, Größe). Der erste Platz liegt hinten und ist kleiner. */
-const ORBIT: [number, number, number][] = [[24, 22, 30], [78, 22, 30], [32, 62, 30], [68, 62, 30], [50, 2, 22], [8, 50, 26], [92, 50, 26]];
-
-export function HomeDash({ s }: { s: State }) {
-  const chief = chiefOf(s);
-  const others = s.agents.filter((a) => !a.isChief).slice(0, ORBIT.length);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const field = useRef<HTMLTextAreaElement>(null);
-  const asks = openAsks(s);
-  const runs = [...s.runs].filter((r) => !r.parentRunId).sort((x, y) => y.startedAt - x.startedAt).slice(0, 6);
-  const ideas: [string, string][] = chief?.starters?.length ? chief.starters.slice(0, 4).map((t, i) => [IDEAS[i % IDEAS.length][0], t]) : IDEAS;
-  const send = async (t = text) => {
-    if (!chief || !t.trim() || busy) return;
-    setBusy(true);
-    const ok = await act(call('POST', `/agents/${chief.id}/message`, { text: t.trim() }));
-    setBusy(false);
-    if (ok !== undefined) { setText(''); go('a/' + chief.id); }
-  };
-  return (
-    <div className="au-page au-home">
-      <div className="au-stage" aria-label="Dein Team">
-        <i className="au-halo" aria-hidden="true" />
-        {chief && (
-          <button className="au-sun au-ag-open" onClick={(e) => openCard(chief.id, e.currentTarget)} title={`${chief.name}: ${nowOf(s, chief)}`}>
-            <Bot color={chief.color} seed={chief.id} status={lookOf(s, chief) === 'running' ? 'running' : lookOf(s, chief) === 'waiting' ? 'waiting' : 'idle'} size={92} />
-            {lookOf(s, chief) === 'running' && <i className="au-think" aria-hidden="true"><i /><i /><i /></i>}
-          </button>
-        )}
-        {others.map((a, i) => {
-          const [x, y, size] = ORBIT[i];
-          const look = lookOf(s, a);
-          return (
-            <button key={a.id} className={'au-moon au-ag-open l-' + look + (i === 4 ? ' back' : '')} style={vars({ '--x': x + '%', '--y': y + '%', '--i': i })} onClick={(e) => openCard(a.id, e.currentTarget)} title={`${a.name}: ${nowOf(s, a, look)}`}>
-              <Bot color={a.color} seed={a.id} status={look === 'running' ? 'running' : look === 'waiting' ? 'waiting' : 'idle'} size={size} />
-              <span>{a.name}</span>
-            </button>
-          );
-        })}
-      </div>
-      {chief && (
-        <form className="au-ask" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          <textarea ref={field} rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder={`Frag ${chief.name} etwas oder beschreib eine Aufgabe …`} aria-label={`Nachricht an ${chief.name}`}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
-          <div className="au-ask-foot">
-            <span><Bot color={chief.color} seed={chief.id} size={16} />{chief.name} gibt es an den passenden Agenten</span>
-            <small>↵ zum Starten</small>
-            <button className="au-send" type="submit" disabled={!text.trim() || busy} aria-label="Senden"><Icon n="send" size={15} /></button>
-          </div>
-        </form>
-      )}
-      <div className="au-chips">
-        {ideas.map(([ic, t]) => <button key={t} onClick={() => { setText(t); field.current?.focus(); }}><Icon n={ic} size={14} />{t}</button>)}
-      </div>
-
-      <section className="au-block">
-        <div className="au-block-h"><h2>Braucht dich</h2><small>{asks.length}</small></div>
-        {asks.length ? (
-          <table className="au-table">
-            <thead><tr><th style={{ width: '22%' }}>Agent</th><th>Wartet auf</th><th className="r" /></tr></thead>
-            <tbody>{asks.slice(0, 6).map((x) => {
-              const a = s.agents.find((y) => y.id === x.a.agentId);
-              const q = x.a.kind === 'question';
-              return (
-                <tr key={x.a.id} onClick={() => go(askTo(s, x))}>
-                  <td><span className="au-who">{a && <Bot color={a.color} seed={a.id} size={18} />}{agentName(s, x.a.agentId)}</span></td>
-                  <td>{q ? 'Frage' : 'Freigabe'} · {x.a.title}</td>
-                  <td className="r">{q ? <button className="au-btn warn sm" onClick={(e) => { e.stopPropagation(); go(askTo(s, x)); }}>Antworten</button>
-                    : <button className="au-btn sm" onClick={(e) => { e.stopPropagation(); void approveNow(x.a.id); }}>Freigeben</button>}</td>
-                </tr>
-              );
-            })}</tbody>
-          </table>
-        ) : <p className="au-empty">Nichts offen. Neue Freigaben und Fragen erscheinen hier.</p>}
-      </section>
-
-      <section className="au-block">
-        <div className="au-block-h"><h2>Aufgaben</h2><button className="au-link" onClick={() => go('tasks')}>Alle ansehen</button></div>
-        {runs.length ? <RunTable s={s} runs={runs} /> : <p className="au-empty">Noch keine Aufgaben. Schreib oben, was erledigt werden soll.</p>}
-      </section>
-    </div>
-  );
-}
 
 function RunTable({ s, runs, ids }: { s: State; runs: RunT[]; ids?: boolean }) {
   return (
