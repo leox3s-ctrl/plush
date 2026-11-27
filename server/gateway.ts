@@ -10,8 +10,9 @@
  *   Betreiber (TEAMWERK_ALLOWED_EMAILS) → Haupt-Team. Sonst das Team, dem die Adresse gehört oder in das sie
  *   eingeladen wurde. Gibt es keins, bekommt das neue Konto ein eigenes, leeres Team.
  * - Ohne Anmeldung: Webhooks (/api/hooks/<team>.<token>) und OAuth-Rückwege (state=<team>.<…>) tragen die
- *   Team-Kennung vorn (server/tenant.ts). Alles andere (Startseite, Oberfläche, eingehende Agenten-Mails) geht
- *   an das Haupt-Team.
+ *   Team-Kennung vorn (server/tenant.ts). Eingehende Agenten-Mails (/api/mail/inbound) gehen an das Team, dem die
+ *   Empfängeradresse gehört (aus den Datenbanken der Teams gelesen, server/agentmail.ts). Alles andere
+ *   (Startseite, Oberfläche) geht an das Haupt-Team.
  *
  * Das Haupt-Team ist die bisherige Installation: gleicher Datenordner (TEAMWERK_DATA), nichts zieht um.
  */
@@ -22,6 +23,7 @@ import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { mailOwners, mailTargets } from './mailroute.ts';
 
 const SUPA = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
 const SECRET = process.env.SUPABASE_JWT_SECRET?.trim();
@@ -66,10 +68,11 @@ let stopping = false;
 function envFor(p: Proc): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(p.port), HOST: '127.0.0.1', TEAMWERK_DATA: p.data };
   delete env.TEAMWERK_TEAMS_DIR; delete env.TEAMWERK_MAX_TEAMS; delete env.TEAMWERK_OPEN_SIGNUP; delete env.TEAMWERK_TEAM_PORT;
+  // Agenten-Mail: alle Teams teilen sich die Resend-Domain; Kürzel und Doppel prüfen sie über die anderen Datenbanken.
+  env.TEAMWERK_MAIN_DATA = MAIN_DATA; env.AGENT_MAIL_TEAMS_DIR = TEAMS_DIR;
   if (!p.id) { delete env.TEAMWERK_TENANT; return env; }
   const t = teams.find((x) => x.id === p.id)!;
-  // Agenten-Mail (Resend) gehört dem Haupt-Team: eine Domain, eingehende Mails kommen ohne Team-Kennung an.
-  for (const k of Object.keys(env)) if (/^(ANTHROPIC_|CLAUDE_|RESEND_)/.test(k) || k === 'AGENT_MAIL_DOMAIN' || k === 'SUPABASE_SERVICE_ROLE_KEY') delete env[k];
+  for (const k of Object.keys(env)) if (/^(ANTHROPIC_|CLAUDE_)/.test(k) || k === 'SUPABASE_SERVICE_ROLE_KEY') delete env[k];
   return { ...env, TEAMWERK_TENANT: p.id, TEAMWERK_ALLOWED_EMAILS: t.owner, TEAMWERK_AUTOBUILD: '0' };
 }
 
@@ -179,6 +182,34 @@ const byPrefix = (secret: string | null | undefined) => {
   return id && validId(id) && procs.has(id) ? id : '';
 };
 
+// ---------- Eingehende Agenten-Mails ----------
+const MAX_MAIL_BODY = 1_000_000;
+async function inboundMail(req: http.IncomingMessage, res: http.ServerResponse) {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const c of req) { size += c.length; if (size > MAX_MAIL_BODY) return sendJson(res, 413, 'Zu groß.'); chunks.push(c as Buffer); }
+  const body = Buffer.concat(chunks);
+  const targets = mailTargets(body.toString('utf8'), mailOwners([...procs.values()]));
+  // Jedes Team prüft die Signatur selbst. Schlägt eins fehl, antwortet das Gateway mit dessen Status, dann schickt Resend es
+  // noch einmal; Teams, die es schon haben, erkennen die Wiederholung an der email_id.
+  const results = await Promise.all(targets.map(async (id) => {
+    const p = procs.get(id)!;
+    try { await start(p); } catch { return { status: 503, text: '{"error":"Team startet gerade."}' }; }
+    return new Promise<{ status: number; text: string }>((resolve) => {
+      const up = http.request({ host: '127.0.0.1', port: p.port, method: 'POST', path: req.url, headers: { ...req.headers, 'content-length': String(body.length) } }, (r) => {
+        let text = ''; r.on('data', (b) => { if (text.length < 2000) text += b; }); r.on('end', () => resolve({ status: r.statusCode ?? 502, text }));
+      });
+      up.on('error', () => resolve({ status: 502, text: '{"error":"Team nicht erreichbar."}' }));
+      up.end(body);
+    });
+  }));
+  const bad = results.find((r) => r.status >= 300);
+  const out = bad ?? results[0];
+  if (res.headersSent) return;
+  res.writeHead(out.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(out.text || '{}');
+}
+
 type Target = { proc: Proc; email?: string } | { error: string; status: number };
 async function route(req: http.IncomingMessage): Promise<Target> {
   const url = new URL(req.url ?? '/', 'http://gateway');
@@ -208,6 +239,7 @@ const sendJson = (res: http.ServerResponse, status: number, error: string) => {
 
 // ---------- Weiterleitung ----------
 const server = http.createServer(async (req, res) => {
+  if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/mail/inbound') return void inboundMail(req, res).catch(() => sendJson(res, 502, 'Fehler beim Weiterreichen.'));
   const t = await route(req);
   if ('error' in t) { req.resume(); return sendJson(res, t.status, t.error); }
   try { await start(t.proc); } catch { req.resume(); return sendJson(res, 503, 'Dein Team startet gerade. Versuch es in ein paar Sekunden noch einmal.'); }

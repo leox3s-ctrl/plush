@@ -3,7 +3,8 @@ import path from 'node:path';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { DATA, db, upsert, uid, mainThread, log, type Agent, type Thread } from './store.ts';
+import { DATA, db, save, emit, upsert, uid, mainThread, log, type Agent, type Thread } from './store.ts';
+import { TENANT } from './tenant.ts';
 
 /**
  * Eigene E-Mail-Adresse für jeden Agenten (lisa@agents.example.de), über Resend.
@@ -14,6 +15,10 @@ import { DATA, db, upsert, uid, mainThread, log, type Agent, type Thread } from 
  * Ausgang: Werkzeug senden, immer mit Freigabe-Karte (wie send bei IMAP-Postfächern).
  *
  * Eingerichtet ist das nur mit allen drei Werten in der Env: RESEND_API_KEY, AGENT_MAIL_DOMAIN, RESEND_WEBHOOK_SECRET.
+ *
+ * Mehrere Teams (server/gateway.ts) teilen sich die Domain: Das Haupt-Team hat lisa@domain, jedes weitere Team
+ * ein Kürzel aus seinem Firmennamen, lisa.baeckerei-mayer@domain (settings.mailTeam). Das Gateway liest die
+ * Adressen aus den Datenbanken der Teams und reicht jede eingehende Mail an das Team weiter, dem sie gehört.
  * Die Mails liegen in DATA/agentmail.json, nicht in db.json, damit der große Text nicht bei jedem save mitgeschrieben wird.
  */
 
@@ -24,6 +29,52 @@ const cfg = () => ({
 });
 export const agentMailOn = () => { const c = cfg(); return !!(c.key && c.domain && c.secret); };
 export const agentMailDomain = () => (agentMailOn() ? cfg().domain : undefined);
+/** Was hinter dem Teil vor dem @ steht: „@domain“ im Haupt-Team, „.kuerzel@domain“ in weiteren Teams. Leer = noch keine Adressen. */
+export function agentMailSuffix(force = false): string {
+  if (!agentMailOn()) return '';
+  if (!TENANT) return '@' + cfg().domain;
+  const t = teamSlug(force);
+  return t ? `.${t}@${cfg().domain}` : '';
+}
+
+// ---- Team-Kürzel (nur weitere Teams) ----
+const UNNAMED = ['', 'teamwerk', 'mein team'];
+const teamsDir = () => process.env.AGENT_MAIL_TEAMS_DIR?.trim() || '';
+const readDb = (dir: string): any => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'db.json'), 'utf8')); } catch { return null; } };
+/** Kürzel der anderen Teams und, was im Haupt-Team hinter dem letzten Punkt einer Adresse steht (sonst gäbe es dieselbe Adresse zweimal). */
+export function takenTeamSlugs(): Set<string> {
+  const out = new Set<string>();
+  const dir = teamsDir();
+  if (dir) for (const id of (() => { try { return fs.readdirSync(dir); } catch { return []; } })()) {
+    if (id === TENANT) continue;
+    const t = readDb(path.join(dir, id))?.settings?.mailTeam;
+    if (typeof t === 'string' && t) out.add(t);
+  }
+  const main = process.env.TEAMWERK_MAIN_DATA?.trim();
+  if (main && TENANT) for (const a of readDb(main)?.agents ?? []) if (typeof a?.mailName === 'string') out.add(a.mailName.split('.').pop());
+  return out;
+}
+const teamBase = (s: string) => slug(s).replace(/\./g, '-').slice(0, 30).replace(/-+$/, '');
+/**
+ * Kürzel dieses Teams, einmal vergeben und dann fest (sonst änderten sich alle Adressen).
+ * Aus dem Firmennamen; ohne Namen erst, wenn force (ein Agent braucht seine Adresse jetzt), dann aus der Team-Kennung.
+ */
+export function teamSlug(force = false): string {
+  if (!TENANT) return '';
+  if (db.settings.mailTeam) return db.settings.mailTeam;
+  const name = db.settings.workspace?.trim() ?? '';
+  const named = !UNNAMED.includes(name.toLowerCase());
+  if (!named && !force) return '';
+  let base = named ? teamBase(name) : '';
+  if (!base || base === 'agent' || RESERVED.has(base)) base = 'team-' + TENANT.slice(-4);
+  const taken = takenTeamSlugs();
+  let n = base;
+  for (let i = 2; taken.has(n); i++) n = `${base}-${i}`;
+  db.settings.mailTeam = n;
+  save(); emit({ type: 'settings', item: { mailTeam: n, agentMailSuffix: agentMailSuffix() } });
+  log('E-Mail', `Die Agenten dieses Teams bekommen Adressen wie name.${n}@${cfg().domain}`);
+  return n;
+}
 
 // ---- Adressen ----
 const UML: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' };
@@ -47,8 +98,8 @@ export function ensureMailName(a: Agent, persist = true): string {
   if (persist) upsert('agents', a);
   return n;
 }
-export function ensureMailNames() { if (agentMailOn()) for (const a of db.agents) ensureMailName(a); }
-export const addressOf = (a: Agent) => `${ensureMailName(a)}@${cfg().domain}`;
+export function ensureMailNames() { if (agentMailOn()) { teamSlug(); for (const a of db.agents) ensureMailName(a); } }
+export const addressOf = (a: Agent) => `${ensureMailName(a)}${agentMailSuffix(true)}`;
 
 /** Prüft eine neue Adresse (nur der Teil vor dem @). Fehlertext oder null. */
 export function mailNameError(a: Agent, v: unknown): string | null {
@@ -56,6 +107,8 @@ export function mailNameError(a: Agent, v: unknown): string | null {
   if (!LOCAL.test(n) || n.includes('..')) return 'Die Adresse darf nur Kleinbuchstaben, Ziffern, Punkt, Minus und Unterstrich enthalten (2 bis 40 Zeichen).';
   if (RESERVED.has(n)) return `„${n}“ ist für die Domain reserviert.`;
   if (taken(n, a.id)) return 'Diese Adresse hat schon ein anderer Agent.';
+  // Haupt-Team: „lisa.mayer“ wäre dieselbe Adresse wie „lisa“ im Team mit dem Kürzel „mayer“.
+  if (!TENANT && n.includes('.') && takenTeamSlugs().has(n.split('.').pop()!)) return 'Das Ende hinter dem letzten Punkt ist das Kürzel eines anderen Teams. Nimm einen anderen Namen.';
   return null;
 }
 
@@ -141,6 +194,8 @@ const TZ = process.env.TZ || 'Europe/Berlin';
 const fmt = (t: number) => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ });
 const passed = (v: any) => /pass/i.test(typeof v === 'string' ? v : String(v?.result ?? v?.status ?? ''));
 const MAX_FILE = 20 * 1024 * 1024, MAX_FILES = 10;
+/** Höchstens so viele ausgehende Mails pro Tag und Team. 0 = kein eigenes Limit (es gilt nur das von Resend). */
+export const dailyLimit = () => { const v = Number(process.env.AGENT_MAIL_DAILY ?? (TENANT ? 20 : 0)); return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0; };
 
 /** Gespräch für eine eingehende Mail: derselbe Verlauf (References), sonst gleiches Thema mit derselben Person, sonst neu. */
 function threadFor(agentId: string, m: { refs: string[]; subject: string; from: string }): Thread {
@@ -183,7 +238,8 @@ export async function receive(evt: any, workspaceOf: (agentId: string) => string
   if (!id || inflight.has(id) || all().some((m) => m.dir === 'in' && m.resendId === id)) return [];
   const dom = cfg().domain;
   const rcpts = [...new Set([...arr(d.to), ...arr(d.cc), ...arr(d.received_for)].map(bare).filter((a) => a.endsWith('@' + dom)))];
-  const agents = [...new Set(rcpts.map((a) => db.agents.find((x) => x.mailName === a.slice(0, -dom.length - 1))).filter((a): a is Agent => !!a))];
+  const suffix = agentMailSuffix();
+  const agents = suffix ? [...new Set(rcpts.filter((a) => a.endsWith(suffix)).map((a) => db.agents.find((x) => x.mailName === a.slice(0, -suffix.length))).filter((a): a is Agent => !!a))] : [];
   if (!agents.length) { if (rcpts.length) log('E-Mail', `Mail an ${rcpts.join(', ')}: dazu gibt es keinen Agenten`); return []; }
   inflight.add(id);
   try {
@@ -323,6 +379,13 @@ export async function sendAgentMail(agent: Agent, a: SendArgs, hooks: AgentMailH
   if (to.length + cc.length > 50) return 'Höchstens 50 Empfänger.';
   const subject = String(a.betreff ?? (orig ? (/^(re|aw):/i.test(orig.subject) ? orig.subject : `Re: ${orig.subject}`) : '')).slice(0, 500);
   if (!subject) return 'Es fehlt ein Betreff.';
+  // Alle Teams senden über eine Domain: ein Team darf ihren Ruf nicht allein verbrauchen.
+  const daily = dailyLimit();
+  if (daily > 0) {
+    const day = new Date(); day.setHours(0, 0, 0, 0);
+    const sent = all().filter((m) => m.dir === 'out' && m.ts >= day.getTime()).length;
+    if (sent >= daily) return `Heute sind in diesem Team schon ${sent} E-Mails rausgegangen. Mehr als ${daily} am Tag gehen nicht; morgen wieder.`;
+  }
   const files: { filename: string; content: string }[] = [];
   let total = 0;
   for (const rel of a.anhaenge ?? []) {

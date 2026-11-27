@@ -155,6 +155,8 @@ export type Connector = {
 export type MailSettings = { host: string; port: number; user: string; smtpHost?: string; smtpPort?: number; from?: string; oauth?: 'google' };
 export type Settings = {
   workspace: string; provider: Provider; defaultModel: string;
+  /** Kürzel in den Mail-Adressen der Agenten eines weiteren Teams (server/agentmail.ts), einmal vergeben. */
+  mailTeam?: string;
   /** Eigener Endpunkt (provider 'custom'): Anthropic-kompatible Schnittstelle, z. B. LiteLLM oder ein Anbieter mit /v1/messages.
    *  Der Schlüssel liegt in secrets().customKey. models: Modell-IDs dieses Endpunkts, das erste ist der Standard. */
   custom: CustomEndpoint;

@@ -25,7 +25,7 @@ import { startLogin, finishLogin, setClient, forget, originOf, parseTokenHeader,
 import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender, mailAuth } from './mail.ts';
 import { parseCookieInput, connectSession, checkSession, applySettings, forgetSession, liSettings, LiError } from './linkedin.ts';
 import { startLinkedInWatch } from './linkedin-watch.ts';
-import { agentMailOn, agentMailDomain, ensureMailNames, mailNameError, forgetAgentMails, verifySignature, receive as receiveMail } from './agentmail.ts';
+import { agentMailOn, agentMailDomain, agentMailSuffix, teamSlug, ensureMailNames, mailNameError, forgetAgentMails, verifySignature, receive as receiveMail } from './agentmail.ts';
 import { startPasswordLogin, submitLoginCode, confirmAppLogin, cancelLogin, LoginError, type LoginStep } from './linkedin-login.ts';
 import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, warnGoogleMissing, GOOGLE_SOON, revoke as revokeGoogle } from './google.ts';
 import { apiKeyOnly } from './tenant.ts';
@@ -59,7 +59,7 @@ api.use('*', async (c, next) => {
 const publicSettings = () => {
   const s = secrets();
   return { ...db.settings, ...(apiKeyOnly ? { apiKeyOnly: true } : {}), hasApiKey: !!s.anthropicKey, apiKeyTail: tail(s.anthropicKey), hasToken: !!s.oauthToken, tokenTail: tail(s.oauthToken),
-    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, hasCustomKey: !!s.customKey, customKeyTail: tail(s.customKey), agentMailDomain: agentMailDomain() };
+    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, hasCustomKey: !!s.customKey, customKeyTail: tail(s.customKey), agentMailDomain: agentMailDomain(), agentMailSuffix: agentMailSuffix() || undefined };
 };
 const state = () => ({
   settings: publicSettings(), models: MODELS,
@@ -132,7 +132,7 @@ api.patch('/agents/:id', async (c) => {
   if (b.connectors !== undefined) a.connectors = a.connectors.filter((id) => db.connectors.some((x) => x.id === id));
   if (b.pinned !== undefined) a.pinned = !!b.pinned && !a.isChief;
   if (wantMail !== undefined && wantMail !== a.mailName) {
-    log('Du', `ändert die E-Mail-Adresse von ${a.name} auf ${wantMail}@${agentMailDomain() ?? '…'}`);
+    log('Du', `ändert die E-Mail-Adresse von ${a.name} auf ${wantMail}${agentMailSuffix() || ''}`);
     a.mailName = wantMail;
   }
   // null = follow the team again
@@ -745,6 +745,8 @@ api.patch('/settings', async (c) => {
   const bad = (error: string) => { pushSettings(); return c.json({ error }, 400); };
   const s = secrets();
   if (b.workspace !== undefined) db.settings.workspace = String(b.workspace).trim().slice(0, 60) || db.settings.workspace;
+  // Weiteres Team: mit dem ersten echten Firmennamen bekommt es sein Kürzel für die Mail-Adressen.
+  if (b.workspace !== undefined && agentMailOn()) teamSlug();
   if (b.custom && typeof b.custom === 'object') {
     const cu = db.settings.custom;
     if (b.custom.baseUrl !== undefined) {

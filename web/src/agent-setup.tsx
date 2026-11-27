@@ -62,8 +62,8 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
   const admin = s.me?.role !== 'member';
   const lockHint = admin ? undefined : 'Das ändert ein Admin.';
   const chief = s.agents.find((a) => a.isChief);
-  const mailDomain = s.settings.agentMailDomain;
-  const address = mailDomain && agent.mailName ? `${agent.mailName}@${mailDomain}` : '';
+  const mailSuffix = s.settings.agentMailSuffix;
+  const address = mailSuffix && agent.mailName ? agent.mailName + mailSuffix : '';
   const saveMail = async (el: HTMLInputElement) => {
     const v = el.value.trim().toLowerCase();
     if (!v || v === agent.mailName) { el.value = agent.mailName ?? ''; return; }
@@ -116,7 +116,7 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
             {address && <div className="ap-row ap-inline ap-mail"><Icon n="mail" size={16} /><span className="grow">E-Mail</span>
               {admin
                 ? <span className="ap-addr" title={address}><input defaultValue={agent.mailName} key={'m' + agent.mailName} aria-label={`E-Mail-Adresse von ${agent.name}`} maxLength={40} spellCheck={false} autoComplete="off"
-                    onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} onBlur={(e) => void saveMail(e.target)} /><small>@{mailDomain}</small></span>
+                    onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} onBlur={(e) => void saveMail(e.target)} /><small>{mailSuffix}</small></span>
                 : <small>{address}</small>}
               <button className="mini" title="Adresse kopieren" aria-label="Adresse kopieren" onClick={() => void navigator.clipboard?.writeText(address).then(() => toast('Adresse kopiert'), () => toast(address))}><Icon n="copy" size={14} /></button>
             </div>}
