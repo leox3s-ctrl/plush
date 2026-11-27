@@ -12,6 +12,7 @@ import '@fontsource-variable/inter';
 import './glut.css';
 import './fields.css';
 import './mobile.css';
+import './aurora.css';
 import './sparkle';
 
 /** Fängt Renderfehler ab, damit statt eines schwarzen Bildschirms wenigstens eine Meldung kommt. */

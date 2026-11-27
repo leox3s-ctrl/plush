@@ -7,44 +7,38 @@ const SHAPES = {
   washer: (p: any) => <circle cx="20" cy="20" r="16.5" {...p} />,
   block: (p: any) => <polygon points="11,3.5 29,3.5 36.5,11 36.5,29 29,36.5 11,36.5 3.5,29 3.5,11" {...p} />,
 };
-/** Nur die Koordination: ein Stern mit acht Zacken, den kein anderer Agent bekommt. */
-const STAR = (p: any) => <polygon points="20.0,1.4 25.4,6.9 33.2,6.8 33.1,14.6 38.6,20.0 33.1,25.4 33.2,33.2 25.4,33.1 20.0,38.6 14.6,33.1 6.8,33.2 6.9,25.4 1.4,20.0 6.9,14.6 6.8,6.8 14.6,6.9" {...p} />;
 export const CHIEF_ID = 'chief';
 export type Shape = keyof typeof SHAPES;
 const KEYS = Object.keys(SHAPES) as Shape[];
 export const shapeOf = (seed: string) => { let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return KEYS[h % KEYS.length]; };
 
-const FACE = 'translate(20 19.4) scale(.82) translate(-20 -20)';
 
-/** The agent figure: an anodised workshop part with a machined rim, a brushed face and engraved eyes.
- *  Eyes blink when idle, look around while working; a ring pulses when it needs you. */
-export function Bot({ color, status = 'idle', size = 36, seed, shape }: { color: string; status?: Status; size?: number; seed?: string; shape?: Shape }) {
-  const chief = seed === CHIEF_ID && !shape;
-  const S = chief ? STAR : SHAPES[shape ?? (seed ? shapeOf(seed) : 'nut')];
+/** Aurora-Gesicht: eine runde, weich beleuchtete Kugel in Pastell mit schlichtem Gesicht.
+ *  Der Ausdruck (Augen, Mund) hängt am seed, damit jeder Agent sein eigenes Gesicht behält.
+ *  Augen blinzeln in Ruhe, schauen beim Arbeiten umher; ein Ring pulsiert, wenn er dich braucht. */
+const MOODS = ['calm', 'look', 'smile', 'sleepy', 'wide'] as const;
+const moodOf = (seed: string) => { let h = 11; for (const c of seed) h = (h * 33 + c.charCodeAt(0)) >>> 0; return MOODS[h % MOODS.length]; };
+export function Bot({ color, status = 'idle', size = 36, seed, shape: _shape }: { color: string; status?: Status; size?: number; seed?: string; shape?: Shape }) {
+  const chief = seed === CHIEF_ID;
+  const mood = chief ? 'sleepy' : moodOf(seed ?? color);
   const id = 'b' + useId().replace(/[^a-zA-Z0-9]/g, '');
-  const detail = size >= 30;
+  const eye = (cx: number) => mood === 'sleepy' ? <path d={`M${cx - 2.6} 18.6q2.6 1.6 5.2 0`} className="lid" />
+    : mood === 'smile' ? <path d={`M${cx - 2.3} 19.2q2.3 -2.6 4.6 0`} className="lid" />
+    : <ellipse cx={cx + (mood === 'look' ? 1.2 : 0)} cy="18.4" rx={mood === 'wide' ? 1.9 : 1.6} ry={mood === 'wide' ? 2.5 : 2.2} />;
+  const mouth = mood === 'smile' ? 'M17.6 24.4q2.4 1.8 4.8 0' : mood === 'wide' ? 'M18.8 24.6q1.2 .9 2.4 0' : mood === 'sleepy' ? 'M18.6 24.8h2.8' : 'M18.4 24.6q1.6 .8 3.2 0';
   return (
-    <span className={`bot c-${color} s-${status}` + (chief ? ' is-chief' : '')} style={{ ['--s' as any]: `${size}px` }} aria-hidden="true">
+    <span className={`bot face-${chief ? 'sun' : color} s-${status}` + (chief ? ' is-chief' : '')} style={{ ['--s' as any]: `${size}px` }} aria-hidden="true">
       <svg viewBox="0 0 40 40">
         <defs>
-          <linearGradient id={id + 'r'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: 'var(--c-rim-hi)' }} /><stop offset="1" style={{ stopColor: 'var(--c-rim-lo)' }} /></linearGradient>
-          <linearGradient id={id + 'f'} x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" style={{ stopColor: 'var(--c-hi)' }} /><stop offset=".55" style={{ stopColor: 'var(--c)' }} /><stop offset="1" style={{ stopColor: 'var(--c-lo)' }} /></linearGradient>
-          <radialGradient id={id + 's'} cx=".3" cy=".18" r=".55"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
-          {detail && <pattern id={id + 'b'} width="40" height="1.6" patternUnits="userSpaceOnUse"><rect width="40" height=".5" fill="#fff" opacity=".07" /></pattern>}
+          <radialGradient id={id + 'f'} cx=".36" cy=".3" r=".78"><stop offset="0" style={{ stopColor: 'var(--f-hi)' }} /><stop offset=".55" style={{ stopColor: 'var(--f)' }} /><stop offset="1" style={{ stopColor: 'var(--f-lo)' }} /></radialGradient>
+          <radialGradient id={id + 's'} cx=".34" cy=".22" r=".4"><stop offset="0" stopColor="#fff" stopOpacity=".7" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
         </defs>
-        <ellipse className="shadow" cx="20" cy="37.6" rx="12.5" ry="2.2" />
-        {status === 'waiting' && <S className="ring" transform="translate(20 20) scale(1.2) translate(-20 -20)" vectorEffect="non-scaling-stroke" />}
+        {status === 'waiting' && <circle className="ring" cx="20" cy="20" r="19" vectorEffect="non-scaling-stroke" />}
         <g className="part">
-          <S className="rim" fill={`url(#${id}r)`} />
-          <S className="face" fill={`url(#${id}f)`} transform={FACE} />
-          {detail && <S fill={`url(#${id}b)`} transform={FACE} />}
-          <S fill={`url(#${id}s)`} transform={FACE} />
-          <g className="eyes">
-            <rect x="13.5" y="15.2" width="4" height="9" rx="2" className="glint" />
-            <rect x="22.5" y="15.2" width="4" height="9" rx="2" className="glint" />
-            <rect x="13.5" y="14.5" width="4" height="9" rx="2" />
-            <rect x="22.5" y="14.5" width="4" height="9" rx="2" />
-          </g>
+          <circle className="ball" cx="20" cy="20" r="16" fill={`url(#${id}f)`} />
+          <circle cx="20" cy="20" r="16" fill={`url(#${id}s)`} />
+          <g className="eyes">{eye(15.6)}{eye(24.4)}</g>
+          <path className="mouth" d={mouth} />
         </g>
       </svg>
     </span>
@@ -106,6 +100,21 @@ const P: Record<string, string> = {
   wrench: 'M14.5 6.5a4 4 0 015.2 5.2l-2.4-.6-1.6-1.6-.6-2.4zM15.3 11.3L6 20.6a1.8 1.8 0 01-2.6-2.6l9.3-9.3a4 4 0 012.6 2.6z',
   hourglass: 'M7 3h10M7 21h10M8 3c0 4 8 5 8 9s-8 5-8 9M16 3c0 4-8 5-8 9s8 5 8 9',
   trend: 'M4 17l5-5 4 4 7-7M15 9h5v5',
+  home: 'M4 11l8-7 8 7M6 9.5V20h12V9.5',
+  folder: 'M3.5 6.5h6l2 2h9v10.5h-17z',
+  smile: 'M12 21a9 9 0 110-18 9 9 0 010 18zM9 10h.01M15 10h.01M8.8 14.2a4.4 4.4 0 006.4 0',
+  task: 'M5 4h14v16H5zM8.5 12l2.5 2.5 4.5-5',
+  flow: 'M5 4a2 2 0 100 4 2 2 0 100-4zM19 16a2 2 0 100 4 2 2 0 100-4zM7 6h6a3 3 0 013 3v1M17 18h-6a3 3 0 01-3-3v-1M5 8v4M19 12v4',
+  pulse: 'M3 12h4l2.5-6 4.5 12 2.5-6H21',
+  panel: 'M4 5h16v14H4zM9 5v14',
+  panelr: 'M4 5h16v14H4zM15 5v14',
+  branch: 'M7 4v12M7 16a2.5 2.5 0 100 5 2.5 2.5 0 100-5zM17 5a2.5 2.5 0 100 5 2.5 2.5 0 100-5zM17 10c0 4-5 4-9.5 6.5',
+  alert: 'M12 4l9 16H3zM12 10v4.5M12 17.5h.01',
+  code: 'M9 7l-5 5 5 5M15 7l5 5-5 5',
+  doc: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
+  star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 17l-5.2 2.7 1-5.9-4.3-4.1 5.9-.8z',
+  link: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
+  wave: 'M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2',
   cpu: 'M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4',
 };
 /** Ref for a dialog popover (.hd-pop): opens upward when the dialog has no room below, and caps the height to the room it gets. */

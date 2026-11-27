@@ -29,14 +29,28 @@ import { inIOS } from './desktop';
 import { useNativeSync } from './native-sync';
 import { Setup, useSetupNeeded, restartSetup } from './onboarding';
 import { Home, useNarrow, NARROW } from './home';
+import { TopBar, NavSide, TabStrip, RightPanel, StatusBar, AgentCardHost, NeedsToast, tabKey, useOpenTab } from './shell';
+import { HomeDash, AgentsPage, TasksPage, ActivityPage, GroupsPage } from './dash';
 
 function useRoute() {
   const [h, setH] = useState(location.hash || '#/');
   useEffect(() => { const f = () => setH(location.hash || '#/'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   return h.replace(/^#\//, '').split('/');
 }
+function useStoredFlag(key: string, def: boolean): [boolean, (v: boolean) => void] {
+  const [v, setV] = useState(() => { try { const x = localStorage.getItem(key); return x === null ? def : x === '1'; } catch { return def; } });
+  return [v, (n) => { setV(n); try { localStorage.setItem(key, n ? '1' : '0'); } catch {} }];
+}
+const PAGE_NAMES: Record<string, string> = { home: 'Start', agents: 'Agenten', tasks: 'Aufgaben', activity: 'Aktivität', groups: 'Gruppenchats', inbox: 'Freigaben', routines: 'Automationen', mitglieder: 'Mitglieder', brain: 'Wissen', runs: 'Läufe', connections: 'Verbindungen', settings: 'Einstellungen', provider: 'Einstellungen', freiraum: 'Einstellungen', autopilot: 'Einstellungen', vault: 'Tresor' };
+/** Pfad in der Kopfzeile: Bereich und, wo es eins gibt, das offene Element. */
+function crumbOf(s: State, route: string, arg?: string): string[] {
+  if (route === 'a') { const a = s.agents.find((x) => x.id === arg); return ['Agenten', a?.name ?? '']; }
+  if (route === 'g') { const g = s.groups?.find((x) => x.id === arg); return ['Gruppenchats', g?.title ?? '']; }
+  if (route === 'runs' && arg && arg !== 'statistik') { const r = s.runs.find((x) => x.id === arg); return ['Läufe', r?.title ?? 'Lauf']; }
+  return [PAGE_NAMES[route] ?? 'Start'];
+}
 /** Seiten, die die App kennt; alles andere führt zu den Chats. */
-const KNOWN = new Set(['a', 'g', 'chats', 'inbox', 'routines', 'mitglieder', 'brain', 'runs', 'connections', 'settings', 'provider', 'freiraum', 'autopilot', 'vault']);
+const KNOWN = new Set(['home', 'agents', 'tasks', 'activity', 'groups', 'a', 'g', 'chats', 'inbox', 'routines', 'mitglieder', 'brain', 'runs', 'connections', 'settings', 'provider', 'freiraum', 'autopilot', 'vault']);
 const STATUS: Record<Status, string> = { running: 'arbeitet', waiting: 'wartet auf dich', idle: 'bereit' };
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
 
@@ -101,8 +115,7 @@ export function App() {
   const narrow = useNarrow();
   const bare = !location.hash || location.hash === '#/';
   /* Ohne Adresse gleich den Chat mit der Koordination zeigen (schmal: die Chatliste), statt kurz eine leere Seite zu zeigen (die Adresse folgt per Effekt). */
-  const chief0 = s && bare && !narrow ? s.agents.find((a) => a.isChief) : undefined;
-  const [route0, arg0, sub0] = chief0 ? ['a', chief0.id] : bare && narrow ? ['chats'] : hashRoute;
+  const [route0, arg0, sub0] = bare ? [narrow ? 'chats' : 'home'] : hashRoute;
   /* #/hire opens the hiring dialog over whatever page you were on. */
   const hiring = route0 === 'hire';
   /* #/g/new opens the group dialog the same way. */
@@ -156,21 +169,32 @@ export function App() {
   /* Wer sich neu registriert hat, richtet zuerst ein (onboarding.tsx): eigener Bildschirm vor der App. */
   const setup = useSetupNeeded(s);
   // Ohne Adresse öffnet Teamwerk den Chat mit der Koordination.
-  useEffect(() => { const c = s?.agents.find((a) => a.isChief); if (c && (!location.hash || location.hash === '#/')) location.replace(matchMedia(NARROW).matches ? '#/chats' : '#/a/' + c.id); }, [!!s]);
+  useEffect(() => { if (s && (!location.hash || location.hash === '#/')) location.replace(matchMedia(NARROW).matches ? '#/chats' : '#/home'); }, [!!s]);
   // Unbekannte Adressen (auch die frühere Werkstatt, #/werkstatt) und gelöschte Agenten oder Gruppen führen zu den Chats.
   const lost = !!s && !bare && !hiring && !grouping && (!KNOWN.has(route) || (route === 'a' && !agent) || (route === 'g' && !s.groups?.some((g) => g.id === arg)));
   useEffect(() => { if (lost) location.replace('#/chats'); }, [lost]);
   // Die Chatliste gibt es nur schmal; im breiten Fenster führt #/chats zur Koordination (z. B. nach dem Drehen eines Tablets).
-  useEffect(() => { const c = s?.agents.find((a) => a.isChief); if (c && !narrow && route === 'chats') location.replace('#/a/' + c.id); }, [narrow, route, !!s]);
+  useEffect(() => { if (s && !narrow && route === 'chats') location.replace('#/home'); }, [narrow, route, !!s]);
+  // Breit: Navigation links und Agenten-Panel rechts lassen sich ausblenden (pro Browser gemerkt).
+  const [sideOn, setSideOn] = useStoredFlag('tw-au-side', true);
+  const [panelOn, setPanelOn] = useStoredFlag('tw-au-panel', true);
+  const tk = tabKey(route, arg);
+  useOpenTab(tk, [route, arg, sub].filter(Boolean).join('/'));
   if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? 'Der Server ist gerade nicht erreichbar. Teamwerk verbindet sich automatisch neu.' : 'Teamwerk startet …'}</p></div>;
   const toastEl = msg && <div className="toast" role="status" key={msg.id}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Rückgängig</button>}</div>;
   if (setup) { document.title = 'Teamwerk einrichten'; return <><Setup s={s} />{toastEl}</>; }
   document.title = newCount ? `(${newCount}) Teamwerk` : 'Teamwerk';
   let view: ReactNode;
-  const home = narrow && route === 'chats';
+  // Schmal ist die Chatliste die Startseite, auch unter #/home (z. B. nach dem Verkleinern des Fensters).
+  const home = narrow && (route === 'chats' || route === 'home');
   if (home) view = <Home s={s} menuOpen={wsm} onMenu={() => setWsm(!wsm)} />;
   else if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : sub === 'screen' && agent.tools.includes('computer') ? 'screen' : 'chat'} thread={sub && sub !== 'setup' && sub !== 'screen' ? sub : undefined} key={agent.id} />;
   else if (route === 'g' && s.groups?.some((g) => g.id === arg)) { const g = s.groups.find((x) => x.id === arg)!; view = <GroupView s={s} g={g} key={g.id} />; }
+  else if (route === 'home') view = <HomeDash s={s} />;
+  else if (route === 'agents') view = <AgentsPage s={s} />;
+  else if (route === 'tasks') view = <TasksPage s={s} />;
+  else if (route === 'activity') view = <ActivityPage s={s} />;
+  else if (route === 'groups') view = <GroupsPage s={s} />;
   else if (route === 'inbox') view = <Inbox s={s} />;
   else if (route === 'routines') view = <Routines s={s} />;
   else if (route === 'mitglieder') view = <Members s={s} />;
@@ -180,7 +204,33 @@ export function App() {
   // Freiraum lebt in den Einstellungen; alte Adressen (#/freiraum, #/autopilot) führen dorthin.
   else if (route === 'settings' || route === 'provider' || route === 'freiraum' || route === 'autopilot') view = <Settings s={s} section={route === 'provider' ? 'modelle' : route === 'freiraum' || route === 'autopilot' ? 'freiraum' : arg} onKeys={() => setKeys(true)} models={<Provider s={s} />} freiraum={<Freiraum s={s} />} />;
   else if (route === 'vault') view = <Vault s={s} />;
-  else { const c = s.agents.find((a) => a.isChief); view = c && !narrow ? <AgentView s={s} agent={c} tab="chat" key={c.id} /> : <Home s={s} menuOpen={wsm} onMenu={() => setWsm(!wsm)} />; }
+  else view = narrow ? <Home s={s} menuOpen={wsm} onMenu={() => setWsm(!wsm)} /> : <HomeDash s={s} />;
+  if (!narrow) {
+    const ws = s.settings.workspace;
+    const crumbs = [ws, ...crumbOf(s, route, arg)];
+    return (
+      <div className={'app au' + (sideOn ? '' : ' no-side') + (panelOn ? '' : ' no-panel')} ref={appRef}>
+        <TopBar s={s} crumbs={crumbs} onSearch={() => setPal(true)} onMenu={() => setWsm(!wsm)} menu={wsm} nav={sideOn} setNav={setSideOn} panel={panelOn} setPanel={setPanelOn} />
+        {sideOn && <NavSide s={s} route={route} arg={arg} onMenu={() => setWsm(!wsm)} onKeys={() => setKeys(true)} />}
+        <main className="main au-main">
+          {offline && <div className="banner">Die Verbindung zum Server ist unterbrochen. Sie wird automatisch wieder aufgebaut.</div>}
+          <TabStrip s={s} current={tk} />
+          <div className="au-view">{view}</div>
+        </main>
+        {panelOn && <RightPanel s={s} route={route} arg={arg} sub={sub} />}
+        <StatusBar s={s} offline={offline} onKeys={() => setKeys(true)} />
+        {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} />}
+        {keys && <Shortcuts close={() => setKeys(false)} />}
+        {pal && <Palette s={s} close={() => setPal(false)} />}
+        {hiring && <HireDialog s={s} team={arg0 ? decodeURIComponent(arg0) : undefined} close={() => go(behind.current.filter(Boolean).join('/'))} />}
+        {grouping && <GroupSheet s={s} close={() => go(behind.current.filter(Boolean).join('/'))} />}
+        <TaskHost s={s} />
+        <AgentCardHost s={s} />
+        <NeedsToast s={s} />
+        {toastEl}
+      </div>
+    );
+  }
   return (
     <div className={'app' + (nav ? ' nav-open' : '') + (narrow ? ' narrow' : '') + (home ? ' at-home' : '')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
       {/* Schmal ersetzt die Chatliste die Seitenleiste. */}
