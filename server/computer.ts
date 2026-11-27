@@ -18,6 +18,7 @@ import path from 'node:path';
 import { tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { DATA } from './store.ts';
+import { TENANT } from './tenant.ts';
 
 const IMAGE = process.env.TEAMWERK_COMPUTER_IMAGE || 'teamwerk-computer';
 const IDLE_MIN = Number(process.env.TEAMWERK_COMPUTER_IDLE_MIN) || 10;
@@ -34,7 +35,8 @@ export const PC_SAFE = new Set(['screenshot', 'zoom', 'wait', 'browser_read', 'b
 export const isPcTool = (name: string) => name.startsWith(`mcp__${PC}__`);
 
 const safeId = (agentId: string) => agentId.replace(/[^a-zA-Z0-9_.-]/g, '');
-const nameOf = (agentId: string) => 'teamwerk-' + safeId(agentId);
+// Weitere Teams auf demselben Server: Kennung im Namen und als Label, damit kein Team die Rechner eines anderen anfasst.
+const nameOf = (agentId: string) => 'teamwerk-' + (TENANT ? TENANT + '-' : '') + safeId(agentId);
 /** The agent's persistent home on the host (logins, installed programs). */
 const homeOf = (agentId: string) => path.join(DATA, 'computers', safeId(agentId), 'home');
 const MAX_OUT = 20 * 1024 * 1024;
@@ -129,7 +131,7 @@ export function ensure(agentId: string, workspace: string): Promise<void> {
       const home = homeOf(agentId);
       fs.mkdirSync(path.join(home, 'work'), { recursive: true });
       const r = await docker(['run', '-d', '--name', name, '--init', '--hostname', 'computer',
-        '--label', `teamwerk.agent=${agentId}`, '--network', NETWORK,
+        '--label', `teamwerk.agent=${agentId}`, ...(TENANT ? ['--label', `teamwerk.tenant=${TENANT}`] : []), '--network', NETWORK,
         '--memory', MEMORY, '--cpus', CPUS, '--pids-limit', '512', '--shm-size', '512m',
         '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--user', userArg(),
         '-v', `${home}:/home/agent`, '-v', `${workspace}:${WORKDIR}`,
@@ -175,8 +177,9 @@ export async function remove(agentId: string) {
 /** After a server restart: computers still running are unknown to the idle timer. Count them as just used. */
 export async function adoptRunning() {
   try {
-    const r = await docker(['ps', '--filter', 'label=teamwerk.agent', '--format', '{{.Label "teamwerk.agent"}}']);
-    const ids = r.stdout.toString().split('\n').map((x) => x.trim()).filter(Boolean);
+    // Nur die eigenen: Rechner ohne Team-Label gehören dem Haupt-Team.
+    const r = await docker(['ps', '--filter', 'label=teamwerk.agent', '--format', '{{.Label "teamwerk.agent"}} {{.Label "teamwerk.tenant"}}']);
+    const ids = r.stdout.toString().split('\n').map((x) => x.trim().split(' ')).filter(([id, t]) => id && (t ?? '') === TENANT).map(([id]) => id);
     for (const id of ids) if (!lastUsed.has(id)) lastUsed.set(id, Date.now());
     if (ids.length) startReaper();
   } catch {}

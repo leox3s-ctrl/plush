@@ -17,6 +17,7 @@ import { mailServer, mailPromptLine, mailReady, MAIL_TOOLS } from './mail.ts';
 import { agentMailOn, agentMailServer, agentMailPromptLine, agentMailChannel, ensureMailName, AGENT_MAIL_KEY, AGENT_MAIL_LABELS } from './agentmail.ts';
 import { humanize, toolInfo, readableInput } from './toolinfo.ts';
 import { stepCard, finishCard, scrubCard } from './stepcard.ts';
+import { TENANT, apiKeyOnly } from './tenant.ts';
 import { computerServer, computerPrompt, setBusyCheck, adoptRunning, isPcTool, PC, PC_SHELL, PC_SAFE } from './computer.ts';
 
 /** inject: hands a message from the human to the running query (between two steps); false once the run is winding down. */
@@ -69,11 +70,18 @@ function childEnv() {
   } else if (mode === 'apikey' && s.anthropicKey) {
     env.ANTHROPIC_API_KEY = s.anthropicKey.replace(/\s+/g, '');
     delete env.ANTHROPIC_BASE_URL; delete env.ANTHROPIC_AUTH_TOKEN; delete env.CLAUDE_CODE_OAUTH_TOKEN;
+  } else if (apiKeyOnly) {
+    // Weitere Teams: ohne eigenen Schlüssel nie die Anmeldung dieses Servers oder ein Abo-Token benutzen.
+    // Der Platzhalter lässt den Aufruf mit „Anmeldung fehlgeschlagen“ scheitern, das zeigt den Weg zu „Modelle“.
+    delete env.CLAUDE_CODE_OAUTH_TOKEN; delete env.ANTHROPIC_BASE_URL; delete env.ANTHROPIC_AUTH_TOKEN;
+    env.ANTHROPIC_API_KEY = 'teamwerk-no-key';
   } else {
     delete env.ANTHROPIC_API_KEY;
     // Ältere Token wurden mit Zeilenumbruch gespeichert (Kopie aus dem Terminal).
     if (mode === 'token' && s.oauthToken) env.CLAUDE_CODE_OAUTH_TOKEN = s.oauthToken.replace(/\s+/g, '');
   }
+  // Weitere Teams: eigene Claude-Code-Ablage (Sitzungen, Einstellungen), getrennt vom Haupt-Team und vom Server-Login.
+  if (TENANT) { env.CLAUDE_CONFIG_DIR = path.join(DATA, 'claude'); delete env.CLAUDE_CODE_OAUTH_TOKEN; }
   return env;
 }
 

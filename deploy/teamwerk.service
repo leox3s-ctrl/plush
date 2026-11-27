@@ -9,9 +9,15 @@ Group=teamwerk
 WorkingDirectory=/opt/teamwerk
 EnvironmentFile=/etc/teamwerk.env
 Environment=NODE_ENV=production HOST=127.0.0.1 PORT=4321 TEAMWERK_DATA=/var/lib/teamwerk
+# Mehrere Teams: Das Gateway nimmt 4321 an und startet je Team einen Teamwerk-Prozess (Haupt-Team auf 4421, weitere ab 4422).
+# Weitere Teams liegen in /var/lib/teamwerk-teams. Höchstzahl und Registrierung lassen sich in /etc/teamwerk.env überschreiben.
+Environment=TEAMWERK_MAX_TEAMS=5
 # Zeitpläne („08:00“) und Datumsangaben gelten in deutscher Zeit, nicht in der UTC des Servers.
 Environment=TZ=Europe/Berlin
-ExecStart=/opt/teamwerk/node_modules/.bin/tsx server/index.ts
+ExecStart=/opt/teamwerk/node_modules/.bin/tsx server/gateway.ts
+# Beim Stoppen beendet das Gateway alle Team-Prozesse selbst.
+KillMode=mixed
+TimeoutStopSec=15
 Restart=on-failure
 RestartSec=3
 ProtectSystem=full

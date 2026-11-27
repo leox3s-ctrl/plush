@@ -18,6 +18,7 @@
 import { randomBytes } from 'node:crypto';
 import { db, upsert, uid, secrets, saveSecrets, log, type Connector } from './store.ts';
 import { catalogEntry } from './catalog.ts';
+import { scoped } from './tenant.ts';
 
 const BASE = (process.env.COMPOSIO_BASE_URL || 'https://backend.composio.dev/api/v3.1').replace(/\/+$/, '');
 const TIMEOUT = 20_000;
@@ -98,7 +99,7 @@ export async function startComposioLogin(origin: string, catalogId: string, conI
   const toolkit = catalogEntry(catalogId)?.composio;
   if (!toolkit || !composioConfigured()) throw new Error('Die Anmeldung über Composio ist auf diesem Server nicht eingerichtet.');
   for (const [k, p] of pending) if (Date.now() - p.at > 20 * 60_000) pending.delete(k);
-  const state = randomBytes(24).toString('base64url');
+  const state = scoped(randomBytes(24).toString('base64url'));
   const link = await api('POST', '/connected_accounts/link', {
     auth_config_id: await authConfig(toolkit), user_id: userId(), callback_url: `${origin}/api/oauth/callback?state=${state}`,
   });

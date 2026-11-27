@@ -28,6 +28,7 @@ import { startLinkedInWatch } from './linkedin-watch.ts';
 import { agentMailOn, agentMailDomain, ensureMailNames, mailNameError, forgetAgentMails, verifySignature, receive as receiveMail } from './agentmail.ts';
 import { startPasswordLogin, submitLoginCode, confirmAppLogin, cancelLogin, LoginError, type LoginStep } from './linkedin-login.ts';
 import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, warnGoogleMissing, GOOGLE_SOON, revoke as revokeGoogle } from './google.ts';
+import { apiKeyOnly } from './tenant.ts';
 
 recover();
 adoptGoogleClient((id) => !!catalogEntry(id)?.google);
@@ -57,7 +58,7 @@ api.use('*', async (c, next) => {
 
 const publicSettings = () => {
   const s = secrets();
-  return { ...db.settings, hasApiKey: !!s.anthropicKey, apiKeyTail: tail(s.anthropicKey), hasToken: !!s.oauthToken, tokenTail: tail(s.oauthToken),
+  return { ...db.settings, ...(apiKeyOnly ? { apiKeyOnly: true } : {}), hasApiKey: !!s.anthropicKey, apiKeyTail: tail(s.anthropicKey), hasToken: !!s.oauthToken, tokenTail: tail(s.oauthToken),
     hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, hasCustomKey: !!s.customKey, customKeyTail: tail(s.customKey), agentMailDomain: agentMailDomain() };
 };
 const state = () => ({
@@ -764,6 +765,7 @@ api.patch('/settings', async (c) => {
   if (b.customKey !== undefined) { s.customKey = String(b.customKey).trim() || undefined; saveSecrets(s); }
   if (b.provider !== undefined) {
     if (!PROVIDERS.includes(b.provider)) return bad('Unbekannter Anbieter.');
+    if (apiKeyOnly && (b.provider === 'subscription' || b.provider === 'token')) return bad('Auf diesem Server läuft dein Team mit deinem eigenen API-Key von Anthropic (oder einem eigenen Endpunkt). Ein Claude-Abo geht hier nicht.');
     if (b.provider === 'custom' && !db.settings.custom.baseUrl) return bad('Trag zuerst die Adresse deines Endpunkts ein.');
     db.settings.provider = b.provider;
   }
@@ -808,6 +810,7 @@ api.patch('/settings', async (c) => {
   // Schlüssel enthalten nie Leerraum. „claude setup-token“ bricht den Token im Terminal um, beim Kopieren kommt
   // der Zeilenumbruch mit. Wer einen Schlüssel speichert, will ihn auch benutzen: Anbieter gleich mit umstellen.
   if (b.apiKey !== undefined) { s.anthropicKey = String(b.apiKey).replace(/\s+/g, '') || undefined; saveSecrets(s); if (s.anthropicKey) db.settings.provider = 'apikey'; }
+  if (b.oauthToken !== undefined && apiKeyOnly && String(b.oauthToken).trim()) return bad('Ein Claude-Abo geht auf diesem Server nicht. Trag deinen API-Key von Anthropic ein.');
   if (b.oauthToken !== undefined) { s.oauthToken = String(b.oauthToken).replace(/\s+/g, '') || undefined; saveSecrets(s); if (s.oauthToken) db.settings.provider = 'token'; }
   if (b.telegramToken !== undefined) {
     const t = String(b.telegramToken).replace(/\s+/g, '');

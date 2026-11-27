@@ -183,7 +183,8 @@ function BusinessStep({ s, scope, biz, next }: { s: State; scope: Scope; biz: Bi
 function ProviderStep({ s, next, back }: { s: State; next: () => void; back: () => void }) {
   const p = s.settings;
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-  const [kind, setKind] = useState<'abo' | 'apikey'>(p.provider === 'apikey' ? 'apikey' : 'abo');
+  // Weitere Teams auf einem geteilten Server: nur eigener API-Key (kein Claude-Abo).
+  const [kind, setKind] = useState<'abo' | 'apikey'>(p.provider === 'apikey' || p.apiKeyOnly ? 'apikey' : 'abo');
   const [where, setWhere] = useState<'local' | 'server'>(p.provider === 'token' ? 'server' : p.provider === 'subscription' ? 'local' : local ? 'local' : 'server');
   const [secret, setSecret] = useState('');
   const [test, setTest] = useState<{ ok: boolean; model: string; error: string } | 'run' | null>(null);
@@ -221,8 +222,8 @@ function ProviderStep({ s, next, back }: { s: State; next: () => void; back: () 
 
   return (
     <form className="su-card" onSubmit={connect}>
-      <Head kicker="Damit deine Agenten denken können" title="Verbinde deinen KI-Anbieter" sub="Teamwerk arbeitet mit Claude. Nutze dein Abo oder einen API-Key. Die Vorschläge im nächsten Schritt brauchen das schon." />
-      {card('abo', 'laptop', 'Claude-Abo', 'Pro oder Max, ohne Zusatzkosten pro Auftrag.', <>
+      <Head kicker="Damit deine Agenten denken können" title="Verbinde deinen KI-Anbieter" sub={p.apiKeyOnly ? 'Teamwerk arbeitet mit Claude. Dein Team läuft mit deinem eigenen API-Key von Anthropic, abgerechnet pro Nutzung. Die Vorschläge im nächsten Schritt brauchen ihn schon.' : 'Teamwerk arbeitet mit Claude. Nutze dein Abo oder einen API-Key. Die Vorschläge im nächsten Schritt brauchen das schon.'} />
+      {!p.apiKeyOnly && card('abo', 'laptop', 'Claude-Abo', 'Pro oder Max, ohne Zusatzkosten pro Auftrag.', <>
         <div className="cx-seg ob-seg" role="radiogroup" aria-label="Wo läuft Teamwerk?">
           <button type="button" role="radio" aria-checked={where === 'local'} className={where === 'local' ? 'on' : ''} onClick={() => { setWhere('local'); setTest(null); }}>Auf diesem Rechner</button>
           <button type="button" role="radio" aria-checked={where === 'server'} className={where === 'server' ? 'on' : ''} onClick={() => { setWhere('server'); setTest(null); }}>Auf einem Server</button>

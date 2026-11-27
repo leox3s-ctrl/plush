@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { scoped, apiKeyOnly } from './tenant.ts';
 import type { LiSettings, LiSession } from './linkedin.ts';
 
 export const DATA = path.resolve(process.env.TEAMWERK_DATA ?? 'data');
@@ -223,7 +224,8 @@ export type DB = {
 };
 
 export const uid = (p = '') => p + randomUUID().replace(/-/g, '').slice(0, 10);
-export const token = () => randomBytes(18).toString('base64url');
+/** Webhook-Token einer Automation. Trägt die Team-Kennung, damit das Gateway den Aufruf zuordnen kann. */
+export const token = () => scoped(randomBytes(18).toString('base64url'));
 
 export const MODELS = [
   { id: 'claude-opus-5-5', label: 'Opus 5.5', hint: 'Standard' },
@@ -372,6 +374,8 @@ function load(): DB {
   return seed();
 }
 export const db: DB = load();
+// Weitere Teams: nur eigener API-Key oder eigener Endpunkt (server/tenant.ts).
+if (apiKeyOnly && (db.settings.provider === 'subscription' || db.settings.provider === 'token')) db.settings.provider = 'apikey';
 
 let timer: NodeJS.Timeout | null = null;
 export function save() {

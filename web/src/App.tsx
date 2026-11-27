@@ -1123,8 +1123,9 @@ function Provider({ s }: { s: State }) {
       <section className="card">
         <h3>Anbieter<small className="faint" title="Schlüssel und Token werden nie an die Oberfläche zurückgegeben.">Schlüssel bleiben auf dem Server</small></h3>
         <div className="pv-list">
-          {opt('subscription', 'ohne Zusatzkosten', 'Claude-Abo auf diesem Rechner', 'Anmeldung von Claude Code (Pro oder Max). Nichts einzutragen.')}
-          {opt('token', 'für Server', 'Abo-Token für einen Server', 'Token im Terminal mit „claude setup-token“ erzeugen.',
+          {p.apiKeyOnly && <p className="hint">Dein Team läuft mit deinem eigenen API-Key von Anthropic. Ein Claude-Abo geht auf diesem Server nicht. Den Key bekommst du unter console.anthropic.com → API Keys.</p>}
+          {!p.apiKeyOnly && opt('subscription', 'ohne Zusatzkosten', 'Claude-Abo auf diesem Rechner', 'Anmeldung von Claude Code (Pro oder Max). Nichts einzutragen.')}
+          {!p.apiKeyOnly && opt('token', 'für Server', 'Abo-Token für einen Server', 'Token im Terminal mit „claude setup-token“ erzeugen.',
             <form className="keyrow" onSubmit={(e) => { e.preventDefault(); if (tok.trim()) set({ oauthToken: tok }).then(() => { setTok(''); toast('Token gespeichert.'); }); }}>
               <input ref={tokRef} type="password" autoComplete="off" value={tok} onChange={(e) => setTok(e.target.value)} placeholder={p.hasToken ? 'Neuen Token einfügen' : 'Token einfügen'} aria-label="Abo-Token" /><button className="btn small" disabled={!tok.trim()}>Speichern</button>
             </form>)}

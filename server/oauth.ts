@@ -8,6 +8,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { db, upsert, secrets, saveSecrets, log, type Connector, type OAuthGrant } from './store.ts';
 import { catalogEntry } from './catalog.ts';
 import { googleClient } from './google.ts';
+import { scoped } from './tenant.ts';
 
 const UA = { 'user-agent': 'Teamwerk' };
 const TIMEOUT = 15000;
@@ -139,7 +140,7 @@ export async function startLogin(con: Connector, origin: string): Promise<string
   saveSecrets(s);
 
   const verifier = b64url(randomBytes(32));
-  const state = b64url(randomBytes(24));
+  const state = scoped(b64url(randomBytes(24)));
   for (const [k, p] of pending) if (Date.now() - p.at > 15 * 60_000) pending.delete(k);
   pending.set(state, { connectorId: con.id, verifier, pkce, redirectUri, resource: d.resource, tokenEndpoint: d.as.token_endpoint, clientId: g.clientId!, clientSecret: g.clientSecret, authMethod: g.authMethod, issuer: d.issuer, at: Date.now() });
   const q = new URL(d.as.authorization_endpoint);

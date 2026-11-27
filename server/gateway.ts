@@ -1,0 +1,259 @@
+/**
+ * Gateway für mehrere Teams auf einem Server.
+ *
+ * Jedes Team ist ein eigener Teamwerk-Prozess (server/index.ts) mit eigenem Datenordner und eigenem Port auf
+ * 127.0.0.1. Das Gateway nimmt alle Anfragen an (Caddy → PORT), erkennt das Team und reicht sie unverändert
+ * durch, auch Server-Sent Events und WebSockets. Die Teams selbst prüfen die Anmeldung weiterhin vollständig.
+ *
+ * Welches Team?
+ * - Mit Anmeldung (Bearer-Token oder ?access_token=): die E-Mail aus dem geprüften Supabase-Token.
+ *   Betreiber (TEAMWERK_ALLOWED_EMAILS) → Haupt-Team. Sonst das Team, dem die Adresse gehört oder in das sie
+ *   eingeladen wurde. Gibt es keins, bekommt das neue Konto ein eigenes, leeres Team.
+ * - Ohne Anmeldung: Webhooks (/api/hooks/<team>.<token>) und OAuth-Rückwege (state=<team>.<…>) tragen die
+ *   Team-Kennung vorn (server/tenant.ts). Alles andere (Startseite, Oberfläche, eingehende Agenten-Mails) geht
+ *   an das Haupt-Team.
+ *
+ * Das Haupt-Team ist die bisherige Installation: gleicher Datenordner (TEAMWERK_DATA), nichts zieht um.
+ */
+import http from 'node:http';
+import net from 'node:net';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+
+const SUPA = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
+const SECRET = process.env.SUPABASE_JWT_SECRET?.trim();
+const OWNERS = (process.env.TEAMWERK_ALLOWED_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+const PORT = Number(process.env.PORT ?? 4321);
+const HOST = process.env.HOST ?? '127.0.0.1';
+const MAIN_DATA = path.resolve(process.env.TEAMWERK_DATA ?? 'data');
+const TEAMS_DIR = path.resolve(process.env.TEAMWERK_TEAMS_DIR ?? `${MAIN_DATA}-teams`);
+const REGISTRY = path.join(TEAMS_DIR, 'teams.json');
+/** Höchstens so viele weitere Teams: jedes ist ein eigener Prozess (rund 200 MB) und kann Agenten-Rechner starten. */
+const MAX = Math.max(0, Number(process.env.TEAMWERK_MAX_TEAMS ?? 10));
+/** Neue Konten bekommen ein eigenes Team. 0 = aus, dann kommt nur rein, wer eingeladen ist (wie früher). */
+const OPEN = process.env.TEAMWERK_OPEN_SIGNUP !== '0';
+const FIRST_PORT = Number(process.env.TEAMWERK_TEAM_PORT ?? PORT + 100);
+const TSX = path.resolve('node_modules/.bin/tsx');
+
+type Team = { id: string; owner: string; port: number; createdAt: number };
+type Proc = { id: string; port: number; data: string; child?: ChildProcess; ready?: Promise<void>; fails: number };
+
+const log = (...a: unknown[]) => console.log('[gateway]', ...a);
+const fail = (...a: unknown[]) => console.error('[gateway]', ...a);
+
+// ---------- Verzeichnis der Teams ----------
+fs.mkdirSync(TEAMS_DIR, { recursive: true, mode: 0o700 });
+const teams: Team[] = (() => {
+  try { const d = JSON.parse(fs.readFileSync(REGISTRY, 'utf8')); return Array.isArray(d.teams) ? d.teams : []; } catch { return []; }
+})();
+const saveRegistry = () => {
+  const tmp = REGISTRY + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify({ teams }, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, REGISTRY);
+};
+const validId = (id: string) => /^[a-z0-9]{4,32}$/.test(id);
+
+// ---------- Prozesse ----------
+const main: Proc = { id: '', port: FIRST_PORT, data: MAIN_DATA, fails: 0 };
+const procs = new Map<string, Proc>([['', main]]);
+for (const t of teams) procs.set(t.id, { id: t.id, port: t.port, data: path.join(TEAMS_DIR, t.id), fails: 0 });
+let stopping = false;
+
+/** Umgebung eines Team-Prozesses. Weitere Teams erben keine Schlüssel und kein Abo des Betreibers. */
+function envFor(p: Proc): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(p.port), HOST: '127.0.0.1', TEAMWERK_DATA: p.data };
+  delete env.TEAMWERK_TEAMS_DIR; delete env.TEAMWERK_MAX_TEAMS; delete env.TEAMWERK_OPEN_SIGNUP; delete env.TEAMWERK_TEAM_PORT;
+  if (!p.id) { delete env.TEAMWERK_TENANT; return env; }
+  const t = teams.find((x) => x.id === p.id)!;
+  // Agenten-Mail (Resend) gehört dem Haupt-Team: eine Domain, eingehende Mails kommen ohne Team-Kennung an.
+  for (const k of Object.keys(env)) if (/^(ANTHROPIC_|CLAUDE_|RESEND_)/.test(k) || k === 'AGENT_MAIL_DOMAIN' || k === 'SUPABASE_SERVICE_ROLE_KEY') delete env[k];
+  return { ...env, TEAMWERK_TENANT: p.id, TEAMWERK_ALLOWED_EMAILS: t.owner, TEAMWERK_AUTOBUILD: '0' };
+}
+
+/** Wartet, bis der Prozess auf seinem Port antwortet. */
+function waitForPort(port: number, ms = 60_000): Promise<void> {
+  const until = Date.now() + ms;
+  return new Promise((resolve, reject) => {
+    const tryOnce = () => {
+      const s = net.connect(port, '127.0.0.1');
+      s.once('connect', () => { s.destroy(); resolve(); });
+      s.once('error', () => { s.destroy(); if (Date.now() > until) reject(new Error('timeout')); else setTimeout(tryOnce, 250); });
+    };
+    tryOnce();
+  });
+}
+
+function start(p: Proc): Promise<void> {
+  if (p.ready) return p.ready;
+  if (p.id) fs.mkdirSync(p.data, { recursive: true, mode: 0o700 });
+  const tag = p.id ? `[team ${p.id}]` : '[haupt]';
+  const child = spawn(TSX, ['server/index.ts'], { env: envFor(p), stdio: ['ignore', 'pipe', 'pipe'] });
+  p.child = child;
+  const pipe = (src: NodeJS.ReadableStream, out: NodeJS.WriteStream) => {
+    let rest = '';
+    src.on('data', (b: Buffer) => { const lines = (rest + b.toString()).split('\n'); rest = lines.pop() ?? ''; for (const l of lines) out.write(`${tag} ${l}\n`); });
+  };
+  pipe(child.stdout!, process.stdout); pipe(child.stderr!, process.stderr);
+  const started = Date.now();
+  child.on('exit', (code, sig) => {
+    p.child = undefined; p.ready = undefined;
+    if (stopping) return;
+    // Läuft er länger als eine Minute, war es kein Startfehler: Zähler zurück.
+    p.fails = Date.now() - started > 60_000 ? 1 : p.fails + 1;
+    const wait = Math.min(60_000, 1000 * 2 ** Math.min(p.fails, 6));
+    fail(`${tag} beendet (${sig ?? code}), Neustart in ${Math.round(wait / 1000)} s`);
+    setTimeout(() => { if (!stopping) void start(p).catch(() => {}); }, wait);
+  });
+  p.ready = waitForPort(p.port).catch((e) => { p.ready = undefined; throw e; });
+  return p.ready;
+}
+
+// ---------- Anmeldung → Team ----------
+const jwks = SUPA ? createRemoteJWKSet(new URL(`${SUPA}/auth/v1/.well-known/jwks.json`)) : null;
+const keyFor: JWTVerifyGetKey = async (header, token) => {
+  if (header.alg === 'HS256') {
+    if (!SECRET) throw new Error('HS256 ohne SUPABASE_JWT_SECRET');
+    return new TextEncoder().encode(SECRET);
+  }
+  return jwks!(header, token);
+};
+async function emailOf(token: string): Promise<string | null> {
+  if (!SUPA) return null;
+  try {
+    const { payload } = await jwtVerify(token, keyFor, { issuer: `${SUPA}/auth/v1`, audience: 'authenticated' });
+    return payload.role === 'authenticated' && payload.email ? String(payload.email).toLowerCase() : null;
+  } catch { return null; }
+}
+
+/** Mitglieder eines Teams (auch Einladungen), direkt aus seiner Datenbank. */
+function membersOf(p: Proc): string[] {
+  try {
+    const d = JSON.parse(fs.readFileSync(path.join(p.data, 'db.json'), 'utf8'));
+    return Array.isArray(d.members) ? d.members.map((m: any) => String(m?.email ?? '').toLowerCase()).filter(Boolean) : [];
+  } catch { return []; }
+}
+
+const known = new Map<string, string>(); // E-Mail → Team-Kennung ('' = Haupt-Team)
+const creating = new Map<string, Promise<string>>();
+class Full extends Error {}
+
+async function teamFor(email: string): Promise<string> {
+  if (OWNERS.includes(email)) return '';
+  const hit = known.get(email);
+  if (hit !== undefined && procs.has(hit)) return hit;
+  // Eigenes Team zuerst, dann Einladungen (Haupt-Team, dann die anderen).
+  const own = teams.find((t) => t.owner === email);
+  const found = own?.id ?? [...procs.values()].find((p) => membersOf(p).includes(email))?.id;
+  if (found !== undefined) { known.set(email, found); return found; }
+  if (!OPEN) return ''; // Das Haupt-Team antwortet dann mit „nicht freigeschaltet“.
+  let job = creating.get(email);
+  if (!job) {
+    job = (async () => {
+      // Eine Einladung von gerade eben steht vielleicht noch nicht in db.json (Teams speichern leicht verzögert).
+      await new Promise((r) => setTimeout(r, 400));
+      const invited = [...procs.values()].find((p) => membersOf(p).includes(email))?.id;
+      if (invited !== undefined) { known.set(email, invited); return invited; }
+      if (teams.length >= MAX) throw new Full();
+      let id = '';
+      do id = 't' + randomBytes(5).toString('hex'); while (procs.has(id));
+      const port = Math.max(FIRST_PORT, ...[...procs.values()].map((p) => p.port)) + 1;
+      teams.push({ id, owner: email, port, createdAt: Date.now() });
+      saveRegistry();
+      const p: Proc = { id, port, data: path.join(TEAMS_DIR, id), fails: 0 };
+      procs.set(id, p);
+      log(`neues Team ${id} für ein neues Konto (Port ${port})`);
+      known.set(email, id);
+      return id;
+    })().finally(() => creating.delete(email));
+    creating.set(email, job);
+  }
+  return job;
+}
+
+/** Ohne Anmeldung: Team-Kennung vorn in Webhook-Token oder OAuth-state. Unbekannt → Haupt-Team. */
+const byPrefix = (secret: string | null | undefined) => {
+  const id = secret?.includes('.') ? secret.split('.')[0] : '';
+  return id && validId(id) && procs.has(id) ? id : '';
+};
+
+type Target = { proc: Proc; email?: string } | { error: string; status: number };
+async function route(req: http.IncomingMessage): Promise<Target> {
+  const url = new URL(req.url ?? '/', 'http://gateway');
+  const p = url.pathname;
+  if (p.startsWith('/api/hooks/')) return { proc: procs.get(byPrefix(decodeURIComponent(p.slice('/api/hooks/'.length))))! };
+  if (p === '/api/oauth/callback') return { proc: procs.get(byPrefix(url.searchParams.get('state')))! };
+  const isApi = p.startsWith('/api/') || req.headers.upgrade?.toLowerCase() === 'websocket';
+  if (!isApi) return { proc: main };
+  const h = req.headers.authorization;
+  const token = h?.startsWith('Bearer ') ? h.slice(7) : url.searchParams.get('access_token');
+  const email = token ? await emailOf(token) : null;
+  if (!email) return { proc: main }; // Das Haupt-Team antwortet mit „Bitte melde dich an“.
+  try {
+    return { proc: procs.get(await teamFor(email))!, email };
+  } catch (e) {
+    if (e instanceof Full) return { status: 503, error: 'Gerade sind alle Plätze für neue Teams belegt. Versuch es später noch einmal.' };
+    fail('Team nicht gefunden:', (e as Error).message);
+    return { status: 502, error: 'Dein Team konnte nicht geöffnet werden. Versuch es in ein paar Sekunden noch einmal.' };
+  }
+}
+
+const sendJson = (res: http.ServerResponse, status: number, error: string) => {
+  if (res.headersSent) return res.destroy();
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(JSON.stringify({ error }));
+};
+
+// ---------- Weiterleitung ----------
+const server = http.createServer(async (req, res) => {
+  const t = await route(req);
+  if ('error' in t) { req.resume(); return sendJson(res, t.status, t.error); }
+  try { await start(t.proc); } catch { req.resume(); return sendJson(res, 503, 'Dein Team startet gerade. Versuch es in ein paar Sekunden noch einmal.'); }
+  const up = http.request({ host: '127.0.0.1', port: t.proc.port, method: req.method, path: req.url, headers: req.headers }, (r) => {
+    // Abgewiesen (z. B. aus einem Team entfernt): beim nächsten Mal neu nachsehen.
+    if (r.statusCode === 403 && t.email) known.delete(t.email);
+    res.writeHead(r.statusCode ?? 502, r.headers);
+    r.pipe(res);
+  });
+  up.on('error', () => sendJson(res, 502, 'Dein Team startet gerade neu. Versuch es in ein paar Sekunden noch einmal.'));
+  res.on('close', () => up.destroy());
+  req.pipe(up);
+});
+
+server.on('upgrade', async (req, socket, head) => {
+  socket.on('error', () => socket.destroy());
+  const t = await route(req);
+  if ('error' in t) return socket.destroy();
+  try { await start(t.proc); } catch { return socket.destroy(); }
+  const up = net.connect(t.proc.port, '127.0.0.1', () => {
+    let raw = `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n`;
+    for (let i = 0; i < req.rawHeaders.length; i += 2) raw += `${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}\r\n`;
+    up.write(raw + '\r\n');
+    if (head.length) up.write(head);
+    socket.pipe(up).pipe(socket);
+  });
+  up.on('error', () => socket.destroy());
+  socket.on('close', () => up.destroy());
+});
+
+// Alle Teams laufen dauerhaft: Automationen, Telegram und LinkedIn-Abfragen brauchen den Prozess auch ohne offenen Browser.
+for (const p of procs.values()) void start(p).catch((e) => fail(`${p.id || 'Haupt-Team'} startet nicht:`, e.message));
+if (!SUPA) log('Ohne SUPABASE_URL gibt es keine Anmeldung, alles geht an das Haupt-Team.');
+server.listen(PORT, HOST, () => log(`läuft auf http://${HOST}:${PORT} · Haupt-Team auf ${FIRST_PORT} · ${teams.length} weitere Teams · neue Konten ${OPEN ? `bekommen ein eigenes Team (höchstens ${MAX})` : 'brauchen eine Einladung'}`));
+
+const shutdown = () => {
+  if (stopping) return;
+  stopping = true;
+  server.close();
+  const kids = [...procs.values()].map((p) => p.child).filter((c): c is ChildProcess => !!c);
+  for (const c of kids) c.kill('SIGTERM');
+  const done = () => process.exit(0);
+  let left = kids.length;
+  if (!left) done();
+  for (const c of kids) c.on('exit', () => { if (--left <= 0) done(); });
+  setTimeout(() => { for (const c of kids) c.kill('SIGKILL'); done(); }, 8000).unref();
+};
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

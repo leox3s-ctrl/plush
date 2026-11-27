@@ -62,6 +62,8 @@ echo "== Benutzer und Ordner"
 id teamwerk >/dev/null 2>&1 || useradd --system --create-home --home-dir /home/teamwerk --shell /usr/sbin/nologin teamwerk
 usermod -aG docker teamwerk
 mkdir -p "$DATA" && chown teamwerk:teamwerk "$DATA" && chmod 700 "$DATA"
+# Weitere Teams (eigene Konten): je ein Ordner hier, das Gateway legt sie an (server/gateway.ts).
+mkdir -p "$DATA-teams" && chown teamwerk:teamwerk "$DATA-teams" && chmod 700 "$DATA-teams"
 
 # Deploy-Key: nur Lesezugriff auf das private Repo.
 KEY=/home/teamwerk/.ssh/id_ed25519

@@ -17,6 +17,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { db, upsert, uid, secrets, saveSecrets, log, type Connector, type MailSettings, type GoogleGrant } from './store.ts';
 import { testMail, mailUrl } from './mail.ts';
 import { composioConfigured } from './composio.ts';
+import { scoped } from './tenant.ts';
 
 const AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN = 'https://oauth2.googleapis.com/token';
@@ -117,7 +118,7 @@ export function startGoogleLogin(origin: string, conId?: string): string {
   if (conId && !isGoogleMail(con)) throw new Error('Diese Verbindung meldet sich nicht über Google an.');
   const redirectUri = `${origin}/api/oauth/callback`;
   const verifier = b64url(randomBytes(32));
-  const state = b64url(randomBytes(24));
+  const state = scoped(b64url(randomBytes(24)));
   for (const [k, p] of pending) if (Date.now() - p.at > 15 * 60_000) pending.delete(k);
   pending.set(state, { verifier, redirectUri, conId, at: Date.now() });
   const q = new URL(AUTHORIZE);

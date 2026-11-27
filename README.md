@@ -61,6 +61,21 @@ bestätigt, ist drin. Die Liste liegt in `data/db.json`.
 Wer in `TEAMWERK_ALLOWED_EMAILS` steht, ist immer Admin und lässt sich nur dort entfernen. Die Rechte prüft
 der Server; Log, Chat und Freigaben zeigen mit Anmeldung den Namen statt „Du“.
 
+## Mehrere Teams (eigene Konten)
+
+Auf dem Server läuft vorn das Gateway (`server/gateway.ts`, `npm run gateway`). Wer sich neu registriert und
+noch in keinem Team ist, bekommt ein eigenes, leeres Team: einen eigenen Teamwerk-Prozess mit eigenem
+Datenordner (`/var/lib/teamwerk-teams/<kennung>`), eigenem Claude-Code-Ordner und eigenen Agenten-Rechnern.
+Das Gateway prüft das Supabase-Token, sucht das Team (eigenes zuerst, dann Einladungen) und reicht die Anfrage
+durch, auch Live-Updates und die Live-Ansicht. Webhooks und OAuth-Rückwege tragen die Team-Kennung vorn
+(`server/tenant.ts`).
+
+- Das **Haupt-Team** ist die bisherige Installation (`TEAMWERK_DATA`, Admins aus `TEAMWERK_ALLOWED_EMAILS`).
+- **Weitere Teams** laufen nur mit eigenem API-Key oder eigenem Endpunkt, nie mit dem Claude-Abo oder der
+  Anmeldung des Servers. Composio (`COMPOSIO_API_KEY`) teilen sie sich, mit getrennten Konten.
+- `TEAMWERK_MAX_TEAMS` begrenzt die Zahl weiterer Teams (Dienst: 5), `TEAMWERK_OPEN_SIGNUP=0` schaltet die
+  offene Registrierung ab (dann wie früher nur mit Einladung).
+
 ## Google-Dienste per Google-Login
 
 Gmail, Google Kalender, Google Drive und Gmail (Google-MCP) verbinden sich mit einem Klick: Google-Konto
