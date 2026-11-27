@@ -59,7 +59,13 @@
 @media (max-width: 1180px) { .app.au:not(.no-panel) { grid-template-columns: var(--au-nav) minmax(0, 1fr); grid-template-areas: 'side main' 'status status'; } .app.au.no-side { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main' 'status'; } .app.au .au-rp { display: none; } }
 .app.au :is(.main.au-main, .au-rp) { background: var(--bg); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); }
 /* Seitenleiste: schwarz wie der Grund, ohne eigene Karte. Felder darin eine Stufe dunkler als im Inhalt. */
-.app.au .au-side { background: var(--side); --raised: #0d0d0d; --raised-hi: #141414; padding-left: 4px; padding-right: 6px; }
+/* Seitenleiste: eine Spur heller als der Inhalt, mit sauberem Schein von oben (Verlauf plus helle Oberkante). */
+.app.au .au-side {
+  --raised: rgba(255, 255, 255, 0.05); --raised-hi: rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.015) 180px, rgba(255, 255, 255, 0) 420px), #0e0e0e;
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.055);
+}
 .app.au .main.au-main { grid-area: main; margin: 0; border: 0; display: flex; flex-direction: column; overflow: hidden; }
 .au-view { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; }
 .au-view > .agent-view { flex: 1; min-height: 0; height: auto; }
