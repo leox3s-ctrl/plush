@@ -206,6 +206,8 @@ export function AgentCardHost({ s }: { s: State }) {
   const c = useCard();
   const a = c && s.agents.find((x) => x.id === c.id);
   useEffect(() => { if (!c) return; const f = (e: KeyboardEvent) => { if (e.key === 'Escape') closeCard(); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [!!c]);
+  // Beim Seitenwechsel schließt die Karte, sonst bleibt sie über der neuen Seite stehen.
+  useEffect(() => { addEventListener('hashchange', closeCard); return () => removeEventListener('hashchange', closeCard); }, []);
   if (!c || !a) return null;
   return <AgentCard s={s} a={a} top={c.top} />;
 }
