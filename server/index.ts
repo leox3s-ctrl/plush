@@ -627,7 +627,7 @@ api.post('/routines', async (c) => {
   const b = await c.req.json().catch(() => null);
   if (!b || typeof b !== 'object') return c.json({ error: 'Ungültige Anfrage.' }, 400);
   const err = b.agentId === undefined ? 'Wähl einen Agenten für die Automation.' : routineError(b);
-  return err ? c.json({ error: err }, 400) : c.json(createRoutine(b, 'Du'));
+  return err ? c.json({ error: err }, 400) : c.json(createRoutine({ ...b, createdBy: undefined }, 'Du'));
 });
 api.patch('/routines/:id', async (c) => {
   const r = db.routines.find((x) => x.id === c.req.param('id'));

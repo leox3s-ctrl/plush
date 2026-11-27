@@ -659,7 +659,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
         const twin = db.routines.find((x) => x.enabled && x.agentId === who.id && norm(x.prompt) === norm(a.prompt));
         if (twin) return text(`Es gibt schon eine Automation mit genau diesem Auftrag: „${twin.name}“ (${cadence(twin)}, id ${twin.id}). Leg keine zweite an, sondern ändere sie mit update_routine.`);
-        const r = createRoutine({ name: a.name.trim() || 'Automation', agentId: who.id, prompt: a.prompt.trim(), kind: a.kind, time, weekday: a.kind === 'weekly' ? a.weekday : 1, every: a.everyHours, until: a.until?.trim() }, agent.name);
+        const r = createRoutine({ name: a.name.trim() || 'Automation', agentId: who.id, ...(who.id !== agent.id ? { createdBy: agent.id } : {}), prompt: a.prompt.trim(), kind: a.kind, time, weekday: a.kind === 'weekly' ? a.weekday : 1, every: a.everyHours, until: a.until?.trim() }, agent.name);
         live()?.attachments.push({ kind: 'routine', id: r.id, text: `${r.name} · ${cadence(r)}`, name: r.name, cadence: cadence(r), ...(r.nextAt ? { nextAt: r.nextAt } : {}), agentId: who.id });
         const when = r.nextAt ? `Nächster Lauf: ${new Date(r.nextAt).toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Er läuft, wenn eine App den Webhook aufruft. Die Adresse steht in Teamwerk unter Automationen.';
         return text(`Automation „${r.name}“ angelegt für ${who.id === agent.id ? 'dich' : who.name}: ${cadence(r)}. ${when}`);
@@ -721,29 +721,30 @@ const routineCard = (r: Routine) => ({ kind: 'routine' as const, id: r.id, text:
 
 /**
  * Everything the Automationen page can do, as tools: list, change, pause, run now, delete.
- * The Koordination manages every automation; everyone else only their own. Deleting asks first.
+ * Everyone sees every automation in the team and may start any of them once (like hand_off).
+ * Changing and deleting: the Koordination everything, everyone else what they run or created for a colleague. Deleting asks first.
  */
 function routineTools(agent: Agent, run: Run, signal: AbortSignal, text: ToolText, live: () => Live | undefined) {
-  const mine = (r: Routine) => agent.isChief || r.agentId === agent.id;
+  const mine = (r: Routine) => agent.isChief || r.agentId === agent.id || r.createdBy === agent.id;
   const nameOf = (id: string) => db.agents.find((g) => g.id === id)?.name ?? 'niemand mehr';
   /** id first, then exact name, then a unique partial name. Ambiguous or unknown: an error text listing the candidates. */
-  const pick = (ref: string): Routine | string => {
+  const pick = (ref: string, all = false): Routine | string => {
     const want = ref.trim(), n = want.toLowerCase();
-    const pool = db.routines.filter(mine);
+    const pool = all ? db.routines : db.routines.filter(mine);
     const hit = pool.find((r) => r.id === want) ?? pool.find((r) => r.name.toLowerCase() === n);
     if (hit) return hit;
     const part = pool.filter((r) => r.name.toLowerCase().includes(n) || (n.length > 3 && r.prompt.toLowerCase().includes(n)));
     if (part.length === 1) return part[0];
     const list = (part.length ? part : pool).map((r) => `„${r.name}“ (id ${r.id}, ${cadence(r)})`).join('; ');
-    return part.length ? `„${ref}“ ist nicht eindeutig. In Frage kommen: ${list}. Nimm die id.` : `Keine Automation „${ref}“${agent.isChief ? '' : ' von dir'}. Vorhanden: ${list || 'keine'}.`;
+    return part.length ? `„${ref}“ ist nicht eindeutig. In Frage kommen: ${list}. Nimm die id.` : `Keine Automation „${ref}“${all || agent.isChief ? '' : ', die du ändern darfst'}. Vorhanden: ${list || 'keine'}.`;
   };
   return [
-    tool('list_routines', `Listet ${agent.isChief ? 'alle Automationen im Team' : 'deine Automationen'} mit id, Rhythmus, Stand und dem vollständigen Auftrag. Nutze es, bevor du eine Automation änderst, pausierst oder löschst.`, {},
+    tool('list_routines', `Listet alle Automationen im Team mit id, wer sie ausführt, Rhythmus, Stand und dem vollständigen Auftrag.${agent.isChief ? '' : ' aendern: true heißt, du darfst sie ändern, pausieren oder löschen (deine eigenen und die, die du für Kollegen angelegt hast). Starten (run_routine) darfst du jede.'} Nutze es, bevor du eine Automation änderst, pausierst oder löschst.`, {},
       async () => {
-        const rs = db.routines.filter(mine);
+        const rs = db.routines;
         if (!rs.length) return text('Es gibt keine Automationen.');
         return text(JSON.stringify(rs.map((r) => ({
-          id: r.id, name: r.name, agent: nameOf(r.agentId), rhythmus: cadence(r), aktiv: r.enabled,
+          id: r.id, name: r.name, agent: nameOf(r.agentId), ...(agent.isChief ? {} : { aendern: mine(r) }), rhythmus: cadence(r), aktiv: r.enabled,
           kind: r.kind, time: r.time, ...(r.kind === 'hourly' ? { everyHours: r.every ?? 1, until: r.until ?? null } : {}), ...(r.kind === 'weekly' ? { weekday: r.weekday % 7 || 7 } : {}),
           naechsterLauf: r.enabled ? dateDe(r.nextAt) : null, letzterLauf: dateDe(r.lastRunAt), auftrag: r.prompt.slice(0, 6000),
         }))));
@@ -794,7 +795,7 @@ function routineTools(agent: Agent, run: Run, signal: AbortSignal, text: ToolTex
     tool('run_routine', 'Startet eine Automation sofort einmal, zusätzlich zum Plan (wie „Jetzt ausführen“). Das Ergebnis erscheint in ihrem eigenen Gespräch.',
       { routine: z.string().describe('id (aus list_routines) oder genauer Name der Automation') },
       async (a) => {
-        const r = pick(a.routine);
+        const r = pick(a.routine, true);
         if (typeof r === 'string') return text(r);
         if (r.agentId === agent.id) return text('Das ist deine eigene Automation. Erledige den Auftrag jetzt direkt, statt sie zu starten.');
         if (!appHooks.fireRoutine?.(r, agent.name)) return text('Der Agent dieser Automation ist nicht mehr im Team. Weise sie mit update_routine jemand anderem zu.');

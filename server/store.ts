@@ -119,6 +119,8 @@ export type Routine = {
   every?: number;
   /** Only for hourly: last start of the day "HH:MM". With it the series runs only from `time` to `until` (z. B. Geschäftszeiten). */
   until?: string;
+  /** Agent id that created it for a colleague via create_routine; that agent may still change it. */
+  createdBy?: string;
 };
 /** updatedBy: wer den Inhalt zuletzt geändert hat ('human' oder Agentenname). notes[].replaces: wörtliche Stelle im Text, die der Vorschlag ersetzt. */
 export type Page = { id: string; title: string; body: string; updatedAt: number; updatedBy?: string; notes: { id: string; by: string; text: string; ts: number; replaces?: string }[] };
@@ -498,9 +500,9 @@ export const fixRoutine = (r: Routine) => {
   r.nextAt = nextRun(r); return r;
 };
 /** Shared by POST /routines and the create_routine tool. */
-export function createRoutine(b: { name?: unknown; agentId: string; prompt?: unknown; kind?: Routine['kind']; time?: string; weekday?: unknown; every?: unknown; until?: unknown }, by: string): Routine {
+export function createRoutine(b: { name?: unknown; agentId: string; prompt?: unknown; kind?: Routine['kind']; time?: string; weekday?: unknown; every?: unknown; until?: unknown; createdBy?: string }, by: string): Routine {
   const kind = b.kind ?? 'daily';
-  const r: Routine = fixRoutine({ id: uid('rt_'), name: String(b.name || 'Automation').slice(0, 80), agentId: String(b.agentId), prompt: String(b.prompt || ''), kind, time: b.time || '07:00', weekday: Number(b.weekday ?? 1), enabled: true, token: token(), ...(kind === 'hourly' ? { every: everyOf({ every: Number(b.every) }), ...(typeof b.until === 'string' && b.until ? { until: b.until } : {}) } : {}) });
+  const r: Routine = fixRoutine({ id: uid('rt_'), name: String(b.name || 'Automation').slice(0, 80), agentId: String(b.agentId), prompt: String(b.prompt || ''), kind, time: b.time || '07:00', weekday: Number(b.weekday ?? 1), enabled: true, token: token(), ...(b.createdBy ? { createdBy: b.createdBy } : {}), ...(kind === 'hourly' ? { every: everyOf({ every: Number(b.every) }), ...(typeof b.until === 'string' && b.until ? { until: b.until } : {}) } : {}) });
   upsert('routines', r);
   log(by, `legt Automation an: ${r.name}`);
   return r;
