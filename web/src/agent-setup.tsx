@@ -3,6 +3,7 @@ import { call, varNames, statusOf, cadence, type State, type AgentT, type VaultT
 import { Bot, Icon } from './ui';
 import { go, toast, act, modelOpts, modelShown } from './bus';
 import { Select } from './select';
+import { Glyph } from './connections';
 import { MODES, modeOf, agentModeOpts, setAgentMode } from './freiraum';
 
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
@@ -13,18 +14,13 @@ const TOOLS: [string, string, string, string][] = [
   ['shell', 'Befehle', 'Programme ausführen. Ob er vorher fragt, regelt der Freiraum.', 'term'],
   ['computer', 'Eigener Rechner', 'Linux-Rechner mit Browser und Shell, getrennt von diesem Server. Ersetzt „Befehle“. Braucht Docker.', 'laptop'],
 ];
-// Icon je Verbindung: bekannte Dienste direkt, sonst nach Katalog-Kategorie.
-const CONN_IC: Record<string, string> = { gmail: 'inbox', gcal: 'clock', gdrive: 'cloud', notion: 'book', slack: 'chat', calendly: 'clock', stripe: 'tag', paypal: 'tag', zoom: 'mic', zapier: 'shuffle' };
-const CAT_IC: Record<string, string> = { 'Büro & Kalender': 'clock', Nachrichten: 'chat', 'Kunden & Vertrieb': 'user', Recruiting: 'user', 'Finanzen & Verträge': 'tag', 'Aufgaben & Projekte': 'check', 'Marketing & Newsletter': 'send', 'Social Media': 'chat' };
-const connIcon = (s: State, catalogId?: string) => (catalogId && (CONN_IC[catalogId] ?? CAT_IC[s.catalog?.find((x) => x.id === catalogId)?.cat ?? ''])) || 'plug';
-
 type View = 'main' | 'tools' | 'conns' | 'instr' | 'routines' | 'vault' | 'look';
 
-/** Eine Zeile mit Schalter: Icon, Name, kurze Erklärung, Schalter rechts. */
-function SwitchRow({ icon, name, hint, on, warn, disabled, onClick }: { icon: string; name: string; hint?: ReactNode; on: boolean; warn?: boolean; disabled?: boolean; onClick: () => void }) {
+/** Eine Zeile mit Schalter: Icon (oder Dienst-Logo), Name, kurze Erklärung, Schalter rechts. */
+function SwitchRow({ icon, glyph, name, hint, on, warn, disabled, onClick }: { icon?: string; glyph?: ReactNode; name: string; hint?: ReactNode; on: boolean; warn?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
     <button className={'ap-sw' + (on ? ' on' : '')} role="switch" aria-checked={on} disabled={disabled} onClick={onClick}>
-      <span className="ap-ic"><Icon n={icon} size={15} /></span>
+      {glyph ?? <span className="ap-ic"><Icon n={icon ?? 'plug'} size={15} /></span>}
       <span className="grow"><b>{name}{warn && <i className="dot warn" title="Braucht erst eine Anmeldung" />}</b>{hint && <small>{hint}</small>}</span>
       <i className={'switch sm' + (on ? ' on' : '')} />
     </button>
@@ -142,7 +138,9 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
           {lockHint && conns.length > 0 && <p className="ap-hint">{lockHint}</p>}
           {conns.length ? conns.map((c) => {
             const login = (c.status ?? 'ready') !== 'ready';
-            return <SwitchRow key={c.id} icon={connIcon(s, c.catalogId)} name={c.name} warn={login} hint={login ? 'Braucht erst eine Anmeldung' : c.account} on={agent.connectors.includes(c.id)} disabled={!admin} onClick={() => toggle('connectors', c.id)} />;
+            const entry = s.catalog?.find((x) => x.id === c.catalogId);
+            const hint = login ? 'Braucht erst eine Anmeldung' : c.account && c.account !== c.name ? c.account : entry?.name !== c.name ? entry?.name : undefined;
+            return <SwitchRow key={c.id} glyph={<Glyph name={c.name} tone="slate" logo={entry?.logo ?? entry?.id} />} name={c.name} warn={login} hint={hint} on={agent.connectors.includes(c.id)} disabled={!admin} onClick={() => toggle('connectors', c.id)} />;
           }) : <p className="ap-hint">Noch keine Verbindung im Team.</p>}
           {admin && <button className="btn ghost small ap-more" onClick={() => go('connections')}><Icon n="plus" size={13} />Dienst verbinden</button>}
         </div>}

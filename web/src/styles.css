@@ -1207,6 +1207,11 @@ button.ap-row:hover { background: var(--hover); }
 .ap-ic { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--card2); color: var(--fg2); }
 .ap-sw.on .ap-ic { background: color-mix(in oklab, var(--ok) 16%, transparent); color: var(--ok); }
 .ap-more { align-self: flex-start; margin-top: 4px; }
+/* Verbindungen im Agent-Panel: echtes Dienst-Logo statt Platzhalter-Icon, ausgeschaltet entsättigt */
+.ap-sw .cx-glyph { --g: 30px; border-radius: 8px; font-size: 11px; transition: filter 0.2s var(--ease), opacity 0.2s var(--ease); }
+.ap-sw .cx-glyph.logo { padding: 5px; }
+.ap-sw:not(.on) .cx-glyph { filter: grayscale(1); opacity: 0.5; }
+.ap-sw:not(.on):hover:not(:disabled) .cx-glyph { filter: none; opacity: 0.85; }
 .ap-allow { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .ap-allow small { font-size: 12px; color: var(--mut); }
 .ap-instr { width: 100%; min-height: 220px; resize: vertical; font-size: 13.5px; line-height: 1.55; padding: 12px; }
