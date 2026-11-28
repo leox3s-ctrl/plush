@@ -1,0 +1,27 @@
+/* Plüsch-Gesichter (28.11.2026): kräftiges Fell auf dunkler Kachel, zwei weiße Augen.
+   Überschreibt die alten Kugel-Regeln aus styles.css, glut.css und aurora.css. */
+.bot.plush { --p: #8d96a3; --p-hi: #d9dee5; --p-lo: #4a525e; --tile: #0d0c0b; }
+.bot.plush.face-sun   { --p: #e8b23c; --p-hi: #ffe39a; --p-lo: #94660e; }
+.bot.plush.face-amber { --p: #e9a23a; --p-hi: #ffd38f; --p-lo: #8f5a0c; }
+.bot.plush.face-ember { --p: #e2733f; --p-hi: #ffc09c; --p-lo: #8c3613; }
+.bot.plush.face-clay  { --p: #c9805c; --p-hi: #f3c6ad; --p-lo: #74402a; }
+.bot.plush.face-rose  { --p: #e2587a; --p-hi: #ffb3c4; --p-lo: #8e2440; }
+.bot.plush.face-violet{ --p: #8a7be0; --p-hi: #d2cbff; --p-lo: #433a93; }
+.bot.plush.face-sky   { --p: #4d97d6; --p-hi: #b5dcfa; --p-lo: #1d4e7e; }
+.bot.plush.face-teal  { --p: #2fa7a3; --p-hi: #9fe6e2; --p-lo: #11605d; }
+.bot.plush.face-mint  { --p: #41ae84; --p-hi: #a9ebcd; --p-lo: #17604a; }
+.bot.plush.face-lime  { --p: #93b83d; --p-hi: #d9f09a; --p-lo: #4c6a12; }
+.bot.plush.face-slate { --p: #8d96a3; --p-hi: #d9dee5; --p-lo: #4a525e; }
+
+.bot.plush svg { overflow: visible; }
+.bot.plush .tile { fill: var(--tile); }
+.bot.plush .fur { filter: url(#tw-fur); }
+.bot.plush .eyes ellipse { fill: #f6f2ea; }
+.bot.plush .ring { fill: none; stroke: var(--warn); stroke-width: 1.6; opacity: 1; }
+.bot.plush.is-chief .fur, .g2 .bot.plush .fur { filter: url(#tw-fur); }
+.bot.plush .part { transform-origin: 20px 40px; }
+/* Feiner Rand, damit die dunkle Kachel auf dunklem Grund nicht verschwimmt */
+.bot.plush::before { content: ''; position: absolute; inset: 0; border-radius: 29%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); pointer-events: none; }
+:is(.chief-card, .agent-head, .ap-id) .bot.plush.is-chief::before { inset: 0; border-radius: 29%; }
+/* Nachtruhe: Augen fast zu */
+:root[data-night] .bot.plush.s-idle .eyes { transform: scaleY(0.18); }

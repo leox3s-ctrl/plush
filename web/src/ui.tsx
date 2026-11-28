@@ -13,32 +13,47 @@ const KEYS = Object.keys(SHAPES) as Shape[];
 export const shapeOf = (seed: string) => { let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return KEYS[h % KEYS.length]; };
 
 
-/** Aurora-Gesicht: eine runde, weich beleuchtete Kugel in Pastell mit schlichtem Gesicht.
- *  Der Ausdruck (Augen, Mund) hängt am seed, damit jeder Agent sein eigenes Gesicht behält.
- *  Augen blinzeln in Ruhe, schauen beim Arbeiten umher; ein Ring pulsiert, wenn er dich braucht. */
-const MOODS = ['calm', 'look', 'smile', 'sleepy', 'wide'] as const;
-const moodOf = (seed: string) => { let h = 11; for (const c of seed) h = (h * 33 + c.charCodeAt(0)) >>> 0; return MOODS[h % MOODS.length]; };
+/** Plüsch-Gesicht: ein Fellknäuel in kräftiger Farbe, das eine dunkle Kachel füllt und unten
+ *  angeschnitten ist. Gesicht nur zwei weiße Ovale, kein Mund, keine Ohren. Erkennbar an der Farbe.
+ *  Das Fell kommt aus einem einzigen SVG-Filter (#tw-fur), der einmal pro Seite eingehängt wird.
+ *  Augen blinzeln in Ruhe, schauen beim Arbeiten umher; ein Rahmen pulsiert, wenn er dich braucht. */
+let furReady = false;
+function ensureFur() {
+  if (furReady || typeof document === 'undefined') return;
+  furReady = true;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden');
+  // Einheiten folgen der viewBox der Figur (40×40), dadurch passt der Filter zu jeder Größe.
+  svg.innerHTML = `<filter id="tw-fur" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="7" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="11" result="g"/>
+    <feColorMatrix in="g" type="matrix" values="0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1" result="gg"/>
+    <feComposite in="d" in2="gg" operator="arithmetic" k1="1.15" k2="0.42" k3="0" k4="0" result="t"/>
+    <feComposite in="t" in2="d" operator="in"/>
+  </filter>`;
+  document.body.appendChild(svg);
+}
 export function Bot({ color, status = 'idle', size = 36, seed, shape: _shape }: { color: string; status?: Status; size?: number; seed?: string; shape?: Shape }) {
   const chief = seed === CHIEF_ID;
-  const mood = chief ? 'sleepy' : moodOf(seed ?? color);
   const id = 'b' + useId().replace(/[^a-zA-Z0-9]/g, '');
-  const eye = (cx: number) => mood === 'sleepy' ? <path d={`M${cx - 2.6} 18.6q2.6 1.6 5.2 0`} className="lid" />
-    : mood === 'smile' ? <path d={`M${cx - 2.3} 19.2q2.3 -2.6 4.6 0`} className="lid" />
-    : <ellipse cx={cx + (mood === 'look' ? 1.2 : 0)} cy="18.4" rx={mood === 'wide' ? 1.9 : 1.6} ry={mood === 'wide' ? 2.5 : 2.2} />;
-  const mouth = mood === 'smile' ? 'M17.6 24.4q2.4 1.8 4.8 0' : mood === 'wide' ? 'M18.8 24.6q1.2 .9 2.4 0' : mood === 'sleepy' ? 'M18.6 24.8h2.8' : 'M18.4 24.6q1.6 .8 3.2 0';
+  useLayoutEffect(ensureFur, []);
   return (
-    <span className={`bot face-${chief ? 'sun' : color} s-${status}` + (chief ? ' is-chief' : '')} style={{ ['--s' as any]: `${size}px` }} aria-hidden="true">
+    <span className={`bot plush face-${chief ? 'sun' : color} s-${status}` + (chief ? ' is-chief' : '')} style={{ ['--s' as any]: `${size}px` }} aria-hidden="true">
       <svg viewBox="0 0 40 40">
         <defs>
-          <radialGradient id={id + 'f'} cx=".36" cy=".3" r=".78"><stop offset="0" style={{ stopColor: 'var(--f-hi)' }} /><stop offset=".55" style={{ stopColor: 'var(--f)' }} /><stop offset="1" style={{ stopColor: 'var(--f-lo)' }} /></radialGradient>
-          <radialGradient id={id + 's'} cx=".34" cy=".22" r=".4"><stop offset="0" stopColor="#fff" stopOpacity=".7" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
+          <clipPath id={id + 'c'}><rect width="40" height="40" rx="11.5" /></clipPath>
+          <radialGradient id={id + 'f'} cx=".42" cy=".22" r=".7"><stop offset="0" style={{ stopColor: 'var(--p-hi)' }} /><stop offset=".45" style={{ stopColor: 'var(--p)' }} /><stop offset="1" style={{ stopColor: 'var(--p-lo)' }} /></radialGradient>
         </defs>
-        {status === 'waiting' && <circle className="ring" cx="20" cy="20" r="19" vectorEffect="non-scaling-stroke" />}
-        <g className="part">
-          <circle className="ball" cx="20" cy="20" r="16" fill={`url(#${id}f)`} />
-          <circle cx="20" cy="20" r="16" fill={`url(#${id}s)`} />
-          <g className="eyes">{eye(15.6)}{eye(24.4)}</g>
-          <path className="mouth" d={mouth} />
+        {status === 'waiting' && <rect className="ring" x="-2" y="-2" width="44" height="44" rx="13.5" vectorEffect="non-scaling-stroke" />}
+        <g clipPath={`url(#${id}c)`}>
+          <rect className="tile" width="40" height="40" />
+          <g className="part">
+            <ellipse className="fur" cx="20" cy="29" rx="25" ry="24" fill={`url(#${id}f)`} filter="url(#tw-fur)" />
+            <g className="eyes"><ellipse cx="15.4" cy="21.5" rx="2.5" ry="3.7" /><ellipse cx="24.6" cy="21.5" rx="2.5" ry="3.7" /></g>
+          </g>
         </g>
       </svg>
     </span>
