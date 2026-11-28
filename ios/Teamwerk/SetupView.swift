@@ -11,20 +11,15 @@ struct SetupView: View {
     var body: some View {
         ZStack {
             Color.twBackground.ignoresSafeArea()
-            DotGrid().ignoresSafeArea()
-                .mask(RadialGradient(colors: [.black, .clear], center: .top, startRadius: 0, endRadius: 520).ignoresSafeArea())
             ScrollView {
                 VStack(spacing: 0) {
-                    HexBot().frame(width: 64, height: 64)
-                        .shadow(color: Color.ember.opacity(0.35), radius: 24, y: 6)
-                        .padding(.top, 76)
-                        .padding(.bottom, 26)
-                    GlutLabel(text: "iPhone-App")
-                        .padding(.bottom, 10)
+                    TwMark().frame(width: 52, height: 52)
+                        .padding(.top, 84)
+                        .padding(.bottom, 28)
                     Text("Teamwerk")
-                        .font(.system(size: 36, weight: .medium))
-                        .tracking(-1.4)
-                        .foregroundStyle(.white)
+                        .font(.system(size: 32, weight: .semibold))
+                        .tracking(-1)
+                        .foregroundStyle(Color.twText)
                         .padding(.bottom, 10)
                     Text("Verbinde die App mit deinem Teamwerk-Server. Deine Agenten arbeiten dort weiter, die App ist dein Fenster dorthin.")
                         .font(.system(size: 15, weight: .medium))
@@ -46,11 +41,11 @@ struct SetupView: View {
                             .onSubmit { connect(address) }
                             .onChange(of: address) { error = nil }
                             .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Color.twText)
                             .padding(.horizontal, 14)
                             .frame(height: 48)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(hex: "#0f0f0f")))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(focused ? Color.white.opacity(0.22) : Color.twLine, lineWidth: 1))
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.twCard))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(focused ? Color.white.opacity(0.16) : Color.twLine, lineWidth: 1))
                             .animation(.easeOut(duration: 0.15), value: focused)
                     }
                     .padding(.bottom, 12)
@@ -65,14 +60,14 @@ struct SetupView: View {
 
                     Button { connect(address) } label: {
                         Group {
-                            if busy == address && busy != nil { ProgressView().tint(.white) } else { Text("Verbinden") }
+                            if busy == address && busy != nil { ProgressView().tint(Color.twBackground) } else { Text("Verbinden") }
                         }
                         .font(.system(size: 16, weight: .medium))
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(GlutButtonStyle())
+                    .buttonStyle(TwButtonStyle())
                     .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || busy != nil)
 
                     if !model.servers.isEmpty {
@@ -82,15 +77,14 @@ struct SetupView: View {
                                 HStack(spacing: 12) {
                                     Image(systemName: "server.rack").font(.system(size: 14)).foregroundStyle(Color.twDim)
                                     Text(u.port.map { "\(u.host ?? ""):\($0)" } ?? u.host ?? u.absoluteString)
-                                        .font(.system(size: 15, weight: .medium)).foregroundStyle(.white).lineLimit(1)
+                                        .font(.system(size: 15, weight: .medium)).foregroundStyle(Color.twText).lineLimit(1)
                                     Spacer()
                                     if busy == u.absoluteString { ProgressView().tint(.white) }
                                     else { Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.twDim) }
                                 }
                                 .padding(.horizontal, 14)
                                 .frame(height: 50)
-                                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.twCard))
-                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
+                                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.twCard))
                                 .contentShape(Rectangle())
                                 .onTapGesture { connect(u.absoluteString) }
                                 .contextMenu {
@@ -131,11 +125,11 @@ struct OfflineView: View {
         ZStack {
             Color.twBackground.opacity(0.96).ignoresSafeArea()
             VStack(spacing: 14) {
-                HexBot(color: Color(hex: "#64748a")).frame(width: 52, height: 52).opacity(0.8)
+                AgentFigure(color: "#8d96a3").frame(width: 52, height: 52).opacity(0.85)
                 Text(message)
                     .font(.system(size: 16, weight: .medium))
                     .tracking(-0.2)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.twText)
                     .multilineTextAlignment(.center)
                 if let host = model.server?.host {
                     Text(host).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.twMuted)
@@ -144,31 +138,16 @@ struct OfflineView: View {
                     Button { model.web.reload() } label: {
                         Text("Jetzt versuchen").font(.system(size: 15, weight: .medium)).padding(.horizontal, 16).frame(height: 42)
                     }
-                    .buttonStyle(GlutButtonStyle())
+                    .buttonStyle(TwButtonStyle())
                     Button { model.disconnect() } label: {
                         Text("Server ändern").font(.system(size: 15, weight: .medium)).padding(.horizontal, 16).frame(height: 42)
                     }
-                    .buttonStyle(GlutButtonStyle(tone: .white.opacity(0.35)))
+                    .buttonStyle(TwButtonStyle(primary: false))
                 }
                 .padding(.top, 8)
             }
             .padding(32)
         }
         // Kein preferredColorScheme hier: Das würde auch das Farbschema der Seite darunter umstellen.
-    }
-}
-
-/// Kleines Label mit Verlauf Orange → Weiß, wie die Abschnittslabels der Glut-Seiten.
-struct GlutLabel: View {
-    let text: String
-    var body: some View {
-        Text(text)
-            .font(.system(size: 13, weight: .medium))
-            .tracking(-0.1)
-            .foregroundStyle(LinearGradient(colors: [.glut, .white], startPoint: .leading, endPoint: .trailing))
-            .padding(.horizontal, 10)
-            .frame(height: 26)
-            .background(Capsule().fill(Color.twCard))
-            .overlay(Capsule().strokeBorder(Color.twLine, lineWidth: 1))
     }
 }

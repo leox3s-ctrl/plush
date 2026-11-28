@@ -10,8 +10,8 @@ import { shapeOf, CHIEF_ID } from './ui';
 
 export const KIND: Record<ApprovalT['kind'], string> = { tool: 'möchte ein Werkzeug benutzen', action: 'braucht dein Ja', question: 'hat eine Frage', hire: 'schlägt eine Einstellung vor' };
 
-/** Agentenfarben wie in styles.css (.c-…), für die Live-Aktivität. */
-const HEX: Record<string, string> = { ember: '#ec5b2c', violet: '#7d5cf2', mint: '#1faa78', sky: '#2f86e0', amber: '#e3a21c', rose: '#e0487a', lime: '#7aae1f', teal: '#109a9c', clay: '#b5694a', slate: '#64748a' };
+/** Fellfarben der Plüsch-Figuren wie in pluesch.css (--p), für die Live-Aktivität. */
+const HEX: Record<string, string> = { ember: '#e2733f', sun: '#e8b23c', amber: '#e9a23a', clay: '#c9805c', rose: '#e2587a', violet: '#8a7be0', sky: '#4d97d6', teal: '#2fa7a3', mint: '#41ae84', lime: '#93b83d', slate: '#8d96a3' };
 const hex = (c?: string) => HEX[c ?? ''] ?? HEX.ember;
 /** Form der Figur wie im Bot (ui.tsx), damit Dynamic Island und Sperrbildschirm dieselben Agenten zeigen. */
 const shape = (a?: { id: string }) => (!a ? 'nut' : a.id === CHIEF_ID ? 'star' : shapeOf(a.id));

@@ -26,7 +26,7 @@ private struct LeadFigure: View {
     var body: some View {
         if let t = s.top { AgentFigure(color: t.color, shape: t.shape) }
         else if let w = s.working.first { AgentFigure(color: w.color, shape: w.shape) }
-        else { AgentFigure(color: "#dcdcdc", shape: "star") }
+        else { AgentFigure(color: "#e2733f") }
     }
 }
 
@@ -48,7 +48,7 @@ struct TeamwerkLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TeamwerkAttributes.self) { context in
             LockScreenView(workspace: context.attributes.workspace, s: context.state, stale: context.isStale)
-                // Deckend wie die App (#080808), sonst scheint das Hintergrundbild farbig durch.
+                // Deckend wie die App (#0f0f10), sonst scheint das Hintergrundbild farbig durch.
                 .activityBackgroundTint(Color.twBackground)
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(link(context.state))
@@ -133,7 +133,7 @@ struct CompactTrailing: View {
                 Image(systemName: "ellipsis").font(.system(size: 11, weight: .heavy))
                 if s.working.count > 1 { Text("\(s.working.count)").font(.system(size: 13, weight: .semibold, design: .rounded)) }
             }
-            // Weiß = arbeitet (Glut-Regel), Orange bleibt für „wartet auf dich“.
+            // Weiß = arbeitet, die Akzentfarbe bleibt für „wartet auf dich“ (wie in der App).
             .foregroundStyle(.white)
         } else {
             Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.twMuted)
@@ -195,24 +195,23 @@ struct Detail: View {
     }
 }
 
-/// Knopf im Glut-Look wie .btn in der App: dunkle Fläche, heller Rand, Licht an der Unterkante (Orange = Ja, Weiß = Nein).
-struct GlutLabel: View {
+/// Knopf wie in der Freigabe der App (g2): Ja in der Akzentfarbe, Nein als dunkle Fläche mit feinem Rand.
+struct DecideLabel: View {
     var text: String
     var icon: String? = nil
-    var tone: Color = .glut
+    var primary = true
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
         HStack(spacing: 6) {
             if let icon { Image(systemName: icon).font(.system(size: 12, weight: .semibold)) }
             Text(text).lineLimit(1)
         }
-        .font(.system(size: 14, weight: .medium))
-        .foregroundStyle(.white)
+        .font(.system(size: 14, weight: primary ? .semibold : .medium))
+        .foregroundStyle(primary ? Color.twAccentInk : Color.twText)
         .frame(maxWidth: .infinity)
         .frame(height: 38)
-        .background(shape.fill(Color.twCard2))
-        .overlay(shape.strokeBorder(Color.twLine, lineWidth: 1))
-        .overlay(shape.strokeBorder(RadialGradient(colors: [tone, tone.opacity(0)], center: .bottom, startRadius: 0, endRadius: 90), lineWidth: 1))
+        .background(shape.fill(primary ? Color.glut : Color.twCard2))
+        .overlay(shape.strokeBorder(primary ? Color.clear : Color.twLine, lineWidth: 1))
     }
 }
 
@@ -221,13 +220,13 @@ struct Decide: View {
     var body: some View {
         HStack(spacing: 8) {
             if let verb = top.approve {
-                Button(intent: DecideIntent(approvalId: top.id, decision: "approve")) { GlutLabel(text: verb) }
+                Button(intent: DecideIntent(approvalId: top.id, decision: "deny")) { DecideLabel(text: "Ablehnen", primary: false) }
                     .buttonStyle(.plain)
-                Button(intent: DecideIntent(approvalId: top.id, decision: "deny")) { GlutLabel(text: "Ablehnen", tone: .white.opacity(0.35)) }
+                Button(intent: DecideIntent(approvalId: top.id, decision: "approve")) { DecideLabel(text: verb) }
                     .buttonStyle(.plain)
             } else {
                 Link(destination: URL(string: "teamwerk://inbox")!) {
-                    GlutLabel(text: top.question ? "In der App antworten" : "Erst ansehen", icon: top.question ? "text.bubble" : "eye")
+                    DecideLabel(text: top.question ? "In der App antworten" : "Erst ansehen", icon: top.question ? "text.bubble" : "eye", primary: false)
                 }
             }
         }

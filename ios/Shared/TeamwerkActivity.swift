@@ -77,72 +77,61 @@ extension Color {
         self = Color(red: Double((v >> 16) & 255) / 255, green: Double((v >> 8) & 255) / 255, blue: Double(v & 255) / 255)
     }
 
-    /// Logo-Orange (Favicon, App-Symbol).
-    static let ember = Color(hex: "#ec5b2c")
-    /// Glut-Look wie web/src/glut.css: Orange heißt „wartet auf dich“, Weiß heißt „arbeitet“.
-    static let glut = Color(hex: "#fc964c")
-    static let twBackground = Color(hex: "#080808")
-    static let twCard = Color(hex: "#0d0d0d")
-    static let twCard2 = Color(hex: "#141414")
-    static let twLine = Color.white.opacity(0.1)
-    static let twMuted = Color(hex: "#999999")
-    static let twDim = Color(hex: "#808080")
-    static let twBad = Color(hex: "#ff6b6b")
+    /// Fell der Koordination (pluesch.css, face-ember).
+    static let ember = Color(hex: "#e2733f")
+    /// g2-Look wie web/src/g2.css: eine Akzentfarbe für „wartet auf dich“ und den Hauptknopf, Weiß heißt „arbeitet“.
+    static let glut = Color(hex: "#e6a26c")
+    static let twAccentInk = Color(hex: "#1b120a")
+    static let twBackground = Color(hex: "#0f0f10")
+    static let twCard = Color(hex: "#18181a")
+    static let twCard2 = Color(hex: "#212124")
+    static let twLine = Color.white.opacity(0.08)
+    static let twText = Color(hex: "#ececed")
+    static let twMuted = Color(hex: "#9b9ba1")
+    static let twDim = Color(hex: "#7a7a80")
+    static let twBad = Color(hex: "#de7b70")
 }
 
-/// Dunkler Knopf mit oranger Lichtkante unten, wie .btn in web/src/glut.css. Beim Drücken wandert das Licht nach oben links.
-struct GlutButtonStyle: ButtonStyle {
-    var tone: Color = .glut
-    var radius: CGFloat = 10
+/// Knopf wie .g2-btn in der App: flach, ohne Lichtkante. Hauptknopf hell gefüllt, sonst dunkle Fläche mit feinem Rand.
+struct TwButtonStyle: ButtonStyle {
+    var primary = true
+    var radius: CGFloat = 12
     func makeBody(configuration: Configuration) -> some View {
-        GlutButtonBody(configuration: configuration, tone: tone, radius: radius)
+        TwButtonBody(configuration: configuration, primary: primary, radius: radius)
     }
 }
 
-private struct GlutButtonBody: View {
+private struct TwButtonBody: View {
     let configuration: ButtonStyle.Configuration
-    let tone: Color
+    let primary: Bool
     let radius: CGFloat
     @Environment(\.isEnabled) private var enabled
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         configuration.label
-            .foregroundStyle(.white)
-            .background(shape.fill(Color.twCard2))
-            .overlay(shape.strokeBorder(Color.twLine, lineWidth: 1))
-            .overlay(
-                GeometryReader { g in
-                    shape.strokeBorder(
-                        RadialGradient(colors: [tone, tone.opacity(0)],
-                                       center: configuration.isPressed ? UnitPoint(x: 0.12, y: 0.18) : UnitPoint(x: 0.5, y: 1),
-                                       startRadius: 0, endRadius: g.size.width * 0.45),
-                        lineWidth: 1)
-                }
-                .opacity(enabled ? 1 : 0.35)
-            )
-            .opacity(enabled ? 1 : 0.5)
+            .foregroundStyle(primary ? Color.twBackground : Color.twText)
+            .background(shape.fill(primary ? Color.twText : Color.twCard2))
+            .overlay(shape.strokeBorder(primary ? Color.clear : Color.twLine, lineWidth: 1))
+            .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(.timingCurve(0.2, 0.7, 0.3, 1, duration: 0.6), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 
-/// Punktraster als Hintergrund, wie auf den Glut-Seiten.
-struct DotGrid: View {
-    var spacing: CGFloat = 22
+/// Zeichen von Teamwerk wie .g2-mark: helles Quadrat mit rundem Loch und einem Punkt in der Akzentfarbe.
+struct TwMark: View {
     var body: some View {
-        Canvas { ctx, size in
-            var x: CGFloat = spacing / 2
-            while x < size.width {
-                var y: CGFloat = spacing / 2
-                while y < size.height {
-                    ctx.fill(Path(ellipseIn: CGRect(x: x - 0.75, y: y - 0.75, width: 1.5, height: 1.5)), with: .color(.white.opacity(0.07)))
-                    y += spacing
-                }
-                x += spacing
+        GeometryReader { g in
+            let w = min(g.size.width, g.size.height)
+            ZStack {
+                RoundedRectangle(cornerRadius: w * 0.32, style: .continuous).fill(Color.twText)
+                Circle().fill(Color.twBackground).padding(w * 0.27)
+                Circle().fill(Color.glut).frame(width: w * 0.23, height: w * 0.23).position(x: w * 0.71, y: w * 0.29)
             }
+            .frame(width: w, height: w)
         }
-        .allowsHitTesting(false)
+        .aspectRatio(1, contentMode: .fit)
     }
 }
 
@@ -208,41 +197,28 @@ extension Color {
     }
 }
 
-/// Die Agentenfigur wie in der App (Bot in web/src/ui.tsx): Rand mit Verlauf, gebürstetes Gesicht, Glanzpunkt, zwei Augen.
+/// Die Agentenfigur wie in der App (Bot in web/src/ui.tsx, pluesch.css): Fell in kräftiger Farbe auf dunkler Kachel,
+/// unten angeschnitten, zwei weiße Augen, kein Mund. `shape` bleibt für ältere Stände der Web-App, wird aber nicht mehr gezeichnet.
 struct AgentFigure: View {
     var color: String
     var shape: String?
     var body: some View {
         GeometryReader { g in
             let w = min(g.size.width, g.size.height)
-            let chief = shape == "star"
-            let c = chief ? "#dcdcdc" : color
-            let form: AnyShape = chief ? AnyShape(PolyShape.star) : shape == "washer" ? AnyShape(WasherShape()) : shape == "block" ? AnyShape(PolyShape.block) : AnyShape(NutShape())
-            ZStack {
-                form.fill(LinearGradient(colors: [chief ? Color(hex: "#f2f2f2") : .mix(c, 0.12), chief ? Color(hex: "#5c5c5c") : .mix(c, -0.58)], startPoint: .top, endPoint: .bottom))
-                form.stroke(chief ? Color(hex: "#5c5c5c") : .mix(c, -0.58), style: StrokeStyle(lineWidth: 3.5 * w / 40, lineJoin: .round))
-                Group {
-                    form.fill(LinearGradient(stops: [.init(color: chief ? .white : .mix(c, 0.34), location: 0), .init(color: Color(hex: c), location: 0.55), .init(color: chief ? Color(hex: "#8d8d8d") : .mix(c, -0.26), location: 1)], startPoint: UnitPoint(x: 0.15, y: 0), endPoint: UnitPoint(x: 0.85, y: 1)))
-                    form.fill(RadialGradient(colors: [.white.opacity(0.55), .white.opacity(0)], center: UnitPoint(x: 0.3, y: 0.18), startRadius: 0, endRadius: w * 0.45))
-                }
-                .scaleEffect(0.82)
-                .offset(y: -0.6 * w / 40)
-                EyesShape().fill(Color(hex: chief ? "#121212" : "#17130f")).scaleEffect(0.82).offset(y: -0.6 * w / 40)
+            let tile = RoundedRectangle(cornerRadius: w * 0.29, style: .continuous)
+            ZStack(alignment: .topLeading) {
+                tile.fill(Color(hex: "#0d0c0b"))
+                Ellipse()
+                    .fill(RadialGradient(colors: [.mix(color, 0.5), Color(hex: color), .mix(color, -0.45)], center: UnitPoint(x: 0.42, y: 0.28), startRadius: 0, endRadius: w * 0.75))
+                    .frame(width: w * 0.84, height: w * 1.18)
+                    .offset(x: w * 0.08, y: w * 0.22)
+                Ellipse().fill(Color(hex: "#f6f2ea")).frame(width: w * 0.14, height: w * 0.2).offset(x: w * 0.33, y: w * 0.42)
+                Ellipse().fill(Color(hex: "#f6f2ea")).frame(width: w * 0.14, height: w * 0.2).offset(x: w * 0.55, y: w * 0.42)
             }
             .frame(width: w, height: w)
+            .clipShape(tile)
+            .overlay(tile.strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .aspectRatio(1, contentMode: .fit)
-    }
-}
-
-/// Die Agentenfigur in klein: Sechseck in Agentenfarbe mit zwei Augen.
-struct HexBot: View {
-    var color: Color = .ember
-    var body: some View {
-        ZStack {
-            NutShape().fill(color)
-            EyesShape().fill(Color(hex: "#17130f"))
         }
         .aspectRatio(1, contentMode: .fit)
     }
