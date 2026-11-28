@@ -473,6 +473,7 @@ function LookSection() {
           <button key={a.id} aria-label={a.label} title={a.label} aria-pressed={p.accent === a.id} className={p.accent === a.id ? 'on' : ''} style={{ ['--a' as any]: a.hex }} onClick={() => setPrefs({ accent: a.id })} />))}
         </div>
       </Row>
+      <Row title="Textgröße" sub="Wie groß die Nachrichten im Chat sind."><Seg label="Textgröße" value={p.textSize} options={[['s', 'Klein'], ['m', 'Normal'], ['l', 'Groß'], ['xl', 'Sehr groß']]} onChange={(textSize) => setPrefs({ textSize })} /></Row>
       <Row title="Dichte" sub="Kompakt zeigt mehr auf einmal."><Seg label="Dichte" value={p.density} options={[['cozy', 'Bequem'], ['compact', 'Kompakt']]} onChange={(density) => setPrefs({ density })} /></Row>
       <Row title="Bewegung" sub="Ruhig schaltet Animationen und Übergänge ab."><Seg label="Bewegung" value={p.motion} options={[['auto', 'Normal'], ['calm', 'Ruhig']]} onChange={(motion) => setPrefs({ motion })} /></Row>
       <Toggle on={p.sleepy} title="Nachtruhe für Agenten" sub="Zwischen 22 und 6 Uhr schließen freie Agenten die Augen. Wer arbeitet, bleibt wach." onClick={() => setPrefs({ sleepy: !p.sleepy })} />

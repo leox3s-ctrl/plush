@@ -5,15 +5,16 @@ import { saveSynced, onSynced } from './sync';
 
 /** Personal preferences of this browser. Team-wide settings live on the server. */
 export type Theme = 'system' | 'light' | 'dark';
+export type TextSize = 's' | 'm' | 'l' | 'xl';
 export type Prefs = {
-  theme: Theme; accent: string; density: 'cozy' | 'compact'; motion: 'auto' | 'calm';
+  theme: Theme; accent: string; density: 'cozy' | 'compact'; motion: 'auto' | 'calm'; /** Schriftgröße der Chat-Nachrichten. */ textSize: TextSize;
   name: string; /** Profilbild ohne Anmeldung (data:-URL); mit Anmeldung liegt es am Mitglied. */ avatar?: string; desktop: boolean; sound: boolean; confetti: boolean; sleepy: boolean; favicon: boolean;
 };
 export const ACCENTS: { id: string; label: string; hex: string }[] = [
   { id: 'ember', label: 'Glut', hex: '#ff6a3d' }, { id: 'amber', label: 'Bernstein', hex: '#f5b13d' }, { id: 'mint', label: 'Minze', hex: '#3fcf95' },
   { id: 'sky', label: 'Himmel', hex: '#4b9cf0' }, { id: 'violet', label: 'Violett', hex: '#9277f7' }, { id: 'rose', label: 'Rose', hex: '#f0628f' },
 ];
-const DEF: Prefs = { theme: 'system', accent: 'ember', density: 'cozy', motion: 'auto', name: '', desktop: false, sound: false, confetti: true, sleepy: true, favicon: true };
+const DEF: Prefs = { theme: 'system', accent: 'ember', density: 'cozy', motion: 'auto', textSize: 'm', name: '', desktop: false, sound: false, confetti: true, sleepy: true, favicon: true };
 
 let prefs: Prefs = (() => {
   try {
@@ -58,6 +59,7 @@ function apply() {
   set('accent', prefs.accent !== 'ember' && prefs.accent);
   set('density', prefs.density === 'compact' && 'compact');
   set('motion', prefs.motion === 'calm' && 'calm');
+  set('text', prefs.textSize !== 'm' && prefs.textSize);
   set('night', prefs.sleepy && night() && 'on');
 }
 apply();
