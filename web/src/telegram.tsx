@@ -100,7 +100,7 @@ export function TelegramCard({ s }: { s: State }) {
               <button className="btn small tg-add" disabled={busy} onClick={makeLink}><Icon n="plus" size={13} />{busy ? 'Erzeugt …' : 'Person verbinden'}</button>
             ))}
 
-            <p className="cx-hint">Nur verbundene Personen können dem Bot schreiben, alle anderen werden abgewiesen. Fragen der Agenten beantwortet man direkt im Chat. Was ein Ja braucht, entscheidest du weiter in der Inbox{st.notify?.telegram ? ' oder per Telegram-Freigabe' : ''}.</p>
+            <p className="cx-hint">Nur verbundene Personen können dem Bot schreiben, alle anderen werden abgewiesen. Fragen der Agenten beantwortet man direkt im Chat. Was ein Ja braucht, entscheidest du weiter im Postfach{st.notify?.telegram ? ' oder per Telegram-Freigabe' : ''}.</p>
             {live && free && <p className="cx-hint bad">Freiraum steht bei mindestens einem Agenten auf „Freie Hand“: Der handelt auch nach außen ohne Ja, also auch auf Wunsch einer verbundenen Person.</p>}
           </div>
         )}

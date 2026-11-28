@@ -1,10 +1,10 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useStore, useOffline, call, ago, clock, when, dur, cadence, everyOf, lastStarts, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, threadsOf, openAsks } from './api';
-import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, markToken, SearchField, matches } from './ui';
-import { Chat, ApprovalCard } from './chat';
+import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, markToken, matches } from './ui';
+import { Chat } from './chat';
 import { go, toast, act, agentName, modelOpts, modelShown, modelsOf, typing, setToastSink, useSeen, unreadOf, markSeen, seenNow, type ToastT } from './bus';
 import { Select, type Opt } from './select';
-import { usePrefs, setPrefs, getPrefs, nextTheme, useAlerts, confetti, calmNow } from './prefs';
+import { usePrefs, setPrefs, getPrefs, nextTheme, useAlerts, calmNow } from './prefs';
 import { Settings, WorkspaceMenu, Shortcuts, useGoKeys } from './settings';
 import { AgentPanel } from './agent-setup';
 // noVNC only loads when someone opens the screen tab.
@@ -20,7 +20,7 @@ import './routines.css';
 import { Vault, AgentVault } from './vault';
 import { Activity } from './activity';
 import { Connections } from './connections';
-import { Freiraum, modeLabel } from './freiraum';
+import { Freiraum } from './freiraum';
 import { tokenNow } from './auth';
 import { GroupNav, GroupSheet, GroupView, groupUnread } from './groups';
 import './groups.css';
@@ -33,6 +33,7 @@ import { AgentsPage, TasksPage, ActivityPage, GroupsPage } from './dash';
 import { softDelete, usePending } from './softdel';
 import { G2Side, G2Home, G2AgentView, G2GroupView, G2Page, CommandPalette, Verwaltung } from './g2';
 import { legacyRoute, VW_IDS, ARBEIT_IDS } from './g2-actions';
+import { Postfach, PostfachPop } from './postfach';
 
 function useRoute() {
   const [h, setH] = useState(location.hash || '#/');
@@ -174,7 +175,7 @@ export function App() {
   useEffect(() => { if (s && (!location.hash || location.hash === '#/')) location.replace(matchMedia(NARROW).matches ? '#/chats' : '#/home'); }, [!!s]);
   // Unbekannte Adressen (auch die frühere Werkstatt, #/werkstatt) und gelöschte Agenten oder Gruppen führen zu den Chats.
   const lost = !!s && !bare && !hiring && !grouping && (!KNOWN.has(route) || (route === 'a' && !agent) || (route === 'g' && !s.groups?.some((g) => g.id === arg)) || (route === 'arbeit' && !ARBEIT_IDS.has(arg ?? '')) || (managing && !VW_IDS.has(arg0 ?? '')));
-  useEffect(() => { if (lost) location.replace(managing ? '#/verwaltung/freigaben' : route === 'arbeit' ? '#/arbeit/freigaben' : '#/chats'); }, [lost]);
+  useEffect(() => { if (lost) location.replace(managing ? '#/verwaltung/agenten' : route === 'arbeit' ? '#/arbeit/postfach' : '#/chats'); }, [lost]);
   // Die Chatliste gibt es nur schmal; im breiten Fenster führt #/chats zur Koordination (z. B. nach dem Drehen eines Tablets).
   useEffect(() => { if (s && !narrow && route === 'chats') location.replace('#/home'); }, [narrow, route, !!s]);
   if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? 'Der Server ist gerade nicht erreichbar. Teamwerk verbindet sich automatisch neu.' : 'Teamwerk startet …'}</p></div>;
@@ -191,7 +192,7 @@ export function App() {
   else if (route === 'tasks') view = <TasksPage s={s} />;
   else if (route === 'activity') view = <ActivityPage s={s} />;
   else if (route === 'groups') view = <GroupsPage s={s} />;
-  else if (route === 'inbox') view = <Inbox s={s} />;
+  else if (route === 'inbox') view = <Postfach s={s} />;
   else if (route === 'routines') view = <Routines s={s} />;
   else if (route === 'mitglieder') view = <Members s={s} />;
   else if (route === 'brain') view = <Brain s={s} />;
@@ -200,7 +201,7 @@ export function App() {
   // Freiraum lebt in den Einstellungen; alte Adressen (#/freiraum, #/autopilot) führen dorthin.
   else if (route === 'settings' || route === 'provider' || route === 'freiraum' || route === 'autopilot') view = <Settings s={s} section={route === 'provider' ? 'modelle' : route === 'freiraum' || route === 'autopilot' ? 'freiraum' : arg} onKeys={() => setKeys(true)} models={<Provider s={s} />} freiraum={<Freiraum s={s} />} />;
   else if (route === 'vault') view = <Vault s={s} />;
-  else if (route === 'arbeit') view = <VwPage s={s} sec={arg ?? 'freigaben'} arg={sub} onKeys={() => setKeys(true)} />;
+  else if (route === 'arbeit') view = <VwPage s={s} sec={arg ?? 'postfach'} arg={sub} onKeys={() => setKeys(true)} />;
   else view = <Home s={s} menuOpen={wsm} onMenu={() => setWsm(!wsm)} />;
   if (!narrow) {
     const close = () => go(behind.current.filter(Boolean).join('/') || 'home');
@@ -224,6 +225,7 @@ export function App() {
         {hiring && <HireDialog s={s} team={arg0 ? decodeURIComponent(arg0) : undefined} close={() => go(behind.current.filter(Boolean).join('/'))} />}
         {grouping && <GroupSheet s={s} close={() => go(behind.current.filter(Boolean).join('/'))} />}
         <TaskHost s={s} />
+        <PostfachPop s={s} />
         {toastEl}
       </div>
     );
@@ -246,6 +248,7 @@ export function App() {
       {hiring && <HireDialog s={s} team={arg0 ? decodeURIComponent(arg0) : undefined} close={() => go(behind.current.filter(Boolean).join('/'))} />}
       {grouping && <GroupSheet s={s} close={() => go(behind.current.filter(Boolean).join('/'))} />}
       <TaskHost s={s} />
+      <PostfachPop s={s} />
       {toastEl}
     </div>
   );
@@ -255,7 +258,7 @@ export function App() {
 const SET_SEC: Record<string, string> = { allgemein: 'team', profil: 'profil', darstellung: 'darstellung', modelle: 'modelle', freiraum: 'freiraum', benachrichtigungen: 'benachrichtigungen', daten: 'daten', desktop: 'desktop' };
 function VwPage({ s, sec, arg, onKeys }: { s: State; sec: string; arg?: string; onKeys: () => void }) {
   switch (sec) {
-    case 'freigaben': return <Inbox s={s} title="Freigaben & Fragen" />;
+    case 'postfach': case 'freigaben': return <Postfach s={s} id={arg} />;
     case 'aufgaben': return <TasksPage s={s} />;
     case 'aktivitaet': return <ActivityPage s={s} />;
     case 'laeufe': return <Runs s={s} id={arg} key={arg ?? 'list'} />;
@@ -383,7 +386,7 @@ function Palette({ s, close }: { s: State; close: () => void }) {
     { to: 'task', label: 'Neue Aufgabe', sub: 'Endergebnis beschreiben, der Agent plant den Weg und fragt nach' },
     { to: 'g/new', label: 'Gruppenchat starten', sub: 'Agenten mit Rollen miteinander reden lassen' },
     { to: 'start', label: 'Einrichtung', sub: 'Business, Vorschläge und Einstellungen noch einmal durchgehen' },
-    { to: 'inbox', label: 'Inbox', sub: 'Ja, Nein und Fragen deiner Agenten' },
+    { to: 'arbeit/postfach', label: 'Postfach', sub: 'Freigaben und Fragen deiner Agenten' },
     { to: 'routines', label: 'Automationen', sub: 'Zeitpläne und Webhooks' }, { to: 'brain', label: 'Wissen', sub: 'Was jeder Agent über deinen Betrieb weiß' },
     { to: 'runs', label: 'Aktivität', sub: 'Was gelaufen ist' }, { to: 'hire', label: 'Agent einstellen', sub: 'Vorlage oder eigene Stelle' },
     { to: 'settings/modelle', label: 'Modelle', sub: 'Einstellungen · Abo, Token, API-Key, eigener Endpunkt' }, { to: 'settings/freiraum', label: 'Freiraum', sub: 'Einstellungen · Wie viel Agenten ohne dich dürfen' },
@@ -472,154 +475,6 @@ function Crew({ s, here }: { s: State; here: AgentT }) {
   );
 }
 
-/* ---------------- inbox ---------------- */
-const DONE: Record<string, { label: string; icon: string; tone: string }> = {
-  approved: { label: 'Freigegeben', icon: 'check', tone: 'ok' },
-  answered: { label: 'Beantwortet', icon: 'chat', tone: 'ok' },
-  denied: { label: 'Abgelehnt', icon: 'x', tone: 'bad' },
-  expired: { label: 'Verfallen', icon: 'clock', tone: 'dim' },
-};
-const SKIPPED = { label: 'Übersprungen', icon: 'arrow', tone: 'dim' };
-const FILTERS = [['all', 'Alle'], ['yes', 'Freigegeben'], ['no', 'Abgelehnt'], ['old', 'Verfallen']] as const;
-type FilterK = (typeof FILTERS)[number][0];
-const inFilter = (f: FilterK, st: ApprovalT['status']) =>
-  f === 'all' || (f === 'yes' && (st === 'approved' || st === 'answered')) || (f === 'no' && st === 'denied') || (f === 'old' && st === 'expired');
-const decidedTs = (a: ApprovalT) => a.decidedAt ?? a.ts;
-function dayLabel(t: number) {
-  const d0 = new Date().setHours(0, 0, 0, 0);
-  const d = new Date(t).setHours(0, 0, 0, 0);
-  const diff = Math.round((d0 - d) / 864e5);
-  if (diff === 0) return 'Heute';
-  if (diff === 1) return 'Gestern';
-  return new Date(t).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
-}
-const cssVars = (v: Record<string, string | number>) => v as React.CSSProperties;
-
-/** Empty inbox: the team stands on the shelf and waits. Hops once when you clear the last request. */
-function InboxCalm({ s, cleared, boxRef }: { s: State; cleared: boolean; boxRef: RefObject<HTMLDivElement> }) {
-  const crew = [...s.agents].sort((a, b) => Number(b.isChief) - Number(a.isChief)).slice(0, 7);
-  const mode = s.settings.mode;
-  const auto = mode === 'auto' || mode === 'full';
-  return (
-    <div ref={boxRef} className={'ib-calm' + (cleared ? ' cleared' : '')}>
-      <div className="ib-dots" aria-hidden="true" />
-      <div className="ib-crew">
-        {crew.map((a, i) => (
-          <span key={a.id} title={a.name} style={cssVars({ '--i': i })}><Bot color={a.color} seed={a.id} size={34} /></span>
-        ))}
-      </div>
-      <b className="ib-head">
-        <span className="ib-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} /></svg></span>
-        {cleared ? 'Alles frei.' : 'Nichts offen'}
-      </b>
-      <p>{cleared ? 'Dein Team arbeitet weiter.' : 'Neue Anfragen erscheinen hier, sobald ein Agent ein Ja oder eine Antwort braucht.'}</p>
-      <button className="ib-auto" onClick={() => go('settings/freiraum')}>
-        <span className={'dot' + (auto ? ' ok' : '')} />Freiraum: {modeLabel(mode)}
-        <span className="faint">· {mode === 'full' ? 'dein Team arbeitet ohne Rückfrage' : mode === 'auto' ? 'der Prüfer entscheidet nach deinen Regeln' : 'jeder Schritt nach außen landet hier'}</span>
-        <Icon n="chev" size={12} />
-      </button>
-    </div>
-  );
-}
-
-function Inbox({ s, title = 'Inbox' }: { s: State; title?: string }) {
-  const [q, setQ] = useState('');
-  const hit = (a: ApprovalT) => matches(q, a.title, a.detail, agentName(s, a.agentId), a.answer, a.reason, a.note, a.draft, a.about, a.decidedBy, a.channel);
-  const open = s.approvals.filter((a) => a.status === 'open').reverse();
-  // Mit Suche zeigen wir nur Treffer. `open` bleibt ungefiltert, damit Zähler und „Alles frei“ nicht auf die Suche reagieren.
-  const openShown = q ? open.filter(hit) : open;
-  const decided = s.approvals.filter((a) => a.status !== 'open').sort((a, b) => decidedTs(b) - decidedTs(a));
-  const doneAll = q ? decided.filter(hit) : decided.slice(0, 40);
-  const [filter, setFilter] = useState<FilterK>('all');
-  const done = doneAll.filter((a) => inFilter(filter, a.status));
-  const born = useRef(Date.now());
-  const today0 = new Date().setHours(0, 0, 0, 0);
-  const todayN = decided.filter((a) => decidedTs(a) >= today0).length;
-  const groups: { label: string; items: ApprovalT[] }[] = [];
-  for (const a of done) {
-    const label = dayLabel(decidedTs(a));
-    const g = groups[groups.length - 1];
-    if (g?.label === label) g.items.push(a); else groups.push({ label, items: [a] });
-  }
-  let n = 0;
-  const [cur, setCur] = useState<string | undefined>();
-  // Ist die markierte Anfrage erledigt, bleibt die Markierung an derselben Stelle statt nach oben zu springen.
-  const lastIdx = useRef(0);
-  const found = openShown.findIndex((a) => a.id === cur);
-  const idx = found >= 0 ? found : Math.min(lastIdx.current, Math.max(0, openShown.length - 1));
-  lastIdx.current = idx;
-  // Die Markierung an die nachgerückte Anfrage binden, sonst verschiebt eine neu oben einlaufende Anfrage sie.
-  useEffect(() => { if (cur && found < 0 && openShown[idx]) setCur(openShown[idx].id); }, [cur, found, idx, openShown.length]);
-  const had = useRef(open.length);
-  const [cleared, setCleared] = useState(false);
-  const blankRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (had.current > 0 && open.length === 0) { setCleared(true); if (getPrefs().confetti) requestAnimationFrame(() => confetti(blankRef.current)); } if (open.length) setCleared(false); had.current = open.length; }, [open.length]);
-  useEffect(() => {
-    const f = (e: KeyboardEvent) => {
-      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || !openShown.length) return;
-      const k = e.key;
-      if (k === 'j' || k === 'ArrowDown') { e.preventDefault(); setCur(openShown[Math.min(idx + 1, openShown.length - 1)].id); }
-      else if (k === 'k' || k === 'ArrowUp') { e.preventDefault(); setCur(openShown[Math.max(idx - 1, 0)].id); }
-    };
-    addEventListener('keydown', f); return () => removeEventListener('keydown', f);
-  });
-  return (
-    <div className={'page narrow inbox' + (open.length ? ' has-open' : '')}>
-      <div className="ib-glow" aria-hidden="true" />
-      <header className="title ib-title">
-        <div className="grow"><h1>{title}</h1><p>Was deine Agenten von dir brauchen, bevor etwas nach außen geht.</p></div>
-        <div className="ib-stats">
-          <span className={open.length ? 'warn' : ''}><b key={open.length}>{open.length}</b>offen</span>
-          <span><b key={todayN}>{todayN}</b>heute entschieden</span>
-        </div>
-      </header>
-      {s.approvals.length > 0 && <div className="ib-search"><SearchField q={q} setQ={setQ} label="Freigaben und Fragen durchsuchen" hint="/" /></div>}
-      {openShown.length > 0 && <p className="keys"><kbd>J</kbd><kbd>K</kbd> wechseln · <kbd>A</kbd> freigeben · <kbd>R</kbd> ablehnen · <kbd>N</kbd> Hinweis schreiben</p>}
-      {openShown.length ? openShown.map((a, i) => <div className="ib-open" key={a.id} style={cssVars({ '--i': i })}><ApprovalCard s={s} a={a} active={i === idx} onPick={() => setCur(a.id)} /></div>)
-        : open.length ? <p className="ib-none">{open.length === 1 ? 'Die offene Anfrage passt nicht' : `Keine der ${open.length} offenen Anfragen passt`} zu „{q.trim()}“.</p>
-        : <InboxCalm s={s} cleared={cleared} boxRef={blankRef} />}
-      {decided.length > 0 && (
-        <section className="ib-log">
-          <header className="ib-log-head">
-            <h3>Entschieden</h3>
-            <div className="seg" style={cssVars({ '--n': FILTERS.length, '--k': FILTERS.findIndex((f) => f[0] === filter) })}>
-              <i className="seg-thumb" aria-hidden="true" />
-              {FILTERS.map(([k, l]) => (
-                <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}<em>{doneAll.filter((a) => inFilter(k, a.status)).length}</em></button>
-              ))}
-            </div>
-          </header>
-          <div key={filter}>
-            {groups.map((g) => (
-              <div className="ib-day" key={g.label}>
-                <div className="ib-day-l">{g.label}</div>
-                <ol>
-                  {g.items.map((a) => {
-                    const d = a.kind === 'question' && a.status === 'denied' ? SKIPPED : DONE[a.status], t = decidedTs(a), ag = s.agents.find((x) => x.id === a.agentId);
-                    const extra = a.answer || a.reason;
-                    return (
-                      <li key={a.id} className={'ib-row t-' + d.tone + (t > born.current ? ' fresh' : '')} style={cssVars({ '--i': n++ })}>
-                        <span className="ib-node"><Icon n={d.icon} size={12} /></span>
-                        {ag ? <Bot color={ag.color} seed={ag.id} size={22} /> : <span />}
-                        <div className="ib-txt">
-                          <span><b>{agentName(s, a.agentId)}</b>{a.title}</span>
-                          {extra && <small>{a.answer ? `„${a.answer}“` : a.reason}</small>}
-                        </div>
-                        <span className={'ib-pill t-' + d.tone}>{d.label}{a.decidedBy === 'Autopilot' ? ' · Prüfer' : a.decidedBy === 'Freie Hand' ? ' · Freie Hand' : a.decidedBy && a.decidedBy !== 'Du' && a.decidedBy !== s.me?.name ? ` · ${a.decidedBy}` : ''}</span>
-                        <time title={new Date(t).toLocaleString('de-DE')}>{clock(t)}</time>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            ))}
-            {!done.length && <p className="ib-none">{q ? `Nichts gefunden für „${q.trim()}“.` : 'Nichts in dieser Ansicht.'}</p>}
-          </div>
-        </section>
-      )}
-    </div>
-  );
-}
 const Title = ({ h, p, children }: { h: string; p?: string; children?: ReactNode }) => (<header className="title"><div className="grow"><h1>{h}</h1>{p && <p>{p}</p>}</div>{children}</header>);
 
 /* ---------------- routines ---------------- */

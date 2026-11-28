@@ -45,9 +45,9 @@ export const SHORTCUTS: [string[], string][] = [
   [['⌘', 'K'], 'Chats und Aktionen (wie / im Eingabefeld)'], [['?'], 'Diese Übersicht'],
   [['@'], 'Eingabefeld: Agenten'], [['/'], 'Eingabefeld: Aktionen'], [['⌘', '\\'], 'Seitenleiste ein- und ausklappen'], [['⌘', ','], 'Einstellungen'],
   [['⏎'], 'Freigabe im Eingabefeld: freigeben'], [['E'], 'Freigabe: ändern (Hinweis ins Feld)'],
-  [['G', 'I'], 'Inbox'], [['G', 'A'], 'Automationen'], [['G', 'W'], 'Wissen'],
+  [['G', 'I'], 'Postfach'], [['G', 'A'], 'Automationen'], [['G', 'W'], 'Wissen'],
   [['G', 'L'], 'Aktivität'], [['G', 'E'], 'Einstellungen'], [['G', 'M'], 'Modelle'], [['G', 'T'], 'Darstellung wechseln'],
-  [['J', 'K'], 'Inbox: Anfrage wechseln'], [['A', 'R'], 'Inbox: freigeben, ablehnen'], [['⇧', 'Tab'], 'Chat: Freiraum wechseln'], [['Esc'], 'Schließen'],
+  [['J', 'K'], 'Postfach: Anfrage wechseln'], [['A', 'R'], 'Postfach: freigeben, ablehnen'], [['⇧', 'Tab'], 'Chat: Freiraum wechseln'], [['Esc'], 'Schließen'],
 ];
 const GO: Record<string, string> = { i: 'inbox', a: 'routines', w: 'brain', l: 'runs', e: 'settings/team', m: 'settings/modelle' };
 
@@ -508,7 +508,7 @@ function AlertsSection() {
         <button className="btn ghost small" onClick={chime}><Icon n="play" size={12} />Anhören</button>
       </Toggle>
       {!inIOS && <Toggle on={p.favicon} title="Zähler im Tab-Symbol" sub="Offene Freigaben und neue Antworten erscheinen am Symbol im Browser-Tab." onClick={() => setPrefs({ favicon: !p.favicon })} />}
-      <Toggle on={p.confetti} title="Konfetti bei leerer Inbox" sub="Kleine Belohnung, wenn du die letzte Anfrage entschieden hast." onClick={() => setPrefs({ confetti: !p.confetti })}>
+      <Toggle on={p.confetti} title="Konfetti bei leerem Postfach" sub="Kleine Belohnung, wenn du die letzte Anfrage entschieden hast." onClick={() => setPrefs({ confetti: !p.confetti })}>
         <button ref={btn} className="btn ghost small" onClick={() => confetti(btn.current)}>Ausprobieren</button>
       </Toggle>
     </section>
@@ -573,7 +573,7 @@ function QuietSection({ s }: { s: State }) {
       <h3>Ruhezeiten für Telegram</h3>
       <AdminOnly s={s} what="die Ruhezeiten" />
       <Toggle on={q.on} title="Telegram nachts stumm" disabled={!admin} onClick={() => set({ on: !q.on })}
-        sub={!tg ? 'Gilt für Freigaben per Telegram. Verbinde dafür oben den Bot.' : 'Freigaben warten in der Inbox und kommen gesammelt aufs Handy, sobald die Ruhezeit endet.'}>
+        sub={!tg ? 'Gilt für Freigaben per Telegram. Verbinde dafür oben den Bot.' : 'Freigaben warten im Postfach und kommen gesammelt aufs Handy, sobald die Ruhezeit endet.'}>
         <div className="times">
           <label>von<input type="time" value={ft.from} disabled={!admin} onChange={(e) => time('from', e.target.value)} /></label>
           <label>bis<input type="time" value={ft.to} disabled={!admin} onChange={(e) => time('to', e.target.value)} /></label>

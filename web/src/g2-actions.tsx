@@ -21,9 +21,9 @@ export const VW: { g: string; items: [string, string, string][] }[] = [
 /** Bereiche, die nur übers Teamwerk-Menü erreichbar sind, aber trotzdem im Verwaltungsfenster aufgehen. */
 const VW_MENU = ['mitglieder', 'verbindungen', 'tresor', 'allgemein'];
 /** Die Arbeit liegt in der Seitenleiste und öffnet als eigene Seite (#/arbeit/<bereich>), nicht im Verwaltungsfenster. */
-export const ARBEIT: [string, string, string][] = [['freigaben', 'inbox', 'Freigaben & Fragen'], ['aufgaben', 'task', 'Aufgaben'], ['laeufe', 'play', 'Läufe & Statistik'], ['automationen', 'clock', 'Automationen'], ['wissen', 'book', 'Wissen']];
+export const ARBEIT: [string, string, string][] = [['postfach', 'inbox', 'Postfach'], ['aufgaben', 'task', 'Aufgaben'], ['laeufe', 'play', 'Läufe & Statistik'], ['automationen', 'clock', 'Automationen'], ['wissen', 'book', 'Wissen']];
 /** Aktivität steht nicht mehr in der Seitenleiste, öffnet aber weiter als Seite (Befehlspalette, alte Links). */
-export const ARBEIT_IDS = new Set([...ARBEIT.map((x) => x[0]), 'aktivitaet']);
+export const ARBEIT_IDS = new Set([...ARBEIT.map((x) => x[0]), 'aktivitaet', 'freigaben']);
 export const VW_IDS = new Set([...VW.flatMap((g) => g.items.map((x) => x[0])), ...VW_MENU]);
 /** Öffnet einen Bereich: Arbeit als Seite, alles andere im Verwaltungsfenster. */
 export const vw = (sec: string) => go((ARBEIT_IDS.has(sec.split('/')[0]) ? 'arbeit/' : 'verwaltung/') + sec);
@@ -32,7 +32,7 @@ export const vw = (sec: string) => go((ARBEIT_IDS.has(sec.split('/')[0]) ? 'arbe
 const SETTINGS: Record<string, string> = { team: 'allgemein', profil: 'profil', darstellung: 'darstellung', modelle: 'modelle', freiraum: 'freiraum', benachrichtigungen: 'benachrichtigungen', daten: 'daten', desktop: 'desktop' };
 export function legacyRoute(route: string, arg?: string): [string, string?] | null {
   switch (route) {
-    case 'inbox': return ['freigaben'];
+    case 'inbox': return ['postfach'];
     case 'tasks': return ['aufgaben'];
     case 'activity': return ['aktivitaet'];
     case 'runs': return ['laeufe', arg];
@@ -100,7 +100,7 @@ export function actionGroups(s: State, o: { agent?: AgentT; chats?: boolean } = 
     { id: 'setup', icon: 'shuffle', label: 'Einrichtung wiederholen', sub: 'Business, Vorschläge und Einstellungen', run: () => restartSetup(s) },
   ] });
   out.push({ title: 'Überblick', items: [
-    { id: 'freigaben', icon: 'inbox', label: 'Freigaben & Fragen', sub: 'Ja, Nein und Antworten, auch die erledigten', badge: open ? `${open} offen` : undefined, tone: open ? 'acc' : undefined, run: () => vw('freigaben') },
+    { id: 'postfach', icon: 'inbox', label: 'Postfach', sub: 'Freigaben und Fragen deiner Agenten, auch die erledigten', badge: open ? `${open} offen` : undefined, tone: open ? 'acc' : undefined, run: () => vw('postfach') },
     { id: 'aufgaben', icon: 'task', label: 'Aufgaben', sub: 'Was läuft, was fertig ist', run: () => vw('aufgaben') },
     { id: 'aktivitaet', icon: 'pulse', label: 'Aktivität', sub: 'Alles, was dein Team getan hat', run: () => vw('aktivitaet') },
     { id: 'laeufe', icon: 'play', label: 'Läufe & Statistik', sub: 'Kosten, Arbeitsstunden, Stundenzettel', run: () => vw('laeufe') },

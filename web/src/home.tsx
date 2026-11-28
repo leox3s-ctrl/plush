@@ -1,6 +1,6 @@
 /**
  * Startseite auf dem iPhone (und in jedem schmalen Fenster), nach dem Vorbild der Rerun-App:
- * nur die Chats. Oben dein Profilbild (Menü mit Profil und Teamwerk), die Glocke (Inbox) und „+“,
+ * nur die Chats. Oben dein Profilbild (Menü mit Profil und Teamwerk), die Glocke (Postfach) und „+“,
  * unten die Suche, die die Liste filtert. Alles andere steht im Profilmenü.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -71,7 +71,7 @@ export function Home({ s, menuOpen, onMenu }: { s: State; menuOpen: boolean; onM
       <header className="home-top">
         <button className={'home-me brand' + (menuOpen ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Profil und Teamwerk"><Face m={me} size={44} /></button>
         <span className="grow" />
-        <button className="home-btn" onClick={() => go('inbox')} aria-label={open ? `Inbox, ${open} offen` : 'Inbox'}>
+        <button className="home-btn" onClick={() => go('arbeit/postfach')} aria-label={open ? `Postfach, ${open} offen` : 'Postfach'}>
           <Icon n="bell" size={20} />{open > 0 && <em className="home-badge">{open}</em>}
         </button>
         <div className="home-add" ref={addRef}>

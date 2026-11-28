@@ -13,7 +13,7 @@ export const MODES: { id: ModeT; label: string; short: string; long: string }[] 
   { id: 'ask', label: 'Fragen', short: 'Fragt vor jeder Änderung', long: 'Lesen und recherchieren laufen frei. Für Dateien, Befehle und alles andere holt sich der Agent dein Ja.' },
   { id: 'edits', label: 'Dateien frei', short: 'Arbeitet im eigenen Ordner frei', long: 'Dazu Dateien im eigenen Arbeitsordner anlegen und ändern. Befehle, Verbindungen und alles nach außen fragen dich.' },
   { id: 'auto', label: 'Auto', short: 'Ein Prüfer entscheidet nach deinen Regeln', long: 'Dazu entscheidet ein Prüfer nach deinen Regeln über Befehle, Verbindungen und Rückfragen. Was die Regeln nicht eindeutig abdecken, wartet auf dich.' },
-  { id: 'full', label: 'Freie Hand', short: 'Alles ohne Rückfrage', long: 'Auch senden, posten, buchen und Agenten einstellen, ohne dich. Was passiert ist, siehst du danach in der Inbox.' },
+  { id: 'full', label: 'Freie Hand', short: 'Alles ohne Rückfrage', long: 'Auch senden, posten, buchen und Agenten einstellen, ohne dich. Was passiert ist, siehst du danach im Postfach.' },
 ];
 export const modeLabel = (m: ModeT) => MODES.find((x) => x.id === m)?.label ?? m;
 export const modeOf = (s: State, a: Pick<AgentT, 'mode'>): ModeT => a.mode ?? s.settings.mode;
@@ -72,7 +72,7 @@ export function Freiraum({ s }: { s: State }) {
               <textarea key={s.settings.rules} rows={4} defaultValue={s.settings.rules} readOnly={!admin} placeholder="z. B. Mails an Bestandskunden ja, Zahlungen nie" onBlur={(e) => admin && saveRules(e.target.value)} />
             </label>
           </div>
-          <p className="faint small">Was die Regeln nicht eindeutig abdecken, wartet in der Inbox auf dich.</p>
+          <p className="faint small">Was die Regeln nicht eindeutig abdecken, wartet im Postfach auf dich.</p>
         </section>
       )}
     </>

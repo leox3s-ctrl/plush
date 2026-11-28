@@ -124,11 +124,11 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
       <nav className="g2-work" aria-label="Arbeit">
         {ARBEIT.map(([id, ic, label]) => {
           const on = route === 'arbeit' && arg === id;
-          const n = id === 'freigaben' ? asks.length : id === 'aufgaben' ? running : 0;
+          const n = id === 'postfach' ? asks.length : id === 'aufgaben' ? running : 0;
           return (
             <button key={id} className={'g2-srow' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} onClick={() => vw(id)} title={label}>
               <Icon n={ic} size={17} /><span className="hide-col">{label}</span>
-              {n > 0 && (id === 'freigaben' ? <span className="g2-badge" title="Offene Freigaben und Fragen">{n}</span> : <span className="g2-meta hide-col">{n} {n === 1 ? 'läuft' : 'laufen'}</span>)}
+              {n > 0 && (id === 'postfach' ? <span className="g2-badge" title="Neu im Postfach: offene Freigaben und Fragen">{n}</span> : <span className="g2-meta hide-col">{n} {n === 1 ? 'läuft' : 'laufen'}</span>)}
             </button>
           );
         })}

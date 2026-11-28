@@ -149,7 +149,7 @@ export function FilePreview({ f, close }: { f: FileRef; close: () => void }) {
 }
 
 /* ---------------- approvals: the work itself, ready to go ---------------- */
-/** Entscheidung über eine Freigabe oder Frage: dieselbe Anfrage für die Karte im Verlauf, in der Inbox und im Eingabefeld. */
+/** Entscheidung über eine Freigabe oder Frage: dieselbe Anfrage für die Karte im Verlauf, im Postfach und im Eingabefeld. */
 export const decideApproval = (a: Pick<ApprovalT, 'id'>, decision: 'approve' | 'deny', answer?: string, always?: string) =>
   act(call('POST', `/approvals/${a.id}`, { decision, answer: answer || undefined, always: always || undefined }));
 /** inline: steht im Eingabefeld (breite Ansicht). Hinweis und Antwort tippt man dann ins Eingabefeld, nav blättert durch mehrere offene. */

@@ -170,9 +170,8 @@ export function useAlerts(s: State | null, count: number) {
       k.ap.add(a.id);
       if (a.status !== 'open') continue;
       ring = true;
-      // Klick auf die Mitteilung führt in das Gespräch, in dem die Karte steht.
-      const at = openAsks(s).find((x) => x.a.id === a.id);
-      const to = at?.groupId ? 'g/' + at.groupId : at && at.threadId !== threadsOf(s, a.agentId)[0].id ? `a/${a.agentId}/${at.threadId}` : 'a/' + a.agentId;
+      // Klick auf die Mitteilung öffnet die Anfrage im Postfach.
+      const to = 'arbeit/postfach/' + a.id;
       desktop(`${name(a.agentId)} ${a.kind === 'question' ? 'hat eine Frage' : 'braucht dein Ja'}`, a.title, to, a.id);
     }
     for (const r of s.runs) {

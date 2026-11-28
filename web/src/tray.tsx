@@ -103,7 +103,7 @@ function Tray() {
               </button>
             );
           })}
-          {rest.length > 3 && <button className="tr-more" onClick={() => openMain('inbox')}>{rest.length - 3} weitere in der Inbox</button>}
+          {rest.length > 3 && <button className="tr-more" onClick={() => openMain('inbox')}>{rest.length - 3} weitere im Postfach</button>}
         </section>
       )}
 
