@@ -6,6 +6,7 @@ import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod';
 import { DATA, db, modelFor, save, emit, upsert, remove, log, uid, secrets, publicAgent, createRoutine, cadence, fixRoutine, MODELS, mainThread, type Routine, type Thread, type Step, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message, type PlanStep, type Task } from './store.ts';
 import { notifyApproval, notifyDecision } from './notify.ts';
+import { agentCall } from './calls.ts';
 import { chatRunEnded, agentSend, telegramPeople } from './telegram.ts';
 import { promptSection, referenced, wrapCommand, redactor, redactDeep, scrub, markUsed } from './vault.ts';
 import { connectorHeaders } from './oauth.ts';
@@ -694,6 +695,10 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         return text(`Automation „${r.name}“ angelegt für ${who.id === agent.id ? 'dich' : who.name}: ${cadence(r)}. ${when}`);
       }),
     ...(routineTools(agent, run, signal, text, live) as any[]),
+    // Anruf aufs Handy (server/calls.ts), nur wenn Anrufe eingeschaltet sind.
+    ...(db.settings.phone?.on ? [tool('call_me', 'Ruft den Menschen auf seinem Handy an und liest ihm deine Nachricht vor (er gibt vorher seinen PIN ein). Deine offenen Freigaben liest der Anruf danach vor, er kann sie per Taste beantworten. Nur nutzen, wenn der Mensch es ausdrücklich will (z. B. „ruf mich an, wenn …“) oder wenn etwas wirklich dringend ist und sonst eine Frist verstreicht. Nie für Routine-Updates. In den Ruhezeiten ruft Teamwerk nicht an.',
+      { message: z.string().describe('Was du sagen willst: ein bis drei kurze, gesprochene Sätze ohne Formatierung, Links oder Aufzählungen.') },
+      async (a) => text(await agentCall(agent.id, a.message)))] : []),
   ];
   if (taskThread) tools.push(
     tool('set_plan', 'Legt den Plan dieser Aufgabe fest oder aktualisiert ihn. Gib immer alle Schritte in der richtigen Reihenfolge mit, auch die erledigten. Der Mensch sieht den Plan oben im Gespräch.',

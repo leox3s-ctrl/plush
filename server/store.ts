@@ -118,6 +118,8 @@ export type Approval = {
   tgMessageId?: number;
   /** Held back during quiet hours, still to be announced. */
   tgHeld?: boolean;
+  /** Schon per Telefon angekündigt (server/calls.ts), damit niemand zweimal anruft. */
+  calledAt?: number;
   /** Always waits for a human, whatever the agent's Freiraum (LinkedIn-Konto: Aktion steht auf „immer fragen“). */
   strict?: boolean;
 };
@@ -174,6 +176,8 @@ export type Settings = {
   quiet: { on: boolean; from: string; to: string };
   /** Chat über Telegram: only linked chats may write to the bot. */
   telegramChat: { on: boolean; links: TgLink[]; scheduled: TgScheduled[] };
+  /** Anrufe aufs Handy über Twilio (server/calls.ts). Auth-Token und PIN liegen in secrets.json. */
+  phone?: { on: boolean; to: string; mode: 'immediate' | 'delay' | 'agent'; delayMin: number; maxPerHour: number; sid: string; from: string; base?: string };
 };
 export type Provider = 'subscription' | 'token' | 'apikey' | 'custom';
 export const PROVIDERS: Provider[] = ['subscription', 'token', 'apikey', 'custom'];
@@ -417,6 +421,8 @@ export type Secrets = {
   composioUser?: string; composioAccounts?: Record<string, string>;
   /** LinkedIn-Konto: Sitzungs-Cookie (li_at, JSESSIONID) pro Verbindung. Geht nie an die Oberfläche. */
   linkedinCookies?: Record<string, LiSession>;
+  /** Anrufe (server/calls.ts): Twilio Auth Token und der PIN, den man am Telefon eingibt. */
+  twilioToken?: string; phonePin?: string;
 };
 export type GoogleGrant = { refreshToken: string; accessToken?: string; expiresAt?: number; scope?: string };
 export function secrets(): Secrets {

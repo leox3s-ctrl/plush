@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
 import { issuePair, redeemPair } from './pair.ts';
+import { savePhone, phonePublic, testCall, signatureOk, callHook } from './calls.ts';
 import { requireAuth, assertSafeBind, authOn, isFixed, emailOk, nameFrom, deleteAuthUser } from './auth.ts';
 import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
@@ -60,7 +61,7 @@ api.use('*', async (c, next) => {
 const publicSettings = () => {
   const s = secrets();
   return { ...db.settings, ...(apiKeyOnly ? { apiKeyOnly: true } : {}), hasApiKey: !!s.anthropicKey, apiKeyTail: tail(s.anthropicKey), hasToken: !!s.oauthToken, tokenTail: tail(s.oauthToken),
-    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, hasCustomKey: !!s.customKey, customKeyTail: tail(s.customKey), agentMailDomain: agentMailDomain(), agentMailSuffix: agentMailSuffix() || undefined };
+    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, hasCustomKey: !!s.customKey, customKeyTail: tail(s.customKey), agentMailDomain: agentMailDomain(), agentMailSuffix: agentMailSuffix() || undefined, phone: phonePublic() };
 };
 const state = () => ({
   settings: publicSettings(), models: MODELS,
@@ -1117,6 +1118,25 @@ api.post('/connectors/:id/linkedin-login', async (c) => {
   } catch (e: any) {
     return c.json({ error: e instanceof LiError ? e.message : `Anmeldung geklappt, aber LinkedIn antwortet nicht wie erwartet: ${e?.message ?? e}` }, 400);
   }
+});
+
+// ---- Anrufe über Twilio (calls.ts) ----
+api.patch('/settings/phone', async (c) => {
+  const b = await c.req.json().catch(() => null);
+  if (!b || typeof b !== 'object') return c.json({ error: 'Ungültige Anfrage.' }, 400);
+  const err = savePhone(b, originOf(c.req.url, (n) => c.req.header(n)));
+  pushSettings();
+  return err ? c.json({ error: err }, 400) : c.json(phonePublic());
+});
+api.post('/settings/phone/test', async (c) => { const err = await testCall(); return err ? c.json({ error: err }, 400) : c.json({ ok: true }); });
+// Öffentlich (auth.ts PUBLIC), geprüft über die Signatur von Twilio.
+api.post('/calls/:key/:step', async (c) => {
+  const raw = await c.req.parseBody();
+  const params: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw)) if (typeof v === 'string') params[k] = v;
+  if (!signatureOk(c.req.path, params, c.req.header('x-twilio-signature'))) return c.text('Forbidden', 403);
+  const xml = await callHook(c.req.param('key'), c.req.param('step'), (params.Digits ?? '').replace(/\D/g, ''));
+  return c.body(xml, 200, { 'content-type': 'text/xml; charset=utf-8', 'cache-control': 'no-store' });
 });
 
 // ---- Handy per QR-Code verbinden (pair.ts) ----

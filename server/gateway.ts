@@ -9,7 +9,7 @@
  * - Mit Anmeldung (Bearer-Token oder ?access_token=): die E-Mail aus dem geprüften Supabase-Token.
  *   Betreiber (TEAMWERK_ALLOWED_EMAILS) → Haupt-Team. Sonst das Team, dem die Adresse gehört oder in das sie
  *   eingeladen wurde. Gibt es keins, bekommt das neue Konto ein eigenes, leeres Team.
- * - Ohne Anmeldung: Webhooks (/api/hooks/<team>.<token>), QR-Codes fürs Handy (/api/pair/<team>.<code>) und OAuth-Rückwege (state=<team>.<…>) tragen die
+ * - Ohne Anmeldung: Webhooks (/api/hooks/<team>.<token>), QR-Codes fürs Handy (/api/pair/<team>.<code>), Anrufe (/api/calls/<team>.<kennung>/…) und OAuth-Rückwege (state=<team>.<…>) tragen die
  *   Team-Kennung vorn (server/tenant.ts). Eingehende Agenten-Mails (/api/mail/inbound) gehen an das Team, dem die
  *   Empfängeradresse gehört (aus den Datenbanken der Teams gelesen, server/agentmail.ts). Alles andere
  *   (Startseite, Oberfläche) geht an das Haupt-Team.
@@ -215,6 +215,7 @@ async function route(req: http.IncomingMessage): Promise<Target> {
   const url = new URL(req.url ?? '/', 'http://gateway');
   const p = url.pathname;
   if (p.startsWith('/api/hooks/')) return { proc: procs.get(byPrefix(decodeURIComponent(p.slice('/api/hooks/'.length))))! };
+  if (p.startsWith('/api/calls/')) return { proc: procs.get(byPrefix(decodeURIComponent(p.slice('/api/calls/'.length).split('/')[0])))! };
   if (p.startsWith('/api/pair/')) return { proc: procs.get(byPrefix(decodeURIComponent(p.slice('/api/pair/'.length))))! };
   if (p === '/api/oauth/callback') return { proc: procs.get(byPrefix(url.searchParams.get('state')))! };
   const isApi = p.startsWith('/api/') || req.headers.upgrade?.toLowerCase() === 'websocket';

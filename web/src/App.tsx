@@ -207,7 +207,9 @@ export function App() {
   else if (route === 'settings' || route === 'provider' || route === 'freiraum' || route === 'autopilot') view = <Settings s={s} section={route === 'provider' ? 'modelle' : route === 'freiraum' || route === 'autopilot' ? 'freiraum' : arg} onKeys={() => setKeys(true)} models={<Provider s={s} />} freiraum={<Freiraum s={s} />} />;
   else if (route === 'vault') view = <Vault s={s} />;
   else if (route === 'arbeit') view = <VwPage s={s} sec={arg ?? 'postfach'} arg={sub} onKeys={() => setKeys(true)} />;
-  else view = <Home s={s} menuOpen={wsm} onMenu={() => setWsm(!wsm)} />;
+  // Schmal gibt es kein Verwaltungsfenster: #/verwaltung/<bereich> zeigt den Bereich als eigene Seite.
+  else if (route === 'verwaltung') view = <VwPage s={s} sec={arg ?? 'allgemein'} arg={sub} onKeys={() => setKeys(true)} />;
+  else view = <MHome s={s} menu={wsm} onMenu={() => setWsm(!wsm)} />;
   if (!narrow) {
     const close = () => go(behind.current.filter(Boolean).join('/') || 'home');
     const wide = agent ? <G2AgentView s={s} agent={agent} rest={managing || hiring || grouping ? behind.current : raw} key={agent.id} />

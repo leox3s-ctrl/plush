@@ -45,7 +45,7 @@ const keyFor: JWTVerifyGetKey = async (header, token) => {
 };
 
 /** Aufrufe von außen, die ihr eigenes Geheimnis mitbringen (Webhook-Token, OAuth-state). */
-const PUBLIC = [/^\/api\/hooks\/[^/]+$/, /^\/api\/pair\/[^/]+$/, /^\/api\/mail\/inbound$/, /^\/api\/oauth\/callback$/, /^\/api\/oauth\/client-metadata$/];
+const PUBLIC = [/^\/api\/hooks\/[^/]+$/, /^\/api\/pair\/[^/]+$/, /^\/api\/calls\/[^/]+\/[a-z]+$/, /^\/api\/mail\/inbound$/, /^\/api\/oauth\/callback$/, /^\/api\/oauth\/client-metadata$/];
 
 export const requireAuth: MiddlewareHandler = async (c, next) => {
   if (!authOn || PUBLIC.some((r) => r.test(c.req.path))) return next();

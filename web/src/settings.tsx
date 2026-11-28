@@ -1,4 +1,5 @@
 import { PairSection } from './pair';
+import { PhoneSection } from './phone';
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { call, useOffline, type State } from './api';
 import { deskTry, inDesktop, inIOS } from './desktop';
@@ -207,7 +208,7 @@ export function Settings({ s, section, onKeys, models, freiraum, bare }: { s: St
       {cur.id === 'modelle' && models}
       {cur.id === 'freiraum' && freiraum}
       {cur.id === 'darstellung' && <LookSection />}
-      {cur.id === 'benachrichtigungen' && <><AlertsSection /><TelegramApprovals s={s} /><QuietSection s={s} /></>}
+      {cur.id === 'benachrichtigungen' && <><AlertsSection /><TelegramApprovals s={s} /><PhoneSection s={s} /><QuietSection s={s} /></>}
       {cur.id === 'daten' && <DataSection s={s} />}
       {cur.id === 'desktop' && <DesktopSection />}
       {cur.id === 'handy' && <PairSection />}
@@ -574,10 +575,10 @@ function QuietSection({ s }: { s: State }) {
   const now = q.on && f !== t && (f < t ? m >= f && m < t : m >= f || m < t);
   return (
     <section className="card">
-      <h3>Ruhezeiten für Telegram</h3>
+      <h3>Ruhezeiten für Telegram und Anrufe</h3>
       <AdminOnly s={s} what="die Ruhezeiten" />
-      <Toggle on={q.on} title="Telegram nachts stumm" disabled={!admin} onClick={() => set({ on: !q.on })}
-        sub={!tg ? 'Gilt für Freigaben per Telegram. Verbinde dafür oben den Bot.' : 'Freigaben warten im Postfach und kommen gesammelt aufs Handy, sobald die Ruhezeit endet.'}>
+      <Toggle on={q.on} title="Nachts stumm" disabled={!admin} onClick={() => set({ on: !q.on })}
+        sub={!tg ? 'Gilt für Freigaben per Telegram. Verbinde dafür oben den Bot.' : 'Freigaben warten im Postfach und kommen gesammelt aufs Handy, sobald die Ruhezeit endet. Angerufen wird in der Ruhezeit nie.'}>
         <div className="times">
           <label>von<input type="time" value={ft.from} disabled={!admin} onChange={(e) => time('from', e.target.value)} /></label>
           <label>bis<input type="time" value={ft.to} disabled={!admin} onChange={(e) => time('to', e.target.value)} /></label>
