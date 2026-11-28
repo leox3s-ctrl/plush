@@ -66,6 +66,9 @@ export type Task = { goal: string; plan?: PlanStep[]; rounds?: number; createdAt
 export type Thread = { id: string; agentId: string; title: string; main?: boolean; routineId?: string; sessionId?: string; createdAt: number; updatedAt: number;
   /** Tokens the model read as context on its last call in this thread (input + cache). Grows with every turn. */
   ctx?: number;
+  /** Feste Grundlast jeder Nachricht in diesem Gespräch (Systemprompt mit Wissen, Werkzeuge, Verbindungen), gemessen am Ende des letzten Laufs.
+   *  Ein neues Gespräch ändert daran nichts; den Verlauf fasst Claude Code selbst zusammen (CTX_WINDOW in runtime.ts). */
+  ctxBase?: { total: number; prompt: number; tools: number; top: { name: string; tokens: number }[] };
   /** Telegram chat this conversation belongs to (chat über Telegram). */
   tgChat?: string;
   /** Hidden thread of one member in a group chat: the agent's own session for that group. */

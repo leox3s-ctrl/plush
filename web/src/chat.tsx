@@ -3,7 +3,6 @@ import { call, callWithProgress, clock, dur, ago, type State, type AgentT, type 
 import { Bot, BotLink, Icon, Md, Sheet, Fold } from './ui';
 import { Select } from './select';
 import { go, act, toast, modelOpts, modelShown, typing, calm, markSeen } from './bus';
-import { newThread } from './threads';
 import { TaskPlan } from './task';
 import { saveSynced } from './sync';
 import { useRecorder, RecordBar, VoiceNote, canRecord } from './voice';
@@ -436,26 +435,28 @@ export function UpChip({ f, onRemove }: { f: UpItem; onRemove: () => void }) {
   );
 }
 
-/* ---------------- long conversations ---------------- */
-/** From this context size on, every message re-sends a lot of history. A fresh conversation is cheaper. */
-const CTX_WARN = 80_000;
-const CTX_KEY = 'tw-ctx-ok';
-const ctxOk = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(CTX_KEY) || '{}'); } catch { return {}; } };
-const kTok = (n: number) => `${Math.round(n / 1000)} Tsd.`;
+/* ---------------- Grundlast ---------------- */
+/* Den wachsenden Verlauf fasst der Server ab rund 117 Tsd. Tokens selbst zusammen (CTX_WINDOW in server/runtime.ts).
+   Ein Hinweis lohnt sich nur noch, wenn schon die feste Grundlast jeder Nachricht groß ist; daran ändert ein neues Gespräch nichts. */
+const BASE_WARN = 40_000;
+const BASE_KEY = 'tw-base-ok';
+const baseOk = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(BASE_KEY) || '{}'); } catch { return {}; } };
+const kTok = (n: number) => `${Math.max(1, Math.round(n / 1000))} Tsd.`;
 
-/** Offers a new conversation once the context has grown large. "Später" hides it until it has grown another half. */
-function LongContext({ agent, thread }: { agent: AgentT; thread?: ThreadT }) {
-  const [ok, setOk] = useState(ctxOk);
-  const ctx = thread?.ctx ?? 0;
-  const muted = ok[thread?.id ?? ''];
-  if (!thread || ctx < CTX_WARN || (muted && ctx < muted * 1.5)) return null;
-  const later = () => { const next = { ...ctxOk(), [thread.id]: ctx }; saveSynced(CTX_KEY, next); setOk(next); };
+/** Zeigt einmal pro Agent, woraus die Grundlast besteht. „Verstanden“ blendet ihn aus, bis sie um die Hälfte wächst. */
+function HeavyBase({ agent, thread }: { agent: AgentT; thread?: ThreadT }) {
+  const [ok, setOk] = useState(baseOk);
+  const b = thread?.ctxBase;
+  const muted = ok[agent.id];
+  if (!b || b.total < BASE_WARN || (muted && b.total < muted * 1.5)) return null;
+  const later = () => { const next = { ...baseOk(), [agent.id]: b.total }; saveSynced(BASE_KEY, next); setOk(next); };
+  const parts = [...b.top.filter((t) => t.tokens >= 3000).map((t) => `${t.name} ${kTok(t.tokens)}`), b.prompt >= 8000 ? `Anweisungen und Wissen ${kTok(b.prompt)}` : ''].filter(Boolean);
   return (
     <div className="long-ctx" role="status">
       <Icon n="spark" size={14} />
-      <span className="grow"><b>Dieses Gespräch ist lang geworden.</b> Jede Nachricht schickt rund {kTok(ctx)} Tokens Verlauf mit, das kostet bei jedem Schritt. Ein neues Gespräch fängt schlank an, das Wissen bleibt.</span>
-      <button className="btn small" onClick={() => newThread(agent.id)}><Icon n="plus" size={13} />Neues Gespräch</button>
-      <button className="btn ghost small" onClick={later}>Später</button>
+      <span className="grow"><b>Jede Nachricht an {agent.name} trägt rund {kTok(b.total)} Tokens Grundlast.</b>{parts.length ? ` Am meisten: ${parts.join(', ')}${parts.at(-1)!.endsWith('.') ? '' : '.'}` : ''} Ein neues Gespräch ändert daran nichts; weniger freigegebene Verbindungen oder kürzeres Wissen schon.</span>
+      <button className="btn small" onClick={() => go(`a/${agent.id}/setup`)}>Verbindungen ansehen</button>
+      <button className="btn ghost small" onClick={later}>Verstanden</button>
     </div>
   );
 }
@@ -601,7 +602,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
         </div>
       </div>
       {elsewhere && <div className="elsewhere"><span className="dot live" /><span className="grow">{agent.name} arbeitet gerade in <b>„{elsewhere.title}“</b>. Neue Aufträge hier gehen, sobald das fertig ist.</span><button className="btn ghost small" onClick={() => go(elsewhere.groupId ? `g/${elsewhere.groupId}` : `a/${agent.id}/${elsewhere.id}`)}>Ansehen</button></div>}
-      {!busy && <LongContext agent={agent} thread={s.threads?.find((t) => t.id === threadId)} />}
+      {!busy && <HeavyBase agent={agent} thread={s.threads?.find((t) => t.id === threadId)} />}
       {g2 ? g2({ busy: agentBusy, busyHere: busy, elsewhere: elsewhere?.title, asks: openAp, run: busy ? cur : undefined, api: composer, onSend: send, threadId })
         : <Composer s={s} agent={agent} busy={agentBusy} elsewhere={elsewhere?.title} waits={busy && openAp.length > 0} api={composer} onSend={send} />}
       {preview && <FilePreview f={preview} close={() => setPreview(null)} />}

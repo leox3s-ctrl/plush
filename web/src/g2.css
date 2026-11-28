@@ -84,7 +84,7 @@
 .g2 .bot .ball { filter: none; }
 
 /* ---------------- Seitenleiste ---------------- */
-.g2-side { width: 264px; flex: none; background: var(--g-side); display: flex; flex-direction: column; padding: var(--s3) var(--s2); gap: var(--s1); transition: width 0.2s ease; overflow: hidden; }
+.g2-side { width: var(--side-w, 264px); flex: none; background: var(--g-side); display: flex; flex-direction: column; padding: var(--s3) var(--s2); gap: var(--s1); transition: width 0.2s ease; overflow: hidden; }
 .g2-side-top { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s1) var(--s3) var(--s2); }
 .g2-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.01em; font-size: 15px; white-space: nowrap; color: var(--g-text); }
 .g2-mark { width: 22px; height: 22px; border-radius: 7px; background: var(--g-text); position: relative; flex: none; }
@@ -135,6 +135,13 @@
 :root.g2 .g2-tree .thr-main em.live { color: var(--g-text2); }
 :root.g2 .g2-tree .ttree .thr-new { background: none; box-shadow: none; }
 :root.g2 .g2-tree .ttree .thr-new:hover { background: var(--g-hover); box-shadow: none; }
+/* Umbenennen und Löschen: groß genug zum Treffen, Löschen färbt sich beim Drüberfahren rot. */
+:root.g2 .g2-tree .thr-act { gap: 2px; padding-right: 4px; align-items: center; }
+:root.g2 .g2-tree .thr-act .mini { width: 30px; height: 30px; border-radius: 8px; color: var(--g-mut); }
+:root.g2 .g2-tree .thr-act .mini:hover { background: var(--g-surf2); color: var(--g-text); }
+:root.g2 .g2-tree .thr-act .mini:last-child:not(:first-child):hover { color: var(--g-bad); background: color-mix(in srgb, var(--g-bad) 14%, transparent); }
+:root.g2 .g2-tree .thr-act .mini.danger { width: auto; padding: 0 10px; color: var(--g-bad); background: color-mix(in srgb, var(--g-bad) 14%, transparent); }
+:root.g2 .g2-tree .thr-act .mini.danger small { font-size: 12.5px; }
 
 .g2-side-foot { border-top: 1px solid var(--g-line); padding-top: var(--s2); margin-top: var(--s1); }
 .g2-me { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border-radius: 10px; text-align: left; color: var(--g-mut); }
@@ -143,6 +150,10 @@
 .g2-me b { font-weight: 500; display: block; font-size: 13.5px; color: var(--g-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g2-me small { color: var(--g-faint); font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g2-side.col { width: 60px; }
+/* Breite ziehen: Griff an der Kante, während des Ziehens ohne Übergang, damit die Leiste der Maus folgt. */
+.app.g2 { position: relative; }
+.app.g2 .side-resize:hover::after, .app.g2 .side-resize:focus-visible::after, .resizing .app.g2 .side-resize::after { background: var(--g-line2); }
+.resizing .g2-side { transition: none; }
 .g2-side.col .hide-col { display: none; }
 .g2-side.col .g2-chats { visibility: hidden; }
 .g2-side.col .g2-side-top { padding-left: 6px; }

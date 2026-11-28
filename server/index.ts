@@ -609,7 +609,7 @@ api.delete('/me', async (c) => {
 
 // ---- persönlich: Darstellung, Onboarding, Gelesen-Stand pro Mitglied (folgt dir über Browser und Mac-App) ----
 /** Dieselbe Liste wie SYNCED in web/src/sync.ts. */
-const PERSONAL_KEYS = new Set(['tw-prefs', 'tw-onboarding-v2', 'tw-seen', 'tw-ctx-ok', 'tw-act-seen', 'tw-act-open']);
+const PERSONAL_KEYS = new Set(['tw-prefs', 'tw-onboarding-v2', 'tw-seen', 'tw-base-ok', 'tw-act-seen', 'tw-act-open']);
 const PERSONAL_MAX = 256 * 1024;
 api.patch('/me/personal', async (c) => {
   const b = await c.req.json().catch(() => null);

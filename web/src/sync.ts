@@ -7,7 +7,7 @@ import { authHeaders, tokenNow } from './auth';
  * Schlüssel sind die bisherigen localStorage-Namen. Was am Gerät hängt (Breite der Seitenleiste,
  * Zeitraum der Aktivität, Mitteilungs-Erlaubnis), bleibt bewusst lokal.
  */
-export const SYNCED = ['tw-prefs', 'tw-onboarding-v2', 'tw-seen', 'tw-ctx-ok', 'tw-act-seen', 'tw-act-open'] as const;
+export const SYNCED = ['tw-prefs', 'tw-onboarding-v2', 'tw-seen', 'tw-base-ok', 'tw-act-seen', 'tw-act-open'] as const;
 export type SyncKey = (typeof SYNCED)[number];
 
 /** Wem die lokalen Werte in diesem Browser gehören. Fehlt bei Daten von vor der Umstellung. */

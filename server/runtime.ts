@@ -43,6 +43,8 @@ export const isBusy = (agentId: string) => running.has(agentId);
 setBusyCheck(isBusy);
 
 /** Environment for the Claude Code process: your login, a server token or an API key. */
+/** Fenster, ab dem Claude Code den Verlauf eines Gesprächs selbst zusammenfasst (Mindestwert 100 000). */
+const CTX_WINDOW = 150_000;
 function childEnv() {
   const env: Record<string, string | undefined> = { ...process.env };
   for (const k of Object.keys(env)) if (k.startsWith('CLAUDE') && k !== 'CLAUDE_CODE_OAUTH_TOKEN' && k !== 'CLAUDE_CONFIG_DIR') delete env[k];
@@ -53,6 +55,9 @@ function childEnv() {
   // Agents only get the connectors Teamwerk hands them. Without this, Claude Code pulls in every
   // claude.ai connector of the logged-in account and inlines all their tool definitions (~580k tokens).
   env.ENABLE_CLAUDEAI_MCP_SERVERS = 'false';
+  // Die Modelle haben ein Fenster von 1 Mio. Tokens; Claude Code fasst den Verlauf von sich aus erst kurz davor zusammen.
+  // Bis dahin schickt jede Nachricht den ganzen Verlauf mit. Mit diesem Fenster fasst es ab rund 117 Tsd. zusammen (150 Tsd. minus Puffer).
+  env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = String(CTX_WINDOW);
   const s = secrets();
   const mode = db.settings.provider;
   if (mode === 'custom') {
@@ -1127,8 +1132,13 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   live.inject = (t) => { if (closed || abort.signal.aborted) return false; inbox.push(userMsg(t, 'next')); wake?.(); return true; };
   abort.signal.addEventListener('abort', close, { once: true });
   try {
-    for await (const m of query({ prompt: input(), options }) as AsyncIterable<any>) {
-      if (m.type === 'stream_event' && !m.parent_tool_use_id) {
+    const q = query({ prompt: input(), options });
+    for await (const m of q as AsyncIterable<any>) {
+      if (m.type === 'system' && m.subtype === 'compact_boundary') {
+        const meta = m.compact_metadata ?? {};
+        console.log(`[kontext] ${agent.name}: Verlauf zusammengefasst (${meta.trigger ?? '?'}, ${meta.pre_tokens ?? '?'} → ${meta.post_tokens ?? '?'} Tokens)`);
+        post({ agentId: agent.id, threadId: thread.id, from: 'system', text: 'Älterer Verlauf zusammengefasst, damit jede Nachricht schlank bleibt. Das Wichtigste bleibt im Gedächtnis.', runId: run.id });
+      } else if (m.type === 'stream_event' && !m.parent_tool_use_id) {
         const ev = m.event;
         if (ev.type === 'message_start' && live.text) { live.text += '\n\n'; }
         if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { live.text += ev.delta.text; push(); }
@@ -1164,6 +1174,9 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         const u = m.usage ?? {};
         run.tokens = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0);
         if (m.session_id) thread.sessionId = m.session_id;
+        // Grundlast messen, solange die Sitzung offen ist (lokale Schätzung, kein API-Aufruf).
+        const base = await Promise.race([q.getContextUsage({ detail: 'summary' }).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
+        if (base) thread.ctxBase = baseOf(base, (key) => (key === 'team' ? 'Teamwerk-Werkzeuge' : key === PC ? 'Eigener Rechner' : key === AGENT_MAIL_KEY ? 'Eigene E-Mail' : mails.get(key)?.name ?? cons.get(key)?.con.name ?? key));
         close();
         // A later turn (an instruction that came in as the answer was being written) has the whole context and answers in full.
         if (m.subtype === 'success' && !m.is_error) { final = m.result || final; noteRun(true); }
@@ -1206,6 +1219,18 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   if (run.reportTo && alive) reportBack(agent, run, text, err && !final ? err : undefined, stopped);
   // Skipped orders (a stopped group round) return null; then the next one gets its turn.
   while (!running.has(agent.id)) { const next = queues.get(agent.id)?.shift(); if (!next) break; next(); }
+}
+
+/** Feste Grundlast aus der Kontext-Aufschlüsselung von Claude Code: Systemprompt (mit Wissen), Werkzeuge und die schwersten Verbindungen. */
+function baseOf(u: any, label: (serverKey: string) => string): NonNullable<Thread['ctxBase']> {
+  const cat = (re: RegExp) => (u.categories ?? []).filter((c: any) => c.kind === 'used' && re.test(c.name)).reduce((n: number, c: any) => n + (c.tokens ?? 0), 0);
+  const prompt = cat(/system prompt/i);
+  const tools = cat(/tools/i);
+  const per = new Map<string, number>();
+  // Die Antwort kommt in camelCase (mcpTools/serverName), die Typen nennen snake_case; beides lesen.
+  for (const t of u.mcpTools ?? u.mcp_tools ?? []) { const k = t.serverName ?? t.server_name; if (k) per.set(k, (per.get(k) ?? 0) + (t.tokens ?? 0)); }
+  const top = [...per].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => ({ name: label(k), tokens: n }));
+  return { total: prompt + tools, prompt, tools, top };
 }
 
 /** Höchstens so viele Rückmeldungen von Kollegen pro Aufgabe, damit sich zwei Agenten nicht endlos Arbeit zuschieben. */

@@ -51,7 +51,7 @@ const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose
 const cycleTheme = () => setPrefs({ theme: nextTheme(getPrefs().theme) });
 
 /* Sidebar width: drag the edge, arrow keys when focused, double-click resets. Stored per browser. */
-const SIDE = { def: 280, min: 200, max: 480 };
+const SIDE = { def: 264, min: 200, max: 480 };
 const clampW = (w: number) => Math.round(Math.min(SIDE.max, Math.max(SIDE.min, w)));
 function useSideWidth(): [number, (w: number) => void] {
   const [w, setW] = useState(() => { try { const v = Number(localStorage.getItem('tw-side-w')); return v ? clampW(v) : SIDE.def; } catch { return SIDE.def; } });
@@ -208,8 +208,9 @@ export function App() {
         : route === 'arbeit' ? <G2Page><VwPage s={s} sec={arg!} arg={sub} onKeys={() => setKeys(true)} key={arg} /></G2Page>
           : <G2Home s={s} />;
     return (
-      <div className={'app g2' + (sideOn ? '' : ' g2-col')} ref={appRef}>
+      <div className={'app g2' + (sideOn ? '' : ' g2-col')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
         <G2Side s={s} route={route} arg={arg} sub={sub} collapsed={!sideOn} toggle={() => setSideOn(!sideOn)} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />
+        {sideOn && <Resizer width={sideW} set={setSideW} app={appRef} />}
         <main className="g2-main">
           {offline && <div className="banner">Die Verbindung zum Server ist unterbrochen. Sie wird automatisch wieder aufgebaut.</div>}
           {wide}

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { call, ago, threadsOf, threadOf, type State, type AgentT, type ThreadT } from './api';
 import { Icon } from './ui';
 import { go, act, toast } from './bus';
+import { softDelete, usePending } from './softdel';
 
 /** A new conversation this browser asked for; its row unfolds gently when it shows up. */
 let expected: { agentId: string; at: number } | null = null;
@@ -55,14 +56,16 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
     setFresh(added.id);
   });
   const rename = (t: ThreadT, v: string) => { setEdit(null); if (v.trim() && v.trim() !== t.title) act(call('PATCH', `/threads/${t.id}`, { title: v.trim() })); };
+  // Nebengespräche: ein Klick, weg, mit „Rückgängig“ im Hinweis. Das Hauptgespräch bleibt bestehen, nur der Verlauf wird geleert; das fragt einmal nach.
+  const gone = usePending();
   const del = (t: ThreadT) => {
+    if (!t.main) {
+      if (t.id === current) go('a/' + agent.id);
+      return softDelete(t.id, `/threads/${t.id}`, `„${t.title}“`);
+    }
     if (sure !== t.id) return setSure(t.id);
     setSure(null);
-    act(call<{ cleared?: boolean }>('DELETE', `/threads/${t.id}`)).then((r) => {
-      if (!r) return;
-      toast(r.cleared ? `Verlauf von „${t.title}“ geleert.` : `„${t.title}“ gelöscht.`);
-      if (t.id === current && !t.main) go('a/' + agent.id);
-    });
+    act(call<{ cleared?: boolean }>('DELETE', `/threads/${t.id}`)).then((r) => { if (r) toast(`Verlauf von „${t.title}“ geleert.`); });
   };
   // Newest or most recently active on top, the main conversation included: a new one lands at the very top.
   // Leere Nebengespräche bleiben unsichtbar, solange sie nicht offen sind; „Neues Gespräch“ nimmt dann so eins wieder auf, statt das nächste anzulegen.
@@ -76,8 +79,8 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
     if (blank) { if (title) act(call('PATCH', `/threads/${blank.id}`, { title })); open(blank); }
     else newThread(agent.id, title ? { title } : {});
   };
-  const mine = threads.filter((t) => !t.routineId && (!empty(t) || t.id === current)).sort((a, b) => b.updatedAt - a.updatedAt);
-  const auto = threads.filter((t) => t.routineId);
+  const mine = threads.filter((t) => !t.routineId && !gone(t.id) && (!empty(t) || t.id === current)).sort((a, b) => b.updatedAt - a.updatedAt);
+  const auto = threads.filter((t) => t.routineId && !gone(t.id));
   // Lange Listen klappen ein: die neuesten, dazu immer das offene und alles, was gerade arbeitet oder wartet.
   const [all, setAll] = useState(false);
   const keep = (t: ThreadT, i: number) => i < LIMIT - 1 || t.id === current || busyIn === t.id || waitIn.has(t.id);
@@ -104,12 +107,12 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
         )}
         {edit !== t.id && (
           <span className="thr-act">
-            <button className="mini" title="Umbenennen" aria-label={`„${t.title}“ umbenennen`} onClick={() => setEdit(t.id)}><Icon n="edit" size={13} /></button>
+            <button className="mini" title="Umbenennen" aria-label={`„${t.title}“ umbenennen`} onClick={() => setEdit(t.id)}><Icon n="edit" size={15} /></button>
             {(!t.main || n > 0 || t.hasSession) && (
               <button className={'mini' + (sure === t.id ? ' danger' : '')}
-                title={sure === t.id ? (t.main ? 'Noch einmal klicken: Verlauf leeren' : 'Noch einmal klicken zum Löschen') : t.main ? 'Verlauf leeren (das Hauptgespräch bleibt, weil es Übergaben bekommt)' : 'Löschen'}
+                title={sure === t.id ? 'Noch einmal klicken: Verlauf leeren' : t.main ? 'Verlauf leeren (das Hauptgespräch bleibt, weil es Übergaben bekommt)' : 'Löschen (lässt sich kurz rückgängig machen)'}
                 aria-label={t.main ? `Verlauf von „${t.title}“ leeren` : `„${t.title}“ löschen`} onClick={() => del(t)}>
-                {sure === t.id ? <small>{t.main ? 'Leeren?' : 'Löschen?'}</small> : <Icon n="trash" size={13} />}
+                {sure === t.id ? <small>Leeren?</small> : <Icon n="trash" size={15} />}
               </button>
             )}
           </span>
