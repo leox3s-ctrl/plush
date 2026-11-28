@@ -11,3 +11,11 @@
 .pair-note.bad { color: var(--bad); }
 .pair-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .pair-foot .mut { flex: 1; min-width: 200px; }
+.pair-ok { display: flex; gap: 16px; align-items: center; padding: 8px 4px; }
+.pair-ok-ic { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--g-acc-soft, var(--signal-soft)); color: var(--g-acc, var(--signal)); }
+.pair-ok b { font-size: 17px; font-weight: 600; color: var(--fg); }
+.pair-ok p { margin: 4px 0 0; font-size: 14px; }
+.pair-devs { display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-top: 12px; gap: 2px; }
+.pair-devs-h { font-size: 12.5px; font-weight: 600; color: var(--mut); margin-bottom: 4px; }
+.pair-dev { display: flex; align-items: center; gap: 10px; height: 34px; color: var(--fg2); font-size: 14px; }
+.pair-dev .grow { flex: 1; }

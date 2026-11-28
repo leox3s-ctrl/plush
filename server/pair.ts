@@ -14,6 +14,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { scoped, TENANT } from './tenant.ts';
+import { db, save } from './store.ts';
 
 const BASE = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -37,13 +38,23 @@ export function issuePair(memberId: string, email: string) {
   return { code: scoped(secret), expiresAt: expires, login: pairLogin };
 }
 
+/** Gerätename aus dem User-Agent der einlösenden Seite. */
+const deviceName = (ua = '') => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android-Handy' : /Macintosh/.test(ua) ? 'Mac' : 'Gerät');
+
+/** Verbundene Geräte eines Mitglieds, neueste zuerst (für die Seite „Handy verbinden“). */
+export const devicesOf = (memberId: string) => (db.devices ?? []).filter((d) => d.memberId === memberId).sort((a, b) => b.at - a.at).slice(0, 10).map(({ name, at }) => ({ name, at }));
+
 /** Löst einen Code ein. Ergebnis: Fehlertext, oder bei Anmeldung der Token für supabase.auth.verifyOtp. */
-export async function redeemPair(code: string): Promise<{ error: string } | { tokenHash?: string; email?: string }> {
+export async function redeemPair(code: string, ua?: string): Promise<{ error: string } | { tokenHash?: string; email?: string }> {
   sweep();
   const secret = TENANT && code.startsWith(TENANT + '.') ? code.slice(TENANT.length + 1) : code;
   const p = codes.get(secret);
   if (!p) return { error: 'Der QR-Code ist abgelaufen oder wurde schon benutzt. Lass dir am PC einen neuen zeigen.' };
   codes.delete(secret);
+  // Merken, damit der PC sofort „verbunden“ zeigt; ein Gerät pro Name und Mitglied, das neueste zählt.
+  const name = deviceName(ua);
+  db.devices = [...(db.devices ?? []).filter((d) => !(d.memberId === p.memberId && d.name === name)), { memberId: p.memberId, name, at: Date.now() }].slice(-50);
+  save();
   if (!pairLogin || !p.email) return {};
   try {
     const r = await fetch(`${BASE}/auth/v1/admin/generate_link`, {

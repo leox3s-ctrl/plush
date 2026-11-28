@@ -84,35 +84,28 @@ type Row = { key: string; to: string; title: string; preview: string; ts: number
 function chatRows(s: State, seen: Record<string, number>, gone: (id: string) => boolean, admin: boolean): Row[] {
   const asks = openAsks(s);
   const rows: Row[] = [];
+  // Ein Eintrag pro Agent, wie die Seitenleiste am Mac. Seine Gespräche erreicht man im Chat über den Stift oben rechts.
   for (const a of s.agents) {
     if (gone(a.id)) continue;
     const look = lookOf(s, a);
-    const threads = threadsOf(s, a.id);
-    const unread = unreadOf(s, seen, a.id);
-    let newest: Row | null = null;
-    for (const t of threads) {
-      const msgs = s.messages.filter((m) => m.agentId === a.id && !m.groupId && (m.threadId ?? 't_' + a.id) === t.id && m.from !== 'system');
-      const last = msgs[msgs.length - 1];
-      // Leere Nebengespräche zeigen wir nicht; das Hauptgespräch steht immer da (sonst fände man neue Agenten nicht).
-      if ((!last && !t.main) || gone(t.id)) continue;
-      const mine = asks.filter((x) => !x.groupId && x.a.agentId === a.id && (x.threadId === t.id || (t.main && x.threadId === 't_' + a.id)));
-      const runningHere = look === 'running' && s.runs.some((r) => r.agentId === a.id && r.status === 'running' && (r.threadId ?? 't_' + a.id) === t.id);
-      const r: Row = {
-        key: t.id,
-        to: t.main ? 'a/' + a.id : `a/${a.id}/${t.id}`,
-        title: t.main ? a.name : `${a.name} · ${t.title}`,
-        preview: runningHere ? nowOf(s, a, look) : mine.length ? (mine[0].a.kind === 'question' ? 'Hat eine Frage an dich' : `Wartet auf dein Ja · ${mine[0].a.title}`) : last ? (last.from === 'user' ? 'Du: ' : '') + short(last.text) : shortRole(a) || a.role,
-        ts: Math.max(last?.ts ?? 0, t.updatedAt ?? 0, mine[0]?.a.ts ?? 0) || a.createdAt,
-        av: <Av a={a} look={runningHere ? 'running' : mine.length ? 'waiting' : look === 'error' ? 'error' : undefined} size={44} />,
-        asks: mine.length, unread: 0, live: runningHere,
-        // Hauptgespräch = der Agent selbst (Anheften, Entlassen); Nebengespräche lassen sich löschen.
-        acts: t.main ? agentActs(a, admin) : [{ label: 'Löschen', icon: 'trash', tone: 'bad', run: () => softDelete(t.id, `/threads/${t.id}`, `„${t.title}“`) }],
-      };
-      rows.push(r);
-      if (!newest || r.ts > newest.ts) newest = r;
-    }
-    // Ungelesenes zählt pro Agent: die Zahl steht am neuesten Gespräch.
-    if (newest) newest.unread = unread;
+    const threads = threadsOf(s, a.id).filter((t) => !gone(t.id));
+    const tid = (m: { threadId?: string }) => m.threadId ?? 't_' + a.id;
+    const last = [...s.messages].reverse().find((m) => m.agentId === a.id && !m.groupId && m.from !== 'system' && threads.some((t) => t.id === tid(m)));
+    const lastThread = last ? threads.find((t) => t.id === tid(last)) : undefined;
+    const mine = asks.filter((x) => !x.groupId && x.a.agentId === a.id);
+    // Wartet eine Anfrage, führt der Tipp in das Gespräch, in dem sie steht, sonst ins zuletzt offene.
+    const askThread = mine.length ? threads.find((t) => t.id === mine[0].threadId) : undefined;
+    const to = askThread ? (askThread.main ? 'a/' + a.id : `a/${a.id}/${askThread.id}`) : agentPath(s, a.id);
+    const running = look === 'running';
+    const text = last ? (last.from === 'user' ? 'Du: ' : '') + short(last.text) : shortRole(a) || a.role;
+    rows.push({
+      key: a.id, to, title: a.name,
+      preview: running ? nowOf(s, a, look) : mine.length ? (mine[0].a.kind === 'question' ? 'Hat eine Frage an dich' : `Wartet auf dein Ja · ${mine[0].a.title}`)
+        : lastThread && !lastThread.main ? `${lastThread.title}: ${text}` : text,
+      ts: Math.max(last?.ts ?? 0, mine[0]?.a.ts ?? 0) || a.createdAt,
+      av: <Av a={a} look={look} size={44} />,
+      asks: mine.length, unread: unreadOf(s, seen, a.id), live: running, acts: agentActs(a, admin),
+    });
   }
   for (const g of s.groups ?? []) {
     const last = [...s.messages].reverse().find((m) => m.groupId === g.id && (m.from === 'agent' || m.from === 'user'));

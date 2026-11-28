@@ -230,6 +230,8 @@ export type DB = {
   /** Persönliches pro Mitglied (Darstellung, Onboarding, Gelesen-Stand), Schlüssel = Member-ID, '' ohne Anmeldung.
    *  Geht nie in /state an alle, nur das eigene als `mine`. */
   personal: Record<string, Record<string, unknown>>;
+  /** Handys, die sich per QR-Code verbunden haben (server/pair.ts), damit man am PC sieht, wer verbunden ist. */
+  devices?: { memberId: string; name: string; at: number }[];
 };
 
 export const uid = (p = '') => p + randomUUID().replace(/-/g, '').slice(0, 10);
@@ -339,6 +341,7 @@ function migrate(d: DB): DB {
   for (const g of d.groups) delete g.live;
   if (!Array.isArray(d.members)) d.members = [];
   if (!d.personal || typeof d.personal !== 'object' || Array.isArray(d.personal)) d.personal = {};
+  if (!Array.isArray(d.devices)) d.devices = [];
   for (const a of d.agents) if (a.sessionId && !d.threads.some((t) => t.agentId === a.id && t.main)) {
     d.threads.push({ id: 't_' + a.id, agentId: a.id, title: 'Hauptgespräch', main: true, sessionId: a.sessionId, createdAt: a.createdAt, updatedAt: Date.now() });
     a.sessionId = undefined;

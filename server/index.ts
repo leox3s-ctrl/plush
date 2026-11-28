@@ -2,7 +2,7 @@ import './env.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
-import { issuePair, redeemPair } from './pair.ts';
+import { issuePair, redeemPair, devicesOf } from './pair.ts';
 import { savePhone, phonePublic, testCall, signatureOk, callHook } from './calls.ts';
 import { requireAuth, assertSafeBind, authOn, isFixed, emailOk, nameFrom, deleteAuthUser } from './auth.ts';
 import { streamSSE } from 'hono/streaming';
@@ -1142,7 +1142,9 @@ api.post('/calls/:key/:step', async (c) => {
 // ---- Handy per QR-Code verbinden (pair.ts) ----
 api.post('/pair', (c) => { const m = actor(); return c.json(issuePair(m?.id ?? 'local', m?.email ?? '')); });
 // Öffentlich (auth.ts PUBLIC): der Einmal-Code ist das Geheimnis.
-api.post('/pair/:code', async (c) => { const r = await redeemPair(c.req.param('code')); return 'error' in r ? c.json(r, 400) : c.json(r); });
+api.post('/pair/:code', async (c) => { const r = await redeemPair(c.req.param('code'), c.req.header('user-agent')); return 'error' in r ? c.json(r, 400) : c.json(r); });
+// Wer ist schon verbunden? Eigene Adresse, damit sie nicht unter die öffentliche /pair/<code> fällt.
+api.get('/pairing', (c) => c.json({ devices: devicesOf(actor()?.id ?? 'local') }));
 
 // ---- tresor: values go in, never come out ----
 api.post('/vault', async (c) => { const r = createEntry(await c.req.json()); return typeof r === 'string' ? c.json({ error: r }, 400) : c.json(r); });

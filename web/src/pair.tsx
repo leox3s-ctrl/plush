@@ -32,18 +32,49 @@ function QR({ text, size = 220 }: { text: string; size?: number }) {
 
 const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 
+type Device = { name: string; at: number };
+const when = (ts: number) => { const d = new Date(ts), t = new Date(); const hm = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === t.toDateString() ? `heute ${hm}` : `${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}, ${hm}`; };
+
 export function PairSection() {
   const [p, setP] = useState<Pair | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
-  const fetchCode = () => { setErr(null); call<Pair>('POST', '/pair').then(setP, (e) => setErr(e.message)); };
+  const [devices, setDevices] = useState<Device[]>([]);
+  /** Seit wann dieser Code gezeigt wird: verbindet sich danach ein Gerät, zeigt die Seite die Bestätigung. */
+  const [since, setSince] = useState(Date.now());
+  const [done, setDone] = useState<Device | null>(null);
+  const fetchCode = () => { setErr(null); setDone(null); setSince(Date.now()); call<Pair>('POST', '/pair').then(setP, (e) => setErr(e.message)); };
+  // Solange die Seite offen ist, alle 2,5 Sekunden nachsehen, ob sich ein Handy verbunden hat.
+  useEffect(() => {
+    let stop = false;
+    const poll = () => call<{ devices: Device[] }>('GET', '/pairing').then((r) => { if (stop) return; setDevices(r.devices); const fresh = r.devices.find((d) => d.at >= since - 1000); if (fresh) setDone(fresh); }, () => {});
+    poll();
+    const t = setInterval(poll, 2500);
+    return () => { stop = true; clearInterval(t); };
+  }, [since]);
   useEffect(fetchCode, []);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   // Abgelaufen: still einen neuen holen, solange die Seite offen ist.
-  useEffect(() => { if (p && now > p.expiresAt) fetchCode(); }, [p, now > (p?.expiresAt ?? Infinity)]);
+  useEffect(() => { if (p && !done && now > p.expiresAt) fetchCode(); }, [p, now > (p?.expiresAt ?? Infinity)]);
   const left = p ? Math.max(0, Math.round((p.expiresAt - now) / 1000)) : 0;
   const link = p ? `teamwerk://connect?server=${encodeURIComponent(location.origin)}&code=${encodeURIComponent(p.code)}` : '';
 
+  const list = devices.length > 0 && (
+    <div className="pair-devs">
+      <div className="pair-devs-h">Verbundene Geräte</div>
+      {devices.map((d) => <div key={d.name} className="pair-dev"><Icon n="phone" size={16} /><span className="grow">{d.name}</span><span className="mut small">verbunden {when(d.at)}</span></div>)}
+    </div>
+  );
+  if (done) return (
+    <div className="card pair">
+      <div className="pair-ok">
+        <span className="pair-ok-ic"><Icon n="check" size={26} /></span>
+        <div><b>Dein {done.name} ist verbunden.</b><p className="mut">Die App ist jetzt mit diesem Teamwerk verbunden{p?.login ? ' und angemeldet' : ''}. Mitteilungen und Dynamic Island kommen über die App.</p></div>
+      </div>
+      {list}
+      <div className="pair-foot"><span className="grow" /><button className="g2-btn" onClick={fetchCode}><Icon n="plus" size={14} />Weiteres Gerät verbinden</button></div>
+    </div>
+  );
   return (
     <div className="card pair">
       <div className="pair-row">
@@ -60,6 +91,7 @@ export function PairSection() {
         <span className="mut small">{p ? `Gilt noch ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} Minuten, nur einmal. Zeig ihn niemandem, der nicht in dein Konto soll.` : 'Code wird geholt …'}</span>
         <button className="g2-btn" onClick={fetchCode}><Icon n="refresh" size={14} />Neuer Code</button>
       </div>
+      {list}
     </div>
   );
 }
