@@ -40,6 +40,20 @@ export function voiceMissing(): string | null {
 let chain: Promise<unknown> = Promise.resolve();
 const queued = <T>(f: () => Promise<T>): Promise<T> => { const p = chain.then(f, f); chain = p.catch(() => {}); return p; };
 
+/**
+ * Tempo: Greedy statt Beam-Suche (-bs 1 -bo 1) und bei kurzen Aufnahmen ein kleineres Audiofenster (-ac).
+ * Whisper rechnet sonst immer ein volles 30-s-Fenster (1500 Schritte), auch für 5 s Sprache.
+ * Gemessen auf dem VPS (4 vCPU): 5-s-Nachricht 6,4 s → 1,8 s, 20 s → 10,7 s → 5 s, Text gleich.
+ * Über 28 s bleibt das Fenster voll, weil -ac für jedes 30-s-Stück gilt.
+ */
+function speedArgs(wav: string): string[] {
+  const args = ['-bs', '1', '-bo', '1'];
+  let sec = Infinity;
+  try { sec = (fs.statSync(wav).size - 44) / 32_000; } catch { /* volles Fenster */ } // 16 kHz, 16 bit, mono
+  if (sec + 2 < 30) args.push('-ac', String(Math.max(256, Math.ceil(((sec + 2) / 30) * 1500 / 64) * 64)));
+  return args;
+}
+
 /** Wandelt input in out (mp3) um und gibt den Text zurück. Wirft mit einer Meldung für die Oberfläche. */
 export async function transcribe(input: string, out: string): Promise<string> {
   const missing = voiceMissing();
@@ -56,7 +70,7 @@ export async function transcribe(input: string, out: string): Promise<string> {
     }
     let txt: string;
     try {
-      txt = await queued(() => run(BIN, ['-m', MODEL, '-f', wav, '-l', LANG, '-t', THREADS, '-nt', '-np'], 5 * 60_000));
+      txt = await queued(() => run(BIN, ['-m', MODEL, '-f', wav, '-l', LANG, '-t', THREADS, '-nt', '-np', ...speedArgs(wav)], 5 * 60_000));
     } catch (e: any) {
       const m = String(e.message);
       throw new Error(m.startsWith('ENOENT') ? 'whisper.cpp fehlt auf dem Server. Einrichten mit deploy/setup.sh.' : m === 'timeout' ? 'Das Verschriften hat zu lange gedauert.' : 'Das Verschriften hat nicht geklappt.');

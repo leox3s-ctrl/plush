@@ -37,9 +37,10 @@ if [ "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1
 fi
 
 echo "== Sprachnachrichten (ffmpeg + whisper.cpp, läuft lokal, Audio verlässt den Server nicht)"
-# Modell: small (466 MB) ist auf 2 vCPU ein guter Kompromiss; base ist schneller, large-v3-turbo genauer und deutlich langsamer.
+# Modell: small-q8_0 (252 MB) erkennt Deutsch so gut wie small, ist etwas schneller und braucht weniger RAM.
+# base ist nochmal 3x schneller, verhört sich bei echter Sprache aber in 2-4 von 12 Wörtern (gemessen 28.11.2026).
 WHISPER_VERSION="${TEAMWERK_WHISPER_VERSION:-v1.9.6}"
-WHISPER_MODEL="${TEAMWERK_WHISPER_MODEL_NAME:-small}"
+WHISPER_MODEL="${TEAMWERK_WHISPER_MODEL_NAME:-small-q8_0}"
 W=/opt/whisper
 apt-get install -y -qq ffmpeg build-essential cmake >/dev/null
 mkdir -p "$W/bin" "$W/models"
