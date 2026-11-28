@@ -138,7 +138,7 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
           {all ? 'Weniger zeigen' : `${hidden} ${hidden === 1 ? 'weiteres' : 'weitere'}`}
         </button>
       )}
-      {auto.length > 0 && <div className="thr-sub">Automationen</div>}
+      {auto.length > 0 && <div className="thr-sub"><Icon n="clock" size={11} />Automationen</div>}
       {auto.map(item)}
     </div>
   );
