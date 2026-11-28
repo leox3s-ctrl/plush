@@ -318,8 +318,9 @@
 :root.g2 .g2-askbox .ap-why span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root.g2 .g2-askbox .approval .replies { margin-top: 4px; align-items: center; }
 :root.g2 .g2-askbox .approval .chip.reply { height: 30px; padding: 0 12px; border-radius: 9px; background: var(--g-bg); border: 1px solid var(--g-line); color: var(--g-text); font-size: 13px; font-weight: 500; box-shadow: none; }
-:root.g2 .g2-askbox .approval .chip.reply:hover:not(:disabled) { background: var(--g-text); color: var(--g-bg); border-color: transparent; }
-:root.g2 .g2-askbox .approval .chip.reply kbd { opacity: 0.6; }
+:root.g2 .g2-askbox .approval .chip.reply:hover:not(:disabled) { background: var(--g-hover); color: var(--g-text); border-color: var(--g-line2); box-shadow: none; }
+:root.g2 .g2-askbox .approval .chip.reply:active:not(:disabled) { transform: translateY(1px); }
+:root.g2 .g2-askbox .approval .chip.reply kbd { border: 0; padding: 0; min-width: 0; margin-right: 2px; color: var(--g-faint); background: none; }
 :root.g2 .g2-askbox .ap-skip { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border: 0; border-radius: 9px; background: none; color: var(--g-faint); font-size: 12.5px; cursor: pointer; }
 :root.g2 .g2-askbox .ap-skip:hover:not(:disabled) { color: var(--g-text); background: var(--g-hover); }
 :root.g2 .g2-askbox .ap-skip:disabled { opacity: 0.4; }
