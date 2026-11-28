@@ -196,7 +196,7 @@ export function ApprovalCard({ s, a, compact, active, onPick, inline, nav, onEdi
   return (
     <div ref={box} className={'approval' + (compact ? ' compact' : '') + (inline ? ' inline' : '') + (active && !inline ? ' active' : '') + (stamp ? ' stamped' : '')} onMouseDown={onPick}>
       <div className="approval-head">
-        {ag && <Bot color={ag.color} seed={ag.id} status={inline ? 'idle' : 'waiting'} size={inline ? 20 : 24} />}
+        {ag && <Bot color={ag.color} seed={ag.id} status={inline ? 'idle' : 'waiting'} size={inline ? 24 : 30} />}
         <span><b>{ag?.name ?? 'Agent'}</b> {KIND}{a.channel && <span className="chan"><Icon n="arrow" size={11} />{a.channel}</span>}</span>{nav}<time>{ago(a.ts)}</time>
       </div>
       <h3>{a.title}{a.effect && <span className={'ap-effect ' + a.effect}>{a.effect === 'read' ? 'nur lesen' : 'löscht oder überschreibt'}</span>}</h3>
@@ -544,7 +544,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
       const src = s.agents.find((a) => a.name === m.by?.replace(/^Übergabe von /, ''));
       return (
         <div key={m.id} className="msg">
-          <span className="who-line">{src ? <BotLink agent={src} size={18} /> : <Icon n="arrow" size={14} />}<b>{m.by}</b><time>{clock(m.ts)}</time></span>
+          <span className="who-line">{src ? <BotLink agent={src} size={26} /> : <Icon n="arrow" size={14} />}<b>{m.by}</b><time>{clock(m.ts)}</time></span>
           <Fold className="bub ghost" text={m.text} />
           <span className="meta"><CopyBtn text={m.text} /></span>
         </div>
@@ -557,7 +557,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
     const isLast = m === lastAgent && !busy && !openAp.length;
     return (
       <div key={m.id} className="msg agent">
-        <span className="who-line"><BotLink agent={agent} size={18} /><b>{agent.name}</b><time>{clock(m.ts)}</time>
+        <span className="who-line"><BotLink agent={agent} size={26} /><b>{agent.name}</b><time>{clock(m.ts)}</time>
           {m.steps?.length ? <details className="steps"><summary><Icon n="chev" size={12} />{m.steps.length} {m.steps.length === 1 ? 'Schritt' : 'Schritte'}{r?.endedAt ? ` · ${dur(r.endedAt - r.startedAt)}` : ''}</summary><ol>{m.steps.map((x, i) => <li key={i}><time>{r ? plus(x.ts - r.startedAt) : ''}</time><span><span className={'st-ic' + (x.ok === false ? ' no' : '')} title={x.ok === false ? 'Nicht ausgeführt' : undefined}><Icon n={stepIcon(x)} size={12} /></span>{x.label}</span></li>)}</ol></details> : null}
         </span>
         {text && <div className="bub"><Md text={text} /></div>}
@@ -581,7 +581,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
         onDrop={(e) => { composer.current?.drag(false); if (e.dataTransfer.files.length) { e.preventDefault(); composer.current?.upload(e.dataTransfer.files); } }}>
         <div className="msgs-in">
           {!msgs.length && !busy && (
-            <div className="empty"><BotLink agent={agent} size={64} /><h2>{agent.name}</h2><p>{agent.role}</p><p className="mut">Gib den ersten Auftrag. {agent.name} arbeitet selbstständig und fragt, bevor etwas nach außen geht. Mit @ holst du Kollegen dazu.</p>
+            <div className="empty"><BotLink agent={agent} size={120} /><h2>{agent.name}</h2><p>{agent.role}</p><p className="mut">Gib den ersten Auftrag. {agent.name} arbeitet selbstständig und fragt, bevor etwas nach außen geht. Mit @ holst du Kollegen dazu.</p>
               {agent.starters.length > 0 && <div className="starters empty-starters">{agent.starters.map((t, i) => (
                 <button key={t} className="chip" style={{ '--i': i } as React.CSSProperties} onClick={() => (t.includes('…') ? composer.current?.fill(t.replace(/…\s*$/, '')) : composer.current?.send(t))}>{t}</button>))}</div>}
             </div>
@@ -589,7 +589,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
           {msgs.map(bubble)}
           {busy && (
             <div className="msg agent live">
-              <span className="who-line"><BotLink agent={agent} size={18} status={openAp.length ? 'waiting' : 'running'} /><b>{agent.name}</b>{!openAp.length && <span className="typing" aria-label="arbeitet"><i /><i /><i /></span>}</span>
+              <span className="who-line"><BotLink agent={agent} size={26} status={openAp.length ? 'waiting' : 'running'} /><b>{agent.name}</b>{!openAp.length && <span className="typing" aria-label="arbeitet"><i /><i /><i /></span>}</span>
               {!g2 && (steps.length > 0 || !live || openAp.length > 0) && <LiveNow steps={steps} elapsed={cur ? plus(Date.now() - cur.startedAt) : '0 s'} since={cur?.startedAt} waiting={openAp.length ? (openAp[0].kind === 'question' ? 'wartet auf deine Antwort' : 'wartet auf dein Ja') : undefined} />}
               {cur && <LiveCards run={cur} hold={openAp.length > 0} />}
               <TeamBlock s={s} runs={kids(cur?.id)} />

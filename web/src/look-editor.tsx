@@ -1,0 +1,86 @@
+import { useRef, useState } from 'react';
+import { call, type AgentT, type Status } from './api';
+import { Bot, Icon } from './ui';
+import { act } from './bus';
+import { LOOK_NAMES, LOOK_OPTS, fullLook, randomLook, type Look, type LookKey } from './look';
+
+const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
+const COLOR_NAMES: Record<string, string> = { ember: 'Glut', amber: 'Bernstein', lime: 'Limette', mint: 'Minze', teal: 'Petrol', sky: 'Himmel', violet: 'Violett', rose: 'Rose', clay: 'Ton', slate: 'Schiefer' };
+const PARTS: LookKey[] = ['eyes', 'mouth', 'extra', 'fur'];
+
+/**
+ * Aussehen eines Agenten zusammenstellen: große Figur oben, darunter jede Auswahl als kleine Figur, die genau diese
+ * Änderung schon trägt. So sieht man vor dem Klick, wie es wird. Speichert sofort, die Figur ändert sich überall in der App.
+ */
+export function LookEditor({ agent, status }: { agent: AgentT; status: Status }) {
+  // Lokal vorweg, damit die große Figur ohne Warten auf den Server umspringt.
+  const [mine, setMine] = useState<{ look: Look; color: string } | null>(null);
+  const look = mine?.look ?? agent.look ?? {};
+  const color = mine?.color ?? agent.color;
+  const l = fullLook(look);
+  // Neuester Stand auch zwischen zwei Klicks vor dem nächsten Rendern, sonst überschreibt der zweite den ersten.
+  const latest = useRef({ look, color });
+  latest.current = mine ?? { look, color };
+  const chief = !!agent.isChief;
+  /** Die Koordination ist immer gelb (face-sun), auch in den kleinen Vorschauen. */
+  const tint = chief ? 'sun' : color;
+
+  const save = (next: Look, nextColor = latest.current.color) => {
+    const m = { look: next, color: nextColor };
+    latest.current = m;
+    setMine(m);
+    const body: Partial<AgentT> = { look: next };
+    if (nextColor !== agent.color) body.color = nextColor;
+    // Nur zurücksetzen, wenn inzwischen nicht schon der nächste Klick kam.
+    void act(call('PATCH', `/agents/${agent.id}`, body)).then(() => setMine((cur) => (cur === m ? null : cur)));
+  };
+  const set = (k: LookKey | 'cheeks', v: string | boolean) => save({ ...latest.current.look, [k]: v });
+  const shuffle = () => save(randomLook(), chief ? color : COLORS[Math.floor(Math.random() * COLORS.length)]);
+
+  return (
+    <div className="lk">
+      <div className="lk-stage">
+        <Bot color={color} seed={agent.id} look={look} status={status} size={148} />
+        <div className="lk-stage-act">
+          <button className="btn ghost small" onClick={shuffle} title="Zufälliges Aussehen"><Icon n="shuffle" size={14} />Würfeln</button>
+          {agent.look && <button className="btn ghost small" onClick={() => save({})} title="Zurück zum schlichten Plüsch">Schlicht</button>}
+        </div>
+      </div>
+
+      {!chief && <section className="lk-sec">
+        <small>Farbe</small>
+        <div className="lk-opts" role="radiogroup" aria-label="Farbe">
+          {COLORS.map((c) => (
+            <button key={c} role="radio" aria-checked={color === c} className={'lk-opt' + (color === c ? ' on' : '')} title={COLOR_NAMES[c]} aria-label={COLOR_NAMES[c]} onClick={() => save(latest.current.look, c)}>
+              <Bot color={c} seed={agent.id + ':c'} look={look} size={40} />
+            </button>
+          ))}
+        </div>
+      </section>}
+
+      {PARTS.map((k) => (
+        <section className="lk-sec" key={k}>
+          <small>{LOOK_NAMES[k].title}</small>
+          <div className="lk-opts" role="radiogroup" aria-label={LOOK_NAMES[k].title}>
+            {LOOK_OPTS[k].map((v) => {
+              const on = l[k] === v;
+              return (
+                <button key={v} role="radio" aria-checked={on} className={'lk-opt' + (on ? ' on' : '')} title={LOOK_NAMES[k].names[v]} onClick={() => set(k, v)}>
+                  <Bot color={tint} seed={agent.id + ':' + k} look={{ ...look, [k]: v }} size={40} />
+                  <span>{LOOK_NAMES[k].names[v]}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
+      <button className={'ap-sw' + (l.cheeks ? ' on' : '')} role="switch" aria-checked={l.cheeks} onClick={() => set('cheeks', !l.cheeks)}>
+        <span className="ap-ic"><Icon n="smile" size={15} /></span>
+        <span className="grow"><b>Bäckchen</b><small>Rosa Wangen unter den Augen</small></span>
+        <i className={'switch sm' + (l.cheeks ? ' on' : '')} />
+      </button>
+      {chief && <p className="ap-hint">Die Koordination behält ihr Gelb, damit man sie im Team sofort erkennt.</p>}
+    </div>
+  );
+}

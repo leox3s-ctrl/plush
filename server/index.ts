@@ -10,7 +10,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, PROVIDERS, createRoutine, fixRoutine, appendNote, HHMM, DATA, isMode, MODE_LABEL, actor, isAdmin, me, type Mode, type Routine, type Page, type Connector, type Member } from './store.ts';
+import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, PROVIDERS, createRoutine, fixRoutine, appendNote, HHMM, DATA, isMode, MODE_LABEL, actor, isAdmin, me, cleanLook, type Mode, type Routine, type Page, type Connector, type Member } from './store.ts';
 import { startRun, stopRun, instruct, decide, createAgent, liveText, isBusy, quick, parseJson, providerStatus, recover, workspaceOf, appHooks, taskBrief } from './runtime.ts';
 import { syncTelegram, testTelegram, findTelegramChat, telegramConflict, onTelegramConflict, tokenOk } from './notify.ts';
 import { createLink, setLinkAgent, unlink, ensureCommands, forgetAgentInTelegram } from './telegram.ts';
@@ -133,6 +133,7 @@ api.patch('/agents/:id', async (c) => {
   for (const k of lists) if (b[k] !== undefined) a[k] = [...new Set<string>(b[k].map(String))];
   if (b.connectors !== undefined) a.connectors = a.connectors.filter((id) => db.connectors.some((x) => x.id === id));
   if (b.pinned !== undefined) a.pinned = !!b.pinned && !a.isChief;
+  if (b.look !== undefined) { const l = cleanLook(b.look); if (l) a.look = l; else delete a.look; }
   if (wantMail !== undefined && wantMail !== a.mailName) {
     log('Du', `ändert die E-Mail-Adresse von ${a.name} auf ${wantMail}${agentMailSuffix() || ''}`);
     a.mailName = wantMail;

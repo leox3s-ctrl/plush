@@ -17,6 +17,8 @@ struct TeamwerkAttributes: ActivityAttributes {
         var question: Bool
         /// Form der Agentenfigur wie in der App: star (Koordination), nut, washer, block. Fehlt bei älteren Servern.
         var shape: String?
+        /// Aussehen der Plüsch-Figur (web/src/look.ts). Fehlt bei älteren Servern.
+        var look: FigureLook?
     }
 
     struct Worker: Codable, Hashable {
@@ -25,6 +27,7 @@ struct TeamwerkAttributes: ActivityAttributes {
         var color: String
         var step: String
         var shape: String?
+        var look: FigureLook?
     }
 
     struct ContentState: Codable, Hashable {
@@ -197,23 +200,98 @@ extension Color {
     }
 }
 
-/// Die Agentenfigur wie in der App (Bot in web/src/ui.tsx, pluesch.css): Fell in kräftiger Farbe auf dunkler Kachel,
-/// unten angeschnitten, zwei weiße Augen, kein Mund. `shape` bleibt für ältere Stände der Web-App, wird aber nicht mehr gezeichnet.
+/// Aussehen wie in web/src/look.ts. Fehlende Teile = Standard (ovale Augen, kein Mund, nichts am Kopf, keine Bäckchen).
+struct FigureLook: Codable, Hashable {
+    var eyes: String?
+    var mouth: String?
+    var extra: String?
+    var cheeks: Bool?
+}
+
+/// Die Agentenfigur wie in der App (Bot in web/src/ui.tsx, pluesch.css): Plüschkopf in kräftiger Farbe auf dunkler Kachel
+/// mit Schein in der Fellfarbe, Kopf mit Umriss ganz zu sehen, dazu Augen, Bäckchen, Mund und was am Kopf sitzt.
+/// Gezeichnet in den Einheiten der 40er-viewBox der Web-Figur, damit beide gleich aussehen. Fell als Verlauf statt SVG-Filter.
+/// `shape` bleibt für ältere Stände der Web-App, wird aber nicht mehr gezeichnet.
 struct AgentFigure: View {
     var color: String
     var shape: String?
+    var look: FigureLook?
     var body: some View {
         GeometryReader { g in
             let w = min(g.size.width, g.size.height)
             let tile = RoundedRectangle(cornerRadius: w * 0.29, style: .continuous)
-            ZStack(alignment: .topLeading) {
-                tile.fill(Color(hex: "#0d0c0b"))
-                Ellipse()
-                    .fill(RadialGradient(colors: [.mix(color, 0.5), Color(hex: color), .mix(color, -0.45)], center: UnitPoint(x: 0.42, y: 0.28), startRadius: 0, endRadius: w * 0.75))
-                    .frame(width: w * 0.84, height: w * 1.18)
-                    .offset(x: w * 0.08, y: w * 0.22)
-                Ellipse().fill(Color(hex: "#f6f2ea")).frame(width: w * 0.14, height: w * 0.2).offset(x: w * 0.33, y: w * 0.42)
-                Ellipse().fill(Color(hex: "#f6f2ea")).frame(width: w * 0.14, height: w * 0.2).offset(x: w * 0.55, y: w * 0.42)
+            Canvas { ctx, size in
+                let k = size.width / 40
+                func r(_ x: Double, _ y: Double, _ rw: Double, _ rh: Double) -> CGRect { CGRect(x: (x - rw) * k, y: (y - rh) * k, width: rw * 2 * k, height: rh * 2 * k) }
+                func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x * k, y: y * k) }
+                let ink = Color(hex: "#1d1512"), white = Color(hex: "#f6f2ea")
+                // Kachel mit Schein hinter dem Kopf
+                ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(hex: "#0d0c0b")))
+                ctx.fill(Path(ellipseIn: r(20, 15, 26, 21)), with: .radialGradient(Gradient(colors: [Color.mix(color, -0.55).opacity(0.85), Color(hex: "#0d0c0b").opacity(0)]), center: pt(20, 15), startRadius: 0, endRadius: 24 * k))
+                // Kopf
+                ctx.fill(Path(ellipseIn: r(20, 30.5, 21, 19.5)), with: .radialGradient(Gradient(colors: [.mix(color, 0.5), Color(hex: color), .mix(color, -0.45)]), center: pt(16.8, 14), startRadius: 0, endRadius: 30 * k))
+                let l = look ?? FigureLook()
+                if l.cheeks == true {
+                    for x in [10.6, 29.4] { ctx.fill(Path(ellipseIn: r(x, 27.2, 2.7, 1.7)), with: .color(Color(hex: "#ff8fab").opacity(0.62))) }
+                }
+                let ey = 22.5
+                let lw = max(1, 1.5 * k)
+                switch l.eyes ?? "oval" {
+                case "button":
+                    for x in [15.2, 24.8] { ctx.fill(Path(ellipseIn: r(x, ey, 2.4, 2.4)), with: .color(ink)); ctx.fill(Path(ellipseIn: r(x + 0.85, ey - 0.9, 0.8, 0.8)), with: .color(.white)) }
+                case "big":
+                    for x in [15.2, 24.8] { ctx.fill(Path(ellipseIn: r(x, ey, 3.3, 3.9)), with: .color(white)); ctx.fill(Path(ellipseIn: r(x, ey + 0.7, 2.3, 2.3)), with: .color(ink)); ctx.fill(Path(ellipseIn: r(x + 0.9, ey - 0.3, 0.9, 0.9)), with: .color(.white)) }
+                case "happy", "sleepy":
+                    let up = (l.eyes == "happy")
+                    var p = Path()
+                    for x in [15.2, 24.8] { p.move(to: pt(x - 2.7, up ? ey + 1 : ey - 0.4)); p.addQuadCurve(to: pt(x + 2.7, up ? ey + 1 : ey - 0.4), control: pt(x, up ? ey - 2.4 : ey + 2.4)) }
+                    ctx.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: lw, lineCap: .round))
+                default:
+                    for x in [15.4, 24.6] { ctx.fill(Path(ellipseIn: r(x, ey, 2.5, 3.7)), with: .color(white)) }
+                }
+                let mouth = Color(hex: "#2a1913")
+                switch l.mouth ?? "none" {
+                case "smile":
+                    var p = Path(); p.move(to: pt(18.1, 27)); p.addQuadCurve(to: pt(21.9, 27), control: pt(20, 28.9))
+                    ctx.stroke(p, with: .color(mouth), style: StrokeStyle(lineWidth: max(0.8, 1.15 * k), lineCap: .round))
+                case "cat":
+                    var p = Path(); p.move(to: pt(17.3, 26.8)); p.addQuadCurve(to: pt(20, 26.8), control: pt(18.65, 28.4)); p.addQuadCurve(to: pt(22.7, 26.8), control: pt(21.35, 28.4))
+                    ctx.stroke(p, with: .color(mouth), style: StrokeStyle(lineWidth: max(0.8, 1.15 * k), lineCap: .round, lineJoin: .round))
+                case "o":
+                    ctx.fill(Path(ellipseIn: r(20, 27.6, 1.2, 1.5)), with: .color(mouth))
+                default: break
+                }
+                switch l.extra ?? "none" {
+                case "glasses":
+                    var p = Path()
+                    for x in [15.2, 24.8] { p.addEllipse(in: r(x, ey, 4, 4)) }
+                    p.move(to: pt(19.2, ey - 0.6)); p.addQuadCurve(to: pt(20.8, ey - 0.6), control: pt(20, ey - 1.4))
+                    ctx.stroke(p, with: .color(ink), lineWidth: max(0.8, k))
+                case "bow":
+                    var p = Path()
+                    p.move(to: pt(29, 12.2)); p.addCurve(to: pt(23.7, 12.1), control1: pt(26, 8.6), control2: pt(23.4, 9.6)); p.addCurve(to: pt(29, 12.2), control1: pt(24, 14.7), control2: pt(26.6, 14.8))
+                    p.move(to: pt(29, 12.2)); p.addCurve(to: pt(34.3, 12.1), control1: pt(32, 8.6), control2: pt(34.6, 9.6)); p.addCurve(to: pt(29, 12.2), control1: pt(34, 14.7), control2: pt(31.4, 14.8))
+                    ctx.fill(p, with: .color(Color(hex: "#ff7aa2")))
+                    ctx.fill(Path(ellipseIn: r(29, 12.2, 1.45, 1.45)), with: .color(Color(hex: "#e2557f")))
+                case "beanie":
+                    var p = Path(); p.move(to: pt(3.6, 15.6)); p.addCurve(to: pt(36.4, 15.6), control1: pt(4.4, 4), control2: pt(35.6, 4)); p.closeSubpath()
+                    ctx.fill(p, with: .color(Color(hex: "#f1ebe1")))
+                    ctx.fill(Path(roundedRect: CGRect(x: 2.6 * k, y: 13 * k, width: 34.8 * k, height: 4.2 * k), cornerRadius: 2.1 * k), with: .color(Color(hex: "#ddd2c2")))
+                    ctx.fill(Path(ellipseIn: r(20, 3.8, 2.8, 2.8)), with: .color(Color(hex: "#fffaf2")))
+                case "crown":
+                    var p = Path()
+                    for (i, q) in [(13.6, 12.6), (14.5, 6), (17.6, 9.4), (20, 4.6), (22.4, 9.4), (25.5, 6), (26.4, 12.6)].enumerated() { if i == 0 { p.move(to: pt(q.0, q.1)) } else { p.addLine(to: pt(q.0, q.1)) } }
+                    p.closeSubpath()
+                    ctx.fill(p, with: .color(Color(hex: "#f6c64a")))
+                case "flower":
+                    for a in stride(from: 0.0, to: 360.0, by: 72.0) { let t = (a - 90) * .pi / 180; ctx.fill(Path(ellipseIn: r(29.5 + 2.2 * cos(t), 12 + 2.2 * sin(t), 1.9, 1.9)), with: .color(Color(hex: "#fff6fa"))) }
+                    ctx.fill(Path(ellipseIn: r(29.5, 12, 1.35, 1.35)), with: .color(Color(hex: "#f6c64a")))
+                case "phones":
+                    var p = Path(); p.move(to: pt(5.2, 20)); p.addCurve(to: pt(34.8, 20), control1: pt(5.2, 4.6), control2: pt(34.8, 4.6))
+                    ctx.stroke(p, with: .color(Color(hex: "#2a2420")), style: StrokeStyle(lineWidth: 2.4 * k, lineCap: .round))
+                    for x in [1.8, 32.6] { ctx.fill(Path(roundedRect: CGRect(x: x * k, y: 17 * k, width: 5.6 * k, height: 9 * k), cornerRadius: 2.4 * k), with: .color(Color(hex: "#2f2925"))) }
+                default: break
+                }
             }
             .frame(width: w, height: w)
             .clipShape(tile)

@@ -44,7 +44,28 @@ export type Agent = {
   mode?: Mode;
   /** Teil vor dem @ der eigenen E-Mail-Adresse (server/agentmail.ts). Fehlt, solange Agenten-E-Mail aus ist. */
   mailName?: string;
+  /** Aussehen der Plüsch-Figur (web/src/look.ts). Fehlt = Standard: ovale Augen, kein Mund. Ohren gibt es bewusst nicht. */
+  look?: Look;
 };
+/** Wählbare Teile der Plüsch-Figur. Die Listen hier und in web/src/look.ts gehören zusammen. */
+export const LOOK_OPTS = {
+  eyes: ['oval', 'button', 'big', 'happy', 'sleepy'],
+  mouth: ['none', 'smile', 'cat', 'o'],
+  extra: ['none', 'bow', 'beanie', 'crown', 'flower', 'glasses', 'phones'],
+  fur: ['fluffy', 'smooth', 'shaggy'],
+} as const;
+export type Look = { [K in keyof typeof LOOK_OPTS]?: (typeof LOOK_OPTS)[K][number] } & { cheeks?: boolean };
+/** Nur bekannte Werte übernehmen; Standardwerte fallen weg, damit das gespeicherte Objekt klein bleibt. */
+export function cleanLook(v: unknown): Look | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const out: Record<string, unknown> = {};
+  for (const [k, list] of Object.entries(LOOK_OPTS)) {
+    const x = (v as any)[k];
+    if (typeof x === 'string' && (list as readonly string[]).includes(x) && x !== list[0]) out[k] = x;
+  }
+  if ((v as any).cheeks === true) out.cheeks = true;
+  return Object.keys(out).length ? (out as Look) : undefined;
+}
 /**
  * Freiraum, wie viel ein Agent ohne dich tun darf. Jede Stufe darf alles der vorigen.
  * ask: nur lesen und recherchieren frei · edits: dazu Dateien im eigenen Ordner ·

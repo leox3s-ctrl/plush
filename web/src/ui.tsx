@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Status } from './api';
 import { gazeRef, tempo } from './lebendig';
+import { useLook } from './api';
+import { fullLook, type Look } from './look';
 
 /** Workshop parts as faces: a hex nut, a washer, a chamfered block. */
 const SHAPES = {
@@ -27,29 +29,64 @@ function ensureFur() {
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden');
   // Einheiten folgen der viewBox der Figur (40×40), dadurch passt der Filter zu jeder Größe.
-  svg.innerHTML = `<filter id="tw-fur" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
-    <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="7" result="n"/>
-    <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G" result="d"/>
-    <feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="11" result="g"/>
+  // Drei Fellarten: flauschig (Standard), kurz, zottelig. Unterschied: Körnung und wie weit die Haare ausfransen.
+  const fur = (id: string, freq: number, scale: number, grain: number) => `<filter id="${id}" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="3" seed="7" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency="${grain}" numOctaves="2" seed="11" result="g"/>
     <feColorMatrix in="g" type="matrix" values="0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1" result="gg"/>
     <feComposite in="d" in2="gg" operator="arithmetic" k1="1.15" k2="0.42" k3="0" k4="0" result="t"/>
     <feComposite in="t" in2="d" operator="in"/>
   </filter>`;
+  svg.innerHTML = fur('tw-fur', 0.8, 3.6, 1.6) + fur('tw-fur-smooth', 1.1, 1.5, 2.2) + fur('tw-fur-shaggy', 0.5, 6.2, 1.2);
   document.body.appendChild(svg);
 }
-/*  Lebendig (28.11.): Fell und Augen liegen in zwei getrennten SVGs. Das Fell bleibt unverändert und bewegt sich nur als
+
+/** Augen in fünf Arten. Alle sitzen auf derselben Linie, damit Brille und Blick zu jeder passen. */
+const EY = 22.5, EL = 15.2, ER = 24.8;
+function Eyes({ kind }: { kind: string }) {
+  if (kind === 'button') return <>{[EL, ER].map((x) => <Fragment key={x}><circle className="pupil" cx={x} cy={EY} r="2.4" /><circle className="shine" cx={x + 0.85} cy={EY - 0.9} r="0.8" /></Fragment>)}</>;
+  if (kind === 'big') return <>{[EL, ER].map((x) => <Fragment key={x}><ellipse className="white" cx={x} cy={EY} rx="3.3" ry="3.9" /><circle className="pupil" cx={x} cy={EY + 0.7} r="2.3" /><circle className="shine" cx={x + 0.9} cy={EY - 0.3} r="0.9" /><circle className="shine" cx={x - 0.8} cy={EY + 1.8} r="0.4" /></Fragment>)}</>;
+  if (kind === 'happy') return <path className="lid" d={`M${EL - 2.7} ${EY + 1} q2.7 -3.4 5.4 0 M${ER - 2.7} ${EY + 1} q2.7 -3.4 5.4 0`} />;
+  if (kind === 'sleepy') return <path className="lid" d={`M${EL - 2.7} ${EY - 0.4} q2.7 2.8 5.4 0 M${ER - 2.7} ${EY - 0.4} q2.7 2.8 5.4 0`} />;
+  return <><ellipse className="white" cx={EL + 0.2} cy={EY} rx="2.5" ry="3.7" /><ellipse className="white" cx={ER - 0.2} cy={EY} rx="2.5" ry="3.7" /></>;
+}
+function Mouth({ kind }: { kind: string }) {
+  if (kind === 'smile') return <path className="mouth" d="M18.1 27 q1.9 1.9 3.8 0" />;
+  if (kind === 'cat') return <path className="mouth" d="M17.3 26.8 q1.35 1.6 2.7 0 q1.35 1.6 2.7 0" />;
+  if (kind === 'o') return <ellipse className="mouth-o" cx="20" cy="27.6" rx="1.2" ry="1.5" />;
+  return null;
+}
+/** Was am Kopf sitzt (Schleife, Mütze, Krone, Blume, Kopfhörer). Die Brille gehört zum Gesicht und folgt dem Blick. */
+function Extra({ kind }: { kind: string }) {
+  switch (kind) {
+    case 'bow': return <g className="x-bow"><path d="M29 12.2c-3-3.6-5.6-2.6-5.3-.1.3 2.6 2.9 2.7 5.3.1zM29 12.2c3-3.6 5.6-2.6 5.3-.1-.3 2.6-2.9 2.7-5.3.1z" /><circle cx="29" cy="12.2" r="1.45" /></g>;
+    case 'beanie': return <g className="x-beanie"><path className="dome" d="M3.6 17.2C4.4 5.6 35.6 5.6 36.4 17.2z" /><path className="rib" d="M10 8.8v7.6M15 7.2v9M20 6.7v9.6M25 7.2v9M30 8.8v7.6" /><rect className="brim" x="2.6" y="14.6" width="34.8" height="4.2" rx="2.1" /><circle className="pom" cx="20" cy="5.4" r="2.8" /></g>;
+    case 'crown': return <g className="x-crown"><path d="M13.6 12.6l.9-6.6 3.1 3.4L20 4.6l2.4 4.8 3.1-3.4.9 6.6z" /><circle cx="20" cy="10.1" r=".9" /><circle cx="16.3" cy="10.9" r=".6" /><circle cx="23.7" cy="10.9" r=".6" /></g>;
+    case 'flower': return <g className="x-flower">{[0, 72, 144, 216, 288].map((a) => <circle key={a} cx={29.5 + 2.2 * Math.cos((a - 90) * Math.PI / 180)} cy={12 + 2.2 * Math.sin((a - 90) * Math.PI / 180)} r="1.9" />)}<circle className="mid" cx="29.5" cy="12" r="1.35" /></g>;
+    case 'phones': return <g className="x-phones"><path className="band" d="M5.2 20C5.2 4.6 34.8 4.6 34.8 20" /><rect x="1.8" y="17" width="5.6" height="9" rx="2.4" /><rect x="32.6" y="17" width="5.6" height="9" rx="2.4" /></g>;
+    default: return null;
+  }
+}
+
+/*  Lebendig (28.11.): Fell und Gesicht liegen in getrennten SVGs. Das Fell bleibt unverändert und bewegt sich nur als
  *  Ganzes (Atmen, Hüpfen), das kann der Browser als fertiges Bild verschieben, ohne den teuren Fell-Filter neu zu rechnen.
- *  Die Augen haben keinen Filter und dürfen sich ständig bewegen: blinzeln, umherschauen, der Maus folgen (lebendig.ts).
- *  Takt pro Agent aus der ID, damit nicht alle im Gleichschritt atmen und blinzeln. */
-export function Bot({ color, status = 'idle', size = 36, seed, shape: _shape }: { color: string; status?: Status; size?: number; seed?: string; shape?: Shape }) {
+ *  Das Gesicht hat keinen Filter und darf sich ständig bewegen: blinzeln, umherschauen, der Maus folgen (lebendig.ts).
+ *  Takt pro Agent aus der ID, damit nicht alle im Gleichschritt atmen und blinzeln.
+ *  Süß (28.11.): Aussehen pro Agent (look.ts): Augen, Bäckchen, Mund, etwas am Kopf, Fellart. Ohne `look` kommt es aus
+ *  dem Zustand (useLook), so zeigen alle Stellen der App dieselbe Figur, ohne dass jede das Aussehen durchreichen muss.
+ *  Der Kopf liegt mit seinem flauschigen Umriss ganz in der Kachel, statt oben abgeschnitten zu sein. */
+export function Bot({ color, status = 'idle', size = 36, seed, look, shape: _shape }: { color: string; status?: Status; size?: number; seed?: string; look?: Look; shape?: Shape }) {
   const chief = seed === CHIEF_ID;
   const id = 'b' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const el = useRef<HTMLElement | null>(null);
   useLayoutEffect(ensureFur, []);
   useEffect(() => () => gazeRef(null, el), []);
+  const stored = useLook(look ? undefined : seed);
+  const l = fullLook(look ?? stored);
   const t = tempo(seed ?? color);
   return (
-    <span ref={(n) => gazeRef(n, el)} className={`bot plush face-${chief ? 'sun' : color} s-${status}` + (chief ? ' is-chief' : '')}
+    <span ref={(n) => gazeRef(n, el)} className={`bot plush face-${chief ? 'sun' : color} s-${status} e-${l.eyes}` + (chief ? ' is-chief' : '')}
       style={{ ['--s' as any]: `${size}px`, ['--d' as any]: `${t.delay}s`, ['--k' as any]: t.speed }} aria-hidden="true">
       {status === 'waiting' && <svg className="pl-ring" viewBox="0 0 40 40"><rect className="ring" x="-2" y="-2" width="44" height="44" rx="13.5" vectorEffect="non-scaling-stroke" /></svg>}
       <span className="pl-tile">
@@ -57,12 +94,18 @@ export function Bot({ color, status = 'idle', size = 36, seed, shape: _shape }: 
           <span className="pl-in">
             <span className="pl-fig">
               <svg className="pl-fur" viewBox="0 0 40 40">
-                <defs><radialGradient id={id + 'f'} cx=".42" cy=".22" r=".7"><stop offset="0" style={{ stopColor: 'var(--p-hi)' }} /><stop offset=".45" style={{ stopColor: 'var(--p)' }} /><stop offset="1" style={{ stopColor: 'var(--p-lo)' }} /></radialGradient></defs>
-                <ellipse className="fur" cx="20" cy="29" rx="25" ry="24" fill={`url(#${id}f)`} filter="url(#tw-fur)" />
+                <defs><radialGradient id={id + 'f'} cx=".42" cy=".2" r=".72"><stop offset="0" style={{ stopColor: 'var(--p-hi)' }} /><stop offset=".45" style={{ stopColor: 'var(--p)' }} /><stop offset="1" style={{ stopColor: 'var(--p-lo)' }} /></radialGradient></defs>
+                <ellipse className={`fur fur-${l.fur}`} cx="20" cy="30.5" rx="21" ry="19.5" fill={`url(#${id}f)`} />
               </svg>
               <svg className="pl-eyes" viewBox="0 0 40 40">
-                <g className="gaze"><g className="glance"><g className="eyes"><ellipse cx="15.4" cy="21.5" rx="2.5" ry="3.7" /><ellipse cx="24.6" cy="21.5" rx="2.5" ry="3.7" /></g></g></g>
+                <g className="gaze"><g className="glance">
+                  {l.cheeks && <g className="cheeks"><ellipse cx="10.6" cy="27.2" rx="2.7" ry="1.7" /><ellipse cx="29.4" cy="27.2" rx="2.7" ry="1.7" /></g>}
+                  <g className="eyes"><Eyes kind={l.eyes} /></g>
+                  <Mouth kind={l.mouth} />
+                  {l.extra === 'glasses' && <g className="x-glasses"><circle cx={EL} cy={EY} r="4" /><circle cx={ER} cy={EY} r="4" /><path d={`M${EL + 4} ${EY - 0.6} q${(ER - EL - 8) / 2} -1.4 ${ER - EL - 8} 0`} /></g>}
+                </g></g>
               </svg>
+              {l.extra !== 'none' && l.extra !== 'glasses' && <svg className="pl-extra" viewBox="0 0 40 40"><Extra kind={l.extra} /></svg>}
             </span>
           </span>
         </span>

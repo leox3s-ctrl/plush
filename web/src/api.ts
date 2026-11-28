@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { authHeaders, withToken, onTokenRefresh } from './auth';
 import { hydrate, applyRemote } from './sync';
+import type { Look } from './look';
 
 /** Widget data for a tool call (server/stepcard.ts). Older steps have none. */
 export type StepCard =
@@ -11,7 +12,7 @@ export type StepCard =
   | { kind: 'message'; channel: string; op?: string; to?: string; preview: string; later?: number };
 export type Step = { tool: string; label: string; ts: number; card?: StepCard; ok?: boolean };
 export type Attachment = { kind: 'approval'; id: string; text: string } | { kind: 'handoff'; agentId: string; text: string } | { kind: 'memory'; pageId: string; text: string; note?: string } | { kind: 'file'; name: string; path: string } | { kind: 'voice'; path: string; ms: number } | { kind: 'routine'; id: string; text: string; name?: string; cadence?: string; nextAt?: number; agentId?: string } | { kind: 'run'; runId: string; title: string; agentId: string };
-export type AgentT = { id: string; name: string; role: string; instructions: string; box: string; color: string; model: string; tools: string[]; connectors: string[]; alwaysAllow: string[]; starters: string[]; isChief?: boolean; pinned?: boolean; mode?: ModeT; mailName?: string; hasSession: boolean; createdAt: number };
+export type AgentT = { id: string; name: string; role: string; instructions: string; box: string; color: string; model: string; tools: string[]; connectors: string[]; alwaysAllow: string[]; starters: string[]; isChief?: boolean; pinned?: boolean; mode?: ModeT; mailName?: string; look?: Look; hasSession: boolean; createdAt: number };
 export type ModeT = 'ask' | 'edits' | 'auto' | 'full';
 export type MessageT = { id: string; agentId: string; from: 'user' | 'agent' | 'system' | 'handoff'; by?: string; text: string; ts: number; runId?: string; steps?: Step[]; attachments?: Attachment[]; error?: boolean; threadId?: string; reaction?: string; groupId?: string; reminder?: boolean };
 export type RunT = { id: string; agentId: string; trigger: 'chat' | 'routine' | 'webhook' | 'handoff' | 'group'; title: string; status: 'running' | 'waiting' | 'done' | 'error' | 'stopped'; startedAt: number; endedAt?: number; costUsd?: number; tokens?: number; turns?: number; steps: Step[]; error?: string; parentRunId?: string; threadId?: string };
@@ -57,6 +58,8 @@ const subs = new Set<() => void>();
 const notify = () => subs.forEach((f) => f());
 const subscribe = (f: () => void) => { subs.add(f); return () => subs.delete(f); };
 export const useStore = () => useSyncExternalStore(subscribe, () => state);
+/** Aussehen eines Agenten; die Figur rendert nur neu, wenn sich genau dieses Aussehen ändert. */
+export const useLook = (id?: string) => useSyncExternalStore(subscribe, () => (id ? state?.agents.find((a) => a.id === id)?.look : undefined));
 export const useOffline = () => useSyncExternalStore(subscribe, () => offline);
 
 function apply(ev: any) {

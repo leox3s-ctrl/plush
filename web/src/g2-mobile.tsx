@@ -103,7 +103,7 @@ function chatRows(s: State, seen: Record<string, number>, gone: (id: string) => 
       preview: running ? nowOf(s, a, look) : mine.length ? (mine[0].a.kind === 'question' ? 'Hat eine Frage an dich' : `Wartet auf dein Ja · ${mine[0].a.title}`)
         : lastThread && !lastThread.main ? `${lastThread.title}: ${text}` : text,
       ts: Math.max(last?.ts ?? 0, mine[0]?.a.ts ?? 0) || a.createdAt,
-      av: <Av a={a} look={look} size={44} />,
+      av: <Av a={a} look={look} size={52} />,
       asks: mine.length, unread: unreadOf(s, seen, a.id), live: running, acts: agentActs(a, admin),
     });
   }
@@ -192,7 +192,7 @@ export function MHome({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
 
         {!needle && working.map((a) => (
           <button key={a.id} className="m-live" onClick={() => go(agentPath(s, a.id))}>
-            <Av a={a} look="running" size={32} />
+            <Av a={a} look="running" size={38} />
             <span className="m-live-t"><span><b>{a.name}</b> {nowOf(s, a, 'running')}</span><i className="m-live-bar" aria-hidden="true" /></span>
           </button>
         ))}
@@ -256,7 +256,7 @@ export function MTeam({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
             const l = looks[i];
             return (
               <SwipeRow key={a.id} acts={agentActs(a, admin)}><button className="m-grow" onClick={() => go(agentPath(s, a.id))}>
-                <Av a={a} look={l} size={38} />
+                <Av a={a} look={l} size={46} />
                 <span className="m-grow-t"><b>{a.name}</b><small className={l === 'running' ? 'live' : l === 'waiting' ? 'warn' : l === 'error' ? 'bad' : ''}>{l === 'idle' ? (a.isChief ? 'bereit, verteilt deine Aufträge' : shortRole(a) ? `bereit · ${shortRole(a)}` : 'bereit') : nowOf(s, a, l)}</small></span>
                 <Icon n="chev" size={14} />
               </button></SwipeRow>
@@ -317,7 +317,7 @@ export function MAgentView({ s, agent, rest }: { s: State; agent: AgentT; rest: 
       <header className="m-bar">
         <Back label="Zurück zu den Chats" />
         <button className="m-who" onClick={togglePanel} aria-label={`Details zu ${agent.name}`} aria-expanded={panel}>
-          <Av a={agent} look={look} size={34} />
+          <Av a={agent} look={look} size={40} />
           <span className="m-who-t"><b>{agent.name}</b><small className={look === 'waiting' ? 'warn' : ''}>{th.main ? '' : th.title + ' · '}{STL[look]}</small></span>
         </button>
         {agent.tools.includes('computer') && <button className="m-ib" onClick={() => go(screen ? base : `a/${agent.id}/screen`)} aria-label={screen ? 'Zurück zum Chat' : `Rechner von ${agent.name}`}><Icon n={screen ? 'chat' : 'laptop'} size={19} /></button>}

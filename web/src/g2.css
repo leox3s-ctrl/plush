@@ -185,6 +185,10 @@
 .g2-empty { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; flex: 1; padding-bottom: var(--s5); text-align: center; }
 .g2-stage.start .g2-dock { width: 100%; padding-left: 0; padding-right: 0; padding-bottom: 0; }
 .g2-empty h1 { font-size: 30px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; color: var(--g-text); }
+.g2-team { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 10px; margin-bottom: var(--s5); }
+.g2-team-m { display: grid; justify-items: center; gap: 7px; padding: 6px 6px 4px; border-radius: 14px; }
+.g2-team-m > span { font-size: 12px; color: var(--g-mut); max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g2-team-m:hover > span { color: var(--g-text); }
 .g2-greet-sub { color: var(--g-mut); margin-top: var(--s2); font-size: 14px; }
 .g2-greet-sub button { color: var(--g-text); text-decoration: underline; text-decoration-color: var(--g-line2); text-underline-offset: 3px; }
 .g2-greet-sub button:hover { text-decoration-color: var(--g-text); }
@@ -206,7 +210,7 @@
 :root.g2 .g2-chatbox .msg.agent::before { display: none !important; }
 :root.g2 .g2-chatbox .msg.agent .bub { background: none; border: 0; padding: 0; box-shadow: none; max-width: 100%; }
 :root.g2 .g2-chatbox .msg.agent .bub.ghost { background: var(--g-surf); padding: 10px 14px; border-radius: 12px; }
-:root.g2 .g2-chatbox .who-line { color: var(--g-mut); font-size: 12.5px; }
+:root.g2 .g2-chatbox .who-line { color: var(--g-mut); font-size: 12.5px; gap: 9px; }
 :root.g2 .g2-chatbox .who-line b { font-weight: 500; font-size: 12.5px; color: var(--g-mut); }
 :root.g2 .g2-chatbox .who-line time { color: var(--g-faint); font-family: var(--ui); }
 :root.g2 .g2-chatbox .ev-line { color: var(--g-faint); font-size: 12.5px; }

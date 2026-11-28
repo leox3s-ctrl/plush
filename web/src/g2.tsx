@@ -78,7 +78,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
       <Fragment key={a.id}>
         <div className="g2-rowwrap">
           <button className={'g2-chat' + (here ? ' on' : '') + (mine.length || unread ? ' unread' : '')} aria-current={here ? 'page' : undefined} aria-label={label} onClick={() => go(to)}>
-            <Av a={a} look={look} size={30} />
+            <Av a={a} look={look} size={34} />
             <span className="t">{a.name}</span>
             {a.pinned && !right && <Icon n="pin" size={12} />}
             {right}
@@ -208,7 +208,7 @@ export function G2Home({ s }: { s: State }) {
       <div className="g2-col-main">
         <header className="g2-top">
           <button className={'g2-who' + (panel ? ' on' : '')} onClick={() => setPanel(!panel)} title={`Details zu ${target.name}`}>
-            <Av a={target} look={lookOf(s, target)} size={24} />
+            <Av a={target} look={lookOf(s, target)} size={30} />
             <span className="g2-who-t"><b>Neuer Chat</b> <small>· geht an {target.name}</small></span>
           </button>
           <span className="grow" />
@@ -217,6 +217,7 @@ export function G2Home({ s }: { s: State }) {
         </header>
         <section className="g2-stage start">
           <div className="g2-empty">
+            <TeamStage s={s} />
             <h1>{hello()}{first ? `, ${first}` : ''}.</h1>
             <TeamLine s={s} />
           </div>
@@ -228,6 +229,23 @@ export function G2Home({ s }: { s: State }) {
       </div>
       {panel && <div className="g2-drawer"><AgentPanel s={s} agent={target} close={() => setPanel(false)} key={target.id} /></div>}
       {group && <GroupSheet s={s} preset={group} close={() => setGroup(null)} />}
+    </div>
+  );
+}
+
+/** Dein Team groß über der Begrüßung, damit man die Plüsch-Figuren auch sieht. Klick öffnet den Chat, Wartende zuerst. */
+function TeamStage({ s }: { s: State }) {
+  const rank = (l: Look) => (l === 'waiting' ? 0 : l === 'running' ? 1 : 2);
+  const team = s.agents.map((a) => ({ a, l: lookOf(s, a) })).sort((x, y) => rank(x.l) - rank(y.l) || Number(!x.a.isChief) - Number(!y.a.isChief)).slice(0, 7);
+  if (team.length < 2) return null;
+  return (
+    <div className="g2-team" aria-label="Dein Team">
+      {team.map(({ a, l }) => (
+        <button key={a.id} className="g2-team-m" onClick={() => go(agentPath(s, a.id))} title={`${a.name}, ${STL[l]}`}>
+          <Bot color={a.color} seed={a.id} size={team.length > 5 ? 54 : 64} status={l === 'running' || l === 'waiting' ? l : 'idle'} />
+          <span>{a.name}</span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -251,7 +269,7 @@ export function G2AgentView({ s, agent, rest }: { s: State; agent: AgentT; rest:
       <div className="g2-col-main">
         <header className="g2-top">
           <button className={'g2-who' + (panel ? ' on' : '')} onClick={togglePanel} title={`Details zu ${agent.name}`} aria-expanded={panel}>
-            <Av a={agent} look={look} size={24} />
+            <Av a={agent} look={look} size={30} />
             <span className="g2-who-t"><b>{agent.name}</b> <small>· {th.main ? (agent.isChief ? 'Hauptgespräch' : shortRole(agent)) : th.title} · {STL[look]}</small></span>
             <Icon n="chev" size={13} />
           </button>

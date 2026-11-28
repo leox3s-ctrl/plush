@@ -5,9 +5,8 @@ import { go, toast, act, modelOpts, modelShown, takePanelView } from './bus';
 import { Select } from './select';
 import { Glyph, signIn } from './connections';
 import { MODES, modeOf, agentModeOpts, setAgentMode } from './freiraum';
+import { LookEditor } from './look-editor';
 
-const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
-const NAMES: Record<string, string> = { ember: 'Glut', amber: 'Bernstein', lime: 'Limette', mint: 'Minze', teal: 'Petrol', sky: 'Himmel', violet: 'Violett', rose: 'Rose', clay: 'Ton', slate: 'Schiefer' };
 const TOOLS: [string, string, string, string][] = [
   ['web', 'Web', 'Suchen und Seiten lesen.', 'globe'],
   ['files', 'Dateien', 'Im eigenen Arbeitsordner lesen und schreiben.', 'file'],
@@ -76,7 +75,7 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
   const row = (icon: string, label: string, value: ReactNode, v: View | (() => void)) => (
     <button className="ap-row" onClick={() => (typeof v === 'function' ? v() : setView(v))}><Icon n={icon} size={16} /><span className="grow">{label}</span><small>{value}</small><Icon n="chev" size={14} /></button>
   );
-  const TITLES: Record<View, string> = { main: '', tools: 'Werkzeuge', conns: 'Verbindungen', instr: 'Arbeitsanweisung', routines: 'Automationen', vault: 'Tresor', look: agent.isChief ? 'Aussehen' : 'Aussehen & Team' };
+  const TITLES: Record<View, string> = { main: '', tools: 'Werkzeuge', conns: 'Verbindungen', instr: 'Arbeitsanweisung', routines: 'Automationen', vault: 'Tresor', look: 'Aussehen' };
 
   return (
     <aside className={`apanel c-${agent.isChief ? 'chief' : agent.color}`} aria-label={`Details zu ${agent.name}`}>
@@ -90,7 +89,7 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
       <div className="ap-scroll" key={view}>
         {view === 'main' && <>
           <header className="ap-id">
-            <button className="ap-av" title="Aussehen ändern" onClick={() => setView('look')}><Bot color={agent.color} seed={agent.id} status={st} size={72} /></button>
+            <button className="ap-av" title="Aussehen ändern" onClick={() => setView('look')}><Bot color={agent.color} seed={agent.id} status={st} size={112} /><span className="ap-av-edit"><Icon n="edit" size={12} />Aussehen</span></button>
             <input className="ap-name" defaultValue={agent.name} key={'n' + agent.name} disabled={agent.isChief} aria-label="Name" maxLength={40}
               title={agent.isChief ? 'Die Koordination behält ihren Namen.' : 'Name ändern'}
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
@@ -171,15 +170,7 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
           <button className="btn ghost small ap-more" onClick={() => go('vault')}><Icon n="lock" size={13} />Tresor öffnen</button>
         </div>}
 
-        {view === 'look' && <div className="ap-list">
-          {agent.isChief
-            ? <div className="ap-field"><small>Aussehen</small><p className="ap-hint">Die Koordination hat als Einzige den Stern und leuchtet weiß, damit sie sich vom farbigen Team abhebt.</p></div>
-            : <div className="ap-field"><small>Farbe</small>
-              <div className="aset-colors" role="radiogroup" aria-label="Farbe">
-                {COLORS.map((c) => <button key={c} role="radio" aria-checked={agent.color === c} aria-label={NAMES[c]} title={NAMES[c]} className={`c-${c}` + (agent.color === c ? ' on' : '')} onClick={() => patch({ color: c })} />)}
-              </div>
-            </div>}
-        </div>}
+        {view === 'look' && <LookEditor agent={agent} status={st} />}
       </div>
 
       {view === 'main' && (

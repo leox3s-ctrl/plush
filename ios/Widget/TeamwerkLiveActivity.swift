@@ -24,8 +24,8 @@ private func leadColor(_ s: TWState) -> Color {
 private struct LeadFigure: View {
     var s: TWState
     var body: some View {
-        if let t = s.top { AgentFigure(color: t.color, shape: t.shape) }
-        else if let w = s.working.first { AgentFigure(color: w.color, shape: w.shape) }
+        if let t = s.top { AgentFigure(color: t.color, shape: t.shape, look: t.look) }
+        else if let w = s.working.first { AgentFigure(color: w.color, shape: w.shape, look: w.look) }
         else { AgentFigure(color: "#e2733f") }
     }
 }
@@ -237,7 +237,7 @@ struct WorkerRow: View {
     var w: TeamwerkAttributes.Worker
     var body: some View {
         HStack(spacing: 8) {
-            AgentFigure(color: w.color, shape: w.shape).frame(width: 18, height: 18)
+            AgentFigure(color: w.color, shape: w.shape, look: w.look).frame(width: 18, height: 18)
             Text(w.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
             Text(w.step).font(.system(size: 13)).foregroundStyle(Color.twMuted).lineLimit(1)
         }

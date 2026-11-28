@@ -18,10 +18,44 @@
 .bot.plush svg { overflow: visible; }
 .bot.plush .pl-tile { position: absolute; inset: 0; border-radius: 29%; overflow: hidden; background: var(--tile); transition: transform 0.18s var(--ease); }
 .bot.plush :is(.part, .pl-in, .pl-fig) { position: absolute; inset: 0; display: block; transform-origin: 50% 100%; }
-.bot.plush :is(.pl-fur, .pl-eyes, .pl-ring) { position: absolute; inset: 0; }
-.bot.plush :is(.pl-fur, .pl-eyes) { will-change: transform; }
+.bot.plush :is(.pl-fur, .pl-eyes, .pl-extra, .pl-ring) { position: absolute; inset: 0; }
+.bot.plush :is(.pl-fur, .pl-eyes, .pl-extra) { will-change: transform; }
 .bot.plush .fur { filter: url(#tw-fur); }
-.bot.plush .eyes ellipse { fill: #f6f2ea; }
+.bot.plush .fur-smooth { filter: url(#tw-fur-smooth); }
+.bot.plush .fur-shaggy { filter: url(#tw-fur-shaggy); }
+/* Kachel: dunkel, aber mit einem Schein in der Fellfarbe hinter dem Kopf, damit sich der flauschige Umriss abhebt */
+.bot.plush .pl-tile { background: radial-gradient(120% 90% at 50% 38%, color-mix(in srgb, var(--p) 30%, var(--tile)) 0%, var(--tile) 72%); }
+
+/* ---------- Gesicht ---------- */
+.bot.plush .eyes .white { fill: #f6f2ea; }
+.bot.plush .eyes .pupil { fill: #1d1512; }
+.bot.plush .eyes .shine { fill: #fff; }
+.bot.plush .eyes .lid { fill: none; stroke: #1d1512; stroke-width: 1.5; stroke-linecap: round; }
+.bot.plush.e-button .eyes .pupil { fill: #1a1310; }
+.bot.plush .cheeks ellipse { fill: #ff8fab; opacity: 0.62; }
+.bot.plush .mouth { fill: none; stroke: #2a1913; stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
+.bot.plush .mouth-o { fill: #2a1913; }
+/* Geschlossene Augen blinzeln nicht */
+.bot.plush:is(.e-happy, .e-sleepy) .eyes { animation: none !important; transform: none !important; }
+
+/* ---------- Am Kopf ---------- */
+.bot.plush .x-bow path { fill: #ff7aa2; stroke: #c4436c; stroke-width: 0.5; }
+.bot.plush .x-bow circle { fill: #e2557f; }
+.bot.plush.face-rose .x-bow path { fill: #fff0c2; stroke: #c9a04a; }
+.bot.plush.face-rose .x-bow circle { fill: #f2cf6e; }
+.bot.plush .x-beanie { transform: translateY(-1.6px); }
+.bot.plush .x-beanie .dome { fill: #f1ebe1; }
+.bot.plush .x-beanie .rib { fill: none; stroke: #d8cebf; stroke-width: 0.7; stroke-linecap: round; }
+.bot.plush .x-beanie .brim { fill: #ddd2c2; }
+.bot.plush .x-beanie .pom { fill: #fffaf2; }
+.bot.plush .x-crown path { fill: #f6c64a; stroke: #b5841a; stroke-width: 0.5; stroke-linejoin: round; }
+.bot.plush .x-crown circle { fill: #e2557f; }
+.bot.plush .x-flower circle { fill: #fff6fa; }
+.bot.plush .x-flower .mid { fill: #f6c64a; }
+.bot.plush .x-glasses circle { fill: rgba(255, 255, 255, 0.06); stroke: #1d1512; stroke-width: 1; }
+.bot.plush .x-glasses path { fill: none; stroke: #1d1512; stroke-width: 1; }
+.bot.plush .x-phones .band { fill: none; stroke: #2a2420; stroke-width: 2.4; stroke-linecap: round; }
+.bot.plush .x-phones rect { fill: #2f2925; stroke: color-mix(in srgb, var(--p-hi) 60%, #2f2925); stroke-width: 0.7; }
 .bot.plush .ring { fill: none; stroke: var(--warn); stroke-width: 1.6; opacity: 1; }
 /* Feiner Rand, damit die dunkle Kachel auf dunklem Grund nicht verschwimmt */
 .bot.plush::before { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 29%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); pointer-events: none; }
@@ -56,7 +90,7 @@
 .bot.plush:active .pl-tile, :is(a, button):active .bot.plush .pl-tile { transform: scale(0.9); }
 
 /* Nachtruhe: Augen fast zu, tiefer und langsamer Atem, kein Umherschauen */
-:root[data-night] .bot.plush.s-idle .eyes { animation: none; transform: scaleY(0.16); }
+:root[data-night] .bot.plush.s-idle:not(.e-happy, .e-sleepy) .eyes { animation: none; transform: scaleY(0.16); }
 :root[data-night] .bot.plush.s-idle .glance { animation: none; }
 :root[data-night] .bot.plush.s-idle .gaze { transform: none; }
 :root[data-night] .bot.plush.s-idle .pl-fig { animation-duration: calc(7.5s * var(--k)); }
@@ -79,3 +113,21 @@
 @keyframes tw-bob { 0%, 100% { transform: none; } 50% { transform: translateY(-4%); } }
 @keyframes tw-nudge { 0%, 78%, 100% { transform: none; } 83% { transform: translateY(-14%) rotate(-4deg); } 88% { transform: none; } 92% { transform: translateY(-6%) rotate(3deg); } 96% { transform: none; } }
 @keyframes tw-hop { 0% { transform: none; } 32% { transform: translateY(-14%) scale(0.96, 1.05); } 58% { transform: translateY(0) scale(1.07, 0.9); } 78% { transform: scale(0.98, 1.03); } 100% { transform: none; } }
+
+/* ---------- Aussehen-Werkstatt im Agent-Panel (look-editor.tsx) ---------- */
+.ap-av { display: grid; justify-items: center; gap: 8px; }
+.ap-av-edit { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--g-mut); padding: 3px 9px; border-radius: 99px; border: 1px solid var(--g-line); transition: color 0.15s, border-color 0.15s; }
+.ap-av:hover .ap-av-edit { color: var(--g-text); border-color: var(--g-line2); }
+.lk { display: grid; gap: 16px; padding-bottom: 8px; }
+.lk-stage { display: grid; justify-items: center; gap: 12px; padding: 18px 0 6px; }
+.lk-stage-act { display: flex; gap: 6px; }
+.lk-sec { display: grid; gap: 8px; }
+.lk-sec > small { font-size: 11.5px; color: var(--g-mut); letter-spacing: 0.01em; }
+.lk-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
+.lk-opt { display: grid; justify-items: center; gap: 5px; padding: 7px 2px 6px; border-radius: 12px; border: 1px solid transparent; transition: background 0.15s, border-color 0.15s; }
+.lk-opt:hover { background: var(--g-hover); }
+.lk-opt.on { background: var(--g-acc-soft); border-color: var(--g-acc); }
+.lk-opt > span { font-size: 10.5px; line-height: 1.15; color: var(--g-mut); text-align: center; }
+.lk-opt.on > span { color: var(--g-text); }
+/* Farbe: nur Figuren, ohne Text */
+.lk-sec:first-of-type .lk-opts { grid-template-columns: repeat(5, 1fr); }

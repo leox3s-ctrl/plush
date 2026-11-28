@@ -95,7 +95,7 @@ function Tray() {
             const ag = s.agents.find((x) => x.id === a.agentId);
             return (
               <button key={a.id} className="tr-row" onClick={() => openMain('arbeit/postfach')}>
-                {ag && <Bot color={ag.color} seed={ag.id} size={24} />}
+                {ag && <Bot color={ag.color} seed={ag.id} size={30} />}
                 <span className="tr-who"><b>{a.title}</b><small>{ag?.name ?? 'Agent'} · {a.kind === 'question' ? 'Frage' : 'Freigabe'}</small></span>
                 <Icon n="chev" size={13} />
               </button>
@@ -109,7 +109,7 @@ function Tray() {
         <div className="tr-h">Gerade dabei</div>
         {busy.length ? busy.map((a) => (
           <button key={a.id} className="tr-agent" onClick={() => openMain('a/' + a.id)}>
-            <span className="g2-av" data-st="running"><Bot color={a.color} seed={a.id} status="running" size={28} /></span>
+            <span className="g2-av" data-st="running"><Bot color={a.color} seed={a.id} status="running" size={34} /></span>
             <span className="tr-who"><span className="tr-line"><b>{a.name}</b> {currentStep(s, a.id) ?? s.live[a.id]?.slice(0, 80) ?? 'arbeitet …'}</span><i className="tr-bar" aria-hidden="true" /></span>
           </button>
         )) : <p className="tr-quiet">Gerade arbeitet niemand.{today ? ` Heute ${today} ${today === 1 ? 'Lauf' : 'Läufe'}.` : ''}</p>}
@@ -149,7 +149,7 @@ function Ask({ s, onSent }: { s: State; onSent: (t: string) => void }) {
   if (!target) return null;
   return (
     <form className="tr-ask" onSubmit={send}>
-      <Bot color={target.color} seed={target.id} size={22} />
+      <Bot color={target.color} seed={target.id} size={26} />
       <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Auftrag an ${chief?.name ?? 'dein Team'} …`} aria-label={`Auftrag an ${target.name}`} autoFocus />
       <button className={'g2-send' + (text.trim() ? ' on' : '')} disabled={!text.trim() || busy} title={target !== chief ? `An ${target.name}` : 'Abschicken'} aria-label={target !== chief ? `An ${target.name} schicken` : 'Abschicken'}><Icon n="send" size={15} /></button>
     </form>
