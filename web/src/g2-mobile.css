@@ -4,7 +4,7 @@
 :root.g2m, :root.g2m body { height: 100%; }
 .app.g2.g2m { flex-direction: column; height: 100%; height: 100dvh; font-size: 15px; -webkit-font-smoothing: antialiased; }
 .m-main { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
-.m-main > .banner { flex: none; }
+:root.g2 .m-main > .banner { top: calc(env(safe-area-inset-top, 0px) + 58px); max-width: calc(100% - 32px); }
 .m-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .m-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; position: relative; }
 .m-fill { flex: 1; min-height: 0; }

@@ -154,6 +154,13 @@ export function FilePreview({ f, close }: { f: FileRef; close: () => void }) {
 export const decideApproval = (a: Pick<ApprovalT, 'id'>, decision: 'approve' | 'deny', answer?: string, always?: string) =>
   act(call('POST', `/approvals/${a.id}`, { decision, answer: answer || undefined, always: always || undefined }));
 /** inline: steht im Eingabefeld (breite Ansicht). Hinweis und Antwort tippt man dann ins Eingabefeld, nav blättert durch mehrere offene. */
+/** Kurzfassung des Prüfer-Hinweises für die Karte im Eingabefeld; der ganze Satz steht im Tooltip. */
+function reviewerLine(note: string) {
+  if (/nicht selbst freigeben/.test(note)) return 'Der Prüfer darf das nicht selbst freigeben';
+  if (/konnte nicht entscheiden/.test(note)) return 'Der Prüfer konnte nicht entscheiden';
+  return 'Deine Regeln decken das nicht ab, darum fragt der Prüfer dich';
+}
+
 export function ApprovalCard({ s, a, compact, active, onPick, inline, nav, onEdit }: { s: State; a: ApprovalT; compact?: boolean; active?: boolean; onPick?: () => void; inline?: boolean; nav?: ReactNode; onEdit?: () => void }) {
   const [note, setNote] = useState('');
   // „Immer erlauben“: '' = nur jetzt, tool = dieses Werkzeug, read = alles Lesen in der Verbindung, con = alles außer Löschen.
@@ -211,21 +218,21 @@ export function ApprovalCard({ s, a, compact, active, onPick, inline, nav, onEdi
       ) : a.detail ? (a.kind === 'question' ? <p className="detail-say">{a.detail}</p> : <pre className="detail">{a.detail}</pre>) : null}
       {draft && a.detail && a.detail.trim() !== draft && <Fold className="detail-note" text={a.detail} />}
       {!!a.vault?.length && <p className="ap-vault"><Icon n="lock" size={13} /><span>Tresor: {a.vault.map((v) => <code key={v}>${v}</code>)}</span></p>}
-      {a.note && <p className="hint">{a.note}</p>}
+      {a.note && (inline && /^Prüfer/.test(a.note)
+        ? <p className="ap-why" title={a.note}><Icon n="shield" size={12} /><span>{reviewerLine(a.note)}</span></p>
+        : <p className="hint">{a.note}</p>)}
       {a.kind === 'question' ? (
         <>
-          {!!a.options?.length && <div className="replies">{a.options.map((o, i) => <button key={o} className="chip reply" disabled={!!stamp} onClick={() => answer('approve', o)}>{kb && <kbd>{i + 1}</kbd>}{o}</button>)}</div>}
           {inline ? (
-            <div className="actions">
-              <button className="btn ghost" disabled={!!stamp} onClick={onEdit}>Antworten{kb && <kbd>A</kbd>}</button>
-              <button className="btn ghost" disabled={!!stamp} title="Der Agent arbeitet ohne diese Angabe weiter" onClick={() => answer('deny', '')}>Überspringen{kb && <kbd>R</kbd>}</button>
-              <span className="ap-tip">Eigene Antwort unten ins Feld schreiben, Enter schickt sie.</span>
+            <div className="replies">
+              {a.options?.map((o, i) => <button key={o} className="chip reply" disabled={!!stamp} onClick={() => answer('approve', o)}>{kb && <kbd>{i + 1}</kbd>}{o}</button>)}
+              <button className="ap-skip" disabled={!!stamp} title="Der Agent arbeitet ohne diese Angabe weiter" onClick={() => answer('deny', '')}>Überspringen{kb && <kbd>R</kbd>}</button>
             </div>
-          ) : <form className="answer" onSubmit={(e) => { e.preventDefault(); if (note.trim()) answer('approve'); }}>
+          ) : <>{!!a.options?.length && <div className="replies">{a.options.map((o, i) => <button key={o} className="chip reply" disabled={!!stamp} onClick={() => answer('approve', o)}>{kb && <kbd>{i + 1}</kbd>}{o}</button>)}</div>}<form className="answer" onSubmit={(e) => { e.preventDefault(); if (note.trim()) answer('approve'); }}>
             <input ref={field} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()} placeholder={a.options?.length ? 'Oder eigene Antwort …' : 'Deine Antwort …'} aria-label="Antwort" />
             <button className="btn" disabled={!note.trim() || !!stamp}>Antworten</button>
             <button type="button" className="btn ghost" disabled={!!stamp} title="Der Agent arbeitet ohne diese Angabe weiter" onClick={() => answer('deny', '')}>Überspringen{kb && <kbd>R</kbd>}</button>
-          </form>}
+          </form></>}
         </>
       ) : (
         <>

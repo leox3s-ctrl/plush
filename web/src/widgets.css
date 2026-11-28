@@ -121,3 +121,17 @@
 .wg.cc.done .wg-t b { color: var(--fg2); }
 .wg.cc > .cc-go { margin-left: 38px; }
 @media (max-width: 560px) { .wg.cc > .cc-go { margin-left: 0; } }
+
+/* Automation angelegt oder geändert: Name groß, Takt und nächster Lauf darunter */
+.wg.wg-auto { flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border-color: var(--line2); }
+.wg.wg-auto > :not(.wg-head) { margin-left: 0; }
+.wa-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; color: color-mix(in oklab, var(--c, var(--fg)) 85%, var(--fg)); background: color-mix(in oklab, var(--c, var(--fg)) 16%, transparent); }
+.wa-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wa-t small { font-size: 11.5px; color: var(--dim); letter-spacing: 0.01em; }
+.wa-t b { font-size: 14px; font-weight: 550; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-meta { display: block; font-size: 12.5px; line-height: 1.45; color: var(--mut); }
+.wa-meta > span { white-space: nowrap; }
+.wa-meta > span:not(:last-child)::after { content: '·'; margin-left: 6px; color: var(--dim); }
+.wa-go { color: var(--dim); flex: none; display: grid; transition: transform 0.15s, color 0.15s; }
+.wg.wg-auto:hover .wa-go { color: var(--fg); transform: translateX(2px); }
+.wg.wg-auto.off .wa-ic { background: var(--hover); color: var(--dim); }

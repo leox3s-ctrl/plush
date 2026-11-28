@@ -43,7 +43,7 @@
 .bot.s-running .eyes { animation: look 2.4s var(--ease) infinite; }
 .bot.s-running .part { animation: bob 2.4s ease-in-out infinite; }
 .bot.is-chief .ball { filter: drop-shadow(0 0 calc(var(--s) * 0.12) rgba(244, 207, 95, 0.45)) drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.4)); }
-.agent:hover .bot .part { transform: none; }
+.agent:not(.msg):hover .bot .part { transform: none; }
 
 /* ---------------- Zustände ---------------- */
 .au-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); display: inline-block; flex: none; }

@@ -166,11 +166,17 @@ function RoutineCard({ s, a, self }: { s: State; a: Att<'routine'>; self: string
   const next = r?.enabled === false ? null : r?.nextAt ?? a.nextAt;
   const who = r?.agentId ?? a.agentId;
   const other = who && who !== self ? s.agents.find((x) => x.id === who) : undefined;
+  const st = r && !r.enabled ? 'pausiert' : !r && a.id ? 'gelöscht' : '';
   return (
-    <Wg icon="clock" title={`Automation „${name}“`} sub={[line, other && `macht ${other.name}`].filter(Boolean).join(' · ')} to="routines"
-      state={r && !r.enabled ? <span className="wg-st">pausiert</span> : !r && a.id ? <span className="wg-st">gelöscht</span> : null}>
-      {next ? <p className="wg-line"><Icon n="cal" size={12} />Nächster Lauf {when(next)}</p> : null}
-    </Wg>
+    <button className={'wg link wg-auto' + (st ? ' off' : '')} onClick={() => go('routines')} aria-label={`Automation ${name} öffnen`}>
+      <span className="wa-ic"><Icon n="clock" size={15} /></span>
+      <span className="wa-t">
+        <small>Automation{other ? ` · macht ${other.name}` : ''}{st ? ` · ${st}` : ''}</small>
+        <b>{name}</b>
+        {(line || next) && <span className="wa-meta">{line && <span>{line}</span>}{line && next ? ' ' : null}{next ? <span>Nächster Lauf {when(next)}</span> : null}</span>}
+      </span>
+      <span className="wa-go"><Icon n="chev" size={14} /></span>
+    </button>
   );
 }
 

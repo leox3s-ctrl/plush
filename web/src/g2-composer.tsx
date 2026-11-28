@@ -207,7 +207,7 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   // iPhone: kurzer Platzhalter, der Rest steht in den Fenstern zu @ und /.
   const slim = useNarrow();
   const tagged = tags.map((id) => s.agents.find((a) => a.id === id)).filter((a): a is AgentT => !!a);
-  const placeholder = ask ? (ask.kind === 'question' ? `Antwort an ${agent.name} …` : `Oder sag ${agent.name}, was anders sein soll …`)
+  const placeholder = ask ? (ask.kind === 'question' ? (ask.options?.length ? 'Oder eigene Antwort schreiben …' : `Antwort an ${agent.name} …`) : `Oder sag ${agent.name}, was anders sein soll …`)
     : working ? `${agent.name} arbeitet. Du kannst trotzdem schreiben und nachsteuern …`
       : slim ? (home ? 'Schreib deinem Team …' : `Antwort an ${agent.name} …`)
         : home ? 'Schreib deinem Team … @ für Agenten, / für Aktionen' : `Antwort an ${agent.name} … @ holt Kollegen dazu, / für Aktionen`;

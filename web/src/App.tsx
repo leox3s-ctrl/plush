@@ -224,7 +224,7 @@ export function App() {
         <G2Side s={s} route={route} arg={arg} sub={sub} collapsed={!sideOn} toggle={() => setSideOn(!sideOn)} onSearch={() => setPal(true)} menu={wsm} onMenu={() => { setTm(false); setWsm(!wsm); }} teamMenu={tm} onTeamMenu={() => { setWsm(false); setTm(!tm); }} />
         {sideOn && <Resizer width={sideW} set={setSideW} app={appRef} />}
         <main className="g2-main">
-          {offline && <div className="banner">Die Verbindung zum Server ist unterbrochen. Sie wird automatisch wieder aufgebaut.</div>}
+          {offline && <div className="banner" role="status"><span className="bn-dot" />Verbindung unterbrochen · verbinde neu …</div>}
           {wide}
         </main>
         {wsm && <WorkspaceMenu s={s} part={sideOn ? 'me' : undefined} close={() => setWsm(false)} />}
@@ -252,7 +252,7 @@ export function App() {
   return (
     <div className={'app g2 g2m' + (tab ? ' with-tabs' : '')} ref={appRef}>
       <main className="m-main">
-        {offline && <div className="banner">Die Verbindung zum Server ist unterbrochen. Sie wird automatisch wieder aufgebaut.</div>}
+        {offline && <div className="banner" role="status"><span className="bn-dot" />Verbindung unterbrochen · verbinde neu …</div>}
         {/* Beim Zurückwischen: die Seite, zu der es zurückgeht, liegt schon darunter. */}
         {swipe.dragging && (
           <div className="m-under" ref={swipe.under} aria-hidden="true">
