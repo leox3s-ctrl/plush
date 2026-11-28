@@ -54,3 +54,8 @@ export const unreadOf = (s: State, map: Record<string, number>, agentId: string)
   if (since === undefined) return 0;
   return s.messages.filter((m) => m.agentId === agentId && m.from === 'agent' && !m.groupId && m.ts > since).length;
 };
+
+/** Öffnet im Agent-Panel gleich eine Unteransicht (z. B. Verbindungen), auch wenn das Panel schon offen ist. */
+let panelView: { id: string; view: string } | null = null;
+export function openPanelView(id: string, view: string) { panelView = { id, view }; dispatchEvent(new CustomEvent('tw-panel-view', { detail: panelView })); }
+export function takePanelView(id: string) { if (panelView?.id !== id) return null; const v = panelView.view; panelView = null; return v; }

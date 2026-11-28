@@ -368,9 +368,10 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
           ))}
         </nav>
         <div className="g2-vw-main" ref={body} key={sec}>
-          <button className="g2-ib g2-vw-x" onClick={close} title="Schließen (Esc)" aria-label="Verwaltung schließen"><Icon n="x" size={17} /></button>
           {render(sec, arg)}
         </div>
+        {/* Eigene Spalte, damit das X nie über dem scrollenden Inhalt liegt. */}
+        <div className="g2-vw-xcol"><button className="g2-ib" onClick={close} title="Schließen (Esc)" aria-label="Verwaltung schließen"><Icon n="x" size={17} /></button></div>
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { call, varNames, statusOf, cadence, type State, type AgentT, type VaultT } from './api';
 import { Bot, Icon } from './ui';
-import { go, toast, act, modelOpts, modelShown } from './bus';
+import { go, toast, act, modelOpts, modelShown, takePanelView } from './bus';
 import { Select } from './select';
 import { Glyph } from './connections';
 import { MODES, modeOf, agentModeOpts, setAgentMode } from './freiraum';
@@ -40,7 +40,11 @@ function allowLabel(t: string, cons: { id: string; name: string }[]): string {
  * Oben wer er ist, dann vier Kacheln, dann Zeilen; jede Kachel/Zeile öffnet eine Unteransicht im Panel.
  */
 export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close: () => void }) {
-  const [view, setView] = useState<View>('main');
+  const [view, setView] = useState<View>(() => (takePanelView(agent.id) as View | null) ?? 'main');
+  useEffect(() => {
+    const f = (e: Event) => { if ((e as CustomEvent).detail?.id === agent.id) { const v = takePanelView(agent.id); if (v) setView(v as View); } };
+    addEventListener('tw-panel-view', f); return () => removeEventListener('tw-panel-view', f);
+  }, [agent.id]);
   const [sure, setSure] = useState('');
   const patch = (b: Partial<AgentT>) => act(call('PATCH', `/agents/${agent.id}`, b));
   const toggle = (key: 'tools' | 'connectors', v: string) => patch({ [key]: agent[key].includes(v) ? agent[key].filter((x) => x !== v) : [...agent[key], v] });

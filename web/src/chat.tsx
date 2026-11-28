@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { call, callWithProgress, clock, dur, ago, type State, type AgentT, type MessageT, type ApprovalT, type RunT, type ThreadT, type Attachment, threadOf } from './api';
 import { Bot, BotLink, Icon, Md, Sheet, Fold } from './ui';
 import { Select } from './select';
-import { go, act, toast, modelOpts, modelShown, typing, calm, markSeen } from './bus';
+import { go, act, toast, modelOpts, modelShown, typing, calm, markSeen, openPanelView } from './bus';
 import { TaskPlan } from './task';
 import { saveSynced } from './sync';
 import { useRecorder, RecordBar, VoiceNote, canRecord } from './voice';
@@ -455,7 +455,7 @@ function HeavyBase({ agent, thread }: { agent: AgentT; thread?: ThreadT }) {
     <div className="long-ctx" role="status">
       <Icon n="spark" size={14} />
       <span className="grow"><b>Jede Nachricht an {agent.name} trägt rund {kTok(b.total)} Tokens Grundlast.</b>{parts.length ? ` Am meisten: ${parts.join(', ')}${parts.at(-1)!.endsWith('.') ? '' : '.'}` : ''} Ein neues Gespräch ändert daran nichts; weniger freigegebene Verbindungen oder kürzeres Wissen schon.</span>
-      <button className="btn small" onClick={() => go(`a/${agent.id}/setup`)}>Verbindungen ansehen</button>
+      <button className="btn small" onClick={() => { go(thread && !thread.main ? `a/${agent.id}/${thread.id}/setup` : `a/${agent.id}/setup`); openPanelView(agent.id, 'conns'); }}>Verbindungen ansehen</button>
       <button className="btn ghost small" onClick={later}>Verstanden</button>
     </div>
   );
