@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
 import { issuePair, redeemPair, devicesOf } from './pair.ts';
-import { savePhone, phonePublic, testCall, signatureOk, callHook } from './calls.ts';
+import { savePhone, phonePublic, testCall, hookAllowed, callHook } from './calls.ts';
 import { requireAuth, assertSafeBind, authOn, isFixed, emailOk, nameFrom, deleteAuthUser } from './auth.ts';
 import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
@@ -1135,7 +1135,7 @@ api.post('/calls/:key/:step', async (c) => {
   const raw = await c.req.parseBody();
   const params: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw)) if (typeof v === 'string') params[k] = v;
-  if (!signatureOk(c.req.path, params, c.req.header('x-twilio-signature'))) return c.text('Forbidden', 403);
+  if (!hookAllowed(c.req.param('key'), c.req.path, params, c.req.header('x-twilio-signature'))) { console.warn(`[anruf] Rückruf abgelehnt (${c.req.param('step')})`); return c.text('Forbidden', 403); }
   const xml = await callHook(c.req.param('key'), c.req.param('step'), (params.Digits ?? '').replace(/\D/g, ''));
   return c.body(xml, 200, { 'content-type': 'text/xml; charset=utf-8', 'cache-control': 'no-store' });
 });

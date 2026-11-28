@@ -10,7 +10,7 @@
  * eines Agenten). Nie in den Ruhezeiten, höchstens maxPerHour Anrufe pro Stunde, jede Freigabe höchstens einmal.
  * Was löscht oder überschreibt (effect destructive), lässt sich am Telefon nur ablehnen, wie in Telegram und auf dem iPhone.
  *
- * Sicherheit: Die Rückrufe von Twilio sind öffentlich (auth.ts PUBLIC) und werden über die Signatur geprüft
+ * Sicherheit: Die Rückrufe von Twilio sind öffentlich (auth.ts PUBLIC) und werden über die Signatur geprüft (Testkonten ohne Signatur: siehe hookAllowed)
  * (X-Twilio-Signature, HMAC-SHA1 mit dem Auth-Token). Die Anruf-Kennung ist zufällig, gilt 15 Minuten und trägt die
  * Team-Kennung vorn (tenant.ts), damit das Gateway sie zuordnet. Auth-Token und PIN liegen in secrets.json.
  */
@@ -68,7 +68,7 @@ export function savePhone(b: Record<string, unknown>, base: string): string | nu
 }
 
 /* ---------------- Anrufe ---------------- */
-type Call = { queue: string[]; message?: { agentId: string; text: string }; heard?: boolean; tries: number; authed: boolean; skip: Set<string>; current?: string; created: number };
+type Call = { queue: string[]; message?: { agentId: string; text: string }; heard?: boolean; tries: number; authed: boolean; skip: Set<string>; current?: string; created: number; sid?: string };
 const calls = new Map<string, Call>();
 const placed: number[] = [];
 const sweep = () => { const now = Date.now(); for (const [k, c] of calls) if (now - c.created > TTL) calls.delete(k); while (placed.length && now - placed[0] > 3600_000) placed.shift(); };
@@ -97,6 +97,9 @@ async function place(c: Omit<Call, 'tries' | 'authed' | 'skip' | 'created'>): Pr
       return r.status === 401 ? 'Twilio lehnt die Zugangsdaten ab. Prüf Account SID und Auth Token.' : `Twilio hat den Anruf abgelehnt: ${j.message ?? r.status}`;
     }
     placed.push(Date.now());
+    const j = (await r.json().catch(() => ({}))) as { sid?: string };
+    const call = calls.get(key);
+    if (call && j.sid && !call.sid) call.sid = j.sid;
     return null;
   } catch (e) {
     calls.delete(key);
@@ -159,6 +162,22 @@ export function signatureOk(path: string, params: Record<string, string>, sig: s
   const want = createHmac('sha1', token).update(data, 'utf8').digest();
   const got = Buffer.from(sig, 'base64');
   return got.length === want.length && timingSafeEqual(got, want);
+}
+
+/**
+ * Darf dieser Rückruf durch? Mit X-Twilio-Signature zählt nur die Signatur. Twilio-Testkonten schicken keine
+ * Signatur mit; dann muss die zufällige Anruf-Kennung aus der Adresse bekannt sein (18 Byte, 15 Minuten gültig), die
+ * Account SID passen und die Call SID zu dem Anruf gehören, den Teamwerk gestartet hat. Kam der Rückruf vor der
+ * Antwort von Twilio an, merkt sich Teamwerk die erste Call SID. Danach schützt immer noch der PIN.
+ */
+export function hookAllowed(rawKey: string, path: string, params: Record<string, string>, sig: string | undefined): boolean {
+  if (sig) return signatureOk(path, params, sig);
+  const key = TENANT && rawKey.startsWith(TENANT + '.') ? rawKey.slice(TENANT.length + 1) : rawKey;
+  const c = calls.get(key);
+  if (!c || Date.now() - c.created > TTL) return false;
+  if (!params.AccountSid || params.AccountSid !== phone().sid || !params.CallSid) return false;
+  if (!c.sid) c.sid = params.CallSid;
+  return c.sid === params.CallSid;
 }
 
 /** Antwortet auf einen Rückruf von Twilio. key: Anruf-Kennung (mit Team-Kennung), step: start | pin | menu | decide. */
