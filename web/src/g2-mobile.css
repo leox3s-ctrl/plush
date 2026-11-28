@@ -167,3 +167,10 @@
 @keyframes m-vt-back { from { transform: none; filter: brightness(1); } to { transform: translateX(-28%); filter: brightness(0.6); } }
 @keyframes m-vt-fadeout { to { opacity: 0; } }
 @keyframes m-vt-fadein { from { opacity: 0; } }
+
+/* ---------------- Vom linken Rand zurückwischen (useSwipeBack) ----------------
+   Oben die aktuelle Seite, die dem Finger folgt; darunter die Seite, zu der es zurückgeht. */
+.m-top { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; z-index: 1; background: var(--g-bg); will-change: auto; }
+.m-top.dragging { will-change: transform; box-shadow: -10px 0 30px rgba(0, 0, 0, 0.35); }
+.m-under { position: absolute; inset: 0; z-index: 0; display: flex; flex-direction: column; background: var(--g-bg); pointer-events: none; transform: translate3d(-28%, 0, 0); filter: brightness(0.6); will-change: transform, filter; }
+.m-under .m-dock { pointer-events: none; }

@@ -31,7 +31,7 @@ import { Setup, useSetupNeeded, restartSetup } from './onboarding';
 import { Home, useNarrow, NARROW } from './home';
 import { AgentsPage, TasksPage, ActivityPage, GroupsPage } from './dash';
 import { softDelete, usePending } from './softdel';
-import { MHome, MTeam, MAgentView, MGroupView, MPage, MTabs, tabOf, backOf, navKind } from './g2-mobile';
+import { MHome, MTeam, MAgentView, MGroupView, MPage, MTabs, tabOf, backOf, navKind, useSwipeBack, takeQuiet } from './g2-mobile';
 import { flushSync } from 'react-dom';
 import { G2Side, G2Home, G2AgentView, G2GroupView, G2Page, CommandPalette, Verwaltung } from './g2';
 import { legacyRoute, VW_IDS, ARBEIT_IDS } from './g2-actions';
@@ -48,7 +48,7 @@ function useRoute() {
       // iPhone (schmal): Seitenwechsel schieben wie in iOS (View Transitions, g2-mobile.css). Breit und ohne Unterstützung sofort.
       const html = document.documentElement;
       const vt = (document as unknown as { startViewTransition?: (cb: () => void) => { finished: Promise<void> } }).startViewTransition;
-      const kind = html.classList.contains('g2m') && vt && !matchMedia('(prefers-reduced-motion: reduce)').matches ? navKind(parts(p), parts(n)) : null;
+      const kind = !takeQuiet() && html.classList.contains('g2m') && vt && !matchMedia('(prefers-reduced-motion: reduce)').matches ? navKind(parts(p), parts(n)) : null;
       if (!kind) { setH(n); return; }
       html.dataset.nav = kind;
       vt!.call(document, () => flushSync(() => setH(n))).finished.finally(() => { if (cur.current === n) delete html.dataset.nav; });
@@ -164,22 +164,6 @@ export function App() {
     addEventListener('click', f);
     return () => removeEventListener('click', f);
   }, [nav]);
-  // Schmal und mit Finger (iPhone): vom linken Rand nach rechts wischen öffnet die Seitenleiste, nach links wischen schließt sie.
-  useEffect(() => {
-    const narrow = matchMedia('(max-width: 860px) and (pointer: coarse)');
-    let x0 = -1, y0 = 0, fromEdge = false;
-    const start = (e: TouchEvent) => { if (!narrow.matches || e.touches.length !== 1) { x0 = -1; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; fromEdge = x0 < 28; };
-    const move = (e: TouchEvent) => {
-      if (x0 < 0) return;
-      const dx = e.touches[0].clientX - x0, dy = Math.abs(e.touches[0].clientY - y0);
-      if (dy > 40) { x0 = -1; return; }
-      // Schmal gibt es keine Seitenleiste mehr: vom Rand wischen führt zurück zur Chatliste, wie „Zurück“ in iOS.
-      if (fromEdge && dx > 50) { if (!/^#\/chats/.test(location.hash) && !document.querySelector('.home')) go('chats'); x0 = -1; }
-    };
-    addEventListener('touchstart', start, { passive: true });
-    addEventListener('touchmove', move, { passive: true });
-    return () => { removeEventListener('touchstart', start); removeEventListener('touchmove', move); };
-  }, []);
   useEffect(() => { if (s) for (const a of s.agents) if (seenNow()[a.id] === undefined) markSeen(a.id, Math.max(0, ...s.messages.filter((m) => m.agentId === a.id).map((m) => m.ts))); }, [s?.agents.length]);
   const agent = s && route === 'a' ? s.agents.find((a) => a.id === arg) : undefined;
   const seenMap = seenNow();
@@ -187,6 +171,9 @@ export function App() {
   useAlerts(s, newCount);
   // iPhone-App (ios/): Mitteilungen, Zahl am Symbol und Dynamic Island. Auf dem Mac macht das die Menüleiste.
   useNativeSync(s, offline, inIOS);
+  // iPhone: vom linken Rand zurückwischen, die vorige Seite liegt dabei schon darunter (g2-mobile.tsx).
+  const swipeTab = tabOf(route, arg);
+  const swipe = useSwipeBack(narrow && !swipeTab && !hiring && !grouping && !!s, backOf(route, arg));
   /* Wer sich neu registriert hat, richtet zuerst ein (onboarding.tsx): eigener Bildschirm vor der App. */
   const setup = useSetupNeeded(s);
   // Ohne Adresse öffnet Teamwerk den Chat mit der Koordination.
@@ -256,11 +243,19 @@ export function App() {
       : agent ? <MAgentView s={s} agent={agent} rest={hiring || grouping ? behind.current : raw} key={agent.id} />
         : route === 'g' && s.groups?.some((g) => g.id === arg) ? <MGroupView s={s} g={s.groups.find((x) => x.id === arg)!} key={arg} />
           : <MPage s={s} tab={tab} back={backOf(route, arg)} menu={wsm} onMenu={onMenu} key={route + '/' + (arg ?? '')}>{view}</MPage>;
+  const backTo = backOf(route, arg);
   return (
     <div className={'app g2 g2m' + (tab ? ' with-tabs' : '')} ref={appRef}>
       <main className="m-main">
         {offline && <div className="banner">Die Verbindung zum Server ist unterbrochen. Sie wird automatisch wieder aufgebaut.</div>}
-        {mview}
+        {/* Beim Zurückwischen: die Seite, zu der es zurückgeht, liegt schon darunter. */}
+        {swipe.dragging && (
+          <div className="m-under" ref={swipe.under} aria-hidden="true">
+            {backTo === 'team' ? <MTeam s={s} menu={false} onMenu={() => {}} /> : <MHome s={s} menu={false} onMenu={() => {}} />}
+            <MTabs s={s} tab={backTo === 'team' ? 'team' : 'chats'} />
+          </div>
+        )}
+        <div className={'m-top' + (swipe.dragging ? ' dragging' : '')} ref={swipe.top}>{mview}</div>
       </main>
       {tab && <MTabs s={s} tab={tab} />}
       {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} />}

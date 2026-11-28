@@ -405,3 +405,77 @@ export function navKind(prev: string[], next: string[]): NavKind {
   // Gleiche Ebene: anderes Gespräch, anderer Agent oder anderer Reiter.
   return 'fade';
 }
+
+/* ---------------- Vom linken Rand zurückwischen (wie in iOS) ---------------- */
+/** Nächster Seitenwechsel ohne View Transition: Das Wischen hat die Seite schon selbst weggeschoben. */
+let quiet = false;
+export const takeQuiet = () => { const q = quiet; quiet = false; return q; };
+
+/**
+ * Wisch vom linken Rand: Die Seite folgt dem Finger, darunter liegt schon die vorige Seite (leicht versetzt und dunkler,
+ * wird beim Ziehen heller). Loslassen nach gut einem Drittel oder mit Schwung führt zurück, sonst federt sie zurück.
+ * Die Bewegung läuft direkt am DOM (Refs), damit beim Ziehen nichts neu gerendert wird.
+ */
+export function useSwipeBack(enabled: boolean, back: string) {
+  const [dragging, setDragging] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+  const under = useRef<HTMLDivElement>(null);
+  const live = useRef({ enabled, back });
+  live.current = { enabled, back };
+  useEffect(() => {
+    let x0 = -1, y0 = 0, dx = 0, on = false, lastX = 0, lastT = 0, v = 0, busy = false;
+    const W = () => window.innerWidth || 375;
+    const paint = (x: number, anim: boolean) => {
+      const p = Math.min(1, Math.max(0, x / W()));
+      const ease = anim ? 'transform 0.26s cubic-bezier(0.32, 0.72, 0, 1), filter 0.26s cubic-bezier(0.32, 0.72, 0, 1)' : 'none';
+      if (top.current) { top.current.style.transition = ease; top.current.style.transform = `translate3d(${x}px, 0, 0)`; }
+      if (under.current) { under.current.style.transition = ease; under.current.style.transform = `translate3d(${-28 * (1 - p)}%, 0, 0)`; under.current.style.filter = `brightness(${0.6 + 0.4 * p})`; }
+    };
+    const reset = () => { if (top.current) { top.current.style.transition = ''; top.current.style.transform = ''; } setDragging(false); };
+    const start = (e: TouchEvent) => {
+      x0 = -1;
+      if (busy || !live.current.enabled || e.touches.length !== 1) return;
+      // Offene Blätter und Dialoge haben Vorrang.
+      if (document.querySelector('.m-sheet-veil, .convo-veil, .sheet-veil, .hd-veil, .g2-palette, .wsm')) return;
+      const t = e.touches[0];
+      if (t.clientX > 24) return;
+      x0 = t.clientX; y0 = t.clientY; dx = 0; on = false; lastX = x0; lastT = e.timeStamp; v = 0;
+    };
+    const move = (e: TouchEvent) => {
+      if (x0 < 0) return;
+      const t = e.touches[0];
+      dx = Math.max(0, t.clientX - x0);
+      if (!on) {
+        if (Math.abs(t.clientY - y0) > 12 && Math.abs(t.clientY - y0) > dx) { x0 = -1; return; }
+        if (dx < 8) return;
+        on = true;
+        setDragging(true);
+      }
+      e.preventDefault();
+      const dt = e.timeStamp - lastT;
+      if (dt > 0) v = (t.clientX - lastX) / dt;
+      lastX = t.clientX; lastT = e.timeStamp;
+      requestAnimationFrame(() => paint(dx, false));
+    };
+    const end = () => {
+      if (x0 < 0) return;
+      x0 = -1;
+      if (!on) return;
+      on = false;
+      const go_ = dx > W() * 0.35 || v > 0.45;
+      busy = true;
+      paint(go_ ? W() : 0, true);
+      setTimeout(() => {
+        busy = false;
+        if (go_) { quiet = true; go(live.current.back); }
+        reset();
+      }, 270);
+    };
+    addEventListener('touchstart', start, { passive: true });
+    addEventListener('touchmove', move, { passive: false });
+    addEventListener('touchend', end);
+    addEventListener('touchcancel', end);
+    return () => { removeEventListener('touchstart', start); removeEventListener('touchmove', move); removeEventListener('touchend', end); removeEventListener('touchcancel', end); };
+  }, []);
+  return { dragging, top, under };
+}
