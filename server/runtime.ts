@@ -267,7 +267,8 @@ export function splitReaction(t: string): { text: string; reaction?: string } {
   return { text, reaction };
 }
 
-const SAFE = new Set(['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep']);
+// ToolSearch lädt nur Beschreibungen von Werkzeugen nach, es tut selbst nichts.
+const SAFE = new Set(['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'ToolSearch']);
 const short = (s: unknown, n = 70) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
 const bare = (name: string) => name.replace(/^mcp__team__/, '');
 /** mcp__<key>__<tool> → key and tool. The key itself may contain single underscores. */
@@ -737,7 +738,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
       }) as any,
   );
   if (agent.isChief) tools.push(...(chiefTools(agent, text) as any[]));
-  return createSdkMcpServer({ name: 'team', version: '1.0.0', tools });
+  return createSdkMcpServer({ name: 'team', version: '1.0.0', tools, alwaysLoad: true });
 }
 
 type ToolText = (t: string) => { content: { type: 'text'; text: string }[] };
@@ -967,7 +968,9 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     if (now - lastEmit > 70) { lastEmit = now; emit({ type: 'delta', agentId: agent.id, text: live.text }); }
     else if (!pending) pending = setTimeout(() => { pending = null; lastEmit = Date.now(); emit({ type: 'delta', agentId: agent.id, text: live.text }); }, 80);
   };
-  const builtin = [...(agent.tools.includes('web') ? ['WebSearch', 'WebFetch'] : []), ...(agent.tools.includes('files') ? ['Read', 'Write', 'Edit', 'Glob', 'Grep'] : []), ...(agent.tools.includes('shell') && !agent.tools.includes('computer') ? ['Bash'] : [])];
+  // ToolSearch: Werkzeuge der Verbindungen (Gmail allein ~38 Tsd. Tokens) gehen nur als Name mit und werden erst bei Bedarf geladen.
+  // Ohne ToolSearch in dieser Liste schickt Claude Code jede Beschreibung bei jeder Nachricht mit. Teamwerk-Werkzeuge und Rechner bleiben geladen (alwaysLoad).
+  const builtin = ['ToolSearch', ...(agent.tools.includes('web') ? ['WebSearch', 'WebFetch'] : []), ...(agent.tools.includes('files') ? ['Read', 'Write', 'Edit', 'Glob', 'Grep'] : []), ...(agent.tools.includes('shell') && !agent.tools.includes('computer') ? ['Bash'] : [])];
   const mcpServers: Record<string, any> = { team: teamTools(agent, run, depth, abort.signal) };
   // Own computer: commands and the desktop run in the agent's container, file tools stay on the host (same folder).
   if (agent.tools.includes('computer')) mcpServers[PC] = computerServer(agent.id, cwd, abort.signal);
@@ -1032,7 +1035,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   }
   let sys = systemPrompt(agent);
   if (agent.tools.includes('computer')) sys += computerPrompt();
-  if (usable.length) sys += `\n\nDEINE VERBINDUNGEN\n${usable.join('\n')}\nNutze sie, statt den Menschen nach Daten zu fragen, die dort stehen. Ob ein Aufruf vorher ein Ja braucht, regelt Teamwerk für dich; frag nicht selbst nach.`;
+  if (usable.length) sys += `\n\nDEINE VERBINDUNGEN\n${usable.join('\n')}\nIhre Werkzeuge sind erst nur dem Namen nach da: Lade sie mit ToolSearch (z. B. „gmail senden“ oder „linkedin nachricht“), bevor du sie aufrufst. Nutze sie, statt den Menschen nach Daten zu fragen, die dort stehen. Ob ein Aufruf vorher ein Ja braucht, regelt Teamwerk für dich; frag nicht selbst nach.`;
   if (thread.tgChat) {
     const who = db.settings.telegramChat?.links.find((l) => l.chatId === thread.tgChat)?.name;
     sys += `\n\nKANAL: TELEGRAM\nDieses Gespräch läuft über den Telegram-Bot von Teamwerk${who ? ` mit ${who}` : ''}. Deine Antworten gehen automatisch als Telegram-Nachricht zurück; die Verbindung besteht also schon und funktioniert. Für deine Antworten hier brauchst du kein Werkzeug; send_telegram nur für Nachrichten zu einem späteren Zeitpunkt oder an andere verbundene Menschen. Schreib kurz und handytauglich, ohne Tabellen. Dateien, die du in deinem Arbeitsordner anlegst, gehen automatisch als Datei in den Chat (bis 5 Stück, je bis 50 MB); erwähne nur den Dateinamen. Dateien aus dem Chat findest du unter uploads/.`;
@@ -1146,7 +1149,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         if (m.error) { err = ERR[m.error] ?? `Fehler: ${m.error}`; noteRun(false, m.error, err); }
         const u = m.message?.usage;
         if (u) thread.ctx = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0);
-        for (const b of m.message?.content ?? []) if (b.type === 'tool_use') {
+        for (const b of m.message?.content ?? []) if (b.type === 'tool_use' && b.name !== 'ToolSearch') {
           const sm = splitMcp(b.name);
           let card = stepCard(b.name, b.input, sm ? mails.get(sm.key)?.name ?? cons.get(sm.key)?.con.name : undefined);
           if (card?.kind === 'file') card = { ...card, path: wsRel(agent.id, card.path) ?? path.basename(card.path) };
@@ -1176,7 +1179,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         if (m.session_id) thread.sessionId = m.session_id;
         // Grundlast messen, solange die Sitzung offen ist (lokale Schätzung, kein API-Aufruf).
         const base = await Promise.race([q.getContextUsage({ detail: 'summary' }).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
-        if (base) thread.ctxBase = baseOf(base, (key) => (key === 'team' ? 'Teamwerk-Werkzeuge' : key === PC ? 'Eigener Rechner' : key === AGENT_MAIL_KEY ? 'Eigene E-Mail' : mails.get(key)?.name ?? cons.get(key)?.con.name ?? key));
+        if (base) thread.ctxBase = baseOf(base, (key) => (key === 'team' ? 'Teamwerk-Werkzeuge' : key === PC ? 'Eigener Rechner' : key === AGENT_MAIL_KEY ? 'Eigene E-Mail' : mails.get(key)?.name ?? cons.get(key)?.con.name ?? key), (key) => key === 'team' || key === PC);
         close();
         // A later turn (an instruction that came in as the answer was being written) has the whole context and answers in full.
         if (m.subtype === 'success' && !m.is_error) { final = m.result || final; noteRun(true); }
@@ -1222,13 +1225,15 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
 }
 
 /** Feste Grundlast aus der Kontext-Aufschlüsselung von Claude Code: Systemprompt (mit Wissen), Werkzeuge und die schwersten Verbindungen. */
-function baseOf(u: any, label: (serverKey: string) => string): NonNullable<Thread['ctxBase']> {
+function baseOf(u: any, label: (serverKey: string) => string, loaded: (serverKey: string) => boolean): NonNullable<Thread['ctxBase']> {
   const cat = (re: RegExp) => (u.categories ?? []).filter((c: any) => c.kind === 'used' && re.test(c.name)).reduce((n: number, c: any) => n + (c.tokens ?? 0), 0);
   const prompt = cat(/system prompt/i);
   const tools = cat(/tools/i);
   const per = new Map<string, number>();
+  // Mit ToolSearch gehen die Verbindungen nur als Name mit; dann zählen nur die immer geladenen Server (Teamwerk, Rechner).
+  const deferred = (u.categories ?? []).some((c: any) => c.kind === 'deferred' && (c.tokens ?? 0) > 0);
   // Die Antwort kommt in camelCase (mcpTools/serverName), die Typen nennen snake_case; beides lesen.
-  for (const t of u.mcpTools ?? u.mcp_tools ?? []) { const k = t.serverName ?? t.server_name; if (k) per.set(k, (per.get(k) ?? 0) + (t.tokens ?? 0)); }
+  for (const t of u.mcpTools ?? u.mcp_tools ?? []) { const k = t.serverName ?? t.server_name; if (k && (!deferred || loaded(k))) per.set(k, (per.get(k) ?? 0) + (t.tokens ?? 0)); }
   const top = [...per].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => ({ name: label(k), tokens: n }));
   return { total: prompt + tools, prompt, tools, top };
 }

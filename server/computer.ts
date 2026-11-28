@@ -258,7 +258,7 @@ export function computerServer(agentId: string, workspace: string, signal: Abort
   };
   const ref = z.number().int().min(1).describe('Nummer aus browser_read, z. B. 12 für [12]');
   return createSdkMcpServer({
-    name: PC, version: '0.2.0',
+    name: PC, version: '0.2.0', alwaysLoad: true,
     tools: [
       tool('shell', `Führt einen Befehl in bash auf deinem eigenen Linux-Rechner aus (Debian, Python 3, Node, git, curl, Chromium). Startverzeichnis ist dein Arbeitsordner ${WORKDIR}. Programme installierst du ohne sudo, z. B. mit pip install --user; sie bleiben erhalten.`,
         { command: z.string().min(1), timeout_seconds: z.number().int().min(1).max(600).optional() },
