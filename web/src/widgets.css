@@ -122,16 +122,51 @@
 .wg.cc > .cc-go { margin-left: 38px; }
 @media (max-width: 560px) { .wg.cc > .cc-go { margin-left: 0; } }
 
-/* Automation angelegt oder geändert: Name groß, Takt und nächster Lauf darunter */
-.wg.wg-auto { flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border-color: var(--line2); }
+/* Automation angelegt oder geändert: Name groß, Takt und nächster Lauf darunter.
+   Lebendig: die Uhr zeigt auf den nächsten Lauf, ein Punkt atmet, solange sie aktiv ist.
+   Frisch angelegt kommt die Karte herein, die Zeiger drehen sich an ihren Platz und ein Lichtstreif zieht einmal drüber. */
+.wg.wg-auto { --wa: color-mix(in oklab, var(--c, var(--g-acc, var(--fg)))  80%, var(--fg)); position: relative; overflow: hidden; flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border-color: var(--line2); transition: background 0.15s, border-color 0.15s, transform 0.2s var(--ease); }
 .wg.wg-auto > :not(.wg-head) { margin-left: 0; }
-.wa-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; color: color-mix(in oklab, var(--c, var(--fg)) 85%, var(--fg)); background: color-mix(in oklab, var(--c, var(--fg)) 16%, transparent); }
+.wg.wg-auto.wa-sun { --c: #e8b23c; } /* Koordination: Farbe der Sonnen-Figur statt Grau */
+.wg.wg-auto:hover { transform: translateY(-1px); }
+.wg.wg-auto:active { transform: translateY(0); }
+.wa-ic { position: relative; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; color: var(--wa); background: color-mix(in oklab, var(--wa) 15%, transparent); }
+.wa-clock .wa-h, .wa-clock .wa-m { transform-origin: 12px 12px; transition: transform 0.6s cubic-bezier(.3, 1.5, .5, 1); }
+.wa-clock .wa-h { transform: rotate(var(--h)); }
+.wa-clock .wa-m { transform: rotate(var(--m)); }
+.wg.wg-auto:hover .wa-clock .wa-m { transform: rotate(calc(var(--m) + 30deg)); }
+.wg.wg-auto:hover .wa-clock .wa-h { transform: rotate(calc(var(--h) + 8deg)); }
 .wa-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.wa-t small { font-size: 11.5px; color: var(--dim); letter-spacing: 0.01em; }
+.wa-t small { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--dim); letter-spacing: 0.01em; }
+.wa-live { position: relative; width: 6px; height: 6px; border-radius: 50%; background: var(--ok, #6fbf73); flex: none; }
+.wa-live::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: wa-breathe 2.6s ease-out infinite; }
 .wa-t b { font-size: 14px; font-weight: 550; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wa-meta { display: block; font-size: 12.5px; line-height: 1.45; color: var(--mut); }
 .wa-meta > span { white-space: nowrap; }
 .wa-meta > span:not(:last-child)::after { content: '·'; margin-left: 6px; color: var(--dim); }
-.wa-go { color: var(--dim); flex: none; display: grid; transition: transform 0.15s, color 0.15s; }
-.wg.wg-auto:hover .wa-go { color: var(--fg); transform: translateX(2px); }
+.wa-go { color: var(--dim); flex: none; display: grid; transition: transform 0.2s var(--ease), color 0.15s; }
+.wg.wg-auto:hover .wa-go { color: var(--fg); transform: translateX(3px); }
 .wg.wg-auto.off .wa-ic { background: var(--hover); color: var(--dim); }
+
+/* frisch angelegt */
+.wg.wg-auto.fresh { animation: wa-in 0.7s cubic-bezier(.2, .9, .3, 1.15) both, wa-glow 2.4s 0.3s ease-out both; }
+.wg.wg-auto.fresh .wa-ic { animation: wa-pop 0.6s 0.25s cubic-bezier(.3, 1.6, .5, 1) both; }
+.wg.wg-auto.fresh .wa-ic::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 0 color-mix(in oklab, var(--wa) 55%, transparent); animation: wa-ring 1.4s 0.5s ease-out both; }
+.wg.wg-auto.fresh .wa-clock .wa-h { animation: wa-spin-h 1.4s 0.3s cubic-bezier(.2, .8, .25, 1.05) both; }
+.wg.wg-auto.fresh .wa-clock .wa-m { animation: wa-spin-m 1.4s 0.3s cubic-bezier(.2, .8, .25, 1.05) both; }
+.wg.wg-auto.fresh::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 35%, color-mix(in oklab, var(--wa) 18%, transparent) 50%, transparent 65%); transform: translateX(-110%); animation: wa-sheen 1.3s 0.6s ease-in-out both; }
+.wg.wg-auto.fresh .wa-t > * { animation: wa-up 0.5s cubic-bezier(.2, .8, .3, 1) both; }
+.wg.wg-auto.fresh .wa-t > :nth-child(2) { animation-delay: 0.08s; }
+.wg.wg-auto.fresh .wa-t > :nth-child(3) { animation-delay: 0.16s; }
+
+@keyframes wa-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
+@keyframes wa-up { from { opacity: 0; transform: translateY(4px); } }
+@keyframes wa-pop { from { transform: scale(0.6) rotate(-12deg); opacity: 0; } }
+@keyframes wa-ring { to { box-shadow: 0 0 0 9px transparent; } }
+@keyframes wa-spin-h { from { transform: rotate(calc(var(--h) - 360deg)); } }
+@keyframes wa-spin-m { from { transform: rotate(calc(var(--m) - 1080deg)); } }
+@keyframes wa-sheen { to { transform: translateX(110%); } }
+@keyframes wa-glow { from { border-color: color-mix(in oklab, var(--wa) 60%, transparent); box-shadow: 0 6px 24px -14px var(--wa); } }
+@keyframes wa-breathe { 0% { transform: scale(1); opacity: 0.55; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
+:root[data-motion='calm'] :is(.wg.wg-auto, .wg.wg-auto *, .wg.wg-auto::after, .wa-live::after) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { :is(.wg.wg-auto, .wg.wg-auto *, .wg.wg-auto::after, .wa-live::after) { animation: none !important; transition: none !important; } }

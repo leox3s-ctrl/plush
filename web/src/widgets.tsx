@@ -159,21 +159,49 @@ function MemoryCard({ s, a }: { s: State; a: Att<'memory'> }) {
   );
 }
 
-function RoutineCard({ s, a, self }: { s: State; a: Att<'routine'>; self: string }) {
+/** "in 12 Min." / "in 2 Std. 5 Min." / "morgen 08:00" for the next run; ticks along while the card is on screen. */
+function soon(ts: number, now: number) {
+  const min = Math.round((ts - now) / 60e3);
+  if (min <= 0) return 'gleich';
+  if (min < 60) return `in ${min} Min.`;
+  if (min < 12 * 60) { const h = Math.floor(min / 60), m = min % 60; return `in ${h} Std.${m ? ` ${m} Min.` : ''}`; }
+  return when(ts);
+}
+
+/** Clock whose hands point at the next run. Fresh: they spin into place once. */
+function RoutineClock({ at }: { at?: number | null }) {
+  const d = at ? new Date(at) : null;
+  const m = d ? d.getMinutes() * 6 : 0, h = d ? (d.getHours() % 12) * 30 + d.getMinutes() / 2 : 300;
+  return (
+    <svg className="wa-clock" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" style={{ '--h': h + 'deg', '--m': m + 'deg' } as CSSProperties}>
+      <circle cx="12" cy="12" r="8.6" />
+      <path className="wa-h" d="M12 12V7.6" />
+      <path className="wa-m" d="M12 12V5.4" strokeWidth="1.4" />
+      <circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function RoutineCard({ s, a, self, ts }: { s: State; a: Att<'routine'>; self: string; ts: number }) {
   const r = s.routines.find((x) => x.id === a.id);
   const name = r?.name ?? a.name ?? a.text.split(' · ')[0];
   const line = r ? cadence(r) : a.cadence ?? a.text.split(' · ').slice(1).join(' · ');
   const next = r?.enabled === false ? null : r?.nextAt ?? a.nextAt;
   const who = r?.agentId ?? a.agentId;
   const other = who && who !== self ? s.agents.find((x) => x.id === who) : undefined;
+  const owner = s.agents.find((x) => x.id === (who ?? self));
   const st = r && !r.enabled ? 'pausiert' : !r && a.id ? 'gelöscht' : '';
+  // Gerade eben angelegt: die Karte kommt herein und die Uhr dreht sich auf den nächsten Lauf. Ältere stehen still.
+  const [fresh] = useState(() => !calm() && Date.now() - ts < 90e3);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => { if (!next) return; const t = setInterval(() => setNow(Date.now()), 30e3); return () => clearInterval(t); }, [next]);
   return (
-    <button className={'wg link wg-auto' + (st ? ' off' : '')} onClick={() => go('routines')} aria-label={`Automation ${name} öffnen`}>
-      <span className="wa-ic"><Icon n="clock" size={15} /></span>
+    <button className={'wg link wg-auto' + (owner ? (owner.isChief ? ' wa-sun' : ` c-${owner.color}`) : '') + (st ? ' off' : '') + (fresh ? ' fresh' : '')} onClick={() => go('routines')} aria-label={`Automation ${name} öffnen`}>
+      <span className="wa-ic"><RoutineClock at={next} /></span>
       <span className="wa-t">
-        <small>Automation{other ? ` · macht ${other.name}` : ''}{st ? ` · ${st}` : ''}</small>
+        <small>{st ? <>Automation · {st}</> : <><span className="wa-live" />Automation aktiv</>}{other ? ` · macht ${other.name}` : ''}</small>
         <b>{name}</b>
-        {(line || next) && <span className="wa-meta">{line && <span>{line}</span>}{line && next ? ' ' : null}{next ? <span>Nächster Lauf {when(next)}</span> : null}</span>}
+        {(line || next) && <span className="wa-meta">{line && <span>{line}</span>}{line && next ? ' ' : null}{next ? <span title={when(next)}>Nächster Lauf {soon(next, now)}</span> : null}</span>}
       </span>
       <span className="wa-go"><Icon n="chev" size={14} /></span>
     </button>
@@ -204,7 +232,7 @@ export function ActionCards({ s, m, handoffs }: { s: State; m: MessageT; handoff
     <div className="wgs">
       {research.length > 0 && <Research steps={research} />}
       {out.map((x, i) => (x.card?.kind === 'mail' ? <MailCard key={'o' + i} c={x.card} ok={x.ok} /> : x.card?.kind === 'message' ? <MessageCard key={'o' + i} c={x.card} ok={x.ok} /> : null))}
-      {rest.map((a, i) => (a.kind === 'memory' ? <MemoryCard key={'a' + i} s={s} a={a} /> : a.kind === 'routine' ? <RoutineCard key={'a' + i} s={s} a={a} self={m.agentId} /> : a.kind === 'handoff' ? <HandoffCard key={'a' + i} s={s} a={a} /> : null))}
+      {rest.map((a, i) => (a.kind === 'memory' ? <MemoryCard key={'a' + i} s={s} a={a} /> : a.kind === 'routine' ? <RoutineCard key={'a' + i} s={s} a={a} self={m.agentId} ts={m.ts} /> : a.kind === 'handoff' ? <HandoffCard key={'a' + i} s={s} a={a} /> : null))}
     </div>
   );
 }
