@@ -89,3 +89,9 @@
 .pf-narrow .pf-head { padding: 12px 4px 10px 56px; min-height: 48px; align-items: center; }
 .pf-narrow .pf-back { margin: 10px 0 12px 56px; min-height: 28px; }
 .pf-narrow .pf-search, .pf-narrow .pf-tabs { padding-inline: 4px; }
+
+/* Breite Ansicht: kein mittiger Rahmen wie bei den anderen Arbeit-Seiten, sondern direkt an der Seitenleiste über die volle Fläche. */
+:root.g2 .g2-vw-main.g2-page:has(> .g2-page-in > .pf:not(.pf-empty)) { padding: 0; overflow: hidden; }
+.g2-page-in:has(> .pf:not(.pf-empty)) { max-width: none; margin: 0; }
+.g2 .pf:not(.pf-empty):not(.pf-narrow) { height: calc(100dvh - 56px); border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; grid-template-columns: minmax(320px, 400px) 1fr; }
+.g2 .pf:not(.pf-narrow) .pf-letter { margin: 0; }
