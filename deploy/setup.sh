@@ -6,6 +6,8 @@
 # Vorher: /etc/teamwerk.env anlegen (Vorlage: .env.example, plus Werte aus auth.env).
 # Öffnet KEINE Ports. Caddy braucht 80/443 von außen; das schaltest du selbst frei (siehe Ende).
 set -euo pipefail
+# Fingerabdruck der gerade laufenden Fassung, um nach dem Pull zu merken, ob sich dieses Skript geändert hat.
+SELF_SUM="$(sha256sum < "$0" 2>/dev/null || true)"
 
 DOMAIN="${TEAMWERK_DOMAIN:?TEAMWERK_DOMAIN fehlt}"
 REPO="${TEAMWERK_REPO:-git@github.com:leox3s-ctrl/teamwerk.git}"
@@ -81,6 +83,12 @@ fi
 echo "== Code"
 if [ -d "$APP/.git" ]; then sudo -u teamwerk git -C "$APP" pull --ff-only
 else mkdir -p "$APP" && chown teamwerk:teamwerk "$APP" && sudo -u teamwerk git clone "$REPO" "$APP"; fi
+# Bash liest das Skript stückweise aus der alten Datei weiter, auch wenn der Pull sie ersetzt hat.
+# Hat sich setup.sh geändert, startet es deshalb einmal neu mit der neuen Fassung, damit alles (z. B. Whisper-Modell) gleich greift.
+if [ -z "${TEAMWERK_SETUP_RESTARTED:-}" ] && [ "$(sha256sum < "$APP/deploy/setup.sh")" != "$SELF_SUM" ]; then
+  echo "== setup.sh hat sich geändert, starte mit der neuen Fassung neu"
+  exec env TEAMWERK_SETUP_RESTARTED=1 bash "$APP/deploy/setup.sh" "$@"
+fi
 cd "$APP"
 sudo -u teamwerk npm ci --no-audit --no-fund
 # VITE_* werden beim Build in die Oberfläche eingebaut.
