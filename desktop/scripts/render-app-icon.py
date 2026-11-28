@@ -1,44 +1,42 @@
-"""Rendert das App-Icon „Zu dritt“ (28.11.2026): Koordination vorne, Support und Lead-Recherche dahinter,
-als Plüsch-Figuren wie Bot() in web/src/ui.tsx (Farben aus web/src/pluesch.css). Das Fell ist ein SVG-Filter,
-deshalb rendert Chrome im Headless-Modus statt Python.
+"""Rendert das App-Icon „Bühne“ (28.11.2026): die gelbe Koordination allein, groß und mit ganzem Kopf auf warmem
+Schwarz, dahinter ein weicher Schein, unten an der Kante der Glut-Lichtpunkt. Figur wie Bot() in web/src/ui.tsx
+(Farben aus web/src/pluesch.css). Das Fell ist ein SVG-Filter, deshalb rendert Chrome im Headless-Modus statt Python.
+Entwurf: mockups/app-icon-clean.html, Variante B.
 
 Aufruf (aus teamwerk/):  python3 desktop/scripts/render-app-icon.py
 Schreibt:
   desktop/src-tauri/icons/source.png                       Mac, 1024 px im macOS-Raster (824er Fläche, Rand transparent)
   ios/Teamwerk/Assets.xcassets/AppIcon.appiconset/icon.png iPhone, 1024 px randlos und deckend (iOS rundet selbst)
-  web/public/app-icon.png                                  256 px, Vorschau in den Einstellungen
+  web/public/app-icon.png                                  256 px, Vorschau in den Einstellungen und Apple-Touch-Icon
 Danach für den Mac:  cd desktop && npx tauri icon src-tauri/icons/source.png
+Das Favicon (web/public/favicon.svg) ist dieselbe Figur flach, ohne Fell.
 """
 import os, subprocess, tempfile
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', '..'))
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
-FACES = {  # --p, --p-hi, --p-lo
-    'sun': ('#e8b23c', '#ffe39a', '#94660e'),
-    'violet': ('#8a7be0', '#d2cbff', '#433a93'),
-    'teal': ('#2fa7a3', '#9fe6e2', '#11605d'),
-}
+SUN = ('#e8b23c', '#ffe39a', '#94660e')  # --p, --p-hi, --p-lo der Koordination
 
-# Fell wie #tw-fur in ui.tsx, aber feiner: im Icon ist eine Figur 30-mal so groß wie in der Seitenleiste,
-# mit den Werten aus der App würde das Fell zu grobem Sand.
+# Fell wie #tw-fur in ui.tsx, aber feiner und mit weniger Körnung: im Icon ist die Figur rund 16-mal so groß
+# wie in der Seitenleiste, mit den Werten aus der App würde das Fell zu grobem Sand.
 FUR = '''<filter id="fur" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
-  <feTurbulence type="fractalNoise" baseFrequency="1.9" numOctaves="3" seed="7" result="n"/>
-  <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="d"/>
-  <feTurbulence type="fractalNoise" baseFrequency="3.2" numOctaves="2" seed="11" result="g"/>
+  <feTurbulence type="fractalNoise" baseFrequency="2.0" numOctaves="3" seed="7" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" xChannelSelector="R" yChannelSelector="G" result="d"/>
+  <feTurbulence type="fractalNoise" baseFrequency="3.6" numOctaves="2" seed="11" result="g"/>
   <feColorMatrix in="g" type="matrix" values="0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1" result="gg"/>
-  <feComposite in="d" in2="gg" operator="arithmetic" k1="1.1" k2="0.5" k3="0" k4="0" result="t"/>
+  <feComposite in="d" in2="gg" operator="arithmetic" k1="0.42" k2="0.82" k3="0" k4="0" result="t"/>
   <feComposite in="t" in2="d" operator="in"/>
 </filter>'''
 
 
-def plush(face, x, y, w, look=(0, 0)):
-    c, hi, lo = FACES[face]
-    gid = 'g' + face
+def plush(x, y, w):
+    """Figur in einer 40er Box wie Bot(): Kopf ganz sichtbar (cy 30.5, rx 21, ry 19.5), Augen auf 22.5."""
+    c, hi, lo = SUN
     return f'''<svg x="{x}" y="{y}" width="{w}" height="{w}" viewBox="0 0 40 40" overflow="visible">
-  <defs><radialGradient id="{gid}" cx=".42" cy=".22" r=".7"><stop offset="0" stop-color="{hi}"/><stop offset=".45" stop-color="{c}"/><stop offset="1" stop-color="{lo}"/></radialGradient></defs>
-  <ellipse cx="20" cy="29" rx="25" ry="24" fill="url(#{gid})" filter="url(#fur)"/>
-  <g fill="#f6f2ea" transform="translate({look[0]} {look[1]})"><ellipse cx="15.4" cy="21.5" rx="2.5" ry="3.7"/><ellipse cx="24.6" cy="21.5" rx="2.5" ry="3.7"/></g>
+  <defs><radialGradient id="pg" cx=".42" cy=".2" r=".72"><stop offset="0" stop-color="{hi}"/><stop offset=".45" stop-color="{c}"/><stop offset="1" stop-color="{lo}"/></radialGradient></defs>
+  <ellipse cx="20" cy="30.5" rx="21" ry="19.5" fill="url(#pg)" filter="url(#fur)"/>
+  <g fill="#f6f2ea"><ellipse cx="15.4" cy="22.5" rx="2.5" ry="3.7"/><ellipse cx="24.6" cy="22.5" rx="2.5" ry="3.7"/></g>
 </svg>'''
 
 
@@ -51,24 +49,27 @@ def icon_svg(mac: bool) -> str:
         ox, k = 0, 1024 / 824
         shape = '<rect width="1024" height="1024"/>'
     t = lambda v: (v - 100) * k + ox  # Koordinate aus dem Mac-Raster
-    figs = (
-        plush('violet', t(110), t(250), 440 * k, (1.8, 0.4))
-        + plush('teal', t(474), t(250), 440 * k, (-1.8, 0.4))
-        + f'<ellipse cx="{t(512)}" cy="{t(760)}" rx="{300 * k}" ry="{210 * k}" fill="#000" opacity=".5" filter="url(#blur)"/>'
-        + plush('sun', t(247), t(420), 530 * k)
+    inner = (
+        # Schein hinter dem Kopf
+        f'<ellipse cx="{t(512)}" cy="{t(560)}" rx="{300 * k}" ry="{260 * k}" fill="#f2a446" opacity=".13" filter="url(#soft)"/>'
+        # Glut-Lichtpunkt an der Unterkante
+        + f'<ellipse cx="{t(512)}" cy="{t(918)}" rx="{190 * k}" ry="{34 * k}" fill="#fc964c" opacity=".55" filter="url(#blur)"/>'
+        + plush(t(222), t(186), 580 * k)
+        + f'<rect x="{t(372)}" y="{t(921)}" width="{280 * k}" height="{3 * k}" rx="{1.5 * k}" fill="#ffd3a8" opacity=".9"/>'
     )
     edge = '<rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="2"/>' if mac else ''
     shadow = ' filter="url(#drop)"' if mac else ''
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
 <defs>
   {FUR}
-  <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="{22 * k}"/></filter>
-  <filter id="drop" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-opacity=".35"/></filter>
-  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#221f1c"/><stop offset="1" stop-color="#0f0d0c"/></linearGradient>
+  <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="{26 * k}"/></filter>
+  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="{60 * k}"/></filter>
+  <filter id="drop" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-opacity=".3"/></filter>
+  <radialGradient id="bg" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#1c1915"/><stop offset="1" stop-color="#0b0a09"/></radialGradient>
   <clipPath id="clip">{shape}</clipPath>
 </defs>
 <g{shadow}>{shape.replace('/>', ' fill="url(#bg)"/>')}</g>
-<g clip-path="url(#clip)">{figs}</g>
+<g clip-path="url(#clip)">{inner}</g>
 {edge}
 </svg>'''
 
