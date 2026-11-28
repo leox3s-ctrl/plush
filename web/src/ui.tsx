@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Status } from './api';
+import { gazeRef, tempo } from './lebendig';
 
 /** Workshop parts as faces: a hex nut, a washer, a chamfered block. */
 const SHAPES = {
@@ -36,26 +37,36 @@ function ensureFur() {
   </filter>`;
   document.body.appendChild(svg);
 }
+/*  Lebendig (28.11.): Fell und Augen liegen in zwei getrennten SVGs. Das Fell bleibt unverändert und bewegt sich nur als
+ *  Ganzes (Atmen, Hüpfen), das kann der Browser als fertiges Bild verschieben, ohne den teuren Fell-Filter neu zu rechnen.
+ *  Die Augen haben keinen Filter und dürfen sich ständig bewegen: blinzeln, umherschauen, der Maus folgen (lebendig.ts).
+ *  Takt pro Agent aus der ID, damit nicht alle im Gleichschritt atmen und blinzeln. */
 export function Bot({ color, status = 'idle', size = 36, seed, shape: _shape }: { color: string; status?: Status; size?: number; seed?: string; shape?: Shape }) {
   const chief = seed === CHIEF_ID;
   const id = 'b' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const el = useRef<HTMLElement | null>(null);
   useLayoutEffect(ensureFur, []);
+  useEffect(() => () => gazeRef(null, el), []);
+  const t = tempo(seed ?? color);
   return (
-    <span className={`bot plush face-${chief ? 'sun' : color} s-${status}` + (chief ? ' is-chief' : '')} style={{ ['--s' as any]: `${size}px` }} aria-hidden="true">
-      <svg viewBox="0 0 40 40">
-        <defs>
-          <clipPath id={id + 'c'}><rect width="40" height="40" rx="11.5" /></clipPath>
-          <radialGradient id={id + 'f'} cx=".42" cy=".22" r=".7"><stop offset="0" style={{ stopColor: 'var(--p-hi)' }} /><stop offset=".45" style={{ stopColor: 'var(--p)' }} /><stop offset="1" style={{ stopColor: 'var(--p-lo)' }} /></radialGradient>
-        </defs>
-        {status === 'waiting' && <rect className="ring" x="-2" y="-2" width="44" height="44" rx="13.5" vectorEffect="non-scaling-stroke" />}
-        <g clipPath={`url(#${id}c)`}>
-          <rect className="tile" width="40" height="40" />
-          <g className="part">
-            <ellipse className="fur" cx="20" cy="29" rx="25" ry="24" fill={`url(#${id}f)`} filter="url(#tw-fur)" />
-            <g className="eyes"><ellipse cx="15.4" cy="21.5" rx="2.5" ry="3.7" /><ellipse cx="24.6" cy="21.5" rx="2.5" ry="3.7" /></g>
-          </g>
-        </g>
-      </svg>
+    <span ref={(n) => gazeRef(n, el)} className={`bot plush face-${chief ? 'sun' : color} s-${status}` + (chief ? ' is-chief' : '')}
+      style={{ ['--s' as any]: `${size}px`, ['--d' as any]: `${t.delay}s`, ['--k' as any]: t.speed }} aria-hidden="true">
+      {status === 'waiting' && <svg className="pl-ring" viewBox="0 0 40 40"><rect className="ring" x="-2" y="-2" width="44" height="44" rx="13.5" vectorEffect="non-scaling-stroke" /></svg>}
+      <span className="pl-tile">
+        <span className="part">
+          <span className="pl-in">
+            <span className="pl-fig">
+              <svg className="pl-fur" viewBox="0 0 40 40">
+                <defs><radialGradient id={id + 'f'} cx=".42" cy=".22" r=".7"><stop offset="0" style={{ stopColor: 'var(--p-hi)' }} /><stop offset=".45" style={{ stopColor: 'var(--p)' }} /><stop offset="1" style={{ stopColor: 'var(--p-lo)' }} /></radialGradient></defs>
+                <ellipse className="fur" cx="20" cy="29" rx="25" ry="24" fill={`url(#${id}f)`} filter="url(#tw-fur)" />
+              </svg>
+              <svg className="pl-eyes" viewBox="0 0 40 40">
+                <g className="gaze"><g className="glance"><g className="eyes"><ellipse cx="15.4" cy="21.5" rx="2.5" ry="3.7" /><ellipse cx="24.6" cy="21.5" rx="2.5" ry="3.7" /></g></g></g>
+              </svg>
+            </span>
+          </span>
+        </span>
+      </span>
     </span>
   );
 }

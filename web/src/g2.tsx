@@ -23,7 +23,7 @@ const STL: Record<Look, string> = { running: 'arbeitet', waiting: 'braucht dich'
 /** Punkt am Gesicht: arbeitet, braucht dich, blockiert. */
 const dotOf = (l: Look) => (l === 'running' ? 'running' : l === 'waiting' ? 'waiting' : l === 'error' ? 'error' : undefined);
 function Av({ a, look, size = 22 }: { a: AgentT; look?: Look; size?: number }) {
-  return <span className="g2-av" data-st={look ? dotOf(look) : undefined}><Bot color={a.color} seed={a.id} size={size} /></span>;
+  return <span className="g2-av" data-st={look ? dotOf(look) : undefined}><Bot color={a.color} seed={a.id} size={size} status={look === 'running' || look === 'waiting' ? look : 'idle'} /></span>;
 }
 
 /** Hell/Dunkel oben rechts. */

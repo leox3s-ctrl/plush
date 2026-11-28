@@ -248,7 +248,7 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
             </ul>
             <div className="g2-lp-foot">
               {(others.length > 0 || nextRoutine) && <span>Im Hintergrund außerdem:</span>}
-              {others.slice(0, 3).map((a) => <button key={a.id} className="bg" onClick={() => go(agentPath(s, a.id))}><Bot color={a.color} seed={a.id} size={16} />{a.name} arbeitet</button>)}
+              {others.slice(0, 3).map((a) => <button key={a.id} className="bg" onClick={() => go(agentPath(s, a.id))}><Bot color={a.color} seed={a.id} size={16} status="running" />{a.name} arbeitet</button>)}
               {nextRoutine && <button className="bg" onClick={() => vw('automationen')}><Icon n="clock" size={13} />„{nextRoutine.name}“ {new Date(nextRoutine.nextAt!).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</button>}
               <span className="grow" />
               <button className="g2-btn ghost" onClick={() => vw('laeufe/' + run!.id)}>Lauf ansehen <Icon n="arrow" size={13} /></button>
@@ -264,7 +264,7 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
           {drag && <div className="g2-drop" aria-hidden="true"><Icon n="file" size={18} /><b>Loslassen zum Anhängen</b><span>bis zu {MAX_FILES} Dateien, je 10 MB</span></div>}
           {working && (
             <button className={'g2-live' + (live ? ' open' : '')} onClick={() => setLive(!live)} aria-expanded={live}>
-              <i className="g2-spin" /><Bot color={agent.color} seed={agent.id} size={16} /><b>{agent.name}</b>
+              <i className="g2-spin" /><Bot color={agent.color} seed={agent.id} size={16} status="running" /><b>{agent.name}</b>
               <span className="g2-live-t">{steps.at(-1)?.label ?? 'fängt an …'}</span>
               <span className="faint">· {steps.length} {steps.length === 1 ? 'Schritt' : 'Schritte'} · {clockS(now - run!.startedAt)}</span>
               <span className="grow" /><span className="faint">Details</span><Icon n="chev" size={13} />
