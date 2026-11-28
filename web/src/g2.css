@@ -118,7 +118,7 @@
 
 /* Gesprächsbaum unter dem offenen Agenten */
 :root.g2 .g2-tree { padding: 0 0 4px; }
-:root.g2 .g2-tree .ttree { margin: 0 0 6px 20px; }
+:root.g2 .g2-tree .ttree { margin: 2px 0 8px 24px; }
 :root.g2 .g2-tree .ttree::before { background: var(--g-line2); }
 :root.g2 .g2-tree .thr.on { background: var(--g-hover) !important; box-shadow: none !important; }
 :root.g2 .g2-tree .thr.on::after { display: none; }
@@ -126,7 +126,12 @@
 :root.g2 .g2-tree .thr.on::before { background: var(--g-text); box-shadow: 0 0 0 2px var(--g-side); }
 :root.g2 .g2-tree .thr.live::before { background: var(--g-text); }
 :root.g2 .g2-tree .thr.wait::before { background: var(--g-acc); }
-:root.g2 .g2-tree .thr-main { font-size: 13px; }
+:root.g2 .g2-tree .thr-main { font-size: 14px; min-height: 38px; padding: 0 10px; gap: 8px; }
+:root.g2 .g2-tree .thr { min-height: 38px; border-radius: 10px; }
+:root.g2 .g2-tree .thr-main small { font-size: 11.5px; }
+:root.g2 .g2-tree .thr-head { min-height: 32px; font-size: 12.5px; }
+:root.g2 .g2-tree .ttree .thr-new { min-height: 26px; font-size: 12.5px; padding: 0 10px 0 8px; }
+:root.g2 .g2-tree .ttree::before { top: 19px; bottom: 19px; }
 :root.g2 .g2-tree .thr-main em.live { color: var(--g-text2); }
 :root.g2 .g2-tree .ttree .thr-new { background: none; box-shadow: none; }
 :root.g2 .g2-tree .ttree .thr-new:hover { background: var(--g-hover); box-shadow: none; }
