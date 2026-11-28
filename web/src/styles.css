@@ -746,21 +746,64 @@ button.ev-line:hover .ev-tx { color: var(--fg); }
 .up-chip button:hover { background: var(--hover); color: var(--fg); }
 .up-chip.loading { color: var(--mut); padding-right: 9px; }
 /* Sprachnachrichten */
-.rec-bar { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 2px 0; animation: rise 0.18s var(--ease); }
-.rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); flex: none; animation: pulse 1.2s ease-in-out infinite; }
-.rec-time { font-family: var(--mono); font-size: 13px; color: var(--fg2); min-width: 38px; font-variant-numeric: tabular-nums; }
-.rec-wave { flex: 1; min-width: 0; height: 26px; display: flex; align-items: center; justify-content: flex-end; gap: 2px; overflow: hidden; }
-.rec-wave i { flex: 0 0 3px; border-radius: 2px; background: var(--signal); opacity: 0.85; transition: height 0.09s linear; }
+/* Aufnahme: die Leiste wächst aus dem Mikrofonknopf (rechts), der Lichtpunkt atmet mit der Stimme (--lvl 0…1). */
+.mic-btn { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; position: relative; }
+.mic-btn.starting { color: var(--bad); }
+.mic-btn.starting::after { content: ''; position: absolute; inset: 3px; border-radius: inherit; box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 50%, transparent); animation: mic-wait 1s ease-out infinite; pointer-events: none; }
+@keyframes mic-wait { to { box-shadow: 0 0 0 8px transparent; } }
+.rec-bar { --lvl: 0; --dx: 0px; --pull: 0; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 2px 0; animation: rec-in 0.28s var(--ease) both; transform-origin: right center; }
+@keyframes rec-in { from { clip-path: inset(0 0 0 calc(100% - 40px) round 20px); opacity: 0.4; } to { clip-path: inset(0 0 0 0 round 20px); opacity: 1; } }
+.rec-bar.discard { animation: rec-out 0.22s var(--ease) forwards; pointer-events: none; }
+@keyframes rec-out { to { opacity: 0; transform: translateX(-24px) scaleX(0.96); filter: blur(2px); } }
+.rec-led { position: relative; width: 12px; height: 12px; flex: none; display: grid; place-items: center; }
+.rec-led > i:not(.spin) { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 0 calc(var(--lvl) * 7px) color-mix(in srgb, var(--bad) 22%, transparent); transform: scale(calc(1 + var(--lvl) * 0.35)); transition: box-shadow 0.06s linear, transform 0.06s linear; }
+.rec-bar.rec .rec-led > i:not(.spin) { animation: rec-blink 1.6s ease-in-out infinite; }
+@keyframes rec-blink { 50% { opacity: 0.55; } }
+.rec-led .spin { width: 12px; height: 12px; }
+.rec-time { font-family: var(--mono); font-size: 13px; color: var(--fg2); min-width: 38px; font-variant-numeric: tabular-nums; transition: color 0.2s; white-space: nowrap; }
+.rec-time.warn { color: var(--warn); animation: pulse 1s ease-in-out infinite; }
+.rec-wave { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; justify-content: flex-end; gap: 2px; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%); mask-image: linear-gradient(90deg, transparent, #000 22%); position: relative; }
+.rec-wave i { flex: 0 0 3px; height: 100%; border-radius: 2px; background: var(--signal); opacity: 0.9; transform: scaleY(0.1); transition: transform 0.08s linear; }
+/* Verschriften: Wellenform friert ein, ein Lichtstreifen läuft drüber. */
+.rec-bar.sending .rec-wave i { opacity: 0.45; transition: opacity 0.3s; }
+.rec-bar.sending .rec-wave::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--signal) 40%, transparent) 50%, transparent 100%); background-size: 40% 100%; background-repeat: no-repeat; animation: rec-sweep 1.15s ease-in-out infinite; mix-blend-mode: screen; }
+@keyframes rec-sweep { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+.rec-note { font-size: 13px; color: var(--fg2); white-space: nowrap; animation: rise 0.2s var(--ease); padding-right: 6px; }
+.rec-send { animation: rec-pop 0.3s var(--ease) 0.08s both; }
+@keyframes rec-pop { from { transform: scale(0.6); opacity: 0; } }
+/* Gedrückt halten: die Leiste folgt dem Finger nach links, der Papierkorb wird rot, je näher das Verwerfen kommt. */
+.rec-bar.hold > :not(.rec-holdmic):not(.rec-trash) { transform: translateX(calc(var(--dx) * 0.55)); transition: transform 0.05s linear; }
+.rec-bar.hold .rec-trash { color: color-mix(in srgb, var(--bad) calc(var(--pull) * 100%), var(--mut)); background: color-mix(in srgb, var(--bad-soft) calc(var(--pull) * 100%), transparent); transform: scale(calc(1 + var(--pull) * 0.25)); }
+.rec-hint { display: inline-flex; align-items: center; gap: 2px; margin-right: 12px; font-size: 13px; color: var(--mut); white-space: nowrap; opacity: calc(1 - var(--pull) * 0.7); animation: rec-nudge 1.4s ease-in-out infinite; }
+@keyframes rec-nudge { 0%, 100% { translate: 0; } 50% { translate: -4px; } }
+.rec-holdmic { width: 46px; height: 46px; margin: -6px -4px -6px 0; flex: none; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--bad); box-shadow: 0 0 0 calc(4px + var(--lvl) * 14px) color-mix(in srgb, var(--bad) 20%, transparent); transform: scale(calc(1.05 + var(--lvl) * 0.12)); transition: box-shadow 0.06s linear, transform 0.06s linear; animation: rec-pop 0.25s var(--ease) both; }
 .bub.voice { white-space: normal; padding: 9px 13px 10px; min-width: min(100%, 260px); }
+/* Abspielen: flüssiger Fortschritt als zweite, abgeschnittene Balkenreihe; ziehen springt. */
 .voice-note { display: flex; align-items: center; gap: 10px; }
-.vn-play { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--signal); color: var(--on-signal); transition: transform 0.12s var(--ease); }
-.vn-play:active { transform: scale(0.93); }
+.vn-play { position: relative; width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--signal); color: var(--on-signal); transition: transform 0.12s var(--ease); }
+.vn-play:active { transform: scale(0.9); }
 .vn-play .ic path { fill: currentColor; }
 .vn-play .spin { border-color: color-mix(in srgb, var(--on-signal) 35%, transparent); border-top-color: var(--on-signal); }
-.vn-wave { flex: 1; min-width: 120px; height: 26px; display: flex; align-items: center; gap: 2px; cursor: pointer; }
-.vn-wave i { flex: 1 1 0; max-width: 4px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 28%, transparent); transition: background 0.1s; }
-.vn-wave i.on { background: var(--signal); }
+.vn-ic { display: grid; place-items: center; animation: vn-ic 0.22s var(--ease); }
+@keyframes vn-ic { from { transform: scale(0.4) rotate(-30deg); opacity: 0; } }
+.voice-note.playing .vn-play::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 45%, transparent); animation: vn-ring 1.6s ease-out infinite; pointer-events: none; }
+@keyframes vn-ring { to { box-shadow: 0 0 0 9px transparent; } }
+.vn-wave { --p: 0%; position: relative; flex: 1; min-width: 120px; height: 28px; cursor: pointer; touch-action: pan-y; border-radius: 4px; outline-offset: 3px; }
+.vn-wave:focus:not(:focus-visible) { outline: none; }
+.vn-bars { position: absolute; inset: 0; display: flex; align-items: center; gap: 2px; }
+.vn-bars i { flex: 1 1 0; max-width: 4px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 26%, transparent); transform-origin: center; transition: transform 0.2s var(--ease); }
+.vn-fill { clip-path: inset(-2px calc(100% - var(--p)) -2px 0); }
+.vn-fill i { background: var(--signal); }
+.voice-note.playing .vn-fill i { animation: vn-bob 0.9s ease-in-out infinite; }
+.voice-note.playing .vn-fill i:nth-child(3n) { animation-delay: -0.3s; }
+.voice-note.playing .vn-fill i:nth-child(3n + 1) { animation-delay: -0.6s; }
+@keyframes vn-bob { 50% { transform: scaleY(0.82); } }
+.vn-head { position: absolute; top: 50%; left: var(--p); width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 0 2px var(--card); opacity: 0; transform: scale(0.4); transition: opacity 0.15s, transform 0.15s var(--ease); pointer-events: none; }
+.voice-note.started .vn-head, .vn-wave:hover .vn-head, .vn-wave:focus-visible .vn-head { opacity: 1; transform: none; }
+.voice-note.drag .vn-head { transform: scale(1.35); }
 .vn-time { font-family: var(--mono); font-size: 12px; color: var(--mut); font-variant-numeric: tabular-nums; min-width: 32px; text-align: right; }
+.vn-rate { font-family: var(--mono); font-size: 11px; line-height: 1; padding: 4px 6px; border-radius: 999px; color: var(--fg2); background: color-mix(in srgb, var(--fg) 8%, transparent); flex: none; animation: rec-pop 0.25s var(--ease) both; transition: background 0.12s; }
+.vn-rate:hover { background: color-mix(in srgb, var(--fg) 14%, transparent); }
 .vn-said { margin: 7px 0 0; font-size: 13.5px; color: var(--fg2); white-space: pre-wrap; }
 .suggest { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); z-index: 40; background: var(--card); border: 1px solid var(--line2); border-radius: var(--r-card); box-shadow: var(--shadow-pop); padding: 5px; max-width: 460px; transform-origin: bottom left; animation: pop 0.16s var(--ease); }
 .ask .suggest { top: calc(100% + 6px); bottom: auto; transform-origin: top left; }

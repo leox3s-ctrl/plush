@@ -5,7 +5,7 @@ import { Select } from './select';
 import { go, act, toast, modelOpts, modelShown, typing, calm, markSeen, openPanelView } from './bus';
 import { TaskPlan } from './task';
 import { saveSynced } from './sync';
-import { useRecorder, RecordBar, VoiceNote, canRecord } from './voice';
+import { useRecorder, RecordBar, MicButton, VoiceNote, canRecord } from './voice';
 import './chatbg.css';
 import './marks.css';
 import './upload.css';
@@ -356,16 +356,14 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
   const sg = useSuggest(s, ta, text, setText, { self: agent, slash });
   useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = Math.min(e.scrollHeight, 200) + 'px'; } }, [text]);
   /* Sprachnachricht: senden schickt die Aufnahme samt Verschriftung, „Als Text“ setzt nur den Text ins Feld. */
-  const intoField = (t: string) => { setText((x) => (x ? x.replace(/\s*$/, ' ') : '') + t); requestAnimationFrame(() => ta.current?.focus()); };
-  const voiceDone = async (sendIt: boolean) => {
-    const v = await vr.finish(sendIt);
-    if (!v) return;
+  const intoField = (t: string) => { setText((x) => (x ? x.replace(/\s*$/, ' ') : '') + t); requestAnimationFrame(() => requestAnimationFrame(() => ta.current?.focus())); };
+  const voiceDone = (sendIt: boolean) => vr.finish(sendIt, async (v) => {
     if (!sendIt || !v.path) return intoField(v.text);
     // Klappt das Senden nicht (Agent inzwischen beschäftigt), geht der Text nicht verloren.
     const ok = await onSend(v.text, files.map((f) => f.path), { path: v.path, ms: v.ms });
     if (ok) clearSent(); else intoField(v.text);
-  };
-  const vr = useRecorder(agent.id, () => void voiceDone(false));
+  });
+  const vr = useRecorder(agent.id, () => void voiceDone(false), () => void voiceDone(!busy));
   const send = (t = text) => {
     if (!t.trim()) return;
     // Enter soll nicht einfach nichts tun: sagen, warum es gerade nicht geht. Der Text bleibt stehen.
@@ -384,13 +382,12 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
           onDrop={(e) => { setDrag(false); if (e.dataTransfer.files.length) { e.preventDefault(); upload(e.dataTransfer.files); } }}>
           {sg.menu}
           {drag && <div className="drop-veil" aria-hidden="true"><span className="drop-ic"><Icon n="file" size={18} /><Icon n="file" size={18} /></span><b>Loslassen zum Anhängen</b><span className="mut">bis zu {MAX_FILES} Dateien, je 10 MB</span></div>}
-          {(items.length > 0 || vr.busy) && (
+          {items.length > 0 && (
             <div className="up-row">
               {items.map((f) => <UpChip key={f.key} f={f} onRemove={() => drop(f)} />)}
-              {vr.busy && <span className="up-chip loading"><i className="spin" />Sprachnachricht wird verschriftet …</span>}
             </div>
           )}
-          {vr.on ? <RecordBar ms={vr.ms} levels={vr.levels} canSend={!busy} who={agent.name} onCancel={vr.cancel} onText={() => void voiceDone(false)} onSend={() => void voiceDone(true)} /> : <>
+          {vr.show ? <RecordBar vr={vr} canSend={!busy} who={agent.name} onCancel={vr.cancel} onText={() => void voiceDone(false)} onSend={() => void voiceDone(true)} /> : <>
           <textarea ref={ta} rows={1} value={text} placeholder={`Auftrag für ${agent.name} · @ holt Kollegen dazu, / für Vorlagen`} aria-label={`Auftrag für ${agent.name}`}
             onChange={(e) => { setText(e.target.value); sg.scan(e.target.value, e.target.selectionStart ?? e.target.value.length); }}
             onPaste={(e) => {
@@ -406,7 +403,7 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
             <span className="grow" />
             <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) upload(e.target.files); e.target.value = ''; }} />
             <button className="mini lg" title="Datei anhängen (oder hineinziehen)" aria-label="Datei anhängen" onClick={() => picker.current?.click()}><Icon n="clip" size={16} /></button>
-            {canRecord && <button className="mini lg" title="Sprachnachricht aufnehmen" aria-label="Sprachnachricht aufnehmen" disabled={vr.busy} onClick={() => void vr.start()}><Icon n="mic" size={16} /></button>}
+            {canRecord && <MicButton vr={vr} className="mini lg" size={16} />}
             {busy ? <button className="round stop" aria-label="Anhalten" title={elsewhere ? `Anhalten (arbeitet gerade in „${elsewhere}“)` : 'Anhalten'} onClick={() => act(call<{ dropped: number }>('POST', `/agents/${agent.id}/stop`)).then((r) => r?.dropped && toast(`Angehalten. ${r.dropped} ${r.dropped === 1 ? 'wartender Auftrag' : 'wartende Aufträge'} verworfen.`))}><Icon n="stop" size={16} /></button>
               : <button className="round relief" aria-label="Abschicken" title="Abschicken (Enter)" disabled={!text.trim() || loading > 0 || vr.busy} onClick={() => send()}><Icon n="send" size={17} /></button>}
           </div>

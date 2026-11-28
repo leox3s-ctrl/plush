@@ -4,7 +4,7 @@ import { call, statusOf, type State, type AgentT, type ApprovalT, type RunT } fr
 import { Bot, Icon } from './ui';
 import { act, toast, go, modelOpts, modelShown, calm } from './bus';
 import { ApprovalCard, decideApproval, useAttach, UpChip, MAX_FILES, type ComposerApi, type Voice } from './chat';
-import { useRecorder, RecordBar, canRecord } from './voice';
+import { useRecorder, RecordBar, MicButton, canRecord } from './voice';
 import { agentModeOpts, modeOf, modeLabel, setAgentMode } from './freiraum';
 import { actionGroups, filterGroups, flat, ActionList, setActiveComposer, vw, type ComposerHook, type Act } from './g2-actions';
 import { agentPath } from './threads';
@@ -100,15 +100,14 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   const working = busyHere && !!run && !ask;
 
   /* ---------- Sprachnachricht ---------- */
-  const intoField = (t: string) => { setText((x) => (x ? x.replace(/\s*$/, ' ') : '') + t); requestAnimationFrame(() => ta.current?.focus()); };
-  const voiceDone = async (sendIt: boolean) => {
-    const v = await vr.finish(sendIt);
-    if (!v) return;
+  // Zwei Bilder warten: das Feld kommt erst zurück, wenn die Aufnahmeleiste weg ist.
+  const intoField = (t: string) => { setText((x) => (x ? x.replace(/\s*$/, ' ') : '') + t); requestAnimationFrame(() => requestAnimationFrame(() => ta.current?.focus())); };
+  const voiceDone = (sendIt: boolean) => vr.finish(sendIt, async (v) => {
     if (!sendIt || !v.path) return intoField(v.text);
     const ok = await onSend(v.text, att.files.map((f) => f.path), { path: v.path, ms: v.ms });
     if (ok) att.clearSent(); else intoField(v.text);
-  };
-  const vr = useRecorder(agent.id, () => void voiceDone(false));
+  });
+  const vr = useRecorder(agent.id, () => void voiceDone(false), () => void voiceDone(!busy));
 
   /* ---------- Senden ---------- */
   const closeAll = () => { setPop(null); setMenu(null); };
@@ -275,15 +274,14 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
             </button>
           )}
           {ask && <div className="g2-askbox"><ApprovalCard key={ask.id} s={s} a={ask} inline active nav={nav} onEdit={() => ta.current?.focus()} /></div>}
-          {(tagged.length > 0 || att.items.length > 0 || vr.busy) && (
+          {(tagged.length > 0 || att.items.length > 0) && (
             <div className="g2-tags">
               {tagged.map((a) => <span key={a.id} className="g2-tag"><Bot color={a.color} seed={a.id} size={18} />@{a.name}<button aria-label={`${a.name} entfernen`} onClick={() => { const l = tags.filter((x) => x !== a.id); setTags(l); onTarget?.(l[0] ?? null); }}><Icon n="x" size={12} /></button></span>)}
               {tagged.length > 1 && <span className="g2-tagnote">Mehrere Agenten · startet einen Gruppenchat mit Rollen</span>}
               {att.items.map((f) => <UpChip key={f.key} f={f} onRemove={() => att.drop(f)} />)}
-              {vr.busy && <span className="up-chip loading"><i className="spin" />Sprachnachricht wird verschriftet …</span>}
             </div>
           )}
-          {vr.on ? <RecordBar ms={vr.ms} levels={vr.levels} canSend={!busy} who={agent.name} onCancel={vr.cancel} onText={() => void voiceDone(false)} onSend={() => void voiceDone(true)} /> : <>
+          {vr.show ? <RecordBar vr={vr} canSend={!busy} who={agent.name} onCancel={vr.cancel} onText={() => void voiceDone(false)} onSend={() => void voiceDone(true)} /> : <>
             <textarea ref={ta} rows={1} value={text} placeholder={placeholder} aria-label={home ? 'Nachricht an dein Team' : `Nachricht an ${agent.name}`}
               onChange={(e) => { setText(e.target.value); scan(e.target.value, e.target.selectionStart ?? e.target.value.length); }}
               onPaste={(e) => { const d = e.clipboardData; if (!d.files.length || (d.types.includes('text/html') && d.getData('text/plain').trim())) return; e.preventDefault(); att.upload(d.files); }}
@@ -311,7 +309,7 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
                 {chip('model', <>{modelName(s, agent.model)}</>, `Modell von ${agent.name}`)}
                 {menuBox('model', `Modell von ${agent.name}`, <>{modelOpts(s, true).map((o) => mi(o.value, o.label, o.hint, o.value === modelShown(s, agent.model), () => void act(call('PATCH', `/agents/${agent.id}`, { model: o.value }))))}<div className="g2-msep" /><button className="g2-mi" onClick={() => { setMenu(null); vw('modelle'); }}>Anbieter und Schlüssel …</button></>, true)}
               </span>
-              {canRecord && <button className="g2-ib" title="Sprachnachricht" aria-label="Sprachnachricht aufnehmen" disabled={vr.busy} onClick={() => void vr.start()}><Icon n="mic" size={17} /></button>}
+              {canRecord && <MicButton vr={vr} className="g2-ib" />}
               {busyHere && !text.trim() && !ask
                 ? <button className="g2-send stop" title="Anhalten" aria-label="Anhalten" onClick={() => void stop()}><Icon n="stop" size={15} /></button>
                 : <button className={'g2-send' + (text.trim() || (ask && ask.kind !== 'question') ? ' on' : '')} title={ask && !text.trim() ? 'Freigeben (Enter)' : 'Abschicken (Enter)'} aria-label="Abschicken" disabled={att.loading > 0 || vr.busy} onClick={() => void send()}><Icon n={ask && !text.trim() ? 'check' : 'send'} size={16} /></button>}
