@@ -1,0 +1,154 @@
+/* Teamwerk auf dem iPhone im g2-Stil (g2-mobile.tsx). Gleiche Farben wie breit (g2.css), eigene Hülle:
+   Reiter unten, großer Titel oben, Chat im Vollbild, Agent-Details als Blatt. Kein Glas, kein Leuchten. */
+
+:root.g2m, :root.g2m body { height: 100%; }
+.app.g2.g2m { flex-direction: column; height: 100%; height: 100dvh; font-size: 15px; -webkit-font-smoothing: antialiased; }
+.m-main { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.m-main > .banner { flex: none; }
+.m-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.m-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; position: relative; }
+.m-fill { flex: 1; min-height: 0; }
+.g2m button { -webkit-tap-highlight-color: transparent; }
+.g2m .grow { flex: 1; min-width: 0; }
+
+/* Knöpfe */
+.m-ib { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; color: var(--g-text2); }
+.m-ib:active, .m-ib[aria-pressed='true'] { background: var(--g-hover); color: var(--g-text); }
+.m-me, .m-me.brand { flex: none; width: auto; height: auto; padding: 0; line-height: 0; border-radius: 50%; background: none; box-shadow: none; }
+.m-me:active { transform: scale(0.94); }
+.m-back { width: 44px; height: 44px; flex: none; display: grid; place-items: center; color: var(--g-text2); border-radius: 12px; }
+.m-back:active { background: var(--g-hover); }
+
+/* ---------------- Kopf der Reiter-Seiten ---------------- */
+.m-head { padding: 8px 16px 16px; }
+.m-head-bar { display: flex; align-items: center; gap: 2px; min-height: 44px; }
+.m-title { margin: 8px 4px 0; font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -0.03em; color: var(--g-text); }
+.m-sub { margin: 4px 4px 0; font-size: 15px; line-height: 1.4; color: var(--g-mut); }
+
+.m-search { display: flex; align-items: center; gap: 8px; height: 40px; margin: 0 16px 16px; padding: 0 6px 0 12px; border-radius: 11px; background: var(--g-surf); color: var(--g-mut); }
+.m-search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; box-shadow: none; color: var(--g-text); padding: 0; }
+.m-search button { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--g-mut); }
+
+/* ---------------- Start: wartet auf dich, gerade dabei, Chats ---------------- */
+.m-wait { margin: 0 16px 18px; border-radius: 14px; background: var(--g-surf); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g-acc) 30%, transparent); overflow: hidden; }
+.m-wait-h { display: flex; align-items: center; gap: 8px; padding: 12px 14px 6px; font-size: 13px; }
+.m-wait-h i { width: 8px; height: 8px; border-radius: 50%; background: var(--g-acc); }
+.m-wait-h b { font-weight: 600; color: var(--g-acc); }
+.m-wait-h button { color: var(--g-acc); font-size: 13px; padding: 4px 0 4px 8px; }
+.m-wait-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left; border-top: 1px solid var(--g-line); color: var(--g-faint); }
+.m-wait-row:active { background: var(--g-hover); }
+.m-wait-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.m-wait-t b { font-size: 15px; font-weight: 500; color: var(--g-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-wait-t small { font-size: 13px; color: var(--g-mut); }
+.m-wait-more { width: 100%; padding: 10px 14px; text-align: left; font-size: 13px; color: var(--g-mut); border-top: 1px solid var(--g-line); }
+
+.m-live { width: calc(100% - 32px); margin: 0 16px 16px; padding: 2px 4px; display: flex; align-items: center; gap: 12px; text-align: left; }
+.m-live-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.m-live-t > span { font-size: 14px; color: var(--g-text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-live-t b { font-weight: 600; color: var(--g-text); }
+.m-live-bar { position: relative; display: block; height: 3px; border-radius: 2px; background: var(--g-surf3); overflow: hidden; }
+.m-live-bar::after { content: ''; position: absolute; top: 0; bottom: 0; width: 38%; border-radius: 2px; background: var(--g-text); animation: m-slide 1.8s ease-in-out infinite; }
+@keyframes m-slide { from { left: -38%; } to { left: 100%; } }
+
+.m-list { padding-bottom: 8px; }
+.m-day { padding: 10px 20px 4px; font-size: 13px; font-weight: 600; color: var(--g-mut); }
+.m-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 7px 16px 7px 20px; text-align: left; }
+.m-row:active { background: var(--g-hover); }
+.m-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 5px 0 7px; border-bottom: 1px solid var(--g-line); }
+.m-row:last-child .m-row-t { border-bottom-color: transparent; }
+.m-row-l1, .m-row-l2 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.m-row-l1 b { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-row-l1 time { flex: none; font-size: 12px; color: var(--g-mut); font-variant-numeric: tabular-nums; }
+.m-row-l2 small { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; color: var(--g-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-row-l2 small.live { color: var(--g-text2); }
+.m-row-l2 small.warn { color: var(--g-acc); }
+.m-badge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; display: grid; place-items: center; font: 600 12px var(--ui); font-style: normal; background: var(--g-surf3); color: var(--g-text); }
+.m-badge.acc { background: var(--g-acc); color: var(--g-acc-ink); }
+.m-empty { padding: 24px 20px; color: var(--g-mut); font-size: 14px; }
+.m-stack { display: inline-flex; width: 44px; justify-content: center; flex: none; }
+.g2m .g2-av { --dotbg: var(--g-bg); }
+.g2m .m-group .g2-av { --dotbg: var(--g-surf); }
+.g2m .g2-av[data-st]::after { width: 10px; height: 10px; }
+
+/* Eingabefeld unten auf der Startseite: dasselbe wie breit, nur ohne Hilfezeile. */
+.m-dock { flex: none; padding: 8px 12px 6px; border-top: 1px solid var(--g-line); background: var(--g-bg); }
+.m-dock .g2-dock { padding: 0; }
+.m-dock .g2-hint { display: none; }
+.m-dock .g2-composer { border-radius: 22px; }
+.g2m .g2-composer textarea { font-size: 16px; }
+
+/* ---------------- Reiter ---------------- */
+.m-tabs { flex: none; display: flex; justify-content: space-around; padding: 6px 12px calc(4px + env(safe-area-inset-bottom)); background: var(--g-bg); border-top: 1px solid var(--g-line); }
+.m-home + .m-tabs, .with-tabs .m-home ~ .m-tabs { border-top: 0; }
+.m-tab { width: 88px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 0; font-size: 11px; font-weight: 500; color: var(--g-mut); }
+.m-tab.on { color: var(--g-text); }
+.m-tab-ic { position: relative; line-height: 0; }
+.m-tab-n { position: absolute; top: -4px; left: 15px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; display: grid; place-items: center; background: var(--g-acc); color: var(--g-acc-ink); font: 700 11px var(--ui); font-style: normal; }
+
+/* ---------------- Team ---------------- */
+.m-group { margin: 0 16px; border-radius: 14px; background: var(--g-surf); overflow: hidden; }
+.m-group-solo { margin-top: 16px; margin-bottom: 28px; }
+.m-gh { padding: 22px 20px 6px; font-size: 13px; font-weight: 600; color: var(--g-mut); }
+.m-grow { width: 100%; min-height: 50px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; text-align: left; border-bottom: 1px solid var(--g-line); color: var(--g-faint); }
+.m-grow:last-child { border-bottom: 0; }
+.m-grow:active { background: var(--g-hover); }
+.m-grow-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.m-grow-t b { font-size: 15.5px; font-weight: 600; color: var(--g-text); }
+.m-grow.plain .m-grow-t b { font-weight: 400; }
+.m-grow-t small { font-size: 13.5px; color: var(--g-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-grow-t small.live { color: var(--g-text2); }
+.m-grow-t small.warn { color: var(--g-acc); }
+.m-grow-t small.bad { color: var(--g-bad); }
+.m-grow-ic { width: 22px; display: grid; place-items: center; color: var(--g-text2); }
+.m-grow-meta { font-size: 14px; color: var(--g-mut); }
+.m-grow.acc, .m-grow.acc .m-grow-ic, .m-grow.acc .m-grow-t b { color: var(--g-acc); }
+
+/* ---------------- Chat ---------------- */
+.m-bar { flex: none; display: flex; align-items: center; gap: 2px; min-height: 56px; padding: 4px 6px; border-bottom: 1px solid var(--g-line); background: var(--g-bg); }
+.m-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 4px 6px 4px 2px; border-radius: 12px; text-align: left; }
+.m-who:active { background: var(--g-hover); }
+.m-who-t { min-width: 0; display: flex; flex-direction: column; }
+.m-who-t b { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-who-t small { font-size: 12.5px; color: var(--g-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-who-t small.warn { color: var(--g-acc); }
+.m-chat .m-stack { width: auto; }
+:root.g2m .g2-chatbox .msgs-in { padding: var(--s4) 18px var(--s5); }
+:root.g2m .g2-chatbox .msgs-in > * + * { margin-top: 20px; }
+:root.g2m .g2-chatbox .msg.me .bub { max-width: 82%; }
+:root.g2m .g2-chatbox .g2-dock { padding: 0 10px 8px; }
+:root.g2m .g2-group .composer { padding: 0 10px 8px; }
+:root.g2m .g2-group .g-cast { padding: 0 12px; }
+/* Fenster des Eingabefelds (/, @, Büroklammer) nutzen die volle Breite. */
+:root.g2m .g2-pop, :root.g2m .g2-menu { max-width: calc(100vw - 20px); }
+
+/* ---------------- Agent-Details als Blatt ---------------- */
+.m-sheet-veil { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; background: rgba(0, 0, 0, 0.5); animation: m-fade 0.2s ease both; }
+.m-sheet { width: 100%; height: calc(100% - 44px); display: flex; flex-direction: column; border-radius: 14px 14px 0 0; background: var(--g-bg); box-shadow: 0 -1px 0 var(--g-line2); animation: m-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.m-sheet-top { position: relative; flex: none; height: 44px; }
+.m-grip { position: absolute; left: 50%; top: 7px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--g-surf3); }
+.m-done { position: absolute; right: 6px; top: 4px; height: 38px; padding: 0 12px; font-size: 16px; font-weight: 600; color: var(--g-acc); }
+:root.g2m .m-sheet-body.g2-drawer { position: static; flex: 1; min-height: 0; width: auto; border-left: 0; box-shadow: none; overflow-y: auto; }
+:root.g2m .m-sheet-body .apanel { width: auto; position: static; z-index: auto; }
+@keyframes m-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes m-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------------- Eingebettete Seiten (Postfach, Arbeit, Einstellungen) ---------------- */
+.m-float { position: absolute; top: 12px; left: 12px; z-index: 6; }
+.m-float .m-back { width: 38px; height: 38px; border-radius: 50%; background: var(--g-surf); }
+:root.g2m .m-page .page { max-width: none; padding: 12px 16px 40px; }
+:root.g2m .m-page .page > .title, :root.g2m .m-page .page > header.title { padding-left: 50px; }
+:root.g2m .m-page .page > .title h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+/* Postfach hat seinen eigenen Kopf mit Suche; der Profilknopf steht links davor. */
+:root.g2m .m-page.has-tab .pf { padding-top: 6px; }
+
+@media (prefers-reduced-motion: reduce) { .m-live-bar::after { animation: none; left: 0; width: 60%; } .m-sheet, .m-sheet-veil { animation: none; } }
+
+/* Eingabefeld schmal: Modell steht in den Agent-Details, die Fenster von @, / und Büroklammer öffnen nach oben. */
+:root.g2m .g2-modelchip { display: none; }
+:root.g2m .m-dock :is(.g2-pop, .g2-menu).below { top: auto; bottom: calc(100% + 8px); }
+:root.g2m .g2-bar { flex-wrap: nowrap; min-width: 0; }
+:root.g2m .g2-bar .g2-chipwrap { min-width: 0; flex: 0 1 auto; }
+:root.g2m .g2-bar > :is(.g2-ib, .g2-send) { flex: none; }
+:root.g2m .g2-chip { max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; }
+/* Im Blatt schließt „Fertig“ oben rechts; das kleine X des Panels wäre doppelt. */
+:root.g2m .m-sheet-body .apanel [aria-label='Details schließen'] { display: none; }

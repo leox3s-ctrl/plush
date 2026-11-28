@@ -31,6 +31,7 @@ import { Setup, useSetupNeeded, restartSetup } from './onboarding';
 import { Home, useNarrow, NARROW } from './home';
 import { AgentsPage, TasksPage, ActivityPage, GroupsPage } from './dash';
 import { softDelete, usePending } from './softdel';
+import { MHome, MTeam, MAgentView, MGroupView, MPage, MTabs, tabOf, backOf } from './g2-mobile';
 import { G2Side, G2Home, G2AgentView, G2GroupView, G2Page, CommandPalette, Verwaltung } from './g2';
 import { legacyRoute, VW_IDS, ARBEIT_IDS } from './g2-actions';
 import { Postfach, PostfachPop } from './postfach';
@@ -45,7 +46,7 @@ function useStoredFlag(key: string, def: boolean): [boolean, (v: boolean) => voi
   return [v, (n) => { setV(n); try { localStorage.setItem(key, n ? '1' : '0'); } catch {} }];
 }
 /** Seiten, die die App kennt; alles andere führt zu den Chats. */
-const KNOWN = new Set(['verwaltung', 'arbeit', 'home', 'agents', 'tasks', 'activity', 'groups', 'a', 'g', 'chats', 'inbox', 'routines', 'mitglieder', 'brain', 'runs', 'connections', 'settings', 'provider', 'freiraum', 'autopilot', 'vault']);
+const KNOWN = new Set(['team', 'verwaltung', 'arbeit', 'home', 'agents', 'tasks', 'activity', 'groups', 'a', 'g', 'chats', 'inbox', 'routines', 'mitglieder', 'brain', 'runs', 'connections', 'settings', 'provider', 'freiraum', 'autopilot', 'vault']);
 const STATUS: Record<Status, string> = { running: 'arbeitet', waiting: 'wartet auf dich', idle: 'bereit' };
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
 
@@ -113,7 +114,8 @@ export function App() {
   const [route, arg, sub] = hiring || grouping || managing ? behind.current : [route0, arg0, sub0];
   useEffect(() => { if (old) location.replace(`#/${oldBase}/${old[0]}${old[1] ? '/' + old[1] : ''}`); }, [old?.[0], old?.[1]]);
   // Die Hülle der breiten Ansicht setzt ihre Farben auf <html>, damit auch Dialoge außerhalb der App sie bekommen.
-  useEffect(() => { document.documentElement.classList.toggle('g2', !narrow); }, [narrow]);
+  // Seit dem g2-Umbau fürs iPhone tragen beide Ansichten die g2-Farben; schmal kommt .g2m dazu (g2-mobile.css).
+  useEffect(() => { const h = document.documentElement.classList; h.add('g2'); h.toggle('g2m', narrow); }, [narrow]);
   const [nav, setNav] = useState(false);
   const [pal, setPal] = useState(false);
   const [msg, setMsg] = useState<ToastT | null>(null);
@@ -230,21 +232,24 @@ export function App() {
       </div>
     );
   }
+  /* Schmal (iPhone): g2-Hülle mit drei Reitern unten (g2-mobile.tsx). */
+  const tab = tabOf(route, arg);
+  const onMenu = () => setWsm(!wsm);
+  const mview = home ? <MHome s={s} menu={wsm} onMenu={onMenu} />
+    : route === 'team' ? <MTeam s={s} menu={wsm} onMenu={onMenu} />
+      : agent ? <MAgentView s={s} agent={agent} rest={hiring || grouping ? behind.current : raw} key={agent.id} />
+        : route === 'g' && s.groups?.some((g) => g.id === arg) ? <MGroupView s={s} g={s.groups.find((x) => x.id === arg)!} key={arg} />
+          : <MPage s={s} tab={tab} back={backOf(route, arg)} menu={wsm} onMenu={onMenu} key={route + '/' + (arg ?? '')}>{view}</MPage>;
   return (
-    <div className={'app' + (nav ? ' nav-open' : '') + (narrow ? ' narrow' : '') + (home ? ' at-home' : '')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
-      {/* Schmal ersetzt die Chatliste die Seitenleiste. */}
-      {!narrow && <Sidebar s={s} route={route} arg={arg} sub={sub} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />}
+    <div className={'app g2 g2m' + (tab ? ' with-tabs' : '')} ref={appRef}>
+      <main className="m-main">
+        {offline && <div className="banner">Die Verbindung zum Server ist unterbrochen. Sie wird automatisch wieder aufgebaut.</div>}
+        {mview}
+      </main>
+      {tab && <MTabs s={s} tab={tab} />}
       {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} />}
       {keys && <Shortcuts close={() => setKeys(false)} />}
-      {!narrow && <Resizer width={sideW} set={setSideW} app={appRef} />}
-      <div className="veil" onClick={() => setNav(false)} />
-      <main className="main">
-        {narrow ? !home && <button className="menu back" aria-label="Zurück zu den Chats" onClick={() => go('chats')}><Icon n="chev" /></button>
-          : <button className="menu" aria-label="Menü" onClick={() => setNav(true)}><Icon n="menu" /></button>}
-        {offline && <div className="banner">Die Verbindung zum Server ist unterbrochen. Sie wird automatisch wieder aufgebaut.</div>}
-        {view}
-      </main>
-      {pal && <Palette s={s} close={() => setPal(false)} />}
+      {pal && <CommandPalette s={s} agent={agent} close={() => setPal(false)} />}
       {hiring && <HireDialog s={s} team={arg0 ? decodeURIComponent(arg0) : undefined} close={() => go(behind.current.filter(Boolean).join('/'))} />}
       {grouping && <GroupSheet s={s} close={() => go(behind.current.filter(Boolean).join('/'))} />}
       <TaskHost s={s} />

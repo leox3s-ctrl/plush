@@ -1,3 +1,4 @@
+import { useNarrow } from './home';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { call, statusOf, type State, type AgentT, type ApprovalT, type RunT } from './api';
 import { Bot, Icon } from './ui';
@@ -204,10 +205,13 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   const toggleConn = (id: string) => act(call('PATCH', `/agents/${agent.id}`, { connectors: agent.connectors.includes(id) ? agent.connectors.filter((x) => x !== id) : [...agent.connectors, id] }));
 
   /* ---------- Darstellung ---------- */
+  // iPhone: kurzer Platzhalter, der Rest steht in den Fenstern zu @ und /.
+  const slim = useNarrow();
   const tagged = tags.map((id) => s.agents.find((a) => a.id === id)).filter((a): a is AgentT => !!a);
   const placeholder = ask ? (ask.kind === 'question' ? `Antwort an ${agent.name} …` : `Oder sag ${agent.name}, was anders sein soll …`)
     : working ? `${agent.name} arbeitet. Du kannst trotzdem schreiben und nachsteuern …`
-      : home ? 'Schreib deinem Team … @ für Agenten, / für Aktionen' : `Antwort an ${agent.name} … @ holt Kollegen dazu, / für Aktionen`;
+      : slim ? (home ? 'Schreib deinem Team …' : `Antwort an ${agent.name} …`)
+        : home ? 'Schreib deinem Team … @ für Agenten, / für Aktionen' : `Antwort an ${agent.name} … @ holt Kollegen dazu, / für Aktionen`;
   const steps = run?.steps ?? [];
   const nav = asks.length > 1 ? (
     <span className="g2-asknav"><span className="faint">· {Math.min(askI, asks.length - 1) + 1} von {asks.length} offen</span>
@@ -295,7 +299,7 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
               <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) att.upload(e.target.files); e.target.value = ''; }} />
               <button className={'g2-ib' + (pop?.kind === 'clip' ? ' on' : '')} title="Dateien und Dienste" aria-label="Dateien und Dienste" onClick={() => { setMenu(null); setPop(pop?.kind === 'clip' ? null : { kind: 'clip', q: '', start: 0 }); }}><Icon n="clip" size={17} /></button>
               <span className="g2-chipwrap">
-                {chip('to', tagged.length > 1 ? <><span className="g2-stack">{tagged.map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={16} />)}</span>Neuer Gruppenchat</> : <><Bot color={agent.color} seed={agent.id} size={16} />{home ? `An ${agent.name}` : agent.name}</>, home ? 'Wer bekommt die Nachricht (@)' : 'Zu einem anderen Agenten wechseln')}
+                {chip('to', tagged.length > 1 ? <><span className="g2-stack">{tagged.map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={16} />)}</span>Neuer Gruppenchat</> : <><Bot color={agent.color} seed={agent.id} size={16} />{home && !slim ? `An ${agent.name}` : agent.name}</>, home ? 'Wer bekommt die Nachricht (@)' : 'Zu einem anderen Agenten wechseln')}
                 {menuBox('to', home ? 'Geht an' : 'Chat wechseln', s.agents.map((a) => mi(a.id, a.name, a.isChief ? 'Koordination' : a.role, a.id === agent.id, () => { if (home) { setTags([a.id]); onTarget?.(a.id); } else go(agentPath(s, a.id)); }, <Bot color={a.color} seed={a.id} size={20} />)))}
               </span>
               <span className="g2-chipwrap">
@@ -303,7 +307,7 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
                 {menuBox('mode', `Freiraum von ${agent.name}`, <>{agentModeOpts(s).map((o) => mi(o.value || 'team', o.label, o.hint, o.value === curMode, () => void setAgentMode(agent, o.value)))}<div className="g2-msep" /><button className="g2-mi" onClick={() => { setMenu(null); vw('freiraum'); }}>Standard für das Team und Regeln für den Prüfer …</button></>)}
               </span>
               <span className="grow" />
-              <span className="g2-chipwrap">
+              <span className="g2-chipwrap g2-modelchip">
                 {chip('model', <>{modelName(s, agent.model)}</>, `Modell von ${agent.name}`)}
                 {menuBox('model', `Modell von ${agent.name}`, <>{modelOpts(s, true).map((o) => mi(o.value, o.label, o.hint, o.value === modelShown(s, agent.model), () => void act(call('PATCH', `/agents/${agent.id}`, { model: o.value }))))}<div className="g2-msep" /><button className="g2-mi" onClick={() => { setMenu(null); vw('modelle'); }}>Anbieter und Schlüssel …</button></>, true)}
               </span>
