@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { call, clock, ago, openAsks, type State, type AgentT, type RunT } from './api';
 import { Bot, Icon, SearchField, matches } from './ui';
 import { go, act, agentName } from './bus';
@@ -29,6 +29,11 @@ const askTo = (s: State, x: ReturnType<typeof openAsks>[number]) => x.groupId ? 
 function Head({ h, p, children }: { h: string; p?: ReactNode; children?: ReactNode }) {
   return <header className="au-head"><div className="grow"><h1>{h}</h1>{p && <p>{p}</p>}</div>{children}</header>;
 }
+/** iPhone: Kopf neben dem runden Zurück-Pfeil, rechts ein Knopf (meist Plus). */
+function MHead({ h, p, children }: { h: string; p?: ReactNode; children?: ReactNode }) {
+  return <div className="m-tasks-head"><div className="grow"><h1>{h}</h1>{p && <p>{p}</p>}</div>{children}</div>;
+}
+const agentLook = (look: string) => (look === 'running' ? 'running' : look === 'waiting' ? 'waiting' : 'idle') as 'running' | 'waiting' | 'idle';
 
 
 function RunTable({ s, runs, ids }: { s: State; runs: RunT[]; ids?: boolean }) {
@@ -54,7 +59,29 @@ function RunTable({ s, runs, ids }: { s: State; runs: RunT[]; ids?: boolean }) {
 
 /* ---------------- Agenten ---------------- */
 export function AgentsPage({ s }: { s: State }) {
+  const narrow = useNarrow();
   const list = [...s.agents].sort((x, y) => Number(!!y.isChief) - Number(!!x.isChief));
+  if (narrow) return (
+    <div className="m-tasks">
+      <MHead h="Agenten" p={`${list.length} Agenten`}><button className="m-ib" onClick={() => go('hire')} aria-label="Agent einstellen"><Icon n="plus" size={21} /></button></MHead>
+      <div className="m-group m-tasks-first">
+        {list.map((a) => {
+          const look = lookOf(s, a);
+          return (
+            <button key={a.id} className="m-grow m-task" onClick={() => go('a/' + a.id)}>
+              <Bot color={a.color} seed={a.id} status={agentLook(look)} size={32} />
+              <span className="m-grow-t">
+                <b>{a.name}</b>
+                <small className={look === 'running' ? 'live' : look === 'waiting' ? 'warn' : look === 'error' ? 'bad' : ''}>{look === 'idle' ? (a.isChief ? 'bereit, verteilt deine Aufträge' : shortRole(a) ? `bereit · ${shortRole(a)}` : 'bereit') : nowOf(s, a, look)}</small>
+                <small>{modelName(s, a.model)}{toolsOf(s, a).length ? ' · ' + toolsOf(s, a).join(' · ') : ''}</small>
+              </span>
+              <Icon n="chev" size={14} />
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
   return (
     <div className="au-page">
       <Head h="Agenten" p={`${list.length} Agenten · Modell und Werkzeuge stellst du pro Agent ein`}>
@@ -123,10 +150,7 @@ function TasksMobile({ s, runs, live, asks }: { s: State; runs: RunT[]; live: nu
   const sub = runs.length ? `${runs.length} ${runs.length === 1 ? 'Aufgabe' : 'Aufgaben'}${live ? ` · ${live} ${live === 1 ? 'läuft' : 'laufen'}` : ''}` : '';
   return (
     <div className="m-tasks">
-      <div className="m-tasks-head">
-        <div className="grow"><h1>Aufgaben</h1>{sub && <p>{sub}</p>}</div>
-        <button className="m-ib" onClick={openTask} aria-label="Neue Aufgabe"><Icon n="plus" size={21} /></button>
-      </div>
+      <MHead h="Aufgaben" p={sub}><button className="m-ib" onClick={openTask} aria-label="Neue Aufgabe"><Icon n="plus" size={21} /></button></MHead>
       {asks.length > 0 && <>
         <div className="m-gh">Braucht dich</div>
         <div className="m-group">
@@ -175,6 +199,7 @@ function TasksMobile({ s, runs, live, asks }: { s: State; runs: RunT[]; live: nu
 /* ---------------- Aktivität ---------------- */
 type Ev = { ts: number; who: string; agent?: AgentT; text: string; to?: string };
 export function ActivityPage({ s }: { s: State }) {
+  const narrow = useNarrow();
   const [only, setOnly] = useState<string>('');
   const [q, setQ] = useState('');
   const evs = useMemo(() => {
@@ -197,6 +222,41 @@ export function ActivityPage({ s }: { s: State }) {
   // Erst filtern, dann kürzen: die Suche findet auch ältere Ereignisse.
   const shown = evs.filter((e) => (!only || (only === 'me' ? e.who === 'Du' : e.agent?.id === only)) && matches(q, e.who, e.text)).slice(0, 400);
   const today0 = new Date().setHours(0, 0, 0, 0);
+  if (narrow) {
+    const days: { label: string; evs: Ev[] }[] = [];
+    for (const e of shown) {
+      const label = new Date(e.ts).setHours(0, 0, 0, 0) === today0 ? 'Heute' : new Date(e.ts).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+      if (days[days.length - 1]?.label !== label) days.push({ label, evs: [] });
+      days[days.length - 1].evs.push(e);
+    }
+    return (
+      <div className="m-tasks">
+        <MHead h="Aktivität" p={`heute ${evs.filter((e) => e.ts >= today0).length} Ereignisse`}><button className="m-ib" onClick={() => go('arbeit/laeufe')} aria-label="Läufe und Statistik"><Icon n="trend" size={20} /></button></MHead>
+        <div className="au-tools m-act-tools">
+          <SearchField q={q} setQ={setQ} label="Aktivität durchsuchen" />
+          <div className="au-filter">
+            <button aria-pressed={!only} onClick={() => setOnly('')}>Alle</button>
+            <button aria-pressed={only === 'me'} onClick={() => setOnly('me')}>Du</button>
+            {s.agents.map((a) => <button key={a.id} aria-pressed={only === a.id} onClick={() => setOnly(a.id)}><Bot color={a.color} seed={a.id} size={14} />{a.name}</button>)}
+          </div>
+        </div>
+        {days.length ? days.map((d) => (
+          <Fragment key={d.label}>
+            <div className="m-gh">{d.label}</div>
+            <div className="m-group">
+              {d.evs.map((e, i) => {
+                const body = <>
+                  {e.agent ? <Bot color={e.agent.color} seed={e.agent.id} size={26} /> : <span className="m-grow-ic"><Icon n="user" size={18} /></span>}
+                  <span className="m-grow-t"><b className="m-act-t">{e.text}</b><small>{e.who} · {clock(e.ts)}</small></span>
+                </>;
+                return e.to ? <button key={i} className="m-grow m-task" onClick={() => go(e.to!)}>{body}<Icon n="chev" size={14} /></button> : <div key={i} className="m-grow m-task">{body}</div>;
+              })}
+            </div>
+          </Fragment>
+        )) : <p className="au-empty m-act-empty">{q ? `Nichts gefunden für „${q.trim()}“.` : evs.length ? 'Nichts in dieser Ansicht.' : 'Noch nichts passiert.'}</p>}
+      </div>
+    );
+  }
   return (
     <div className="au-page">
       <Head h="Aktivität" p={`Alles, was dein Team getan hat · heute ${evs.filter((e) => e.ts >= today0).length} Ereignisse`}>
@@ -233,7 +293,26 @@ export function ActivityPage({ s }: { s: State }) {
 
 /* ---------------- Gruppenchats ---------------- */
 export function GroupsPage({ s }: { s: State }) {
+  const narrow = useNarrow();
   const list = [...(s.groups ?? [])].sort((x, y) => y.updatedAt - x.updatedAt);
+  if (narrow) return (
+    <div className="m-tasks">
+      <MHead h="Gruppenchats" p={list.length ? `${list.length} ${list.length === 1 ? 'Gruppe' : 'Gruppen'}` : undefined}><button className="m-ib" onClick={() => go('g/new')} aria-label="Gruppenchat starten"><Icon n="plus" size={21} /></button></MHead>
+      {list.length ? (
+        <div className="m-group m-tasks-first">
+          {list.map((g) => (
+            <button key={g.id} className="m-grow m-task" onClick={() => go('g/' + g.id)}>
+              <span className="au-stack">{g.members.slice(0, 3).map((m) => { const a = s.agents.find((x) => x.id === m.agentId); return a ? <Bot key={m.agentId} color={a.color} seed={a.id} size={22} /> : null; })}</span>
+              <span className="m-grow-t"><b>{g.title}</b><small>{g.members.length} Agenten · {ago(g.updatedAt)}</small></span>
+              <Icon n="chev" size={14} />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="au-none"><Icon n="folder" size={22} /><b>Noch keine Gruppenchats</b><p>Lass zum Beispiel Recherche und Content gemeinsam einen Beitrag planen.</p><button className="au-btn primary" onClick={() => go('g/new')}><Icon n="plus" size={14} />Gruppenchat starten</button></div>
+      )}
+    </div>
+  );
   return (
     <div className="au-page">
       <Head h="Gruppenchats" p="Mehrere Agenten mit Rollen reden miteinander über ein Thema">

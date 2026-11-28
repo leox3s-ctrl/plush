@@ -80,8 +80,8 @@ export function Activity({ s, view = 'live' }: { s: State; view?: 'live' | 'stat
           </p>
         </div>
         <div className="act-views" role="tablist" aria-label="Ansicht">
-          <button role="tab" className={view === 'live' ? 'on' : ''} aria-selected={view === 'live'} onClick={() => go('runs')}>Live</button>
-          <button role="tab" className={view === 'stats' ? 'on' : ''} aria-selected={view === 'stats'} onClick={() => go('runs/statistik')}>Statistik</button>
+          <button role="tab" className={view === 'live' ? 'on' : ''} aria-selected={view === 'live'} onClick={() => go('arbeit/laeufe')}>Live</button>
+          <button role="tab" className={view === 'stats' ? 'on' : ''} aria-selected={view === 'stats'} onClick={() => go('arbeit/laeufe/statistik')}>Statistik</button>
         </div>
         {view === 'live' && (
           <div className="seg" role="tablist" aria-label="Zeitraum">

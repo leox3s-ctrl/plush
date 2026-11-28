@@ -128,6 +128,9 @@ export function App() {
   const behind = useRef<string[]>([narrow ? 'chats' : 'home']);
   if (!hiring && !grouping && !managing) behind.current = raw;
   const [route, arg, sub] = hiring || grouping || managing ? behind.current : [route0, arg0, sub0];
+  /* Vorherige Seite (schmal: Ziel des Zurück-Pfeils eines Laufs, der aus Chat, Aufgaben oder Aktivität geöffnet wurde). */
+  const here = useRef(''); const prevRoute = useRef('');
+  { const cur = [route, arg, sub].filter(Boolean).join('/'); if (cur !== here.current) { prevRoute.current = here.current; here.current = cur; } }
   useEffect(() => { if (old) location.replace(`#/${oldBase}/${old[0]}${old[1] ? '/' + old[1] : ''}`); }, [old?.[0], old?.[1]]);
   // Die Hülle der breiten Ansicht setzt ihre Farben auf <html>, damit auch Dialoge außerhalb der App sie bekommen.
   // Seit dem g2-Umbau fürs iPhone tragen beide Ansichten die g2-Farben; schmal kommt .g2m dazu (g2-mobile.css).
@@ -173,7 +176,7 @@ export function App() {
   useNativeSync(s, offline, inIOS);
   // iPhone: vom linken Rand zurückwischen, die vorige Seite liegt dabei schon darunter (g2-mobile.tsx).
   const swipeTab = tabOf(route, arg);
-  const swipe = useSwipeBack(narrow && !swipeTab && !hiring && !grouping && !!s, backOf(route, arg), route + '/' + (arg ?? ''));
+  const swipe = useSwipeBack(narrow && !swipeTab && !hiring && !grouping && !!s, backOf(route, arg, sub, prevRoute.current), route + '/' + (arg ?? ''));
   /* Wer sich neu registriert hat, richtet zuerst ein (onboarding.tsx): eigener Bildschirm vor der App. */
   const setup = useSetupNeeded(s);
   // Ohne Adresse öffnet Teamwerk den Chat mit der Koordination.
@@ -244,8 +247,8 @@ export function App() {
     : route === 'team' ? <MTeam s={s} menu={wsm} onMenu={onMenu} />
       : agent ? <MAgentView s={s} agent={agent} rest={hiring || grouping ? behind.current : raw} key={agent.id} />
         : route === 'g' && s.groups?.some((g) => g.id === arg) ? <MGroupView s={s} g={s.groups.find((x) => x.id === arg)!} key={arg} />
-          : <MPage s={s} tab={tab} back={backOf(route, arg)} menu={wsm} onMenu={onMenu} key={route + '/' + (arg ?? '')}>{view}</MPage>;
-  const backTo = backOf(route, arg);
+          : <MPage s={s} tab={tab} back={backOf(route, arg, sub, prevRoute.current)} menu={wsm} onMenu={onMenu} key={route + '/' + (arg ?? '')}>{view}</MPage>;
+  const backTo = backOf(route, arg, sub, prevRoute.current);
   return (
     <div className={'app g2 g2m' + (tab ? ' with-tabs' : '')} ref={appRef}>
       <main className="m-main">
@@ -253,8 +256,9 @@ export function App() {
         {/* Beim Zurückwischen: die Seite, zu der es zurückgeht, liegt schon darunter. */}
         {swipe.dragging && (
           <div className="m-under" ref={swipe.under} aria-hidden="true">
-            {backTo === 'team' ? <MTeam s={s} menu={false} onMenu={() => {}} /> : <MHome s={s} menu={false} onMenu={() => {}} />}
-            <MTabs s={s} tab={backTo === 'team' ? 'team' : 'chats'} />
+            {/* Nur die Reiter-Seiten lassen sich vorab zeigen; bei anderen Zielen (Liste, Einstellungen, Chat) bleibt die Unterlage leer statt die falsche Seite zu zeigen. */}
+            {backTo === 'team' ? <MTeam s={s} menu={false} onMenu={() => {}} /> : backTo === 'chats' ? <MHome s={s} menu={false} onMenu={() => {}} /> : null}
+            {(backTo === 'team' || backTo === 'chats') && <MTabs s={s} tab={backTo === 'team' ? 'team' : 'chats'} />}
             <div className="m-shade" ref={swipe.shade} />
           </div>
         )}

@@ -297,11 +297,11 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
               <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) att.upload(e.target.files); e.target.value = ''; }} />
               <button className={'g2-ib' + (pop?.kind === 'clip' ? ' on' : '')} title="Dateien und Dienste" aria-label="Dateien und Dienste" onClick={() => { setMenu(null); setPop(pop?.kind === 'clip' ? null : { kind: 'clip', q: '', start: 0 }); }}><Icon n="clip" size={17} /></button>
               <span className="g2-chipwrap">
-                {chip('to', tagged.length > 1 ? <><span className="g2-stack">{tagged.map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={16} />)}</span>Neuer Gruppenchat</> : <><Bot color={agent.color} seed={agent.id} size={16} />{home && !slim ? `An ${agent.name}` : agent.name}</>, home ? 'Wer bekommt die Nachricht (@)' : 'Zu einem anderen Agenten wechseln')}
+                {chip('to', tagged.length > 1 ? <><span className="g2-stack">{tagged.map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={16} />)}</span><span className="g2-chip-t">Neuer Gruppenchat</span></> : <><Bot color={agent.color} seed={agent.id} size={16} /><span className="g2-chip-t">{home && !slim ? `An ${agent.name}` : agent.name}</span></>, home ? 'Wer bekommt die Nachricht (@)' : 'Zu einem anderen Agenten wechseln')}
                 {menuBox('to', home ? 'Geht an' : 'Chat wechseln', s.agents.map((a) => mi(a.id, a.name, a.isChief ? 'Koordination' : a.role, a.id === agent.id, () => { if (home) { setTags([a.id]); onTarget?.(a.id); } else go(agentPath(s, a.id)); }, <Bot color={a.color} seed={a.id} size={20} />)))}
               </span>
-              <span className="g2-chipwrap">
-                {chip('mode', <><Icon n="shield" size={14} />{modeLabel(modeOf(s, agent))}</>, admin ? `Freiraum von ${agent.name}` : 'Freiraum · das ändert ein Admin', !admin)}
+              <span className="g2-chipwrap g2-modewrap">
+                {chip('mode', <><Icon n="shield" size={14} /><span className="g2-chip-t">{modeLabel(modeOf(s, agent))}</span></>, admin ? `Freiraum von ${agent.name}` : 'Freiraum · das ändert ein Admin', !admin)}
                 {menuBox('mode', `Freiraum von ${agent.name}`, <>{agentModeOpts(s).map((o) => mi(o.value || 'team', o.label, o.hint, o.value === curMode, () => void setAgentMode(agent, o.value)))}<div className="g2-msep" /><button className="g2-mi" onClick={() => { setMenu(null); vw('freiraum'); }}>Standard für das Team und Regeln für den Prüfer …</button></>)}
               </span>
               <span className="grow" />

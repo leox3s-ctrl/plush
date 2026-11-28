@@ -148,7 +148,7 @@ button.hm-cell:focus-visible { outline: 2px solid var(--signal); outline-offset:
   .hm-row { grid-template-columns: 40px minmax(0, 1fr); gap: 6px; }
   .hm-cells { gap: 1.5px; }
   .hm-cell { border-radius: 2px; }
-  .hm-row .tl-name span, .hm-row .tl-name small, .hm-total-lbl { display: none; }
+  .hm-row .tl-name > span:not(.bot), .hm-row .tl-name > small, .hm-total-lbl { display: none; }
   .hm-foot { margin-left: 46px; }
   .tl-empty { left: 46px; }
   .rl-head { grid-template-columns: 14px 28px minmax(0, 1fr) auto; }
