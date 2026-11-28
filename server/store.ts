@@ -84,6 +84,8 @@ export type Message = {
   text: string; ts: number; runId?: string; steps?: Step[]; attachments?: Attachment[]; error?: boolean; threadId?: string;
   /** Emoji the agent reacted with instead of answering (only on user messages). */
   reaction?: string;
+  /** Geplante Nachricht (schedule_message) ist eingetroffen: die Apps zeigen dafür eine Mitteilung. */
+  reminder?: boolean;
   /** Message in a group chat. User messages there have agentId ''. */
   groupId?: string;
 };
@@ -232,6 +234,8 @@ export type DB = {
   personal: Record<string, Record<string, unknown>>;
   /** Handys, die sich per QR-Code verbunden haben (server/pair.ts), damit man am PC sieht, wer verbunden ist. */
   devices?: { memberId: string; name: string; at: number }[];
+  /** Nachrichten, die Agenten für später im Chat geplant haben (runtime.ts schedule_message). wake: Agent wird geweckt statt Text zu posten. */
+  scheduled?: { id: string; agentId: string; threadId: string; text: string; at: number; wake?: boolean }[];
 };
 
 export const uid = (p = '') => p + randomUUID().replace(/-/g, '').slice(0, 10);
@@ -342,6 +346,7 @@ function migrate(d: DB): DB {
   if (!Array.isArray(d.members)) d.members = [];
   if (!d.personal || typeof d.personal !== 'object' || Array.isArray(d.personal)) d.personal = {};
   if (!Array.isArray(d.devices)) d.devices = [];
+  if (!Array.isArray(d.scheduled)) d.scheduled = [];
   for (const a of d.agents) if (a.sessionId && !d.threads.some((t) => t.agentId === a.id && t.main)) {
     d.threads.push({ id: 't_' + a.id, agentId: a.id, title: 'Hauptgespräch', main: true, sessionId: a.sessionId, createdAt: a.createdAt, updatedAt: Date.now() });
     a.sessionId = undefined;

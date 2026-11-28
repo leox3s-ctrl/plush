@@ -72,6 +72,21 @@ export function useNativeSync(s: State | null, offline: boolean, enabled: boolea
       void desk('notify', { title: `${ag?.name ?? 'Ein Agent'} ${KIND[a.kind]}`, body: a.title, id: a.id, buttons: buttons(a) });
     }
   }, [approvals, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Geplante Nachricht eines Agenten (schedule_message) ist da: Mitteilung wie bei einem Messenger.
+  const msgs = s?.messages;
+  const seenMsg = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!s || !enabled) return;
+    const rem = s.messages.filter((m) => m.reminder);
+    if (!seenMsg.current) { seenMsg.current = new Set(rem.map((m) => m.id)); return; }
+    for (const m of rem) {
+      if (seenMsg.current.has(m.id)) continue;
+      seenMsg.current.add(m.id);
+      const ag = s.agents.find((x) => x.id === m.agentId);
+      // Ohne id: die Apps behandeln eine id als Freigabe (Tipp öffnet das Postfach).
+      void desk('notify', { title: ag?.name ?? 'Teamwerk', body: m.text.replace(/[#*`>]+/g, '').slice(0, 180) });
+    }
+  }, [msgs, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (enabled) void desk('set_online', { online: !offline }); }, [offline, enabled]);
 
   // Live-Aktivität (nur iPhone): höchstens alle zwei Sekunden, und nur wenn sich etwas geändert hat.

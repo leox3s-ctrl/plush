@@ -695,6 +695,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         return text(`Automation „${r.name}“ angelegt für ${who.id === agent.id ? 'dich' : who.name}: ${cadence(r)}. ${when}`);
       }),
     ...(routineTools(agent, run, signal, text, live) as any[]),
+    ...(scheduleTools(agent, run, text) as any[]),
     // Anruf aufs Handy (server/calls.ts), nur wenn Anrufe eingeschaltet sind.
     ...(db.settings.phone?.on ? [tool('call_me', 'Ruft den Menschen auf seinem Handy an und liest ihm deine Nachricht vor (er gibt vorher seinen PIN ein). Deine offenen Freigaben liest der Anruf danach vor, er kann sie per Taste beantworten. Nur nutzen, wenn der Mensch es ausdrücklich will (z. B. „ruf mich an, wenn …“) oder wenn etwas wirklich dringend ist und sonst eine Frist verstreicht. Nie für Routine-Updates. In den Ruhezeiten ruft Teamwerk nicht an.',
       { message: z.string().describe('Was du sagen willst: ein bis drei kurze, gesprochene Sätze ohne Formatierung, Links oder Aufzählungen.') },
@@ -752,6 +753,75 @@ type ToolText = (t: string) => { content: { type: 'text'; text: string }[] };
 const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const dateDe = (ts?: number) => ts ? new Date(ts).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : null;
 const routineCard = (r: Routine) => ({ kind: 'routine' as const, id: r.id, text: `${r.name} · ${cadence(r)}`, name: r.name, cadence: cadence(r), ...(r.nextAt && r.enabled ? { nextAt: r.nextAt } : {}), agentId: r.agentId });
+
+/* ---------------- Nachrichten für später (schedule_message) ---------------- */
+const fmtAt = (ms: number) => new Date(ms).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: new Date(ms).getTime() - Date.now() < 3600_000 ? '2-digit' : undefined });
+/** Zeitpunkt aus Minuten, „HH:MM“ (heute, sonst morgen) oder einem Datum. Fehlertext oder Millisekunden. */
+function whenOf(minutes?: number, at?: string): number | string {
+  if (minutes !== undefined) return minutes > 0 && minutes <= 43200 ? Date.now() + Math.round(minutes * 60_000) : 'minutes muss zwischen 0 und 43200 (30 Tage) liegen.';
+  const s = at?.trim();
+  if (!s) return 'Gib minutes oder at an.';
+  const hm = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(s);
+  if (hm) { const d = new Date(); d.setHours(Number(hm[1]), Number(hm[2]), 0, 0); if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1); return d.getTime(); }
+  const ms = Date.parse(s);
+  if (Number.isNaN(ms)) return `„${s}“ verstehe ich nicht. Nimm HH:MM oder ein Datum wie 2026-12-01T09:00.`;
+  if (ms <= Date.now()) return 'Der Zeitpunkt liegt in der Vergangenheit.';
+  if (ms - Date.now() > 30 * 864e5) return 'Höchstens 30 Tage im Voraus.';
+  return ms;
+}
+
+function scheduleTools(agent: Agent, run: Run, text: ToolText) {
+  const threadId = run.threadId ?? mainThread(agent.id).id;
+  const mine = () => (db.scheduled ?? []).filter((m) => m.agentId === agent.id).sort((a, b) => a.at - b.at);
+  return [
+    tool('schedule_message', 'Plant eine Nachricht von dir in diesem Chat für später, z. B. wenn der Mensch sagt „schreib mir in einer Minute“, „erinnere mich um 15 Uhr an …“ oder „sag mir morgen früh Bescheid“. Ohne wake erscheint dein Text zum Zeitpunkt genau so im Chat (mit Mitteilung auf Mac und iPhone). Mit wake: true wirst du zum Zeitpunkt selbst geweckt, kannst erst etwas tun (nachsehen, prüfen, recherchieren) und schreibst dann frisch; das kostet einen Lauf. Für Wiederkehrendes nimm stattdessen eine Automation.',
+      { text: z.string().describe('Ohne wake: die Nachricht, wie sie im Chat erscheinen soll. Mit wake: was du dann tun willst, als Notiz an dich selbst.'),
+        minutes: z.number().optional().describe('In wie vielen Minuten (Kommazahl erlaubt, 0.5 = 30 Sekunden)'),
+        at: z.string().optional().describe('Oder Uhrzeit "HH:MM" (heute, sonst morgen) bzw. Datum "2026-12-01T09:00"'),
+        wake: z.boolean().optional().describe('true = dich zum Zeitpunkt wecken statt den Text zu posten') },
+      async (a) => {
+        if (!a.text.trim()) return text('text ist leer.');
+        const at = whenOf(a.minutes, a.at);
+        if (typeof at === 'string') return text(at);
+        if (mine().length >= 20) return text('Du hast schon 20 geplante Nachrichten. Lösch erst welche mit scheduled_messages.');
+        const m = { id: uid('sm_'), agentId: agent.id, threadId, text: a.text.trim().slice(0, 4000), at, ...(a.wake ? { wake: true } : {}) };
+        db.scheduled = [...(db.scheduled ?? []), m];
+        save();
+        return text(`Geplant für ${fmtAt(at)} in diesem Chat${a.wake ? ', dann wirst du geweckt' : ''} (id ${m.id}). Sag dem Menschen kurz, wann die Nachricht kommt.`);
+      }),
+    tool('scheduled_messages', 'Zeigt deine geplanten Nachrichten. Mit cancel löschst du eine (id aus der Liste).',
+      { cancel: z.string().optional().describe('id der Nachricht, die nicht mehr kommen soll') },
+      async (a) => {
+        if (a.cancel) {
+          const hit = mine().find((m) => m.id === a.cancel);
+          if (!hit) return text(`Keine geplante Nachricht ${a.cancel}.`);
+          db.scheduled = (db.scheduled ?? []).filter((m) => m.id !== hit.id);
+          save();
+          return text(`Gelöscht: „${short(hit.text, 60)}“ (${fmtAt(hit.at)}).`);
+        }
+        const list = mine();
+        return text(list.length ? JSON.stringify(list.map((m) => ({ id: m.id, wann: fmtAt(m.at), text: short(m.text, 200), wecken: !!m.wake }))) : 'Keine geplanten Nachrichten.');
+      }),
+  ];
+}
+
+/** Fällige geplante Nachrichten: posten oder den Agenten wecken. Alle 10 Sekunden. */
+function flushScheduledChat() {
+  const due = (db.scheduled ?? []).filter((m) => m.at <= Date.now());
+  if (!due.length) return;
+  db.scheduled = (db.scheduled ?? []).filter((m) => m.at > Date.now());
+  save();
+  for (const m of due) {
+    if (!db.agents.some((a) => a.id === m.agentId)) continue;
+    const threadId = db.threads.some((t) => t.id === m.threadId) ? m.threadId : mainThread(m.agentId).id;
+    if (m.wake) {
+      startRun(m.agentId, `[Erinnerung, die du dir selbst gesetzt hast]\n${m.text}\n\nTu jetzt, was du dir vorgenommen hast, und schreib dem Menschen das Ergebnis hier im Chat.`, { trigger: 'chat', by: 'Erinnerung', threadId, queue: true });
+    } else {
+      post({ agentId: m.agentId, from: 'agent', text: m.text, threadId, reminder: true });
+    }
+  }
+}
+setInterval(() => { try { flushScheduledChat(); } catch (e) { console.error('[geplant]', e); } }, 10_000).unref();
 
 /**
  * Everything the Automationen page can do, as tools: list, change, pause, run now, delete.
