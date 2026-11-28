@@ -111,3 +111,13 @@
 }
 @media (prefers-reduced-motion: reduce) { .ln-t.gone { display: none; } }
 :root[data-motion='calm'] .ln-t.gone { display: none; }
+
+/* „Verbinden“-Karte (connect-card.tsx): Logo statt Symbol, Knopf rechts */
+.wg.cc .wg-head { gap: 10px; }
+.wg.cc .cx-glyph { --g: 28px; }
+.wg.cc .wg-t { flex-direction: column; align-items: flex-start; gap: 1px; }
+.wg.cc .wg-t b, .wg.cc .wg-t small { max-width: 100%; }
+.wg.cc .btn { flex: none; }
+.wg.cc.done .wg-t b { color: var(--fg2); }
+.wg.cc > .cc-go { margin-left: 38px; }
+@media (max-width: 560px) { .wg.cc > .cc-go { margin-left: 0; } }

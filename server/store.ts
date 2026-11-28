@@ -33,7 +33,9 @@ export type Attachment =
   /** name, cadence and nextAt only on newer messages; text stays "name · cadence" for older clients. */
   | { kind: 'routine'; id: string; text: string; name?: string; cadence?: string; nextAt?: number; agentId?: string }
   /** Ein gespeicherter Lauf, den jemand diesem Agenten als Kontext gegeben hat (POST /runs/:id/share). agentId: wer den Lauf gemacht hat. */
-  | { kind: 'run'; runId: string; title: string; agentId: string };
+  | { kind: 'run'; runId: string; title: string; agentId: string }
+  /** „Verbinden“-Karte (offer_connection, server/offer.ts). Ohne catalogId: kein fertiger Dienst, eigene MCP-Adresse. */
+  | { kind: 'connect'; text: string; name: string; state: 'new' | 'grant' | 'missing'; catalogId?: string; why?: string };
 export type Agent = {
   id: string; name: string; role: string; instructions: string; box: string; color: string;
   model: string; tools: string[]; connectors: string[]; alwaysAllow: string[]; starters: string[];

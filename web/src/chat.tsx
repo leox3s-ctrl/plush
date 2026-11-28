@@ -10,6 +10,7 @@ import './chatbg.css';
 import './marks.css';
 import './upload.css';
 import { SharedRunCard } from './runshare';
+import { ConnectCards } from './connect-card';
 import { ActionCards, Check, DecidedCard, LiveCards, LiveNow, Open, decidedApproval, fileNote, stepIcon } from './widgets';
 
 /* ---------------- helpers ---------------- */
@@ -560,6 +561,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
         {text && <div className="bub"><Md text={text} /></div>}
         {fs.length > 0 && <div className="files">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} note={fileNote(m.steps, f.path)} />)}</div>}
         <ActionCards s={s} m={m} handoffs={!children.length} />
+        <ConnectCards s={s} agent={agent} atts={m.attachments} last={isLast} busy={agentBusy} send={send} />
         <TeamBlock s={s} runs={children} />
         {isLast && options.length > 0 && <div className="replies">{options.map((o) => <button key={o} className="chip reply" disabled={agentBusy} title={agentBusy ? `Erst wenn ${agent.name} fertig ist` : undefined} onClick={() => send(o)}>{o}</button>)}</div>}
         <span className="meta">{text ? <CopyBtn text={text} /> : null}{r ? <a href={'#/runs/' + r.id}>Lauf ansehen</a> : null}</span>

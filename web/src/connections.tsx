@@ -15,7 +15,7 @@ const AREA: Record<string, [string, string]> = {
   'Design & Video': ['violet', 'spark'], 'Website & Shop': ['teal', 'globe'], 'Meetings': ['sky', 'mic'],
   'Automatisierung': ['ember', 'shuffle'], 'Reisen & Alltag': ['teal', 'sun'], 'Gesundheit & Sport': ['lime', 'clock'],
 };
-const area = (cat?: string) => AREA[cat ?? ''] ?? ['slate', 'plug'];
+export const area = (cat?: string) => AREA[cat ?? ''] ?? ['slate', 'plug'];
 const initials = (n: string) => n.replace(/[^A-Za-zÄÖÜäöü0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || n.slice(0, 2);
 /** The service's own app icon (web/public/logos, fetched once and stored locally): PNG, else SVG (Composio logos), else initials. */
 const LOGO_EXT = ['png', 'svg'];
@@ -52,7 +52,7 @@ export async function popup(getUrl: () => Promise<{ url: string }>) {
 export const login = (con: ConnectorT) => popup(() => call<{ url: string }>('POST', `/connectors/${con.id}/login`));
 /** First login of a new connection. Closed, failed or abandoned: the connection is removed again, so only working ones stay in the list.
  *  'app' means the service wants your own OAuth app first. */
-function firstLogin(con: ConnectorT, pre?: Window | null): Promise<'ok' | 'app' | 'off'> {
+export function firstLogin(con: ConnectorT, pre?: Window | null): Promise<'ok' | 'app' | 'off'> {
   return new Promise((resolve) => {
     // pre: popup opened right on the click, before the connection was created, so blockers let it through.
     const w = pre ?? window.open('', 'tw-oauth', 'width=560,height=760');
@@ -81,6 +81,9 @@ function firstLogin(con: ConnectorT, pre?: Window | null): Promise<'ok' | 'app' 
 export function Connections({ s, focus }: { s: State; focus?: string }) {
   const [q, setQ] = useState('');
   const [aud, setAud] = useState<(typeof AUD)[number][0]>('all');
+  // „neu:<Katalog-ID>“ / „neu:eigene“ kommt von der Verbinden-Karte im Chat: Formular für diesen Dienst öffnen.
+  const add = focus?.startsWith('neu:') ? focus.slice(4) : undefined;
+  if (add) focus = undefined;
   const [open, setOpen] = useState<string | null>(focus ?? null);
   // Aus dem Agent-Panel hergeschickt (#/connections/<id>): diese Verbindung aufklappen und hinscrollen.
   useEffect(() => {
@@ -113,6 +116,13 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
     && (!n || `${e.name} ${e.short} ${e.does} ${e.cat}`.toLowerCase().includes(n))), [s.catalog, s.connectors, n, aud]);
   const groups = s.categories.map((c) => [c, list.filter((e) => e.cat === c)] as const).filter(([, l]) => l.length);
   const tg = !n || 'telegram chat bot messenger handy'.includes(n);
+
+  useEffect(() => {
+    if (!add) return;
+    if (add === 'eigene') { setCustom(true); setTimeout(() => document.querySelector('.cx-custom, .cx-own')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); return; }
+    const e = s.catalog.find((x) => x.id === add);
+    if (e && (e.auth === 'mailbox' || e.auth === 'app' || e.auth === 'fields')) void pick(e);
+  }, [add]);
 
   /** Tile whose connection is being created: a second click must not create a second connection. */
   const [adding, setAdding] = useState<string | null>(null);

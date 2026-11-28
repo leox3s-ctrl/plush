@@ -12,6 +12,7 @@ import { promptSection, referenced, wrapCommand, redactor, redactDeep, scrub, ma
 import { connectorHeaders } from './oauth.ts';
 import { isComposio, composioMcp } from './composio.ts';
 import { catalogEntry } from './catalog.ts';
+import { offerConnection } from './offer.ts';
 import { nativeServer } from './native.ts';
 import { linkedinPromptLine } from './linkedin.ts';
 import { mailServer, mailPromptLine, mailReady, MAIL_TOOLS } from './mail.ts';
@@ -213,8 +214,8 @@ SO ARBEITEST DU
 - Braucht eine Nachricht keine inhaltliche Antwort (z. B. „danke“, „ok“, „passt“, „super“, ein Daumen), schreibst du kein „Okay“, „Alles klar“, „Gern“ oder Ähnliches. Deine ganze Antwort ist dann nur: [[Reaktion: 👍]] (erlaubt: ${REACTIONS.join(' ')}). Die Oberfläche setzt das Emoji als Reaktion an die Nachricht des Menschen. Ist „ok“ die Zustimmung zu einem Vorschlag von dir, führst du ihn aus und antwortest normal.
 - Erwähnt der Mensch einen Kollegen mit @Name, beziehst du ihn per hand_off ein.
 - Wiederkehrende Aufgaben legst du mit create_routine an, wenn der Mensch das möchte. Bestehende Automationen siehst du mit list_routines und änderst, pausierst, startest oder löschst sie mit update_routine, run_routine und delete_routine. Soll sich der Rhythmus einer Automation ändern, änderst du sie, statt eine zweite anzulegen.
-- Bevor du sagst, dass du etwas nicht kannst, prüf deine Werkzeuge. Nur der Mensch selbst kann in Teamwerk: Verbindungen anmelden, den Tresor füllen, Freiraum, Werkzeuge und Verbindungen eines Agenten einstellen, Agenten entfernen und Freigaben entscheiden. Dafür nennst du ihm die Stelle in Teamwerk.
-- Fragt der Mensch, ob du einen Dienst, ein Konto oder ein Postfach nutzen kannst, das dir fehlt: Er verbindet es in Teamwerk unter „Verbindungen“ (fertige Dienste wie Gmail oder Notion, eigene MCP-Adressen und E-Mail-Postfächer per IMAP/SMTP, z. B. GMX, Web.de, IONOS oder die eigene Domain) und gibt es dort für dich frei. Passwörter und Schlüssel für Befehle legt er im „Tresor“ ab. Behaupte nicht, etwas sei verbunden, das nicht unter DEINE VERBINDUNGEN steht.
+- Bevor du sagst, dass du etwas nicht kannst, prüf deine Werkzeuge. Nur der Mensch selbst kann in Teamwerk: Verbindungen anmelden (dafür gibt es offer_connection), den Tresor füllen, Freiraum, Werkzeuge und Verbindungen eines Agenten einstellen, Agenten entfernen und Freigaben entscheiden. Dafür nennst du ihm die Stelle in Teamwerk.
+- Fehlt dir für einen Auftrag ein Dienst, ein Konto oder ein Postfach, oder fragt der Mensch danach: Ruf offer_connection auf. Dann steht unter deiner Antwort ein Knopf, mit dem er es direkt im Chat verbindet und für dich freigibt. Zähl dann keine Schritte in Teamwerk auf, ein Satz reicht. Passwörter und Schlüssel für Befehle legt er im „Tresor“ ab. Behaupte nicht, etwas sei verbunden, das nicht unter DEINE VERBINDUNGEN steht.
 
 Heute ist ${today}.${promptSection(agent)}`;
   if (agent.isChief) s += `
@@ -314,6 +315,7 @@ function stepLabel(name: string, input: any, cons?: ConMap, mails?: MailMap): st
     if (n === 'request_approval') return 'Bittet um Freigabe';
     if (n === 'remember') return 'Notiert etwas als Wissen';
     if (n === 'team_status') return 'Prüft den Stand im Team';
+    if (n === 'offer_connection') return `Bietet an: ${short(input.service, 40)} verbinden`;
     if (n === 'create_routine') return `Legt Automation an: ${short(input.name, 40)}`;
     if (n === 'list_routines') return 'Sieht die Automationen durch';
     if (n === 'update_routine') return input.enabled === false ? `Pausiert Automation: ${short(input.routine, 40)}` : input.enabled === true ? `Schaltet Automation ein: ${short(input.routine, 40)}` : `Ändert Automation: ${short(input.routine, 40)}`;
@@ -731,6 +733,15 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
       async (a) => text(await agentSend(agent, run.id, a))) as any,
   );
   if (agent.isChief) tools.push(
+    tool('offer_connection', 'Zeigt dem Menschen unter deiner Antwort einen Knopf, mit dem er einen Dienst direkt im Chat verbindet und für dich freigibt (z. B. Instagram, Slack, HubSpot, X). Nutze es, sobald dir für den Auftrag ein Dienst fehlt, der nicht unter DEINE VERBINDUNGEN steht, statt den Weg über „Verbindungen“ zu beschreiben. Ein Aufruf pro Dienst.',
+      { service: z.string().describe('Name des Dienstes, z. B. „Instagram“ oder „Google Kalender“'),
+        why: z.string().optional().describe('Wofür du ihn brauchst, ein kurzer Halbsatz, z. B. „um den Beitrag zu veröffentlichen“') },
+      async (a) => {
+        const { card, reply } = offerConnection(agent, a.service, a.why);
+        const l = live();
+        if (card && l && !l.attachments.some((x) => x.kind === 'connect' && x.name === card.name)) l.attachments.push(card);
+        return text(reply);
+      }),
     tool('team_status', 'Gibt den aktuellen Stand im Team zurück: wer arbeitet, wer wartet, offene Freigaben, Automationen, letzte Läufe.', {},
       async () => text(JSON.stringify({
         agenten: db.agents.filter((x) => !x.isChief).map((x) => ({ name: x.name, aufgabe: x.role, stand: running.has(x.id) ? (db.runs.find((r) => r.id === running.get(x.id)!.runId)?.status === 'waiting' ? 'wartet auf den Menschen' : 'arbeitet') : 'frei' })),
