@@ -66,7 +66,7 @@ ${team ? `- "agents": zwei bis vier NEUE Agenten, die es so noch nicht gibt und 
 - "tips": drei erste Aufträge, die man sofort geben kann, je höchstens 15 Wörter. "agent" wie oben.
 - "apps": bis zu fünf ids aus der Liste, zuerst die genannten Tools, dann was sonst am meisten hilft.
 - "mode": empfohlener Freiraum: "ask" (fragt vor jeder Änderung), "edits" (arbeitet im eigenen Ordner frei, Standard), "auto" (Prüfer entscheidet nach Regeln). Nie "full".
-${team ? '- "pages": kurze Einträge fürs Wissen, nur aus den Angaben oben ableitbar, sonst leerer Text.' : '- "pages" bleibt leer.'}
+${team ? '- "pages": kurze Einträge fürs Wissen, nur aus den Angaben oben ableitbar, sonst leerer Text. Als Stichpunkte, je Zeile ein Punkt mit "- ", kein Fließtext.' : '- "pages" bleibt leer.'}
 
 Antworte nur mit JSON:
 {

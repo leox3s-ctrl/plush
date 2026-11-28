@@ -456,6 +456,8 @@
 .wk-back { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px 0 6px; border-radius: 9px; font-size: 13px; color: var(--g-mut, var(--mut)); }
 .wk-back:hover { background: var(--g-hover, var(--hover)); color: var(--g-text, var(--fg)); }
 .wk-back .ic { transform: rotate(180deg); }
+.wk-tidy .ic { transform: none; }
+.wk-tidy:disabled { opacity: 1; cursor: progress; }
 .wk-del:hover { color: var(--g-bad, var(--bad)); }
 :root:root .wk-doc .wk-title, :root:root .wk-doc .wk-title:focus { width: 100%; padding: 0; border: 0; background: none; box-shadow: none; outline: none; font-family: inherit; font-weight: 500; font-size: 28px; line-height: 1.25; letter-spacing: -0.02em; color: var(--g-text, var(--fg)); }
 .wk-title:focus-visible { outline: none; }

@@ -132,8 +132,8 @@ export type Routine = {
   /** Agent id that created it for a colleague via create_routine; that agent may still change it. */
   createdBy?: string;
 };
-/** updatedBy: wer den Inhalt zuletzt geändert hat ('human' oder Agentenname). notes[].replaces: wörtliche Stelle im Text, die der Vorschlag ersetzt. */
-export type Page = { id: string; title: string; body: string; updatedAt: number; updatedBy?: string; notes: { id: string; by: string; text: string; ts: number; replaces?: string }[] };
+/** updatedBy: wer den Inhalt zuletzt geändert hat ('human' oder Agentenname). notes[].replaces: wörtliche Stelle im Text, die der Vorschlag ersetzt. notes[].section: Überschrift, unter die er gehört. */
+export type Page = { id: string; title: string; body: string; updatedAt: number; updatedBy?: string; notes: { id: string; by: string; text: string; ts: number; replaces?: string; section?: string }[] };
 /**
  * A MCP server the agents may use. catalogId links it to a ready-made entry (server/catalog.ts).
  * status: ready = usable; login = needs (re-)login; app = needs client ID first.
@@ -521,4 +521,22 @@ export function createRoutine(b: { name?: unknown; agentId: string; prompt?: unk
   upsert('routines', r);
   log(by, `legt Automation an: ${r.name}`);
   return r;
+}
+
+/** Übernommener Vorschlag: unter seine Überschrift (fehlt sie, entsteht sie am Ende), mit Leerzeile davor, damit kein Textblock entsteht.
+ *  Nur Listenpunkt an Listenpunkt rückt ohne Leerzeile an. */
+export function appendNote(body: string, text: string, section?: string): string {
+  const t = text.trim();
+  const item = (l: string) => /^\s*(?:[-*•]|\d+[.)])\s/.test(l);
+  const join = (a: string, b: string) => { a = a.trimEnd(); if (!a) return b; return a + (item(a.split('\n').pop()!) && item(b.split('\n')[0]) ? '\n' : '\n\n') + b; };
+  const sec = section?.trim().replace(/^#+\s*/, '');
+  if (!sec) return join(body, t);
+  const lines = body.split('\n');
+  const at = lines.findIndex((l) => l.match(/^#{1,4}\s+(.*)$/)?.[1].trim().toLowerCase() === sec.toLowerCase());
+  if (at < 0) return join(body, `## ${sec}\n\n${t}`);
+  const level = lines[at].match(/^#+/)![0].length;
+  let end = lines.length;
+  for (let i = at + 1; i < lines.length; i++) { const m = lines[i].match(/^(#{1,4})\s/); if (m && m[1].length <= level) { end = i; break; } }
+  const tail = lines.slice(end).join('\n').trim();
+  return join(lines.slice(0, end).join('\n'), t) + (tail ? '\n\n' + tail : '');
 }

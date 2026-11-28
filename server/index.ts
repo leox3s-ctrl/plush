@@ -8,7 +8,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, PROVIDERS, createRoutine, fixRoutine, HHMM, DATA, isMode, MODE_LABEL, actor, isAdmin, me, type Mode, type Routine, type Page, type Connector, type Member } from './store.ts';
+import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, PROVIDERS, createRoutine, fixRoutine, appendNote, HHMM, DATA, isMode, MODE_LABEL, actor, isAdmin, me, type Mode, type Routine, type Page, type Connector, type Member } from './store.ts';
 import { startRun, stopRun, instruct, decide, createAgent, liveText, isBusy, quick, parseJson, providerStatus, recover, workspaceOf, appHooks, taskBrief } from './runtime.ts';
 import { syncTelegram, testTelegram, findTelegramChat, telegramConflict, onTelegramConflict, tokenOk } from './notify.ts';
 import { createLink, setLinkAgent, unlink, ensureCommands, forgetAgentInTelegram } from './telegram.ts';
@@ -724,7 +724,7 @@ api.patch('/pages/:id', async (c) => {
     if (n) {
       // Korrektur an ihrer Stelle einsetzen; steht die Stelle nicht mehr im Text, als neuen Absatz anhängen.
       if (n.replaces && p.body.includes(n.replaces)) p.body = p.body.replace(n.replaces, () => n.text);
-      else p.body = (p.body.trimEnd() ? p.body.trimEnd() + '\n' : '') + n.text;
+      else p.body = appendNote(p.body, n.text, n.section);
       p.notes = p.notes.filter((x) => x !== n);
       p.updatedBy = n.by;
     }
@@ -736,6 +736,38 @@ api.patch('/pages/:id', async (c) => {
   return c.json(p);
 });
 api.delete('/pages/:id', (c) => { remove('pages', c.req.param('id')); return c.json({ ok: true }); });
+// Textwand → Überschriften und Stichpunkte. Speichert nichts: Die Seite übernimmt den Vorschlag und kann ihn rückgängig machen.
+api.post('/pages/:id/tidy', async (c) => {
+  const p = db.pages.find((x) => x.id === c.req.param('id'));
+  if (!p) return c.json({ error: 'Nicht gefunden' }, 404);
+  const old = p.body.trim();
+  if (!old) return c.json({ error: 'Die Seite ist leer.' }, 400);
+  try {
+    const raw = await quick(`Gliedere diese Wissens-Seite „${p.title}“ neu, damit man sie in Sekunden überfliegen kann.
+
+Regeln:
+- Der Inhalt bleibt vollständig: jede Zahl, jeder Name, jede Regel, jede Einschränkung bleibt drin. Nichts weglassen, nichts dazuerfinden, nichts umdeuten.
+- Themen als Markdown-Überschriften "## …" (ein bis drei Wörter), darunter Stichpunkte mit "- ", ein Fakt pro Punkt. Keine verschachtelten Listen.
+- Abläufe in fester Reihenfolge als nummerierte Liste "1. ".
+- Erklärt ein Punkt einen Begriff: "- **Begriff:** Erklärung".
+- Kurze Sätze oder Stichworte. Keine Einleitung, keine Zusammenfassung, kein Seitentitel (der steht schon darüber).
+- Sprache und Wortwahl wie im Original.
+
+Antworte nur mit dem neuen Text, ohne Codeblock.
+
+<text>
+${old}
+</text>`);
+    const body = raw.trim().replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/, '$1').trim();
+    // Sicherheitsnetz: Keine Zahl darf verschwinden, und der Text darf nicht stark schrumpfen.
+    const nums = (t: string) => new Set(t.match(/\d+(?:[.,]\d+)?/g) ?? []);
+    const after = nums(body);
+    const lost = [...nums(old)].filter((n) => !after.has(n));
+    const words = (t: string) => t.split(/\s+/).filter((w) => /\p{L}/u.test(w)).length;
+    if (!body || lost.length || words(body) < words(old) * 0.6) return c.json({ error: `Beim Gliedern wären Angaben verloren gegangen${lost.length ? ` (${lost.slice(0, 3).join(', ')})` : ''}. Die Seite bleibt, wie sie ist.` }, 502);
+    return c.json({ body });
+  } catch (e: any) { return c.json({ error: String(e?.message ?? e) }, 502); }
+});
 
 // ---- settings, provider, connectors ----
 api.patch('/settings', async (c) => {

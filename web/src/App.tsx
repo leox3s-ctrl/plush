@@ -934,6 +934,20 @@ function BrainDoc({ p, agents, canDelete, onDelete }: { p: State['pages'][number
   };
   useEffect(() => () => { window.clearTimeout(timer.current); if (latest.current !== saved.current) call('PATCH', `/pages/${p.id}`, { body: latest.current }).catch(() => {}); }, []);
   const words = body.trim() ? body.trim().split(/\s+/).length : 0;
+  // Gliedern: ein Agent macht aus dem Fließtext Überschriften und Stichpunkte. Gilt sofort, rückgängig über die Meldung.
+  const [tidying, setTidying] = useState(false);
+  const tidy = () => {
+    if (tidying) return;
+    save();
+    const before = latest.current;
+    setTidying(true);
+    act(call<{ body: string }>('POST', `/pages/${p.id}/tidy`)).then((r) => {
+      setTidying(false);
+      if (!r?.body || latest.current !== before) return;
+      setBody(r.body); latest.current = r.body; save();
+      toast('Neu gegliedert, der Inhalt ist derselbe.', () => { setBody(before); latest.current = before; save(); });
+    });
+  };
   // Steckbrief: ein Satz statt Eigenschaften-Tabelle.
   const byAgent = p.updatedBy && p.updatedBy !== 'human' ? agents.find((a) => a.name === p.updatedBy) : undefined;
   const status = st === 'saving' ? 'Speichert …' : st === 'dirty' ? 'Nicht gespeichert' : !body.trim() ? 'Noch leer'
@@ -954,7 +968,7 @@ function BrainDoc({ p, agents, canDelete, onDelete }: { p: State['pages'][number
         {n.replaces && <del>{n.replaces}</del>}
         <ins tabIndex={0}>{a && <Bot color={a.color} seed={a.id} size={15} />}{n.text}</ins>
         <span className="kb-sug-pop" role="group" aria-label={`Vorschlag von ${n.by}`}>
-          <small>{n.by} {n.replaces ? 'korrigiert' : 'ergänzt'}</small>
+          <small>{n.by} {n.replaces ? 'korrigiert' : 'ergänzt'}{n.section ? ` unter „${n.section}“` : ''}</small>
           <button onClick={() => decide(n, 'accept')}><Icon n="check" size={14} />Stimmt</button>
           <button onClick={() => decide(n, 'discard')}><Icon n="x" size={14} />Stimmt nicht</button>
           <button onClick={() => decide(n, 'edit')}><Icon n="edit" size={14} />Ändern</button>
@@ -967,6 +981,7 @@ function BrainDoc({ p, agents, canDelete, onDelete }: { p: State['pages'][number
       <nav className="wk-crumb">
         <button className="wk-back" onClick={() => go('arbeit/wissen')}><Icon n="chev" size={14} />Wissen</button>
         <span className="grow" />
+        {!edit && words >= 30 && <button className="wk-back wk-tidy" onClick={tidy} disabled={tidying} title="Macht aus dem Text Überschriften und Stichpunkte. Der Inhalt bleibt gleich, rückgängig jederzeit."><Icon n={tidying ? 'hourglass' : 'menu'} size={14} />{tidying ? 'Gliedert …' : 'Gliedern'}</button>}
         {canDelete && <button className="g2-ib wk-del" title="Seite löschen" aria-label={`Seite „${p.title}“ löschen`} onClick={onDelete}><Icon n="trash" size={16} /></button>}
       </nav>
       <input className="wk-title" defaultValue={p.title} aria-label="Titel" spellCheck={false}

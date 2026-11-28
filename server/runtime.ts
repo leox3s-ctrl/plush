@@ -648,7 +648,9 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         return text(busy ? `Übergeben an ${target.name}. ${target.name} arbeitet gerade noch an etwas anderem und fängt danach an.` : `Übergeben an ${target.name}. Die Arbeit läuft dort eigenständig weiter.`);
       }),
     tool('remember', 'Hält etwas Dauerhaftes über den Betrieb als Wissens-Notiz fest. Der Mensch entscheidet, ob es übernommen wird. Korrigierst du etwas, das schon auf der Seite steht, gib in replaces den alten Satz wörtlich an; note ist dann der neue Satz, der ihn ersetzt.',
-      { page: z.string().describe('Titel der passenden Wissens-Seite'), note: z.string().describe('Die Notiz in ein bis zwei Sätzen, bei einer Korrektur der neue Wortlaut'),
+      { page: z.string().describe('Titel der passenden Wissens-Seite'),
+        note: z.string().describe('Die Notiz, kurz: ein Satz, oder bei mehreren Fakten eine Liste mit "- " am Zeilenanfang, ein Fakt pro Zeile. Kein Fließtext-Absatz. Bei einer Korrektur der neue Wortlaut.'),
+        section: z.string().optional().describe('Überschrift auf der Seite, unter die die Notiz gehört, z. B. „Preise“ oder „Rollen“. Nimm eine vorhandene Überschrift der Seite, wenn sie passt, sonst eine neue aus ein bis drei Wörtern. Bei einer Korrektur weglassen.'),
         replaces: z.string().optional().describe('Nur bei einer Korrektur: der bisherige Satz, wörtlich aus der Seite kopiert, innerhalb einer Zeile. Weglassen, wenn die Notiz etwas Neues ergänzt.') },
       async (a) => {
         const n = a.page.toLowerCase();
@@ -657,7 +659,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
           ?? { id: uid('p_'), title: a.page.trim().slice(0, 80) || 'Notizen', body: '', updatedAt: Date.now(), notes: [] };
         const old = a.replaces?.trim();
         const found = !!old && !old.includes('\n') && p.body.includes(old);
-        p.notes.push({ id: uid('n_'), by: agent.name, text: a.note, ts: Date.now(), ...(found ? { replaces: old } : {}) });
+        p.notes.push({ id: uid('n_'), by: agent.name, text: a.note.trim(), ts: Date.now(), ...(found ? { replaces: old } : a.section?.trim() ? { section: a.section.trim().replace(/^#+\s*/, '').slice(0, 60) } : {}) });
         upsert('pages', p);
         live()?.attachments.push({ kind: 'memory', pageId: p.id, text: p.title, note: short(scrub(agent.id, a.note), 400) });
         log(agent.name, `notiert als Wissen (${p.title}): ${short(a.note, 120)}`);
