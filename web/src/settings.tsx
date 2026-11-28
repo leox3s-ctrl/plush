@@ -159,9 +159,8 @@ export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void;
         <div><b>{s.routines.filter((r) => r.enabled).length}</b><span>Automationen</span></div>
       </div>}
       <div className="wsm-group">
-        {/* Breit: alles Weitere liegt in einem Fenster, der Verwaltung. */}
-        {!slim && item('grid', 'Verwaltung', () => to('verwaltung/agenten'), <small>Agenten, Läufe, Regeln …</small>)}
-        {item('gear', slim ? 'Einstellungen' : 'Teamwerk-Einstellungen', () => to(slim ? 'settings' : 'settings/team'))}
+        {/* Breit: alles Weitere liegt in einem Fenster, den Einstellungen (früher „Verwaltung“). */}
+        {item('gear', 'Einstellungen', () => to(slim ? 'settings' : 'settings/team'), slim ? undefined : <small>Agenten, Modelle, Regeln …</small>)}
         {item('user', 'Mitglieder', () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
         {item('plug', 'Verbindungen', () => to('connections'), <>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title="Eine Verbindung braucht eine Anmeldung" /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</>)}
         {item('clock', 'Automationen', () => to('routines'), s.routines.some((r) => r.enabled) ? <small>{s.routines.filter((r) => r.enabled).length} aktiv</small> : undefined)}

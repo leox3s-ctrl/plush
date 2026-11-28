@@ -11,15 +11,15 @@ import { inDesktop, inIOS } from './desktop';
 /* Die Aktionsliste der breiten Ansicht: dieselbe Liste hinter „/“ im Eingabefeld und hinter ⌘K.
    Dazu die Bereiche der Verwaltung, damit Menü, Liste und Fenster dieselben Namen benutzen. */
 
-/** Bereiche der Verwaltung, in der Reihenfolge der Unterleiste.
-    Was schon im Teamwerk-Menü oben links steht (Mitglieder, Verbindungen, Tresor, Allgemein, Tastenkürzel), fehlt hier absichtlich. */
+/** Bereiche des Einstellungen-Fensters (Adresse weiter #/verwaltung/…), in der Reihenfolge der Unterleiste.
+    Was schon im Teamwerk-Menü oben links steht (Mitglieder, Verbindungen, Tresor, Tastenkürzel), fehlt hier absichtlich. */
 export const VW: { g: string; items: [string, string, string][] }[] = [
-  { g: 'Team', items: [['agenten', 'smile', 'Agenten'], ['gruppen', 'chat', 'Gruppenchats'], ['modelle', 'cpu', 'Modelle']] },
+  { g: 'Team', items: [['allgemein', 'board', 'Allgemein'], ['agenten', 'smile', 'Agenten'], ['gruppen', 'chat', 'Gruppenchats'], ['modelle', 'cpu', 'Modelle']] },
   { g: 'Regeln', items: [['freiraum', 'shield', 'Freiraum'], ['benachrichtigungen', 'bell', 'Benachrichtigungen'], ['daten', 'runs', 'Daten & Nutzung']] },
   { g: 'Für mich', items: [['profil', 'user', 'Profil'], ['darstellung', 'sun', 'Darstellung'], ...(inDesktop || inIOS ? [['desktop', 'cloud', inIOS ? 'iPhone-App' : 'Mac-App'] as [string, string, string]] : [])] },
 ];
 /** Bereiche, die nur übers Teamwerk-Menü erreichbar sind, aber trotzdem im Verwaltungsfenster aufgehen. */
-const VW_MENU = ['mitglieder', 'verbindungen', 'tresor', 'allgemein'];
+const VW_MENU = ['mitglieder', 'verbindungen', 'tresor'];
 /** Die Arbeit liegt in der Seitenleiste und öffnet als eigene Seite (#/arbeit/<bereich>), nicht im Verwaltungsfenster. */
 export const ARBEIT: [string, string, string][] = [['postfach', 'inbox', 'Postfach'], ['aufgaben', 'task', 'Aufgaben'], ['laeufe', 'play', 'Läufe & Statistik'], ['automationen', 'clock', 'Automationen'], ['wissen', 'book', 'Wissen']];
 /** Aktivität steht nicht mehr in der Seitenleiste, öffnet aber weiter als Seite (Befehlspalette, alte Links). */

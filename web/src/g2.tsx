@@ -114,7 +114,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
   return (
     <aside className={'g2-side' + (collapsed ? ' col' : '')} aria-label="Chats">
       <div className="g2-side-top">
-        <button className={'g2-brand' + (teamMenu ? ' on' : '')} onClick={onTeamMenu} aria-haspopup="menu" aria-expanded={teamMenu} title="Teamwerk: Verwaltung, Einstellungen, Mitglieder …"><span className="g2-mark" aria-hidden="true" /><span className="hide-col">Teamwerk</span><Icon n="chev" size={13} /></button>
+        <button className={'g2-brand' + (teamMenu ? ' on' : '')} onClick={onTeamMenu} aria-haspopup="menu" aria-expanded={teamMenu} title="Teamwerk: Einstellungen, Mitglieder, Verbindungen …"><span className="g2-mark" aria-hidden="true" /><span className="hide-col">Teamwerk</span><Icon n="chev" size={13} /></button>
         <span className="grow hide-col" />
         <button className="g2-ib" onClick={toggle} title={collapsed ? 'Seitenleiste ausklappen (⌘\\)' : 'Seitenleiste einklappen (⌘\\)'} aria-label={collapsed ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'}><Icon n="panel" size={17} /></button>
       </div>
@@ -139,7 +139,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
         {groups.map(groupRow)}
       </nav>
       <div className="g2-side-foot">
-        <button className={'g2-me' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title={collapsed ? 'Profil, Verwaltung, Abmelden' : 'Profil, Darstellung, Abmelden'}>
+        <button className={'g2-me' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title={collapsed ? 'Profil, Einstellungen, Abmelden' : 'Profil, Darstellung, Abmelden'}>
           <Face m={me} size={28} />
           <span className="hide-col grow"><b>{me.name}</b><small>{[s.settings.workspace, role].filter(Boolean).join(' · ')}</small></span>
           <Icon n="dots" size={15} />
@@ -351,9 +351,9 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
   useEffect(() => { body.current?.scrollTo(0, 0); }, [sec]);
   return (
     <div className="g2-veil vw" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="g2-vw" role="dialog" aria-modal="true" aria-label="Verwaltung">
+      <div className="g2-vw" role="dialog" aria-modal="true" aria-label="Einstellungen">
         <nav className="g2-vw-nav" aria-label="Bereiche">
-          <div className="g2-vw-title">Verwaltung</div>
+          <div className="g2-vw-title">Einstellungen</div>
           {VW.map((g) => (
             <Fragment key={g.g}>
               <div className="g2-vw-g">{g.g}</div>
@@ -371,7 +371,7 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
           {render(sec, arg)}
         </div>
         {/* Eigene Spalte, damit das X nie über dem scrollenden Inhalt liegt. */}
-        <div className="g2-vw-xcol"><button className="g2-ib" onClick={close} title="Schließen (Esc)" aria-label="Verwaltung schließen"><Icon n="x" size={17} /></button></div>
+        <div className="g2-vw-xcol"><button className="g2-ib" onClick={close} title="Schließen (Esc)" aria-label="Einstellungen schließen"><Icon n="x" size={17} /></button></div>
       </div>
     </div>
   );
