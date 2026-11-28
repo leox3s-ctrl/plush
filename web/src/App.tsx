@@ -118,6 +118,7 @@ export function App() {
   const [msg, setMsg] = useState<ToastT | null>(null);
   const [keys, setKeys] = useState(false);
   const [wsm, setWsm] = useState(false);
+  const [tm, setTm] = useState(false); // breit: Teamwerk-Menü oben am Logo
   // Breit: Seitenleiste einklappbar (⌘\\), pro Browser gemerkt.
   const [sideOn, setSideOnRaw] = useStoredFlag('tw-g2-side', true);
   const sideRef = useRef(sideOn); sideRef.current = sideOn;
@@ -209,13 +210,14 @@ export function App() {
           : <G2Home s={s} />;
     return (
       <div className={'app g2' + (sideOn ? '' : ' g2-col')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
-        <G2Side s={s} route={route} arg={arg} sub={sub} collapsed={!sideOn} toggle={() => setSideOn(!sideOn)} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />
+        <G2Side s={s} route={route} arg={arg} sub={sub} collapsed={!sideOn} toggle={() => setSideOn(!sideOn)} onSearch={() => setPal(true)} menu={wsm} onMenu={() => { setTm(false); setWsm(!wsm); }} teamMenu={tm} onTeamMenu={() => { setWsm(false); setTm(!tm); }} />
         {sideOn && <Resizer width={sideW} set={setSideW} app={appRef} />}
         <main className="g2-main">
           {offline && <div className="banner">Die Verbindung zum Server ist unterbrochen. Sie wird automatisch wieder aufgebaut.</div>}
           {wide}
         </main>
-        {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} />}
+        {wsm && <WorkspaceMenu s={s} part={sideOn ? 'me' : undefined} close={() => setWsm(false)} />}
+        {tm && sideOn && <WorkspaceMenu s={s} part="team" close={() => setTm(false)} />}
         {managing && <Verwaltung s={s} sec={arg0!} arg={sub0} close={close} render={(sec, a) => <VwPage s={s} sec={sec} arg={a} onKeys={() => setKeys(true)} />} />}
         {keys && <Shortcuts close={() => setKeys(false)} />}
         {pal && <CommandPalette s={s} agent={agent} close={() => setPal(false)} />}

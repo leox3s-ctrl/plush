@@ -106,10 +106,11 @@ const menuItem = (icon: string, label: string, onClick: () => void, extra?: Reac
   <button className="wsm-item" role="menuitem" onClick={onClick}><Icon n={icon} size={16} /><span>{label}</span>{extra}</button>
 );
 
-/* ---------------- Menü oben links: zuerst du (Profil), darunter das Teamwerk ---------------- */
-export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
+/* ---------------- Menü: zuerst du (Profil), darunter das Teamwerk ---------------- */
+/** part: nur einen Teil zeigen. Breit (g2) öffnet das Logo oben das Teamwerk, das Profil unten nur dich. Ohne part beides (iPhone, eingeklappt). */
+export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void; part?: 'me' | 'team' }) {
   const p = usePrefs();
-  const box = useMenu(close, '.brand, .g2-me');
+  const box = useMenu(close, part === 'team' ? '.g2-brand' : '.brand, .g2-me');
   const me = useMe(s);
   const account = useAuth().session?.user.email || me.email;
   const role = s.members.length ? (s.me.role === 'admin' ? 'Admin' : 'Mitglied') : '';
@@ -121,9 +122,10 @@ export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
   // Schmal (iPhone): wie in der Rerun-App aufs Nötigste gekürzt. Design, Akzentfarbe und Zahlen stehen in den Einstellungen.
   const slim = matchMedia('(max-width: 860px)').matches;
   return (
-    <div className="wsm" ref={box} role="menu" aria-label="Profil und Teamwerk">
+    <div className={'wsm' + (part ? ' wsm-only-' + part : '')} ref={box} role="menu" aria-label={part === 'team' ? 'Teamwerk' : part === 'me' ? 'Profil' : 'Profil und Teamwerk'}>
+      {part !== 'team' && <>
       {/* Profil: was nur dich betrifft. */}
-      <div className="wsm-sec" role="presentation">Profil</div>
+      {!part && <div className="wsm-sec" role="presentation">Profil</div>}
       <button className="wsm-head" role="menuitem" onClick={() => to('settings/profil')}>
         <Face m={me} size={34} />
         <span className="grow"><b>{me.name}</b><small>{[account, role].filter(Boolean).join(' · ') || 'Nur auf diesem Gerät'}</small></span>
@@ -141,9 +143,11 @@ export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
         </div>}
         {authEnabled && item('arrow', 'Abmelden', () => { close(); void signOut(); })}
       </div>
+      </>}
 
+      {part !== 'me' && <>
       {/* Teamwerk: gilt für alle im Team. */}
-      <div className="wsm-sec wsm-sec-team" role="presentation">Teamwerk</div>
+      {!part && <div className="wsm-sec wsm-sec-team" role="presentation">Teamwerk</div>}
       <button className="wsm-head" role="menuitem" onClick={() => to('settings/team')}>
         <Bot color={p.accent} shape="nut" size={34} />
         <span className="grow"><b>{s.settings.workspace}</b><small>{s.members.length > 1 ? `${s.members.length} Menschen · ` : ''}{s.agents.length} {s.agents.length === 1 ? 'Agent' : 'Agenten'} · {provider}</small></span>
@@ -166,6 +170,7 @@ export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
         {item('runs', 'Aktivität', () => to('runs'), today.length ? <small>{today.length} heute</small> : undefined)}
         {!slim && item('term', 'Tastenkürzel', () => { close(); dispatchEvent(new Event('tw:keys')); }, <kbd>?</kbd>)}
       </div>
+      </>}
     </div>
   );
 }

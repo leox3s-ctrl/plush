@@ -46,7 +46,7 @@ function RowMenu({ close, children }: { close: () => void; children: ReactNode }
   return <div ref={box} className="g2-menu g2-rowmenu" role="menu" onClick={close}>{children}</div>;
 }
 
-export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, onMenu }: { s: State; route: string; arg?: string; sub?: string; collapsed: boolean; toggle: () => void; onSearch: () => void; menu: boolean; onMenu: () => void }) {
+export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, onMenu, teamMenu, onTeamMenu }: { s: State; route: string; arg?: string; sub?: string; collapsed: boolean; toggle: () => void; onSearch: () => void; menu: boolean; onMenu: () => void; teamMenu: boolean; onTeamMenu: () => void }) {
   const seen = useSeen();
   const gone = usePending();
   const me = useMe(s);
@@ -114,7 +114,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
   return (
     <aside className={'g2-side' + (collapsed ? ' col' : '')} aria-label="Chats">
       <div className="g2-side-top">
-        <button className="g2-brand" onClick={() => go('home')} title="Start"><span className="g2-mark" aria-hidden="true" /><span className="hide-col">Teamwerk</span></button>
+        <button className={'g2-brand' + (teamMenu ? ' on' : '')} onClick={onTeamMenu} aria-haspopup="menu" aria-expanded={teamMenu} title="Teamwerk: Verwaltung, Einstellungen, Mitglieder …"><span className="g2-mark" aria-hidden="true" /><span className="hide-col">Teamwerk</span><Icon n="chev" size={13} /></button>
         <span className="grow hide-col" />
         <button className="g2-ib" onClick={toggle} title={collapsed ? 'Seitenleiste ausklappen (⌘\\)' : 'Seitenleiste einklappen (⌘\\)'} aria-label={collapsed ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'}><Icon n="panel" size={17} /></button>
       </div>
@@ -139,7 +139,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
         {groups.map(groupRow)}
       </nav>
       <div className="g2-side-foot">
-        <button className={'g2-me' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Profil, Verwaltung, Abmelden">
+        <button className={'g2-me' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title={collapsed ? 'Profil, Verwaltung, Abmelden' : 'Profil, Darstellung, Abmelden'}>
           <Face m={me} size={28} />
           <span className="hide-col grow"><b>{me.name}</b><small>{[s.settings.workspace, role].filter(Boolean).join(' · ')}</small></span>
           <Icon n="dots" size={15} />

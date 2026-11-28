@@ -161,6 +161,12 @@
 /* Profilmenü (WorkspaceMenu) über dem Profil unten links */
 .app.g2 .wsm { top: auto; bottom: 64px; left: 10px; transform-origin: bottom left; background: var(--g-surf); border-color: var(--g-line); box-shadow: var(--g-shadow); max-height: calc(100vh - 90px); }
 .app.g2.g2-col .wsm { left: 64px; bottom: 12px; }
+/* Teamwerk-Menü klappt oben unter dem Logo auf */
+.app.g2 .wsm.wsm-only-team { top: 54px; bottom: auto; transform-origin: top left; max-height: calc(100vh - 66px); }
+.g2-brand { padding: 4px 8px 4px 4px; margin-left: -4px; border-radius: 9px; }
+.g2-brand:hover, .g2-brand.on { background: var(--g-hover); }
+.g2-brand > .ic { color: var(--g-faint); transform: rotate(90deg); transition: transform 0.15s; }
+.g2-brand.on > .ic { transform: rotate(-90deg); }
 .app.g2 .wsm .wsm-n { font-style: normal; margin-left: auto; min-width: 18px; height: 18px; border-radius: 9px; background: var(--g-acc); color: var(--g-acc-ink); font-size: 11px; font-weight: 600; display: grid; place-items: center; padding: 0 5px; }
 
 /* ---------------- Kopfzeile ---------------- */
