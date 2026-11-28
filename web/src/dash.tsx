@@ -147,7 +147,9 @@ export function TasksPage({ s }: { s: State }) {
 
 /** iPhone: dieselben Aufgaben als Liste im Stil der Team-Seite statt der breiten Tabelle. */
 function TasksMobile({ s, runs, live, asks }: { s: State; runs: RunT[]; live: number; asks: ReturnType<typeof openAsks> }) {
-  const sub = runs.length ? `${runs.length} ${runs.length === 1 ? 'Aufgabe' : 'Aufgaben'}${live ? ` · ${live} ${live === 1 ? 'läuft' : 'laufen'}` : ''}` : '';
+  // Wie im Team-Reiter: „läuft“ zählt nur, was gerade arbeitet; was auf dich wartet, steht extra.
+  const run = runs.filter((r) => r.status === 'running').length, wait = live - run;
+  const sub = runs.length ? [`${runs.length} ${runs.length === 1 ? 'Aufgabe' : 'Aufgaben'}`, run ? `${run} ${run === 1 ? 'läuft' : 'laufen'}` : '', wait ? `${wait} ${wait === 1 ? 'wartet' : 'warten'} auf dich` : ''].filter(Boolean).join(' · ') : '';
   return (
     <div className="m-tasks">
       <MHead h="Aufgaben" p={sub}><button className="m-ib" onClick={openTask} aria-label="Neue Aufgabe"><Icon n="plus" size={21} /></button></MHead>
