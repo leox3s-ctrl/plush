@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { call, clock, ago, openAsks, type State, type AgentT, type RunT } from './api';
-import { Bot, Icon } from './ui';
+import { Bot, Icon, SearchField, matches } from './ui';
 import { go, act, agentName } from './bus';
 import { openTask } from './task';
 import { lookOf, nowOf, StateTag, runNo, toolsOf, approveNow, modelName, shortRole } from './shell';
@@ -119,6 +119,7 @@ export function TasksPage({ s }: { s: State }) {
 type Ev = { ts: number; who: string; agent?: AgentT; text: string; to?: string };
 export function ActivityPage({ s }: { s: State }) {
   const [only, setOnly] = useState<string>('');
+  const [q, setQ] = useState('');
   const evs = useMemo(() => {
     const out: Ev[] = [];
     const byId = new Map(s.agents.map((a) => [a.id, a]));
@@ -134,19 +135,23 @@ export function ActivityPage({ s }: { s: State }) {
     }
     for (const ap of s.approvals) if (ap.decidedAt) out.push({ ts: ap.decidedAt, who: ap.decidedBy === 'Autopilot' ? 'Prüfer' : ap.decidedBy || 'Du', text: `${ap.status === 'approved' ? 'Freigegeben' : ap.status === 'answered' ? 'Beantwortet' : ap.status === 'denied' ? 'Abgelehnt' : 'Verfallen'}: ${ap.title}` });
     for (const l of s.log ?? []) out.push({ ts: l.ts, who: l.who, agent: s.agents.find((a) => a.name === l.who), text: l.what });
-    return out.sort((x, y) => y.ts - x.ts).slice(0, 400);
+    return out.sort((x, y) => y.ts - x.ts);
   }, [s.runs, s.messages, s.approvals, s.log, s.agents]);
-  const shown = only ? evs.filter((e) => (only === 'me' ? e.who === 'Du' : e.agent?.id === only)) : evs;
+  // Erst filtern, dann kürzen: die Suche findet auch ältere Ereignisse.
+  const shown = evs.filter((e) => (!only || (only === 'me' ? e.who === 'Du' : e.agent?.id === only)) && matches(q, e.who, e.text)).slice(0, 400);
   const today0 = new Date().setHours(0, 0, 0, 0);
   return (
     <div className="au-page">
       <Head h="Aktivität" p={`Alles, was dein Team getan hat · heute ${evs.filter((e) => e.ts >= today0).length} Ereignisse`}>
         <button className="au-btn ghost" onClick={() => go('runs')}><Icon n="trend" size={14} />Läufe und Statistik</button>
       </Head>
-      <div className="au-filter">
-        <button aria-pressed={!only} onClick={() => setOnly('')}>Alle</button>
-        <button aria-pressed={only === 'me'} onClick={() => setOnly('me')}>Du</button>
-        {s.agents.map((a) => <button key={a.id} aria-pressed={only === a.id} onClick={() => setOnly(a.id)}><Bot color={a.color} seed={a.id} size={14} />{a.name}</button>)}
+      <div className="au-tools">
+        <SearchField q={q} setQ={setQ} label="Aktivität durchsuchen" hint="/" />
+        <div className="au-filter">
+          <button aria-pressed={!only} onClick={() => setOnly('')}>Alle</button>
+          <button aria-pressed={only === 'me'} onClick={() => setOnly('me')}>Du</button>
+          {s.agents.map((a) => <button key={a.id} aria-pressed={only === a.id} onClick={() => setOnly(a.id)}><Bot color={a.color} seed={a.id} size={14} />{a.name}</button>)}
+        </div>
       </div>
       {shown.length ? (
         <table className="au-table">
@@ -164,7 +169,7 @@ export function ActivityPage({ s }: { s: State }) {
             ];
           })}</tbody>
         </table>
-      ) : <p className="au-empty">Noch nichts passiert.</p>}
+      ) : <p className="au-empty">{q ? `Nichts gefunden für „${q.trim()}“.` : evs.length ? 'Nichts in dieser Ansicht.' : 'Noch nichts passiert.'}</p>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useStore, useOffline, call, ago, clock, when, dur, cadence, everyOf, lastStarts, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, threadsOf, openAsks } from './api';
-import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, markToken } from './ui';
+import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, markToken, SearchField, matches } from './ui';
 import { Chat, ApprovalCard } from './chat';
 import { go, toast, act, agentName, modelOpts, modelShown, modelsOf, typing, setToastSink, useSeen, unreadOf, markSeen, seenNow, type ToastT } from './bus';
 import { Select, type Opt } from './select';
@@ -520,13 +520,18 @@ function InboxCalm({ s, cleared, boxRef }: { s: State; cleared: boolean; boxRef:
 }
 
 function Inbox({ s, title = 'Inbox' }: { s: State; title?: string }) {
+  const [q, setQ] = useState('');
+  const hit = (a: ApprovalT) => matches(q, a.title, a.detail, agentName(s, a.agentId), a.answer, a.reason, a.note, a.draft, a.about, a.decidedBy, a.channel);
   const open = s.approvals.filter((a) => a.status === 'open').reverse();
-  const doneAll = s.approvals.filter((a) => a.status !== 'open').sort((a, b) => decidedTs(b) - decidedTs(a)).slice(0, 40);
+  // Mit Suche zeigen wir nur Treffer. `open` bleibt ungefiltert, damit Zähler und „Alles frei“ nicht auf die Suche reagieren.
+  const openShown = q ? open.filter(hit) : open;
+  const decided = s.approvals.filter((a) => a.status !== 'open').sort((a, b) => decidedTs(b) - decidedTs(a));
+  const doneAll = q ? decided.filter(hit) : decided.slice(0, 40);
   const [filter, setFilter] = useState<FilterK>('all');
   const done = doneAll.filter((a) => inFilter(filter, a.status));
   const born = useRef(Date.now());
   const today0 = new Date().setHours(0, 0, 0, 0);
-  const todayN = doneAll.filter((a) => decidedTs(a) >= today0).length;
+  const todayN = decided.filter((a) => decidedTs(a) >= today0).length;
   const groups: { label: string; items: ApprovalT[] }[] = [];
   for (const a of done) {
     const label = dayLabel(decidedTs(a));
@@ -537,21 +542,21 @@ function Inbox({ s, title = 'Inbox' }: { s: State; title?: string }) {
   const [cur, setCur] = useState<string | undefined>();
   // Ist die markierte Anfrage erledigt, bleibt die Markierung an derselben Stelle statt nach oben zu springen.
   const lastIdx = useRef(0);
-  const found = open.findIndex((a) => a.id === cur);
-  const idx = found >= 0 ? found : Math.min(lastIdx.current, Math.max(0, open.length - 1));
+  const found = openShown.findIndex((a) => a.id === cur);
+  const idx = found >= 0 ? found : Math.min(lastIdx.current, Math.max(0, openShown.length - 1));
   lastIdx.current = idx;
   // Die Markierung an die nachgerückte Anfrage binden, sonst verschiebt eine neu oben einlaufende Anfrage sie.
-  useEffect(() => { if (cur && found < 0 && open[idx]) setCur(open[idx].id); }, [cur, found, idx, open.length]);
+  useEffect(() => { if (cur && found < 0 && openShown[idx]) setCur(openShown[idx].id); }, [cur, found, idx, openShown.length]);
   const had = useRef(open.length);
   const [cleared, setCleared] = useState(false);
   const blankRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (had.current > 0 && open.length === 0) { setCleared(true); if (getPrefs().confetti) requestAnimationFrame(() => confetti(blankRef.current)); } if (open.length) setCleared(false); had.current = open.length; }, [open.length]);
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || !open.length) return;
+      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || !openShown.length) return;
       const k = e.key;
-      if (k === 'j' || k === 'ArrowDown') { e.preventDefault(); setCur(open[Math.min(idx + 1, open.length - 1)].id); }
-      else if (k === 'k' || k === 'ArrowUp') { e.preventDefault(); setCur(open[Math.max(idx - 1, 0)].id); }
+      if (k === 'j' || k === 'ArrowDown') { e.preventDefault(); setCur(openShown[Math.min(idx + 1, openShown.length - 1)].id); }
+      else if (k === 'k' || k === 'ArrowUp') { e.preventDefault(); setCur(openShown[Math.max(idx - 1, 0)].id); }
     };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   });
@@ -565,10 +570,12 @@ function Inbox({ s, title = 'Inbox' }: { s: State; title?: string }) {
           <span><b key={todayN}>{todayN}</b>heute entschieden</span>
         </div>
       </header>
-      {open.length > 0 && <p className="keys"><kbd>J</kbd><kbd>K</kbd> wechseln · <kbd>A</kbd> freigeben · <kbd>R</kbd> ablehnen · <kbd>N</kbd> Hinweis schreiben</p>}
-      {open.length ? open.map((a, i) => <div className="ib-open" key={a.id} style={cssVars({ '--i': i })}><ApprovalCard s={s} a={a} active={i === idx} onPick={() => setCur(a.id)} /></div>)
+      {s.approvals.length > 0 && <div className="ib-search"><SearchField q={q} setQ={setQ} label="Freigaben und Fragen durchsuchen" hint="/" /></div>}
+      {openShown.length > 0 && <p className="keys"><kbd>J</kbd><kbd>K</kbd> wechseln · <kbd>A</kbd> freigeben · <kbd>R</kbd> ablehnen · <kbd>N</kbd> Hinweis schreiben</p>}
+      {openShown.length ? openShown.map((a, i) => <div className="ib-open" key={a.id} style={cssVars({ '--i': i })}><ApprovalCard s={s} a={a} active={i === idx} onPick={() => setCur(a.id)} /></div>)
+        : open.length ? <p className="ib-none">{open.length === 1 ? 'Die offene Anfrage passt nicht' : `Keine der ${open.length} offenen Anfragen passt`} zu „{q.trim()}“.</p>
         : <InboxCalm s={s} cleared={cleared} boxRef={blankRef} />}
-      {doneAll.length > 0 && (
+      {decided.length > 0 && (
         <section className="ib-log">
           <header className="ib-log-head">
             <h3>Entschieden</h3>
@@ -603,7 +610,7 @@ function Inbox({ s, title = 'Inbox' }: { s: State; title?: string }) {
                 </ol>
               </div>
             ))}
-            {!done.length && <p className="ib-none">Nichts in dieser Ansicht.</p>}
+            {!done.length && <p className="ib-none">{q ? `Nichts gefunden für „${q.trim()}“.` : 'Nichts in dieser Ansicht.'}</p>}
           </div>
         </section>
       )}

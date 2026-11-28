@@ -304,3 +304,31 @@ export function Fold({ text, className }: { text: string; className?: string }) 
   );
 }
 
+
+/** Suchfeld für Listenseiten (Freigaben, Aktivität). Esc leert, „/“ springt hinein. */
+export function SearchField({ q, setQ, label, hint }: { q: string; setQ: (q: string) => void; label: string; hint?: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || t?.closest('input, textarea, [contenteditable="true"]')) return;
+      e.preventDefault(); ref.current?.focus();
+    };
+    addEventListener('keydown', f); return () => removeEventListener('keydown', f);
+  }, []);
+  return (
+    <label className={'pg-search' + (q ? ' on' : '')}>
+      <Icon n="search" size={15} />
+      <input ref={ref} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={label} aria-label={label} enterKeyHint="search"
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); if (q) setQ(''); else e.currentTarget.blur(); } }} />
+      {q ? <button type="button" onClick={() => { setQ(''); ref.current?.focus(); }} aria-label="Suche leeren"><Icon n="x" size={12} /></button> : hint ? <kbd>{hint}</kbd> : null}
+    </label>
+  );
+}
+/** Trifft die Suche? Alle Wörter müssen irgendwo vorkommen, Groß/klein egal. */
+export function matches(q: string, ...parts: (string | undefined)[]) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = parts.filter(Boolean).join(' ').toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
