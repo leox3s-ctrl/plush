@@ -6,8 +6,9 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
 import '../../../web/src/styles.css';
 import '../../../web/src/login.css';
+import '../../../web/src/g2.css';
 import './desktop.css';
-import { Bot, Icon } from '../../../web/src/ui';
+import { Icon } from '../../../web/src/ui';
 
 type Config = { server: string | null; servers: string[]; autostart: boolean; keepInTray: boolean };
 type Status = Config & { online: boolean | null };
@@ -26,7 +27,7 @@ function Shell({ title, sub, children }: { title: string; sub?: ReactNode; child
   return (
     <main className="auth">
       <div className="auth-card">
-        <div className="auth-brand"><Bot color="ember" shape="nut" size={40} /><span>Teamwerk</span></div>
+        <div className="auth-brand"><span className="g2-mark dk-mark" aria-hidden="true" /><span>Teamwerk</span></div>
         <div className="auth-head"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
         {children}
       </div>
@@ -56,7 +57,7 @@ function useStatus() {
 type Note = { kind: 'ok' | 'err' | 'busy'; text: string } | null;
 function NoteLine({ note }: { note: Note }) {
   if (!note) return null;
-  if (note.kind === 'busy') return <div className="dk-check"><Bot color="ember" shape="nut" status="running" size={18} />{note.text}</div>;
+  if (note.kind === 'busy') return <div className="dk-check"><i className="g2-spin" aria-hidden="true" />{note.text}</div>;
   return <div className={`auth-note ${note.kind}`} role={note.kind === 'err' ? 'alert' : 'status'}><Icon n={note.kind === 'ok' ? 'check' : 'x'} size={15} /><span>{note.text}</span></div>;
 }
 
@@ -119,7 +120,7 @@ function Connections({ st, load, setup }: { st: Status; load: () => void; setup:
         <div className="dk-add">
           <input value={url} onChange={(e) => { setUrl(e.target.value); if (note?.kind !== 'busy') setNote(null); }} aria-label="Server-Adresse"
             placeholder="https://teamwerk.deine-firma.de" autoFocus={setup && !others.length} spellCheck={false} autoCapitalize="off" autoCorrect="off" />
-          <button className="btn relief" disabled={!!busy || !url.trim()}>{busy === url.trim() ? 'Verbinde …' : 'Verbinden'}</button>
+          <button className="btn" disabled={!!busy || !url.trim()}>{busy === url.trim() ? 'Verbinde …' : 'Verbinden'}</button>
         </div>
       </form>
       <NoteLine note={note} />
@@ -144,7 +145,7 @@ function Setup({ settings }: { settings: boolean }) {
   return (
     <Shell title={settings ? 'Einstellungen' : 'Mit deinem Team verbinden'}
       sub={settings ? 'Für diese App auf diesem Mac. Alles andere stellst du in Teamwerk selbst ein.' : 'Deine Agenten laufen auf dem Server, auch wenn dieser Mac aus ist. Die App ist dein Fenster dorthin.'}>
-      {!st ? (err ? <NoteLine note={{ kind: 'err', text: err }} /> : <div className="dk-check"><Bot color="ember" shape="nut" status="running" size={18} />Lädt …</div>) : <>
+      {!st ? (err ? <NoteLine note={{ kind: 'err', text: err }} /> : <div className="dk-check"><i className="g2-spin" aria-hidden="true" />Lädt …</div>) : <>
         <Connections st={st} load={load} setup={!settings} />
         {settings && <Prefs st={st} load={load} />}
         {settings && <button type="button" className="btn ghost auth-wide" onClick={() => void invoke('close_settings')}>Fertig</button>}
@@ -168,8 +169,8 @@ function Offline({ toSetup }: { toSetup: () => void }) {
     <Shell title="Server nicht erreichbar" sub={<>Deine Agenten laufen dort weiter. Sobald der Server antwortet, geht es hier weiter.</>}>
       <div className="auth-note err" role="alert"><Icon n="cloud" size={15} /><span>{reason}</span></div>
       <p className="dk-server">{server}</p>
-      <div className="dk-check">{trying ? <><Bot color="ember" shape="nut" status="running" size={18} />Verbinde …</> : `Neuer Versuch in ${left} s`}</div>
-      <div className="dk-row"><button className="btn ghost" onClick={toSetup}>Adresse ändern</button><button className="btn relief" onClick={retry} disabled={trying}>Jetzt versuchen</button></div>
+      <div className="dk-check">{trying ? <><i className="g2-spin" aria-hidden="true" />Verbinde …</> : `Neuer Versuch in ${left} s`}</div>
+      <div className="dk-row"><button className="btn ghost" onClick={toSetup}>Adresse ändern</button><button className="btn" onClick={retry} disabled={trying}>Jetzt versuchen</button></div>
     </Shell>
   );
 }
@@ -178,7 +179,7 @@ function Root() {
   const [view, setView] = useState<View>(startView);
   if (view === 'setup' || view === 'settings') return <Setup settings={view === 'settings'} />;
   if (view === 'offline') return <Offline toSetup={() => setView('setup')} />;
-  return <main className="auth"><div className="dk-wait"><Bot color="ember" shape="nut" status="running" size={52} /><p>Verbinde mit deinem Teamwerk …</p></div></main>;
+  return <main className="auth"><div className="dk-wait"><i className="g2-spin dk-spin" aria-hidden="true" /><p>Verbinde mit deinem Teamwerk …</p></div></main>;
 }
 
 createRoot(document.getElementById('root')!).render(<Root />);

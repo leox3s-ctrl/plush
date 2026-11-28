@@ -1,34 +1,64 @@
-/* Menüleisten-Fenster der Desktop-App (/app/tray). Das Fenster ist durchsichtig, die Karte zeichnet Rand und Ecken selbst. */
+/* Menüleisten-Fenster der Desktop-App (/app/tray) im g2-Stil (g2.css). Das Fenster ist durchsichtig,
+   die Karte zeichnet Rand und Ecken selbst. Gleiche Teile wie auf dem iPhone: wartet auf dich, gerade dabei, Eingabefeld. */
 html.tw-tray, html.tw-tray body, html.tw-tray #root { height: auto; min-height: 0; background: transparent; overflow: hidden; }
-.tr { display: flex; flex-direction: column; max-height: 100vh; overflow-y: auto; overscroll-behavior: contain;
-  border-radius: var(--r-panel); background: var(--card); border: 1px solid var(--line2); }
-.tr > section { padding: 12px 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.tr { display: flex; flex-direction: column; max-height: 100vh; overflow-y: auto; overscroll-behavior: contain; font: 13.5px/1.4 var(--ui);
+  border-radius: 14px; background: var(--g-bg); color: var(--g-text); border: 1px solid var(--g-line2); }
+.tr > section { padding: 12px 14px; border-top: 1px solid var(--g-line); display: flex; flex-direction: column; gap: 8px; }
 .tr > section:first-child { border-top: 0; }
-.tr .brand { padding: 0; }
-.tr .label.sub { padding: 0; }
-.tr .pulse-row { margin-top: 2px; }
-.tr .approval.compact { width: 100%; padding: 13px 14px; }
-.tr .approval h3 { font-size: 15px; }
-.tr .ask { margin-top: 0; padding: 5px 5px 5px 10px; }
-.tr .ask input { font-size: 13.5px; padding: 6px 2px; }
-.tr .keys { margin: 0; }
+.tr .grow { flex: 1; min-width: 0; }
 
-.tr-row, .tr-agent { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border-radius: var(--r-ctl); transition: background 0.12s; }
-.tr-row { padding: 8px 10px; background: var(--field); border: 1px solid var(--line); font-size: 13px; color: var(--mut); }
-.tr-row:hover, .tr-agent:hover { background: var(--hover); }
-.tr-agent { padding: 5px 4px; }
-.tr-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.tr-who b { color: var(--fg); font-size: 13.5px; font-weight: 600; }
-.tr-row .tr-who { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tr-who small { display: block; font-size: 12px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tr-more { align-self: flex-start; font-size: 12.5px; color: var(--mut); padding: 2px 4px; }
-.tr-more:hover { color: var(--fg); }
-.tr-quiet { margin: 0; font-size: 13px; color: var(--dim); }
-.tr-note { margin: 0; font-size: 12.5px; color: var(--ok); }
-.tr-msg { align-items: center; text-align: center; gap: 8px !important; padding: 26px 22px !important; color: var(--mut); font-size: 13.5px; }
-.tr-msg b { color: var(--fg); font-size: 15px; }
-.tr-foot { flex-direction: row !important; align-items: center; }
-.tr-foot .grow { flex: 1; }
+/* Kopf: Zeichen, Arbeitsbereich, Server, Zustand */
+.tr-head { flex-direction: row !important; align-items: center; gap: 10px !important; }
+.tr-head .grow { display: flex; flex-direction: column; }
+.tr-head b { font-size: 14px; font-weight: 600; }
+.tr-host { font-size: 12px; color: var(--g-mut); max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--g-mut); }
+.tr-state i { width: 7px; height: 7px; border-radius: 50%; background: var(--g-text2); }
+.tr-state.off { color: var(--g-acc); }
+.tr-state.off i { background: var(--g-acc); }
 
-/* Mit welchem Server die App verbunden ist. Lange Namen laufen aus, der volle steht im Tooltip. */
-.tr .brand small.tr-host { text-transform: none; letter-spacing: 0; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Wartet auf dich */
+.tr-wait-h { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.tr-wait-h i { width: 7px; height: 7px; border-radius: 50%; background: var(--g-acc); }
+.tr-wait-h b { font-weight: 600; color: var(--g-acc); }
+.tr-wait-h button { font-size: 12.5px; color: var(--g-acc); }
+.tr-wait-h button:hover { text-decoration: underline; }
+.tr .approval.compact { width: 100%; padding: 12px 13px; background: var(--g-surf); border: 1px solid color-mix(in srgb, var(--g-acc) 40%, transparent); border-radius: 12px; box-shadow: none; }
+.tr .approval h3 { font-size: 14.5px; font-weight: 600; }
+
+.tr-h { font-size: 12.5px; font-weight: 600; color: var(--g-mut); }
+.tr-row, .tr-agent { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border-radius: 10px; color: var(--g-faint); transition: background 0.12s; }
+.tr-row { padding: 7px 8px; }
+.tr-agent { padding: 5px 6px; }
+.tr-row:hover, .tr-agent:hover { background: var(--g-hover); }
+.tr-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.tr-who b { color: var(--g-text); font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-row .tr-who b { font-weight: 500; }
+.tr-who small { font-size: 12px; color: var(--g-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-line { font-size: 13px; color: var(--g-text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-bar { position: relative; display: block; height: 3px; margin-top: 5px; border-radius: 2px; background: var(--g-surf3); overflow: hidden; }
+.tr-bar::after { content: ''; position: absolute; top: 0; bottom: 0; width: 38%; border-radius: 2px; background: var(--g-text); animation: tr-slide 1.8s ease-in-out infinite; }
+@keyframes tr-slide { from { left: -38%; } to { left: 100%; } }
+.tr .g2-av { --dotbg: var(--g-bg); }
+.tr-more { align-self: flex-start; font-size: 12.5px; color: var(--g-mut); padding: 2px 8px; }
+.tr-more:hover { color: var(--g-text); }
+.tr-quiet { margin: 0; font-size: 13px; color: var(--g-mut); }
+
+/* Eingabefeld wie .g2-composer, einzeilig */
+.tr-ask { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; border-radius: 20px; background: var(--g-surf); border: 1px solid var(--g-line); transition: border-color 0.15s; }
+.tr-ask:focus-within { border-color: var(--g-line2); }
+.tr-ask input { flex: 1; min-width: 0; background: none !important; border: 0 !important; box-shadow: none !important; outline: 0; padding: 4px 0; font: 13.5px var(--ui); color: var(--g-text); }
+.tr-ask input::placeholder { color: var(--g-faint); }
+.tr-ask .g2-send { margin: 0; width: 30px; height: 30px; }
+.tr-keys { margin: 0; font-size: 12px; color: var(--g-faint); display: flex; align-items: center; gap: 3px; }
+.tr-note { margin: 0; font-size: 12.5px; color: var(--g-text2); }
+
+.tr-foot { flex-direction: row !important; align-items: center; gap: 4px !important; padding: 10px 12px !important; }
+
+/* Hinweise ohne Verbindung oder Anmeldung */
+.tr-msg { align-items: center; text-align: center; gap: 10px !important; padding: 26px 22px !important; color: var(--g-mut); font-size: 13.5px; }
+.tr-msg b { color: var(--g-text); font-size: 15px; font-weight: 600; }
+.tr-mark { width: 30px; height: 30px; border-radius: 10px; }
+.tr-mark::after { inset: 8px; }
+.tr-mark::before { right: 5px; top: 5px; width: 7px; height: 7px; }
+@media (prefers-reduced-motion: reduce) { .tr-bar::after { animation: none; left: 0; width: 60%; } }

@@ -38,4 +38,6 @@ void initAuth();
 // /app/tray ist das Menüleisten-Fenster der Desktop-App (desktop/), alles andere die App.
 const tray = location.pathname.startsWith('/app/tray');
 if (tray) document.documentElement.classList.add('tw-tray');
+// g2-Farben von Anfang an, auch für Anmeldung und Menüleisten-Fenster (App.tsx setzt schmal zusätzlich .g2m).
+document.documentElement.classList.add('g2');
 createRoot(document.getElementById('root')!).render(<Crash>{tray ? <TrayRoot /> : <AuthGate><App /></AuthGate>}</Crash>);

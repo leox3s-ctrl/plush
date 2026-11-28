@@ -24,3 +24,23 @@ body { background: var(--bg); }
 .dk-add { display: flex; gap: 8px; }
 .dk-add input { flex: 1; min-width: 0; font: 500 13px var(--mono); }
 .dk-add .btn { flex: none; }
+
+/* g2-Look wie die App (web/src/g2.css): Systemschrift, flache Karte, keine Monospace-Überschriften. */
+:root.g2 body { font-family: var(--ui); }
+:root.g2 .auth { background: var(--g-bg); }
+:root.g2 .auth-card { background: var(--g-surf); border-color: var(--g-line); box-shadow: none; border-radius: 16px; }
+:root.g2 .auth-brand { font-weight: 600; }
+:root.g2 .auth-head h1 { font-weight: 600; }
+.dk-mark { width: 30px; height: 30px; border-radius: 10px; }
+.dk-mark::after { inset: 8px; background: var(--g-surf); }
+.dk-mark::before { right: 5px; top: 5px; width: 7px; height: 7px; }
+.dk-spin { width: 28px; height: 28px; border-width: 2px; }
+:root.g2 .dk-sec h2 { font: 600 12.5px var(--ui); letter-spacing: 0; text-transform: none; color: var(--g-mut); }
+:root.g2 .dk-srv { background: var(--g-bg); border-color: var(--g-line); border-radius: 10px; }
+:root.g2 .dk-srv.current { background: var(--g-surf2); }
+:root.g2 :is(.dk-srv code, .dk-server, .dk-add input, .dk-field input) { font-family: var(--ui); }
+:root.g2 .btn { background: var(--g-text); color: var(--g-bg); border: 0; box-shadow: none; border-radius: 10px; }
+:root.g2 .btn.ghost { background: transparent; color: var(--g-text); border: 1px solid var(--g-line2); }
+:root.g2 .pill { border-radius: 10px; background: var(--g-surf2); color: var(--g-mut); }
+:root.g2 .pill.idle::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--g-text2); }
+:root.g2 .pill.waiting { background: var(--g-acc-soft); color: var(--g-acc); }

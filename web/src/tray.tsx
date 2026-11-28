@@ -11,6 +11,7 @@ import { ApprovalCard } from './chat';
 import { desk, inDesktop } from './desktop';
 import { KIND, useNativeSync } from './native-sync';
 import { Bot, Icon } from './ui';
+import './g2.css';
 import './tray.css';
 
 const openMain = (route?: string) => desk('open_main', { route: route ?? null });
@@ -49,18 +50,18 @@ export function TrayRoot() {
     addEventListener('focus', f); return () => removeEventListener('focus', f);
   }, [signedIn]);
 
-  if (authEnabled && !a.ready) return <Shell><section className="tr-msg"><Bot color="ember" shape="nut" status="running" size={34} /><span>Teamwerk startet …</span></section></Shell>;
+  if (authEnabled && !a.ready) return <Shell><section className="tr-msg"><i className="g2-spin" aria-hidden="true" /><span>Teamwerk startet …</span></section></Shell>;
   if (!signedIn) return (
     <Shell>
       <section className="tr-msg">
-        <Bot color="ember" shape="nut" size={34} />
+        <span className="g2-mark tr-mark" aria-hidden="true" />
         <b>Noch nicht angemeldet</b>
         <span>Melde dich einmal im Hauptfenster an, dann siehst du hier, was dein Team tut.</span>
-        <button className="btn relief small" onClick={() => openMain()}>Hauptfenster öffnen</button>
+        <button className="g2-btn" onClick={() => openMain()}>Hauptfenster öffnen</button>
       </section>
     </Shell>
   );
-  if (denied) return <Shell><section className="tr-msg"><Bot color="ember" shape="nut" size={34} /><b>Kein Zugang</b><span>{denied}</span><button className="btn ghost small" onClick={() => openMain()}>Hauptfenster öffnen</button></section></Shell>;
+  if (denied) return <Shell><section className="tr-msg"><span className="g2-mark tr-mark" aria-hidden="true" /><b>Kein Zugang</b><span>{denied}</span><button className="g2-btn" onClick={() => openMain()}>Hauptfenster öffnen</button></section></Shell>;
   return <Tray />;
 }
 
@@ -72,7 +73,7 @@ function Tray() {
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(null), 4000); return () => clearTimeout(t); }, [note]);
   useNativeSync(s, offline, inDesktop);
 
-  if (!s) return <Shell><section className="tr-msg"><Bot color="ember" shape="nut" status="running" size={34} /><span>{offline ? 'Server nicht erreichbar. Neuer Versuch läuft …' : 'Verbinde …'}</span></section></Shell>;
+  if (!s) return <Shell><section className="tr-msg"><i className="g2-spin" aria-hidden="true" /><span>{offline ? 'Server nicht erreichbar. Neuer Versuch läuft …' : 'Verbinde …'}</span></section></Shell>;
 
   const open = s.approvals.filter((a) => a.status === 'open').reverse();
   const [first, ...rest] = open;
@@ -80,54 +81,50 @@ function Tray() {
   const today = s.runs.filter((r) => r.startedAt > Date.now() - 864e5).length;
   return (
     <Shell>
-      <section>
-        <div className="brand"><Bot color="ember" shape="nut" size={28} /><div className="grow"><b>{s.settings.workspace}</b><small className="tr-host" title={`Verbunden mit ${location.origin}`}>{location.host}</small></div>
-          {offline ? <span className="pill waiting">getrennt</span> : <span className="pill idle">verbunden</span>}</div>
-        <nav className="pulse-row">
-          {open.length > 0 && <button className="pchip warn" onClick={() => openMain('inbox')}><b>{open.length}</b> {open.length === 1 ? 'Freigabe wartet' : 'Freigaben warten'}</button>}
-          <button className="pchip" onClick={() => openMain('runs')}><b>{today}</b> {today === 1 ? 'Lauf' : 'Läufe'} heute</button>
-        </nav>
+      <section className="tr-head">
+        <span className="g2-mark" aria-hidden="true" />
+        <div className="grow"><b>{s.settings.workspace}</b><small className="tr-host" title={`Verbunden mit ${location.origin}`}>{location.host}</small></div>
+        <span className={'tr-state' + (offline ? ' off' : '')}><i aria-hidden="true" />{offline ? 'getrennt' : 'verbunden'}</span>
       </section>
 
       {first && (
-        <section>
-          <div className="label sub">Wartet auf dich</div>
+        <section className="tr-wait">
+          <div className="tr-wait-h"><i aria-hidden="true" /><b>Wartet auf dich</b><span className="grow" /><button onClick={() => openMain('arbeit/postfach')}>{open.length > 1 ? `${open.length} im Postfach` : 'Postfach'}</button></div>
           <ApprovalCard key={first.id} s={s} a={first} compact />
           {rest.slice(0, 3).map((a) => {
             const ag = s.agents.find((x) => x.id === a.agentId);
             return (
-              <button key={a.id} className="tr-row" onClick={() => openMain('inbox')}>
-                {ag && <Bot color={ag.color} seed={ag.id} status="waiting" size={20} />}
-                <span className="tr-who"><b>{ag?.name ?? 'Agent'}</b> {KIND[a.kind]}<small>{a.title}</small></span>
+              <button key={a.id} className="tr-row" onClick={() => openMain('arbeit/postfach')}>
+                {ag && <Bot color={ag.color} seed={ag.id} size={24} />}
+                <span className="tr-who"><b>{a.title}</b><small>{ag?.name ?? 'Agent'} · {a.kind === 'question' ? 'Frage' : 'Freigabe'}</small></span>
                 <Icon n="chev" size={13} />
               </button>
             );
           })}
-          {rest.length > 3 && <button className="tr-more" onClick={() => openMain('inbox')}>{rest.length - 3} weitere im Postfach</button>}
+          {rest.length > 3 && <button className="tr-more" onClick={() => openMain('arbeit/postfach')}>{rest.length - 3} weitere im Postfach</button>}
         </section>
       )}
 
       <section>
-        <div className="label sub">Arbeitet gerade</div>
+        <div className="tr-h">Gerade dabei</div>
         {busy.length ? busy.map((a) => (
           <button key={a.id} className="tr-agent" onClick={() => openMain('a/' + a.id)}>
-            <Bot color={a.color} seed={a.id} status="running" size={26} />
-            <span className="tr-who"><b>{a.name}</b><small>{currentStep(s, a.id) ?? s.live[a.id]?.slice(0, 80) ?? 'arbeitet …'}</small></span>
-            <span className="pill running">läuft</span>
+            <span className="g2-av" data-st="running"><Bot color={a.color} seed={a.id} status="running" size={28} /></span>
+            <span className="tr-who"><span className="tr-line"><b>{a.name}</b> {currentStep(s, a.id) ?? s.live[a.id]?.slice(0, 80) ?? 'arbeitet …'}</span><i className="tr-bar" aria-hidden="true" /></span>
           </button>
-        )) : <p className="tr-quiet">Gerade arbeitet niemand.</p>}
+        )) : <p className="tr-quiet">Gerade arbeitet niemand.{today ? ` Heute ${today} ${today === 1 ? 'Lauf' : 'Läufe'}.` : ''}</p>}
       </section>
 
       <section>
         <Ask s={s} onSent={setNote} />
-        {note ? <p className="tr-note" role="status">{note}</p> : <p className="keys"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>T</kbd> öffnet das hier von überall</p>}
+        {note ? <p className="tr-note" role="status">{note}</p> : <p className="tr-keys"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>T</kbd> öffnet das hier von überall</p>}
       </section>
 
       <section className="tr-foot">
-        <button className="btn ghost small" onClick={() => openMain()}>Teamwerk öffnen</button>
+        <button className="g2-btn" onClick={() => openMain()}>Teamwerk öffnen</button>
         <span className="grow" />
-        <button className="mini" title="Einstellungen der App" aria-label="Einstellungen der App" onClick={() => void desk('open_settings')}><Icon n="gear" size={15} /></button>
-        <button className="mini" title="Teamwerk beenden" aria-label="Teamwerk beenden" onClick={() => void desk('quit')}><Icon n="x" size={15} /></button>
+        <button className="g2-ib" title="Einstellungen der App" aria-label="Einstellungen der App" onClick={() => void desk('open_settings')}><Icon n="gear" size={16} /></button>
+        <button className="g2-ib" title="Teamwerk beenden" aria-label="Teamwerk beenden" onClick={() => void desk('quit')}><Icon n="x" size={16} /></button>
       </section>
     </Shell>
   );
@@ -151,10 +148,10 @@ function Ask({ s, onSent }: { s: State; onSent: (t: string) => void }) {
   };
   if (!target) return null;
   return (
-    <form className="ask" onSubmit={send}>
+    <form className="tr-ask" onSubmit={send}>
       <Bot color={target.color} seed={target.id} size={22} />
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Sag der ${chief?.name ?? 'Teamleitung'}, was du brauchst`} aria-label={`Auftrag an ${target.name}`} autoFocus />
-      <button className="btn relief small" disabled={!text.trim() || busy}>{target !== chief ? `An ${target.name}` : 'Losschicken'}</button>
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Auftrag an ${chief?.name ?? 'dein Team'} …`} aria-label={`Auftrag an ${target.name}`} autoFocus />
+      <button className={'g2-send' + (text.trim() ? ' on' : '')} disabled={!text.trim() || busy} title={target !== chief ? `An ${target.name}` : 'Abschicken'} aria-label={target !== chief ? `An ${target.name} schicken` : 'Abschicken'}><Icon n="send" size={15} /></button>
     </form>
   );
 }

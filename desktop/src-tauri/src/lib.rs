@@ -369,6 +369,9 @@ fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let (h1, h2, h3, h4) = (app.clone(), app.clone(), app.clone(), app.clone());
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Teamwerk")
+        // g2-Look: dunkle Titelleiste und derselbe Grund wie die App (#0f0f10), kein weißes Aufblitzen beim Laden.
+        .theme(Some(tauri::Theme::Dark))
+        .background_color(tauri::window::Color(15, 15, 16, 255))
         .inner_size(1280.0, 840.0)
         .min_inner_size(820.0, 560.0)
         // Sonst fängt Tauri hineingezogene Dateien selbst ab und die Web-App bekommt kein drop (Dateien in den Chat ziehen ginge nicht).
@@ -511,6 +514,8 @@ fn open_settings_window(app: &AppHandle) {
     let (h1, h2) = (app.clone(), app.clone());
     let res = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
         .title("Teamwerk · Einstellungen")
+        .theme(Some(tauri::Theme::Dark))
+        .background_color(tauri::window::Color(15, 15, 16, 255))
         .inner_size(480.0, 720.0)
         .resizable(false)
         .initialization_script("window.__TW_VIEW__ = 'settings';")
