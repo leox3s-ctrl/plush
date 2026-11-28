@@ -31,6 +31,7 @@ import { agentMailOn, agentMailDomain, agentMailSuffix, teamSlug, ensureMailName
 import { startPasswordLogin, submitLoginCode, confirmAppLogin, cancelLogin, LoginError, type LoginStep } from './linkedin-login.ts';
 import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, warnGoogleMissing, GOOGLE_SOON, revoke as revokeGoogle } from './google.ts';
 import { apiKeyOnly } from './tenant.ts';
+import { mountMcp } from './mcp.ts';
 
 recover();
 adoptGoogleClient((id) => !!catalogEntry(id)?.google);
@@ -873,7 +874,7 @@ api.get('/export', (c) => {
   const day = new Date().toISOString().slice(0, 10);
   c.header('content-disposition', `attachment; filename="teamwerk-${day}.json"`);
   // Persönliches anderer Mitglieder (z. B. Onboarding-Antworten) gehört nicht in die Sicherung des Teams.
-  return c.json({ exportedAt: new Date().toISOString(), app: 'teamwerk', ...db, personal: undefined, agents: db.agents.map(publicAgent) });
+  return c.json({ exportedAt: new Date().toISOString(), app: 'teamwerk', ...db, personal: undefined, mcpGrants: undefined, agents: db.agents.map(publicAgent) });
 });
 api.get('/stats', (c) => {
   let bytes = 0;
@@ -1152,6 +1153,8 @@ api.post('/vault', async (c) => { const r = createEntry(await c.req.json()); ret
 api.patch('/vault/:id', async (c) => { const r = updateEntry(c.req.param('id'), await c.req.json()); return typeof r === 'string' ? c.json({ error: r }, r === 'Nicht gefunden.' ? 404 : 400) : c.json(r); });
 api.delete('/vault/:id', (c) => (deleteEntry(c.req.param('id')) ? c.json({ ok: true }) : c.json({ error: 'Nicht gefunden.' }, 404)));
 
+// Claude verbinden (MCP + OAuth). Vor der Anmeldung eingehängt: /api/mcp prüft seine eigenen Tokens.
+mountMcp(app, api);
 app.use('/api/*', requireAuth);
 app.route('/api', api);
 // Unbekannte Schnittstelle: JSON statt der App-Seite, sonst scheitert die Oberfläche am Parsen.

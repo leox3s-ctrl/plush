@@ -9,6 +9,7 @@
  * - Mit Anmeldung (Bearer-Token oder ?access_token=): die E-Mail aus dem geprüften Supabase-Token.
  *   Betreiber (TEAMWERK_ALLOWED_EMAILS) → Haupt-Team. Sonst das Team, dem die Adresse gehört oder in das sie
  *   eingeladen wurde. Gibt es keins, bekommt das neue Konto ein eigenes, leeres Team.
+ * - Claude (server/mcp.ts): Zugangs-Tokens (kein JWT) und Codes/Refresh-Tokens beim Token-Tausch tragen die Team-Kennung vorn.
  * - Ohne Anmeldung: Webhooks (/api/hooks/<team>.<token>), QR-Codes fürs Handy (/api/pair/<team>.<code>), Anrufe (/api/calls/<team>.<kennung>/…) und OAuth-Rückwege (state=<team>.<…>) tragen die
  *   Team-Kennung vorn (server/tenant.ts). Eingehende Agenten-Mails (/api/mail/inbound) gehen an das Team, dem die
  *   Empfängeradresse gehört (aus den Datenbanken der Teams gelesen, server/agentmail.ts). Alles andere
@@ -222,6 +223,8 @@ async function route(req: http.IncomingMessage): Promise<Target> {
   if (!isApi) return { proc: main };
   const h = req.headers.authorization;
   const token = h?.startsWith('Bearer ') ? h.slice(7) : url.searchParams.get('access_token');
+  // Kein Supabase-JWT (die beginnen immer mit eyJ): Token von Claude (server/mcp.ts) mit Team-Kennung vorn.
+  if (token && !token.startsWith('eyJ')) return { proc: procs.get(byPrefix(token.trim()))! };
   const email = token ? await emailOf(token) : null;
   if (!email) return { proc: main }; // Das Haupt-Team antwortet mit „Bitte melde dich an“.
   try {
@@ -239,9 +242,30 @@ const sendJson = (res: http.ServerResponse, status: number, error: string) => {
   res.end(JSON.stringify({ error }));
 };
 
+// ---------- Claude: Token-Tausch (server/mcp.ts) ----------
+/** Code oder Refresh-Token stehen im Body und tragen die Team-Kennung vorn. Der Body ist klein, also puffern. */
+async function mcpToken(req: http.IncomingMessage, res: http.ServerResponse) {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const c of req) { size += c.length; if (size > 64_000) return sendJson(res, 413, 'Zu groß.'); chunks.push(c as Buffer); }
+  const body = Buffer.concat(chunks);
+  const text = body.toString('utf8');
+  let f: Record<string, unknown> = {};
+  try { f = String(req.headers['content-type'] ?? '').includes('json') ? JSON.parse(text) : Object.fromEntries(new URLSearchParams(text)); } catch {}
+  const p = procs.get(byPrefix(String(f.code ?? f.refresh_token ?? '')))!;
+  try { await start(p); } catch { return sendJson(res, 503, 'Team startet gerade.'); }
+  const up = http.request({ host: '127.0.0.1', port: p.port, method: 'POST', path: req.url, headers: { ...req.headers, 'content-length': String(body.length) } }, (r) => {
+    res.writeHead(r.statusCode ?? 502, r.headers);
+    r.pipe(res);
+  });
+  up.on('error', () => sendJson(res, 502, 'Team nicht erreichbar.'));
+  up.end(body);
+}
+
 // ---------- Weiterleitung ----------
 const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/mail/inbound') return void inboundMail(req, res).catch(() => sendJson(res, 502, 'Fehler beim Weiterreichen.'));
+  if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/mcp/token') return void mcpToken(req, res).catch(() => sendJson(res, 502, 'Fehler beim Weiterreichen.'));
   const t = await route(req);
   if ('error' in t) { req.resume(); return sendJson(res, t.status, t.error); }
   try { await start(t.proc); } catch { req.resume(); return sendJson(res, 503, 'Dein Team startet gerade. Versuch es in ein paar Sekunden noch einmal.'); }

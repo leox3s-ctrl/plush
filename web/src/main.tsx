@@ -8,6 +8,7 @@ import { App } from './App';
 import { initAuth } from './auth';
 import { AuthGate } from './login';
 import { TrayRoot } from './tray';
+import { ClaudeConsent } from './claude';
 import '@fontsource-variable/inter';
 import './glut.css';
 import './fields.css';
@@ -40,4 +41,6 @@ const tray = location.pathname.startsWith('/app/tray');
 if (tray) document.documentElement.classList.add('tw-tray');
 // g2-Farben von Anfang an, auch für Anmeldung und Menüleisten-Fenster (App.tsx setzt schmal zusätzlich .g2m).
 document.documentElement.classList.add('g2');
-createRoot(document.getElementById('root')!).render(<Crash>{tray ? <TrayRoot /> : <AuthGate><App /></AuthGate>}</Crash>);
+// /oauth/authorize: Claude will sich verbinden (server/mcp.ts). Erst anmelden, dann erlauben.
+const consent = location.pathname === '/oauth/authorize';
+createRoot(document.getElementById('root')!).render(<Crash>{tray ? <TrayRoot /> : consent ? <AuthGate><ClaudeConsent /></AuthGate> : <AuthGate><App /></AuthGate>}</Crash>);

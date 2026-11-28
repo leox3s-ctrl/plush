@@ -1,4 +1,5 @@
 import { PairSection } from './pair';
+import { ClaudeSection } from './claude';
 import { PhoneSection } from './phone';
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { call, useOffline, type State } from './api';
@@ -136,6 +137,7 @@ export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void;
       <div className="wsm-group wsm-me">
         {!slim && item('user', 'Profil bearbeiten', () => to('settings/profil'))}
         {!slim && !inIOS && item('phone', 'Handy verbinden', () => to('verwaltung/handy'), <small>QR-Code</small>)}
+        {!slim && item('link', 'Claude verbinden', () => to('verwaltung/claude'))}
         {!slim && <div className="wsm-row wsm-look">
           <div className="seg seg-icons" role="radiogroup" aria-label="Design">{THEMES.map(([t, ic, label]) => (
             <button key={t} role="radio" aria-checked={p.theme === t} aria-label={label} title={label} className={p.theme === t ? 'on' : ''} onClick={() => setPrefs({ theme: t })}><Icon n={ic} size={14} /></button>))}
@@ -188,6 +190,8 @@ const SECTIONS: Section[] = [
   ...(inIOS ? [{ id: 'desktop', label: 'iPhone-App', icon: 'cloud', scope: 'Nur für die Teamwerk-App auf diesem iPhone.', group: 'me' as const }] : []),
   // Am PC: QR-Code, mit dem die iPhone-App sich verbindet und anmeldet (pair.tsx).
   ...(!inIOS ? [{ id: 'handy', label: 'Handy verbinden', icon: 'phone', scope: 'Scann den Code mit der Teamwerk-App auf dem iPhone. Sie verbindet sich mit diesem Server und meldet dich an.', group: 'me' as const }] : []),
+  // Claude (claude.ai, App, Claude Code) als Konnektor: MCP unter /api/mcp (claude.tsx, server/mcp.ts).
+  { id: 'claude', label: 'Claude verbinden', icon: 'link', scope: 'Gib Claude Zugriff auf Teamwerk: Agenten beauftragen, Gespräche lesen, Postfach und Wissen. Claude handelt dabei als du.', group: 'me' },
   // Teamwerk: gilt für alle im Team.
   { id: 'team', label: 'Allgemein', icon: 'board', scope: 'Gilt für alle, die dieses Teamwerk benutzen.', group: 'team' },
   { id: 'modelle', label: 'Modelle', icon: 'cpu', scope: 'Worauf deine Agenten laufen. Gilt für das ganze Team.', group: 'team' },
@@ -212,6 +216,7 @@ export function Settings({ s, section, onKeys, models, freiraum, bare }: { s: St
       {cur.id === 'daten' && <DataSection s={s} />}
       {cur.id === 'desktop' && <DesktopSection />}
       {cur.id === 'handy' && <PairSection />}
+      {cur.id === 'claude' && <ClaudeSection />}
     </>
   );
   if (bare) return <div className="page settings bare" key={cur.id}><header className="set-head"><h2>{cur.label}</h2><p className="mut">{cur.scope}</p></header>{body}</div>;

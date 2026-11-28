@@ -1,0 +1,25 @@
+/* Claude verbinden (claude.tsx): Zustimmungsseite und Einstellungen */
+.claude-consent { max-width: 420px; }
+.claude-can { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: var(--r-ctl); background: var(--hover); }
+.claude-can-h { font-size: 12.5px; font-weight: 600; color: var(--mut); }
+.claude-can ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.4; }
+.claude-can li { display: flex; gap: 8px; align-items: flex-start; }
+.claude-can li svg { flex: none; margin-top: 3px; color: var(--ok); }
+.claude-can-note { margin: 4px 0 0; font-size: 12.5px; color: var(--mut); line-height: 1.45; }
+
+.claude-set { display: flex; flex-direction: column; gap: 18px; }
+.claude-block { display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--fg2); }
+.claude-block > b { color: var(--fg); font-weight: 600; }
+.claude-block ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; }
+.claude-block ol b { color: var(--fg); font-weight: 600; }
+.claude-copy { display: flex; align-items: center; gap: 10px; max-width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); text-align: left; }
+.claude-copy:hover { background: var(--hover); }
+.claude-copy code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12.5px; }
+.claude-copy svg { flex: none; color: var(--mut); }
+.claude-note { margin: 0; font-size: 13px; color: var(--mut); }
+.claude-note code { font-size: 12px; }
+.claude-grants { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--line); padding-top: 12px; }
+.claude-grants-h { font-size: 12.5px; font-weight: 600; color: var(--mut); margin-bottom: 4px; }
+.claude-grant { display: flex; align-items: center; gap: 10px; min-height: 36px; color: var(--fg2); font-size: 14px; }
+.claude-grant .grow { flex: 1; min-width: 0; }
+.claude-grant b { color: var(--fg); font-weight: 600; }

@@ -259,7 +259,10 @@ export type DB = {
   devices?: { memberId: string; name: string; at: number }[];
   /** Nachrichten, die Agenten für später im Chat geplant haben (runtime.ts schedule_message). wake: Agent wird geweckt statt Text zu posten. */
   scheduled?: { id: string; agentId: string; threadId: string; text: string; at: number; wake?: boolean }[];
+  /** Claude-Verbindungen (server/mcp.ts). Nur Hashes der Tokens. */
+  mcpGrants?: McpGrant[];
 };
+export type McpGrant = { id: string; memberId: string; client: string; createdAt: number; lastUsedAt?: number; access: string; accessExp: number; refresh: string; refreshExp: number };
 
 export const uid = (p = '') => p + randomUUID().replace(/-/g, '').slice(0, 10);
 /** Webhook-Token einer Automation. Trägt die Team-Kennung, damit das Gateway den Aufruf zuordnen kann. */
