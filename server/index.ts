@@ -1165,7 +1165,9 @@ app.route('/api', api);
 app.all('/api/*', (c) => c.json({ error: 'Diese Schnittstelle gibt es nicht. Lade die Seite neu, vielleicht ist Teamwerk inzwischen aktualisiert.' }, 404));
 const dist = path.resolve('web/dist');
 /* HTML must never be cached, otherwise a browser keeps loading the old hashed CSS/JS after a rebuild. */
-app.use('/*', async (c, next) => { await next(); if (!c.req.path.startsWith('/assets/')) c.header('Cache-Control', 'no-cache'); });
+/* Dateien unter /assets/ tragen einen Hash im Namen und ändern sich nie: Browser und iPhone-App dürfen sie ohne Nachfrage behalten.
+   Nicht für die App-Seite, die als Ersatz kommt, wenn eine alte Datei fehlt. */
+app.use('/*', async (c, next) => { await next(); if (!c.req.path.startsWith('/assets/')) c.header('Cache-Control', 'no-cache'); else if (c.res.ok && !c.res.headers.get('content-type')?.includes('text/html')) c.header('Cache-Control', 'public, max-age=31536000, immutable'); });
 app.use('/*', serveStatic({ root: path.relative(process.cwd(), dist) || '.' }));
 app.get('*', (c) => {
   const f = path.join(dist, 'app.html'); // / ist die Startseite (index.html), alles andere die App

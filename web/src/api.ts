@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { authHeaders, withToken, onTokenRefresh } from './auth';
+import { authHeaders, withToken, onTokenRefresh, userIdNow } from './auth';
+import { readSnapshot, writeSnapshot, clearSnapshot } from './snapshot';
 import { hydrate, applyRemote } from './sync';
 import type { Look } from './look';
 
@@ -58,6 +59,32 @@ const subs = new Set<() => void>();
 const notify = () => subs.forEach((f) => f());
 const subscribe = (f: () => void) => { subs.add(f); return () => subs.delete(f); };
 export const useStore = () => useSyncExternalStore(subscribe, () => state);
+
+/*
+ * Mitlaufender Text der Agenten (Streaming) liegt bewusst außerhalb von state: Jedes Stück würde sonst die ganze App
+ * neu zeichnen (auf dem iPhone spürbar). state.live sagt nur, wer gerade arbeitet: '' = noch kein Text, '…' = Text da.
+ * Den Text selbst lesen nur die Blasen, die ihn zeigen (useLiveText), höchstens einmal pro Bild.
+ */
+let liveText: Record<string, string> = {};
+const liveSubs = new Set<() => void>();
+let liveFrame = 0;
+const notifyLive = () => {
+  if (liveFrame) return;
+  const run = () => { liveFrame = 0; liveSubs.forEach((f) => f()); };
+  // Im Hintergrund gibt es kein requestAnimationFrame; dann eben per Timer.
+  liveFrame = document.hidden ? (setTimeout(run, 100) as unknown as number) : requestAnimationFrame(run);
+};
+const subscribeLive = (f: () => void) => { liveSubs.add(f); return () => liveSubs.delete(f); };
+export const useLiveText = (agentId?: string) => useSyncExternalStore(subscribeLive, () => (agentId ? liveText[agentId] : undefined));
+/** Aktueller Text ohne Abo (für Stellen, die ohnehin bei jeder Zustandsänderung neu rechnen). */
+export const liveTextOf = (agentId: string) => liveText[agentId];
+const liveMark = (t: string) => (t ? '…' : '');
+/** Text aus dem Server-Zustand in den eigenen Speicher übernehmen, state.live behält nur die Markierung. */
+function splitLive(live: Record<string, string> | undefined) {
+  liveText = { ...(live ?? {}) };
+  notifyLive();
+  return Object.fromEntries(Object.entries(liveText).map(([k, v]) => [k, liveMark(v)]));
+}
 /** Aussehen eines Agenten; die Figur rendert nur neu, wenn sich genau dieses Aussehen ändert. */
 export const useLook = (id?: string) => useSyncExternalStore(subscribe, () => (id ? state?.agents.find((a) => a.id === id)?.look : undefined));
 export const useOffline = () => useSyncExternalStore(subscribe, () => offline);
@@ -75,8 +102,13 @@ function apply(ev: any) {
   } else if (ev.type === 'settings') {
     state = { ...state, settings: { ...state.settings, ...ev.item } };
   } else if (ev.type === 'delta') {
+    if (ev.text === null) { const { [ev.agentId]: _, ...rest } = liveText; liveText = rest; } else liveText = { ...liveText, [ev.agentId]: ev.text };
+    notifyLive();
+    // Nur wenn sich ändert, ob jemand arbeitet oder ob schon Text da ist, braucht die übrige App ein neues Bild.
+    const was = state.live[ev.agentId], now = ev.text === null ? undefined : liveMark(ev.text);
+    if (was === now) return;
     const live = { ...state.live };
-    if (ev.text === null) delete live[ev.agentId]; else live[ev.agentId] = ev.text;
+    if (now === undefined) delete live[ev.agentId]; else live[ev.agentId] = now;
     state = { ...state, live };
   } else if (ev.type === 'reset') {
     state = { ...state, messages: state.messages.filter((m) => ev.groupId ? m.groupId !== ev.groupId : ev.threadId ? threadOf(m) !== ev.threadId : m.agentId !== ev.agentId || !!m.groupId) };
@@ -96,7 +128,7 @@ const checkAuth = async (r: Response) => {
   // 403 „forbidden“ heißt nur: deine Rolle darf das nicht. Das ist ein normaler Fehler, kein Rauswurf.
   if (j.code === 'forbidden') return;
   const text = j.error || 'Kein Zugang.';
-  if (denied !== text) { denied = text; deniedCode = r.status === 401 ? 'auth' : 'not_allowed'; notify(); }
+  if (denied !== text) { denied = text; deniedCode = r.status === 401 ? 'auth' : 'not_allowed'; notify(); void clearSnapshot(); }
   throw new Error(denied!);
 };
 /** Netzwerkfehler (Server weg, offline) mit verständlichem Text statt „Failed to fetch“. */
@@ -111,15 +143,45 @@ async function load() {
   await checkAuth(r);
   // Ein Fehler (z. B. 500 mit { error }) darf den Zustand nicht durch ein halbes Objekt ersetzen.
   if (!r.ok) throw new Error('state ' + r.status);
-  state = withDefaults(await r.json());
+  const j = withDefaults(await r.json());
+  state = { ...j, live: splitLive(j.live) };
   hydrate(state.me.id, state.mine);
   notify();
 }
 let booted = false;
+/** Stand kommt schon vom Server (nicht nur aus dem Gerätespeicher): erst dann wird er wieder gespeichert. */
+let fresh = false;
 export function boot() {
   if (booted) return;
   booted = true;
-  const reload = () => load().catch(() => { if (!denied) { offline = true; notify(); } });
+  const user = userIdNow();
+  // Sofort den letzten Stand vom Gerät zeigen; /api/state ersetzt ihn, sobald es da ist.
+  void readSnapshot(user).then((snap) => {
+    if (state || denied || !snap) return;
+    const j = withDefaults(snap);
+    state = { ...j, live: {}, mine: undefined };
+    notify();
+  });
+  // Nach jeder Änderung (gebündelt) und beim Wegwechseln speichern. Ohne live (gleich veraltet) und mine (läuft über sync.ts).
+  let saveT: ReturnType<typeof setTimeout> | null = null;
+  const save = () => { saveT = null; if (fresh && state && !denied) { const { live: _l, mine: _m, ...rest } = state; void writeSnapshot(user, rest); } };
+  subs.add(() => { if (fresh && !saveT) saveT = setTimeout(save, 3000); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveT) { clearTimeout(saveT); save(); } });
+
+  // „Verbindung unterbrochen“ erst nach einer Weile zeigen: Beim Zurückholen der iPhone-App aus dem Hintergrund
+  // bricht die Live-Verbindung jedes Mal kurz ab und steht nach einem Augenblick wieder.
+  let lost = false;
+  let showT: ReturnType<typeof setTimeout> | null = null;
+  const setLost = () => {
+    lost = true;
+    if (!offline && !showT) showT = setTimeout(() => { showT = null; if (lost && !denied) { offline = true; notify(); } }, 2500);
+  };
+  const setBack = () => {
+    lost = false;
+    if (showT) { clearTimeout(showT); showT = null; }
+    if (offline) { offline = false; notify(); }
+  };
+  const reload = () => load().then(() => { fresh = true; }, () => { if (!denied) setLost(); });
   void reload();
   let es: EventSource | null = null;
   let retry = 0;
@@ -130,22 +192,24 @@ export function boot() {
     es = new EventSource(withToken('/api/events'));
     es.onopen = () => { retry = 0; };
     es.onmessage = (e) => {
-      // Nach einer Unterbrechung alles neu laden; scheitert das, bleibt der Hinweis stehen und der nächste Ping versucht es wieder.
-      if (offline) { offline = false; notify(); void reload(); }
+      // Nach einer Unterbrechung im Hintergrund alles neu laden; scheitert das, bleibt der Hinweis stehen und der nächste Ping versucht es wieder.
+      if (lost) { setBack(); void reload(); }
       let ev: any;
       try { ev = JSON.parse(e.data); } catch { return; }
       apply(ev);
     };
     es.onerror = () => {
-      if (!offline && !denied) { offline = true; notify(); }
+      if (!denied) setLost();
       // Bei 401/403 oder falscher Antwort gibt EventSource auf; dann selbst neu verbinden (mit frischem Token).
       if (es?.readyState === EventSource.CLOSED && !denied && !timer) timer = setTimeout(connect, Math.min(30000, 2000 * 2 ** retry++));
     };
   };
   connect();
   onTokenRefresh(connect);
-  // Netz wieder da: nicht erst auf den nächsten Versuch nach bis zu 30 s warten.
-  addEventListener('online', () => { if (offline && !denied) { retry = 0; connect(); } });
+  // Netz wieder da oder App wieder im Vordergrund: nicht erst auf den nächsten Versuch nach bis zu 30 s warten.
+  const kick = () => { if (!denied && es?.readyState !== EventSource.OPEN) { retry = 0; connect(); } };
+  addEventListener('online', kick);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kick(); });
 }
 
 export async function call<T = any>(method: string, url: string, body?: unknown): Promise<T> {

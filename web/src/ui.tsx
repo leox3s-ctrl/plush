@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, memo, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Status } from './api';
 import { gazeRef, tempo } from './lebendig';
 import { useLook } from './api';
@@ -251,7 +251,8 @@ function inline(s: string, marks?: Record<string, ReactNode>): ReactNode[] {
 
 const LIST = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/;
 /** Small Markdown renderer for agent replies: headings, lists, tables, code, links. */
-export function Md({ text, marks }: { text: string; marks?: Record<string, ReactNode> }) {
+/* memo: Im Chat zeichnet jede Zustandsänderung alle Blasen neu; unveränderter Text muss nicht neu zerlegt werden. */
+export const Md = memo(function Md({ text, marks }: { text: string; marks?: Record<string, ReactNode> }) {
   const lines = text.split('\n');
   const out: ReactNode[] = [];
   let i = 0, k = 0;
@@ -291,7 +292,7 @@ export function Md({ text, marks }: { text: string; marks?: Record<string, React
     out.push(<p key={k++}>{buf.flatMap((b, j) => (j ? [<br key={`b${j}`} />, ...inline(b, marks)] : inline(b, marks)))}</p>);
   }
   return <div className="md">{out}</div>;
-}
+});
 
 export const TEMPLATES = [
   { name: 'Assistenz', box: 'Büro', color: 'amber', role: 'Bereitet deinen Tag vor und hält dir den Rücken frei.', instructions: 'Du fasst zusammen, was heute ansteht, bereitest Termine mit einer kurzen Recherche vor und entwirfst Antworten auf Nachrichten, die ich dir gebe. Du verschickst nichts ohne Freigabe.', starters: ['Bereite mein Gespräch mit … vor', 'Entwirf eine Antwort auf diese Mail: …', 'Was sollte ich über diese Firma wissen: …'] },

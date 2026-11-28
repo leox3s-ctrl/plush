@@ -4,7 +4,7 @@
  * Anmeldung teilt es mit dem Hauptfenster (gleiche Adresse, gleicher Speicher).
  */
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { boot, call, currentStep, useDenied, useOffline, useStore, type State } from './api';
+import { boot, call, currentStep, useDenied, useLiveText, useOffline, useStore, type State } from './api';
 import { authEnabled, useAuth } from './auth';
 import { setToastSink } from './bus';
 import { ApprovalCard } from './chat';
@@ -110,7 +110,7 @@ function Tray() {
         {busy.length ? busy.map((a) => (
           <button key={a.id} className="tr-agent" onClick={() => openMain('a/' + a.id)}>
             <span className="g2-av" data-st="running"><Bot color={a.color} seed={a.id} status="running" size={34} /></span>
-            <span className="tr-who"><span className="tr-line"><b>{a.name}</b> {currentStep(s, a.id) ?? s.live[a.id]?.slice(0, 80) ?? 'arbeitet …'}</span><i className="tr-bar" aria-hidden="true" /></span>
+            <span className="tr-who"><span className="tr-line"><b>{a.name}</b> {currentStep(s, a.id) ?? <TrayLive id={a.id} />}</span><i className="tr-bar" aria-hidden="true" /></span>
           </button>
         )) : <p className="tr-quiet">Gerade arbeitet niemand.{today ? ` Heute ${today} ${today === 1 ? 'Lauf' : 'Läufe'}.` : ''}</p>}
       </section>
@@ -154,4 +154,10 @@ function Ask({ s, onSent }: { s: State; onSent: (t: string) => void }) {
       <button className={'g2-send' + (text.trim() ? ' on' : '')} disabled={!text.trim() || busy} title={target !== chief ? `An ${target.name}` : 'Abschicken'} aria-label={target !== chief ? `An ${target.name} schicken` : 'Abschicken'}><Icon n="send" size={15} /></button>
     </form>
   );
+}
+
+/** Mitlaufender Text, falls der Agent noch keinen Schritt gemeldet hat. Eigenes Abo, damit nicht das ganze Fenster pro Stück neu zeichnet. */
+function TrayLive({ id }: { id: string }) {
+  const t = useLiveText(id);
+  return <>{t?.slice(0, 80) || 'arbeitet …'}</>;
 }

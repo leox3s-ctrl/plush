@@ -2,8 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { call, clock, dur, ago, openAsks, type State, type AgentT, type GroupT, type MessageT, type Attachment } from './api';
 import { Bot, BotLink, Icon, Md, Sheet, SecLabel } from './ui';
 import { Select, type Opt } from './select';
-import { ApprovalCard, FileCard, FilePreview, Mentions, cleanLive, plus, splitReplies, systemEvent, useSuggest, type FileRef } from './chat';
+import { ApprovalCard, FileCard, FilePreview, LiveBubble, Mentions, cleanLive, plus, splitReplies, systemEvent, useSuggest, type FileRef } from './chat';
 import { go, act, toast, markSeen, useSeen } from './bus';
+
+/** Im Gruppengespräch beendet ein Agent seinen Beitrag mit [[Fertig]]; das gehört nicht in die Blase. */
+const cleanGroupLive = (t: string) => cleanLive(t).replace(/\[\[\s*Fertig\s*\]\]/gi, '');
 
 /* Gruppenchat: the human and several agents in one conversation, each agent in a role for this group. */
 
@@ -201,7 +204,8 @@ export function GroupView({ s, g }: { s: State; g: GroupT }) {
   const openAp = s.approvals.filter((a) => a.status === 'open' && inGroup(a.runId));
   const running = !!g.live;
   const roleOf = (agentId: string) => g.members.find((m) => m.agentId === agentId)?.role;
-  useLayoutEffect(() => { const b = box.current; if (b && stick.current) b.scrollTop = b.scrollHeight; }, [msgs.length, live, openAp.length, cur?.steps.length, speaker?.agentId]);
+  const stickEnd = () => { const b = box.current; if (b && stick.current) b.scrollTop = b.scrollHeight; };
+  useLayoutEffect(stickEnd, [msgs.length, live, openAp.length, cur?.steps.length, speaker?.agentId]);
   useEffect(() => { if (document.visibilityState === 'visible') markSeen(seenKey(g), msgs.at(-1)?.ts ?? Date.now()); }, [g.id, msgs.length]);
   // Kam etwas, während der Tab im Hintergrund war: beim Zurückkommen gilt es als gelesen.
   useEffect(() => {
@@ -292,7 +296,7 @@ export function GroupView({ s, g }: { s: State; g: GroupT }) {
                   {steps.slice(-3).map((x, i, arr) => <li key={x.ts + x.label} className={i === arr.length - 1 ? 'cur' : ''}><time>{plus(x.ts - cur.startedAt)}</time><span>{x.label}</span></li>)}
                 </ol>
               )}
-              {live && cleanLive(live) ? <div className="bub streaming"><Md text={cleanLive(live).replace(/\[\[\s*Fertig\s*\]\]/gi, '')} /></div> : null}
+              {cur && <LiveBubble agentId={cur.agentId} clean={cleanGroupLive} onGrow={stickEnd} />}
             </div>
           )}
           {openAp.map((a) => <ApprovalCard key={a.id} s={s} a={a} compact />)}

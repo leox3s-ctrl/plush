@@ -1,5 +1,6 @@
 import { createClient, type AuthError, type EmailOtpType, type Session } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
+import { clearSnapshot } from './snapshot';
 
 /**
  * Anmeldung über Supabase Auth. Ohne VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY ist sie aus
@@ -27,6 +28,8 @@ export const setNotice = (notice?: Notice) => set({ notice });
 
 /** Aktuelles Access-Token, synchron (für EventSource und keepalive-Requests). */
 export const tokenNow = () => st.session?.access_token;
+/** Wer angemeldet ist ('' ohne Anmeldung). Der Start-Cache (snapshot.ts) gehört immer zu genau dieser Anmeldung. */
+export const userIdNow = () => st.session?.user?.id ?? '';
 /** Frisches Token für fetch; Supabase erneuert es bei Bedarf. */
 export async function authHeaders(): Promise<Record<string, string>> {
   if (!sb) return {};
@@ -132,6 +135,7 @@ export async function initAuth() {
 }
 
 export async function signOut() {
+  await clearSnapshot();
   // Scheitert die Abmeldung am Server (offline), wenigstens dieses Gerät abmelden; sonst wäre man nach dem Neuladen wieder drin.
   try {
     const { error } = (await sb?.auth.signOut()) ?? {};

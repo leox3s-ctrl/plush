@@ -146,8 +146,11 @@ final class WebController: NSObject {
         last = k;
         h.postMessage({ cmd: 'chrome', args: { top: t, bottom: b } }).catch(function () {});
       }
-      setInterval(send, 1000);
-      addEventListener('hashchange', function () { setTimeout(send, 60); });
+      // Selten nachsehen: jede Prüfung zwingt die Seite, Stile neu zu berechnen. Nach Seitenwechsel und Antippen
+      // (Blatt auf/zu) gezielt nachsehen, dazwischen alle 3 s als Rückfall.
+      setInterval(send, 3000);
+      addEventListener('hashchange', function () { setTimeout(send, 60); setTimeout(send, 420); });
+      addEventListener('touchend', function () { setTimeout(send, 380); }, { passive: true });
       send();
     })();
     """

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject, type KeyboardEvent as RKE } from 'react';
-import { call, callWithProgress, clock, dur, ago, type State, type AgentT, type MessageT, type ApprovalT, type RunT, type ThreadT, type Attachment, threadOf } from './api';
+import { call, callWithProgress, clock, dur, ago, type State, type AgentT, type MessageT, type ApprovalT, type RunT, type ThreadT, type Attachment, threadOf, useLiveText } from './api';
 import { Bot, BotLink, Icon, Md, Sheet, Fold } from './ui';
 import { Select } from './select';
 import { go, act, toast, modelOpts, modelShown, typing, calm, markSeen, openPanelView } from './bus';
@@ -41,6 +41,13 @@ function offered(t: string): string[] {
   return out.every((x) => x && x.length <= 48) ? out : [];
 }
 export const cleanLive = (t: string) => splitReplies(t).text.replace(/\[\[Reaktion:[^\]]*\]\]/g, '').replace(/\[\[[^\]]*$/, '').trimEnd();
+/** Mitlaufende Antwort eines Agenten. Liest den Text selbst (useLiveText), damit nur diese Blase pro Stück neu zeichnet, nicht der ganze Chat. */
+export function LiveBubble({ agentId, clean = cleanLive, onGrow }: { agentId: string; clean?: (t: string) => string; onGrow?: () => void }) {
+  const raw = useLiveText(agentId);
+  const text = raw ? clean(raw) : '';
+  useLayoutEffect(() => { onGrow?.(); }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  return text ? <div className="bub streaming"><Md text={text} /></div> : null;
+}
 export const plus = (ms: number) => (ms < 1000 ? '0 s' : dur(ms));
 // Ohne HTTPS gibt es navigator.clipboard nicht; dann soll eine Meldung kommen statt eines stillen Fehlers.
 // Der Aufruf bleibt synchron im Klick, sonst verweigert WebKit (Safari, Mac-App) das Schreiben mangels Nutzergeste.
@@ -583,7 +590,8 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
   const inThread = (runId: string) => { const r = s.runs.find((x) => x.id === runId); return !r || threadOf(r) === threadId; };
   const openAp = s.approvals.filter((a) => a.agentId === agent.id && a.status === 'open' && inThread(a.runId));
   const lastAgent = [...msgs].reverse().find((m) => m.from === 'agent');
-  useLayoutEffect(() => { const b = box.current; if (b && stick.current) b.scrollTop = b.scrollHeight; }, [msgs.length, live, openAp.length, cur?.steps.length]);
+  const stickEnd = () => { const b = box.current; if (b && stick.current) b.scrollTop = b.scrollHeight; };
+  useLayoutEffect(stickEnd, [msgs.length, live, openAp.length, cur?.steps.length]);
   /* Karten klappen animiert auf, Markdown und Bilder wachsen nach: am Ende kleben, solange niemand hochgescrollt hat. Auch wenn das Eingabefeld wächst. */
   useEffect(() => {
     const b = box.current;
@@ -719,7 +727,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
               {!g2 && (steps.length > 0 || !live || openAp.length > 0) && <LiveNow steps={steps} elapsed={cur ? plus(Date.now() - cur.startedAt) : '0 s'} since={cur?.startedAt} waiting={openAp.length ? (openAp[0].kind === 'question' ? 'wartet auf deine Antwort' : 'wartet auf dein Ja') : undefined} />}
               {cur && <LiveCards run={cur} hold={openAp.length > 0} />}
               <TeamBlock s={s} runs={kids(cur?.id)} />
-              {live && cleanLive(live) ? <div className="bub streaming"><Md text={cleanLive(live)} /></div> : null}
+              <LiveBubble agentId={agent.id} onGrow={stickEnd} />
             </div>
           )}
           {g2 ? openAp.length > 0 && <div className="ev-line wait-here"><span className="ev-ic"><Icon n="inbox" size={13} /></span><span className="ev-tx">{openAp.length === 1 ? (openAp[0].kind === 'question' ? 'Wartet auf deine Antwort' : 'Wartet auf dein Ja') : `${openAp.length} Anfragen warten auf dich`} · unten im Eingabefeld</span></div>

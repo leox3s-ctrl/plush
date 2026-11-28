@@ -238,3 +238,8 @@
 .m-list .m-swipe:last-child .m-row-t { border-bottom-color: transparent; }
 /* Hinweis mit „Rückgängig“ über der Reiterleiste. */
 .g2m.with-tabs .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+
+/* iPhone: Effekte ruhig stellen, die bei jedem Bild große Flächen neu malen (animierte Farbverläufe auf dem ganzen Chat,
+   umlaufende Ränder). Sie bleiben sichtbar, pulsieren aber nicht mehr; das Telefon hat dann Luft für Scrollen und Streaming. */
+.g2m .msgs[data-state] { animation: none; }
+.g2m .pchip.warn, .g2m .approval.active { animation: none; }

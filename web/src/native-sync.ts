@@ -4,7 +4,7 @@
  * Das iPhone bekommt zusätzlich den Stand für die Live-Aktivität (Dynamic Island und Sperrbildschirm).
  */
 import { useEffect, useRef } from 'react';
-import { call, currentStep, type AgentT, type ApprovalT, type State } from './api';
+import { call, currentStep, liveTextOf, type AgentT, type ApprovalT, type State } from './api';
 import { desk, inIOS } from './desktop';
 import { shapeOf, CHIEF_ID } from './ui';
 
@@ -36,7 +36,7 @@ function activityOf(s: State, offline: boolean) {
   const ag = top && s.agents.find((x) => x.id === top.agentId);
   const working = s.agents.filter((a) => a.id in s.live).slice(0, 3).map((a) => ({
     id: a.id, name: a.name, color: hex(a.isChief ? 'sun' : a.color), shape: shape(a), look: lookOf(a),
-    step: (currentStep(s, a.id) ?? s.live[a.id] ?? 'arbeitet …').replace(/\s+/g, ' ').slice(0, 90),
+    step: (currentStep(s, a.id) ?? (liveTextOf(a.id) || 'arbeitet …')).replace(/\s+/g, ' ').slice(0, 90),
   }));
   return {
     workspace: s.settings.workspace,

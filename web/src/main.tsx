@@ -43,4 +43,6 @@ if (tray) document.documentElement.classList.add('tw-tray');
 document.documentElement.classList.add('g2');
 // /oauth/authorize: Claude will sich verbinden (server/mcp.ts). Erst anmelden, dann erlauben.
 const consent = location.pathname === '/oauth/authorize';
+// iOS zeigt :active (Rückmeldung beim Antippen) nur, wenn irgendwo ein touchstart-Lauscher hängt.
+addEventListener('touchstart', () => {}, { passive: true });
 createRoot(document.getElementById('root')!).render(<Crash>{tray ? <TrayRoot /> : consent ? <AuthGate><ClaudeConsent /></AuthGate> : <AuthGate><App /></AuthGate>}</Crash>);
