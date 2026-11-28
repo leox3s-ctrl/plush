@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { call, type State, type ConnectorT, type CatalogT } from './api';
 import { Bot, Icon } from './ui';
-import { act, toast } from './bus';
+import { act, go, toast } from './bus';
 import { TelegramCard } from './telegram';
 import { MailForm } from './mailbox';
 import { LinkedInPanel } from './linkedin';
@@ -25,6 +25,19 @@ export function Glyph({ name, tone, logo }: { name: string; tone: string; logo?:
   return <span className={`cx-glyph c-${tone}`} aria-hidden="true">{initials(name)}</span>;
 }
 const ready = (c: ConnectorT) => (c.status ?? 'ready') === 'ready';
+/** Kann die Anmeldung direkt als Popup starten? Sonst braucht sie ein Formular auf der Verbindungsseite (LinkedIn-Konto, Postfach, eigene App, Zugangsdaten). */
+export function directLogin(s: State, c: ConnectorT) {
+  const entry = s.catalog.find((e) => e.id === c.catalogId);
+  if (viaComposio(c, entry)) return !ready(c);
+  return c.status === 'login' && entry?.native !== 'linkedin-session' && (c.kind !== 'imap' || c.mail?.oauth === 'google');
+}
+/** Über Composio: neue Verbindungen, und alte mit eigener App, deren Dienst der Katalog jetzt über Composio anbietet. Dann nie Client-ID und Secret abfragen. */
+const viaComposio = (c: ConnectorT, entry?: CatalogT) => c.auth === 'composio' || (c.auth === 'app' && entry?.auth === 'composio');
+/** Bringt eine noch nicht angemeldete Verbindung zur Anmeldung: Popup, wenn es geht, sonst die Verbindungsseite mit dieser Verbindung aufgeklappt. */
+export function signIn(s: State, c: ConnectorT) {
+  if (directLogin(s, c)) return void login(c);
+  go('connections/' + c.id);
+}
 /** Google tiles while the server has no Google client: same wording as GOOGLE_SOON in server/google.ts. */
 const SOON = 'Die Anmeldung mit Google ist hier noch nicht freigeschaltet. Bis dahin klappt Gmail über „E-Mail-Postfach“ mit einem App-Passwort.';
 
@@ -65,10 +78,17 @@ function firstLogin(con: ConnectorT, pre?: Window | null): Promise<'ok' | 'app' 
   });
 }
 
-export function Connections({ s }: { s: State }) {
+export function Connections({ s, focus }: { s: State; focus?: string }) {
   const [q, setQ] = useState('');
   const [aud, setAud] = useState<(typeof AUD)[number][0]>('all');
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(focus ?? null);
+  // Aus dem Agent-Panel hergeschickt (#/connections/<id>): diese Verbindung aufklappen und hinscrollen.
+  useEffect(() => {
+    if (!focus) return;
+    setOpen(focus);
+    const t = setTimeout(() => document.getElementById('cx-' + focus)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    return () => clearTimeout(t);
+  }, [focus]);
   const [custom, setCustom] = useState(false);
   /** Catalog entry of the mailbox being added (imap), or null. */
   const [mailNew, setMailNew] = useState<CatalogT | null>(null);
@@ -291,7 +311,7 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
   const users = s.agents.filter((a) => a.connectors.includes(c.id));
   const redirect = `${location.origin}/api/oauth/callback`;
   /** Über Composio (server/composio.ts): Anmeldung beim Dienst, kein Token. */
-  const composio = c.auth === 'composio';
+  const composio = viaComposio(c, entry);
   const canLogin = c.auth === 'oauth' || c.auth === 'app' || composio;
   const native = !composio && (c.url ?? '').startsWith('native:');
   /** LinkedIn-Konto: own panel with login, rules per action and waking on replies. */
@@ -334,7 +354,7 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
   const saveTok = (e: FormEvent) => { e.preventDefault(); if (tok.trim()) act(call('PATCH', `/connectors/${c.id}`, { token: tok, ...(c.catalogId ? {} : { header: hdr }) })).then((r) => r && (setTok(''), setTokOpen(false), toast('Token gespeichert.'))); };
 
   return (
-    <div className={'cx-row' + (open ? ' open' : '')}>
+    <div id={'cx-' + c.id} className={'cx-row' + (open ? ' open' : '')}>
       <div className="cx-line">
         <Glyph name={c.name} tone={area(entry?.cat)[0]} logo={entry?.logo ?? entry?.id} />
         <button className="grow cx-name" onClick={toggle} aria-expanded={open}>
@@ -343,8 +363,8 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
             ? <span className="cx-crew">{users.slice(0, 5).map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={18} />)}<small>{users.length === 1 ? users[0].name : `${users.length} Agenten`}</small></span>
             : <small className="faint">für keinen Agenten frei</small>}
         </button>
-        <span className={'cx-light ' + (ok ? 'ok' : 'warn')}><i />{ok ? 'bereit' : li ? (c.status === 'login' ? 'angehalten' : 'nicht angemeldet') : mailbox && !gmail ? 'Zugang prüfen' : c.status === 'app' ? 'App fehlt' : c.status === 'setup' ? 'Einrichtung fehlt' : 'Anmeldung nötig'}</span>
-        {c.status === 'login' && !li && (!mailbox || gmail) && <button className="btn small" onClick={() => login(c)}>Anmelden</button>}
+        <span className={'cx-light ' + (ok ? 'ok' : 'warn')}><i />{ok ? 'bereit' : li ? (c.status === 'login' ? 'angehalten' : 'nicht angemeldet') : mailbox && !gmail ? 'Zugang prüfen' : c.status === 'app' && !composio ? 'App fehlt' : c.status === 'setup' ? 'Einrichtung fehlt' : 'Anmeldung nötig'}</span>
+        {(c.status === 'login' || (composio && !ok)) && !li && (!mailbox || gmail) && <button className="btn small" onClick={() => login(c)}>Anmelden</button>}
         <button className="mini cx-chev" title="Details" aria-label={`${c.name} Details`} onClick={toggle}><Icon n="chev" size={15} /></button>
       </div>
       {open && (
@@ -356,7 +376,7 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
             })}
           </div>
 
-          {c.auth === 'app' && (
+          {c.auth === 'app' && !composio && (
             <form className="cx-app" onSubmit={saveApp}>
               <p>{entry?.note ?? 'Dieser Dienst verlangt eine eigene OAuth-App.'}</p>
               <div className="cx-redirect">
@@ -384,7 +404,7 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
           )}
           {li && <LinkedInPanel s={s} c={c} />}
           {mailbox && mailEdit && <MailForm con={c} done={() => setMailEdit(false)} cancel={() => setMailEdit(false)} />}
-          {entry?.note && !li && c.auth !== 'app' && c.auth !== 'fields' && (!mailbox || gmail) && <p className="cx-hint">{entry.note}</p>}
+          {entry?.note && !li && (c.auth !== 'app' || composio) && c.auth !== 'fields' && (!mailbox || gmail) && <p className="cx-hint">{entry.note}</p>}
           {c.error && !li && <p className="cx-hint bad">{c.error}</p>}
 
           {tokOpen && (

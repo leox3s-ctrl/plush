@@ -24,6 +24,8 @@ const BASE = (process.env.COMPOSIO_BASE_URL || 'https://backend.composio.dev/api
 const TIMEOUT = 20_000;
 export const composioKey = () => process.env.COMPOSIO_API_KEY?.trim() || '';
 export const composioConfigured = () => !!composioKey();
+/** Alte Verbindung mit eigener App (vor Composio angelegt), deren Dienst es inzwischen über Composio gibt: meldet sich darüber an. */
+export const composioReplaces = (con?: Connector) => con?.auth === 'app' && !!catalogEntry(con.catalogId ?? '')?.composio && composioConfigured();
 export const isComposio = (con?: Connector) => con?.auth === 'composio';
 export const COMPOSIO_NOTE = 'Anmeldung direkt beim Dienst, ohne Passwort oder Schlüssel in Teamwerk. Die Zugriffe laufen über den Dienst Composio (USA); Teamwerk speichert keine Zugangsdaten.';
 
@@ -170,7 +172,8 @@ export async function finishComposioLogin(q: Record<string, string>): Promise<Co
   saveSecrets(s);
   if (old && old !== p.account) void drop(old, false);
   sessions.delete(con.id);
-  Object.assign(con, { status: 'ready', error: undefined, connectedAt: Date.now(), ...(email ? { account: email } : {}) });
+  // auth/url: eine alte Verbindung mit eigener App wird dabei zur Composio-Verbindung.
+  Object.assign(con, { auth: 'composio', url: '', status: 'ready', error: undefined, connectedAt: Date.now(), ...(email ? { account: email } : {}) });
   upsert('connectors', con);
   log('Du', `verbindet ${entry.name}${email ? ' ' + email : ''}`);
   return con;

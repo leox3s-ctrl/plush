@@ -196,7 +196,7 @@ export function App() {
   else if (route === 'mitglieder') view = <Members s={s} />;
   else if (route === 'brain') view = <Brain s={s} />;
   else if (route === 'runs') view = <Runs s={s} id={arg} key={arg ?? 'list'} />;
-  else if (route === 'connections') view = <Connections s={s} />;
+  else if (route === 'connections') view = <Connections s={s} focus={arg} />;
   // Freiraum lebt in den Einstellungen; alte Adressen (#/freiraum, #/autopilot) führen dorthin.
   else if (route === 'settings' || route === 'provider' || route === 'freiraum' || route === 'autopilot') view = <Settings s={s} section={route === 'provider' ? 'modelle' : route === 'freiraum' || route === 'autopilot' ? 'freiraum' : arg} onKeys={() => setKeys(true)} models={<Provider s={s} />} freiraum={<Freiraum s={s} />} />;
   else if (route === 'vault') view = <Vault s={s} />;
@@ -264,7 +264,7 @@ function VwPage({ s, sec, arg, onKeys }: { s: State; sec: string; arg?: string; 
     case 'agenten': return <AgentsPage s={s} />;
     case 'gruppen': return <GroupsPage s={s} />;
     case 'mitglieder': return <Members s={s} />;
-    case 'verbindungen': return <Connections s={s} />;
+    case 'verbindungen': return <Connections s={s} focus={arg} />;
     case 'tresor': return <Vault s={s} />;
     default: return <Settings s={s} bare section={SET_SEC[sec] ?? 'team'} onKeys={onKeys} models={<Provider s={s} />} freiraum={<Freiraum s={s} />} />;
   }

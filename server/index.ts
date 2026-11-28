@@ -20,7 +20,7 @@ import { remove as removeComputer, status as computerStatus, stop as stopCompute
 import { handleUpgrade } from './vnc.ts';
 import { plan } from './onboarding.ts';
 import { saveVoice, MAX_VOICE_MS } from './voice.ts';
-import { startComposioLogin, finishComposioLogin, isComposioState, isComposio, disconnectComposio, withComposio } from './composio.ts';
+import { startComposioLogin, finishComposioLogin, isComposioState, isComposio, composioReplaces, disconnectComposio, withComposio } from './composio.ts';
 import { startLogin, finishLogin, setClient, forget, originOf, parseTokenHeader, clientMetadata } from './oauth.ts';
 import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender, mailAuth } from './mail.ts';
 import { parseCookieInput, connectSession, checkSession, applySettings, forgetSession, liSettings, LiError } from './linkedin.ts';
@@ -950,7 +950,7 @@ api.post('/connectors/:id/login', async (c) => {
   if (!con) return c.json({ error: 'Nicht gefunden' }, 404);
   const origin = originOf(c.req.url, (n) => c.req.header(n));
   if (isGoogleMail(con)) { try { return c.json({ url: startGoogleLogin(origin, con.id) }); } catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); } }
-  if (isComposio(con)) { try { return c.json({ url: await startComposioLogin(origin, con.catalogId ?? '', con.id) }); } catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); } }
+  if (isComposio(con) || composioReplaces(con)) { try { return c.json({ url: await startComposioLogin(origin, con.catalogId ?? '', con.id) }); } catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); } }
   if (con.kind === 'imap') return c.json({ error: 'Ein Postfach meldet sich mit Benutzername und Passwort an, nicht per Login-Seite.' }, 400);
   try { return c.json({ url: await startLogin(con, origin) }); }
   catch (e: any) { return c.json({ error: String(e.message ?? e), status: con.status }, 400); }

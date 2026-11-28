@@ -3,7 +3,7 @@ import { call, varNames, statusOf, cadence, type State, type AgentT, type VaultT
 import { Bot, Icon } from './ui';
 import { go, toast, act, modelOpts, modelShown, takePanelView } from './bus';
 import { Select } from './select';
-import { Glyph } from './connections';
+import { Glyph, signIn } from './connections';
 import { MODES, modeOf, agentModeOpts, setAgentMode } from './freiraum';
 
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
@@ -144,7 +144,10 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
             const login = (c.status ?? 'ready') !== 'ready';
             const entry = s.catalog?.find((x) => x.id === c.catalogId);
             const hint = login ? 'Braucht erst eine Anmeldung' : c.account && c.account !== c.name ? c.account : entry?.name !== c.name ? entry?.name : undefined;
-            return <SwitchRow key={c.id} glyph={<Glyph name={c.name} tone="slate" logo={entry?.logo ?? entry?.id} />} name={c.name} warn={login} hint={hint} on={agent.connectors.includes(c.id)} disabled={!admin} onClick={() => toggle('connectors', c.id)} />;
+            const on = agent.connectors.includes(c.id);
+            // Einschalten ohne Anmeldung: gleich zur Anmeldung, sonst steht der Schalter an und nichts geht.
+            const flip = () => { toggle('connectors', c.id); if (!on && login) signIn(s, c); };
+            return <SwitchRow key={c.id} glyph={<Glyph name={c.name} tone="slate" logo={entry?.logo ?? entry?.id} />} name={c.name} warn={login} hint={hint} on={on} disabled={!admin} onClick={flip} />;
           }) : <p className="ap-hint">Noch keine Verbindung im Team.</p>}
           {admin && <button className="btn ghost small ap-more" onClick={() => go('connections')}><Icon n="plus" size={13} />Dienst verbinden</button>}
         </div>}

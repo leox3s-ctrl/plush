@@ -39,7 +39,7 @@ export function legacyRoute(route: string, arg?: string): [string, string?] | nu
     case 'agents': return ['agenten'];
     case 'groups': return ['gruppen'];
     case 'mitglieder': return ['mitglieder'];
-    case 'connections': return ['verbindungen'];
+    case 'connections': return ['verbindungen', arg];
     case 'vault': return ['tresor'];
     case 'provider': return ['modelle'];
     case 'freiraum': case 'autopilot': return ['freiraum'];
