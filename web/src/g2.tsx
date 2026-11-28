@@ -11,7 +11,7 @@ import { GroupView, GroupSheet, Stack, groupUnread, seenKey } from './groups';
 import { Face, useMe } from './members';
 import { lookOf, shortRole, type Look } from './shell';
 import { softDelete, usePending } from './softdel';
-import { VW, actionGroups, filterGroups, flat, ActionList, openKeys, toggleTheme, isLight, vw, type Act } from './g2-actions';
+import { VW, ARBEIT, actionGroups, filterGroups, flat, ActionList, openKeys, toggleTheme, isLight, vw, type Act } from './g2-actions';
 
 // noVNC lädt erst, wenn jemand den Rechner eines Agenten öffnet.
 const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })));
@@ -52,6 +52,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
   const me = useMe(s);
   const [more, setMore] = useState<string | null>(null);
   const asks = openAsks(s);
+  const running = s.runs.filter((r) => !r.parentRunId && r.status === 'running').length;
   const admin = s.me?.role !== 'member';
   const chief = s.agents.find((a) => a.isChief);
   const team = s.agents.filter((a) => !a.isChief && !gone(a.id));
@@ -119,6 +120,19 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
       </div>
       <button className={'g2-srow' + (route === 'home' ? ' on' : '')} onClick={() => { go('home'); requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.g2-composer textarea')?.focus()); }} title="Neuer Chat"><Icon n="edit" size={17} /><span className="hide-col">Neuer Chat</span></button>
       <button className="g2-srow" onClick={onSearch} title="Chats durchsuchen (⌘K)"><Icon n="search" size={17} /><span className="hide-col">Chats durchsuchen</span><kbd className="hide-col">⌘K</kbd></button>
+      {/* Arbeit: was täglich anfällt, als eigene Seiten rechts. */}
+      <nav className="g2-work" aria-label="Arbeit">
+        {ARBEIT.map(([id, ic, label]) => {
+          const on = route === 'arbeit' && arg === id;
+          const n = id === 'freigaben' ? asks.length : id === 'aufgaben' ? running : 0;
+          return (
+            <button key={id} className={'g2-srow' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} onClick={() => vw(id)} title={label}>
+              <Icon n={ic} size={17} /><span className="hide-col">{label}</span>
+              {n > 0 && (id === 'freigaben' ? <span className="g2-badge" title="Offene Freigaben und Fragen">{n}</span> : <span className="g2-meta hide-col">{n} {n === 1 ? 'läuft' : 'laufen'}</span>)}
+            </button>
+          );
+        })}
+      </nav>
       <nav className="g2-chats">
         {agents.map(agentRow)}
         {groups.length > 0 && <div className="g2-day">Gruppenchats</div>}
@@ -128,7 +142,6 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
         <button className={'g2-me' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title="Profil, Verwaltung, Abmelden">
           <Face m={me} size={28} />
           <span className="hide-col grow"><b>{me.name}</b><small>{[s.settings.workspace, role].filter(Boolean).join(' · ')}</small></span>
-          {asks.length > 0 && <span className="g2-badge hide-col" title="Offene Freigaben und Fragen">{asks.length}</span>}
           <Icon n="dots" size={15} />
         </button>
       </div>
@@ -303,6 +316,18 @@ export function CommandPalette({ s, agent, close }: { s: State; agent?: AgentT; 
         </div>
         <div className="g2-pal-list"><ActionList groups={groups} idx={Math.min(i, items.length - 1)} setIdx={setI} pick={pick} /></div>
         <div className="g2-pfoot"><span>↑↓ wählen</span><span>Enter öffnen</span><span>Im Eingabefeld zeigt „/“ dieselben Aktionen</span></div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Arbeit: eine bestehende Seite rechts neben der Seitenleiste ---------------- */
+export function G2Page({ children }: { children: ReactNode }) {
+  return (
+    <div className="g2-view">
+      <div className="g2-col-main">
+        <header className="g2-top"><span className="grow" /><ThemeBtn /></header>
+        <div className="g2-vw-main g2-page"><div className="g2-page-in">{children}</div></div>
       </div>
     </div>
   );

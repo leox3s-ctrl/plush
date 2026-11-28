@@ -31,8 +31,8 @@ import { Setup, useSetupNeeded, restartSetup } from './onboarding';
 import { Home, useNarrow, NARROW } from './home';
 import { AgentsPage, TasksPage, ActivityPage, GroupsPage } from './dash';
 import { softDelete, usePending } from './softdel';
-import { G2Side, G2Home, G2AgentView, G2GroupView, CommandPalette, Verwaltung } from './g2';
-import { legacyRoute, VW_IDS } from './g2-actions';
+import { G2Side, G2Home, G2AgentView, G2GroupView, G2Page, CommandPalette, Verwaltung } from './g2';
+import { legacyRoute, VW_IDS, ARBEIT_IDS } from './g2-actions';
 
 function useRoute() {
   const [h, setH] = useState(location.hash || '#/');
@@ -44,7 +44,7 @@ function useStoredFlag(key: string, def: boolean): [boolean, (v: boolean) => voi
   return [v, (n) => { setV(n); try { localStorage.setItem(key, n ? '1' : '0'); } catch {} }];
 }
 /** Seiten, die die App kennt; alles andere führt zu den Chats. */
-const KNOWN = new Set(['verwaltung', 'home', 'agents', 'tasks', 'activity', 'groups', 'a', 'g', 'chats', 'inbox', 'routines', 'mitglieder', 'brain', 'runs', 'connections', 'settings', 'provider', 'freiraum', 'autopilot', 'vault']);
+const KNOWN = new Set(['verwaltung', 'arbeit', 'home', 'agents', 'tasks', 'activity', 'groups', 'a', 'g', 'chats', 'inbox', 'routines', 'mitglieder', 'brain', 'runs', 'connections', 'settings', 'provider', 'freiraum', 'autopilot', 'vault']);
 const STATUS: Record<Status, string> = { running: 'arbeitet', waiting: 'wartet auf dich', idle: 'bereit' };
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
 
@@ -97,8 +97,10 @@ export function App() {
   /* Ohne Adresse gleich den Chat mit der Koordination zeigen (schmal: die Chatliste), statt kurz eine leere Seite zu zeigen (die Adresse folgt per Effekt). */
   const raw = bare ? [narrow ? 'chats' : 'home'] : hashRoute;
   /* Breit: frühere Seiten (#/inbox, #/routines, #/settings/… ) öffnen die Verwaltung über dem Chat; die Adresse wird per Effekt ersetzt. */
-  const old = !narrow ? legacyRoute(raw[0], raw[1]) : null;
-  const [route0, arg0, sub0] = (old ? ['verwaltung', old[0], old[1]] : raw) as (string | undefined)[] as [string, string?, string?];
+  /* Frühere Adressen der Arbeit (auch #/verwaltung/aufgaben) führen auf die Arbeitsseiten (#/arbeit/<bereich>). */
+  const old = !narrow ? (raw[0] === 'verwaltung' && ARBEIT_IDS.has(raw[1] ?? '') ? [raw[1]!, raw[2]] as [string, string?] : legacyRoute(raw[0], raw[1])) : null;
+  const oldBase = old && ARBEIT_IDS.has(old[0]) ? 'arbeit' : 'verwaltung';
+  const [route0, arg0, sub0] = (old ? [oldBase, old[0], old[1]] : raw) as (string | undefined)[] as [string, string?, string?];
   /* #/hire opens the hiring dialog over whatever page you were on. */
   const hiring = route0 === 'hire';
   /* #/g/new opens the group dialog the same way. */
@@ -108,7 +110,7 @@ export function App() {
   const behind = useRef<string[]>([narrow ? 'chats' : 'home']);
   if (!hiring && !grouping && !managing) behind.current = raw;
   const [route, arg, sub] = hiring || grouping || managing ? behind.current : [route0, arg0, sub0];
-  useEffect(() => { if (old) location.replace(`#/verwaltung/${old[0]}${old[1] ? '/' + old[1] : ''}`); }, [old?.[0], old?.[1]]);
+  useEffect(() => { if (old) location.replace(`#/${oldBase}/${old[0]}${old[1] ? '/' + old[1] : ''}`); }, [old?.[0], old?.[1]]);
   // Die Hülle der breiten Ansicht setzt ihre Farben auf <html>, damit auch Dialoge außerhalb der App sie bekommen.
   useEffect(() => { document.documentElement.classList.toggle('g2', !narrow); }, [narrow]);
   const [nav, setNav] = useState(false);
@@ -170,8 +172,8 @@ export function App() {
   // Ohne Adresse öffnet Teamwerk den Chat mit der Koordination.
   useEffect(() => { if (s && (!location.hash || location.hash === '#/')) location.replace(matchMedia(NARROW).matches ? '#/chats' : '#/home'); }, [!!s]);
   // Unbekannte Adressen (auch die frühere Werkstatt, #/werkstatt) und gelöschte Agenten oder Gruppen führen zu den Chats.
-  const lost = !!s && !bare && !hiring && !grouping && (!KNOWN.has(route) || (route === 'a' && !agent) || (route === 'g' && !s.groups?.some((g) => g.id === arg)) || (managing && !VW_IDS.has(arg0 ?? '')));
-  useEffect(() => { if (lost) location.replace(managing ? '#/verwaltung/freigaben' : '#/chats'); }, [lost]);
+  const lost = !!s && !bare && !hiring && !grouping && (!KNOWN.has(route) || (route === 'a' && !agent) || (route === 'g' && !s.groups?.some((g) => g.id === arg)) || (route === 'arbeit' && !ARBEIT_IDS.has(arg ?? '')) || (managing && !VW_IDS.has(arg0 ?? '')));
+  useEffect(() => { if (lost) location.replace(managing ? '#/verwaltung/freigaben' : route === 'arbeit' ? '#/arbeit/freigaben' : '#/chats'); }, [lost]);
   // Die Chatliste gibt es nur schmal; im breiten Fenster führt #/chats zur Koordination (z. B. nach dem Drehen eines Tablets).
   useEffect(() => { if (s && !narrow && route === 'chats') location.replace('#/home'); }, [narrow, route, !!s]);
   if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? 'Der Server ist gerade nicht erreichbar. Teamwerk verbindet sich automatisch neu.' : 'Teamwerk startet …'}</p></div>;
@@ -197,12 +199,14 @@ export function App() {
   // Freiraum lebt in den Einstellungen; alte Adressen (#/freiraum, #/autopilot) führen dorthin.
   else if (route === 'settings' || route === 'provider' || route === 'freiraum' || route === 'autopilot') view = <Settings s={s} section={route === 'provider' ? 'modelle' : route === 'freiraum' || route === 'autopilot' ? 'freiraum' : arg} onKeys={() => setKeys(true)} models={<Provider s={s} />} freiraum={<Freiraum s={s} />} />;
   else if (route === 'vault') view = <Vault s={s} />;
+  else if (route === 'arbeit') view = <VwPage s={s} sec={arg ?? 'freigaben'} arg={sub} onKeys={() => setKeys(true)} />;
   else view = <Home s={s} menuOpen={wsm} onMenu={() => setWsm(!wsm)} />;
   if (!narrow) {
     const close = () => go(behind.current.filter(Boolean).join('/') || 'home');
     const wide = agent ? <G2AgentView s={s} agent={agent} rest={managing || hiring || grouping ? behind.current : raw} key={agent.id} />
       : route === 'g' && s.groups?.some((g) => g.id === arg) ? <G2GroupView s={s} g={s.groups.find((x) => x.id === arg)!} key={arg} />
-        : <G2Home s={s} />;
+        : route === 'arbeit' ? <G2Page><VwPage s={s} sec={arg!} arg={sub} onKeys={() => setKeys(true)} key={arg} /></G2Page>
+          : <G2Home s={s} />;
     return (
       <div className={'app g2' + (sideOn ? '' : ' g2-col')} ref={appRef}>
         <G2Side s={s} route={route} arg={arg} sub={sub} collapsed={!sideOn} toggle={() => setSideOn(!sideOn)} onSearch={() => setPal(true)} menu={wsm} onMenu={() => setWsm(!wsm)} />

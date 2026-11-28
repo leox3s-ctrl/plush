@@ -156,7 +156,6 @@ export function WorkspaceMenu({ s, close }: { s: State; close: () => void }) {
       </div>}
       <div className="wsm-group">
         {/* Breit: alles Weitere liegt in einem Fenster, der Verwaltung. */}
-        {!slim && item('inbox', 'Freigaben & Fragen', () => to('verwaltung/freigaben'), s.approvals.some((a) => a.status === 'open') ? <em className="wsm-n">{s.approvals.filter((a) => a.status === 'open').length}</em> : undefined)}
         {!slim && item('grid', 'Verwaltung', () => to('verwaltung/agenten'), <small>Agenten, Läufe, Regeln …</small>)}
         {item('gear', slim ? 'Einstellungen' : 'Teamwerk-Einstellungen', () => to(slim ? 'settings' : 'settings/team'))}
         {item('user', 'Mitglieder', () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}

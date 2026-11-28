@@ -404,3 +404,11 @@
 .g2-side.col .g2-srow { justify-content: center; padding: 0; }
 .g2-side.col .g2-me { justify-content: center; padding: 6px 0; }
 .g2-side.col .g2-me > .ic { display: none; }
+
+/* ---------------- Arbeit in der Seitenleiste und als Seite ---------------- */
+.g2-work { display: flex; flex-direction: column; gap: 2px; margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--g-line); }
+.g2-work .g2-srow > :is(.g2-badge, .g2-meta) { margin-left: auto; }
+.g2-side.col .g2-work .g2-srow { position: relative; }
+.g2-side.col .g2-work .g2-badge { position: absolute; top: 2px; right: 6px; margin: 0; }
+:root.g2 .g2-vw-main.g2-page { padding: 0 var(--s6) var(--s6); }
+.g2-page-in { max-width: 1120px; margin: 0 auto; }

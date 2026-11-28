@@ -13,15 +13,18 @@ import { inDesktop, inIOS } from './desktop';
 
 /** Bereiche der Verwaltung, in der Reihenfolge der Unterleiste. */
 export const VW: { g: string; items: [string, string, string][] }[] = [
-  { g: 'Arbeit', items: [['freigaben', 'inbox', 'Freigaben & Fragen'], ['aufgaben', 'task', 'Aufgaben'], ['aktivitaet', 'pulse', 'Aktivität'], ['laeufe', 'play', 'Läufe & Statistik'], ['automationen', 'clock', 'Automationen'], ['wissen', 'book', 'Wissen']] },
   { g: 'Team', items: [['agenten', 'smile', 'Agenten'], ['gruppen', 'chat', 'Gruppenchats'], ['mitglieder', 'user', 'Mitglieder']] },
   { g: 'Anbindung', items: [['verbindungen', 'plug', 'Verbindungen'], ['tresor', 'lock', 'Tresor'], ['modelle', 'cpu', 'Modelle']] },
   { g: 'Regeln', items: [['freiraum', 'shield', 'Freiraum'], ['benachrichtigungen', 'bell', 'Benachrichtigungen']] },
   { g: 'Für mich', items: [['profil', 'user', 'Profil'], ['darstellung', 'sun', 'Darstellung'], ...(inDesktop || inIOS ? [['desktop', 'cloud', inIOS ? 'iPhone-App' : 'Mac-App'] as [string, string, string]] : []), ['tasten', 'term', 'Tastenkürzel']] },
   { g: 'Teamwerk', items: [['allgemein', 'gear', 'Allgemein'], ['daten', 'runs', 'Daten & Nutzung']] },
 ];
+/** Die Arbeit liegt in der Seitenleiste und öffnet als eigene Seite (#/arbeit/<bereich>), nicht im Verwaltungsfenster. */
+export const ARBEIT: [string, string, string][] = [['freigaben', 'inbox', 'Freigaben & Fragen'], ['aufgaben', 'task', 'Aufgaben'], ['aktivitaet', 'pulse', 'Aktivität'], ['laeufe', 'play', 'Läufe & Statistik'], ['automationen', 'clock', 'Automationen'], ['wissen', 'book', 'Wissen']];
+export const ARBEIT_IDS = new Set(ARBEIT.map((x) => x[0]));
 export const VW_IDS = new Set(VW.flatMap((g) => g.items.map((x) => x[0])));
-export const vw = (sec: string) => go('verwaltung/' + sec);
+/** Öffnet einen Bereich: Arbeit als Seite, alles andere im Verwaltungsfenster. */
+export const vw = (sec: string) => go((ARBEIT_IDS.has(sec.split('/')[0]) ? 'arbeit/' : 'verwaltung/') + sec);
 
 /** Frühere Adressen führen in die Verwaltung: [Bereich, Unteradresse]. */
 const SETTINGS: Record<string, string> = { team: 'allgemein', profil: 'profil', darstellung: 'darstellung', modelle: 'modelle', freiraum: 'freiraum', benachrichtigungen: 'benachrichtigungen', daten: 'daten', desktop: 'desktop' };
