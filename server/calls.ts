@@ -82,7 +82,8 @@ async function place(c: Omit<Call, 'tries' | 'authed' | 'skip' | 'created'>): Pr
   if (placed.length >= p.maxPerHour) return `In der letzten Stunde gab es schon ${placed.length} Anrufe (Grenze ${p.maxPerHour}).`;
   const key = randomBytes(18).toString('base64url');
   calls.set(key, { ...c, tries: 0, authed: false, skip: new Set(), created: Date.now() });
-  const body = new URLSearchParams({ To: p.to, From: p.from, Url: hookUrl(key, 'start'), Method: 'POST', Timeout: '30' });
+  // Nur To, From und Url: Twilio-Testkonten lehnen weitere Angaben (Method, Timeout) ab. POST ist ohnehin Standard.
+  const body = new URLSearchParams({ To: p.to, From: p.from, Url: hookUrl(key, 'start') });
   try {
     const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${p.sid}/Calls.json`, {
       method: 'POST',

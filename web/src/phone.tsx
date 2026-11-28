@@ -56,7 +56,7 @@ export function PhoneSection({ s }: { s: State }) {
             <label>PIN fürs Telefon<input type="password" inputMode="numeric" autoComplete="off" value={f.pin} onChange={set('pin')} placeholder={p.hasPin ? 'gesetzt, neu eingeben zum Ändern' : '4 bis 8 Ziffern'} /></label>
           </div>
           <div className="ph-sub">Twilio</div>
-          <p className="mut small">Konto auf twilio.com anlegen, eine Telefonnummer kaufen (deutsche Nummern brauchen einen Adressnachweis) und Account SID und Auth Token aus der Console hier eintragen. Kosten trägt dein Twilio-Konto: Nummer etwa 1 bis 2 € im Monat, dazu wenige Cent pro Minute.</p>
+          <p className="mut small">Konto auf twilio.com anlegen. Das Testkonto bringt eine Nummer und Freiminuten mit (vor dem Anruf kommt eine kurze Ansage, dann eine Taste drücken). Später kostet eine eigene Nummer etwa 1 bis 2 € im Monat, dazu wenige Cent pro Minute. Account SID und Auth Token stehen auf der Startseite der Console.</p>
           <div className="ph-grid">
             <label>Account SID<input value={f.sid} onChange={set('sid')} placeholder="AC…" autoComplete="off" spellCheck={false} /></label>
             <label>Auth Token<input type="password" value={f.token} onChange={set('token')} placeholder={p.hasToken ? 'gespeichert, neu eingeben zum Ändern' : '32 Zeichen'} autoComplete="off" /></label>
