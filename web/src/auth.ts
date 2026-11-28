@@ -104,14 +104,29 @@ async function consumeUrl() {
   else if (code || tokenHash) set({ notice: { kind: 'ok', text: 'E-Mail bestätigt. Willkommen bei Teamwerk.' } });
 }
 
+/** Kam die Seite aus der iPhone-App nach dem QR-Code am PC (?pair=)? Code einlösen und damit anmelden (server/pair.ts). */
+async function consumePair() {
+  const code = new URLSearchParams(location.search).get('pair');
+  if (!code) return;
+  history.replaceState(null, '', location.pathname + (location.hash.startsWith('#/') ? location.hash : ''));
+  const r = await fetch(`/api/pair/${encodeURIComponent(code)}`, { method: 'POST' });
+  const j = (await r.json().catch(() => ({}))) as { error?: string; tokenHash?: string };
+  if (!r.ok) { set({ notice: { kind: 'err', text: j.error ?? 'Der QR-Code hat nicht funktioniert. Lass dir am PC einen neuen zeigen.' } }); return; }
+  if (!j.tokenHash) return; // Ohne Service-Role-Key bringt der Code nur die Adresse mit.
+  const { error } = await sb!.auth.verifyOtp({ token_hash: j.tokenHash, type: 'magiclink' });
+  set({ notice: error ? { kind: 'err', text: authMessage(error) } : { kind: 'ok', text: 'Mit dem PC verbunden. Du bist angemeldet.' } });
+}
+
 export async function initAuth() {
-  if (!sb) return;
+  // Den Code aus dem QR-Code immer einlösen (auch ohne Anmeldung), damit er sofort verbraucht ist und die Adresse sauber wird.
+  if (!sb) { try { await consumePair(); } catch { /* ohne Anmeldung gibt es nichts zu tun */ } return; }
   sb.auth.onAuthStateChange((event, session) => {
     const prev = st.session?.access_token;
     set({ session, ...(event === 'PASSWORD_RECOVERY' ? { mode: 'recovery' as Mode } : {}) });
     if (session?.access_token && prev && session.access_token !== prev) tokenSubs.forEach((f) => f());
   });
   try { await consumeUrl(); } catch (e) { set({ notice: { kind: 'err', text: authMessage(e as Error) } }); }
+  try { await consumePair(); } catch (e) { set({ notice: { kind: 'err', text: authMessage(e as Error) } }); }
   const { data } = await sb.auth.getSession();
   set({ session: data.session, ready: true });
 }

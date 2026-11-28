@@ -276,7 +276,7 @@ export function App() {
 }
 
 /** Ein Bereich der Verwaltung: bettet die bestehenden Seiten ein. */
-const SET_SEC: Record<string, string> = { allgemein: 'team', profil: 'profil', darstellung: 'darstellung', modelle: 'modelle', freiraum: 'freiraum', benachrichtigungen: 'benachrichtigungen', daten: 'daten', desktop: 'desktop' };
+const SET_SEC: Record<string, string> = { allgemein: 'team', profil: 'profil', darstellung: 'darstellung', modelle: 'modelle', freiraum: 'freiraum', benachrichtigungen: 'benachrichtigungen', daten: 'daten', desktop: 'desktop', handy: 'handy' };
 function VwPage({ s, sec, arg, onKeys }: { s: State; sec: string; arg?: string; onKeys: () => void }) {
   switch (sec) {
     case 'postfach': case 'freigaben': return <Postfach s={s} id={arg} />;

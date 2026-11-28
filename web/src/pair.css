@@ -1,0 +1,13 @@
+/* Einstellungen → Handy verbinden (pair.tsx) */
+.pair { display: flex; flex-direction: column; gap: 14px; }
+.pair-row { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+.pair-box { flex: none; width: 236px; height: 236px; padding: 8px; border-radius: 14px; background: #fff; display: grid; place-items: center; }
+.pair-qr { display: block; width: 220px; height: 220px; }
+.pair-ph { color: #606066; }
+.pair-ph .g2-spin { width: 22px; height: 22px; }
+.pair-steps { flex: 1 1 240px; margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5; color: var(--fg2); }
+.pair-steps b { color: var(--fg); font-weight: 600; }
+.pair-note { margin: 0; font-size: 13px; color: var(--mut); }
+.pair-note.bad { color: var(--bad); }
+.pair-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pair-foot .mut { flex: 1; min-width: 200px; }

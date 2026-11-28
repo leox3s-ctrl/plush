@@ -44,10 +44,13 @@ final class WebController: NSObject {
         #endif
     }
 
-    func load(_ server: URL) {
+    /// pair: Einmal-Code aus dem QR-Code am PC. Die Seite löst ihn ein und meldet sich damit an (web/src/auth.ts).
+    func load(_ server: URL, pair: String? = nil) {
         retry?.cancel()
         base = server
-        view.load(URLRequest(url: server.appendingPathComponent("app")))
+        var c = URLComponents(url: server.appendingPathComponent("app"), resolvingAgainstBaseURL: false)
+        if let pair { c?.queryItems = [URLQueryItem(name: "pair", value: pair)] }
+        view.load(URLRequest(url: c?.url ?? server.appendingPathComponent("app")))
     }
 
     func unload() {

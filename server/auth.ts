@@ -9,7 +9,7 @@ import { db, upsert, uid, actorStore, type Member } from './store.ts';
  */
 const BASE = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
 const SECRET = process.env.SUPABASE_JWT_SECRET?.trim();
-/** Optional: Service-Role-Key, nur damit „Konto löschen“ auch das Login bei Supabase entfernt. Nie an die Oberfläche. */
+/** Optional: Service-Role-Key, damit „Konto löschen“ auch das Login bei Supabase entfernt (QR-Anmeldung: pair.ts). Nie an die Oberfläche. */
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 const ALLOWED = (process.env.TEAMWERK_ALLOWED_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 export const authOn = !!BASE;
@@ -45,7 +45,7 @@ const keyFor: JWTVerifyGetKey = async (header, token) => {
 };
 
 /** Aufrufe von außen, die ihr eigenes Geheimnis mitbringen (Webhook-Token, OAuth-state). */
-const PUBLIC = [/^\/api\/hooks\/[^/]+$/, /^\/api\/mail\/inbound$/, /^\/api\/oauth\/callback$/, /^\/api\/oauth\/client-metadata$/];
+const PUBLIC = [/^\/api\/hooks\/[^/]+$/, /^\/api\/pair\/[^/]+$/, /^\/api\/mail\/inbound$/, /^\/api\/oauth\/callback$/, /^\/api\/oauth\/client-metadata$/];
 
 export const requireAuth: MiddlewareHandler = async (c, next) => {
   if (!authOn || PUBLIC.some((r) => r.test(c.req.path))) return next();

@@ -42,6 +42,9 @@ struct RootView: View {
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: model.loadError)
+            .alert("Verbinden hat nicht geklappt", isPresented: Binding(get: { model.pairError != nil }, set: { if !$0 { model.pairError = nil } })) {
+                Button("OK", role: .cancel) { model.pairError = nil }
+            } message: { Text(model.pairError ?? "") }
         } else {
             SetupView()
         }

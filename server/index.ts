@@ -2,6 +2,7 @@ import './env.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
+import { issuePair, redeemPair } from './pair.ts';
 import { requireAuth, assertSafeBind, authOn, isFixed, emailOk, nameFrom, deleteAuthUser } from './auth.ts';
 import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
@@ -1117,6 +1118,11 @@ api.post('/connectors/:id/linkedin-login', async (c) => {
     return c.json({ error: e instanceof LiError ? e.message : `Anmeldung geklappt, aber LinkedIn antwortet nicht wie erwartet: ${e?.message ?? e}` }, 400);
   }
 });
+
+// ---- Handy per QR-Code verbinden (pair.ts) ----
+api.post('/pair', (c) => { const m = actor(); return c.json(issuePair(m?.id ?? 'local', m?.email ?? '')); });
+// Öffentlich (auth.ts PUBLIC): der Einmal-Code ist das Geheimnis.
+api.post('/pair/:code', async (c) => { const r = await redeemPair(c.req.param('code')); return 'error' in r ? c.json(r, 400) : c.json(r); });
 
 // ---- tresor: values go in, never come out ----
 api.post('/vault', async (c) => { const r = createEntry(await c.req.json()); return typeof r === 'string' ? c.json({ error: r }, 400) : c.json(r); });

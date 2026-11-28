@@ -20,6 +20,8 @@ final class AppModel: ObservableObject {
     /// Seite lädt nicht (Server weg, kein Netz).
     @Published var loadError: String?
     @Published var chrome = Chrome()
+    /// Fehler beim Verbinden per QR-Code (Hinweis in der Einrichtung bzw. als Meldung über der Seite).
+    @Published var pairError: String?
 
     let web = WebController()
 
@@ -88,7 +90,7 @@ final class AppModel: ObservableObject {
     // MARK: Verbinden
 
     @discardableResult
-    func connect(_ input: String) async throws -> URL {
+    func connect(_ input: String, pair: String? = nil) async throws -> URL {
         let base = try Self.normalize(input)
         try await Self.probe(base)
         if base != server { LiveActivities.shared.endAll() }
@@ -98,7 +100,8 @@ final class AppModel: ObservableObject {
         loadError = nil
         online = nil
         chrome = Chrome()
-        web.load(base)
+        pairError = nil
+        web.load(base, pair: pair)
         return base
     }
 
@@ -138,7 +141,28 @@ final class AppModel: ObservableObject {
     /// teamwerk://<route> öffnet die Route der Web-App, etwa teamwerk://inbox, teamwerk://a/<agent>, teamwerk://settings/desktop.
     /// teamwerk://open öffnet nur die App (Live-Aktivität ohne bestimmtes Ziel).
     func open(url: URL) {
-        guard url.scheme == "teamwerk", server != nil, let host = url.host, host != "open" else { return }
+        guard url.scheme == "teamwerk" else { return }
+        if url.host == "connect" { pair(url); return }
+        guard server != nil, let host = url.host, host != "open" else { return }
         web.navigate(([host] + url.pathComponents.filter { $0 != "/" }).joined(separator: "/"))
+    }
+
+    // MARK: QR-Code vom PC
+
+    /// Ist das ein Teamwerk-QR-Code? teamwerk://connect?server=<Adresse>&code=<Einmal-Code>
+    nonisolated static func pairLink(_ text: String) -> (server: String, code: String?)? {
+        guard let c = URLComponents(string: text.trimmingCharacters(in: .whitespacesAndNewlines)), c.scheme == "teamwerk", c.host == "connect",
+              let server = c.queryItems?.first(where: { $0.name == "server" })?.value, !server.isEmpty else { return nil }
+        let code = c.queryItems?.first(where: { $0.name == "code" })?.value
+        return (server, code.flatMap { $0.range(of: "^[A-Za-z0-9._-]{16,120}$", options: .regularExpression) != nil ? $0 : nil })
+    }
+
+    /// Aus der Kamera-App (Link) oder dem Scanner in der Einrichtung: Server übernehmen und mit dem Code anmelden.
+    func pair(_ url: URL) {
+        guard let p = Self.pairLink(url.absoluteString) else { pairError = "Das ist kein QR-Code von Teamwerk."; return }
+        Task {
+            do { try await connect(p.server, pair: p.code) }
+            catch { pairError = error.localizedDescription }
+        }
     }
 }

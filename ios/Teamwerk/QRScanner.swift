@@ -1,0 +1,85 @@
+import SwiftUI
+import VisionKit
+
+/// QR-Code am PC scannen (Einstellungen → Handy verbinden). Erkennt nur Teamwerk-Links (teamwerk://connect?…)
+/// und meldet den ersten zurück. Ohne Kamera (Simulator, keine Erlaubnis) steht ein Hinweis auf die Kamera-App da.
+struct QRScanSheet: View {
+    var onCode: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var wrong = false
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.twBackground.ignoresSafeArea()
+                if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
+                    QRScanner { text in
+                        if AppModel.pairLink(text) != nil { dismiss(); onCode(text) } else { wrong = true }
+                    }
+                    .ignoresSafeArea(edges: .bottom)
+                    VStack {
+                        Spacer()
+                        Text(wrong ? "Das ist kein QR-Code von Teamwerk." : "Am PC: Einstellungen → Handy verbinden")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(wrong ? Color.glut : Color.twText)
+                            .padding(.horizontal, 16)
+                            .frame(height: 44)
+                            .background(Capsule().fill(Color.twBackground.opacity(0.85)))
+                            .padding(.bottom, 40)
+                    }
+                } else {
+                    VStack(spacing: 12) {
+                        Image(systemName: "camera").font(.system(size: 30)).foregroundStyle(Color.twMuted)
+                        Text("Die Kamera ist hier nicht verfügbar.")
+                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.twText)
+                        Text("Öffne die Kamera-App und halte sie auf den QR-Code am PC. Teamwerk öffnet sich dann von selbst. Oder erlaube Teamwerk in den Einstellungen den Zugriff auf die Kamera.")
+                            .font(.system(size: 14)).foregroundStyle(Color.twMuted).multilineTextAlignment(.center)
+                    }
+                    .padding(32)
+                }
+            }
+            .navigationTitle("QR-Code scannen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbarBackground(Color.twBackground, for: .navigationBar)
+        }
+        .preferredColorScheme(.dark)
+    }
+}
+
+private struct QRScanner: UIViewControllerRepresentable {
+    var found: (String) -> Void
+
+    func makeUIViewController(context: Context) -> DataScannerViewController {
+        let vc = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])], qualityLevel: .balanced, recognizesMultipleItems: false, isHighFrameRateTrackingEnabled: false, isHighlightingEnabled: true)
+        vc.delegate = context.coordinator
+        try? vc.startScanning()
+        return vc
+    }
+
+    func updateUIViewController(_ vc: DataScannerViewController, context: Context) {}
+
+    static func dismantleUIViewController(_ vc: DataScannerViewController, coordinator: Coordinator) { vc.stopScanning() }
+
+    func makeCoordinator() -> Coordinator { Coordinator(found: found) }
+
+    final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        let found: (String) -> Void
+        private var done = false
+        init(found: @escaping (String) -> Void) { self.found = found }
+
+        func dataScanner(_ s: DataScannerViewController, didAdd items: [RecognizedItem], allItems: [RecognizedItem]) { take(items) }
+        func dataScanner(_ s: DataScannerViewController, didTapOn item: RecognizedItem) { take([item]) }
+
+        private func take(_ items: [RecognizedItem]) {
+            guard !done else { return }
+            for case let .barcode(b) in items {
+                guard let text = b.payloadStringValue else { continue }
+                if AppModel.pairLink(text) != nil { done = true }
+                UINotificationFeedbackGenerator().notificationOccurred(done ? .success : .warning)
+                found(text)
+                return
+            }
+        }
+    }
+}

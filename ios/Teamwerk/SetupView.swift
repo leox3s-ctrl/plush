@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// Erster Start oder nach „Trennen“: Server-Adresse eingeben, gespeicherte Server antippen.
+/// Erster Start oder nach „Trennen“: QR-Code am PC scannen, Server-Adresse eingeben oder gespeicherte Server antippen.
 struct SetupView: View {
     @EnvironmentObject private var model: AppModel
     @State private var address = ""
     @State private var busy: String?
     @State private var error: String?
+    @State private var scan = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -29,6 +30,29 @@ struct SetupView: View {
                         .multilineTextAlignment(.center)
                         .padding(.bottom, 32)
 
+                    // Am schnellsten: QR-Code am PC (Einstellungen → Handy verbinden). Bringt Adresse und Anmeldung mit.
+                    Button { scan = true } label: {
+                        Label("QR-Code am PC scannen", systemImage: "qrcode.viewfinder")
+                            .font(.system(size: 16, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 50)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(TwButtonStyle())
+                    .disabled(busy != nil)
+                    Text("Am PC in Teamwerk: Einstellungen → Handy verbinden")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.twMuted)
+                        .padding(.top, 8)
+                        .padding(.bottom, 28)
+
+                    HStack(spacing: 12) {
+                        Rectangle().fill(Color.twLine).frame(height: 1)
+                        Text("oder").font(.system(size: 13)).foregroundStyle(Color.twDim)
+                        Rectangle().fill(Color.twLine).frame(height: 1)
+                    }
+                    .padding(.bottom, 20)
+
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Server-Adresse").font(.system(size: 13, weight: .medium)).foregroundStyle(Color.twMuted)
                         TextField("", text: $address, prompt: Text("teamwerk.firma.de").foregroundStyle(Color.twDim.opacity(0.7)))
@@ -39,7 +63,7 @@ struct SetupView: View {
                             .submitLabel(.go)
                             .focused($focused)
                             .onSubmit { connect(address) }
-                            .onChange(of: address) { error = nil }
+                            .onChange(of: address) { error = nil; model.pairError = nil }
                             .font(.system(size: 16, weight: .medium))
                             .foregroundStyle(Color.twText)
                             .padding(.horizontal, 14)
@@ -50,7 +74,7 @@ struct SetupView: View {
                     }
                     .padding(.bottom, 12)
 
-                    if let error {
+                    if let error = error ?? model.pairError {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
                             .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(Color.twBad)
@@ -67,7 +91,7 @@ struct SetupView: View {
                         .frame(height: 48)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(TwButtonStyle())
+                    .buttonStyle(TwButtonStyle(primary: false))
                     .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || busy != nil)
 
                     if !model.servers.isEmpty {
@@ -102,6 +126,12 @@ struct SetupView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $scan) {
+            QRScanSheet { text in
+                error = nil
+                if let u = URL(string: text) { model.pair(u) }
+            }
+        }
     }
 
     private func connect(_ input: String) {
