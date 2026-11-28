@@ -204,6 +204,9 @@ export const CATALOG: CatalogEntry[] = [
   // Automatisierung
   { id: 'zapier', name: 'Zapier', short: 'Brücke zu 9.000 weiteren Apps', cat: 'Automatisierung', url: 'https://mcp.zapier.com/api/v1/connect', auth: 'oauth', for: ['business', 'creator', 'life'],
     does: 'Brücke zu über 9.000 Apps, etwa Instagram, Lexoffice oder WhatsApp: alles, wofür es hier keinen eigenen Eintrag gibt.' },
+  { id: 'treg', name: 'treg', short: 'SEO-, Firmen- und Webdaten von 140 Anbietern', cat: 'Automatisierung', url: 'https://treg.to/mcp/', auth: 'oauth', for: ['business', 'creator'],
+    does: 'Holt Live-Daten von über 140 Anbietern: Suchbegriffe und Rankings, Backlinks, Firmendaten, Social-Media-Trends und Webseiteninhalte.',
+    note: 'Abgerechnet wird pro Abruf über dein Guthaben bei treg (1 $ Startguthaben, Preis steht vor jedem Abruf fest). Noch Early Access, Daten liegen in den USA: keine Kunden- oder Bewerberdaten darüber schicken.' },
 
   // Reisen & Alltag
   { id: 'otto', name: 'Otto Travel', short: 'Flüge und Hotels buchen', cat: 'Reisen & Alltag', url: 'https://api.ottotheagent.com/mcp', auth: 'oauth', for: ['business', 'life'],
