@@ -11,7 +11,7 @@ import { GroupView, GroupSheet, Stack, groupUnread, seenKey } from './groups';
 import { Face, useMe } from './members';
 import { lookOf, shortRole, type Look } from './shell';
 import { softDelete, usePending } from './softdel';
-import { VW, ARBEIT, actionGroups, filterGroups, flat, ActionList, openKeys, toggleTheme, isLight, vw, type Act } from './g2-actions';
+import { VW, ARBEIT, actionGroups, filterGroups, flat, ActionList, toggleTheme, isLight, vw, type Act } from './g2-actions';
 
 // noVNC lädt erst, wenn jemand den Rechner eines Agenten öffnet.
 const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })));
@@ -358,7 +358,7 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
             <Fragment key={g.g}>
               <div className="g2-vw-g">{g.g}</div>
               {g.items.map(([id, ic, label]) => (
-                <button key={id} className={sec === id ? 'on' : ''} aria-current={sec === id ? 'page' : undefined} onClick={() => (id === 'tasten' ? openKeys() : vw(id))}>
+                <button key={id} className={sec === id ? 'on' : ''} aria-current={sec === id ? 'page' : undefined} onClick={() => vw(id)}>
                   <Icon n={ic} size={15} /><span>{label}</span>
                   {id === 'freigaben' && open > 0 && <span className="g2-rt">{open}</span>}
                   {id === 'verbindungen' && conWarn && <i className="g2-warn" title="Eine Verbindung braucht eine Anmeldung" />}
