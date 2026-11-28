@@ -388,3 +388,20 @@ export function MPage({ s, tab, back, menu, onMenu, children }: { s: State; tab?
 /** Zurück-Ziel einer schmalen Seite: Arbeit gehört zum Team, Einstellungen & Co. zu den Chats. */
 export const backOf = (route: string, arg?: string) => (route === 'arbeit' && arg !== 'postfach' ? 'team' : 'chats');
 export const tabOf = (route: string, arg?: string): MTab | undefined => (route === 'chats' || route === 'home' ? 'chats' : route === 'team' ? 'team' : route === 'arbeit' && (arg === 'postfach' || arg === 'freigaben') ? 'postfach' : undefined);
+
+/* ---------------- Übergänge zwischen Seiten (wie in iOS) ---------------- */
+/** Art des Seitenwechsels: tiefer hinein schiebt von rechts, zurück schiebt nach rechts weg, zwischen Reitern blendet über. */
+export type NavKind = 'push' | 'pop' | 'fade' | null;
+const isTab = (r: string[]) => !r[0] || r[0] === 'chats' || r[0] === 'home' || r[0] === 'team' || (r[0] === 'arbeit' && (r[1] === 'postfach' || r[1] === 'freigaben'));
+/** Seite ohne Blätter und Dialoge: a/<id>/setup ist das Agent-Blatt über demselben Chat. */
+const screenOf = (r: string[]) => (r[0] === 'a' ? ['a', r[1], r[2] === 'setup' || r[2] === 'screen' ? '' : r[2] ?? ''].join('/') : r.slice(0, 3).join('/'));
+export function navKind(prev: string[], next: string[]): NavKind {
+  // Dialoge (Agent einstellen, Gruppenchat anlegen) haben eigene Animationen; der erste Sprung von „#/“ auch nicht.
+  if (!prev[0] || next[0] === 'hire' || prev[0] === 'hire' || (next[0] === 'g' && next[1] === 'new') || (prev[0] === 'g' && prev[1] === 'new')) return null;
+  if (screenOf(prev) === screenOf(next)) return null;
+  const dp = isTab(prev) ? 0 : 1, dn = isTab(next) ? 0 : 1;
+  if (dn > dp) return 'push';
+  if (dn < dp) return 'pop';
+  // Gleiche Ebene: anderes Gespräch, anderer Agent oder anderer Reiter.
+  return 'fade';
+}

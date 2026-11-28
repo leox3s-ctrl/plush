@@ -31,15 +31,31 @@ import { Setup, useSetupNeeded, restartSetup } from './onboarding';
 import { Home, useNarrow, NARROW } from './home';
 import { AgentsPage, TasksPage, ActivityPage, GroupsPage } from './dash';
 import { softDelete, usePending } from './softdel';
-import { MHome, MTeam, MAgentView, MGroupView, MPage, MTabs, tabOf, backOf } from './g2-mobile';
+import { MHome, MTeam, MAgentView, MGroupView, MPage, MTabs, tabOf, backOf, navKind } from './g2-mobile';
+import { flushSync } from 'react-dom';
 import { G2Side, G2Home, G2AgentView, G2GroupView, G2Page, CommandPalette, Verwaltung } from './g2';
 import { legacyRoute, VW_IDS, ARBEIT_IDS } from './g2-actions';
 import { Postfach, PostfachPop } from './postfach';
 
+const parts = (h: string) => h.replace(/^#\//, '').split('/');
 function useRoute() {
   const [h, setH] = useState(location.hash || '#/');
-  useEffect(() => { const f = () => setH(location.hash || '#/'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
-  return h.replace(/^#\//, '').split('/');
+  const cur = useRef(h);
+  useEffect(() => {
+    const f = () => {
+      const n = location.hash || '#/', p = cur.current;
+      cur.current = n;
+      // iPhone (schmal): Seitenwechsel schieben wie in iOS (View Transitions, g2-mobile.css). Breit und ohne Unterstützung sofort.
+      const html = document.documentElement;
+      const vt = (document as unknown as { startViewTransition?: (cb: () => void) => { finished: Promise<void> } }).startViewTransition;
+      const kind = html.classList.contains('g2m') && vt && !matchMedia('(prefers-reduced-motion: reduce)').matches ? navKind(parts(p), parts(n)) : null;
+      if (!kind) { setH(n); return; }
+      html.dataset.nav = kind;
+      vt!.call(document, () => flushSync(() => setH(n))).finished.finally(() => { if (cur.current === n) delete html.dataset.nav; });
+    };
+    addEventListener('hashchange', f); return () => removeEventListener('hashchange', f);
+  }, []);
+  return parts(h);
 }
 function useStoredFlag(key: string, def: boolean): [boolean, (v: boolean) => void] {
   const [v, setV] = useState(() => { try { const x = localStorage.getItem(key); return x === null ? def : x === '1'; } catch { return def; } });

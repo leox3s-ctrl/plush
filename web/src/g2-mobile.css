@@ -152,3 +152,18 @@
 :root.g2m .g2-chip { max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; }
 /* Im Blatt schließt „Fertig“ oben rechts; das kleine X des Panels wäre doppelt. */
 :root.g2m .m-sheet-body .apanel [aria-label='Details schließen'] { display: none; }
+
+/* ---------------- Seitenwechsel wie in iOS (View Transitions, gesetzt in App.tsx useRoute) ----------------
+   push: neue Seite schiebt von rechts herein, die alte rückt leicht nach links und dunkelt ab.
+   pop: umgekehrt. fade: zwischen Reitern und Gesprächen kurz überblenden. */
+:root[data-nav]::view-transition-old(root), :root[data-nav]::view-transition-new(root) { mix-blend-mode: normal; animation-duration: 0.36s; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); animation-fill-mode: both; }
+:root[data-nav='push']::view-transition-old(root) { animation-name: m-vt-back; }
+:root[data-nav='push']::view-transition-new(root) { animation-name: m-vt-in; box-shadow: -10px 0 30px rgba(0, 0, 0, 0.35); }
+:root[data-nav='pop']::view-transition-old(root) { animation-name: m-vt-in; animation-direction: reverse; z-index: 2; box-shadow: -10px 0 30px rgba(0, 0, 0, 0.35); }
+:root[data-nav='pop']::view-transition-new(root) { animation-name: m-vt-back; animation-direction: reverse; }
+:root[data-nav='fade']::view-transition-old(root) { animation: m-vt-fadeout 0.16s ease-out both; }
+:root[data-nav='fade']::view-transition-new(root) { animation: m-vt-fadein 0.2s ease-out both; }
+@keyframes m-vt-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes m-vt-back { from { transform: none; filter: brightness(1); } to { transform: translateX(-28%); filter: brightness(0.6); } }
+@keyframes m-vt-fadeout { to { opacity: 0; } }
+@keyframes m-vt-fadein { from { opacity: 0; } }
