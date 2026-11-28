@@ -139,18 +139,24 @@ final class WebController: NSObject {
         return getComputedStyle(document.body).backgroundColor;
       }
       function at(y) { return bg(document.elementFromPoint(innerWidth / 2, y)); }
+      // Jede Prüfung zwingt die Seite, alle Stile neu zu berechnen. Deshalb nie, solange ein Finger liegt oder eine
+      // Animation läuft (Zurückwischen, Seitenwechsel): Das ruckelt sonst genau dann. Gleich danach in Ruhe nachsehen.
+      var touching = false, calmAt = 0;
+      function busy() { return touching || Date.now() < calmAt || document.documentElement.hasAttribute('data-nav') || !!document.querySelector('.m-top.dragging'); }
       function send() {
         if (document.hidden || !document.body) return;
+        if (busy()) return;
         var t = at(1), b = at(innerHeight - 1), k = t + '|' + b;
         if (k === last) return;
         last = k;
         h.postMessage({ cmd: 'chrome', args: { top: t, bottom: b } }).catch(function () {});
       }
-      // Selten nachsehen: jede Prüfung zwingt die Seite, Stile neu zu berechnen. Nach Seitenwechsel und Antippen
-      // (Blatt auf/zu) gezielt nachsehen, dazwischen alle 3 s als Rückfall.
+      function later(ms) { calmAt = Math.max(calmAt, Date.now() + ms); setTimeout(send, ms + 20); }
+      addEventListener('touchstart', function () { touching = true; }, { passive: true });
+      addEventListener('touchend', function () { touching = false; later(600); }, { passive: true });
+      addEventListener('touchcancel', function () { touching = false; later(600); }, { passive: true });
+      addEventListener('hashchange', function () { later(600); });
       setInterval(send, 3000);
-      addEventListener('hashchange', function () { setTimeout(send, 60); setTimeout(send, 420); });
-      addEventListener('touchend', function () { setTimeout(send, 380); }, { passive: true });
       send();
     })();
     """
