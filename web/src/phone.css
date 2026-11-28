@@ -3,7 +3,15 @@
 .phone .ph-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .phone .ph-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--mut); }
 .phone .ph-grid .ph-wide { grid-column: 1 / -1; }
-.phone .ph-sub { font-size: 13px; font-weight: 600; color: var(--fg); margin-top: 6px; }
+.phone .ph-sub { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--fg); margin-top: 6px; }
+.phone .ph-sub .ic { color: var(--mut); }
 .phone .ph-form > p { margin: -6px 0 0; }
 .phone .ph-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .phone .ph-actions .mut { margin-left: auto; }
+
+.phone > .ph-h { display: flex; align-items: center; gap: 8px; }
+.phone > .ph-h .ic { color: var(--mut); }
+.phone .ph-l { display: inline-flex; align-items: center; gap: 6px; }
+.phone .ph-l .ic { opacity: .75; flex: none; }
+.phone .ph-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.phone .ph-base { display: inline-flex; align-items: center; gap: 5px; }

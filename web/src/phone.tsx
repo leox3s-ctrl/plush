@@ -8,6 +8,7 @@ import { toast } from './bus';
 import { Select } from './select';
 import { AdminOnly, canAdmin } from './members';
 import { Toggle } from './settings';
+import { Icon } from './ui';
 import './phone.css';
 
 type Phone = { on: boolean; to: string; mode: 'immediate' | 'delay' | 'agent'; delayMin: number; maxPerHour: number; sid: string; from: string; base?: string; hasToken: boolean; hasPin: boolean; missing: string[] };
@@ -34,15 +35,15 @@ export function PhoneSection({ s }: { s: State }) {
 
   return (
     <section className="card phone">
-      <h3>Anrufe aufs Handy</h3>
+      <h3 className="ph-h"><Icon n="phone" size={16} />Anrufe aufs Handy</h3>
       <AdminOnly s={s} what="die Anrufe" />
-      <Toggle on={p.on && ready} disabled={!admin || (!ready && !p.on)} title="Bei Freigaben anrufen" onClick={() => void save({ on: !p.on })}
+      <Toggle icon="bell" on={p.on && ready} disabled={!admin || (!ready && !p.on)} title="Bei Freigaben anrufen" onClick={() => void save({ on: !p.on })}
         sub={ready ? 'Du gibst deinen PIN ein und entscheidest per Taste: 1 Ja, 2 Nein, 3 Wiederholen, 0 Später. Nie in den Ruhezeiten.' : `Erst einrichten. Es fehlt: ${p.missing.join(', ')}.`} />
 
       {admin && (
         <form className="ph-form" onSubmit={submit}>
           <div className="ph-grid">
-            <label className="ph-wide">Wann anrufen
+            <label className="ph-wide"><span className="ph-l"><Icon n="clock" size={13} />Wann anrufen</span>
               <Select label="Wann anrufen" value={p.mode} onChange={(v) => void save({ mode: v })}
                 options={[
                   { value: 'delay', label: 'Wenn ich nicht reagiere', hint: 'Erst die Mitteilung, nach der Wartezeit der Anruf' },
@@ -50,22 +51,22 @@ export function PhoneSection({ s }: { s: State }) {
                   { value: 'agent', label: 'Nur wenn ein Agent es für nötig hält', hint: 'Oder wenn du ihm sagst „ruf mich an, wenn …“' },
                 ]} />
             </label>
-            {p.mode === 'delay' && <label>Wartezeit in Minuten<input type="number" min={1} max={240} value={f.delayMin} onChange={set('delayMin')} /></label>}
-            <label>Höchstens Anrufe pro Stunde<input type="number" min={1} max={10} value={f.maxPerHour} onChange={set('maxPerHour')} /></label>
-            <label>Deine Handynummer<input type="tel" autoComplete="tel" value={f.to} onChange={set('to')} placeholder="+49 170 1234567" /></label>
-            <label>PIN fürs Telefon<input type="password" inputMode="numeric" autoComplete="off" value={f.pin} onChange={set('pin')} placeholder={p.hasPin ? 'gesetzt, neu eingeben zum Ändern' : '4 bis 8 Ziffern'} /></label>
+            {p.mode === 'delay' && <label><span className="ph-l"><Icon n="hourglass" size={13} />Wartezeit in Minuten</span><input type="number" min={1} max={240} value={f.delayMin} onChange={set('delayMin')} /></label>}
+            <label><span className="ph-l"><Icon n="pulse" size={13} />Höchstens Anrufe pro Stunde</span><input type="number" min={1} max={10} value={f.maxPerHour} onChange={set('maxPerHour')} /></label>
+            <label><span className="ph-l"><Icon n="phone" size={13} />Deine Handynummer</span><input type="tel" autoComplete="tel" value={f.to} onChange={set('to')} placeholder="+49 170 1234567" /></label>
+            <label><span className="ph-l"><Icon n="lock" size={13} />PIN fürs Telefon</span><input type="password" inputMode="numeric" autoComplete="off" value={f.pin} onChange={set('pin')} placeholder={p.hasPin ? 'gesetzt, neu eingeben zum Ändern' : '4 bis 8 Ziffern'} /></label>
           </div>
-          <div className="ph-sub">Twilio</div>
+          <div className="ph-sub"><Icon n="cloud" size={14} />Twilio</div>
           <p className="mut small">Konto auf twilio.com anlegen. Das Testkonto bringt eine Nummer und Freiminuten mit (vor dem Anruf kommt eine kurze Ansage, dann eine Taste drücken). Später kostet eine eigene Nummer etwa 1 bis 2 € im Monat, dazu wenige Cent pro Minute. Account SID und Auth Token stehen auf der Startseite der Console.</p>
           <div className="ph-grid">
-            <label>Account SID<input value={f.sid} onChange={set('sid')} placeholder="AC…" autoComplete="off" spellCheck={false} /></label>
-            <label>Auth Token<input type="password" value={f.token} onChange={set('token')} placeholder={p.hasToken ? 'gespeichert, neu eingeben zum Ändern' : '32 Zeichen'} autoComplete="off" /></label>
-            <label>Twilio-Nummer<input type="tel" value={f.from} onChange={set('from')} placeholder="+49 30 1234567" autoComplete="off" /></label>
+            <label><span className="ph-l"><Icon n="user" size={13} />Account SID</span><input value={f.sid} onChange={set('sid')} placeholder="AC…" autoComplete="off" spellCheck={false} /></label>
+            <label><span className="ph-l"><Icon n="key" size={13} />Auth Token</span><input type="password" value={f.token} onChange={set('token')} placeholder={p.hasToken ? 'gespeichert, neu eingeben zum Ändern' : '32 Zeichen'} autoComplete="off" /></label>
+            <label><span className="ph-l"><Icon n="send" size={13} />Twilio-Nummer</span><input type="tel" value={f.from} onChange={set('from')} placeholder="+49 30 1234567" autoComplete="off" /></label>
           </div>
           <div className="ph-actions">
-            <button className="btn small" disabled={busy !== ''}>{busy === 'save' ? 'Speichert …' : 'Speichern'}</button>
-            <button type="button" className="btn ghost small" disabled={!ready || busy !== ''} onClick={test}>{busy === 'test' ? 'Ruft an …' : 'Testanruf'}</button>
-            {p.base && <span className="mut small">Twilio erreicht Teamwerk unter {p.base.replace(/^https?:\/\//, '')}</span>}
+            <button className="btn small" disabled={busy !== ''}><Icon n="check" size={13} />{busy === 'save' ? 'Speichert …' : 'Speichern'}</button>
+            <button type="button" className="btn ghost small" disabled={!ready || busy !== ''} onClick={test}><Icon n="phone" size={13} />{busy === 'test' ? 'Ruft an …' : 'Testanruf'}</button>
+            {p.base && <span className="mut small ph-base"><Icon n="globe" size={12} />Twilio erreicht Teamwerk unter {p.base.replace(/^https?:\/\//, '')}</span>}
           </div>
         </form>
       )}
