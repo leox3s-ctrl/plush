@@ -111,6 +111,8 @@ export type Message = {
   reminder?: boolean;
   /** Message in a group chat. User messages there have agentId ''. */
   groupId?: string;
+  /** Antwort auf eine frühere Nachricht: Kennung, wer sie geschrieben hat, und ein kurzer Auszug für das Zitat in der Blase. */
+  reply?: { id: string; who: string; text: string };
 };
 export type Run = {
   id: string; agentId: string; trigger: 'chat' | 'routine' | 'webhook' | 'handoff' | 'group'; title: string;

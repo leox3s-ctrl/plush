@@ -199,8 +199,12 @@ api.post('/agents/:id/computer/stop', async (c) => {
 });
 api.post('/agents/:id/message', async (c) => {
   const id = c.req.param('id');
-  const { text, files, threadId, voice } = await c.req.json();
+  const { text, files, threadId, voice, replyTo } = await c.req.json();
   if (threadId !== undefined && !db.threads.some((t) => t.id === threadId && t.agentId === id)) return c.json({ error: 'Dieses Gespräch gibt es nicht mehr.' }, 404);
+  // Antwort auf eine Nachricht aus demselben Agenten-Chat; ist sie inzwischen weg, geht der Auftrag ohne Zitat raus.
+  const orig = typeof replyTo === 'string' ? db.messages.find((m) => m.id === replyTo && m.agentId === id) : undefined;
+  const agentName = db.agents.find((a) => a.id === id)?.name ?? 'Agent';
+  const reply = orig && orig.text.trim() ? { id: orig.id, who: orig.from === 'user' ? (orig.by ?? actor()?.name ?? 'Du') : orig.from === 'agent' ? agentName : (orig.by ?? 'Teamwerk'), text: orig.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '').replace(/\n?[ \t]*\[\[[^\]]*\]\]\s*$/, '').trim().slice(0, 1500) } : undefined;
   if (!String(text ?? '').trim()) return c.json({ error: 'Der Auftrag ist leer.' }, 400);
   let spoken: { path: string; ms: number } | undefined;
   if (voice !== undefined) {
@@ -216,7 +220,7 @@ api.post('/agents/:id/message', async (c) => {
     if (!rels.includes(r.rel)) rels.push(r.rel);
   }
   if (isBusy(id)) return c.json({ error: 'Der Agent arbeitet gerade. Warte, bis er fertig ist, oder halte ihn an.' }, 409);
-  const run = startRun(id, String(text).trim(), { trigger: 'chat', files: rels, threadId, by: actor()?.name, voice: spoken });
+  const run = startRun(id, String(text).trim(), { trigger: 'chat', files: rels, threadId, by: actor()?.name, voice: spoken, reply });
   return run ? c.json(run) : c.json({ error: 'Agent nicht gefunden.' }, 404);
 });
 // Instruction from the live view: into the running run if there is one, otherwise a normal order (queued while busy).

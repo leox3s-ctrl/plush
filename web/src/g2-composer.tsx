@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { call, statusOf, type State, type AgentT, type ApprovalT, type RunT } from './api';
 import { Bot, Icon } from './ui';
 import { act, toast, go, modelOpts, modelShown, calm } from './bus';
-import { ApprovalCard, decideApproval, useAttach, UpChip, MAX_FILES, type ComposerApi, type Voice } from './chat';
+import { ApprovalCard, decideApproval, useAttach, UpChip, ReplyBar, MAX_FILES, type ComposerApi, type Voice, type ReplyT } from './chat';
 import { useRecorder, RecordBar, MicButton, canRecord } from './voice';
 import { agentModeOpts, modeOf, modeLabel, setAgentMode } from './freiraum';
 import { actionGroups, filterGroups, flat, ActionList, setActiveComposer, vw, type ComposerHook, type Act } from './g2-actions';
@@ -30,6 +30,9 @@ export type G2ComposerProps = {
   onTarget?: (id: string | null) => void;
   /** Startseite: mehrere Agenten mit @ gewählt → Gruppenchat mit ihnen anlegen. */
   onGroup?: (ids: string[], text: string) => void;
+  /** Chat: vorbereitete Antwort auf eine Nachricht (steht über dem Feld, geht mit dem nächsten Senden raus). */
+  reply?: ReplyT | null;
+  clearReply?: () => void;
 };
 
 type Pop = { kind: 'at' | 'slash' | 'clip'; q: string; start: number };
@@ -72,7 +75,7 @@ function Trace({ host, on }: { host: RefObject<HTMLDivElement | null>; on: boole
   return <svg ref={svg} className="g2-trace" aria-hidden="true"><rect ref={rect} /></svg>;
 }
 
-export function G2Composer({ s, agent, mode, busy = false, busyHere = false, elsewhere, asks = [], run, api, onSend, onTarget, onGroup }: G2ComposerProps) {
+export function G2Composer({ s, agent, mode, busy = false, busyHere = false, elsewhere, asks = [], run, api, onSend, onTarget, onGroup, reply, clearReply }: G2ComposerProps) {
   const home = mode === 'home';
   const [text, setText] = useState('');
   const [pop, setPop] = useState<Pop | null>(null);
@@ -126,8 +129,9 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
     // Arbeitet der Agent in diesem Chat: nachsteuern statt warten. Die Anweisung geht in den laufenden Auftrag.
     if (busyHere) {
       if (att.files.length) { toast('Dateien gehen erst mit dem nächsten Auftrag mit. Schick sie, sobald er fertig ist.'); return; }
-      const r = await act(call<{ how?: string }>('POST', `/agents/${agent.id}/instruct`, { text: body }));
-      if (r) { setText(''); toast(r.how === 'live' ? `${agent.name} liest es beim nächsten Schritt.` : `Kommt dran, sobald ${agent.name} fertig ist.`); }
+      // Eine vorbereitete Antwort geht als Zitat mit, damit der Agent weiß, worauf sich das bezieht.
+      const r = await act(call<{ how?: string }>('POST', `/agents/${agent.id}/instruct`, { text: reply ? `Zu ${reply.who === 'Du' ? 'meiner Nachricht' : 'deiner Nachricht'}: „${reply.text}“\n\n${body}` : body }));
+      if (r) { setText(''); clearReply?.(); toast(r.how === 'live' ? `${agent.name} liest es beim nächsten Schritt.` : `Kommt dran, sobald ${agent.name} fertig ist.`); }
       return;
     }
     if (busy) { toast(elsewhere ? `${agent.name} arbeitet gerade in „${elsewhere}“. Schick den Auftrag, sobald das fertig ist.` : `${agent.name} arbeitet gerade. Schick den Auftrag, sobald das fertig ist.`); return; }
@@ -137,7 +141,7 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   const stop = () => act(call<{ dropped: number }>('POST', `/agents/${agent.id}/stop`)).then((r) => { if (r) toast(r.dropped ? `Angehalten. ${r.dropped} ${r.dropped === 1 ? 'wartender Auftrag' : 'wartende Aufträge'} verworfen.` : `${agent.name} ist angehalten.`); });
 
   /* ---------- Schnittstellen nach außen ---------- */
-  if (api) (api as { current: ComposerApi | null }).current = { fill: (t) => { setText(t); ta.current?.focus(); }, send: (t) => void send(t), upload: att.upload, drag: setDrag };
+  if (api) (api as { current: ComposerApi | null }).current = { fill: (t) => { setText(t); ta.current?.focus(); }, send: (t) => void send(t), upload: att.upload, drag: setDrag, focus: () => ta.current?.focus() };
   const hook = useRef<ComposerHook | null>(null);
   useEffect(() => {
     const h: ComposerHook = { agent, fill: (t) => { setText(t); requestAnimationFrame(() => { const e = ta.current; if (e) { e.focus(); e.setSelectionRange(t.length, t.length); } }); }, voice: () => void vr.start(), pick: () => picker.current?.click() };
@@ -274,6 +278,7 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
             </button>
           )}
           {ask && <div className="g2-askbox"><ApprovalCard key={ask.id} s={s} a={ask} inline active nav={nav} onEdit={() => ta.current?.focus()} /></div>}
+          {reply && !ask && clearReply && <ReplyBar r={reply} onClose={clearReply} />}
           {(tagged.length > 0 || att.items.length > 0) && (
             <div className="g2-tags">
               {tagged.map((a) => <span key={a.id} className="g2-tag"><Bot color={a.color} seed={a.id} size={18} />@{a.name}<button aria-label={`${a.name} entfernen`} onClick={() => { const l = tags.filter((x) => x !== a.id); setTags(l); onTarget?.(l[0] ?? null); }}><Icon n="x" size={12} /></button></span>)}
@@ -291,6 +296,7 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
                   if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); runAct(items[Math.min(idx, items.length - 1)]); return; }
                 }
                 if (e.key === 'Escape' && (pop || menu)) { e.preventDefault(); e.stopPropagation(); closeAll(); return; }
+                if (e.key === 'Escape' && reply && clearReply) { e.preventDefault(); e.stopPropagation(); clearReply(); return; }
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
               }} />
             <div className="g2-bar">

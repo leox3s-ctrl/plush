@@ -506,3 +506,13 @@
   .wk-crumb { margin-left: 40px; }
   :root:root .wk-doc .wk-title { font-size: 24px; }
 }
+
+/* Antwort-Vorschläge unter der letzten Nachricht: ruhig, beim Überfahren füllt sich der Chip weich in der Akzentfarbe
+   und hebt sich leicht. Alles mit Übergang; das Einblenden hält den Endzustand nicht fest (sonst greift transform nicht). */
+:root.g2 .msgs .chip.reply { background: transparent; border: 1px solid var(--g-line2); color: var(--g-text2); font-weight: 500; box-shadow: none; animation-fill-mode: backwards;
+  transition: background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+:root.g2 .msgs .chip.reply:hover:not(:disabled) { background: var(--g-acc-soft); border-color: color-mix(in srgb, var(--g-acc) 42%, transparent); color: var(--g-text); box-shadow: 0 6px 18px -12px var(--g-acc); transform: translateY(-1px); }
+:root.g2 .msgs .chip.reply:active:not(:disabled) { transform: translateY(0) scale(0.97); transition-duration: 0.08s; }
+:root.g2 .msgs .chip.reply:focus-visible { outline: none; border-color: var(--g-acc); box-shadow: 0 0 0 3px var(--g-acc-soft); }
+:root.g2 .msgs .chip.reply kbd { transition: color 0.22s ease, border-color 0.22s ease; }
+@media (prefers-reduced-motion: reduce) { :root.g2 .msgs .chip.reply { transition: background-color 0.15s, border-color 0.15s, color 0.15s; } :root.g2 .msgs .chip.reply:hover:not(:disabled) { transform: none; } }

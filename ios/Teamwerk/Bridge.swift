@@ -1,3 +1,4 @@
+import UIKit
 import UserNotifications
 
 /// Befehle der Web-App (web/src/desktop.ts). Dieselben Namen wie in der Mac-App, damit web/src/native-sync.ts für beide gilt.
@@ -26,6 +27,11 @@ enum Bridge {
             return nil
         case "chrome":
             m.setChrome(top: a["top"] as? String, bottom: a["bottom"] as? String)
+            return nil
+        case "haptic":
+            // Kurzes Antippen, z. B. wenn eine Nachricht weit genug zum Antworten gewischt ist (web/src/chat.tsx).
+            let g = UIImpactFeedbackGenerator(style: (a["style"] as? String) == "light" ? .light : .medium)
+            g.impactOccurred()
             return nil
         case "open_main":
             if let r = a["route"] as? String { m.web.navigate(r) }

@@ -987,11 +987,13 @@ const TZ = process.env.TZ || 'Europe/Berlin';
 /** Datum und Uhrzeit für das Modell; steht in der Nachricht statt im System-Prompt, damit der Prompt-Cache hält. */
 const stamp = () => `[Jetzt: ${new Date().toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ })} Uhr, ${TZ}]`;
 
-export function startRun(agentId: string, prompt: string, o: { trigger: Run['trigger']; by?: string; depth?: number; parentRunId?: string; files?: string[]; threadId?: string; queue?: boolean; tgMsg?: number; skipIf?: () => boolean; voice?: { path: string; ms: number }; context?: string; attach?: Attachment[]; reportTo?: string }): Run | null {
+export function startRun(agentId: string, prompt: string, o: { trigger: Run['trigger']; by?: string; depth?: number; parentRunId?: string; files?: string[]; threadId?: string; queue?: boolean; tgMsg?: number; skipIf?: () => boolean; voice?: { path: string; ms: number }; context?: string; attach?: Attachment[]; reportTo?: string; reply?: Message['reply'] }): Run | null {
   const agent = db.agents.find((a) => a.id === agentId);
   if (!agent) return null;
   const files = o.files ?? [];
-  const said = o.voice ? `[Sprachnachricht, automatisch verschriftet. Einzelne Wörter können falsch verstanden sein.]\n${prompt}` : prompt;
+  const spoken = o.voice ? `[Sprachnachricht, automatisch verschriftet. Einzelne Wörter können falsch verstanden sein.]\n${prompt}` : prompt;
+  // Antwort auf eine bestimmte Nachricht: der Agent sieht vorher, worauf sich der Satz bezieht.
+  const said = o.reply ? `[Bezieht sich auf ${o.reply.who === agent.name ? 'deine Nachricht' : `die Nachricht von ${o.reply.who}`}:]\n${o.reply.text.split('\n').map((l) => '> ' + l).join('\n')}\n\n${spoken}` : spoken;
   // context: geht an den Agenten, steht aber nicht in der Blase (z. B. ein geteilter Lauf, der als Karte erscheint).
   const withCtx = o.context ? `${said}\n\n${o.context}` : said;
   const full = files.length ? `${withCtx}\n\nAngehängte Dateien in deinem Arbeitsordner:\n${files.map((f) => '- ' + f).join('\n')}` : withCtx;
@@ -1002,7 +1004,7 @@ export function startRun(agentId: string, prompt: string, o: { trigger: Run['tri
     const run: Run = { id: uid('r_'), agentId, threadId: thread.id, trigger: o.trigger, title: short(prompt, 90), status: 'running', startedAt: Date.now(), steps: [], ...(o.parentRunId ? { parentRunId: o.parentRunId } : {}), ...(o.tgMsg ? { tgMsg: o.tgMsg } : {}), ...(o.reportTo ? { reportTo: o.reportTo } : {}) };
     upsert('runs', run);
     // A group turn's prompt is Teamwerk talking to the agent; the group shows the conversation itself.
-    if (o.trigger !== 'group') post({ agentId, threadId: thread.id, from: o.trigger === 'chat' ? 'user' : 'handoff', by: o.by, text: prompt, runId: run.id, ...(attachments.length ? { attachments } : {}) });
+    if (o.trigger !== 'group') post({ agentId, threadId: thread.id, from: o.trigger === 'chat' ? 'user' : 'handoff', by: o.by, text: prompt, runId: run.id, ...(attachments.length ? { attachments } : {}), ...(o.reply ? { reply: { ...o.reply, text: short(o.reply.text, 280) } } : {}) });
     if (o.trigger === 'chat') log(o.by ?? 'Du', `Auftrag an ${agent.name}: ${short(prompt, 120)}`);
     void exec(agent, run, `${stamp()}\n${full}`, o.depth ?? 0, thread);
     return run;

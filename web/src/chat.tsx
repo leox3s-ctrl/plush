@@ -3,6 +3,7 @@ import { call, callWithProgress, clock, dur, ago, type State, type AgentT, type 
 import { Bot, BotLink, Icon, Md, Sheet, Fold } from './ui';
 import { Select } from './select';
 import { go, act, toast, modelOpts, modelShown, typing, calm, markSeen, openPanelView } from './bus';
+import { desk, inIOS } from './desktop';
 import { TaskPlan } from './task';
 import { saveSynced } from './sync';
 import { useRecorder, RecordBar, MicButton, VoiceNote, canRecord } from './voice';
@@ -54,6 +55,103 @@ function CopyBtn({ text }: { text: string }) {
   useEffect(() => { if (!done) return; const t = window.setTimeout(() => setDone(false), 1400); return () => window.clearTimeout(t); }, [done]);
   return <button className={'msg-copy' + (done ? ' done' : '')} title={done ? 'Kopiert' : 'Nachricht kopieren'} aria-label={done ? 'Kopiert' : 'Nachricht kopieren'} onClick={() => copy(text).then(setDone)}><Icon n={done ? 'check' : 'copy'} size={13} /></button>;
 }
+/* ---------------- antworten ---------------- */
+/** Worauf eine Nachricht antwortet: Kennung, wer sie geschrieben hat, kurzer Auszug. */
+export type ReplyT = { id: string; who: string; text: string };
+const snippet = (t: string) => t.replace(/\n\nAngehängte Dateien[\s\S]*$/, '').replace(/\[\[[^\]]*\]\]/g, '').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 240);
+const replyLabel = (r: ReplyT) => (r.who === 'Du' ? 'Antwort auf deine Nachricht' : `Antwort an ${r.who}`);
+/** Steht über dem Eingabefeld, solange eine Antwort vorbereitet ist. Esc oder × bricht ab. */
+export function ReplyBar({ r, onClose }: { r: ReplyT; onClose: () => void }) {
+  return (
+    <div className="reply-bar" key={r.id}>
+      <span className="rb-ic" aria-hidden="true"><Icon n="reply" size={14} /></span>
+      <span className="rb-tx"><b>{replyLabel(r)}</b><small>{r.text}</small></span>
+      <button type="button" className="rb-x" aria-label="Antwort abbrechen" title="Abbrechen (Esc)" onClick={onClose}><Icon n="x" size={13} /></button>
+    </div>
+  );
+}
+/** Springt zur zitierten Nachricht und lässt sie kurz aufleuchten. */
+function jumpTo(id: string) {
+  const el = document.querySelector<HTMLElement>(`.msg[data-mid="${CSS.escape(id)}"]`);
+  if (!el) { toast('Die Nachricht steht nicht mehr im Verlauf.'); return; }
+  el.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 1600);
+}
+/** Zitat über der eigenen Nachricht; ein Tipp springt zum Original. */
+function Quote({ r, me }: { r: ReplyT; me?: string }) {
+  return (
+    <button className="msg-quote" onClick={() => jumpTo(r.id)} title="Zur Nachricht springen">
+      <b>{r.who === me || r.who === 'Du' ? 'Du' : r.who}</b><span>{r.text}</span>
+    </button>
+  );
+}
+/**
+ * Auf dem Handy: Nachricht nach rechts wischen zum Antworten, wie bei WhatsApp. Die Blase folgt dem Finger, ab der
+ * Schwelle erscheint der Pfeil voll und das iPhone tippt kurz an; loslassen startet die Antwort, die Blase federt zurück.
+ * Der linke Rand (bis 28 px) bleibt dem Zurückwischen (g2-mobile.tsx).
+ */
+function useSwipeReply(box: RefObject<HTMLDivElement | null>, onReply: (id: string) => void) {
+  const cb = useRef(onReply);
+  cb.current = onReply;
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const AT = 56, MAX = 80;
+    let row: HTMLElement | null = null, x0 = 0, y0 = 0, dx = 0, on = false, armed = false, raf = 0;
+    const paint = () => {
+      raf = 0;
+      if (!row) return;
+      const d = dx < AT ? dx : Math.min(MAX, AT + (dx - AT) * 0.3);
+      row.style.transform = `translateX(${d.toFixed(1)}px)`;
+      row.style.setProperty('--sw', Math.min(1, d / AT).toFixed(3));
+    };
+    const start = (e: TouchEvent) => {
+      row = null;
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const tg = e.target as Element;
+      if (t.clientX <= 28 || tg.closest('pre, table, input, textarea, audio, [data-noswipe]')) return;
+      const r = tg.closest<HTMLElement>('.msg[data-reply]');
+      if (!r || !el.contains(r)) return;
+      row = r; x0 = t.clientX; y0 = t.clientY; dx = 0; on = false; armed = false;
+    };
+    const move = (e: TouchEvent) => {
+      if (!row) return;
+      const t = e.touches[0];
+      const mx = t.clientX - x0, my = t.clientY - y0;
+      if (!on) {
+        // Erst entscheiden: senkrecht scrollt der Verlauf, nach links passiert nichts, nach rechts wischt die Nachricht.
+        if ((Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) || mx < -8) { row = null; return; }
+        if (mx < 10) return;
+        on = true;
+        row.classList.add('swiping');
+      }
+      e.preventDefault();
+      dx = Math.max(0, mx - 10);
+      if (!armed && dx >= AT) { armed = true; row.classList.add('armed'); if (inIOS) void desk('haptic', { style: 'light' }); }
+      else if (armed && dx < AT) { armed = false; row.classList.remove('armed'); }
+      if (!raf) raf = requestAnimationFrame(paint);
+    };
+    const end = () => {
+      const r = row;
+      row = null;
+      if (!r || !on) return;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      r.classList.remove('swiping', 'armed');
+      r.style.transform = '';
+      r.style.removeProperty('--sw');
+      if (armed && r.dataset.mid) cb.current(r.dataset.mid);
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    return () => { if (raf) cancelAnimationFrame(raf); el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); };
+  }, []);
+}
+const SwipeIc = () => <span className="sw-ic" aria-hidden="true"><Icon n="reply" size={16} /></span>;
+
 const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Highlights @Name mentions of real teammates. */
@@ -305,7 +403,7 @@ export type UpItem = { key: string; name: string; size: number; p: number; path?
 let upSeq = 0;
 export type Voice = { path: string; ms: number };
 
-export type ComposerApi = { fill: (t: string) => void; send: (t: string) => void; upload: (list: FileList) => void; drag: (on: boolean) => void };
+export type ComposerApi = { fill: (t: string) => void; send: (t: string) => void; upload: (list: FileList) => void; drag: (on: boolean) => void; focus: () => void };
 /** Höchstens so viele Dateien nimmt der Server pro Auftrag an. */
 export const MAX_FILES = 10;
 /** Dateien anhängen: hochladen mit Fortschritt, abbrechen, nach dem Senden aufräumen. Für beide Eingabefelder (schmal und breit). */
@@ -350,7 +448,7 @@ export function useAttach(agentId: string) {
   return { items, files, loading, upload, clearSent, drop, reset };
 }
 
-function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State; agent: AgentT; busy: boolean; elsewhere?: string; waits?: boolean; api: RefObject<ComposerApi | null>; onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown> }) {
+function Composer({ s, agent, busy, elsewhere, waits, api, onSend, reply, clearReply }: { s: State; agent: AgentT; busy: boolean; elsewhere?: string; waits?: boolean; api: RefObject<ComposerApi | null>; onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown>; reply?: ReplyT | null; clearReply: () => void }) {
   const [text, setText] = useState('');
   const { items, files, loading, upload, clearSent, drop } = useAttach(agent.id);
   const [drag, setDrag] = useState(false);
@@ -380,7 +478,7 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
     onSend(t.trim(), files.map((f) => f.path)).then((ok) => { if (ok) { setText(''); clearSent(); sg.close(); } });
   };
   // Die Vorschläge stehen im leeren Chat oben; sie füllen oder senden über diese Schnittstelle. Dateien, die auf den Verlauf fallen, landen auch hier.
-  (api as { current: ComposerApi | null }).current = { fill: (t) => { setText(t); ta.current?.focus(); }, send: (t) => send(t), upload, drag: setDrag };
+  (api as { current: ComposerApi | null }).current = { fill: (t) => { setText(t); ta.current?.focus(); }, send: (t) => send(t), upload, drag: setDrag, focus: () => ta.current?.focus() };
   return (
     <div className="composer">
       <div className="composer-in">
@@ -390,6 +488,7 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
           onDrop={(e) => { setDrag(false); if (e.dataTransfer.files.length) { e.preventDefault(); upload(e.dataTransfer.files); } }}>
           {sg.menu}
           {drag && <div className="drop-veil" aria-hidden="true"><span className="drop-ic"><Icon n="file" size={18} /><Icon n="file" size={18} /></span><b>Loslassen zum Anhängen</b><span className="mut">bis zu {MAX_FILES} Dateien, je 10 MB</span></div>}
+          {reply && <ReplyBar r={reply} onClose={clearReply} />}
           {items.length > 0 && (
             <div className="up-row">
               {items.map((f) => <UpChip key={f.key} f={f} onRemove={() => drop(f)} />)}
@@ -404,7 +503,7 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend }: { s: State;
               if (!d.files.length || (d.types.includes('text/html') && d.getData('text/plain').trim())) return;
               e.preventDefault(); upload(d.files);
             }}
-            onKeyDown={(e) => { if (sg.onKey(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
+            onKeyDown={(e) => { if (sg.onKey(e)) return; if (e.key === 'Escape' && reply) { e.preventDefault(); clearReply(); return; } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
             onBlur={() => setTimeout(sg.close, 120)} />
           <div className="input-row">
             <Select variant="bare" placement="up" label="Modell" value={modelShown(s, agent.model)} options={modelOpts(s, true)} onChange={(v) => act(call('PATCH', `/agents/${agent.id}`, { model: v }))} />
@@ -468,7 +567,7 @@ function HeavyBase({ agent, thread }: { agent: AgentT; thread?: ThreadT }) {
 
 /* ---------------- the conversation ---------------- */
 /** Was das breite Eingabefeld (g2-composer.tsx) vom Chat braucht: Zustand des Agenten, offene Anfragen, laufender Lauf, Senden. */
-export type ChatComposerCtx = { busy: boolean; busyHere: boolean; elsewhere?: string; asks: ApprovalT[]; run?: RunT; api: RefObject<ComposerApi | null>; onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown>; threadId: string };
+export type ChatComposerCtx = { busy: boolean; busyHere: boolean; elsewhere?: string; asks: ApprovalT[]; run?: RunT; api: RefObject<ComposerApi | null>; onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown>; threadId: string; reply?: ReplyT | null; clearReply: () => void };
 /** g2: breite Ansicht. Dann stehen Freigaben und Fortschritt im Eingabefeld statt als Karten im Verlauf. */
 export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; threadId: string; g2?: (c: ChatComposerCtx) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
@@ -517,12 +616,27 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
   const composer = useRef<ComposerApi | null>(null);
   /* Doppelklick oder zweimal Enter schickt nicht zweimal (der zweite Versuch käme sonst als Fehler zurück). */
   const sending = useRef(false);
+  /* Antworten: über ⤺ an der Nachricht oder per Wischen auf dem Handy. Die Antwort geht mit dem nächsten Auftrag raus. */
+  const [reply, setReply] = useState<ReplyT | null>(null);
+  const startReply = (id: string) => {
+    const m = msgs.find((x) => x.id === id);
+    if (!m) return;
+    const who = m.from === 'user' ? (m.by && m.by !== s.me?.name ? m.by : 'Du') : m.from === 'agent' ? agent.name : (m.by?.replace(/^Übergabe von /, '') ?? 'Teamwerk');
+    setReply({ id, who, text: snippet(m.from === 'agent' ? splitReplies(m.text).text : m.text) });
+    requestAnimationFrame(() => composer.current?.focus());
+  };
+  useSwipeReply(box, startReply);
   const send = async (text: string, files: string[] = [], voice?: Voice) => {
     if (sending.current) return undefined;
     sending.current = true; stick.current = true;
-    try { return await act(call('POST', `/agents/${agent.id}/message`, { text, ...(files.length ? { files } : {}), ...(voice ? { voice } : {}), ...(known ? { threadId } : {}) })); }
+    try {
+      const r = await act(call('POST', `/agents/${agent.id}/message`, { text, ...(files.length ? { files } : {}), ...(voice ? { voice } : {}), ...(known ? { threadId } : {}), ...(reply ? { replyTo: reply.id } : {}) }));
+      if (r) setReply(null);
+      return r;
+    }
     finally { sending.current = false; }
   };
+  const replyBtn = (m: MessageT) => <button className="msg-copy msg-reply" title="Antworten" aria-label="Auf diese Nachricht antworten" onClick={() => startReply(m.id)}><Icon n="reply" size={13} /></button>;
   const runOf = (id?: string) => s.runs.find((r) => r.id === id);
   const kids = (runId?: string) => (runId ? s.runs.filter((r) => r.parentRunId === runId) : []);
   const fileRefs = (m: MessageT) => (m.attachments ?? []).filter((a): a is Extract<Attachment, { kind: 'file' }> => a.kind === 'file').map((a) => ({ agentId: m.agentId, path: a.path, name: a.name }));
@@ -533,14 +647,16 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
       const fs = fileRefs(m);
       const vo = m.attachments?.find((a): a is Extract<Attachment, { kind: 'voice' }> => a.kind === 'voice');
       return (
-        <div key={m.id} className="msg me">
+        <div key={m.id} className="msg me" data-mid={m.id} data-reply="">
+          <SwipeIc />
           {m.by && m.by !== s.me?.name && <span className="msg-by">{m.by}</span>}
+          {m.reply && <Quote r={m.reply} me={s.me?.name} />}
           {vo ? <div className="bub voice"><VoiceNote agentId={m.agentId} path={vo.path} ms={vo.ms} /><p className="vn-said" title="Automatisch verschriftet">{m.text}</p></div>
             : <div className="bub"><Mentions s={s} text={m.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '')} /></div>}
           {m.reaction && <span className="react" role="img" aria-label={`Reaktion von ${agent.name}: ${m.reaction}`} title={`Reaktion von ${agent.name}`}>{m.reaction}</span>}
           {fs.length > 0 && <div className="files mine">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} />)}</div>}
           {m.attachments?.map((x) => (x.kind === 'run' ? <SharedRunCard key={x.runId} s={s} runId={x.runId} title={x.title} agentId={x.agentId} /> : null))}
-          {m.text.trim() && <span className="meta"><CopyBtn text={m.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '')} /></span>}
+          <span className="meta">{replyBtn(m)}{m.text.trim() && <CopyBtn text={m.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '')} />}</span>
         </div>
       );
     }
@@ -548,10 +664,11 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
     if (m.from === 'handoff') {
       const src = s.agents.find((a) => a.name === m.by?.replace(/^Übergabe von /, ''));
       return (
-        <div key={m.id} className="msg">
+        <div key={m.id} className="msg" data-mid={m.id} data-reply="">
+          <SwipeIc />
           <span className="who-line">{src ? <BotLink agent={src} size={26} /> : <Icon n="arrow" size={14} />}<b>{m.by}</b><time>{clock(m.ts)}</time></span>
           <Fold className="bub ghost" text={m.text} />
-          <span className="meta"><CopyBtn text={m.text} /></span>
+          <span className="meta">{replyBtn(m)}<CopyBtn text={m.text} /></span>
         </div>
       );
     }
@@ -561,7 +678,8 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
     const children = kids(m.runId);
     const isLast = m === lastAgent && !busy && !openAp.length;
     return (
-      <div key={m.id} className="msg agent">
+      <div key={m.id} className="msg agent" data-mid={m.id} {...(text ? { 'data-reply': '' } : {})}>
+        {text && <SwipeIc />}
         <span className="who-line"><BotLink agent={agent} size={26} /><b>{agent.name}</b><time>{clock(m.ts)}</time>
           {m.steps?.length ? <details className="steps"><summary><Icon n="chev" size={12} />{m.steps.length} {m.steps.length === 1 ? 'Schritt' : 'Schritte'}{r?.endedAt ? ` · ${dur(r.endedAt - r.startedAt)}` : ''}</summary><ol>{m.steps.map((x, i) => <li key={i}><time>{r ? plus(x.ts - r.startedAt) : ''}</time><span><span className={'st-ic' + (x.ok === false ? ' no' : '')} title={x.ok === false ? 'Nicht ausgeführt' : undefined}><Icon n={stepIcon(x)} size={12} /></span>{x.label}</span></li>)}</ol></details> : null}
         </span>
@@ -571,7 +689,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
         <ConnectCards s={s} agent={agent} atts={m.attachments} last={isLast} busy={agentBusy} send={send} />
         <TeamBlock s={s} runs={children} />
         {isLast && options.length > 0 && <div className="replies">{options.map((o) => <button key={o} className="chip reply" disabled={agentBusy} title={agentBusy ? `Erst wenn ${agent.name} fertig ist` : undefined} onClick={() => send(o)}>{o}</button>)}</div>}
-        <span className="meta">{text ? <CopyBtn text={text} /> : null}{r ? <a href={'#/runs/' + r.id}>Lauf ansehen</a> : null}</span>
+        <span className="meta">{text ? <>{replyBtn(m)}<CopyBtn text={text} /></> : null}{r ? <a href={'#/runs/' + r.id}>Lauf ansehen</a> : null}</span>
       </div>
     );
   };
@@ -609,8 +727,8 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
       </div>
       {elsewhere && <div className="elsewhere"><span className="dot live" /><span className="grow">{agent.name} arbeitet gerade in <b>„{elsewhere.title}“</b>. Neue Aufträge hier gehen, sobald das fertig ist.</span><button className="btn ghost small" onClick={() => go(elsewhere.groupId ? `g/${elsewhere.groupId}` : `a/${agent.id}/${elsewhere.id}`)}>Ansehen</button></div>}
       {!busy && <HeavyBase agent={agent} thread={s.threads?.find((t) => t.id === threadId)} />}
-      {g2 ? g2({ busy: agentBusy, busyHere: busy, elsewhere: elsewhere?.title, asks: openAp, run: busy ? cur : undefined, api: composer, onSend: send, threadId })
-        : <Composer s={s} agent={agent} busy={agentBusy} elsewhere={elsewhere?.title} waits={busy && openAp.length > 0} api={composer} onSend={send} />}
+      {g2 ? g2({ busy: agentBusy, busyHere: busy, elsewhere: elsewhere?.title, asks: openAp, run: busy ? cur : undefined, api: composer, onSend: send, threadId, reply, clearReply: () => setReply(null) })
+        : <Composer s={s} agent={agent} busy={agentBusy} elsewhere={elsewhere?.title} waits={busy && openAp.length > 0} api={composer} onSend={send} reply={reply} clearReply={() => setReply(null)} />}
       {preview && <FilePreview f={preview} close={() => setPreview(null)} />}
     </>
   );
