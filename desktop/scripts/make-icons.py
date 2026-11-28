@@ -1,5 +1,6 @@
-"""Zeichnet die Icons der Desktop-App ohne Zusatzpakete: App-Icon (1024 px) und Menüleisten-Symbol (Template).
-Form wie das Favicon der App: Sechseck mit zwei Augen (Bot „nut“). Danach: npx tauri icon src-tauri/icons/source.png"""
+"""Zeichnet das Menüleisten-Symbol der Desktop-App (Template, schwarz mit Alpha) ohne Zusatzpakete:
+die Plüsch-Figur als Kuppel, die Augen ausgestanzt. Das App-Icon selbst rendert render-app-icon.py.
+app_icon() unten ist das alte Sechseck-Icon und wird nicht mehr geschrieben."""
 import struct, zlib, os
 
 HEX = [(11, 4.5), (29, 4.5), (37.5, 20), (29, 35.5), (11, 35.5), (2.5, 20)]
@@ -93,18 +94,27 @@ def app_icon(size=1024):
     return px
 
 
+def ellipse_span(cx, cy, rx, ry, y, y_max=None):
+    if y_max is not None and y >= y_max:
+        return []
+    d = 1 - ((y - cy) / ry) ** 2
+    if d <= 0:
+        return []
+    w = rx * d ** 0.5
+    return [(cx - w, cx + w)]
+
+
 def tray_icon(size):
-    k = size * 0.86 / 40
-    ox = oy = (size - 40 * k) / 2
-    hx = layer(size, lambda y: poly_span(scale(HEX, k, ox, oy), y))
-    ey = layer(size, lambda y: sum((rrect_span(ox + x * k, oy + y0 * k, w * k, h * k, r * k, y) for x, y0, w, h, r in EYES), []))
-    return [[(0, 0, 0, round(max(min(hx[j][i], 1) - min(ey[j][i], 1), 0) * 255)) for i in range(size)] for j in range(size)]
+    """Kuppel wie die Figur in der Kachel (oberer Teil der Fell-Ellipse), unten gerade abgeschnitten, Augen etwas größer als in der App."""
+    k = size / 40
+    dome = layer(size, lambda y: ellipse_span(20 * k, 31 * k, 19 * k, 26 * k, y, 37 * k))
+    ey = layer(size, lambda y: ellipse_span(14.6 * k, 20.5 * k, 3.1 * k, 4.6 * k, y) + ellipse_span(25.4 * k, 20.5 * k, 3.1 * k, 4.6 * k, y))
+    return [[(0, 0, 0, round(max(min(dome[j][i], 1) - min(ey[j][i], 1), 0) * 255)) for i in range(size)] for j in range(size)]
 
 
 if __name__ == '__main__':
     out = os.path.join(os.path.dirname(__file__), '..', 'src-tauri', 'icons')
     os.makedirs(out, exist_ok=True)
-    write_png(os.path.join(out, 'source.png'), 1024, app_icon(1024))
     write_png(os.path.join(out, 'tray.png'), 22, tray_icon(22))
     write_png(os.path.join(out, 'tray@2x.png'), 44, tray_icon(44))
     print('Icons geschrieben nach', os.path.normpath(out))

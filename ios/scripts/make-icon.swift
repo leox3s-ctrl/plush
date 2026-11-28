@@ -4,7 +4,7 @@
 //
 // Aufruf: swift scripts/make-icon.swift            (alle Varianten ins Asset-Katalog)
 //         swift scripts/make-icon.swift glut x.png  (eine Variante)
-// Varianten: werkstueck (Haupt-Icon), hell, glut, team. Die Auswahl in der App steht in Teamwerk/AppIcons.swift.
+// Varianten: hell, glut, team (das Haupt-Icon rendert desktop/scripts/render-app-icon.py). Die Auswahl in der App steht in Teamwerk/AppIcons.swift.
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -123,7 +123,7 @@ func background(_ ctx: CGContext, _ top: UInt32, _ bottom: UInt32) {
 // MARK: Varianten
 
 let variants: [String: (asset: String, draw: (CGContext) -> Void)] = [
-    "werkstueck": ("AppIcon", { ctx in background(ctx, 0x2a2522, 0x141210); bot(ctx, ember, x: 15, y: 14, s: 1.75) }),
+    // Das Haupt-Icon (AppIcon, „Plüsch“) kommt seit 28.11.2026 aus desktop/scripts/render-app-icon.py (Fell braucht einen SVG-Filter).
     "hell": ("AppIcon-Hell", { ctx in background(ctx, 0xfbfaf7, 0xece7df); bot(ctx, ember, x: 15, y: 14, s: 1.75) }),
     "glut": ("AppIcon-Glut", { ctx in background(ctx, 0xf2703f, 0xd9461b); flatBot(ctx, fill: hex(0x1b1714), eye: ember, x: 18, y: 18, s: 1.6) }),
     "team": ("AppIcon-Team", { ctx in

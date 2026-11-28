@@ -6,7 +6,7 @@ import UIKit
 enum AppIcons {
     /// id → Name im Asset-Katalog (nil = Haupt-Icon)
     static let all: [(id: String, label: String, asset: String?)] = [
-        ("werkstueck", "Werkstück", nil),
+        ("werkstueck", "Plüsch", nil), // id bleibt, damit gespeicherte Auswahl gilt
         ("hell", "Hell", "AppIcon-Hell"),
         ("glut", "Glut", "AppIcon-Glut"),
         ("team", "Team", "AppIcon-Team"),

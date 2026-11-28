@@ -38,6 +38,7 @@
 .dicon.v-werkstueck, .dicon.v-team { background: linear-gradient(#2a2522, #141210); }
 .dicon.v-hell { background: linear-gradient(#fbfaf7, #ece7df); }
 .dicon.v-glut { background: linear-gradient(#f2703f, #d9461b); }
+.dicon-img { width: 100%; height: 100%; display: block; }
 .dicon-flat { width: 56%; }
 .dicon-flat polygon { fill: #1b1714; }
 .dicon-flat rect { fill: #ec5b2c; }

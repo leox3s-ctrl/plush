@@ -42,4 +42,4 @@ Lokal testen: Im Simulator ist der Mac unter `127.0.0.1` erreichbar, etwa `127.0
 
 ## App-Symbol
 
-Haupt-Icon ist „Werkstück“ (die Agentenfigur aus der App auf dunklem Grund). Zur Auswahl stehen außerdem „Hell“, „Glut“ und „Team“, umschaltbar in der Web-App unter Einstellungen → iPhone-App (`set_icon` in `Bridge.swift`, Liste in `AppIcons.swift`, Namen auch in `project.yml`). Alle Icons zeichnet `swift scripts/make-icon.swift` neu ins Asset-Katalog, eine einzelne Variante `swift scripts/make-icon.swift glut x.png`.
+Haupt-Icon ist „Plüsch“ (Koordination, Support und Lead-Recherche als Plüsch-Figuren, gerendert von `python3 desktop/scripts/render-app-icon.py`). Zur Auswahl stehen außerdem „Hell“, „Glut“ und „Team“, umschaltbar in der Web-App unter Einstellungen → iPhone-App (`set_icon` in `Bridge.swift`, Liste in `AppIcons.swift`, Namen auch in `project.yml`). Die anderen Icons zeichnet `swift scripts/make-icon.swift` neu ins Asset-Katalog, eine einzelne Variante `swift scripts/make-icon.swift glut x.png`.
