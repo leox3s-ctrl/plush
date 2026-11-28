@@ -4,7 +4,7 @@
  * Chats (Start), Postfach, Team. Profil und Einstellungen liegen hinter dem Bild oben links.
  * Chat, Eingabefeld (mit @, /, Büroklammer, Freigabe im Feld) und Agent-Details sind dieselben Bausteine wie breit.
  */
-import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { call, openAsks, threadsOf, type State, type AgentT, type GroupT, type ThreadT } from './api';
 import { Bot, Icon } from './ui';
 import { go, act, useSeen, unreadOf } from './bus';
@@ -409,26 +409,39 @@ let quiet = false;
 export const takeQuiet = () => { const q = quiet; quiet = false; return q; };
 
 /**
- * Wisch vom linken Rand: Die Seite folgt dem Finger, darunter liegt schon die vorige Seite (leicht versetzt und dunkler,
+ * Wisch vom linken Rand: Die Seite folgt dem Finger, darunter liegt schon die vorige Seite (leicht versetzt und abgedunkelt,
  * wird beim Ziehen heller). Loslassen nach gut einem Drittel oder mit Schwung führt zurück, sonst federt sie zurück.
- * Die Bewegung läuft direkt am DOM (Refs), damit beim Ziehen nichts neu gerendert wird.
+ * Die Bewegung läuft direkt am DOM (Refs), damit beim Ziehen nichts neu gerendert wird. Nur transform und opacity
+ * ändern sich, das schafft der Compositor ohne Neuzeichnen (filter würde jedes Bild neu malen).
+ * routeKey: aktuelle Adresse. Nach dem Zurückwischen bleibt die alte Seite draußen liegen, bis die neue gerendert ist,
+ * sonst springt der Chat für einen Moment zurück ins Bild.
  */
-export function useSwipeBack(enabled: boolean, back: string) {
-  const [dragging, setDragging] = useState(false);
+export function useSwipeBack(enabled: boolean, back: string, routeKey: string) {
+  const [shown, setShown] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const under = useRef<HTMLDivElement>(null);
+  const shade = useRef<HTMLDivElement>(null);
   const live = useRef({ enabled, back });
   live.current = { enabled, back };
+  const leaving = useRef(false);
+  const clearTop = () => { if (top.current) { top.current.style.transition = ''; top.current.style.transform = ''; } };
+  // Neue Seite ist da: alte Verschiebung weg und die Unterlage abbauen, noch bevor der Browser malt.
+  useLayoutEffect(() => {
+    if (!leaving.current) return;
+    leaving.current = false;
+    clearTop();
+    setShown(false);
+  }, [routeKey]);
   useEffect(() => {
-    let x0 = -1, y0 = 0, dx = 0, on = false, lastX = 0, lastT = 0, v = 0, busy = false;
+    let x0 = -1, y0 = 0, dx = 0, on = false, lastX = 0, lastT = 0, v = 0, busy = false, raf = 0;
     const W = () => window.innerWidth || 375;
+    const ease = (anim: boolean, prop: string) => (anim ? `${prop} 0.3s cubic-bezier(0.32, 0.72, 0, 1)` : 'none');
     const paint = (x: number, anim: boolean) => {
       const p = Math.min(1, Math.max(0, x / W()));
-      const ease = anim ? 'transform 0.26s cubic-bezier(0.32, 0.72, 0, 1), filter 0.26s cubic-bezier(0.32, 0.72, 0, 1)' : 'none';
-      if (top.current) { top.current.style.transition = ease; top.current.style.transform = `translate3d(${x}px, 0, 0)`; }
-      if (under.current) { under.current.style.transition = ease; under.current.style.transform = `translate3d(${-28 * (1 - p)}%, 0, 0)`; under.current.style.filter = `brightness(${0.6 + 0.4 * p})`; }
+      if (top.current) { top.current.style.transition = ease(anim, 'transform'); top.current.style.transform = `translate3d(${x}px, 0, 0)`; }
+      if (under.current) { under.current.style.transition = ease(anim, 'transform'); under.current.style.transform = `translate3d(${-28 * (1 - p)}%, 0, 0)`; }
+      if (shade.current) { shade.current.style.transition = ease(anim, 'opacity'); shade.current.style.opacity = String(1 - p); }
     };
-    const reset = () => { if (top.current) { top.current.style.transition = ''; top.current.style.transform = ''; } setDragging(false); };
     const start = (e: TouchEvent) => {
       x0 = -1;
       if (busy || !live.current.enabled || e.touches.length !== 1) return;
@@ -437,44 +450,62 @@ export function useSwipeBack(enabled: boolean, back: string) {
       const t = e.touches[0];
       if (t.clientX > 24) return;
       x0 = t.clientX; y0 = t.clientY; dx = 0; on = false; lastX = x0; lastT = e.timeStamp; v = 0;
+      // Die Seite darunter schon beim Aufsetzen bauen, nicht erst beim ersten Ziehen: Das Rendern kostet sonst die ersten Bilder.
+      setShown(true);
     };
     const move = (e: TouchEvent) => {
       if (x0 < 0) return;
       const t = e.touches[0];
       dx = Math.max(0, t.clientX - x0);
       if (!on) {
-        if (Math.abs(t.clientY - y0) > 12 && Math.abs(t.clientY - y0) > dx) { x0 = -1; return; }
+        if (Math.abs(t.clientY - y0) > 12 && Math.abs(t.clientY - y0) > dx) { x0 = -1; setShown(false); return; }
         if (dx < 8) return;
         on = true;
-        setDragging(true);
       }
       e.preventDefault();
       const dt = e.timeStamp - lastT;
       if (dt > 0) v = (t.clientX - lastX) / dt;
       lastX = t.clientX; lastT = e.timeStamp;
-      requestAnimationFrame(() => paint(dx, false));
+      // Ein Bild pro Frame, egal wie viele Touch-Ereignisse kommen.
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(dx, false); });
     };
     const end = () => {
       if (x0 < 0) return;
       x0 = -1;
-      if (!on) return;
+      // Ein noch ausstehendes Bild würde sonst die Loslass-Animation überschreiben.
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (!on) { setShown(false); return; }
       on = false;
-      const go_ = dx > W() * 0.35 || v > 0.45;
+      const back_ = dx > W() * 0.35 || v > 0.45;
       busy = true;
-      paint(go_ ? W() : 0, true);
-      setTimeout(() => {
+      paint(back_ ? W() : 0, true);
+      const el = top.current;
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        el?.removeEventListener('transitionend', onEnd);
         busy = false;
-        if (go_) { quiet = true; go(live.current.back); }
-        reset();
-      }, 270);
+        if (back_) {
+          // Alte Seite bleibt außerhalb des Bildschirms, bis die neue Adresse gerendert ist (useLayoutEffect oben).
+          leaving.current = true;
+          quiet = true;
+          go(live.current.back);
+          // Falls sich die Adresse doch nicht ändert: nicht für immer verschoben lassen.
+          setTimeout(() => { if (leaving.current) { leaving.current = false; quiet = false; clearTop(); setShown(false); } }, 600);
+        } else { clearTop(); setShown(false); }
+      };
+      const onEnd = (ev: TransitionEvent) => { if (ev.target === el && ev.propertyName === 'transform') finish(); };
+      el?.addEventListener('transitionend', onEnd);
+      setTimeout(finish, 340);
     };
     addEventListener('touchstart', start, { passive: true });
     addEventListener('touchmove', move, { passive: false });
     addEventListener('touchend', end);
     addEventListener('touchcancel', end);
-    return () => { removeEventListener('touchstart', start); removeEventListener('touchmove', move); removeEventListener('touchend', end); removeEventListener('touchcancel', end); };
+    return () => { if (raf) cancelAnimationFrame(raf); removeEventListener('touchstart', start); removeEventListener('touchmove', move); removeEventListener('touchend', end); removeEventListener('touchcancel', end); };
   }, []);
-  return { dragging, top, under };
+  return { dragging: shown, top, under, shade };
 }
 
 /* ---------------- Zeile seitlich wischen (wie in iOS-Mail) ---------------- */

@@ -173,7 +173,7 @@ export function App() {
   useNativeSync(s, offline, inIOS);
   // iPhone: vom linken Rand zurückwischen, die vorige Seite liegt dabei schon darunter (g2-mobile.tsx).
   const swipeTab = tabOf(route, arg);
-  const swipe = useSwipeBack(narrow && !swipeTab && !hiring && !grouping && !!s, backOf(route, arg));
+  const swipe = useSwipeBack(narrow && !swipeTab && !hiring && !grouping && !!s, backOf(route, arg), route + '/' + (arg ?? ''));
   /* Wer sich neu registriert hat, richtet zuerst ein (onboarding.tsx): eigener Bildschirm vor der App. */
   const setup = useSetupNeeded(s);
   // Ohne Adresse öffnet Teamwerk den Chat mit der Koordination.
@@ -255,6 +255,7 @@ export function App() {
           <div className="m-under" ref={swipe.under} aria-hidden="true">
             {backTo === 'team' ? <MTeam s={s} menu={false} onMenu={() => {}} /> : <MHome s={s} menu={false} onMenu={() => {}} />}
             <MTabs s={s} tab={backTo === 'team' ? 'team' : 'chats'} />
+            <div className="m-shade" ref={swipe.shade} />
           </div>
         )}
         <div className={'m-top' + (swipe.dragging ? ' dragging' : '')} ref={swipe.top}>{mview}</div>
