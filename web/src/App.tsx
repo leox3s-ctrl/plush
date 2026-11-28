@@ -260,7 +260,7 @@ function VwPage({ s, sec, arg, onKeys }: { s: State; sec: string; arg?: string; 
     case 'aktivitaet': return <ActivityPage s={s} />;
     case 'laeufe': return <Runs s={s} id={arg} key={arg ?? 'list'} />;
     case 'automationen': return <Routines s={s} />;
-    case 'wissen': return <Brain s={s} />;
+    case 'wissen': return <Brain s={s} id={arg} key={arg ?? 'list'} />;
     case 'agenten': return <AgentsPage s={s} />;
     case 'gruppen': return <GroupsPage s={s} />;
     case 'mitglieder': return <Members s={s} />;
@@ -868,41 +868,48 @@ const brainKind = (title: string, id: string): BrainKind => BRAIN[title] ?? { ic
 // Erste Zeile mit echtem Inhalt; leere Gerüstzeilen wie „Preis:“ zählen nicht.
 const snippet = (t: string) => t.split('\n').map((l) => l.trim().replace(/^[-*•]\s*/, '')).find((l) => l && !/^[^:]{1,40}:$/.test(l)) ?? '';
 
-function Brain({ s }: { s: State }) {
+/** Wissen im G2-Stil: erst die Seiten als ruhige Liste, ein Klick öffnet die Seite (#/arbeit/wissen/<id>). */
+function Brain({ s, id }: { s: State; id?: string }) {
   const gone = usePending();
   const pages = s.pages.filter((x) => !gone(x.id));
-  const [id, setId] = useState<string | undefined>(pages[0]?.id);
   const [adding, setAdding] = useState(false);
-  const p = pages.find((x) => x.id === id) ?? pages[0];
+  const p = id ? pages.find((x) => x.id === id) : undefined;
+  // Unbekannte oder gerade gelöschte Seite: zurück zur Liste.
+  useEffect(() => { if (id && !p) location.replace('#/arbeit/wissen'); }, [id, !p]);
+  const open = (pid: string) => go('arbeit/wissen/' + pid);
+  const add = () => { setAdding(true); act(call('POST', '/pages', { title: 'Neue Seite' })).then((r: any) => r && open(r.id)).finally(() => setAdding(false)); };
+  if (p) return (
+    <div className="page wk">
+      <BrainDoc key={p.id} p={p} agents={s.agents} canDelete={pages.length > 1} onDelete={() => { softDelete(p.id, `/pages/${p.id}`, `„${p.title}“`); go('arbeit/wissen'); }} />
+    </div>
+  );
   const filled = pages.filter((x) => snippet(x.body)).length;
+  const readers = s.agents.length === 1 ? s.agents[0].name : 'das ganze Team';
   return (
-    <div className="page kb-page">
-      <Title h="Wissen" p="Was jeder Agent vor jedem Auftrag über deinen Betrieb liest." />
-      <div className="brain">
-        <nav className="kb-list" aria-label="Seiten">
-          <div className="kb-cap"><span>Seiten</span><span className="num">{filled}/{pages.length} ausgefüllt</span></div>
-          <div className="kb-prog" aria-hidden>{pages.map((x) => <i key={x.id} className={'c-' + brainKind(x.title, x.id).color + (snippet(x.body) ? ' on' : '')} />)}</div>
-          {pages.map((x) => {
-            const sn = snippet(x.body);
-            const k = brainKind(x.title, x.id);
-            return (
-              <button key={x.id} className={`kb-item c-${k.color}` + (p?.id === x.id ? ' on' : '') + (sn ? '' : ' is-empty')} onClick={() => setId(x.id)}>
-                <span className="kb-ic"><Icon n={k.icon} size={15} /></span>
-                <span className="kb-tx">
-                  <span className="kb-t"><span>{x.title}</span>{x.notes.length > 0 && <em className="badge" title="Vorschläge von Agenten">{x.notes.length}</em>}{sn && <Icon n="check" size={13} />}</span>
-                  <span className="kb-s">{sn || 'Noch leer'}</span>
-                </span>
-              </button>
-            );
-          })}
-          <button className="kb-add" disabled={adding} onClick={() => { setAdding(true); act(call('POST', '/pages', { title: 'Neue Seite' })).then((r: any) => r && setId(r.id)).finally(() => setAdding(false)); }}><span className="kb-ic"><Icon n="plus" size={15} /></span><span>Neue Seite</span></button>
-        </nav>
-        {p && <BrainDoc key={p.id} p={p} agents={s.agents} canDelete={pages.length > 1} onDelete={() => { softDelete(p.id, `/pages/${p.id}`, `„${p.title}“`); setId(pages.find((x) => x.id !== p.id)?.id); }} />}
+    <div className="page wk">
+      <Title h="Wissen" p="Was jeder Agent vor jedem Auftrag über deinen Betrieb liest. Agenten schlagen Ergänzungen vor, du entscheidest.">
+        <button className="g2-btn" disabled={adding} onClick={add}><Icon n="plus" size={14} />Neue Seite</button>
+      </Title>
+      <div className="wk-list" role="list">
+        {pages.map((x) => {
+          const sn = snippet(x.body);
+          const k = brainKind(x.title, x.id);
+          const n = x.notes.length;
+          return (
+            <button key={x.id} role="listitem" className={'wk-row' + (sn ? '' : ' is-empty')} onClick={() => open(x.id)}>
+              <span className="wk-ic"><Icon n={k.icon} size={16} /></span>
+              <span className="wk-tx"><b>{x.title}</b><small>{sn || k.hint || 'Noch leer'}</small></span>
+              {n > 0 ? <span className="wk-pill acc" title="Vorschläge von Agenten">{n === 1 ? '1 Vorschlag' : `${n} Vorschläge`}</span>
+                : sn ? <time>{ago(x.updatedAt)}</time> : <span className="wk-pill">leer</span>}
+              <Icon n="chev" size={14} />
+            </button>
+          );
+        })}
       </div>
+      <p className="wk-foot">{filled} von {pages.length} {pages.length === 1 ? 'Seite' : 'Seiten'} ausgefüllt · liest {readers}, vor jedem Auftrag</p>
     </div>
   );
 }
-
 function BrainDoc({ p, agents, canDelete, onDelete }: { p: State['pages'][number]; agents: State['agents']; canDelete: boolean; onDelete: () => void }) {
   const k = brainKind(p.title, p.id);
   const [body, setBody] = useState(p.body);
@@ -956,21 +963,23 @@ function BrainDoc({ p, agents, canDelete, onDelete }: { p: State['pages'][number
     );
   };
   return (
-    <article className={`kb-doc c-${k.color}`}>
-      <header className="kb-head">
-        <span className="kb-badge"><Icon n={k.icon} size={20} /></span>
-        <input className="kb-title" defaultValue={p.title} aria-label="Titel" spellCheck={false}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ta.current?.focus(); } }}
-          onBlur={(e) => { const v = e.target.value.trim(); if (!v) e.target.value = p.title; else if (v !== p.title) act(call('PATCH', `/pages/${p.id}`, { title: v })); }} />
-        {canDelete && <button className="kb-del" title="Seite löschen" aria-label={`Seite „${p.title}“ löschen`} onClick={onDelete}><Icon n="trash" size={16} /></button>}
-      </header>
-      <p className="kb-brief">
+    <article className="wk-doc">
+      <nav className="wk-crumb">
+        <button className="wk-back" onClick={() => go('arbeit/wissen')}><Icon n="chev" size={14} />Wissen</button>
+        <span className="grow" />
+        {canDelete && <button className="g2-ib wk-del" title="Seite löschen" aria-label={`Seite „${p.title}“ löschen`} onClick={onDelete}><Icon n="trash" size={16} /></button>}
+      </nav>
+      <input className="wk-title" defaultValue={p.title} aria-label="Titel" spellCheck={false}
+        onFocus={(e) => { if (p.title === 'Neue Seite') e.target.select(); }}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); openEdit(); } }}
+        onBlur={(e) => { const v = e.target.value.trim(); if (!v) e.target.value = p.title; else if (v !== p.title) act(call('PATCH', `/pages/${p.id}`, { title: v })); }} />
+      <p className="wk-brief">
         <span className={'kb-dot ' + (st === 'saved' && !body.trim() ? 'is-empty' : st)} />
         {byAgent && st === 'saved' && <Bot color={byAgent.color} seed={byAgent.id} size={16} />}
         <span>{status}</span>
         {words > 0 && <><span className="sep">·</span><span className="num">{words} {words === 1 ? 'Wort' : 'Wörter'}</span></>}
-        {agents.length > 0 && <><span className="sep">·</span><span className="kb-readers" title={'Liest jeder Agent: ' + agents.map((a) => a.name).join(', ')}>liest {agents.length === 1 ? agents[0].name : 'das ganze Team'}<span className="kb-stack">{agents.slice(0, 5).map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={16} />)}</span></span></>}
-        {p.notes.length > 0 && <><span className="sep">·</span><span className="kb-open">{p.notes.length === 1 ? '1 Vorschlag' : `${p.notes.length} Vorschläge`} im Text</span></>}
+        {agents.length > 0 && <><span className="sep">·</span><span className="wk-readers" title={'Liest jeder Agent: ' + agents.map((a) => a.name).join(', ')}>liest {agents.length === 1 ? agents[0].name : 'das ganze Team'}<span className="kb-stack">{agents.slice(0, 5).map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={16} />)}</span></span></>}
+        {p.notes.length > 0 && <><span className="sep">·</span><span className="wk-open">{p.notes.length === 1 ? '1 Vorschlag' : `${p.notes.length} Vorschläge`} im Text</span></>}
       </p>
       {!body.trim() && k.hint && (
         <div className="kb-empty">
