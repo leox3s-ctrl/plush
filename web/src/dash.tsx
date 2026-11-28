@@ -4,6 +4,7 @@ import { Bot, Icon, SearchField, matches } from './ui';
 import { go, act, agentName } from './bus';
 import { openTask } from './task';
 import { lookOf, nowOf, StateTag, runNo, toolsOf, approveNow, modelName, shortRole } from './shell';
+import { useNarrow } from './home';
 
 /* Seiten in der Verwaltung: Agenten, Aufgaben, Aktivität, Gruppenchats. Alles Tabellen im selben Raster. */
 
@@ -80,9 +81,11 @@ export function AgentsPage({ s }: { s: State }) {
 
 /* ---------------- Aufgaben ---------------- */
 export function TasksPage({ s }: { s: State }) {
+  const narrow = useNarrow();
   const runs = [...s.runs].filter((r) => !r.parentRunId).sort((x, y) => y.startedAt - x.startedAt).slice(0, 80);
   const live = runs.filter((r) => r.status === 'running' || r.status === 'waiting').length;
   const asks = openAsks(s);
+  if (narrow) return <TasksMobile s={s} runs={runs} live={live} asks={asks} />;
   return (
     <div className="au-page">
       <Head h="Aufgaben" p={`${runs.length} Aufgaben · ${live} ${live === 1 ? 'läuft' : 'laufen'}`}>
@@ -109,6 +112,60 @@ export function TasksPage({ s }: { s: State }) {
         </section>
       )}
       {runs.length ? <RunTable s={s} runs={runs} ids /> : (
+        <div className="au-none"><Icon n="task" size={22} /><b>Noch keine Aufgaben</b><p>Beschreib ein Endergebnis, der Agent plant den Weg und fragt nach, wenn etwas fehlt.</p><button className="au-btn primary" onClick={openTask}><Icon n="plus" size={14} />Neue Aufgabe</button></div>
+      )}
+    </div>
+  );
+}
+
+/** iPhone: dieselben Aufgaben als Liste im Stil der Team-Seite statt der breiten Tabelle. */
+function TasksMobile({ s, runs, live, asks }: { s: State; runs: RunT[]; live: number; asks: ReturnType<typeof openAsks> }) {
+  const sub = runs.length ? `${runs.length} ${runs.length === 1 ? 'Aufgabe' : 'Aufgaben'}${live ? ` · ${live} ${live === 1 ? 'läuft' : 'laufen'}` : ''}` : '';
+  return (
+    <div className="m-tasks">
+      <div className="m-tasks-head">
+        <div className="grow"><h1>Aufgaben</h1>{sub && <p>{sub}</p>}</div>
+        <button className="m-ib" onClick={openTask} aria-label="Neue Aufgabe"><Icon n="plus" size={21} /></button>
+      </div>
+      {asks.length > 0 && <>
+        <div className="m-gh">Braucht dich</div>
+        <div className="m-group">
+          {asks.map((x) => {
+            const a = s.agents.find((y) => y.id === x.a.agentId);
+            const q = x.a.kind === 'question';
+            return (
+              <div key={x.a.id} className="m-grow m-task">
+                <button className="m-task-main" onClick={() => go(askTo(s, x))}>
+                  {a ? <Bot color={a.color} seed={a.id} status="waiting" size={32} /> : <span className="m-grow-ic"><Icon n="inbox" size={19} /></span>}
+                  <span className="m-grow-t"><b>{x.a.title}</b><small className="warn">{q ? 'Frage' : 'Freigabe'} · {agentName(s, x.a.agentId)} · {clock(x.a.ts)}</small></span>
+                </button>
+                {q ? <button className="au-btn warn sm" onClick={() => go(askTo(s, x))}>Antworten</button>
+                  : <button className="au-btn sm" onClick={() => void approveNow(x.a.id)}>Freigeben</button>}
+              </div>
+            );
+          })}
+        </div>
+      </>}
+      {runs.length ? <>
+        {asks.length > 0 && <div className="m-gh">Alle Aufgaben</div>}
+        <div className={'m-group' + (asks.length ? '' : ' m-tasks-first')}>
+          {runs.map((r) => {
+            const a = s.agents.find((x) => x.id === r.agentId);
+            const d = RUN[r.status];
+            return (
+              <button key={r.id} className="m-grow m-task" onClick={() => go('runs/' + r.id)}>
+                {a ? <Bot color={a.color} seed={a.id} status={r.status === 'running' ? 'running' : r.status === 'waiting' ? 'waiting' : 'idle'} size={32} /> : <span className="m-grow-ic"><Icon n="task" size={19} /></span>}
+                <span className="m-grow-t">
+                  <b>{r.title || 'Lauf'}</b>
+                  <small><span className={'m-task-st t-' + d.tone}>{d.label}</span> · {a?.name ?? 'Agent'} · {ago(r.startedAt)}</small>
+                </span>
+                {stepsOf(s, r).includes('/') && <span className="m-grow-meta num">{stepsOf(s, r)}</span>}
+                <Icon n="chev" size={14} />
+              </button>
+            );
+          })}
+        </div>
+      </> : (
         <div className="au-none"><Icon n="task" size={22} /><b>Noch keine Aufgaben</b><p>Beschreib ein Endergebnis, der Agent plant den Weg und fragt nach, wenn etwas fehlt.</p><button className="au-btn primary" onClick={openTask}><Icon n="plus" size={14} />Neue Aufgabe</button></div>
       )}
     </div>

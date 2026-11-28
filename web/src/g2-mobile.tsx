@@ -382,8 +382,8 @@ export function MPage({ s, tab, back, menu, onMenu, children }: { s: State; tab?
   );
 }
 
-/** Zurück-Ziel einer schmalen Seite: Arbeit gehört zum Team, Einstellungen & Co. zu den Chats. */
-export const backOf = (route: string, arg?: string) => (route === 'arbeit' && arg !== 'postfach' ? 'team' : 'chats');
+/** Zurück-Ziel einer schmalen Seite: eine Aufgabe führt zurück zu den Aufgaben, Arbeit gehört zum Team, Einstellungen & Co. zu den Chats. */
+export const backOf = (route: string, arg?: string) => (route === 'runs' && arg ? 'arbeit/aufgaben' : route === 'arbeit' && arg !== 'postfach' ? 'team' : 'chats');
 export const tabOf = (route: string, arg?: string): MTab | undefined => (route === 'chats' || route === 'home' ? 'chats' : route === 'team' ? 'team' : route === 'arbeit' && (arg === 'postfach' || arg === 'freigaben') ? 'postfach' : undefined);
 
 /* ---------------- Übergänge zwischen Seiten (wie in iOS) ---------------- */

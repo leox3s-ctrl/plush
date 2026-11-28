@@ -138,6 +138,24 @@
 :root.g2m .m-page .page { max-width: none; padding: 12px 16px 40px; }
 :root.g2m .m-page .page > .title, :root.g2m .m-page .page > header.title { padding-left: 50px; }
 :root.g2m .m-page .page > .title h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+/* Seiten mit eigenem Zurück-Link oben (z. B. eine Aufgabe): schmal reicht der runde Pfeil, der Link wäre doppelt. */
+:root.g2m .m-page .page > a.back { display: none; }
+:root.g2m .m-page .page > a.back + * { margin-top: 48px; }
+/* Aufgaben als Liste (dash.tsx TasksMobile). */
+.m-tasks { padding-bottom: 40px; }
+.m-tasks-head { display: flex; align-items: flex-start; gap: 8px; padding: 12px 12px 4px 66px; min-height: 62px; }
+.m-tasks-head h1 { margin: 0; font-size: 24px; line-height: 38px; font-weight: 600; letter-spacing: -0.02em; color: var(--g-text); }
+.m-tasks-head p { margin: 0; font-size: 13.5px; color: var(--g-mut); }
+.m-tasks-first { margin-top: 14px; }
+.m-task { min-height: 60px; }
+.m-task-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
+.m-task .m-grow-t b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
+.m-task { padding-top: 10px; padding-bottom: 10px; }
+.m-task .au-btn { flex: none; }
+.m-task-st.t-run { color: var(--g-text2); }
+.m-task-st.t-wait { color: var(--g-acc); }
+.m-task-st.t-err { color: var(--g-bad); }
+.m-tasks .au-none { margin: 24px 16px; }
 /* Postfach hat seinen eigenen Kopf mit Suche; der Profilknopf steht links davor. */
 :root.g2m .m-page.has-tab .pf { padding-top: 6px; }
 
