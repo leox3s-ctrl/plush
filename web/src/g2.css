@@ -403,8 +403,9 @@
 :root.g2 .g2-drawer .apanel .pill.waiting { color: var(--g-acc); }
 
 /* Hinweise unten */
-.app.g2 .toast { background: var(--g-text); color: var(--g-bg); border-radius: 12px; font-size: 13.5px; box-shadow: var(--g-shadow); }
-.app.g2 .toast button { color: var(--g-bg); opacity: 0.75; font-weight: 600; }
+/* :root.g2 davor, sonst gewinnt die dunkle Fläche aus glut.css und „Rückgängig“ steht dunkel auf dunkel. */
+:root.g2 .app.g2 .toast { background: var(--g-text); color: var(--g-bg); border-radius: 12px; font-size: 13.5px; box-shadow: var(--g-shadow); }
+:root.g2 .app.g2 .toast button { color: var(--g-bg); background: color-mix(in srgb, var(--g-bg) 10%, transparent); opacity: 1; font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) { .g2-spin, .g2-av[data-st='running']::after { animation: none; } }
 :root[data-motion='calm'] :is(.g2-spin, .g2-av[data-st='running']::after) { animation: none; }

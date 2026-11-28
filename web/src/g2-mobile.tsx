@@ -16,7 +16,7 @@ import { GroupView, GroupSheet, Stack, groupUnread, plain } from './groups';
 import { Face, useMe } from './members';
 import { lookOf, nowOf, shortRole, type Look } from './shell';
 import { chatOf } from './postfach';
-import { usePending } from './softdel';
+import { usePending, softDelete } from './softdel';
 import { ARBEIT } from './g2-actions';
 import './g2-mobile.css';
 
@@ -79,9 +79,9 @@ function MHead({ s, onMenu, menu, title, sub, right }: { s: State; onMenu: () =>
 }
 
 /* ---------------- Start: Chats ---------------- */
-type Row = { key: string; to: string; title: string; preview: string; ts: number; av: ReactNode; asks: number; unread: number; live: boolean };
+type Row = { key: string; to: string; title: string; preview: string; ts: number; av: ReactNode; asks: number; unread: number; live: boolean; acts: SwipeAct[] };
 
-function chatRows(s: State, seen: Record<string, number>, gone: (id: string) => boolean): Row[] {
+function chatRows(s: State, seen: Record<string, number>, gone: (id: string) => boolean, admin: boolean): Row[] {
   const asks = openAsks(s);
   const rows: Row[] = [];
   for (const a of s.agents) {
@@ -94,7 +94,7 @@ function chatRows(s: State, seen: Record<string, number>, gone: (id: string) => 
       const msgs = s.messages.filter((m) => m.agentId === a.id && !m.groupId && (m.threadId ?? 't_' + a.id) === t.id && m.from !== 'system');
       const last = msgs[msgs.length - 1];
       // Leere Nebengespräche zeigen wir nicht; das Hauptgespräch steht immer da (sonst fände man neue Agenten nicht).
-      if (!last && !t.main) continue;
+      if ((!last && !t.main) || gone(t.id)) continue;
       const mine = asks.filter((x) => !x.groupId && x.a.agentId === a.id && (x.threadId === t.id || (t.main && x.threadId === 't_' + a.id)));
       const runningHere = look === 'running' && s.runs.some((r) => r.agentId === a.id && r.status === 'running' && (r.threadId ?? 't_' + a.id) === t.id);
       const r: Row = {
@@ -105,6 +105,8 @@ function chatRows(s: State, seen: Record<string, number>, gone: (id: string) => 
         ts: Math.max(last?.ts ?? 0, t.updatedAt ?? 0, mine[0]?.a.ts ?? 0) || a.createdAt,
         av: <Av a={a} look={runningHere ? 'running' : mine.length ? 'waiting' : look === 'error' ? 'error' : undefined} size={44} />,
         asks: mine.length, unread: 0, live: runningHere,
+        // Hauptgespräch = der Agent selbst (Anheften, Entlassen); Nebengespräche lassen sich löschen.
+        acts: t.main ? agentActs(a, admin) : [{ label: 'Löschen', icon: 'trash', tone: 'bad', run: () => softDelete(t.id, `/threads/${t.id}`, `„${t.title}“`) }],
       };
       rows.push(r);
       if (!newest || r.ts > newest.ts) newest = r;
@@ -120,7 +122,7 @@ function chatRows(s: State, seen: Record<string, number>, gone: (id: string) => 
       key: g.id, to: 'g/' + g.id, title: g.title,
       preview: sp ? `${sp.name} schreibt …` : last ? `${who}: ${short(last.text)}` : 'Gruppenchat',
       ts: Math.max(last?.ts ?? 0, g.updatedAt), av: <span className="m-stack"><Stack s={s} g={g} size={26} speaker={g.live?.speaker} /></span>,
-      asks: asks.filter((x) => x.groupId === g.id).length, unread: groupUnread(s, seen, g), live: !!sp,
+      asks: asks.filter((x) => x.groupId === g.id).length, unread: groupUnread(s, seen, g), live: !!sp, acts: [],
     });
   }
   return rows.sort((x, y) => y.ts - x.ts);
@@ -139,7 +141,8 @@ export function MHome({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
   const asks = openAsks(s);
   const working = s.agents.filter((a) => !gone(a.id) && lookOf(s, a) === 'running');
   const first = me.name && me.name !== 'Du' ? me.name.split(/\s+/)[0] : '';
-  const rows = chatRows(s, seen, gone);
+  const admin = s.me?.role !== 'member';
+  const rows = chatRows(s, seen, gone, admin);
   const needle = q?.trim().toLowerCase();
   const shown = needle ? rows.filter((r) => (r.title + ' ' + r.preview).toLowerCase().includes(needle)) : rows;
   const days: [string, Row[]][] = [];
@@ -206,13 +209,13 @@ export function MHome({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
             <Fragment key={d}>
               <div className="m-day">{d}</div>
               {list.map((r) => (
-                <button key={r.key} className={'m-row' + (r.asks || r.unread ? ' unread' : '')} onClick={() => go(r.to)}>
+                <SwipeRow key={r.key} acts={r.acts}><button className={'m-row' + (r.asks || r.unread ? ' unread' : '')} onClick={() => go(r.to)}>
                   {r.av}
                   <span className="m-row-t">
                     <span className="m-row-l1"><b>{r.title}</b><time>{when(r.ts)}</time></span>
                     <span className="m-row-l2"><small className={r.live ? 'live' : r.asks ? 'warn' : ''}>{r.preview}</small>{r.asks ? <em className="m-badge acc">!</em> : r.unread ? <em className="m-badge">{r.unread}</em> : null}</span>
                   </span>
-                </button>
+                </button></SwipeRow>
               ))}
             </Fragment>
           ))}
@@ -238,6 +241,7 @@ export function MTeam({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
   const looks = agents.map((a) => lookOf(s, a));
   const nWork = looks.filter((l) => l === 'running').length, nWait = looks.filter((l) => l === 'waiting').length;
   const groups = [...(s.groups ?? [])].sort((a, b) => b.updatedAt - a.updatedAt);
+  const admin = s.me?.role !== 'member';
   const running = s.runs.filter((r) => !r.parentRunId && r.status === 'running').length;
   const today = s.runs.filter((r) => r.startedAt > Date.now() - 864e5).length;
   const meta: Record<string, string> = {
@@ -258,11 +262,11 @@ export function MTeam({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
           {agents.map((a, i) => {
             const l = looks[i];
             return (
-              <button key={a.id} className="m-grow" onClick={() => go(agentPath(s, a.id))}>
+              <SwipeRow key={a.id} acts={agentActs(a, admin)}><button className="m-grow" onClick={() => go(agentPath(s, a.id))}>
                 <Av a={a} look={l} size={38} />
                 <span className="m-grow-t"><b>{a.name}</b><small className={l === 'running' ? 'live' : l === 'waiting' ? 'warn' : l === 'error' ? 'bad' : ''}>{l === 'idle' ? (a.isChief ? 'bereit, verteilt deine Aufträge' : shortRole(a) ? `bereit · ${shortRole(a)}` : 'bereit') : nowOf(s, a, l)}</small></span>
                 <Icon n="chev" size={14} />
-              </button>
+              </button></SwipeRow>
             );
           })}
         </div>
@@ -478,4 +482,101 @@ export function useSwipeBack(enabled: boolean, back: string) {
     return () => { removeEventListener('touchstart', start); removeEventListener('touchmove', move); removeEventListener('touchend', end); removeEventListener('touchcancel', end); };
   }, []);
   return { dragging, top, under };
+}
+
+/* ---------------- Zeile seitlich wischen (wie in iOS-Mail) ---------------- */
+export type SwipeAct = { label: string; icon: string; tone?: 'bad' | 'acc'; run: () => void };
+/** Es ist immer höchstens eine Zeile offen. */
+let closeOpen: (() => void) | null = null;
+
+/**
+ * Nach links wischen zeigt die Aktionen rechts, ganz durchwischen führt die letzte (rote) direkt aus.
+ * Antippen einer offenen Zeile schließt sie nur. Bewegung direkt am DOM, damit beim Ziehen nichts neu rendert.
+ */
+export function SwipeRow({ acts, children }: { acts: SwipeAct[]; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const face = useRef<HTMLDivElement>(null);
+  const open = useRef(false);
+  const actsRef = useRef(acts);
+  actsRef.current = acts;
+  const AW = 78;
+  useEffect(() => {
+    const el = box.current, f = face.current;
+    if (!el || !f || !acts.length) return;
+    let x0 = -1, y0 = 0, dx = 0, base = 0, on = false;
+    const reveal = () => actsRef.current.length * AW;
+    const set = (x: number, anim: boolean) => {
+      f.style.transition = anim ? 'transform 0.28s cubic-bezier(0.32, 0.72, 0, 1)' : 'none';
+      f.style.transform = x ? `translate3d(${x}px, 0, 0)` : '';
+      el.classList.toggle('swiping', x !== 0);
+      // Ganz durchgewischt: die rote Aktion wächst über die ganze Breite.
+      el.classList.toggle('full', -x > el.offsetWidth * 0.62);
+    };
+    const close = () => { open.current = false; set(0, true); if (closeOpen === close) closeOpen = null; };
+    const start = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || e.touches[0].clientX < 24) { x0 = -1; return; } // Rand gehört dem Zurückwischen
+      if (closeOpen && closeOpen !== close) closeOpen();
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; on = false; base = open.current ? -reveal() : 0;
+    };
+    const move = (e: TouchEvent) => {
+      if (x0 < 0) return;
+      const t = e.touches[0];
+      dx = t.clientX - x0;
+      if (!on) {
+        if (Math.abs(t.clientY - y0) > 10 && Math.abs(t.clientY - y0) > Math.abs(dx)) { x0 = -1; return; }
+        if (Math.abs(dx) < 10) return;
+        on = true;
+      }
+      e.preventDefault();
+      let x = Math.min(0, base + dx);
+      // Über die Aktionen hinaus gebremst, außer man zieht weit (Durchwischen).
+      const r = reveal();
+      if (-x > r && -x < el.offsetWidth * 0.5) x = -(r + (-x - r) * 0.6);
+      requestAnimationFrame(() => set(x, false));
+    };
+    const end = () => {
+      if (x0 < 0) return;
+      x0 = -1;
+      if (!on) return;
+      on = false;
+      const x = Math.min(0, base + dx), r = reveal();
+      if (-x > el.offsetWidth * 0.62) {
+        const last = actsRef.current[actsRef.current.length - 1];
+        set(-el.offsetWidth, true);
+        setTimeout(() => { last?.run(); f.style.transition = 'none'; set(0, false); open.current = false; }, 240);
+        return;
+      }
+      if (-x > r / 2) { open.current = true; set(-r, true); closeOpen = close; } else close();
+    };
+    // Klick auf eine offene Zeile schließt sie, statt den Chat zu öffnen.
+    const click = (e: MouseEvent) => { if (open.current && f.contains(e.target as Node)) { e.preventDefault(); e.stopPropagation(); close(); } };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    el.addEventListener('click', click, true);
+    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); el.removeEventListener('click', click, true); if (closeOpen === close) closeOpen = null; };
+  }, [acts.length]);
+  if (!acts.length) return <>{children}</>;
+  return (
+    <div className="m-swipe" ref={box}>
+      <div className="m-swipe-acts">
+        {acts.map((a, i) => (
+          <button key={a.label} className={'m-swipe-act' + (a.tone ? ' ' + a.tone : '') + (i === acts.length - 1 ? ' last' : '')} onClick={() => { closeOpen?.(); a.run(); }}>
+            <Icon n={a.icon} size={19} /><span>{a.label}</span>
+          </button>
+        ))}
+      </div>
+      <div className="m-swipe-face" ref={face}>{children}</div>
+    </div>
+  );
+}
+
+/** Wischaktionen für einen Agenten: Anheften und Entlassen (mit Rückgängig). Koordination und Nicht-Admins: nichts. */
+export function agentActs(a: AgentT, admin: boolean): SwipeAct[] {
+  if (a.isChief || !admin) return [];
+  return [
+    { label: a.pinned ? 'Lösen' : 'Anheften', icon: 'pin', run: () => void act(call('PATCH', `/agents/${a.id}`, { pinned: !a.pinned })) },
+    { label: 'Entlassen', icon: 'trash', tone: 'bad', run: () => softDelete(a.id, `/agents/${a.id}`, `„${a.name}“`) },
+  ];
 }
