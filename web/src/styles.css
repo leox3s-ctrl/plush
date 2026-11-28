@@ -1153,14 +1153,20 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 .thr-more:hover { color: var(--fg2); background: var(--hover); }
 /* „Automationen“ als kleine Marke in der Agentenfarbe, damit der Abschnitt sich klar von den Gesprächen abhebt. */
 .thr-sub { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 5px; width: fit-content; margin: 10px 0 4px 6px; padding: 2px 7px; border: 1px solid color-mix(in oklab, var(--c, var(--fg)) 45%, transparent); border-radius: 999px; background: color-mix(in oklab, var(--c, var(--fg)) 12%, transparent); font: 600 10px var(--mono); letter-spacing: 0.07em; text-transform: uppercase; color: color-mix(in oklab, var(--c, var(--fg)) 75%, var(--fg)); }
-/* Lebt leise: ein Lichtstreif läuft alle paar Sekunden durch, die Umrandung atmet mit. */
-.thr-sub { animation: thr-sub-glow 4.5s var(--ease) infinite; }
-.thr-sub::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in oklab, color-mix(in oklab, var(--c, var(--fg)) 35%, white) 55%, transparent) 50%, transparent 70%); transform: translateX(-120%); animation: thr-sub-shine 4.5s var(--ease) infinite; pointer-events: none; }
-.thr-sub > .ic { animation: thr-sub-tick 4.5s var(--ease) infinite; }
-@keyframes thr-sub-shine { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
-@keyframes thr-sub-glow { 0%, 50%, 100% { box-shadow: 0 0 0 0 transparent; } 70% { box-shadow: 0 0 12px 0 color-mix(in oklab, var(--c, var(--fg)) 60%, transparent); border-color: color-mix(in oklab, var(--c, var(--fg)) 85%, transparent); } }
-@keyframes thr-sub-tick { 0%, 55% { transform: rotate(0); } 70% { transform: rotate(25deg); } 85%, 100% { transform: rotate(0); } }
-@media (prefers-reduced-motion: reduce) { .thr-sub, .thr-sub::after, .thr-sub > .ic { animation: none; } .thr-sub::after { display: none; } }
+/* Glanz: ein Lichtstreif läuft alle paar Sekunden durch, die Umrandung leuchtet in der Agentenfarbe auf, das Symbol zuckt mit.
+   Genutzt von der Marke „Automationen“ und von der Recherche-Karte, solange ein Bot sucht (.wg.searching). */
+.thr-sub, .wg.searching { position: relative; overflow: hidden; animation: glint-glow 4.5s var(--ease) infinite; }
+.thr-sub::after, .wg.searching::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in oklab, color-mix(in oklab, var(--c, var(--fg)) 35%, white) 55%, transparent) 50%, transparent 70%); transform: translateX(-120%); animation: glint-shine 4.5s var(--ease) infinite; pointer-events: none; }
+.thr-sub > .ic, .wg.searching .wg-ic > .ic { animation: glint-tick 4.5s var(--ease) infinite; }
+@keyframes glint-shine { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+@keyframes glint-glow { 0%, 50%, 100% { box-shadow: 0 0 0 0 transparent; } 70% { box-shadow: 0 0 12px 0 color-mix(in oklab, var(--c, var(--fg)) 60%, transparent); border-color: color-mix(in oklab, var(--c, var(--fg)) 85%, transparent); } }
+@keyframes glint-tick { 0%, 55% { transform: rotate(0); } 70% { transform: rotate(25deg); } 85%, 100% { transform: rotate(0); } }
+:root[data-motion='calm'] :is(.thr-sub, .wg.searching), :root[data-motion='calm'] :is(.thr-sub, .wg.searching)::after, :root[data-motion='calm'] :is(.thr-sub > .ic, .wg.searching .wg-ic > .ic) { animation: none; }
+:root[data-motion='calm'] :is(.thr-sub, .wg.searching)::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .thr-sub, .wg.searching, .thr-sub::after, .wg.searching::after, .thr-sub > .ic, .wg.searching .wg-ic > .ic { animation: none; } .thr-sub::after, .wg.searching::after { display: none; } }
+/* Während der Suche trägt die Karte die Agentenfarbe: Rand und Lupe leicht getönt. */
+.wg.searching { border-color: color-mix(in oklab, var(--c, var(--fg)) 40%, var(--line2)); }
+.wg.searching .wg-ic { background: color-mix(in oklab, var(--c, var(--fg)) 16%, transparent); color: color-mix(in oklab, var(--c, var(--fg)) 80%, var(--fg)); }
 /* Neues Gespräch klappt ruhig auf: Platz öffnet sich, die Zeile blendet ein, der Rest rutscht mit. */
 .thr.in { overflow: hidden; animation: thr-in 0.26s var(--ease) both; }
 @keyframes thr-in { from { max-height: 0; opacity: 0; transform: translateY(-3px); } 60% { opacity: 1; } to { max-height: 34px; opacity: 1; transform: none; } }

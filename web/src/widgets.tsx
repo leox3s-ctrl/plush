@@ -136,7 +136,7 @@ function Research({ steps, live }: { steps: Step[]; live?: boolean }) {
   const running = live && steps.some((x) => x.ok === undefined);
   const sub = <>{queries.length > 0 && <><Num n={queries.length} anim={live} /> {queries.length === 1 ? 'Suche' : 'Suchen'}</>}{queries.length > 0 && src.length > 0 && ' · '}{src.length > 0 && <><Num n={src.length} anim={live} /> {src.length === 1 ? 'Quelle' : 'Quellen'}</>}</>;
   return (
-    <Wg lead={<span className="wg-ic"><Icon n="search" size={13} /></span>} title={live ? <Swap cur={running ? 'run' : 'ok'} items={[['run', <span className="wg-shim">Recherchiert …</span>], ['ok', 'Recherche']]} /> : 'Recherche'} sub={sub}>
+    <Wg className={running ? 'searching' : ''} lead={<span className="wg-ic"><Icon n="search" size={13} /></span>} title={live ? <Swap cur={running ? 'run' : 'ok'} items={[['run', <span className="wg-shim">Recherchiert …</span>], ['ok', 'Recherche']]} /> : 'Recherche'} sub={sub}>
       {queries.length > 0 && <div className="wg-chips">{[...new Set(queries)].slice(0, 6).map((q) => <span key={q} className={'wg-chip' + (live ? ' wg-rise' : '')} title={q}>{q}</span>)}</div>}
       {src.length > 0 && (
         <ul className="wg-src">
