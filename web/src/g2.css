@@ -75,7 +75,7 @@
 
 /* Gesicht mit Zustandspunkt */
 .g2-av { position: relative; display: inline-flex; flex: none; --dotbg: var(--g-side); }
-.g2-av[data-st]::after { content: ''; position: absolute; right: -2px; bottom: -2px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--dotbg); }
+.g2-av[data-st]::after { content: ''; position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--dotbg); }
 .g2-av[data-st='running']::after { background: var(--g-text); animation: g2-pulse 1.4s ease-in-out infinite; }
 .g2-av[data-st='waiting']::after { background: var(--g-acc); }
 .g2-av[data-st='error']::after { background: var(--g-bad); }
@@ -93,10 +93,10 @@
 .g2-srow { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 10px; color: var(--g-mut); white-space: nowrap; width: 100%; text-align: left; font-size: 14px; }
 .g2-srow:hover, .g2-srow.on { background: var(--g-hover); color: var(--g-text); }
 .g2-srow kbd { margin-left: auto; }
-.g2-chats { flex: 1; overflow-y: auto; overflow-x: hidden; margin-top: var(--s3); padding-right: 2px; display: flex; flex-direction: column; gap: 1px; }
+.g2-chats { flex: 1; overflow-y: auto; overflow-x: hidden; margin-top: var(--s3); padding-right: 2px; display: flex; flex-direction: column; gap: 2px; }
 .g2-day { font-size: 12px; color: var(--g-faint); padding: var(--s4) 10px var(--s1); }
 .g2-rowwrap { position: relative; }
-.g2-chat { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 10px; width: 100%; text-align: left; color: var(--g-mut); white-space: nowrap; font-size: 14px; }
+.g2-chat { display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 10px; border-radius: 12px; width: 100%; text-align: left; color: var(--g-mut); white-space: nowrap; font-size: 15px; }
 .g2-chat .t { overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
 .g2-chat > .ic { color: var(--g-faint); }
 .g2-chat:hover { background: var(--g-hover); color: var(--g-text); }
@@ -108,11 +108,11 @@
 .g2-badge { min-width: 18px; height: 18px; border-radius: 9px; background: var(--g-acc); color: var(--g-acc-ink); font-size: 11px; font-weight: 600; display: inline-grid; place-items: center; padding: 0 5px; flex: none; }
 .g2-n { font-size: 11.5px; color: var(--g-text); background: var(--g-surf2); border-radius: 9px; padding: 0 6px; line-height: 18px; flex: none; }
 .g2-chat.on .g2-n { background: var(--g-surf3); }
-.g2-more { position: absolute; right: 6px; top: 7px; width: 22px; height: 22px; border-radius: 6px; display: none; place-items: center; color: var(--g-faint); background: var(--g-surf2); }
+.g2-more { position: absolute; right: 8px; top: 12px; width: 22px; height: 22px; border-radius: 6px; display: none; place-items: center; color: var(--g-faint); background: var(--g-surf2); }
 .g2-rowwrap:hover .g2-more, .g2-more.on { display: grid; }
 .g2-more:hover { color: var(--g-text); }
 .g2-rowwrap:hover .g2-chat > :is(.g2-meta, .g2-n, .g2-badge, .ic) { visibility: hidden; }
-.g2-rowmenu { top: 34px; right: 4px; left: auto; bottom: auto; min-width: 220px; }
+.g2-rowmenu { top: 44px; right: 4px; left: auto; bottom: auto; min-width: 220px; }
 .g2-stack, .g2-av .g-stack { display: inline-flex; }
 .g2-stack .bot { margin-left: -5px; } .g2-stack .bot:first-child { margin-left: 0; }
 
@@ -152,7 +152,7 @@
 .g2-who { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: 10px; min-width: 0; color: var(--g-text); --dotbg: var(--g-bg); }
 .g2-who .g2-av { --dotbg: var(--g-bg); }
 .g2-who:hover, .g2-who.on { background: var(--g-hover); }
-.g2-who-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.g2-who-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .g2-who b { font-weight: 500; }
 .g2-who small { color: var(--g-faint); font-size: 13px; }
 .g2-who > .ic { color: var(--g-faint); transform: rotate(90deg); flex: none; }

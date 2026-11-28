@@ -77,7 +77,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
       <Fragment key={a.id}>
         <div className="g2-rowwrap">
           <button className={'g2-chat' + (here ? ' on' : '') + (mine.length || unread ? ' unread' : '')} aria-current={here ? 'page' : undefined} aria-label={label} onClick={() => go(to)}>
-            <Av a={a} look={look} />
+            <Av a={a} look={look} size={30} />
             <span className="t">{a.name}</span>
             {a.pinned && !right && <Icon n="pin" size={12} />}
             {right}
@@ -105,7 +105,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
     return (
       <div key={g.id} className="g2-rowwrap">
         <button className={'g2-chat' + (here ? ' on' : '') + (n || unread ? ' unread' : '')} aria-current={here ? 'page' : undefined} onClick={() => go('g/' + g.id)}>
-          <span className="g2-av"><Stack s={s} g={g} size={16} speaker={g.live?.speaker} /></span><span className="t">{g.title}</span>{right}
+          <span className="g2-av"><Stack s={s} g={g} size={22} speaker={g.live?.speaker} /></span><span className="t">{g.title}</span>{right}
         </button>
       </div>
     );
