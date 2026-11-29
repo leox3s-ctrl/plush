@@ -960,6 +960,11 @@ api.delete('/provider/endpoints/:id', (c) => {
   pushSettings();
   return c.json({ ok: true });
 });
+/** Prüft den Claude-Zugang (Abo, Token oder API-Key), auch wenn der Standard ein anderer Anbieter ist. */
+api.post('/provider/claude/test', async (c) => {
+  if (db.settings.provider === 'custom') return c.json({ error: tr('Claude ist nicht verbunden.') }, 400);
+  return c.json(await testProvider(MODELS[0].id));
+});
 /** Prüft einen Anbieter mit einem kurzen Aufruf (erstes Modell oder ?model=). */
 api.post('/provider/endpoints/:id/test', async (c) => {
   const e = (db.settings.endpoints ?? []).find((x) => x.id === c.req.param('id'));

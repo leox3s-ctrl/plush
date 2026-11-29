@@ -1038,59 +1038,128 @@ function EndpointForm({ s, preset, ep, onDone, onCancel }: { s: State; preset: P
   );
 }
 
+/** Claude verbinden oder ändern: Abo dieses Rechners, Abo-Token oder API-Key. Weitere Teams nur API-Key. */
+type ClaudeMode = 'subscription' | 'token' | 'apikey';
+function ClaudeForm({ s, mode: start, onDone, onCancel }: { s: State; mode?: ClaudeMode; onDone: () => void; onCancel: () => void }) {
+  const p = s.settings;
+  const modes: { id: ClaudeMode; title: string; sub: string }[] = [
+    ...(p.apiKeyOnly ? [] : [
+      { id: 'subscription' as const, title: t('Claude-Abo auf diesem Rechner'), sub: t('Anmeldung von Claude Code (Pro oder Max). Nichts einzutragen.') },
+      { id: 'token' as const, title: t('Abo-Token für einen Server'), sub: t('Token im Terminal mit „claude setup-token“ erzeugen.') }]),
+    { id: 'apikey', title: t('Anthropic API-Key'), sub: t('Abrechnung pro Token über die Anthropic Console.') },
+  ];
+  const cur = p.provider === 'custom' ? undefined : p.provider as ClaudeMode;
+  const [mode, setMode] = useState<ClaudeMode>(start ?? cur ?? (p.apiKeyOnly ? 'apikey' : 'subscription'));
+  const [val, setVal] = useState('');
+  const [busy, setBusy] = useState(false);
+  const has = mode === 'token' ? p.hasToken : mode === 'apikey' ? p.hasApiKey : true;
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (!val.trim() && !has) return toast(mode === 'token' ? t('Füg zuerst deinen Abo-Token ein.') : t('Füg zuerst deinen API-Key ein.'));
+    setBusy(true);
+    const body = val.trim() ? (mode === 'token' ? { oauthToken: val } : { apiKey: val }) : { provider: mode };
+    call('PATCH', '/settings', body).then(() => { setVal(''); onDone(); }, (er) => toast(er.message)).finally(() => setBusy(false));
+  };
+  return (
+    <form className="pv-claudeform" onSubmit={save}>
+      {p.apiKeyOnly && <p className="mut small">{t('Dein Team läuft mit deinem eigenen API-Key von Anthropic. Ein Claude-Abo geht auf diesem Server nicht. Den Key bekommst du unter console.anthropic.com → API Keys.')}</p>}
+      <div className="pv-modes" role="radiogroup" aria-label={t('Art der Anmeldung')}>
+        {modes.map((m) => (
+          <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} className={'pv-mode' + (mode === m.id ? ' on' : '')} onClick={() => { setMode(m.id); setVal(''); }}>
+            <i className="radio" aria-hidden="true" /><span className="pv-t"><b>{m.title}</b><small>{m.sub}</small></span>
+          </button>
+        ))}
+      </div>
+      {mode !== 'subscription' && (
+        <input type="password" autoComplete="off" autoFocus value={val} onChange={(e) => setVal(e.target.value)} aria-label={mode === 'token' ? t('Abo-Token') : t('API-Key')}
+          placeholder={mode === 'token' ? (p.hasToken ? t('Gespeichert {tail} · neu einfügen', { tail: p.tokenTail }) : t('Token einfügen')) : (p.hasApiKey ? t('Gespeichert {tail} · neu einfügen', { tail: p.apiKeyTail }) : 'sk-ant-…')} />
+      )}
+      <div className="row"><button className="btn small" disabled={busy}>{busy ? <i className="spin" /> : null}{cur ? t('Speichern') : t('Hinzufügen und prüfen')}</button><button type="button" className="btn ghost small" onClick={onCancel}>{t('Abbrechen')}</button></div>
+    </form>
+  );
+}
+
+/** Alle Anbieter in einer Liste: Claude steht neben OpenRouter & Co., darunter der Katalog zum Hinzufügen. */
 function Endpoints({ s }: { s: State }) {
-  const list = s.settings.endpoints ?? [];
-  const [adding, setAdding] = useState<Preset | null>(null);
+  const p = s.settings;
+  const list = p.endpoints ?? [];
+  const claudeOn = p.provider !== 'custom';
+  const [adding, setAdding] = useState<Preset | 'claude' | null>(null);
   const [edit, setEdit] = useState<string | null>(null);
+  const [claudeMode, setClaudeMode] = useState<ClaudeMode | undefined>();
   const [rm, setRm] = useState<string | null>(null);
   const [tests, setTests] = useState<Record<string, ProviderStatusT | 'run'>>({});
   const test = (id: string) => {
     setTests((x) => ({ ...x, [id]: 'run' }));
-    call<ProviderStatusT>('POST', `/provider/endpoints/${id}/test`)
+    call<ProviderStatusT>('POST', id === 'claude' ? '/provider/claude/test' : `/provider/endpoints/${id}/test`)
       .then((r) => setTests((x) => ({ ...x, [id]: r })), (e) => setTests((x) => ({ ...x, [id]: { ok: false, source: '', model: '', error: e.message } })));
   };
-  const remove = (e: EndpointT) => { setRm(null); void act(call('DELETE', `/provider/endpoints/${e.id}`)).then((r) => r && toast(t('{name} entfernt.', { name: e.name }))); };
+  /* „Neu verbinden“ oben in der Statuskarte öffnet Claude hier zum Bearbeiten. */
+  useEffect(() => {
+    const on = (e: Event) => { const m = (e as CustomEvent<ClaudeMode | undefined>).detail; setClaudeMode(m); if (claudeOn) setEdit('claude'); else setAdding('claude');
+      setTimeout(() => document.querySelector('.pv-claudeform')?.scrollIntoView({ block: 'center', behavior: calmNow() ? 'auto' : 'smooth' }), 80); };
+    window.addEventListener('pv-claude', on);
+    return () => window.removeEventListener('pv-claude', on);
+  }, [claudeOn]);
+  const removeEp = (e: EndpointT) => { setRm(null); void act(call('DELETE', `/provider/endpoints/${e.id}`)).then((r) => r && toast(t('{name} entfernt.', { name: e.name }))); };
+  const removeClaude = () => { setRm(null); void act(call('PATCH', '/settings', { provider: 'custom', oauthToken: '', apiKey: '' })).then((r) => r && toast(t('{name} entfernt.', { name: 'Claude' }))); };
   const host = (u: string) => { try { return new URL(u).host; } catch { return u; } };
-  const presets = PRESETS.filter((p) => !(p.local && s.settings.apiKeyOnly));
+  const presets = PRESETS.filter((x) => !(x.local && p.apiKeyOnly));
+  const claudeSub = p.provider === 'token' ? `${t('Abo-Token')}${p.tokenTail ? ' ' + p.tokenTail : ''}` : p.provider === 'apikey' ? `${t('API-Key')}${p.apiKeyTail ? ' ' + p.apiKeyTail : ''}` : t('Claude-Abo auf diesem Rechner');
+  const row = (id: string, logo: string, name: string, sub: string, onEdit: () => void, onRemove: () => void, form: ReactNode) => {
+    const r = tests[id], st = r === 'run' ? 'run' : r ? (r.ok ? 'ok' : 'bad') : 'idle';
+    return (
+      <div key={id} className={'pv-ep s-' + st}>
+        <div className="pv-ep-row">
+          <ProviderLogo id={logo} size={22} />
+          <span className="grow pv-t"><b>{name}</b><small className="mono">{sub}</small></span>
+          {st !== 'idle' && <span className="pv-light"><i />{st === 'run' ? t('prüft …') : st === 'ok' ? t('verbunden') : t('keine Verbindung')}</span>}
+          {rm === id
+            ? <><button className="btn danger small" onClick={onRemove}>{t('Entfernen')}</button><button className="btn ghost small" onClick={() => setRm(null)}>{t('Abbrechen')}</button></>
+            : <>
+              <button className="btn ghost small" disabled={st === 'run'} onClick={() => test(id)}>{t('Prüfen')}</button>
+              <button className="mini" title={t('Bearbeiten')} aria-label={t('{name} bearbeiten', { name })} onClick={onEdit}><Icon n="edit" size={14} /></button>
+              <button className="mini danger" title={t('Anbieter entfernen')} aria-label={t('{name} entfernen', { name })} onClick={() => setRm(id)}><Icon n="trash" size={14} /></button>
+            </>}
+        </div>
+        {r && r !== 'run' && !r.ok && <p className="pv-result bad"><Icon n="x" size={14} />{r.error || t('Keine Antwort erhalten.')}</p>}
+        {r && r !== 'run' && r.ok && <p className="pv-result ok"><Icon n="check" size={14} />{t('Antwortet')}{r.model ? ` · ${r.model}` : ''}</p>}
+        {edit === id && form}
+      </div>
+    );
+  };
+  const any = claudeOn || list.length > 0;
   return (
     <section className="card">
-      <h3>{t('Weitere Anbieter')}<small className="faint">{t('Mehrere gleichzeitig, Modell pro Agent')}</small></h3>
-      {list.length > 0 && (
+      <h3>{t('Anbieter')}<small className="faint" title={t('Schlüssel und Token werden nie an die Oberfläche zurückgegeben.')}>{t('Mehrere gleichzeitig · Schlüssel bleiben auf dem Server')}</small></h3>
+      {any && (
         <div className="pv-eps">
-          {list.map((e) => {
-            const r = tests[e.id], st = r === 'run' ? 'run' : r ? (r.ok ? 'ok' : 'bad') : 'idle';
-            return (
-              <div key={e.id} className={'pv-ep s-' + st}>
-                <div className="pv-ep-row">
-                  <ProviderLogo id={e.preset} size={22} />
-                  <span className="grow pv-t"><b>{e.name}</b><small className="mono">{host(e.baseUrl)} · {e.models.join(', ')}{s.settings.endpointKeys?.[e.id] ? ` · ${t('Schlüssel')} ${s.settings.endpointKeys[e.id]}` : ''}</small></span>
-                  {st !== 'idle' && <span className="pv-light"><i />{st === 'run' ? t('prüft …') : st === 'ok' ? t('verbunden') : t('keine Verbindung')}</span>}
-                  {rm === e.id
-                    ? <><button className="btn danger small" onClick={() => remove(e)}>{t('Entfernen')}</button><button className="btn ghost small" onClick={() => setRm(null)}>{t('Abbrechen')}</button></>
-                    : <>
-                      <button className="btn ghost small" disabled={st === 'run'} onClick={() => test(e.id)}>{t('Prüfen')}</button>
-                      <button className="mini" title={t('Bearbeiten')} aria-label={t('{name} bearbeiten', { name: e.name })} onClick={() => setEdit(edit === e.id ? null : e.id)}><Icon n="edit" size={14} /></button>
-                      <button className="mini danger" title={t('Anbieter entfernen')} aria-label={t('{name} entfernen', { name: e.name })} onClick={() => setRm(e.id)}><Icon n="trash" size={14} /></button>
-                    </>}
-                </div>
-                {r && r !== 'run' && !r.ok && <p className="pv-result bad"><Icon n="x" size={14} />{r.error || t('Keine Antwort erhalten.')}</p>}
-                {r && r !== 'run' && r.ok && <p className="pv-result ok"><Icon n="check" size={14} />{t('Antwortet')}{r.model ? ` · ${r.model}` : ''}</p>}
-                {edit === e.id && <EndpointForm s={s} preset={presetOf(e.preset)} ep={e} onCancel={() => setEdit(null)} onDone={() => { setEdit(null); toast(t('Gespeichert.')); test(e.id); }} />}
-              </div>
-            );
-          })}
+          {claudeOn && row('claude', 'claude', 'Claude', claudeSub, () => { setClaudeMode(undefined); setEdit(edit === 'claude' ? null : 'claude'); }, removeClaude,
+            <ClaudeForm s={s} mode={claudeMode} onCancel={() => setEdit(null)} onDone={() => { setEdit(null); toast(t('Gespeichert.')); test('claude'); }} />)}
+          {list.map((e) => row(e.id, e.preset, e.name, `${host(e.baseUrl)} · ${e.models.join(', ')}${p.endpointKeys?.[e.id] ? ` · ${t('Schlüssel')} ${p.endpointKeys[e.id]}` : ''}`,
+            () => setEdit(edit === e.id ? null : e.id), () => removeEp(e),
+            <EndpointForm s={s} preset={presetOf(e.preset)} ep={e} onCancel={() => setEdit(null)} onDone={() => { setEdit(null); toast(t('Gespeichert.')); test(e.id); }} />))}
         </div>
       )}
-      {adding
+      {adding === 'claude'
+        ? <div className="pv-adding"><b className="pv-adding-t"><ProviderLogo id="claude" size={20} />{t('{name} hinzufügen', { name: 'Claude' })}</b>
+            <ClaudeForm s={s} mode={claudeMode} onCancel={() => setAdding(null)} onDone={() => { setAdding(null); toast(t('{name} ist verbunden. Wähle das Modell beim Agenten.', { name: 'Claude' })); test('claude'); }} /></div>
+        : adding
         ? <div className="pv-adding"><b className="pv-adding-t"><ProviderLogo id={adding.id} size={20} />{t('{name} hinzufügen', { name: adding.id === 'custom' ? t(adding.name) : adding.name })}</b>
             <EndpointForm s={s} preset={adding} onCancel={() => setAdding(null)} onDone={(e) => { setAdding(null); toast(t('{name} ist verbunden. Wähle das Modell beim Agenten.', { name: e.name })); test(e.id); }} /></div>
         : <>
-          {!list.length && <p className="mut small pv-eps-empty">{t('GPT, Gemini, DeepSeek, GLM, Kimi, lokale Modelle über Ollama und alles mit einer Claude-kompatiblen Schnittstelle. Deine Agenten behalten ihre Werkzeuge.')}</p>}
+          {!any && <p className="mut small pv-eps-empty">{t('Claude, GPT, Gemini, DeepSeek, GLM, Kimi, lokale Modelle über Ollama und alles mit einer Claude-kompatiblen Schnittstelle. Deine Agenten behalten ihre Werkzeuge.')}</p>}
           <div className="pv-cat">
-            {presets.map((p) => (
-              <button key={p.id} className="pv-cat-i" onClick={() => setAdding(p)}>
-                <ProviderLogo id={p.id} size={22} />
-                <span className="pv-cat-t"><b>{p.id === 'custom' ? t(p.name) : p.name}</b><small>{t(p.tag)}</small></span>
+            {!claudeOn && (
+              <button className="pv-cat-i" onClick={() => { setClaudeMode(undefined); setAdding('claude'); }}>
+                <ProviderLogo id="claude" size={22} />
+                <span className="pv-cat-t"><b>Claude</b><small>{p.apiKeyOnly ? t('API-Key') : t('Abo oder API-Key')}</small></span>
+              </button>
+            )}
+            {presets.map((x) => (
+              <button key={x.id} className="pv-cat-i" onClick={() => setAdding(x)}>
+                <ProviderLogo id={x.id} size={22} />
+                <span className="pv-cat-t"><b>{x.id === 'custom' ? t(x.name) : x.name}</b><small>{t(x.tag)}</small></span>
               </button>
             ))}
           </div>
@@ -1104,52 +1173,15 @@ type ProviderStatusT = { ok: boolean; source: string; model: string; error: stri
 function Provider({ s }: { s: State }) {
   const p = s.settings;
   const [test, setTest] = useState<ProviderStatusT | 'run' | null>('run');
-  const tokRef = useRef<HTMLInputElement>(null), keyRef = useRef<HTMLInputElement>(null);
-  const [key, setKey] = useState('');
-  const [tok, setTok] = useState('');
   const set = (b: any) => act(call('PATCH', '/settings', b));
-  /* Aufgeklappt, aber noch nicht gewählt: der eigene Endpunkt braucht erst eine Adresse. */
-  const [pick, setPick] = useState<ProviderT | null>(null);
   const SRC: Record<string, string> = { none: t('Anmeldung von Claude Code (dein Abo)'), user: t('API-Key'), project: t('API-Key'), org: t('API-Key'), temporary: t('API-Key'), oauth: t('Abo-Token'),
-    ANTHROPIC_API_KEY: p.provider === 'custom' ? t('deinen Schlüssel') : t('API-Key'), ANTHROPIC_AUTH_TOKEN: t('Bearer-Token'), CLAUDE_CODE_OAUTH_TOKEN: t('Abo-Token') };
-  const NAME = { subscription: t('Claude-Abo'), token: t('Abo-Token'), apikey: t('API-Key'), custom: t('Ohne Claude') };
+    ANTHROPIC_API_KEY: t('deinen Schlüssel'), ANTHROPIC_AUTH_TOKEN: t('Bearer-Token'), CLAUDE_CODE_OAUTH_TOKEN: t('Abo-Token') };
   const shown = modelShown(s);
   const model = modelsOf(s).find((m) => m.id === shown)?.label ?? shown;
-  const choose = (id: ProviderT) => {
-    setPick(null);
-    set({ provider: id });
-  };
-  /* Gespeicherte Anbindung entfernen. War sie aktiv, laufen die Agenten danach wieder über das Abo dieses Rechners. */
-  const [rm, setRm] = useState<ProviderT | null>(null);
-  const remove = (id: ProviderT) => {
-    const back = p.provider === id ? { provider: 'subscription' } : {};
-    const body = id === 'token' ? { oauthToken: '' } : { apiKey: '' };
-    setRm(null); setPick(null);
-    void set({ ...body, ...back }).then((r) => r && toast(t('{name} entfernt.', { name: NAME[id as keyof typeof NAME] })));
-  };
-  const saved: Partial<Record<ProviderT, string>> = {
-    ...(p.hasToken ? { token: `Token ${p.tokenTail ?? ''}` } : {}),
-    ...(p.hasApiKey ? { apikey: `Key ${p.apiKeyTail ?? ''}` } : {}),
-  };
-  const opt = (id: ProviderT, tag: string, title: string, sub: string, body?: ReactNode) => (
-    <div className={'pv' + (p.provider === id ? ' on' : '')}>
-      <button className="pv-head" aria-pressed={p.provider === id} onClick={() => choose(id)}>
-        <i className="radio" aria-hidden="true" />
-        {id !== 'custom' && <ProviderLogo id="claude" size={18} />}
-        <span className="grow pv-t"><b>{title}</b><small>{sub}</small></span>
-        <em className="pv-tag">{tag}</em>
-      </button>
-      {saved[id] && (
-        <div className="pv-saved">
-          <Icon n="lock" size={13} /><span className="grow mono">{t('Gespeichert')} · {saved[id]}</span>
-          {rm === id
-            ? <><button className="btn danger small" onClick={() => remove(id)}>{t('Entfernen')}</button><button className="btn ghost small" onClick={() => setRm(null)}>{t('Abbrechen')}</button></>
-            : <button className="mini danger" title={t('Anbindung entfernen')} aria-label={t('{name} entfernen', { name: title })} onClick={() => setRm(id)}><Icon n="trash" size={14} /></button>}
-        </div>
-      )}
-      {(p.provider === id || pick === id) && body}
-    </div>
-  );
+  /* Oben steht der Anbieter des Standard-Modells: Claude oder einer der weiteren. */
+  const epOf = shown.startsWith('@') ? (p.endpoints ?? []).find((e) => shown.startsWith(`@${e.id}:`)) : undefined;
+  const providerName = epOf ? epOf.name : 'Claude';
+  const openClaude = (mode?: ClaudeMode) => window.dispatchEvent(new CustomEvent('pv-claude', { detail: mode }));
   /* Echter Stand statt „bereit“: beim Öffnen und nach jeder Änderung am Anbieter. Der Server merkt sich das Ergebnis
      (auch aus echten Läufen), deshalb kostet nicht jedes Öffnen einen Modell-Aufruf. fresh erzwingt einen neuen Test. */
   const seq = useRef(0);
@@ -1164,7 +1196,6 @@ function Provider({ s }: { s: State }) {
   const runTest = () => check(true);
   const state = test === 'run' ? 'run' : test ? (test.ok ? 'ok' : 'bad') : 'idle';
   const bad = test && test !== 'run' && !test.ok ? test : null;
-  const focus = (r: RefObject<HTMLInputElement | null>) => setTimeout(() => { r.current?.scrollIntoView({ block: 'center', behavior: calmNow() ? 'auto' : 'smooth' }); r.current?.focus(); }, 120);
   /* Was bei einem Fehler hilft, je nach Anbieter. null: kein Anmeldeproblem (z. B. Limit erreicht), dann nur die Meldung. */
   const help: { title: string; text: string; steps?: ReactNode[]; act: string; run: () => void } | null = !bad ? null
     : modelShown(s).startsWith('@') ? { title: bad.auth ? t('Der Anbieter nimmt die Anmeldung nicht an.') : t('Der Anbieter antwortet nicht wie erwartet.'),
@@ -1173,22 +1204,22 @@ function Provider({ s }: { s: State }) {
     : !bad.auth ? null
     : p.provider === 'subscription' ? { title: t('Claude Code ist auf diesem Rechner nicht angemeldet.'),
         text: t('„Dieser Rechner“ ist der, auf dem Plush läuft. Auf einem Server ist dafür das Abo-Token da: Es nutzt dein Abo, ohne dass Claude Code dort angemeldet sein muss.'),
-        steps: [<>{t('Auf deinem Mac im Terminal ausführen:')} <code>claude setup-token</code></>, <>{t('Den Token bei „Abo-Token für einen Server“ einfügen.')}</>],
-        act: t('Zum Abo-Token wechseln'), run: () => { setPick(null); void set({ provider: 'token' }).then(() => focus(tokRef)); } }
+        steps: [<>{t('Auf deinem Mac im Terminal ausführen:')} <code>claude setup-token</code></>, <>{t('Bei Claude „Abo-Token für einen Server“ wählen und den Token einfügen.')}</>],
+        act: t('Zum Abo-Token wechseln'), run: () => openClaude('token') }
     : p.provider === 'token' ? { title: p.hasToken ? t('Der Abo-Token wird nicht angenommen.') : t('Es ist noch kein Abo-Token gespeichert.'),
         text: p.hasToken ? t('Wahrscheinlich ist er abgelaufen oder wurde widerrufen. Ein neuer Token gilt wieder rund ein Jahr.') : t('Ohne Token versucht Plush die Anmeldung des Rechners, und die fehlt hier.'),
         steps: [<>{t('Auf deinem Mac im Terminal ausführen:')} <code>claude setup-token</code></>, <>{t('Den neuen Token unten einfügen und speichern.')}</>],
-        act: t('Neuen Token eintragen'), run: () => focus(tokRef) }
+        act: t('Neuen Token eintragen'), run: () => openClaude('token') }
     : { title: p.hasApiKey ? t('Der API-Key wird nicht angenommen.') : t('Es ist noch kein API-Key gespeichert.'),
         text: p.hasApiKey ? t('Prüf in der Anthropic Console, ob der Key noch gilt und Guthaben da ist.') : t('Einen Key legst du in der Anthropic Console an.'),
-        act: t('Neuen Key eintragen'), run: () => focus(keyRef) };
+        act: t('Neuen Key eintragen'), run: () => openClaude('apikey') };
   return (
     <div className="pv-embed">
       <section className={'card pv-now s-' + state}>
         <div className="pv-now-row">
           <span className="grow pv-now-t">
             <small>{t('Deine Agenten laufen über')}</small>
-            <b>{NAME[p.provider as keyof typeof NAME] ?? p.provider}<span className="pv-sep">·</span><span className="pv-model">{model}</span></b>
+            <b><ProviderLogo id={epOf ? epOf.preset : 'claude'} size={16} />{providerName}<span className="pv-sep">·</span><span className="pv-model">{model}</span></b>
           </span>
           <span className="pv-light"><i />{state === 'run' ? t('prüft …') : state === 'ok' ? t('verbunden') : state === 'bad' ? t('keine Verbindung') : t('nicht geprüft')}</span>
           {help
@@ -1206,22 +1237,6 @@ function Provider({ s }: { s: State }) {
             <div className="row"><button className="btn small" onClick={help.run}>{help.act}</button><button className="btn ghost small" onClick={runTest}>{t('Erneut prüfen')}</button></div>
           </div>
         )}
-      </section>
-      <section className="card">
-        <h3>{t('Claude')}<small className="faint" title={t('Schlüssel und Token werden nie an die Oberfläche zurückgegeben.')}>{t('Schlüssel bleiben auf dem Server')}</small></h3>
-        <div className="pv-list">
-          {p.apiKeyOnly && <p className="hint">{t('Dein Team läuft mit deinem eigenen API-Key von Anthropic. Ein Claude-Abo geht auf diesem Server nicht. Den Key bekommst du unter console.anthropic.com → API Keys.')}</p>}
-          {!p.apiKeyOnly && opt('subscription', t('ohne Zusatzkosten'), t('Claude-Abo auf diesem Rechner'), t('Anmeldung von Claude Code (Pro oder Max). Nichts einzutragen.'))}
-          {!p.apiKeyOnly && opt('token', t('für Server'), t('Abo-Token für einen Server'), t('Token im Terminal mit „claude setup-token“ erzeugen.'),
-            <form className="keyrow" onSubmit={(e) => { e.preventDefault(); if (tok.trim()) set({ oauthToken: tok }).then(() => { setTok(''); toast(t('Token gespeichert.')); }); }}>
-              <input ref={tokRef} type="password" autoComplete="off" value={tok} onChange={(e) => setTok(e.target.value)} placeholder={p.hasToken ? t('Neuen Token einfügen') : t('Token einfügen')} aria-label={t('Abo-Token')} /><button className="btn small" disabled={!tok.trim()}>{t('Speichern')}</button>
-            </form>)}
-          {opt('apikey', t('pro Token'), t('Anthropic API-Key'), t('Abrechnung pro Token über die Anthropic Console.'),
-            <form className="keyrow" onSubmit={(e) => { e.preventDefault(); if (key.trim()) set({ apiKey: key }).then(() => { setKey(''); toast(t('API-Key gespeichert.')); }); }}>
-              <input ref={keyRef} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={p.hasApiKey ? t('Neuen Key einfügen') : 'sk-ant-…'} aria-label={t('API-Key')} /><button className="btn small" disabled={!key.trim()}>{t('Speichern')}</button>
-            </form>)}
-          {(p.provider === 'custom' || (p.endpoints ?? []).some((e) => e.models.length)) && opt('custom', t('nur andere'), t('Ohne Claude'), t('Deine Agenten nutzen nur die weiteren Anbieter unten.'))}
-        </div>
       </section>
       <Endpoints s={s} />
       <section className="card">

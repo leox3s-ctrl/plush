@@ -157,5 +157,6 @@ const en: Dict = {
   "Höchstens 20 Anbieter.": "At most 20 providers.",
   "Anbieter nicht gefunden.": "Provider not found.",
   "Der Anbieter nimmt den Schlüssel nicht an. Prüf den Schlüssel, „Senden als“ und ob Guthaben da ist.": "The provider rejects the key. Check the key, “Send as” and whether there is credit.",
+  "Claude ist nicht verbunden.": "Claude isn't connected.",
 };
 export default en;

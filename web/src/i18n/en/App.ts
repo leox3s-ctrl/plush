@@ -386,5 +386,12 @@ const en: Dict = {
   "Für den Qwen Coding Plan lautet die Adresse https://coding-intl.dashscope.aliyuncs.com/apps/anthropic (Senden als Bearer).": "For the Qwen Coding Plan the address is https://coding-intl.dashscope.aliyuncs.com/apps/anthropic (send as Bearer).",
   "Ollama ab Version 0.14 auf dem Rechner, auf dem Plush läuft. Das Modell vorher mit „ollama pull“ laden.": "Ollama 0.14 or newer on the machine Plush runs on. Load the model first with “ollama pull”.",
   "Jede Schnittstelle mit /v1/messages, z. B. LiteLLM, vLLM, LM Studio oder ein eigener Proxy.": "Any API with /v1/messages, e.g. LiteLLM, vLLM, LM Studio or your own proxy.",
+  "Füg zuerst deinen Abo-Token ein.": "Paste your subscription token first.",
+  "Füg zuerst deinen API-Key ein.": "Paste your API key first.",
+  "Art der Anmeldung": "How to sign in",
+  "Mehrere gleichzeitig · Schlüssel bleiben auf dem Server": "Several at once · keys stay on the server",
+  "Abo oder API-Key": "Subscription or API key",
+  "Claude, GPT, Gemini, DeepSeek, GLM, Kimi, lokale Modelle über Ollama und alles mit einer Claude-kompatiblen Schnittstelle. Deine Agenten behalten ihre Werkzeuge.": "Claude, GPT, Gemini, DeepSeek, GLM, Kimi, local models via Ollama and anything with a Claude-compatible API. Your agents keep their tools.",
+  "Bei Claude „Abo-Token für einen Server“ wählen und den Token einfügen.": "Under Claude, choose “Subscription token for a server” and paste the token.",
 };
 export default en;
