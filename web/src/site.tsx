@@ -90,6 +90,46 @@ export function Plushie({ color = 'amber', size = 40, wave = true, mood = 'idle'
   );
 }
 
+// ---------- Konfetti nach dem Kauf: ein Canvas über der Seite, fällt einmal und räumt sich selbst weg ----------
+const CONFETTI = ['#fc964c', '#f6d8e0', '#d6e7f7', '#d3efe2', '#f7e5c6', '#cfece8', '#e3efca', '#8a3d0c'];
+export function Confetti() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'calm') { setDone(true); return; }
+    const ctx = c.getContext('2d')!;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const size = () => { c.width = innerWidth * dpr; c.height = innerHeight * dpr; };
+    size(); addEventListener('resize', size);
+    const W = () => innerWidth, H = () => innerHeight;
+    // Zwei Schübe von links und rechts unten, einer von oben in der Mitte.
+    const burst = (n: number, x: number, y: number, ang: number, spread: number, speed: number) => Array.from({ length: n }, () => {
+      const a = ang + (Math.random() - 0.5) * spread, v = speed * (0.55 + Math.random() * 0.6);
+      return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, w: 6 + Math.random() * 6, h: 4 + Math.random() * 8, r: Math.random() * 6.3, vr: (Math.random() - 0.5) * 0.3,
+        c: CONFETTI[(Math.random() * CONFETTI.length) | 0], round: Math.random() < 0.25, t: 0 };
+    });
+    const parts = [...burst(70, 0, H() * 0.75, -Math.PI / 3.2, 0.9, 17), ...burst(70, W(), H() * 0.75, -Math.PI + Math.PI / 3.2, 0.9, 17), ...burst(60, W() / 2, -10, Math.PI / 2, 1.6, 6)];
+    let raf = 0; const t0 = performance.now();
+    const tick = (now: number) => {
+      const age = now - t0;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W(), H());
+      for (const p of parts) {
+        p.vy += 0.32; p.vx *= 0.985; p.vy *= 0.985; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.scale(1, Math.cos(p.r * 1.7));
+        ctx.globalAlpha = Math.max(0, Math.min(1, (4200 - age) / 900)); ctx.fillStyle = p.c;
+        if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.w / 2.4, 0, 6.3); ctx.fill(); } else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      if (age < 4200) raf = requestAnimationFrame(tick); else setDone(true);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); removeEventListener('resize', size); };
+  }, []);
+  return done ? null : <canvas ref={ref} className="confetti" aria-hidden="true" />;
+}
+
 // ---------- /lizenz: kaufen und Schlüssel abholen ----------
 
 type KeyState = { state: 'paid'; key: string; email?: string } | { state: 'open' | 'expired' } | { error: string };
@@ -114,8 +154,8 @@ export function LicensePage() {
   const buy = () => { setBusy(true); setErr(''); buyLicense().catch((e: Error) => { setErr(e.message); setBusy(false); }); };
   const save = (key: string) => {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([`Plush-Lizenzschlüssel\n\n${key}\n\nEintragen: Plush öffnen → Lizenzschlüssel eintragen.\nAnleitung: https://useplush.com/installieren\n`], { type: 'text/plain' }));
-    a.download = 'plush-lizenz.txt'; a.click();
+    a.href = URL.createObjectURL(new Blob([`${t('Plush-Lizenzschlüssel')}\n\n${key}\n\n${t('Eintragen: Plush öffnen → Lizenzschlüssel eintragen.')}\n${t('Anleitung: {url}', { url: 'https://useplush.com/installieren' })}\n`], { type: 'text/plain' }));
+    a.download = t('plush-lizenz.txt'); a.click();
   };
 
   if (session) return (
@@ -126,7 +166,11 @@ export function LicensePage() {
       {res && 'state' in res && res.state === 'open' && <><h1>{t('Zahlung wird bestätigt …')}</h1><p className="note">{t('Das dauert meist nur ein paar Sekunden. Die Seite aktualisiert sich von selbst.')}</p></>}
       {res && 'state' in res && res.state === 'expired' && <><h1>{t('Der Kauf ist abgelaufen')}</h1><p className="note">{t('Es wurde nichts abgebucht. Du kannst die Lizenz einfach neu kaufen.')}</p><button className="btn dark" onClick={buy} disabled={busy}>{t('Lizenz kaufen')}</button></>}
       {res && 'state' in res && res.state === 'paid' && <>
-        <h1>{t('Danke! Hier ist dein Lizenzschlüssel.')}</h1>
+        <Confetti />
+        <div className="thanks-head">
+          <h1>{t('Danke! Hier ist dein Lizenzschlüssel.')}</h1>
+          <Plushie color="amber" size={92} mood="happy" className="thanks-plush" />
+        </div>
         <p className="lede">{t('Er gilt lebenslang für eine Plush-Installation. Speicher ihn gut ab: Diese Seite ist der einzige Ort, an dem er steht.')}</p>
         <Cmd>{res.key}</Cmd>
         <div className="cta"><button className="btn light" onClick={() => save(res.key)}>{t('Als Datei speichern')}</button><a className="btn dark" href="/installieren">{t('Weiter zur Installation')}</a></div>

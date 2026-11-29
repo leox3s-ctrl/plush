@@ -75,6 +75,10 @@ const en: Dict = {
   'Die Seite lädt nicht oder das Zertifikat fehlt: Prüf, ob die Ports 80 und 443 beim Anbieter freigegeben sind und die Domain auf die richtige IP zeigt. Dann sudo plush restart.': 'The page doesn’t load or the certificate is missing: check that ports 80 and 443 are open at your provider and the domain points to the right IP. Then sudo plush restart.',
   'Agenten antworten nicht: In Plush unter Einstellungen → KI prüfen, ob Claude verbunden ist.': 'Agents don’t reply: check under Settings → AI in Plush that Claude is connected.',
   'Sprachnachrichten gehen nicht: Beim ersten Start lädt Plush das Sprachmodell (250 MB). Ein paar Minuten warten.': 'Voice messages don’t work: on first start Plush downloads the speech model (250 MB). Wait a few minutes.',
+  'Plush-Lizenzschlüssel': 'Plush license key',
+  'Eintragen: Plush öffnen → Lizenzschlüssel eintragen.': 'To use it: open Plush → Enter license key.',
+  'Anleitung: {url}': 'Guide: {url}',
+  'plush-lizenz.txt': 'plush-license.txt',
   // landing.tsx
   'Läuft auf deinem eigenen Server': 'Runs on your own server',
   'Mit deinem Claude-Abo oder API-Key': 'With your Claude plan or API key',
