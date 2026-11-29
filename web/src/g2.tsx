@@ -58,7 +58,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
   const admin = s.me?.role !== 'member';
   const chief = s.agents.find((a) => a.isChief);
   const team = s.agents.filter((a) => !a.isChief && !gone(a.id));
-  const agents = [...(chief ? [chief] : []), ...team.filter((a) => a.pinned), ...team.filter((a) => !a.pinned)];
+  const agents = [...(chief && !gone(chief.id) ? [chief] : []), ...team.filter((a) => a.pinned), ...team.filter((a) => !a.pinned)];
   const groups = [...(s.groups ?? [])].sort((a, b) => b.updatedAt - a.updatedAt);
   // Gruppen, die dieser Browser noch nie gesehen hat, gelten als gelesen (sonst wäre alles alte „neu“).
   useEffect(() => { for (const g of s.groups ?? []) if (seenNow()[seenKey(g)] === undefined) markSeen(seenKey(g), Math.max(0, ...s.messages.filter((m) => m.groupId === g.id).map((m) => m.ts))); }, [s.groups?.length]);
@@ -86,13 +86,12 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
             {right}
           </button>
           {here && !collapsed && <button className="g2-plus" title={t('Neues Gespräch')} aria-label={t('Neues Gespräch mit {name}', { name: a.name })} onClick={() => startThread(s, a.id)}><Icon n="plus" size={14} /></button>}
-          <button className={'g2-more' + (more === a.id ? ' on' : '')} title={t('Anheften, Details, neues Gespräch, löschen')} aria-label={t('Mehr zu {name}', { name: a.name })} aria-haspopup="menu" onClick={() => setMore(more === a.id ? null : a.id)}><Icon n="dots" size={15} /></button>
+          <button className={'g2-more' + (more === a.id ? ' on' : '')} title={t('Details, anheften, entlassen')} aria-label={t('Mehr zu {name}', { name: a.name })} aria-haspopup="menu" onClick={() => setMore(more === a.id ? null : a.id)}><Icon n="dots" size={15} /></button>
           {more === a.id && (
             <RowMenu close={() => setMore(null)}>
-              <button className="g2-mi" onClick={() => startThread(s, a.id)}><Icon n="plus" size={15} />{t('Neues Gespräch')}</button>
               <button className="g2-mi" onClick={() => go(`a/${a.id}/setup`)}><Icon n="user" size={15} />{t('Details und Einstellungen')}</button>
               {!a.isChief && <button className="g2-mi" onClick={() => act(call('PATCH', `/agents/${a.id}`, { pinned: !a.pinned }))}><Icon n="pin" size={15} />{a.pinned ? t('Lösen') : t('Anheften')}</button>}
-              {!a.isChief && admin && <><div className="g2-msep" /><button className="g2-mi bad" onClick={() => { if (here) go(chief ? 'a/' + chief.id : 'home'); softDelete(a.id, `/agents/${a.id}`, t('„{name}“', { name: a.name })); }}><Icon n="trash" size={15} />{t('Entlassen')}</button></>}
+              {admin && agents.length > 1 && <><div className="g2-msep" /><button className="g2-mi bad" onClick={() => { if (here) go(chief && chief.id !== a.id ? 'a/' + chief.id : 'home'); softDelete(a.id, `/agents/${a.id}`, t('„{name}“', { name: a.name })); }}><Icon n="trash" size={15} />{t('Entlassen')}</button></>}
             </RowMenu>
           )}
         </div>

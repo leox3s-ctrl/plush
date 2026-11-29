@@ -19,7 +19,7 @@ const en: Dict = {
   '{name}, {n} wartet auf dich': '{name}, {n} waiting for you',
   '{name}, {n} warten auf dich': '{name}, {n} waiting for you',
   '{name}, {n} neu': '{name}, {n} new',
-  'Anheften, Details, neues Gespräch, löschen': 'Pin, details, new conversation, delete',
+  'Details, anheften, entlassen': 'Details, pin, dismiss',
   'Mehr zu {name}': 'More for {name}',
   'Neues Gespräch': "New chat",
   'Details und Einstellungen': 'Details and Settings',

@@ -175,8 +175,10 @@ api.patch('/agents/:id', async (c) => {
 api.delete('/agents/:id', (c) => {
   const a = db.agents.find((x) => x.id === c.req.param('id'));
   if (!a) return c.json({ error: tr('Diesen Agenten gibt es nicht mehr.') }, 404);
-  if (a.isChief) return c.json({ error: tr('Die Koordination kann nicht entfernt werden.') }, 400);
   if (!isAdmin()) return adminOnly(c, tr('Agenten entfernen dürfen nur Admins. Frag jemanden mit Admin-Rechten in deinem Team.'));
+  // Ohne Koordination läuft nichts: Wird sie entfernt, rückt der am längsten dabei gewesene Agent nach. Der letzte bleibt.
+  const heir = a.isChief ? db.agents.filter((x) => x.id !== a.id).sort((x, y) => x.createdAt - y.createdAt)[0] : undefined;
+  if (a.isChief && !heir) return c.json({ error: tr('Der letzte Agent kann nicht entfernt werden.') }, 400);
   stopRun(a.id);
   for (const r of db.routines.filter((r) => r.agentId === a.id)) remove('routines', r.id);
   forgetAgent(a.id);
@@ -190,6 +192,11 @@ api.delete('/agents/:id', (c) => {
   void removeComputer(a.id);
   for (const t of db.threads.filter((t) => t.agentId === a.id)) remove('threads', t.id);
   remove('agents', a.id);
+  if (heir) {
+    heir.isChief = true; heir.box = ''; heir.pinned = false;
+    upsert('agents', heir);
+    log('Du', tr('{name} koordiniert jetzt das Team', { name: heir.name }));
+  }
   log('Du', tr('entfernt: {name}', { name: a.name }));
   return c.json({ ok: true });
 });
