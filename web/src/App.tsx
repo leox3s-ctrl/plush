@@ -633,7 +633,7 @@ function Routines({ s }: { s: State }) {
     const days = daysOf(r);
     const nextDay = next ? (new Date(next).getDay() + 6) % 7 : -1;
     return (
-      <Sheet title={r.name} close={() => setOpenId(null)}>
+      <Sheet title={r.name} close={() => setOpenId(null)} actions={<button className="btn small shine rt-run" disabled={busy || !a || starting === r.id} title={a ? undefined : 'Der Agent dieser Automation fehlt.'} onClick={() => runNow(r)}>{starting === r.id ? <i className="spin" /> : <Icon n="play" size={12} />}Ausführen</button>}>
         <div className={`rt-detail c-${a?.color ?? 'slate'}` + (r.enabled ? '' : ' off') + (busy ? ' busy' : '')}>
           <div className="rt-head">
             {a ? <Bot color={a.color} seed={a.id} size={34} status={busy ? 'running' : 'idle'} /> : <span className="rt-noagent"><Icon n="user" size={16} /></span>}
@@ -675,7 +675,6 @@ function Routines({ s }: { s: State }) {
           <div className="rt-sec"><span>Auftrag</span><blockquote className="rt-prompt">{r.prompt}</blockquote></div>
           {r.kind === 'webhook' && <div className="rt-sec"><span>Adresse</span><button className="hook" title="Adresse kopieren" onClick={() => copyHook(url)}><code>POST {url}</code><Icon n="copy" size={14} /></button></div>}
           <footer className="rt-foot">
-            <button className="btn small rt-run" disabled={busy || !a || starting === r.id} title={a ? undefined : 'Der Agent dieser Automation fehlt.'} onClick={() => runNow(r)}>{starting === r.id ? <i className="spin" /> : <Icon n="play" size={12} />}Jetzt ausführen</button>
             <span className="rt-last">{r.lastRunAt ? `zuletzt ${ago(r.lastRunAt)}` : 'noch nie gelaufen'}</span>
             <button className="btn ghost small rt-del" onClick={() => { setOpenId(null); softDelete(r.id, `/routines/${r.id}`, `„${r.name}“`); }}><Icon n="trash" size={13} />Löschen</button>
           </footer>

@@ -307,14 +307,14 @@ export const TEMPLATES = [
 ];
 
 /** Side panel for forms that are only needed now and then. Escape or a click outside closes it. */
-export function Sheet({ title, close, children, wide }: { title: string; close: () => void; children: ReactNode; wide?: boolean }) {
+export function Sheet({ title, close, children, wide, actions }: { title: string; close: () => void; children: ReactNode; wide?: boolean; actions?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   // Immer das aktuelle close aufrufen, nicht das vom ersten Rendern.
   const closeRef = useRef(close);
   closeRef.current = close;
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    (box.current?.querySelector<HTMLElement>('input, textarea, .sel-trigger') ?? box.current?.querySelector<HTMLElement>('header button'))?.focus();
+    (box.current?.querySelector<HTMLElement>('input, textarea, .sel-trigger') ?? box.current?.querySelector<HTMLElement>('header .sheet-x'))?.focus();
     const f = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.querySelector('.sel-menu')) { e.stopPropagation(); closeRef.current(); return; }
       // Tab bleibt im Dialog (aria-modal), statt hinter dem Schleier weiterzuwandern.
@@ -332,7 +332,7 @@ export function Sheet({ title, close, children, wide }: { title: string; close: 
   return (
     <div className="sheet-veil" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className={'sheet' + (wide ? ' wide' : '')} ref={box} role="dialog" aria-modal="true" aria-label={title}>
-        <header><h2>{title}</h2><button className="mini" aria-label="Schließen" onClick={close}><Icon n="x" size={16} /></button></header>
+        <header><h2>{title}</h2>{actions && <div className="sheet-actions">{actions}</div>}<button className="mini sheet-x" aria-label="Schließen" onClick={close}><Icon n="x" size={16} /></button></header>
         {children}
       </div>
     </div>

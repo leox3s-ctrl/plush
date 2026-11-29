@@ -1512,3 +1512,5 @@ button.ap-row:hover { background: var(--hover); }
 .pg-search kbd { font-size: 11px; }
 .ib-search { margin: 4px 0 2px; }
 .au-tools { display: flex; flex-direction: column; gap: 10px; }
+.sheet > header h2 { flex: 1; min-width: 0; }
+.sheet-actions { display: flex; align-items: center; gap: 6px; flex: none; }
