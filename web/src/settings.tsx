@@ -5,7 +5,7 @@ import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode }
 import { call, useOffline, type State } from './api';
 import { deskTry, inDesktop, inIOS } from './desktop';
 import './desktopset.css';
-import { Bot, Icon, Sheet } from './ui';
+import { AppMark, Bot, Icon, Sheet } from './ui';
 import { go, toast, act, typing } from './bus';
 import { usePrefs, setPrefs, setLang, ACCENTS, chime, confetti, askDesktop, type Theme } from './prefs';
 import { lang, LANGS, t, tn, locale, type Lang } from './i18n';
@@ -156,7 +156,7 @@ export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void;
       {/* Plush: gilt für alle im Team. */}
       {!part && <div className="wsm-sec wsm-sec-team" role="presentation">{t('Plush')}</div>}
       <button className="wsm-head" role="menuitem" onClick={() => to('settings/team')}>
-        <Bot color={p.accent} shape="nut" size={34} />
+        <AppMark size={34} />
         <span className="grow"><b>{s.settings.workspace}</b><small>{s.members.length > 1 ? t('{n} Menschen', { n: s.members.length }) + ' · ' : ''}{tn(s.agents.length, '{n} Agent', '{n} Agenten')} · {provider}</small></span>
         <Icon n="chev" size={15} />
       </button>

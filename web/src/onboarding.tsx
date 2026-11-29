@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { call, DAYS, type State, type AgentT, type CatalogT, type ConnectorT, type ModeT, type RoutineT } from './api';
-import { Bot, Icon, TEMPLATES } from './ui';
+import { Bot, Icon, TEMPLATES, AppMark } from './ui';
 import { go } from './bus';
 import { confetti, getPrefs, setPrefs, usePrefs, ACCENTS, askDesktop, chime, type Theme } from './prefs';
 import { Glyph, popup, login } from './connections';
@@ -95,7 +95,7 @@ export function Setup({ s }: { s: State }) {
   return (
     <div className="su">
       <header className="su-top">
-        <div className="su-brand"><Bot color={getPrefs().accent} shape="nut" size={28} /><span>{t('Plush')}</span></div>
+        <div className="su-brand"><AppMark size={28} /><span>{t('Plush')}</span></div>
         {cur !== 'finish' && (
           <ol className="su-steps" aria-label={t('Schritt {n} von {m}', { n: i + 1, m: steps.length })}>
             {steps.map((x, k) => (

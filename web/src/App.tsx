@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useStore, useOffline, call, ago, agoShort, clock, when, dur, cadence, everyOf, lastStarts, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, threadsOf, openAsks } from './api';
-import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, markToken, matches } from './ui';
+import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, markToken, matches, AppMark } from './ui';
 import { Chat } from './chat';
 import { go, toast, act, agentName, modelOpts, modelShown, modelsOf, typing, setToastSink, useSeen, unreadOf, markSeen, seenNow, type ToastT } from './bus';
 import { Select, type Opt } from './select';
@@ -187,7 +187,7 @@ export function App() {
   useEffect(() => { if (lost) location.replace(managing ? '#/verwaltung/agenten' : route === 'arbeit' ? '#/arbeit/postfach' : '#/chats'); }, [lost]);
   // Die Chatliste gibt es nur schmal; im breiten Fenster führt #/chats zur Koordination (z. B. nach dem Drehen eines Tablets).
   useEffect(() => { if (s && !narrow && route === 'chats') location.replace('#/home'); }, [narrow, route, !!s]);
-  if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? t('Der Server ist gerade nicht erreichbar. Plush verbindet sich automatisch neu.') : t('Plush startet …')}</p></div>;
+  if (!s) return <div className="boot"><AppMark size={52} /><p>{offline ? t('Der Server ist gerade nicht erreichbar. Plush verbindet sich automatisch neu.') : t('Plush startet …')}</p></div>;
   const toastEl = msg && <div className="toast" role="status" key={msg.id}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>{t('Rückgängig')}</button>}</div>;
   if (setup) { document.title = t('Plush einrichten'); return <><Setup s={s} />{toastEl}</>; }
   document.title = newCount ? t('({n}) Plush', { n: newCount }) : t('Plush');

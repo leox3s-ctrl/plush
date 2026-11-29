@@ -46,14 +46,9 @@ const FAQ = [
 /* ---------- Marke, Sprache ---------- */
 
 function Mark({ size = 22 }: { size?: number }) {
-  return (
-    <svg className="mark" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
-      <polygon points="11,4.5 29,4.5 37.5,20 29,35.5 11,35.5 2.5,20" fill="#fc964c" stroke="#fc964c" strokeWidth="3.5" strokeLinejoin="round" />
-      <rect x="13.5" y="14.5" width="4" height="9" rx="2" fill="#120c08" /><rect x="22.5" y="14.5" width="4" height="9" rx="2" fill="#120c08" />
-    </svg>
-  );
+  return <img className="mark" src="/app-icon.png" width={size} height={size} alt="" aria-hidden="true" draggable={false} style={{ borderRadius: Math.round(size * 0.24) }} />;
 }
-const Brand = () => <span className="brand"><Mark />{t('teamwerk')}</span>;
+const Brand = () => <span className="brand"><Mark />{'plush'}</span>;
 
 /** Sprachwahl auf der Startseite. Ohne Anmeldung gibt es nichts zu synchronisieren: nur tw-prefs ergänzen und neu laden
  *  (prefs.ts zöge api.ts mit auf die Startseite). */
@@ -679,7 +674,7 @@ function Landing() {
 
       <footer className="foot">
         <div className="foot-in">
-          <span className="foot-brand">{t('teamwerk')} · © {new Date().getFullYear()}</span>
+          <span className="foot-brand">{'plush'} · © {new Date().getFullYear()}</span>
           <nav aria-label={t('Fußzeile')}>
             <a href="#funktionen">{t('Funktionen')}</a><a href="#preise">{t('Preise')}</a>
             {signedIn ? <a href={APP}>{t('Zur App')}</a> : <button type="button" className="foot-link" onClick={() => open('login')}>{t('Anmelden')}</button>}

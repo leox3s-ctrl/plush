@@ -126,7 +126,6 @@ const en: Dict = {
   'Ja, im Enterprise-Tarif. In den anderen Tarifen ist ein Kontingent an Modellkosten bereits enthalten.': 'Yes, on the Enterprise plan. The other plans already include an allowance for model costs.',
   'Wie schnell können wir kündigen?': 'How quickly can we cancel?',
   'Monatlich. Bei jährlicher Zahlung zum Ende der Laufzeit. Deine Daten bekommst du vollständig als Export.': 'Monthly. With yearly billing, at the end of the term. You get all your data as an export.',
-  'teamwerk': 'plush',
   'Sprache': 'Language',
   'Gib deine E-Mail-Adresse und dein Passwort ein.': 'Enter your email address and password.',
   'Bitte prüf deine E-Mail-Adresse.': 'Please check your email address.',

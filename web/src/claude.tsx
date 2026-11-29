@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { call } from './api';
 import { useAuth } from './auth';
 import { toast } from './bus';
-import { Bot, Icon } from './ui';
+import { Icon, AppMark } from './ui';
 import { t, locale } from './i18n';
 import './claude.css';
 
@@ -46,7 +46,7 @@ export function ClaudeConsent() {
   return (
     <main className="auth">
       <div className="auth-card claude-consent">
-        <div className="auth-brand"><Bot color="ember" shape="nut" size={40} /><span>{t('Plush')}</span></div>
+        <div className="auth-brand"><AppMark size={40} /><span>{t('Plush')}</span></div>
         {!client || !p.client_id ? (
           <div className="auth-head"><h1>{t('Dieser Link ist unvollständig')}</h1><p>{t('Starte die Verbindung noch einmal in Claude.')}</p></div>
         ) : (

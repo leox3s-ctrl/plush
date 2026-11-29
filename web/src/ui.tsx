@@ -59,6 +59,11 @@ function Extra({ kind }: { kind: string }) {
  *  Süß (28.11.): Aussehen pro Agent (look.ts): Augen, Bäckchen, Mund, etwas am Kopf, Fellart. Ohne `look` kommt es aus
  *  dem Zustand (useLook), so zeigen alle Stellen der App dieselbe Figur, ohne dass jede das Aussehen durchreichen muss.
  *  Der Kopf liegt mit seinem flauschigen Umriss ganz in der Kachel, statt oben abgeschnitten zu sein. */
+/** Das Zeichen der App: das App-Icon (gelber Plüsch im 3D-Fell), überall dasselbe Bild. */
+export function AppMark({ size = 22 }: { size?: number }) {
+  return <img className="app-mark" src="/app-icon.png" width={size} height={size} alt="" aria-hidden="true" draggable={false} style={{ borderRadius: Math.round(size * 0.24), display: 'block', flex: 'none' }} />;
+}
+
 export function Bot({ color, status = 'idle', size = 36, seed, look, shape: _shape }: { color: string; status?: Status; size?: number; seed?: string; look?: Look; shape?: Shape }) {
   const chief = seed === CHIEF_ID;
   const el = useRef<HTMLElement | null>(null);

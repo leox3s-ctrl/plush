@@ -58,7 +58,5 @@ html.tw-tray, html.tw-tray body, html.tw-tray #root { height: auto; min-height: 
 /* Hinweise ohne Verbindung oder Anmeldung */
 .tr-msg { align-items: center; text-align: center; gap: 10px !important; padding: 26px 22px !important; color: var(--g-mut); font-size: 13.5px; }
 .tr-msg b { color: var(--g-text); font-size: 15px; font-weight: 600; }
-.tr-mark { width: 30px; height: 30px; border-radius: 10px; }
-.tr-mark::after { inset: 8px; }
-.tr-mark::before { right: 5px; top: 5px; width: 7px; height: 7px; }
+.tr-mark { width: 30px; height: 30px; border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { .tr-bar::after { animation: none; left: 0; width: 60%; } }

@@ -133,17 +133,15 @@ private struct TwButtonBody: View {
     }
 }
 
-/// Zeichen von Plush wie .g2-mark: helles Quadrat mit rundem Loch und einem Punkt in der Akzentfarbe.
+/// Zeichen von Plush wie .g2-mark.
 struct TwMark: View {
+    /// Das Zeichen der App = das App-Icon (Assets: Mark), abgerundet wie auf dem Home-Bildschirm.
     var body: some View {
         GeometryReader { g in
             let w = min(g.size.width, g.size.height)
-            ZStack {
-                RoundedRectangle(cornerRadius: w * 0.32, style: .continuous).fill(Color.twText)
-                Circle().fill(Color.twBackground).padding(w * 0.27)
-                Circle().fill(Color.glut).frame(width: w * 0.23, height: w * 0.23).position(x: w * 0.71, y: w * 0.29)
-            }
-            .frame(width: w, height: w)
+            Image("Mark").resizable().scaledToFill()
+                .frame(width: w, height: w)
+                .clipShape(RoundedRectangle(cornerRadius: w * 0.24, style: .continuous))
         }
         .aspectRatio(1, contentMode: .fit)
     }

@@ -3,7 +3,7 @@ import { authEnabled, authMessage, redirectTo, sb, setMode, setNotice, signOut, 
 import { boot, useDenied, useDeniedCode, useLicenseLock, type LicenseT } from './api';
 import { buyLicense, priceText, useLicense } from './license';
 import { toast } from './bus';
-import { Bot, Icon } from './ui';
+import { Icon, AppMark } from './ui';
 import { setLang } from './prefs';
 import { t, lang, LANGS } from './i18n';
 import './login.css';
@@ -39,7 +39,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [signedIn, a.notice, a.mode]);
 
   if (!authEnabled) return <>{children}</>;
-  if (!a.ready || (signedIn && lostSession)) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{t('Plush startet …')}</p></div>;
+  if (!a.ready || (signedIn && lostSession)) return <div className="boot"><AppMark size={52} /><p>{t('Plush startet …')}</p></div>;
   if (signedIn && (a.mode === 'recovery' || a.mode === 'change')) return <NewPassword mode={a.mode} />;
   if (!signedIn) return <AuthScreens notice={a.notice} />;
   if (denied) return <Denied text={denied} email={a.session?.user.email} />;
@@ -51,7 +51,7 @@ function Shell({ title, sub, children, foot }: { title: string; sub?: ReactNode;
   return (
     <main className="auth">
       <div className="auth-card">
-        <div className="auth-brand"><Bot color="ember" shape="nut" size={40} /><span>{t('Plush')}</span></div>
+        <div className="auth-brand"><AppMark size={40} /><span>{t('Plush')}</span></div>
         <div className="auth-head"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
         {children}
       </div>
