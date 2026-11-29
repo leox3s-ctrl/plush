@@ -8,7 +8,7 @@ import { MailForm } from './mailbox';
 import { MODES } from './freiraum';
 import { authEnabled, signOut } from './auth';
 import { saveSynced, onSynced } from './sync';
-import { t } from './i18n';
+import { t, tn } from './i18n';
 import './onboarding.css';
 
 /* Einrichtung direkt nach der Registrierung, als eigener Bildschirm vor der App.
@@ -64,7 +64,7 @@ export function Setup({ s }: { s: State }) {
   const o = useOb();
   const admin = s.me.role !== 'member';
   /* Team-Einrichtung nur für Admins, solange das Team noch nicht beschrieben ist; alle anderen richten nur sich selbst ein. */
-  const scope: Scope = o.scope ?? (admin && (UNNAMED.includes(s.settings.workspace) || !s.pages.some((p) => isAbout(p.title) && p.body.trim())) ? 'team' : 'me');
+  const scope: Scope = o.scope ?? (admin && (UNNAMED.includes(s.settings.workspace) || !s.pages.some((p) => p.title === ABOUT && p.body.trim())) ? 'team' : 'me');
   useEffect(() => { if (!o.scope) setOb({ scope }); }, []);
   const biz = o.biz ?? emptyBiz(s);
 
@@ -97,10 +97,10 @@ export function Setup({ s }: { s: State }) {
       <header className="su-top">
         <div className="su-brand"><Bot color={getPrefs().accent} shape="nut" size={28} /><span>{t('Teamwerk')}</span></div>
         {cur !== 'finish' && (
-          <ol className="su-steps" aria-label={t('Fortschritt')}>
+          <ol className="su-steps" aria-label={t('Schritt {n} von {m}', { n: i + 1, m: steps.length })}>
             {steps.map((x, k) => (
               <li key={x.id} className={(k === i ? 'on' : '') + (k < i ? ' done' : '')} aria-current={k === i ? 'step' : undefined}>
-                <i>{k < i ? <Icon n="check" size={10} /> : k + 1}</i><span>{x.label}</span>
+                <span>{x.label}{k < i && <span className="sr-only"> ({t('erledigt')})</span>}</span>
               </li>
             ))}
           </ol>
@@ -109,7 +109,9 @@ export function Setup({ s }: { s: State }) {
         {cur !== 'finish' && <button className="su-link" onClick={later} title={t('Du findest die Einrichtung jederzeit mit ⌘K')}>{t('Später einrichten')}</button>}
         {authEnabled && <button className="su-link" onClick={() => void signOut()}>{t('Abmelden')}</button>}
       </header>
-      <main className="su-main" key={cur}>{body}</main>
+      <div className={'su-body' + (cur === 'finish' ? ' end' : cur === 'business' ? ' solo' : ' wide')}>
+        <main className="su-main" key={cur}>{body}</main>
+      </div>
     </div>
   );
 }
@@ -132,53 +134,116 @@ function Chips({ label, options, value, onChange, multi }: { label: string; opti
     </div>
   );
 }
+/** Übersetzter Satz mit einem hervorgehobenen Namen: t('… {company} …', { company: '§' }) und der Name kommt fett an die Stelle. */
+const withBold = (text: string, value: string): ReactNode => text.split('§').map((x, k) => (k ? [<b key={k}>{value}</b>, x] : x));
 const opts = (l: string[]) => l.map((x) => ({ id: x, label: t(x) }));
 
-/* ---------- 1 · Business bzw. Über dich ---------- */
+/* ---------- 1 · Business bzw. Über dich: eine Frage pro Bildschirm ----------
+   Die Koordination stellt die Fragen, unten steht dein Team auf der Bühne. Einzelauswahl geht nach dem Tippen
+   von selbst weiter, Enter auch. Wer zu einem Schwerpunkt passt, hüpft beim Antippen auf die Bühne. */
+type Ask = { id: string; ask: ReactNode; hint?: string; ok: boolean; body: ReactNode; cta?: string };
+const tplFor = (focus: string) => (FOCUS_TPL[focus] ?? []).map((n) => TEMPLATES.find((x) => x.key === n)).filter((x): x is (typeof TEMPLATES)[number] => !!x);
+
 function BusinessStep({ s, scope, biz, next }: { s: State; scope: Scope; biz: Biz; next: () => void }) {
   const [f, setF] = useState<Biz>(biz);
   const set = <K extends keyof Biz>(k: K, v: Biz[K]) => setF((x) => ({ ...x, [k]: v }));
   const team = scope === 'team';
-  const other = !!f.industry && !INDUSTRIES.includes(f.industry);
-  const [custom, setCustom] = useState(other);
-  const tools = TOOLS.map((id) => s.catalog.find((e) => e.id === id && !e.soon)).filter(Boolean).map((e) => ({ id: e!.id, label: e!.name }));
-  const ok = team ? !!f.company.trim() && f.about.trim().length >= 10 : !!f.role.trim() || f.focus.length > 0;
-  const submit = (e: FormEvent) => { e.preventDefault(); if (!ok) return; setOb({ biz: { ...f, company: f.company.trim(), about: f.about.trim(), website: f.website.trim(), name: f.name.trim(), role: f.role.trim(), pain: f.pain.trim() } }); next(); };
+  const [custom, setCustom] = useState(!!f.industry && !INDUSTRIES.includes(f.industry));
+  const [q, setQ] = useState(0);
+  const [dir, setDir] = useState<1 | -1>(1);
+  const [site, setSite] = useState(!!f.website);
+  const auto = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(auto.current), []);
+  const chief = s.agents.find((a) => a.isChief) ?? s.agents[0];
+  const co = f.company.trim() || t('ihr');
+  const tools = TOOLS.map((id) => s.catalog.find((e) => e.id === id && !e.soon)).filter((e): e is CatalogT => !!e);
+
+  const done = () => { setOb({ biz: { ...f, company: f.company.trim(), about: f.about.trim(), website: f.website.trim(), name: f.name.trim(), role: f.role.trim(), pain: f.pain.trim() } }); next(); };
+  const tile = (on: boolean, label: ReactNode, onClick: () => void, key: string, extra?: ReactNode) => (
+    <button type="button" key={key} aria-pressed={on} className={'su-tile' + (on ? ' on' : '')} onClick={onClick}>{extra}<span>{typeof label === 'string' ? t(label) : label}</span>{on && <i className="su-tick" aria-hidden="true"><Icon n="check" size={11} /></i>}</button>
+  );
+  const pickOne = (k: 'industry' | 'size', v: string) => { set(k, v); clearTimeout(auto.current); auto.current = setTimeout(() => go1(1), 260); };
+  const focusTiles = (
+    <div className="su-tiles wide">
+      {FOCUS.map((x) => { const on = f.focus.includes(x); const tp = tplFor(x)[0];
+        return tile(on, x, () => set('focus', on ? f.focus.filter((v) => v !== x) : [...f.focus, x]), x, tp && team ? <span className="su-tile-bot"><Bot color={tp.color} seed={tp.key} size={26} /></span> : undefined); })}
+    </div>
+  );
+  const toolTiles = (
+    <div className="su-tiles tools">
+      {tools.map((e) => { const on = f.tools.includes(e.id); return tile(on, e.name, () => set('tools', on ? f.tools.filter((v) => v !== e.id) : [...f.tools, e.id]), e.id, <Glyph name={e.name} tone="slate" logo={e.id} />); })}
+    </div>
+  );
+
+  const asks: Ask[] = team ? [
+    { id: 'company', ask: <>{t('Schön, dass du da bist.')}<br />{t('Wie heißt euer Business?')}</>, hint: t('So heißt dann auch euer Arbeitsbereich.'), ok: !!f.company.trim(), body: <>
+      <input className="su-big" aria-label={t('Firma oder Projekt')} value={f.company} onChange={(e) => set('company', e.target.value)} placeholder={t('Firma oder Projekt')} maxLength={60} autoFocus />
+      {site ? <input aria-label={t('Website')} value={f.website} onChange={(e) => set('website', e.target.value)} placeholder={t('beispiel.de')} maxLength={200} inputMode="url" autoFocus />
+        : <button type="button" className="su-link" onClick={() => setSite(true)}><Icon n="plus" size={13} />{t('Website angeben')}</button>}
+    </> },
+    { id: 'industry', ask: withBold(t('In welcher Branche ist {company} unterwegs?', { company: '§' }), co), ok: !!f.industry.trim(), body: <>
+      <div className="su-tiles">
+        {INDUSTRIES.map((x) => tile(!custom && f.industry === x, x, () => { setCustom(false); pickOne('industry', x); }, x))}
+        {tile(custom, t('Andere'), () => { setCustom(true); set('industry', ''); }, '__other')}
+      </div>
+      {custom && <input aria-label={t('Deine Branche')} value={f.industry} onChange={(e) => set('industry', e.target.value)} placeholder={t('Deine Branche')} maxLength={60} autoFocus />}
+    </> },
+    { id: 'about', ask: withBold(t('Was macht {company} genau?', { company: '§' }), co), hint: t('Zwei, drei Sätze: was ihr anbietet, für wen und was euch ausmacht. Daraus lernt dein Team euch kennen.'), ok: f.about.trim().length >= 10, body:
+      <textarea className="su-big" aria-label={t('Was macht ihr?')} rows={4} value={f.about} onChange={(e) => set('about', e.target.value)} maxLength={1500} placeholder={t('Wir bauen …')} autoFocus
+        onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); (e.currentTarget.form as HTMLFormElement).requestSubmit(); } }} /> },
+    { id: 'size', ask: t('Wie viele seid ihr?'), ok: true, body: <div className="su-tiles">{SIZES.map((x) => tile(f.size === x, x, () => pickOne('size', x), x))}</div> },
+    { id: 'focus', ask: t('Wobei soll dein Team helfen?'), hint: t('Tipp alles an, was passt. Wer dafür infrage kommt, stellt sich unten schon mal auf.'), ok: true, body: focusTiles },
+    { id: 'tools', ask: t('Womit arbeitet ihr schon?'), hint: t('Optional. Hilft uns, passende Apps vorzuschlagen.'), ok: true, body: toolTiles, cta: t('Vorschläge ansehen') },
+  ] : [
+    { id: 'me', ask: f.name.trim() ? t('Hi {name}! Was machst du im Team?', { name: f.name.trim().split(' ')[0] }) : t('Hi! Was machst du im Team?'), hint: t('Damit dir das Team von {name} richtig zuarbeitet.', { name: s.settings.workspace }), ok: !!f.role.trim() || !!f.name.trim(), body: <>
+      {s.me.id && <input aria-label={t('Dein Name')} value={f.name} onChange={(e) => set('name', e.target.value)} maxLength={40} placeholder={t('Dein Vorname')} />}
+      <input className="su-big" aria-label={t('Deine Rolle')} value={f.role} onChange={(e) => set('role', e.target.value)} maxLength={120} placeholder={t('z. B. Vertrieb, Teamleitung')} autoFocus />
+    </> },
+    { id: 'focus', ask: t('Wobei soll dir das Team helfen?'), hint: t('Tipp alles an, was passt.'), ok: true, body: focusTiles },
+    { id: 'pain', ask: t('Was kostet dich gerade am meisten Zeit?'), hint: t('Optional, aber je konkreter, desto besser die Vorschläge.'), ok: true, body:
+      <textarea className="su-big" aria-label={t('Was kostet dich Zeit?')} rows={3} value={f.pain} onChange={(e) => set('pain', e.target.value)} maxLength={800} placeholder={t('z. B. Angebote schreiben, Mails sortieren')} autoFocus /> },
+    { id: 'tools', ask: t('Womit arbeitest du?'), hint: t('Optional.'), ok: !!f.role.trim() || f.focus.length > 0, body: toolTiles, cta: t('Vorschläge ansehen') },
+  ];
+  const cur = asks[Math.min(q, asks.length - 1)];
+  const last = q >= asks.length - 1;
+  function go1(d: 1 | -1) { setDir(d); setQ((n) => Math.max(0, Math.min(asks.length - 1, n + d))); }
+  const submit = (e: FormEvent) => { e.preventDefault(); if (!cur.ok) return; if (last) done(); else go1(1); };
 
   return (
-    <form className="su-card" onSubmit={submit}>
-      {team
-        ? <Head kicker={t('Willkommen bei Teamwerk')} title={t('Erzähl uns von deinem Business')} sub={t('Daraus schlagen wir dir vor, welche Agenten und Automationen euch am meisten Arbeit abnehmen. Dauert zwei Minuten.')} />
-        : <Head kicker={t('Willkommen bei {name}', { name: s.settings.workspace })} title={t('Was machst du im Team?')} sub={t('Sag uns kurz, wobei du Unterstützung brauchst. Dann zeigen wir dir, wie du Teamwerk am besten nutzt.')} />}
-      {team ? (
-        <>
-          <div className="su-grid2">
-            <label className="su-label">{t('Firma oder Projekt')}<input value={f.company} onChange={(e) => set('company', e.target.value)} placeholder={t('z. B. Beispiel GmbH')} maxLength={60} autoFocus required /></label>
-            <label className="su-label"><span>{t('Website')} <em>{t('optional')}</em></span><input value={f.website} onChange={(e) => set('website', e.target.value)} placeholder={t('beispiel.de')} maxLength={200} inputMode="url" /></label>
-          </div>
-          <div className="su-label">{t('Branche')}
-            <Chips label={t('Branche')} options={[...opts(INDUSTRIES), { id: '__other', label: t('Andere') }]} value={custom ? ['__other'] : f.industry ? [f.industry] : []}
-              onChange={(v) => { if (v[0] === '__other') { setCustom(true); set('industry', ''); } else { setCustom(false); set('industry', v[0] ?? ''); } }} />
-            {custom && <input value={f.industry} onChange={(e) => set('industry', e.target.value)} placeholder={t('Deine Branche')} maxLength={60} autoFocus />}
-          </div>
-          <label className="su-label">{t('Was macht ihr?')}
-            <textarea rows={3} value={f.about} onChange={(e) => set('about', e.target.value)} maxLength={1500} placeholder={t('In zwei, drei Sätzen: was ihr anbietet, für wen, und was euch ausmacht.')} required />
-          </label>
-          <div className="su-label">{t('Wie viele seid ihr?')}<Chips label={t('Teamgröße')} options={opts(SIZES)} value={f.size ? [f.size] : []} onChange={(v) => set('size', v[0] ?? '')} /></div>
-        </>
-      ) : (
-        <div className="su-grid2">
-          {s.me.id && <label className="su-label">{t('Dein Name')}<input value={f.name} onChange={(e) => set('name', e.target.value)} maxLength={40} placeholder={t('Vorname')} /></label>}
-          <label className="su-label">{t('Deine Rolle')}<input value={f.role} onChange={(e) => set('role', e.target.value)} maxLength={120} placeholder={t('z. B. Vertrieb, Teamleitung')} autoFocus /></label>
-        </div>
-      )}
-      <div className="su-label"><span>{team ? t('Wobei soll Teamwerk helfen?') : t('Wobei soll Teamwerk dir helfen?')} <em>{t('mehrere möglich')}</em></span><Chips multi label={t('Schwerpunkte')} options={opts(FOCUS)} value={f.focus} onChange={(v) => set('focus', v)} /></div>
-      {!team && <label className="su-label"><span>{t('Was kostet dich gerade am meisten Zeit?')} <em>{t('optional')}</em></span><textarea rows={2} value={f.pain} onChange={(e) => set('pain', e.target.value)} maxLength={800} placeholder={t('z. B. Angebote schreiben, Mails sortieren, Termine vorbereiten')} /></label>}
-      <div className="su-label"><span>{team ? t('Womit arbeitet ihr schon?') : t('Womit arbeitest du?')} <em>{t('optional')}</em></span><Chips multi label={t('Tools')} options={tools} value={f.tools} onChange={(v) => set('tools', v)} /></div>
-      <Foot note={<small className="faint"><Icon n="lock" size={12} /> {t('Bleibt in deinem Teamwerk. Daraus entstehen nur Vorschläge, angelegt wird erst auf dein Ja.')}</small>}>
-        <button className="btn shine" disabled={!ok}>{t('Vorschläge ansehen')}<Icon n="arrow" size={14} /></button>
-      </Foot>
+    <form className="su-q" onSubmit={submit}>
+      <div className="su-q-bar" role="progressbar" aria-label={t('Fragen')} aria-valuemin={1} aria-valuemax={asks.length} aria-valuenow={q + 1}>
+        {asks.map((x, k) => <i key={x.id} className={k < q ? 'done' : k === q ? 'on' : ''} />)}
+      </div>
+      <div className={'su-q-in ' + (dir > 0 ? 'fwd' : 'back')} key={cur.id}>
+        {chief && <div className="su-asker"><span className="su-asker-bot"><Bot color={chief.color} seed={chief.id} size={44} /></span><small>{t('{name} fragt', { name: chief.name })}</small></div>}
+        <h1 className="su-ask">{cur.ask}</h1>
+        {cur.hint && <p className="su-ask-hint">{cur.hint}</p>}
+        <div className="su-answer">{cur.body}</div>
+      </div>
+      <div className="su-q-foot">
+        {q > 0 ? <button type="button" className="su-link" onClick={() => go1(-1)}><Icon n="chevl" size={13} />{t('Zurück')}</button> : <small className="faint"><Icon n="lock" size={12} /> {t('Angelegt wird erst auf dein Ja.')}</small>}
+        <span className="grow" />
+        <button className="btn shine su-next" disabled={!cur.ok}>{cur.cta ?? t('Weiter')}<Icon n="arrow" size={14} /></button>
+      </div>
+      <Floor s={s} team={team} biz={f} />
     </form>
+  );
+}
+
+/** Bühne unter den Fragen: Schild mit dem Namen, das Team, und wer zu den Schwerpunkten dazukommen kann. */
+function Floor({ s, team, biz }: { s: State; team: boolean; biz: Biz }) {
+  const names = new Set(s.agents.map((a) => a.name));
+  const here = [...s.agents].sort((a, b) => Number(!a.isChief) - Number(!b.isChief)).slice(0, 6);
+  const extra = team ? [...new Set(biz.focus.flatMap((x) => FOCUS_TPL[x] ?? []))].map((n) => TEMPLATES.find((x) => x.key === n)).filter((x): x is (typeof TEMPLATES)[number] => !!x && !names.has(x.name)).slice(0, 5) : [];
+  const name = team ? biz.company.trim() : biz.name.trim();
+  return (
+    <div className="su-floor" aria-label={t('Dein Team')}>
+      <div className={'su-sign' + (name ? '' : ' is-empty')}>{name || (team ? t('Euer Team') : t('Dein Team'))}{team && biz.industry && <small>{t(biz.industry)}</small>}</div>
+      <ul>
+        {here.map((a) => <li key={a.id}><Bot color={a.color} seed={a.id} size={52} /><span>{a.name}</span></li>)}
+        {extra.map((x) => <li key={x.key} className="joins"><Bot color={x.color} seed={x.key} size={52} /><span>{x.name}</span><em>{t('kommt dazu')}</em></li>)}
+      </ul>
+    </div>
   );
 }
 
@@ -298,17 +363,18 @@ function PlanStep({ s, scope, biz, next, back }: { s: State; scope: Scope; biz: 
   };
   useEffect(() => { if (!plan) void load(); }, []);
 
+  const lead = (title: ReactNode, sub?: ReactNode) => <Asker s={s} title={title} sub={sub} />;
   if (!plan) return (
-    <div className="su-card su-wait">
-      <Head kicker={t('Einen Moment')} title={scope === 'team' ? (biz.company ? t('Wir überlegen, wie Teamwerk bei {company} hilft', { company: '§' }).split('§').map((x, k) => (k ? [<b key={k}>{biz.company}</b>, x] : x)) : t('Wir überlegen, wie Teamwerk bei euch hilft')) : t('Wir überlegen, wie Teamwerk dir hilft')} />
-      {busy && <div className="su-think" aria-live="polite"><span className="su-orbit">{s.agents.slice(0, 5).map((a, k) => <span key={a.id} style={vars({ '--i': k })}><Bot color={a.color} seed={a.id} status="running" size={30} /></span>)}</span><p key={tick}>{LOADING[tick % LOADING.length]}</p></div>}
+    <div className="su-fit">
+      {lead(scope === 'team' ? (biz.company ? withBold(t('Ich überlege, wie wir {company} helfen', { company: '§' }), biz.company) : t('Ich überlege, wie wir euch helfen')) : t('Ich überlege, wie wir dir helfen'))}
+      {busy && <div className="su-think" aria-live="polite"><span className="su-orbit">{s.agents.slice(0, 5).map((a, k) => <span key={a.id} style={vars({ '--i': k })}><Bot color={a.color} seed={a.id} status="running" size={44} /></span>)}</span><p key={tick}>{LOADING[tick % LOADING.length]}</p></div>}
       {err && (
         <div className="su-err">
           <p><Icon n="x" size={14} />{t('Die Vorschläge kamen nicht zustande: {err}', { err })}</p>
           <div className="su-row"><button className="btn ghost small" onClick={() => void load()}>{t('Nochmal versuchen')}</button><button className="btn small" onClick={() => take(fallbackPlan(s, scope, biz))}>{t('Mit Vorlagen weiter')}</button></div>
         </div>
       )}
-      <Foot back={back}><span /></Foot>
+      <div className="su-fit-foot"><button type="button" className="su-link" onClick={back}><Icon n="chevl" size={13} />{t('Zurück')}</button></div>
     </div>
   );
 
@@ -317,45 +383,27 @@ function PlanStep({ s, scope, biz, next, back }: { s: State; scope: Scope; biz: 
   /** Agent steht nach dem Übernehmen zur Verfügung: vorhanden und nicht entfernt, oder neu und abgehakt. */
   const avail = (name: string) => (s.agents.some((a) => a.name === name) && !pick.drop.includes(name)) || pick.agents.includes(name);
   const agentOf = (name: string) => s.agents.find((a) => a.name === name) ?? plan.agents.find((a) => a.name === name);
-  const n = pick.agents.length + pick.autos.filter((x) => { const a = plan.automations.find((y) => y.name === x); return a && avail(a.agent); }).length;
+  const nA = pick.agents.length;
+  const nR = pick.autos.filter((x) => { const a = plan.automations.find((y) => y.name === x); return a && avail(a.agent); }).length;
+  const drops = plan.drop.map((n) => s.agents.find((a) => a.name === n)).filter((a): a is AgentT => !!a);
 
   return (
-    <div className="su-card">
-      <Head kicker={plan.fallback ? t('Vorschläge aus unseren Vorlagen') : t('Unser Vorschlag')} title={scope === 'team' ? t('So kann Teamwerk euch helfen') : t('So kann Teamwerk dir helfen')} sub={plan.summary} />
+    <div className="su-fit">
+      {lead(scope === 'team' ? (biz.company ? withBold(t('Das schlage ich für {company} vor', { company: '§' }), biz.company) : t('Das schlage ich für euch vor')) : t('Das schlage ich dir vor'), <Summary text={plan.summary} />)}
 
       {plan.agents.length > 0 && (
         <section className="su-sec">
-          <h2>{t('Neue Agenten fürs Team')}</h2>
-          <div className="su-cards">
+          <h2>{t('Neu im Team')} <em>{t('antippen zum Dazuholen oder Weglassen')}</em></h2>
+          <div className="su-ags">
             {plan.agents.map((a) => {
               const on = pick.agents.includes(a.name);
               return (
-                <button key={a.name} className={'su-opt' + (on ? ' on' : '')} aria-pressed={on} onClick={() => toggle('agents', a.name)}>
-                  <Bot color={a.color} seed={a.name} size={34} />
-                  <span className="grow"><b>{a.name}</b><span>{a.role}</span>{a.why && <small>{a.why}</small>}</span>
-                  <i className="su-check" aria-hidden="true">{on && <Icon n="check" size={12} />}</i>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {plan.drop.length > 0 && (
-        <section className="su-sec">
-          <h2>{t('Diese Vorlagen passen eher nicht')}</h2>
-          <p className="su-hint">{t('Sie waren beim Start schon da und wurden noch nie benutzt. Abgehakt werden sie entfernt.')}</p>
-          <div className="su-cards">
-            {plan.drop.map((name) => {
-              const a = s.agents.find((x) => x.name === name);
-              if (!a) return null;
-              const on = pick.drop.includes(name);
-              return (
-                <button key={name} className={'su-opt drop' + (on ? ' on' : '')} aria-pressed={on} onClick={() => toggle('drop', name)}>
-                  <Bot color={a.color} seed={a.id} size={30} />
-                  <span className="grow"><b>{a.name}</b><span>{a.role}</span></span>
-                  <em>{on ? t('wird entfernt') : t('bleibt')}</em>
-                  <i className="su-check" aria-hidden="true">{on && <Icon n="check" size={12} />}</i>
+                <button key={a.name} className={'su-ag' + (on ? ' on' : '')} aria-pressed={on} onClick={() => toggle('agents', a.name)}>
+                  <span className="su-ag-fig"><Bot color={a.color} seed={a.name} size={52} /></span>
+                  <b>{a.name}</b>
+                  <span className="su-ag-role">{a.role}</span>
+                  {a.why && <small className="su-ag-why">{a.why}</small>}
+                  <i className="su-ag-st">{on ? <><Icon n="check" size={12} />{t('Im Team')}</> : <><Icon n="plus" size={12} />{t('Dazuholen')}</>}</i>
                 </button>
               );
             })}
@@ -365,20 +413,18 @@ function PlanStep({ s, scope, biz, next, back }: { s: State; scope: Scope; biz: 
 
       {plan.automations.length > 0 && (
         <section className="su-sec">
-          <h2>{t('Automationen, die von allein laufen')}</h2>
-          <div className="su-cards">
+          <h2>{t('Läuft von allein')}</h2>
+          <div className="su-runs2">
             {plan.automations.map((x) => {
               const ok = avail(x.agent);
               const on = ok && pick.autos.includes(x.name);
               const ag = agentOf(x.agent);
               return (
-                <button key={x.name} className={'su-opt' + (on ? ' on' : '')} aria-pressed={on} disabled={!ok} onClick={() => toggle('autos', x.name)}>
-                  <span className="su-clock"><Icon n="clock" size={16} /></span>
-                  <span className="grow"><b>{x.name}</b><span>{x.prompt}</span>
-                    <small className="mono">{cadenceOf(x)} · {ag ? <span className="su-who"><Bot color={ag.color} seed={'id' in ag ? ag.id : ag.name} size={14} />{x.agent}</span> : x.agent}</small>
-                    {!ok && <small className="su-need">{t('Braucht {agent}. Hak den Agenten oben an.', { agent: x.agent })}</small>}
+                <button key={x.name} className={'su-run' + (on ? ' on' : '')} aria-pressed={on} disabled={!ok} title={x.prompt} onClick={() => toggle('autos', x.name)}>
+                  <i className="su-box" aria-hidden="true">{on && <Icon n="check" size={11} />}</i>
+                  <span className="grow"><b>{x.name}</b>
+                    <small>{ok ? <>{cadenceOf(x)} · {ag && <Bot color={ag.color} seed={'id' in ag ? ag.id : ag.name} size={14} />}{x.agent}</> : <>{t('Braucht {name}', { name: x.agent })}</>}</small>
                   </span>
-                  <i className="su-check" aria-hidden="true">{on && <Icon n="check" size={12} />}</i>
                 </button>
               );
             })}
@@ -386,18 +432,45 @@ function PlanStep({ s, scope, biz, next, back }: { s: State; scope: Scope; biz: 
         </section>
       )}
 
-      {plan.tips.length > 0 && (
-        <section className="su-sec">
-          <h2>{t('Damit legst du gleich los')}</h2>
-          <ul className="su-tips">{plan.tips.map((t) => <li key={t.text}><Icon n="spark" size={13} /><span><b>{t.agent}</b> {t.text}</span></li>)}</ul>
+      {drops.length > 0 && (
+        <section className="su-sec su-drops">
+          <h2>{t('Passen eher nicht')} <em>{t('noch nie benutzt, angetippt werden sie entfernt')}</em></h2>
+          <div className="su-row wrap">
+            {drops.map((a) => { const on = pick.drop.includes(a.name); return (
+              <button key={a.id} className={'su-dropchip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => toggle('drop', a.name)}>
+                <Bot color={a.color} seed={a.id} size={20} /><span>{a.name}</span><small>{on ? t('wird entfernt') : t('bleibt')}</small>
+              </button>
+            ); })}
+          </div>
         </section>
       )}
 
-      <Foot back={back} note={<button className="su-link" onClick={() => void load()} disabled={busy}>{busy ? <i className="spin" /> : <Icon n="shuffle" size={13} />}{t('Neu vorschlagen')}</button>}>
-        <button className="btn shine" onClick={next}>{n ? t('{n} übernehmen und weiter', { n }) : t('Weiter')}<Icon n="arrow" size={14} /></button>
-      </Foot>
+      <div className="su-fit-foot">
+        <button type="button" className="su-link" onClick={back}><Icon n="chevl" size={13} />{t('Zurück')}</button>
+        <button className="su-link" onClick={() => void load()} disabled={busy}>{busy ? <i className="spin" /> : <Icon n="shuffle" size={13} />}{t('Neu vorschlagen')}</button>
+        <span className="grow" />
+        <small className="su-count">{nA ? tn(nA, '{n} Agent', '{n} Agenten') : t('Keine neuen Agenten')}{nR ? ' · ' + tn(nR, '{n} Automation', '{n} Automationen') : ''}</small>
+        <button className="btn shine su-next" onClick={next}>{t('Weiter')}<Icon n="arrow" size={14} /></button>
+      </div>
     </div>
   );
+}
+
+/** Kopf der späteren Schritte: die Koordination spricht, wie bei den Fragen. */
+function Asker({ s, title, sub }: { s: State; title: ReactNode; sub?: ReactNode }) {
+  const chief = s.agents.find((a) => a.isChief) ?? s.agents[0];
+  return (
+    <div className="su-q-in fwd su-lead">
+      {chief && <div className="su-asker"><span className="su-asker-bot"><Bot color={chief.color} seed={chief.id} size={40} /></span><small>{chief.name}</small></div>}
+      <h1 className="su-ask sm">{title}</h1>
+      {sub && <div className="su-ask-hint">{sub}</div>}
+    </div>
+  );
+}
+function Summary({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 180;
+  return <><p className={'su-sum' + (long && !open ? ' clamp' : '')}>{text}</p>{long && <button type="button" className="su-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('Weniger') : t('Mehr lesen')}</button>}</>;
 }
 
 /* ---------- 4 · Einstellungen ---------- */
@@ -411,57 +484,55 @@ function SettingsStep({ s, scope, admin, next, back }: { s: State; scope: Scope;
   const perm = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
   const [, force] = useState(0);
   const toggleDesktop = async () => { if (p.desktop) return setPrefs({ desktop: false }); const ok = await askDesktop(); force((n) => n + 1); if (ok) setPrefs({ desktop: true }); };
-  const THEMES: [Theme, string, string][] = [['system', t('Wie das System'), 'laptop'], ['light', t('Hell'), 'sun'], ['dark', t('Dunkel'), 'moon']];
+  const THEMES: [Theme, string, string][] = [['system', 'Wie das System', 'laptop'], ['light', 'Hell', 'sun'], ['dark', 'Dunkel', 'moon']];
 
   return (
-    <div className="su-card">
-      <Head kicker={t('Fast geschafft')} title={t('Stell Teamwerk auf dich ein')} sub={t('Alles hier kannst du später unter Einstellungen ändern.')} />
-
-      {admin && team && (
-        <section className="su-sec">
-          <h2>{t('Wie viel dürfen deine Agenten ohne dich?')}</h2>
-          <div className="su-modes" role="radiogroup" aria-label={t('Freiraum')}>
-            {MODES.map((m, k) => (
-              <button key={m.id} role="radio" aria-checked={mode === m.id} className={'su-mode' + (mode === m.id ? ' on' : '') + (m.id === 'full' ? ' warn' : '')} onClick={() => setOb({ pick: { ...pick, mode: m.id } })}>
-                <span className="fr-level" aria-hidden="true">{[0, 1, 2, 3].map((x) => <i key={x} className={x <= k ? 'on' : ''} />)}</span>
-                <b>{m.label}{plan?.mode === m.id && <em className="su-rec">{t('empfohlen')}</em>}</b>
-                <small>{m.short}</small>
-              </button>
-            ))}
+    <div className="su-fit narrow">
+      <Asker s={s} title={t('Noch kurz einstellen')} sub={t('Geht alles auch später unter Einstellungen.')} />
+      <div className="su-list">
+        {admin && team && (
+          <div className="su-li col">
+            <div className="su-li-t"><b>{t('Freiraum')}</b><small>{t('Was ohne Rückfrage geht')}</small></div>
+            <div className="su-free" role="radiogroup" aria-label={t('Freiraum')}>
+              {MODES.map((m, k) => (
+                <button key={m.id} role="radio" aria-checked={mode === m.id} className={(mode === m.id ? 'on' : '') + (m.id === 'full' ? ' warn' : '')} onClick={() => setOb({ pick: { ...pick, mode: m.id } })}>
+                  <span className="fr-level" aria-hidden="true">{[0, 1, 2, 3].map((x) => <i key={x} className={x <= k ? 'on' : ''} />)}</span>{m.label}
+                </button>
+              ))}
+            </div>
+            <p className="su-li-note">{MODES.find((m) => m.id === mode)?.short}{plan?.mode === mode && <em className="su-rec">{t('empfohlen')}</em>}</p>
           </div>
-          <p className="su-hint">{MODES.find((m) => m.id === mode)?.long}</p>
-        </section>
-      )}
-
-      {admin && <AppsSection s={s} want={[...(plan?.apps ?? []), ...(o.biz?.tools ?? [])]} />}
-
-      <section className="su-sec">
-        <h2>{t('Darstellung')}</h2>
-        <div className="su-row wrap">
-          <div className="cx-seg" role="radiogroup" aria-label={t('Farbschema')}>
-            {THEMES.map(([id, label, icon]) => <button key={id} role="radio" aria-checked={p.theme === id} className={p.theme === id ? 'on' : ''} onClick={() => setPrefs({ theme: id })}><Icon n={icon} size={13} />{label}</button>)}
-          </div>
-          <div className="su-swatches" role="radiogroup" aria-label={t('Akzentfarbe')}>
-            {ACCENTS.map((a) => <button key={a.id} role="radio" aria-checked={p.accent === a.id} title={a.label} aria-label={a.label} className={p.accent === a.id ? 'on' : ''} style={vars({ '--sw': a.hex })} onClick={() => setPrefs({ accent: a.id })} />)}
+        )}
+        {admin && <AppsSection s={s} want={[...(plan?.apps ?? []), ...(o.biz?.tools ?? [])]} />}
+        <div className="su-li">
+          <div className="su-li-t"><b>{t('Aussehen')}</b></div>
+          <div className="su-row wrap su-li-c">
+            <div className="cx-seg" role="radiogroup" aria-label={t('Farbschema')}>
+              {THEMES.map(([id, label, icon]) => <button key={id} role="radio" aria-checked={p.theme === id} className={p.theme === id ? 'on' : ''} onClick={() => setPrefs({ theme: id })}><Icon n={icon} size={13} />{label}</button>)}
+            </div>
+            <div className="su-swatches" role="radiogroup" aria-label={t('Akzentfarbe')}>
+              {ACCENTS.map((a) => <button key={a.id} role="radio" aria-checked={p.accent === a.id} title={a.label} aria-label={a.label} className={p.accent === a.id ? 'on' : ''} style={vars({ '--sw': a.hex })} onClick={() => setPrefs({ accent: a.id })} />)}
+            </div>
           </div>
         </div>
-      </section>
-
-      <section className="su-sec">
-        <h2>{t('Mitteilungen')}</h2>
-        <div className="su-toggles">
-          <button className={'su-tg' + (p.desktop && perm === 'granted' ? ' on' : '')} aria-pressed={p.desktop && perm === 'granted'} onClick={() => void toggleDesktop()} disabled={perm === 'unsupported'}>
-            <i className="su-sw" aria-hidden="true" /><span className="grow"><b>{t('Desktop-Benachrichtigungen')}</b><small>{perm === 'denied' ? t('Im Browser blockiert. Erlaub sie in den Website-Einstellungen.') : t('Wenn ein Agent dein Ja braucht oder fertig ist.')}</small></span>
-          </button>
-          <button className={'su-tg' + (p.sound ? ' on' : '')} aria-pressed={p.sound} onClick={() => { setPrefs({ sound: !p.sound }); if (!p.sound) chime(); }}>
-            <i className="su-sw" aria-hidden="true" /><span className="grow"><b>{t('Ton bei neuer Freigabe')}</b><small>{t('Ein kurzer, leiser Zweiklang.')}</small></span>
-          </button>
+        <div className="su-li">
+          <div className="su-li-t"><b>{t('Mitteilungen')}</b>{perm === 'denied' && <small>{t('Im Browser blockiert')}</small>}</div>
+          <div className="su-row wrap su-li-c">
+            <button className={'su-tg' + (p.desktop && perm === 'granted' ? ' on' : '')} aria-pressed={p.desktop && perm === 'granted'} onClick={() => void toggleDesktop()} disabled={perm === 'unsupported' || perm === 'denied'} title={t('Wenn ein Agent dein Ja braucht oder fertig ist')}>
+              <i className="su-sw" aria-hidden="true" />{t('Desktop')}
+            </button>
+            <button className={'su-tg' + (p.sound ? ' on' : '')} aria-pressed={p.sound} onClick={() => { setPrefs({ sound: !p.sound }); if (!p.sound) chime(); }} title={t('Kurzer Zweiklang bei neuer Freigabe')}>
+              <i className="su-sw" aria-hidden="true" />{t('Ton')}
+            </button>
+          </div>
         </div>
-      </section>
+      </div>
 
-      <Foot back={back}>
-        <button className="btn shine" onClick={next}>{t('Einrichtung abschließen')}<Icon n="check" size={14} /></button>
-      </Foot>
+      <div className="su-fit-foot">
+        <button type="button" className="su-link" onClick={back}><Icon n="chevl" size={13} />{t('Zurück')}</button>
+        <span className="grow" />
+        <button className="btn shine su-next" onClick={next}>{t('Einrichtung abschließen')}<Icon n="check" size={14} /></button>
+      </div>
     </div>
   );
 }
@@ -473,7 +544,7 @@ function AppsSection({ s, want }: { s: State; want: string[] }) {
   const tips = new Set(want);
   const ids = [...new Set([...want, ...DEFAULT_APPS])].filter((id) => s.catalog.some((e) => e.id === id && !e.soon)).slice(0, 8);
   useEffect(() => {
-    const f = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.type === 'teamwerk-oauth') setMsg(e.data.ok ? t('Verbunden.') : t('Die Verbindung hat nicht geklappt.')); };
+    const f = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.type === 'teamwerk-oauth') setMsg(e.data.ok ? 'Verbunden.' : 'Die Verbindung hat nicht geklappt.'); };
     addEventListener('message', f); return () => removeEventListener('message', f);
   }, []);
   const conOf = (id: string) => s.connectors.find((c) => c.catalogId === id);
@@ -482,36 +553,35 @@ function AppsSection({ s, want }: { s: State; want: string[] }) {
     try {
       if (e.auth === 'google' || e.auth === 'composio') return popup(() => call<{ url: string }>('POST', '/connectors', { catalogId: e.id }));
       if (e.auth === 'mailbox') return setMail(e);
-      if (e.auth === 'app' || e.auth === 'fields') return setMsg(t('{name} braucht eine eigene App. Das richtest du danach unter Verbindungen ein.', { name: e.name }));
+      if (e.auth === 'app' || e.auth === 'fields') return setMsg(`${e.name} braucht eine eigene App. Das richtest du danach unter Verbindungen ein.`);
       setBusy(e.id);
       const con = await call<ConnectorT>('POST', '/connectors', { catalogId: e.id });
       if (con.status === 'login') await login(con);
-      else if (ready(con)) setMsg(t('{name} ist verbunden.', { name: e.name }));
+      else if (ready(con)) setMsg(`${e.name} ist verbunden.`);
     } catch (err: any) { setMsg(err.message); } finally { setBusy(''); }
   };
   return (
-    <section className="su-sec">
-      <h2>{t('Apps verbinden')} <em>{t('optional')}</em></h2>
-      <p className="su-hint">{t('Damit arbeiten deine Agenten direkt in Postfach, Kalender oder Tools. Was nach außen geht, braucht weiter dein Ja.')}</p>
+    <div className="su-li col">
+      <div className="su-li-t"><b>{t('Apps')}</b><small>{t('Optional, auch später')}</small></div>
       {mail ? <MailForm entry={mail} done={() => setMail(null)} cancel={() => setMail(null)} /> : (
-        <div className="ob-grid">
-          {ids.map((id) => {
+        <div className="su-apps">
+          {ids.slice(0, 6).map((id) => {
             const e = s.catalog.find((x) => x.id === id)!;
             const con = conOf(id);
             const st = con ? (ready(con) ? 'ok' : 'login') : '';
             return (
-              <button key={id} className={'ob-app' + (st ? ' ' + st : '')} disabled={busy === id} title={e.does}
+              <button key={id} className={'su-app' + (st ? ' ' + st : '')} disabled={busy === id} title={e.does}
+                aria-label={st === 'ok' ? t('{name}, verbunden', { name: e.name }) : st === 'login' ? t('{name}, Anmeldung fehlt', { name: e.name }) : t('{name} verbinden', { name: e.name })}
                 onClick={() => (con && con.status === 'login' ? login(con) : con && ready(con) ? null : pick(e))}>
-                <Glyph name={e.name} tone="slate" logo={e.id} />
-                <span className="grow"><b>{e.name}</b><small>{st === 'ok' ? t('verbunden') : st === 'login' ? t('Anmeldung fehlt') : <>{tips.has(id) && <em className="ob-tip">{t('passt zu euch')}</em>}{e.short}</>}</small></span>
-                {busy === id ? <i className="spin" /> : st === 'ok' ? <Icon n="check" size={15} /> : <Icon n="plus" size={15} />}
+                <span className="su-app-ic"><Glyph name={e.name} tone="slate" logo={e.id} />{busy === id ? <i className="spin" /> : st === 'ok' ? <i className="su-app-b"><Icon n="check" size={10} /></i> : null}</span>
+                <span>{e.name}{st === 'ok' && <small> · {t('verbunden')}</small>}</span>
               </button>
             );
           })}
         </div>
       )}
-      {msg && <p className="su-hint" role="status">{msg}</p>}
-    </section>
+      {msg && <p className="su-li-note" role="status">{msg}</p>}
+    </div>
   );
 }
 
@@ -551,6 +621,9 @@ function FinishStep({ s, scope, admin }: { s: State; scope: Scope; admin: boolea
 
   return (
     <div className="su-card su-finish" ref={calm}>
+      <ul className="su-cast big su-final" aria-hidden="true">
+        {sRef.current.agents.slice(0, 7).map((a) => <li key={a.id}><Bot color={a.color} seed={a.id} size={52} status={end ? 'idle' : 'running'} /><span>{a.name}</span></li>)}
+      </ul>
       <Head kicker={end ? t('Geschafft') : t('Einen Moment')} title={end ? (scope === 'team' ? t('Dein Team ist bereit') : t('Du bist startklar')) : t('Wir richten alles ein')} sub={end ? (bad.length ? t('Fast alles hat geklappt. Was fehlt, kannst du später nachholen.') : t('Deine Agenten kennen jetzt euer Business. Gib ihnen einfach einen Auftrag.')) : undefined} />
       <ul className="su-jobs" aria-live="polite">
         {jobs.map((j) => (
