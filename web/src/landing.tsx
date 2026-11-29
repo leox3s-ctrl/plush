@@ -276,98 +276,296 @@ function Auth({ view, setView, close }: { view: View; setView: (v: View) => void
 }
 
 /* ---------- Plüsch-Agent, der hinter einer Karte hervorschaut ----------
-   Fell = gerendertes Bild aus /fell (wie Bot in ui.tsx), Augen als SVG in derselben 40er-Box. */
+   Fell = gerendertes Bild aus /fell (wie Bot in ui.tsx), Augen als SVG in derselben 40er-Box.
+   Lebendig (29.11.): atmet, blinzelt unregelmäßig, schaut umher, wenn der Zeiger ruht, und schaut bei der Arbeit
+   auf die Karte (data-look). Stimmung und Abtauchen als data-Attribute, weil usePeeks Klassen (seen, blink, hop) selbst setzt
+   und React sie sonst beim nächsten Rendern überschreiben würde. Stimmungen: happy (Augen zu Bögen), sad (Lider halb zu), busy (atmet schneller, tippt). */
 
 const EY = 22.5, EL = 15.4, ER = 24.6;
-function Peek({ color, side, happy }: { color: string; side?: boolean; happy: boolean }) {
+type Mood = 'idle' | 'happy' | 'sad' | 'busy';
+function Peek({ color, side, mood = 'idle', look, ducked }: { color: string; side?: boolean; mood?: Mood; look?: string; ducked?: boolean }) {
   return (
-    <div className={`peek ${side ? 'peek-side' : 'peek-top'} ${happy ? 'is-happy' : ''}`} aria-hidden="true">
+    <div className={side ? 'peek peek-side' : 'peek peek-top'} data-mood={mood} data-ducked={ducked ? '' : undefined} data-look={look} aria-hidden="true">
       <div className="peek-fig">
-        <img className="peek-fur" src={`/fell/${color}-fluffy.webp`} alt="" width={256} height={256} draggable={false} loading={side ? 'lazy' : undefined} />
-        <svg className="peek-face" viewBox="0 0 40 40">
-          <g className="gaze">
-            <g className="eyes-open"><ellipse cx={EL} cy={EY} rx="2.5" ry="3.7" /><ellipse cx={ER} cy={EY} rx="2.5" ry="3.7" /></g>
-            <path className="eyes-happy" d={`M${EL - 2.7} ${EY + 1} q2.7 -3.4 5.4 0 M${ER - 2.7} ${EY + 1} q2.7 -3.4 5.4 0`} />
-            {!side && <g className="cheeks"><ellipse cx="10.6" cy="27.2" rx="2.7" ry="1.7" /><ellipse cx="29.4" cy="27.2" rx="2.7" ry="1.7" /></g>}
-          </g>
-        </svg>
+        <div className="peek-body">
+          <img className="peek-fur" src={`/fell/${color}-fluffy.webp`} alt="" width={256} height={256} draggable={false} loading={side ? 'lazy' : undefined} />
+          <svg className="peek-face" viewBox="0 0 40 40">
+            <g className="gaze">
+              <g className="eyes-open"><ellipse cx={EL} cy={EY} rx="2.5" ry="3.7" /><ellipse cx={ER} cy={EY} rx="2.5" ry="3.7" /></g>
+              <path className="eyes-happy" d={`M${EL - 2.7} ${EY + 1} q2.7 -3.4 5.4 0 M${ER - 2.7} ${EY + 1} q2.7 -3.4 5.4 0`} />
+              <path className="eyes-sad" d={`M${EL - 2.7} ${EY - 0.4} q2.7 2.8 5.4 0 M${ER - 2.7} ${EY - 0.4} q2.7 2.8 5.4 0`} />
+              {!side && <g className="cheeks"><ellipse cx="10.6" cy="27.2" rx="2.7" ry="1.7" /><ellipse cx="29.4" cy="27.2" rx="2.7" ry="1.7" /></g>}
+            </g>
+          </svg>
+        </div>
       </div>
     </div>
   );
 }
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'calm';
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
-/** Agenten tauchen beim Hineinscrollen auf und folgen mit den Augen dem Zeiger. Bei reduzierter Bewegung steht alles still. */
+/** Auftauchen beim Hineinscrollen, Blick (Zeiger > Ziel aus data-look > Umherschauen), unregelmäßiges Blinzeln.
+ *  Bei reduzierter Bewegung tauchen die Agenten nur auf und bleiben sonst still. */
 function usePeeks() {
   useEffect(() => {
     const peeks = [...document.querySelectorAll<HTMLElement>('.peek')];
-    const show = (el: Element) => { el.classList.add('seen'); el.closest('.stage')?.classList.add('seen'); };
+    const show = (el: Element) => el.classList.add('seen');
     if (still() || !('IntersectionObserver' in window)) { peeks.forEach(show); return; }
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { show(e.target); io.unobserve(e.target); } }), { threshold: 0.15 });
     peeks.forEach((p) => io.observe(p));
-    let mx = 0, my = 0, queued = false;
-    const look = () => {
+
+    const aim = (p: HTMLElement, x: number, y: number) => {
+      const g = p.querySelector<SVGGElement>('.gaze');
+      g?.style.setProperty('--ex', x.toFixed(2)); g?.style.setProperty('--ey', y.toFixed(2));
+    };
+    let mx = 0, my = 0, moved = -1e9, queued = false;
+    const follow = () => {
       queued = false;
       for (const p of peeks) {
         const r = p.getBoundingClientRect();
         const dx = mx - (r.left + r.width / 2), dy = my - (r.top + r.height / 2);
         const len = Math.hypot(dx, dy) || 1, k = Math.min(1, len / 260) * 1.4;
-        const g = p.querySelector<SVGGElement>('.gaze');
-        g?.style.setProperty('--ex', ((dx / len) * k).toFixed(2));
-        g?.style.setProperty('--ey', ((dy / len) * k * 0.8).toFixed(2));
+        aim(p, (dx / len) * k, (dy / len) * k * 0.8);
       }
     };
-    const move = (e: PointerEvent) => { mx = e.clientX; my = e.clientY; if (!queued) { queued = true; requestAnimationFrame(look); } };
+    const move = (e: PointerEvent) => { mx = e.clientX; my = e.clientY; moved = performance.now(); if (!queued) { queued = true; requestAnimationFrame(follow); } };
     addEventListener('pointermove', move, { passive: true });
-    return () => { io.disconnect(); removeEventListener('pointermove', move); };
+    // Ruht der Zeiger: auf das Ziel schauen (data-look), sonst ab und zu woanders hin
+    const idle = setInterval(() => {
+      if (performance.now() - moved < 2500 || document.hidden) return;
+      for (const p of peeks) {
+        const l = p.dataset.look;
+        if (l) { const [x, y] = l.split(',').map(Number); aim(p, x, y); }
+        else if (Math.random() < 0.3) aim(p, rnd(-1.3, 1.3), rnd(-0.7, 0.9));
+      }
+    }, 650);
+    const blinks = peeks.map((p) => {
+      let to = 0;
+      const blink = () => { p.classList.add('blink'); setTimeout(() => p.classList.remove('blink'), 130); };
+      const next = () => { to = window.setTimeout(() => { blink(); if (Math.random() < 0.22) setTimeout(blink, 280); next(); }, rnd(2200, 6200)); };
+      next();
+      return () => clearTimeout(to);
+    });
+    return () => { io.disconnect(); removeEventListener('pointermove', move); clearInterval(idle); blinks.forEach((f) => f()); };
   }, []);
 }
 
-/** Beispiel-Freigabe im Hero: Freigeben freut den Agenten, Ändern/Ablehnen setzt zurück. Rein zur Ansicht. */
+/* ---------- Live-Demo im Hero: drei Agenten arbeiten nacheinander und fragen dich ---------- */
+
+type Scene = { color: string; dot: string; agent: string; busy: [string, string]; title: string; from: string; incoming: string;
+  to: string; subject: string; body: string[]; steps: [string, string, string, string]; next: string };
+const SCENES: Scene[] = [
+  { color: 'teal', dot: '#2bb5a4', agent: t('Agent Vertrieb · Ablauf „Posteingang Vertrieb“'),
+    busy: [t('Neue Anfrage im Postfach …'), t('Ich entwerfe das Angebot …')], title: t('Darf ich das Angebot an die Werkstatt Brandt senden?'),
+    from: 'einkauf@werkstatt-brandt.example', incoming: t('„Hallo, wir bräuchten bis Mitte Januar 40 Wartungssätze. Was kostet das bei Ihnen?“'),
+    to: 'einkauf@werkstatt-brandt.example', subject: t('Ihr Angebot für 40 Wartungssätze'),
+    body: [t('Guten Tag Frau Brandt, vielen Dank für Ihre Anfrage vom Dienstag.'), t('Anbei unser Angebot über 40 Wartungssätze zum Staffelpreis,'), t('lieferbar ab KW 3. Viele Grüße …')],
+    steps: [t('Anfrage im Postfach erkannt'), t('Angebot aus Preisliste und alten Angeboten entworfen'), t('Angebot senden'), t('Nach 7 Tagen freundlich nachfassen')], next: t('geplant') },
+  { color: 'amber', dot: '#d9932b', agent: t('Agent Buchhaltung · Ablauf „Offene Posten“'),
+    busy: [t('Ich gleiche die Zahlungseingänge ab …'), t('Ich schreibe die Erinnerung …')], title: t('Darf ich Hofmann & Söhne an die offene Rechnung erinnern?'),
+    from: t('Kontoauszug vom Montag'), incoming: t('12 Zahlungseingänge, 11 zugeordnet. Rechnung 2026-0412 über 1.240 € ist seit 14 Tagen offen.'),
+    to: 'buchhaltung@hofmann-soehne.example', subject: t('Erinnerung: Rechnung 2026-0412'),
+    body: [t('Guten Tag, unsere Rechnung vom 2. November über 1.240 € ist noch offen.'), t('Falls sich das mit Ihrer Zahlung überschnitten hat,'), t('betrachten Sie diese Nachricht bitte als gegenstandslos …')],
+    steps: [t('Zahlungseingänge mit Rechnungen abgeglichen'), t('Offene Rechnung gefunden, Erinnerung entworfen'), t('Erinnerung senden'), t('Wochenliste an die Buchhaltung')], next: t('Freitag') },
+  { color: 'rose', dot: '#e0607e', agent: t('Agent Personal · Ablauf „Bewerbereingang“'),
+    busy: [t('Neue Bewerbung eingegangen …'), t('Ich lege das Kurzprofil an …')], title: t('Darf ich Lena Vogt den Eingang ihrer Bewerbung bestätigen?'),
+    from: 'l.vogt@example.com', incoming: t('„Sehr geehrte Damen und Herren, anbei meine Bewerbung als Industriekauffrau …“'),
+    to: 'l.vogt@example.com', subject: t('Ihre Bewerbung als Industriekauffrau'),
+    body: [t('Hallo Frau Vogt, vielen Dank für Ihre Bewerbung.'), t('Ihre Unterlagen sind vollständig bei uns angekommen.'), t('Wir melden uns bis Freitag bei Ihnen …')],
+    steps: [t('Bewerbung gesichtet, Kurzprofil angelegt'), t('Eingangsbestätigung entworfen'), t('Eingangsbestätigung senden'), t('Passende Kandidaten für dich markieren')], next: t('geplant') },
+];
+
+type Phase = 'read' | 'draft' | 'wait' | 'done';
+type Result = 'ok' | 'edit' | 'no' | null;
+const PAUSE = 'M8 5v14M16 5v14', PLAY = 'M8 5v14l11-7z';
+
 function AskDemo() {
-  const [hover, setHover] = useState(false);
-  const [ok, setOk] = useState(false);
+  const calm = useRef(still()).current;
+  const [i, setI] = useState(0);
+  const [phase, setPhase] = useState<Phase>(calm ? 'wait' : 'read');
+  const [lines, setLines] = useState(calm ? 3 : 0);
+  const [result, setResult] = useState<Result>(null);
+  const [paused, setPaused] = useState(false);
+  const [hold, setHold] = useState(false);       // Zeiger/Fokus auf der Karte: nicht von selbst freigeben
+  const [hover, setHover] = useState(false);     // Zeiger auf „Freigeben“: Agent freut sich schon
+  const [ducked, setDucked] = useState(false);
   const [hop, setHop] = useState(0);
+  const [pressed, setPressed] = useState(false); // Demo „klickt“ selbst
   const fig = useRef<HTMLDivElement>(null);
+  const s = SCENES[i];
+
+  useEffect(() => { SCENES.forEach((x) => { new Image().src = `/fell/${x.color}-fluffy.webp`; }); }, []);
+
+  const decide = (r: Exclude<Result, null>) => { setResult(r); setPhase('done'); setPressed(false); if (r === 'ok') setHop((h) => h + 1); };
+
+  useEffect(() => {
+    if (calm || paused) return;
+    const tm: number[] = [];
+    const at = (ms: number, f: () => void) => { tm.push(window.setTimeout(f, ms)); };
+    if (phase === 'read') at(1500, () => setPhase('draft'));
+    if (phase === 'draft') { setLines(0); s.body.forEach((_, k) => at(500 + k * 600, () => setLines(k + 1))); at(500 + s.body.length * 600 + 400, () => setPhase('wait')); }
+    if (phase === 'wait' && !hold) { at(4600, () => setPressed(true)); at(4900, () => decide('ok')); }
+    if (phase === 'done') at(2800, () => { setDucked(true); at(420, () => { setI((n) => (n + 1) % SCENES.length); setResult(null); setLines(0); setPhase('read'); setDucked(false); }); });
+    return () => tm.forEach(clearTimeout);
+  }, [phase, paused, hold, i]);
+
   useEffect(() => {
     const p = fig.current?.querySelector('.peek');
-    if (!hop || !p || still()) return;
+    if (!hop || !p || calm) return;
     p.classList.remove('hop'); void (p as HTMLElement).offsetWidth; p.classList.add('hop');
   }, [hop]);
+
+  const working = phase === 'read' || phase === 'draft';
+  const mood: Mood = result === 'ok' || (hover && phase === 'wait') ? 'happy' : result === 'no' ? 'sad' : working ? 'busy' : 'idle';
+  const look = phase === 'wait' ? '-1.1,1.2' : working ? '0.3,1.3' : undefined;
+  const done = phase === 'read' ? 0 : phase === 'draft' ? 1 : phase === 'wait' ? 2 : result === 'ok' ? 3 : 2;
+  const stepCls = (k: number) => k < done ? 'done' : k !== done ? '' : phase === 'wait' || (phase === 'done' && result !== 'ok') ? 'now' : phase === 'done' ? 'next' : 'run';
+  const stepTag = (k: number) => k !== done ? null
+    : phase === 'wait' ? t('wartet auf dich') : phase === 'done' ? (result === 'ok' ? s.next : result === 'edit' ? t('zurück an dich') : t('abgelehnt')) : null;
+  const heading = working ? s.busy[phase === 'read' ? 0 : 1] : s.title;
+  const state = result === 'ok' ? t('Freigegeben, steht im Protokoll') : result === 'edit' ? t('Du überarbeitest den Entwurf, er lernt daraus') : result === 'no' ? t('Abgelehnt, Freiraum fällt eine Stufe zurück') : '';
   const happyOn = { onPointerEnter: () => setHover(true), onPointerLeave: () => setHover(false), onFocus: () => setHover(true), onBlur: () => setHover(false) };
+
   return (
-    <div className="stage" ref={fig}>
-      <Peek color="teal" happy={hover || ok} />
+    <div className={`stage ${phase === 'draft' ? 'typing' : ''} ${ducked ? 'ducked' : ''}`} ref={fig} style={{ ['--fur' as string]: `url(/fell/${s.color}-fluffy.webp)` }}>
+      <Peek color={s.color} mood={mood} look={look} ducked={ducked} />
       <span className="paw paw-l" aria-hidden="true" />
       <span className="paw paw-r" aria-hidden="true" />
-      <article className={`ask ${ok ? 'approved' : ''}`} aria-labelledby="ask-t">
+      <article className={`ask ph-${phase} ${result ? `r-${result}` : ''}`} aria-labelledby="ask-t"
+        onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocusCapture={() => setHold(true)} onBlurCapture={() => setHold(false)}>
         <header className="ask-head">
-          <span className="ask-from"><span className="dot" aria-hidden="true" />{t('Agent Vertrieb · Ablauf „Posteingang Vertrieb“')}</span>
-          <span className="sample">{t('Beispiel')}</span>
+          <span className="ask-from"><span className="dot" style={{ ['--dot' as string]: s.dot }} aria-hidden="true" />{s.agent}</span>
+          <span className="ask-meta">
+            <span className="sample">{calm ? t('Beispiel') : t('Beispiel · live')}</span>
+            {!calm && <button type="button" className="demo-toggle" onClick={() => setPaused((p) => !p)} aria-pressed={paused} aria-label={paused ? t('Demo fortsetzen') : t('Demo anhalten')}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paused ? PLAY : PAUSE} /></svg></button>}
+          </span>
         </header>
-        <h2 id="ask-t" className="ask-t">{t('Darf ich das Angebot an die Werkstatt Brandt senden?')}</h2>
+        <h2 id="ask-t" className="ask-t" key={heading}>{heading}</h2>
         <div className="ask-body">
-          <div className="mail">
-            <p className="mail-meta"><span>{t('An')}</span> einkauf@werkstatt-brandt.example</p>
-            <p className="mail-meta"><span>{t('Betreff')}</span> {t('Ihr Angebot für 40 Wartungssätze')}</p>
-            <p className="mail-text">{t('Guten Tag Frau Brandt, vielen Dank für Ihre Anfrage vom Dienstag. Anbei unser Angebot über 40 Wartungssätze zum Staffelpreis, lieferbar ab KW 3 …')}</p>
+          <div className={`mail ${phase === 'read' ? 'in' : 'out'}`} key={`${i}-${phase === 'read'}`}>
+            <p className="mail-kind">{phase === 'read' ? t('Eingang') : t('Entwurf')}</p>
+            {phase === 'read' ? <>
+              <p className="mail-meta"><span>{t('Von')}</span> {s.from}</p>
+              <p className="mail-text">{s.incoming}</p>
+            </> : <>
+              <p className="mail-meta"><span>{t('An')}</span> {s.to}</p>
+              <p className="mail-meta"><span>{t('Betreff')}</span> {s.subject}</p>
+              <p className="mail-text">{s.body.map((l, k) => <span key={k} className={k < lines ? 'ln on' : 'ln'}>{l} </span>)}</p>
+            </>}
           </div>
           <ol className="trail" aria-label={t('Was der Agent bisher getan hat')}>
-            <li className="done">{t('Anfrage im Postfach erkannt')}</li>
-            <li className="done">{t('Angebot aus Preisliste und alten Angeboten entworfen')}</li>
-            <li className="now">{t('Angebot senden')} <span className="tag">{t('wartet auf dich')}</span></li>
-            <li>{t('Nach 7 Tagen freundlich nachfassen')}</li>
+            {s.steps.map((st, k) => <li key={k} className={stepCls(k)}>{st}{stepTag(k) && <span className="tag">{stepTag(k)}</span>}</li>)}
           </ol>
         </div>
         <footer className="ask-foot">
-          <button type="button" className="btn dark" {...happyOn} onClick={() => { setOk(true); setHop((h) => h + 1); }}>{t('Freigeben')}</button>
-          <button type="button" className="btn light" onClick={() => setOk(false)}>{t('Ändern')}</button>
-          <button type="button" className="btn ghost" onClick={() => setOk(false)}>{t('Ablehnen')}</button>
-          <p className="ask-state" role="status" aria-live="polite">{ok ? t('Freigegeben, steht im Protokoll') : ''}</p>
+          <button type="button" className={`btn dark ok-btn ${pressed ? 'pressed' : ''}`} disabled={phase !== 'wait'} {...happyOn} onClick={() => decide('ok')}>{t('Freigeben')}</button>
+          <button type="button" className="btn light" disabled={phase !== 'wait'} onClick={() => decide('edit')}>{t('Ändern')}</button>
+          <button type="button" className="btn ghost" disabled={phase !== 'wait'} onClick={() => decide('no')}>{t('Ablehnen')}</button>
+          <p className="ask-state" role="status" aria-live="polite">{state}</p>
         </footer>
-        <p className="cap">{t('Beispiel aus der App, Daten sind ausgedacht.')}</p>
+        <p className="cap">{calm ? t('Beispiel aus der App, Daten sind ausgedacht.') : t('Beispiel aus der App, Daten sind ausgedacht. Ohne Klick gibt die Demo nach ein paar Sekunden selbst frei.')}</p>
       </article>
+    </div>
+  );
+}
+
+/* ---------- Abläufe laufen live durch, sobald man hinscrollt ---------- */
+
+/** Zähler, der einmal hochläuft, wenn das Element sichtbar wird. Bei reduzierter Bewegung sofort am Ende. -1 = noch nicht gestartet. */
+function useRun(ref: React.RefObject<HTMLElement | null>, end: number, ms: number) {
+  const [n, setN] = useState(-1);
+  const [run, setRun] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (still() || !('IntersectionObserver' in window)) { setN(end); return; }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setRun((r) => r + 1); io.disconnect(); } }, { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!run) return;
+    setN(0);
+    const iv = setInterval(() => setN((x) => { if (x >= end) { clearInterval(iv); return x; } return x + 1; }), ms);
+    return () => clearInterval(iv);
+  }, [run]);
+  return [n, () => setRun((r) => r + 1)] as const;
+}
+
+/* Zeitplan in Takten à 150 ms: Zeile r beginnt bei r*5, jeder Schritt läuft 4 Takte, Freigabe-Schritte warten 5 Takte länger. */
+const RUN = 4, WAIT = 5;
+const flowPlan = FLOWS.map((f, r) => { let at = r * 5; return f.steps.map(([, ask]) => { const s = at; at += RUN + (ask ? WAIT : 0) + 1; return s; }); });
+const FLOW_END = Math.max(...flowPlan.map((p, r) => p[p.length - 1] + RUN + (FLOWS[r].steps[p.length - 1][1] ? WAIT : 0) + 1));
+
+function FlowsLive() {
+  const box = useRef<HTMLUListElement>(null);
+  const [tick, replay] = useRun(box, FLOW_END, 150);
+  const st = (r: number, k: number): string => {
+    if (tick < 0) return '';
+    const s = flowPlan[r][k], ask = FLOWS[r].steps[k][1];
+    if (tick < s) return 'todo';
+    if (tick < s + RUN) return 'run';
+    if (ask && tick < s + RUN + WAIT) return 'wait';
+    return 'ok';
+  };
+  return (
+    <>
+      <ul className={`flow-list ${tick >= 0 ? 'live' : ''}`} ref={box}>
+        {FLOWS.map((f, r) => {
+          const all = f.steps.every((_, k) => st(r, k) === 'ok');
+          return (
+            <li className="flow" key={f.t}>
+              <p className="flow-area">{f.area}</p>
+              <div className="flow-main"><h3>{f.t}</h3><p>{f.d}</p></div>
+              <ol className="flow-steps">{f.steps.map(([s, ask], k) => {
+                const c = st(r, k);
+                return <li key={s} className={c}>{s}{ask && <span className={`tag ${c}`}>{c === 'wait' ? t('wartet auf dich') : c === 'ok' ? t('freigegeben') : t('Freigabe')}</span>}</li>;
+              })}</ol>
+              <p className="flow-saves">{f.saves}{tick >= 0 && <span className={`flow-done ${all ? 'on' : ''}`}>{all ? t('erledigt') : t('läuft …')}</span>}</p>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="note flows-note">{t('Die Stunden sind unsere Schätzung für einen typischen Betrieb. Im Pilot rechnen wir sie mit deinen Zahlen nach.')}
+        {tick >= FLOW_END && !still() && <> <button type="button" className="replay" onClick={replay}>{t('Nochmal abspielen')}</button></>}</p>
+    </>
+  );
+}
+
+/* ---------- Freiraum: Probezeit zählt hoch, bei 20 schlägt Teamwerk die nächste Stufe vor ---------- */
+
+const GOAL = 20;
+function TrustLive() {
+  const box = useRef<HTMLDivElement>(null);
+  const [n] = useRun(box, GOAL, 140);
+  const c = Math.max(0, n);
+  const up = c >= GOAL;
+  return (
+    <div className="trust-side" ref={box}>
+      <table className="levels">
+        <caption className="vh">{t('Freiraum pro Aktion in drei Stufen')}</caption>
+        <thead><tr><th scope="col">{t('Aktion')}</th><th scope="col">{t('Stand')}</th><th scope="col"><span className="vh">{t('Stufen 1 bis 3')}</span></th></tr></thead>
+        <tbody>
+          {LEVELS.map(([a, s, lv], r) => {
+            const cells = r === 1 && up ? (['on', 'on', 'on'] as const) : lv;
+            return (
+              <tr key={a} className={r === 1 ? 'probe-row' : ''}><th scope="row">{a}</th><td>{r === 1 && up ? t('Vorschlag: Stufe 3') : s}</td>
+                <td><span className="lv" aria-label={t('{n} von 3 Stufen', { n: cells.filter(Boolean).length })}>{cells.map((x, i) => <i key={i} className={`${x} ${r === 1 && i === 2 && up ? 'new' : ''}`} />)}</span></td></tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div className={`probe ${up ? 'up' : ''}`}>
+        <div className="probe-top">
+          <span>{t('Probezeit „Termin bestätigen“')}</span>
+          <span className="sample">{t('Beispiel')}</span>
+        </div>
+        <div className="probe-bar" role="progressbar" aria-valuemin={0} aria-valuemax={GOAL} aria-valuenow={c} aria-label={t('Freigaben ohne Änderung')}><i style={{ width: `${(c / GOAL) * 100}%` }} /></div>
+        <p className="probe-text">{up ? t('{n} Freigaben ohne Änderung. Teamwerk schlägt dir vor, dass er Termine künftig selbst bestätigt.', { n: GOAL }) : t('{n} von {g} Freigaben ohne Änderung', { n: c, g: GOAL })}</p>
+      </div>
     </div>
   );
 }
@@ -462,16 +660,7 @@ function Landing() {
               <h2 id="h-trust">{t('Pro Aktion entscheidest du, wie viel er allein darf.')}</h2>
               <p>{t('Recherchieren darf ein Agent sofort. Zahlungen bleiben gesperrt, bis du es anders willst. Dazwischen verdient er sich Freiraum mit jeder guten Entscheidung.')}</p>
             </div>
-            <table className="levels">
-              <caption className="vh">{t('Freiraum pro Aktion in drei Stufen')}</caption>
-              <thead><tr><th scope="col">{t('Aktion')}</th><th scope="col">{t('Stand')}</th><th scope="col"><span className="vh">{t('Stufen 1 bis 3')}</span></th></tr></thead>
-              <tbody>
-                {LEVELS.map(([a, s, lv]) => (
-                  <tr key={a}><th scope="row">{a}</th><td>{s}</td>
-                    <td><span className="lv" aria-label={t('{n} von 3 Stufen', { n: lv.filter(Boolean).length })}>{lv.map((c, i) => <i key={i} className={c} />)}</span></td></tr>
-                ))}
-              </tbody>
-            </table>
+            <TrustLive />
           </div>
         </section>
 
@@ -481,17 +670,7 @@ function Landing() {
               <p className="kicker">{t('Fertige Abläufe')}</p>
               <h2 id="h-flows">{t('Drei Abläufe, mit denen Betriebe anfangen')}</h2>
             </div>
-            <ul className="flow-list">
-              {FLOWS.map((f) => (
-                <li className="flow" key={f.t}>
-                  <p className="flow-area">{f.area}</p>
-                  <div className="flow-main"><h3>{f.t}</h3><p>{f.d}</p></div>
-                  <ol className="flow-steps">{f.steps.map(([s, ask]) => <li key={s}>{s}{ask && <span className="tag">{t('Freigabe')}</span>}</li>)}</ol>
-                  <p className="flow-saves">{f.saves}</p>
-                </li>
-              ))}
-            </ul>
-            <p className="note">{t('Die Stunden sind unsere Schätzung für einen typischen Betrieb. Im Pilot rechnen wir sie mit deinen Zahlen nach.')}</p>
+            <FlowsLive />
           </div>
         </section>
 
@@ -568,7 +747,7 @@ function Landing() {
         <section className="band end" aria-labelledby="h-end">
           <div className="frame">
             <div className="end-stage">
-              <Peek color="sun" side happy={endHappy} />
+              <Peek color="sun" side mood={endHappy ? 'happy' : 'idle'} />
               <div className="end-card">
                 <h2 id="h-end">{t('Ein Ablauf. Zwei Wochen.')}<br /><em>{t('Nichts wird gesendet.')}</em></h2>
                 <p>{t('Im Pilot arbeitet ein Agent mit deinen echten Daten im Trockenlauf. Am Ende siehst du, was er erledigt hätte, und was das in Euro bedeutet.')}</p>
