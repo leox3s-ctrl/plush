@@ -4,7 +4,8 @@ import { lang } from './i18n';
 /* Rechtliche Seiten auf useplush.com: /impressum, /datenschutz, /lizenzbedingungen.
    Verkauft wird über Polar als Händler (Merchant of Record, api/license.ts): Polar ist Vertragspartner beim Kauf,
    stellt die Rechnung und führt die Umsatzsteuer ab. Wir regeln hier nur die Nutzung der Software.
-   ENTWURF (29.11.): von Claude geschrieben, vor dem Livegang rechtlich prüfen lassen. Nur auf Deutsch. */
+   ENTWURF (29.11.): von Claude geschrieben, vor dem Livegang rechtlich prüfen lassen.
+   Deutsch und Englisch; bei Abweichungen gilt die deutsche Fassung. Beide Fassungen bei Änderungen gemeinsam pflegen. */
 
 /** Angaben zum Betreiber. Erst wenn alle Pflichtfelder gefüllt sind, verlinkt die Fußzeile die Seiten (legalReady). */
 export const OPERATOR = {
@@ -20,28 +21,29 @@ export const OPERATOR = {
 export const legalReady = !!(OPERATOR.name && OPERATOR.street && OPERATOR.city && OPERATOR.email);
 export const LEGAL_PAGES = ['/impressum', '/datenschutz', '/lizenzbedingungen'] as const;
 
-const STAND = '29. November 2026';
-const Missing = ({ what }: { what: string }) => <mark className="legal-todo">[{what} fehlt]</mark>;
+const en = lang === 'en';
+const STAND = en ? '29 November 2026' : '29. November 2026';
+const Missing = ({ what }: { what: string }) => <mark className="legal-todo">[{what} {en ? 'missing' : 'fehlt'}]</mark>;
 const op = (k: keyof typeof OPERATOR, label: string) => (OPERATOR[k] ? String(OPERATOR[k]) : <Missing what={label} />);
 
 function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="band doc"><div className="frame doc-in legal">
-      <p className="kicker">{lang === 'en' ? 'Legal' : 'Rechtliches'}</p>
+      <p className="kicker">{en ? 'Legal' : 'Rechtliches'}</p>
       <h1>{title}</h1>
-      {lang === 'en' && <p className="note">This page is available in German only.</p>}
-      {!legalReady && <p className="legal-draft">Entwurf: Angaben zum Betreiber fehlen noch. Diese Seite ist noch nicht verlinkt.</p>}
+      {en && <p className="note">This English version is provided for convenience. If it differs from the German version, the German version applies.</p>}
+      {!legalReady && <p className="legal-draft">{en ? 'Draft: operator details are still missing. This page is not linked yet.' : 'Entwurf: Angaben zum Betreiber fehlen noch. Diese Seite ist noch nicht verlinkt.'}</p>}
       {children}
-      <p className="note legal-stand">Stand: {STAND}</p>
+      <p className="note legal-stand">{en ? 'Last updated' : 'Stand'}: {STAND}</p>
     </div></section>
   );
 }
 
 const Address = () => (
-  <p>{op('name', 'Name')}<br />{op('street', 'Straße')}<br />{op('city', 'PLZ und Ort')}<br />{OPERATOR.country}</p>
+  <p>{op('name', 'Name')}<br />{op('street', en ? 'Street' : 'Straße')}<br />{op('city', en ? 'Postcode and city' : 'PLZ und Ort')}<br />{en ? 'Germany' : OPERATOR.country}</p>
 );
 
-export function Impressum() {
+function ImpressumDe() {
   return (
     <Shell title="Impressum">
       <h2>Angaben gemäß § 5 DDG</h2>
@@ -62,7 +64,7 @@ export function Impressum() {
   );
 }
 
-export function Datenschutz() {
+function DatenschutzDe() {
   return (
     <Shell title="Datenschutzerklärung">
       <p className="lede">Kurz gesagt: Diese Website setzt keine Cookies und kein Tracking über Websites hinweg. Plush selbst läuft auf deinem eigenen Server oder Mac. Auf die Daten darin haben wir keinen Zugriff.</p>
@@ -98,7 +100,7 @@ export function Datenschutz() {
   );
 }
 
-export function Lizenzbedingungen() {
+function LizenzbedingungenDe() {
   return (
     <Shell title="Lizenzbedingungen">
       <p className="lede">Für die Nutzung der Software Plush. Den Kauf selbst wickelt Polar als Händler ab; dafür gelten zusätzlich die Bedingungen von Polar.</p>
@@ -138,3 +140,109 @@ export function Lizenzbedingungen() {
     </Shell>
   );
 }
+
+// ---------- English ----------
+
+const Mail = () => (OPERATOR.email ? <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a> : <Missing what="Email" />);
+
+function ImpressumEn() {
+  return (
+    <Shell title="Legal notice">
+      <h2>Information pursuant to § 5 DDG (German Digital Services Act)</h2>
+      <Address />
+      <h2>Contact</h2>
+      <p>Email: <Mail />{OPERATOR.phone && <><br />Phone: {OPERATOR.phone}</>}</p>
+      {(OPERATOR.vatId || OPERATOR.smallBusiness) && <>
+        <h2>VAT</h2>
+        <p>{OPERATOR.vatId ? <>VAT ID pursuant to § 27a UStG: {OPERATOR.vatId}</> : 'Small business under § 19 UStG; no VAT is charged.'}</p>
+      </>}
+      <h2>Responsible for content pursuant to § 18 (2) MStV</h2>
+      <Address />
+      <h2>Sales</h2>
+      <p>Plush licenses are sold through Polar (polar.sh). Polar acts as the merchant of record: Polar is your contractual partner for the purchase, processes the payment, issues the invoice and pays the VAT. Use of the software is governed by our <a href="/lizenzbedingungen">license terms</a>.</p>
+      <h2>Consumer dispute resolution</h2>
+      <p>We are neither willing nor obliged to take part in dispute resolution proceedings before a consumer arbitration board.</p>
+    </Shell>
+  );
+}
+
+function DatenschutzEn() {
+  return (
+    <Shell title="Privacy policy">
+      <p className="lede">In short: this website sets no cookies and does no cross-site tracking. Plush itself runs on your own server or Mac. We have no access to the data in it.</p>
+
+      <h2>1. Controller</h2>
+      <Address />
+      <p>Email: <Mail /></p>
+
+      <h2>2. Hosting of this website</h2>
+      <p>useplush.com is hosted by Vercel Inc. (USA). When you visit, Vercel processes technically necessary data such as IP address, time, page requested and browser identifier to deliver the site and protect it from abuse. The legal basis is our legitimate interest in a secure, working service (Art. 6(1)(f) GDPR). Vercel is certified under the EU-US Data Privacy Framework; the EU Commission's standard contractual clauses also apply.</p>
+
+      <h2>3. Analytics</h2>
+      <p>We use Vercel Web Analytics. It works without cookies and without profiles across websites. It counts page views with page, referrer, country and device type. We cannot link this to individual people. The legal basis is our legitimate interest in improving the website (Art. 6(1)(f) GDPR).</p>
+
+      <h2>4. Fonts and browser settings</h2>
+      <p>All fonts are served from our own server; no Google Fonts are loaded. Your language choice and the addresses of your Plush servers (“Connect”) are stored only in your browser (localStorage). They are not sent to us.</p>
+
+      <h2>5. Buying a license through Polar</h2>
+      <p>When you buy a license, you are taken to Polar (polar.sh). Polar is the merchant and processes your payment and billing data as an independent controller; Polar's privacy policy applies. After payment, Polar gives us the purchase ID and your email address. We use them to create your license key and show it to you. The email address is contained in the key itself; we do not keep a separate customer database. The legal basis is performance of a contract (Art. 6(1)(b) GDPR).</p>
+
+      <h2>6. “Need help?” contact form</h2>
+      <p>If you send us a request through the form, we store your name (optional), email address, topic, message and the page you were on. The data is stored with Supabase in a data center in Frankfurt am Main, Germany. We receive an email notification via Resend (Resend, Inc., USA). We use the data only to answer your request and delete it once it is resolved and no retention obligation applies. The legal basis is Art. 6(1)(b) GDPR (requests about a contract) or Art. 6(1)(f) GDPR (general requests).</p>
+
+      <h2>7. Installation and updates</h2>
+      <p>You download the install script from useplush.com and the program files (Docker images) from GitHub (ghcr.io, GitHub Inc., USA). Vercel and GitHub see your server's IP address in the process. Plush sends no further data to us: the license key is checked on your server, without contacting us.</p>
+
+      <h2>8. Plush on your server</h2>
+      <p>Plush runs entirely with you. You are responsible for all data you process in it. Plush sends requests to the AI providers and services you connect yourself (for example Anthropic, Composio, Resend, Twilio); their terms apply.</p>
+
+      <h2>9. Your rights</h2>
+      <p>You have the right to access, rectification, erasure, restriction of processing, data portability and to object to processing based on legitimate interests (Art. 15 to 21 GDPR). Write to us at the email address above. You can also lodge a complaint with a data protection supervisory authority.</p>
+    </Shell>
+  );
+}
+
+function LizenzbedingungenEn() {
+  return (
+    <Shell title="License terms">
+      <p className="lede">For using the Plush software. Polar handles the purchase itself as the merchant; Polar's terms also apply to it.</p>
+
+      <h2>1. Scope and contractual partner</h2>
+      <p>These terms govern the use of the Plush software developed by {op('name', 'Name')} (“we”). You buy the license through Polar (polar.sh). Polar acts as the merchant of record and is your contractual partner for purchase, payment and invoice. We grant you the rights of use described in these terms.</p>
+
+      <h2>2. What you get</h2>
+      <p>With your purchase you receive a license key and the perpetual, non-exclusive right to run Plush on <b>one</b> installation, i.e. on one server or one Mac. You may invite any number of people as members of that installation. Each additional installation needs its own license.</p>
+      <p>You run Plush yourself. We do not provide servers or host Plush for you. To run it you need your own server or Mac with Docker and your own access to an AI provider (for example a Claude plan or an Anthropic API key). Their costs and terms are your responsibility.</p>
+
+      <h2>3. Updates</h2>
+      <p>We provide updates for as long as we keep developing Plush. There is no entitlement to new features. Statutory obligations to provide updates to consumers (§ 327f BGB) remain unaffected. You install updates yourself (command <code>plush update</code>).</p>
+
+      <h2>4. What is not allowed</h2>
+      <ul className="doc-list">
+        <li>passing on the license key or using it for more than one installation,</li>
+        <li>circumventing, removing or modifying the license check,</li>
+        <li>selling, renting or offering Plush or parts of it as a service to third parties,</li>
+        <li>using Plush for unlawful purposes.</li>
+      </ul>
+
+      <h2>5. Your responsibility</h2>
+      <p>You are responsible for your installation: its security, backups and who you invite. Agents only carry out outward actions (for example sending emails) after your approval; you are responsible for what you approve. If you process personal data with Plush, you are the controller under the GDPR.</p>
+
+      <h2>6. Warranty</h2>
+      <p>Statutory rules apply. Plush is a tool that works with AI. Output from AI models can be wrong; check it before you rely on it.</p>
+
+      <h2>7. Liability</h2>
+      <p>We are liable without limitation for intent and gross negligence, for injury to life, body or health and under the German Product Liability Act. For slight negligence we are only liable if we breach an essential contractual obligation whose fulfilment makes the contract possible in the first place and on which you may rely; liability is then limited to the foreseeable, typical damage. For data loss we are only liable for the effort that would have been needed with regular backups.</p>
+
+      <h2>8. Right of withdrawal</h2>
+      <p>If you are a consumer, you have a statutory right of withdrawal for the purchase. Because Polar is your contractual partner for the purchase, you direct any withdrawal to Polar; details are in Polar's terms. For digital content the right of withdrawal can expire early if you expressly agreed that delivery begins immediately and confirmed that you thereby lose your right of withdrawal. Withdrawal ends the license.</p>
+
+      <h2>9. Final provisions</h2>
+      <p>German law applies, excluding the UN Convention on Contracts for the International Sale of Goods. If you are a consumer, the mandatory consumer protection rules of your country of residence remain unaffected. If any provision is invalid, the rest remains valid.</p>
+    </Shell>
+  );
+}
+
+export const Impressum = () => (en ? <ImpressumEn /> : <ImpressumDe />);
+export const Datenschutz = () => (en ? <DatenschutzEn /> : <DatenschutzDe />);
+export const Lizenzbedingungen = () => (en ? <LizenzbedingungenEn /> : <LizenzbedingungenDe />);
