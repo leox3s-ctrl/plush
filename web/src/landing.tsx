@@ -607,9 +607,71 @@ function Features() {
 
 /* ---------- Seite ---------- */
 
+/* ---------- Hilfe: runder Knopf unten rechts, öffnet ein kurzes Formular ----------
+   Anfragen landen in Supabase (Tabelle help_requests, öffentlich nur Einfügen, kein Lesen). Ein verstecktes Feld fängt Bots ab. */
+function Help({ close, brand }: { close: () => void; brand: ReactNode }) {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [topic, setTopic] = useState('frage');
+  const [msg, setMsg] = useState('');
+  const [trap, setTrap] = useState('');
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const first = useRef<HTMLInputElement>(null);
+  useEffect(() => { first.current?.focus(); }, []);
+  const ok = /\S+@\S+\.\S+/.test(email.trim()) && msg.trim().length >= 5;
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    if (!ok || state === 'busy') return;
+    if (trap) { setState('done'); return; }
+    setState('busy');
+    try {
+      if (!sb) throw new Error('no backend');
+      const { error } = await sb.from('help_requests').insert({ name: name.trim().slice(0, 120) || null, email: email.trim().slice(0, 200), topic, message: msg.trim().slice(0, 4000), lang, page: location.pathname + location.hash });
+      if (error) throw error;
+      setState('done');
+    } catch { setState('error'); }
+  }
+  return (
+    <div className="auth help" role="dialog" aria-modal="true" aria-labelledby="h-title">
+      <button className="close" onClick={close} aria-label={t('Schließen')}>×</button>
+      <div className="auth-brand">{brand}</div>
+      {state === 'done' ? (
+        <div className="help-done">
+          <h3 id="h-title">{t('Danke, ist angekommen')}</h3>
+          <p className="sub">{t('Wir melden uns per E-Mail bei dir, meist innerhalb eines Werktags.')}</p>
+          <button className="btn relief block lg" onClick={close}>{t('Schließen')}</button>
+        </div>
+      ) : (
+        <form onSubmit={send} noValidate>
+          <h3 id="h-title">{t('Brauchst du Hilfe?')}</h3>
+          <p className="sub">{t('Schreib uns kurz, worum es geht. Wir antworten per E-Mail.')}</p>
+          <div className="row2">
+            <div className="field"><label htmlFor="h-name">{t('Name')}</label><input id="h-name" ref={first} placeholder={t('optional')} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={120} /></div>
+            <div className="field"><label htmlFor="h-email">{t('E-Mail')}</label><input id="h-email" type="email" inputMode="email" placeholder={t('name@beispiel.de')} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" maxLength={200} required /></div>
+          </div>
+          <div className="field">
+            <label htmlFor="h-topic">{t('Worum geht es?')}</label>
+            <select id="h-topic" value={topic} onChange={(e) => setTopic(e.target.value)}>
+              <option value="frage">{t('Frage zu Plush')}</option>
+              <option value="einrichtung">{t('Hilfe bei der Einrichtung')}</option>
+              <option value="lizenz">{t('Lizenz und Bezahlung')}</option>
+              <option value="fehler">{t('Etwas funktioniert nicht')}</option>
+              <option value="sonstiges">{t('Etwas anderes')}</option>
+            </select>
+          </div>
+          <div className="field"><label htmlFor="h-msg">{t('Nachricht')}</label><textarea id="h-msg" rows={5} placeholder={t('Was hast du vor, und wo hakt es?')} value={msg} onChange={(e) => setMsg(e.target.value)} maxLength={4000} required /></div>
+          <input className="help-trap" tabIndex={-1} autoComplete="off" aria-hidden="true" value={trap} onChange={(e) => setTrap(e.target.value)} name="website" />
+          {state === 'error' && <p className="help-err" role="alert">{t('Das hat nicht geklappt. Versuch es bitte gleich noch einmal.')}</p>}
+          <button className="btn relief block lg" disabled={!ok || state === 'busy'}>{state === 'busy' ? t('Wird gesendet …') : t('Absenden')}</button>
+        </form>
+      )}
+    </div>
+  );
+}
+
 function Landing() {
   usePeeks();
-  const [view, setView] = useState<View | 'connect' | null>(null);
+  const [view, setView] = useState<View | 'connect' | 'help' | null>(null);
   const [signedIn, setSignedIn] = useState(false);
   const [buyErr, setBuyErr] = useState('');
   const [buying, setBuying] = useState(false);
@@ -770,8 +832,12 @@ function Landing() {
         </div>
       </footer>
 
+      <button type="button" className={`help-fab ${view ? 'hide' : ''}`} onClick={() => setView('help')} aria-haspopup="dialog">
+        <span className="help-q" aria-hidden="true">?</span>{t('Hilfe nötig?')}
+      </button>
+
       <div className={`modal ${view ? 'open' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} aria-hidden={!view}>
-        {view === 'connect' ? <Connect close={close} brand={<Brand />} /> : view && <Auth view={view} setView={setView} close={close} />}
+        {view === 'connect' ? <Connect close={close} brand={<Brand />} /> : view === 'help' ? <Help close={close} brand={<Brand />} /> : view && <Auth view={view} setView={setView} close={close} />}
       </div>
     </>
   );
