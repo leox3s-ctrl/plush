@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { t, lang } from './i18n';
 import { legalReady } from './legal';
+import { HetznerSetup, KEY_HANDOFF } from './hetzner';
 
 /* Selbst hosten auf useplush.com: Lizenz kaufen (/lizenz), Anleitung (/installieren) und „Mit deinem Plush verbinden“.
    Plush läuft beim Kunden (Docker-Image, web/public/install.sh), diese Seiten verkaufen nur den Schlüssel und zeigen den Weg. */
@@ -147,6 +148,7 @@ export function LicensePage() {
     const load = () => void fetch(`/api/license?checkout_id=${encodeURIComponent(session)}`).then((r) => r.json()).then((j: KeyState) => {
       if (off) return;
       setRes(j);
+      if ('state' in j && j.state === 'paid') try { sessionStorage.setItem(KEY_HANDOFF, j.key); } catch { /* privat-modus */ }
       if ('state' in j && j.state === 'open' && ++n < 20) setTimeout(load, 3000);
     }, () => !off && setRes({ error: t('Der Schlüssel ließ sich gerade nicht laden. Lade die Seite neu.') }));
     load();
@@ -285,7 +287,10 @@ export function InstallPage() {
       </Step>
 
       <Step n={2} title={t('Installieren')}>
-        <h3>{t('Auf einem Server')}</h3>
+        <h3 id="hetzner">{t('Per Klick bei Hetzner, ohne Terminal')}</h3>
+        <p>{t('Plush legt in deinem Hetzner-Konto einen Server an und richtet alles ein. Du brauchst nur einen API-Token von Hetzner.')}</p>
+        <HetznerSetup />
+        <h3>{t('Auf einem eigenen Server')}</h3>
         <p>{t('Melde dich per SSH auf dem Server an und führ diesen Befehl aus:')}</p>
         <Cmd>{INSTALL_CMD}</Cmd>
         <p>{t('Das Skript installiert Docker, fragt nach der Adresse und startet Plush mit HTTPS. Für eine eigene Domain wie plush.firma.de setzt du vorher bei deinem Domain-Anbieter einen A-Eintrag auf die IP des Servers.')}</p>

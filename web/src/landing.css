@@ -802,3 +802,31 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .legal-todo { background: #fde7d6; color: #8a3d0c; padding: 0 4px; border-radius: 4px; }
 .legal-stand { margin-top: 40px !important; }
 .lic-terms { margin-top: 6px !important; }
+
+/* Hetzner per Klick (hetzner.tsx) */
+.hz { margin-top: 14px; max-width: 68ch; }
+.hz .doc-list { margin-top: 8px; }
+.hz-form, .hz-box { margin-top: 16px; }
+.hz-box { padding: 18px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); display: grid; gap: 12px; }
+.hz-box .cta { margin-top: 0; }
+.hz-box > p:not(.note) { color: var(--ink-2); }
+.hz .field { display: grid; gap: 6px; }
+.hz .field label { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.hz .field input, .hz .field select { width: 100%; height: 42px; padding: 0 12px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--card); font: 400 15px/1 var(--sans); color: var(--ink); }
+.hz .field input:focus, .hz .field select:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(22, 22, 22, 0.08); }
+.hz-form .field { margin-bottom: 12px; }
+.hz-row { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+@media (max-width: 560px) { .hz-row { grid-template-columns: 1fr; } }
+.hz-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hz-steps li { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.hz-steps li::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--line); }
+.hz-steps li[data-state='done'] { color: var(--ink-2); }
+.hz-steps li[data-state='done']::before { background: var(--brand-ink); border-color: var(--brand-ink); }
+.hz-steps li[data-state='now'] { color: var(--ink); font-weight: 500; }
+.hz-steps li[data-state='now']::before { border-color: var(--brand-ink); animation: hz-pulse 1.2s ease-in-out infinite; }
+@keyframes hz-pulse { 50% { box-shadow: 0 0 0 5px var(--brand-soft); } }
+@media (prefers-reduced-motion: reduce) { .hz-steps li::before { animation: none !important; } }
+.hz .note a, .hz-box a:not(.btn) { color: var(--brand-ink); }
+.hz code { font: 400 13px/1.4 var(--mono, monospace); background: var(--panel); padding: 1px 6px; border-radius: 6px; user-select: all; }
+.linkish { border: 0; background: none; padding: 0; color: var(--muted); text-decoration: underline; font: inherit; cursor: pointer; }
+.linkish:hover { color: var(--ink); }

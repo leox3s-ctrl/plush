@@ -15,7 +15,8 @@ say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 ask() { # ask "Frage" "Vorgabe" → Antwort (liest vom Terminal, auch wenn das Skript per curl | bash kommt)
   local a=""
-  if [ -r /dev/tty ]; then printf '%s [%s]: ' "$1" "$2" > /dev/tty; read -r a < /dev/tty || true; fi
+  # Ohne Terminal (z. B. cloud-init beim Anlegen per Klick auf useplush.com) gilt die Vorgabe.
+  if { : < /dev/tty; } 2>/dev/null; then printf '%s [%s]: ' "$1" "$2" > /dev/tty; read -r a < /dev/tty || true; fi
   printf '%s' "${a:-$2}"
 }
 
