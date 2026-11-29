@@ -268,7 +268,7 @@ export function InstallPage() {
       <p className="lede">{t('Plush läuft bei dir, nicht bei uns: auf einem eigenen Server, der rund um die Uhr läuft, oder auf deinem Mac. Deine Daten und dein Claude-Abo bleiben dort. Das dauert etwa 15 Minuten.')}</p>
       <nav className="doc-toc" aria-label={t('Inhalt')}>
         <a href="#schritt-1">{t('Was du brauchst')}</a><a href="#schritt-2">{t('Installieren')}</a><a href="#schritt-3">{t('Einrichten')}</a>
-        <a href="#schritt-4">{t('Claude verbinden')}</a><a href="#apps">{t('Apps')}</a><a href="#bedienen">{t('Updates und Hilfe')}</a>
+        <a href="#schritt-4">{t('Claude verbinden')}</a><a href="#apps">{t('Apps')}</a><a href="#mail">{t('Agenten-Mail')}</a><a href="#anrufe">{t('Anrufe')}</a><a href="#bedienen">{t('Updates und Hilfe')}</a>
       </nav>
 
       <Step n={1} title={t('Was du brauchst')}>
@@ -315,6 +315,26 @@ export function InstallPage() {
         <Cmd>sudo nano /opt/plush/.env</Cmd>
         <p>{t('Dort COMPOSIO_API_KEY= ausfüllen, speichern, dann:')}</p>
         <Cmd>sudo plush restart</Cmd>
+      </section>
+
+      <section className="doc-step" id="mail">
+        <h2>{t('E-Mail-Adressen für Agenten (optional)')}</h2>
+        <p>{t('Jeder Agent kann eine eigene Adresse bekommen, etwa lisa@agenten.firma.de, und darüber Mails empfangen und mit deiner Freigabe senden. Dafür brauchst du ein eigenes Konto bei resend.com und eine Domain oder Subdomain, deren DNS du ändern kannst.')}</p>
+        <ol className="doc-list">
+          <li>{t('In Resend die Domain hinzufügen, Senden und Empfangen einschalten und die angezeigten DNS-Einträge bei deinem Domain-Anbieter setzen.')}</li>
+          <li>{t('In Resend unter Webhooks einen Webhook für eingehende Mails (email.received) auf diese Adresse anlegen:')} <code>https://plush.firma.de/api/mail/inbound</code></li>
+          <li>{t('Einen API-Key anlegen und das Signing Secret des Webhooks kopieren.')}</li>
+          <li>{t('Alle drei Werte auf dem Server eintragen: RESEND_API_KEY, AGENT_MAIL_DOMAIN (die Domain aus Schritt 1) und RESEND_WEBHOOK_SECRET. Dann neu starten:')}</li>
+        </ol>
+        <Cmd>sudo nano /opt/plush/.env</Cmd>
+        <Cmd>sudo plush restart</Cmd>
+        <p className="note">{t('Fehlt einer der drei Werte, bleibt die Agenten-Mail einfach aus. Postfächer wie Gmail kannst du unabhängig davon über Apps verbinden.')}</p>
+      </section>
+
+      <section className="doc-step" id="anrufe">
+        <h2>{t('Anrufe (optional)')}</h2>
+        <p>{t('Plush kann dich anrufen, wenn eine Freigabe wartet. Dafür brauchst du ein eigenes Konto bei twilio.com. Account SID, Auth Token und Nummer trägst du direkt in Plush in den Einstellungen bei „Bei Freigaben anrufen“ ein, auf dem Server ist nichts zu tun.')}</p>
+        <p className="note">{t('Anrufe gehen nur, wenn Plush aus dem Internet erreichbar ist, also auf einem Server. Auf dem Mac (localhost) erreicht Twilio Plush nicht.')}</p>
       </section>
 
       <section className="doc-step" id="apps-mobil">

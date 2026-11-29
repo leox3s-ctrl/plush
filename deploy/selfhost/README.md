@@ -29,6 +29,13 @@ Die Anleitung für Kunden steht auf https://useplush.com/installieren (`web/src/
   auf 127.0.0.1). Auf dem Mac: `TEAMWERK_VNC_HOST=host.docker.internal`.
 - **Sandbox:** Der Container läuft `privileged`, damit bubblewrap die Befehle der Agenten einsperren kann.
 
+## Optional beim Kunden
+
+- **Agenten-Mail:** eigenes Resend-Konto, Werte `RESEND_API_KEY`, `AGENT_MAIL_DOMAIN`, `RESEND_WEBHOOK_SECRET` in `/opt/plush/.env`
+  (install.sh legt sie leer an und reicht sie an Plush durch). Ohne alle drei bleibt sie aus. Nichts läuft über unser Resend.
+- **Anrufe:** eigenes Twilio-Konto, eingetragen in Plush selbst (Einstellungen, „Bei Freigaben anrufen“). Nur auf einem Server, nicht auf localhost.
+- **Apps:** eigener `COMPOSIO_API_KEY`.
+
 ## Einmalig einzurichten
 
 1. Nach dem ersten Lauf von `images.yml`: beide Pakete auf GitHub unter Packages → Package settings → „Public“.

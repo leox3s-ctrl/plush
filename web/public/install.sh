@@ -75,6 +75,11 @@ PLUSH_DOMAIN=${PLUSH_DOMAIN:-}
 PLUSH_LICENSE_KEY=${PLUSH_LICENSE_KEY:-}
 # Optional: eigener Composio-Key für ~170 Apps (Gmail, Notion, …), siehe https://useplush.com/installieren#apps
 COMPOSIO_API_KEY=${COMPOSIO_API_KEY:-}
+# Optional: eigene Mailadresse für jeden Agenten über dein Resend-Konto, siehe https://useplush.com/installieren#mail
+# Alle drei ausfüllen, sonst bleibt die Agenten-Mail aus. Webhook in Resend: https://<deine Plush-Adresse>/api/mail/inbound
+RESEND_API_KEY=${RESEND_API_KEY:-}
+AGENT_MAIL_DOMAIN=${AGENT_MAIL_DOMAIN:-}
+RESEND_WEBHOOK_SECRET=${RESEND_WEBHOOK_SECRET:-}
 ENV
 chmod 600 .env
 
@@ -95,6 +100,9 @@ services:
       TEAMWERK_DATA: ${PLUSH_DATA}
       PLUSH_LICENSE_KEY: ${PLUSH_LICENSE_KEY:-}
       COMPOSIO_API_KEY: ${COMPOSIO_API_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      AGENT_MAIL_DOMAIN: ${AGENT_MAIL_DOMAIN:-}
+      RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
     volumes:
       # Gleicher Pfad wie auf dem Server: Plush startet Agenten-Rechner als Geschwister-Container mit diesen Ordnern.
       - ${PLUSH_DATA}:${PLUSH_DATA}
@@ -144,6 +152,9 @@ services:
       TEAMWERK_VNC_HOST: host.docker.internal
       PLUSH_LICENSE_KEY: ${PLUSH_LICENSE_KEY:-}
       COMPOSIO_API_KEY: ${COMPOSIO_API_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      AGENT_MAIL_DOMAIN: ${AGENT_MAIL_DOMAIN:-}
+      RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
     volumes:
       - ${PLUSH_DATA}:${PLUSH_DATA}
       - /var/run/docker.sock:/var/run/docker.sock
