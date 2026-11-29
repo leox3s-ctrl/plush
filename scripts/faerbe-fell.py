@@ -1,6 +1,7 @@
 """Färbt die Graustufen-Fell-Renders (scripts/render-fell.py) pro Agentenfarbe ein.
 
 Aufruf:  python scripts/faerbe-fell.py [--roh scripts/fell-roh] [--out web/public/fell] [--size 256] [--vorschau /tmp/fell.png]
+        fürs App-Icon:  python scripts/faerbe-fell.py --roh scripts/fell-roh/icon --icon desktop/scripts/icon-fell.webp
 Braucht numpy und Pillow. Helligkeit wird per Verlauf lo → p → hi abgebildet, so trifft jede Figur
 genau die Farbe aus web/src/pluesch.css (die Liste hier muss dazu passen).
 """
@@ -16,6 +17,7 @@ ROH = arg('--roh', 'scripts/fell-roh')
 OUT = arg('--out', 'web/public/fell')
 SIZE = int(arg('--size', '256'))
 PREVIEW = arg('--vorschau', None)
+ICON = arg('--icon', None)  # z. B. --icon desktop/scripts/icon-fell.webp: nur Gelb/flauschig in voller Größe (fürs App-Icon)
 
 # --p, --p-hi, --p-lo aus pluesch.css
 COLORS = {
@@ -59,6 +61,10 @@ def load(kind):
     return L, a
 
 def main():
+    if ICON:
+        L, a = load('fluffy')
+        Image.fromarray(np.uint8(np.dstack([colorize(L, 'sun'), a]) * 255 + 0.5)).save(ICON, quality=92, method=6)
+        print('geschrieben:', ICON); return
     os.makedirs(OUT, exist_ok=True)
     sheet = []
     for kind in FURS:
