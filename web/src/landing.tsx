@@ -27,18 +27,18 @@ const rich = (s: string) => s.split(/(<(?:b|em)>.*?<\/(?:b|em)>)/).map((p, i) =>
 
 
 /** Harte Fakten unter dem Hero statt Kundenlogos (noch keine zahlenden Kunden, also nichts erfinden). */
-const FACTS = [t('Eigene Instanz in Deutschland'), t('Freigabe pro Aktion'), t('14 Tage kostenlos'), t('10 € einmalig, kein Abo')];
+const FACTS = [t('Eigene Instanz in Deutschland'), t('Freigabe pro Aktion'), t('Läuft mit deinem eigenen API-Key'), t('10 € einmalig (Beta-Preis)')];
 
 /** Ein Preis: die Lizenz pro Team, einmalig über Stripe (server/license.ts). Betrag und Testzeit wie dort voreingestellt. */
 const LICENSE_ITEMS = [t('Eigenes Team mit eigenen Daten'), t('Alle Funktionen ohne Aufpreis'), t('Kein Abo, keine Verlängerung'), t('Läuft mit deinem eigenen API-Key'), t('Sichere Zahlung über Stripe')];
 
 const FAQ = [
   [t('Was passiert, wenn ein Agent einen Fehler macht?'), t('Alles, was nach außen geht oder etwas verändert, braucht anfangs deine Freigabe. Jede Aktion steht im Protokoll. Macht ein Agent einen Fehler, fällt er in der Probezeit eine Stufe zurück.')],
-  [t('Brauchen wir dafür technisches Wissen?'), t('Nein. Wir richten den ersten Ablauf mit dir ein und verbinden eure Werkzeuge. Danach gibst du Aufträge im Chat oder per Sprachnachricht.')],
-  [t('Wo liegen unsere Daten?'), t('Auf einer eigenen Instanz in einem deutschen Rechenzentrum. Die KI-Modelle laufen über eine EU-Region. Wo ein Dienst außerhalb der EU nötig ist, zeigt die Datenkarte das offen an.')],
-  [t('Ersetzt Plush Mitarbeiter?'), t('Plush übernimmt Routine, die heute Stunden frisst, damit dein Team mehr Zeit für Kunden und Entscheidungen hat. Entschieden wird weiter von Menschen.')],
-  [t('Können wir einen eigenen API-Key nutzen?'), t('Ja, das ist der Normalfall: Dein Team läuft mit deinem eigenen API-Key, die Modellkosten rechnest du direkt mit dem Anbieter ab.')],
-  [t('Was kostet Plush?'), t('Du testest 14 Tage kostenlos. Danach kaufst du einmalig die Lizenz für 10 €. Es gibt kein Abo, also auch nichts zu kündigen. Deine Daten bekommst du vollständig als Export.')],
+  [t('Ist Plush nur für Firmen?'), t('Nein. Plush hilft genauso im Alltag: Verträge kündigen, Treffen planen, Pakete zurückschicken. Wer eine Firma hat, nimmt es für Angebote, Rechnungen und Bewerbungen.')],
+  [t('Brauche ich dafür technisches Wissen?'), t('Nein. Die Einrichtung führt dich Schritt für Schritt durch. Danach gibst du Aufträge im Chat oder per Sprachnachricht.')],
+  [t('Wo liegen meine Daten?'), t('Auf einer eigenen Instanz in einem deutschen Rechenzentrum. Die KI-Modelle laufen über eine EU-Region. Wo ein Dienst außerhalb der EU nötig ist, zeigt die Datenkarte das offen an.')],
+  [t('Kann ich einen eigenen API-Key nutzen?'), t('Ja, das ist der Normalfall: Dein Team läuft mit deinem eigenen API-Key, die Modellkosten rechnest du direkt mit dem Anbieter ab.')],
+  [t('Was kostet Plush?'), t('Während der Beta einmalig 10 € für die Lizenz. Es gibt kein Abo, also auch nichts zu kündigen. Deine Daten bekommst du vollständig als Export.')],
 ];
 
 
@@ -152,8 +152,8 @@ function Auth({ view, setView, close }: { view: View; setView: (v: View) => void
 
   const Msg = () => note ? <div className={`note ${note.kind}`} role={note.kind === 'err' ? 'alert' : 'status'}>{note.text}</div> : null;
   const emailField = (
-    <div className="field"><label htmlFor="a-email">{view === 'register' ? t('Geschäftliche E-Mail') : t('E-Mail')}</label>
-      <input id="a-email" name="email" type="email" inputMode="email" placeholder={t('name@firma.de')} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete={view === 'login' ? 'username' : 'email'} required /></div>
+    <div className="field"><label htmlFor="a-email">{t('E-Mail')}</label>
+      <input id="a-email" name="email" type="email" inputMode="email" placeholder={t('name@beispiel.de')} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete={view === 'login' ? 'username' : 'email'} required /></div>
   );
   const pwField = (auto: 'current-password' | 'new-password') => (
     <div className="field">
@@ -190,18 +190,18 @@ function Auth({ view, setView, close }: { view: View; setView: (v: View) => void
           {emailField}
           {pwField('current-password')}
           <button className="btn relief block lg" disabled={busy}>{busy ? t('Wird angemeldet …') : t('Anmelden')}</button>
-          <p className="alt">{t('Noch kein Konto?')} <button type="button" onClick={() => setView('register')}>{t('Pilot starten')}</button></p>
+          <p className="alt">{t('Noch kein Konto?')} <button type="button" onClick={() => setView('register')}>{t('Konto anlegen')}</button></p>
         </form>
       )}
 
       {view === 'register' && (
         <form onSubmit={register} noValidate>
-          <h3 id="a-title">{t('Pilot starten')}</h3>
-          <p className="sub">{t('14 Tage kostenlos, ohne Kreditkarte. Nach der Bestätigung deiner E-Mail melden wir uns und schalten deinen Pilot frei.')}</p>
+          <h3 id="a-title">{t('Willkommen bei Plush')}</h3>
+          <p className="sub">{t('Leg dein Konto an. Nach der Bestätigung deiner E-Mail richtest du deinen ersten Agenten ein.')}</p>
           <Msg />
           <div className="row2">
             <div className="field"><label htmlFor="a-name">{t('Name')}</label><input id="a-name" placeholder={t('Vor- und Nachname')} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></div>
-            <div className="field"><label htmlFor="a-co">{t('Firma')}</label><input id="a-co" placeholder={t('Firma GmbH')} value={company} onChange={(e) => setCompany(e.target.value)} autoComplete="organization" /></div>
+            <div className="field"><label htmlFor="a-co">{t('Firma')}</label><input id="a-co" placeholder={t('optional')} value={company} onChange={(e) => setCompany(e.target.value)} autoComplete="organization" /></div>
           </div>
           {emailField}
           {pwField('new-password')}
@@ -321,27 +321,28 @@ function usePeeks() {
 
 /* ---------- Live-Demo im Hero: drei Agenten arbeiten nacheinander und fragen dich ---------- */
 
-type Scene = { color: string; dot: string; agent: string; busy: [string, string]; title: string; from: string; incoming: string;
-  to: string; subject: string; body: string[]; steps: [string, string, string, string]; next: string };
+type Scene = { color: string; dot: string; agent: string; source: string; busy: [string, string]; facts: [string, string][];
+  title: string; to: string; body: string[]; done: string };
+/** Alltägliche Abläufe statt Firmenpost (30.11.): Plush ist nicht nur für Betriebe. Daten sind ausgedacht. */
 const SCENES: Scene[] = [
-  { color: 'teal', dot: '#2bb5a4', agent: t('Agent Vertrieb · Ablauf „Posteingang Vertrieb“'),
-    busy: [t('Neue Anfrage im Postfach …'), t('Ich entwerfe das Angebot …')], title: t('Darf ich das Angebot an die Werkstatt Brandt senden?'),
-    from: 'einkauf@werkstatt-brandt.example', incoming: t('„Hallo, wir bräuchten bis Mitte Januar 40 Wartungssätze. Was kostet das bei Ihnen?“'),
-    to: 'einkauf@werkstatt-brandt.example', subject: t('Ihr Angebot für 40 Wartungssätze'),
-    body: [t('Guten Tag Frau Brandt, vielen Dank für Ihre Anfrage vom Dienstag.'), t('Anbei unser Angebot über 40 Wartungssätze zum Staffelpreis,'), t('lieferbar ab KW 3. Viele Grüße …')],
-    steps: [t('Anfrage im Postfach erkannt'), t('Angebot aus Preisliste und alten Angeboten entworfen'), t('Angebot senden'), t('Nach 7 Tagen freundlich nachfassen')], next: t('geplant') },
-  { color: 'amber', dot: '#d9932b', agent: t('Agent Buchhaltung · Ablauf „Offene Posten“'),
-    busy: [t('Ich gleiche die Zahlungseingänge ab …'), t('Ich schreibe die Erinnerung …')], title: t('Darf ich Hofmann & Söhne an die offene Rechnung erinnern?'),
-    from: t('Kontoauszug vom Montag'), incoming: t('12 Zahlungseingänge, 11 zugeordnet. Rechnung 2026-0412 über 1.240 € ist seit 14 Tagen offen.'),
-    to: 'buchhaltung@hofmann-soehne.example', subject: t('Erinnerung: Rechnung 2026-0412'),
-    body: [t('Guten Tag, unsere Rechnung vom 2. November über 1.240 € ist noch offen.'), t('Falls sich das mit Ihrer Zahlung überschnitten hat,'), t('betrachten Sie diese Nachricht bitte als gegenstandslos …')],
-    steps: [t('Zahlungseingänge mit Rechnungen abgeglichen'), t('Offene Rechnung gefunden, Erinnerung entworfen'), t('Erinnerung senden'), t('Wochenliste an die Buchhaltung')], next: t('Freitag') },
-  { color: 'rose', dot: '#e0607e', agent: t('Agent Personal · Ablauf „Bewerbereingang“'),
-    busy: [t('Neue Bewerbung eingegangen …'), t('Ich lege das Kurzprofil an …')], title: t('Darf ich Lena Vogt den Eingang ihrer Bewerbung bestätigen?'),
-    from: 'l.vogt@example.com', incoming: t('„Sehr geehrte Damen und Herren, anbei meine Bewerbung als Industriekauffrau …“'),
-    to: 'l.vogt@example.com', subject: t('Ihre Bewerbung als Industriekauffrau'),
-    body: [t('Hallo Frau Vogt, vielen Dank für Ihre Bewerbung.'), t('Ihre Unterlagen sind vollständig bei uns angekommen.'), t('Wir melden uns bis Freitag bei Ihnen …')],
-    steps: [t('Bewerbung gesichtet, Kurzprofil angelegt'), t('Eingangsbestätigung entworfen'), t('Eingangsbestätigung senden'), t('Passende Kandidaten für dich markieren')], next: t('geplant') },
+  { color: 'teal', dot: '#2bb5a4', agent: t('Agent Haushalt · Ablauf „Verträge im Blick“'), source: t('Gefunden in deinem Postfach'),
+    busy: [t('Ich schaue deine Verträge durch …'), t('Ich schreibe die Kündigung …')],
+    facts: [[t('Vertrag'), t('Fitnessstudio, 29,90 € im Monat')], [t('Verlängert sich'), t('am 31.12. um 12 Monate')], [t('Kündigen bis'), t('Freitag')]],
+    title: t('Soll ich dein Fitnessstudio kündigen, bevor es sich verlängert?'), to: 'kuendigung@fitwerk.example',
+    body: [t('Hiermit kündige ich meine Mitgliedschaft (Nr. 40812)'), t('fristgerecht zum 31.12.2026.'), t('Bitte bestätigen Sie mir die Kündigung schriftlich.')],
+    done: t('Kündigung ist raus') },
+  { color: 'amber', dot: '#d9932b', agent: t('Agent Freizeit · Ablauf „Treffen planen“'), source: t('Aus eurem Gruppenchat'),
+    busy: [t('Ich gleiche eure Kalender ab …'), t('Ich schreibe der Gruppe …')],
+    facts: [[t('Wer'), t('Lisa, Ben und du')], [t('Alle frei'), t('Freitag ab 19 Uhr')], [t('Vorschlag'), t('Da Enzo, Tisch um 19:30')]],
+    title: t('Freitag, 19:30 bei Da Enzo. Soll ich reservieren?'), to: t('Gruppe „Freitagsrunde“'),
+    body: [t('Freitag passt allen! Ich habe für 19:30'), t('einen Tisch bei Da Enzo reserviert.'), t('Steht schon in euren Kalendern.')],
+    done: t('Reserviert, die Gruppe weiß Bescheid') },
+  { color: 'rose', dot: '#e0607e', agent: t('Agent Haushalt · Ablauf „Pakete“'), source: t('Deine Sprachnachricht: „Die Jacke ist zu klein.“'),
+    busy: [t('Ich suche die Bestellung …'), t('Ich bereite die Rücksendung vor …')],
+    facts: [[t('Bestellung'), t('Winterjacke, Größe M, 89 €')], [t('Geliefert'), t('vor 12 Tagen')], [t('Rückgabe bis'), t('Sonntag')]],
+    title: t('Soll ich die Jacke zurückschicken und die Abholung buchen?'), to: t('Onlineshop · Rücksendung'),
+    body: [t('Grund: Artikel zu klein'), t('Abholung: Samstag zwischen 10 und 14 Uhr'), t('Erstattung: 89 € zurück auf dein Konto')],
+    done: t('Abholung gebucht, Label liegt im Postfach') },
 ];
 
 type Phase = 'read' | 'draft' | 'wait' | 'done';
@@ -371,7 +372,7 @@ function AskDemo() {
     if (calm || paused) return;
     const tm: number[] = [];
     const at = (ms: number, f: () => void) => { tm.push(window.setTimeout(f, ms)); };
-    if (phase === 'read') at(1500, () => setPhase('draft'));
+    if (phase === 'read') at(2600, () => setPhase('draft'));
     if (phase === 'draft') { setLines(0); s.body.forEach((_, k) => at(500 + k * 600, () => setLines(k + 1))); at(500 + s.body.length * 600 + 400, () => setPhase('wait')); }
     if (phase === 'wait' && !hold) { at(4600, () => setPressed(true)); at(4900, () => decide('ok')); }
     if (phase === 'done') at(2800, () => { setDucked(true); at(420, () => { setI((n) => (n + 1) % SCENES.length); setResult(null); setLines(0); setPhase('read'); setDucked(false); }); });
@@ -387,12 +388,8 @@ function AskDemo() {
   const working = phase === 'read' || phase === 'draft';
   const mood: Mood = result === 'ok' || (hover && phase === 'wait') ? 'happy' : result === 'no' ? 'sad' : working ? 'busy' : 'idle';
   const look = phase === 'wait' ? '-1.1,1.2' : working ? '0.3,1.3' : undefined;
-  const done = phase === 'read' ? 0 : phase === 'draft' ? 1 : phase === 'wait' ? 2 : result === 'ok' ? 3 : 2;
-  const stepCls = (k: number) => k < done ? 'done' : k !== done ? '' : phase === 'wait' || (phase === 'done' && result !== 'ok') ? 'now' : phase === 'done' ? 'next' : 'run';
-  const stepTag = (k: number) => k !== done ? null
-    : phase === 'wait' ? t('wartet auf dich') : phase === 'done' ? (result === 'ok' ? s.next : result === 'edit' ? t('zurück an dich') : t('abgelehnt')) : null;
   const heading = working ? s.busy[phase === 'read' ? 0 : 1] : s.title;
-  const state = result === 'ok' ? t('Freigegeben, steht im Protokoll') : result === 'edit' ? t('Du überarbeitest den Entwurf, er lernt daraus') : result === 'no' ? t('Abgelehnt, Freiraum fällt eine Stufe zurück') : '';
+  const state = result === 'ok' ? s.done : result === 'edit' ? t('Du überarbeitest den Entwurf, er lernt daraus') : result === 'no' ? t('Abgelehnt, der Agent merkt sich das') : '';
   const happyOn = { onPointerEnter: () => setHover(true), onPointerLeave: () => setHover(false), onFocus: () => setHover(true), onBlur: () => setHover(false) };
 
   return (
@@ -413,19 +410,14 @@ function AskDemo() {
         <h2 id="ask-t" className="ask-t" key={heading}>{heading}</h2>
         <div className="ask-body">
           <div className={`mail ${phase === 'read' ? 'in' : 'out'}`} key={`${i}-${phase === 'read'}`}>
-            <p className="mail-kind">{phase === 'read' ? t('Eingang') : t('Entwurf')}</p>
-            {phase === 'read' ? <>
-              <p className="mail-meta"><span>{t('Von')}</span> {s.from}</p>
-              <p className="mail-text">{s.incoming}</p>
-            </> : <>
+            <p className="mail-kind">{phase === 'read' ? s.source : t('Entwurf')}</p>
+            {phase === 'read' ? (
+              <dl className="found">{s.facts.map(([k, v], n) => <div key={k} style={{ ['--n' as string]: n }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+            ) : <>
               <p className="mail-meta"><span>{t('An')}</span> {s.to}</p>
-              <p className="mail-meta"><span>{t('Betreff')}</span> {s.subject}</p>
               <p className="mail-text">{s.body.map((l, k) => <span key={k} className={k < lines ? 'ln on' : 'ln'}>{l} </span>)}</p>
             </>}
           </div>
-          <ol className="trail" aria-label={t('Was der Agent bisher getan hat')}>
-            {s.steps.map((st, k) => <li key={k} className={stepCls(k)}>{st}{stepTag(k) && <span className="tag">{stepTag(k)}</span>}</li>)}
-          </ol>
         </div>
         <footer className="ask-foot">
           <button type="button" className={`btn dark ok-btn ${pressed ? 'pressed' : ''}`} disabled={phase !== 'wait'} {...happyOn} onClick={() => decide('ok')}>{t('Freigeben')}</button>
@@ -520,23 +512,30 @@ function Features() {
         </div>
       </Feat>
 
-      <Feat color="rose" title={t('Eigene Mailadresse')} text={t('Kollegen ohne Login geben Aufträge per Mail oder setzen den Agenten in CC. Die Antwort kommt per Mail, nach außen nur mit Freigabe.')}>
+      <Feat color="rose" title={t('Eigene Mailadresse')} text={t('Familie oder Kollegen geben Aufträge per Mail oder setzen den Agenten in CC, ganz ohne Login. Die Antwort kommt per Mail, nach außen nur mit Freigabe.')}>
         <div className="sc-mail">
           <div className="note-in"><span className="ni-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="M4.5 7.5l7.5 5.5 7.5-5.5" /></svg></span><div><b>Jonas Keller</b><small>{t('CC: Agent Vertrieb')}</small><p>{t('Kannst du bei Brandt wegen des Angebots nachfassen?')}</p></div></div>
           <div className="reply"><MiniFur c="teal" /><p>{t('Mach ich. Der Entwurf liegt dir zur Freigabe vor.')}</p></div>
         </div>
       </Feat>
 
-      <Feat wide color="teal" soon title={t('Trockenlauf')} text={t('Bevor ein Ablauf scharf geschaltet wird, spielt er die letzte Woche durch, ohne etwas zu senden. Du siehst jede Aktion, die er gemacht hätte.')}>
-        <div className="sc-dry">
-          <div className="dry-head"><span>{t('Trockenlauf · letzte Woche')}</span><b>{t('nichts gesendet')}</b></div>
-          {[[t('Mo 09:12'), t('Angebot an Werkstatt Brandt')], [t('Mo 14:30'), t('Erinnerung an Hofmann & Söhne')], [t('Di 08:05'), t('Eingangsbestätigung an Lena Vogt')], [t('Mi 10:48'), t('Nachfassen bei Werkstatt Brandt')]].map(([d, a], k) => (
-            <div className={`dry-row r${k}`} key={k}><span className="when">{d}</span><span className="what">{a}</span><span className="stamp">{t('nicht gesendet')}</span></div>
-          ))}
+      <Feat wide color="teal" title={t('Plush ruft dich an')} text={t('Braucht ein Agent dein Ja und du bist unterwegs, klingelt dein Handy. Plush liest dir die Sache vor, du entscheidest per Taste.')}>
+        <div className="sc-call">
+          <div className="call-bar">
+            <span className="ring"><MiniFur c="teal" /></span>
+            <span className="who"><b>Plush</b><small>{t('Anruf auf dein Handy')}</small></span>
+            <span className="call-btn no" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 15.5c5-4.2 13-4.2 18 0l-2.3 2.6-3.6-1.4v-2.6c-2.2-.7-4-.7-6.2 0v2.6l-3.6 1.4z" /></svg></span>
+            <span className="call-btn pick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 15.5c5-4.2 13-4.2 18 0l-2.3 2.6-3.6-1.4v-2.6c-2.2-.7-4-.7-6.2 0v2.6l-3.6 1.4z" /></svg></span>
+          </div>
+          <p className="call-said">{t('„Agent Haushalt braucht dein Ja: Soll ich das Fitnessstudio kündigen? Eins für Ja, zwei für Nein.“')}</p>
+          <div className="call-end">
+            <span className="keys" aria-hidden="true"><i className="hit">1</i><i>2</i><i>3</i></span>
+            <span className="call-ok">✓ {t('Freigegeben, Kündigung ist raus')}</span>
+          </div>
         </div>
       </Feat>
 
-      <Feat wide color="lime" soon title={t('Wochenzeugnis in Euro')} text={t('„17 Stunden erledigt, entspricht etwa 640 € Sachbearbeitung, Modellkosten 23 €.“ Damit überzeugst du auch deine Geschäftsführung.')}>
+      <Feat wide color="lime" soon title={t('Wochenzeugnis in Euro')} text={t('„17 Stunden erledigt, entspricht etwa 640 € Sachbearbeitung, Modellkosten 23 €.“ So siehst du schwarz auf weiß, was es dir bringt.')}>
         <div className="sc-week">
           <div className="wk-num"><span className="count" /><small>{t('Std. erledigt')}</small></div>
           <div className="wk-bars">{[3, 5, 2.5, 4, 2.5].map((h, k) => <i key={k} style={{ ['--h' as string]: h, ['--k' as string]: k }}><em>{[t('Mo'), t('Di'), t('Mi'), t('Do'), t('Fr')][k]}</em></i>)}</div>
@@ -556,6 +555,7 @@ function Landing() {
   const [endHappy, setEndHappy] = useState(false);
 
   useEffect(() => {
+    document.title = `Plush · ${t('KI-Mitarbeiter für Alltag und Arbeit')}`;
     void sb?.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
     const h = location.hash;
     if (h === '#anmelden') open('login');
@@ -593,7 +593,7 @@ function Landing() {
             <LangSwitch />
             {signedIn ? <a className="btn dark sm" href={APP}>{t('Zur App')}</a> : <>
               <button className="btn light sm" {...cta('login')}>{t('Anmelden')}</button>
-              <button className="btn dark sm" {...cta('register')}>{t('Pilot starten')}</button>
+              <button className="btn dark sm" {...cta('register')}>{t('Loslegen')}</button>
             </>}
           </div>
         </div>
@@ -605,11 +605,11 @@ function Landing() {
             {/* Breit: Aussage links, Live-Demo rechts, beides im ersten Bildschirm. Schmal: untereinander. */}
             <div className="hero-grid">
               <div className="hero-head">
-                <p className="kicker">{t('KI-Mitarbeiter für den Mittelstand')}</p>
+                <p className="kicker">{t('KI-Mitarbeiter für Alltag und Arbeit')}</p>
                 <h1 id="h-hero">{t('Routine, die liegen bleibt.')}<br /><em>{t('Erledigt, wenn du nickst.')}</em></h1>
-                <p className="lede">{t('Fertige Abläufe für Vertrieb, Buchhaltung und Personal. Alles, was nach außen geht, braucht anfangs deine Freigabe, und jede Firma bekommt eine eigene Instanz in Deutschland.')}</p>
+                <p className="lede">{t('Agenten, die Verträge im Blick behalten, Treffen planen und Anfragen beantworten, privat genauso wie im Job. Alles, was nach außen geht, braucht anfangs deine Freigabe, und deine Daten liegen auf einer eigenen Instanz in Deutschland.')}</p>
                 <div className="cta">
-                  <button className="btn dark" {...cta('register')}>{t('14 Tage Pilot starten')}</button>
+                  <button className="btn dark" {...cta('register')}>{t('Loslegen')}</button>
                   <a className="btn light" href="#preise">{t('Preise ansehen')}</a>
                 </div>
                 <ul className="facts" aria-label={t('Auf einen Blick')}>
@@ -647,17 +647,17 @@ function Landing() {
             <div className="price-head">
               <div>
                 <p className="kicker">{t('Preise')}</p>
-                <h2 id="h-price">{t('Erst ausprobieren, dann einmal zahlen')}</h2>
+                <h2 id="h-price">{t('Einmal zahlen, kein Abo')}</h2>
               </div>
             </div>
             <div className="plans one">
               <div className="price-stage">
               <article className="plan hot">
                 <div className="plan-main">
-                  <h3>{t('Lizenz')}</h3><p className="for">{t('Ein Preis für dein ganzes Team.')}</p>
-                  <p className="amt"><b>{t('10 €')}</b> <span>{t('einmalig')}</span></p>
-                  <p className="setup">{t('14 Tage kostenlos testen, ohne Kreditkarte')}</p>
-                  <button className="btn wide dark" {...cta('register')}>{t('Kostenlos testen')}</button>
+                  <h3>{t('Lizenz')}</h3><p className="for">{t('Ein Preis, egal ob für dich allein oder für ein ganzes Team.')}</p>
+                  <p className="amt"><b>{t('10 €')}</b> <span>{t('einmalig')}</span> <span className="beta">{t('Beta-Preis')}</span></p>
+                  <p className="setup">{t('Gilt, solange Plush in der Beta ist.')}</p>
+                  <button className="btn wide dark" {...cta('register')}>{t('Loslegen')}</button>
                 </div>
                 <div className="plan-incl">
                   <p className="incl-h">{t('Drin ist')}</p>
@@ -684,10 +684,10 @@ function Landing() {
             <div className="end-stage">
               <Peek color="sun" side mood={endHappy ? 'happy' : 'idle'} />
               <div className="end-card">
-                <h2 id="h-end">{t('Ein Ablauf. Zwei Wochen.')}<br /><em>{t('Nichts wird gesendet.')}</em></h2>
-                <p>{t('Im Pilot arbeitet ein Agent mit deinen echten Daten im Trockenlauf. Am Ende siehst du, was er erledigt hätte, und was das in Euro bedeutet.')}</p>
+                <h2 id="h-end">{t('Fang mit einer Sache an,')}<br /><em>{t('die dich nervt.')}</em></h2>
+                <p>{t('Ein Agent, ein Ablauf: Kündigungen, Termine, Anfragen. Du gibst frei, und er lernt mit jeder Antwort dazu.')}</p>
                 <button className="btn" {...cta('register')} onPointerEnter={() => setEndHappy(true)} onPointerLeave={() => setEndHappy(false)}
-                  onFocus={() => setEndHappy(true)} onBlur={() => setEndHappy(false)}>{t('Pilot starten')}</button>
+                  onFocus={() => setEndHappy(true)} onBlur={() => setEndHappy(false)}>{t('Loslegen')}</button>
               </div>
             </div>
           </div>
