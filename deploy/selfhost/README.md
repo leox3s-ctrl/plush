@@ -10,7 +10,8 @@ Die Anleitung für Kunden steht auf https://useplush.com/installieren (`web/src/
 | Install-Skript (`curl -fsSL https://useplush.com/install.sh \| sudo bash`) | `web/public/install.sh`, liegt nach dem Vercel-Build unter useplush.com |
 | App-Image `ghcr.io/leox3s-ctrl/plush` | `Dockerfile`, gebaut von `.github/workflows/images.yml` |
 | Rechner-Image `ghcr.io/leox3s-ctrl/plush-computer` | `computer/Dockerfile`, derselbe Workflow |
-| Start im Container | `deploy/selfhost/entrypoint.sh` |
+| Start im Container | `deploy/selfhost/entrypoint.sh` (startet `dist/index.js`) |
+| Gebündelter Server | esbuild im `Dockerfile`: `server/` + `scripts/passwort.ts` → `dist/*.js`, minifiziert, ohne Kommentare und Tests; das Repo bleibt privat |
 | Eigene Konten, Lizenzprüfung | `server/selfhost.ts` (an mit `TEAMWERK_SELFHOST=1`, im Image voreingestellt) |
 | Lizenzverkauf (Polar → Schlüssel) | `api/license.ts` (Vercel-Funktion), Seite `/lizenz` |
 | Passwort zurücksetzen | `scripts/passwort.ts`, beim Kunden `plush passwort name@firma.de` |

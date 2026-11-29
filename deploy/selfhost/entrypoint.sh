@@ -16,4 +16,4 @@ if [ ! -s "$TEAMWERK_WHISPER_MODEL" ] && [ "${PLUSH_NO_WHISPER:-}" != 1 ]; then
     && mv "$TEAMWERK_WHISPER_MODEL.part" "$TEAMWERK_WHISPER_MODEL" && echo "Sprachmodell geladen." ) || echo "Sprachmodell nicht geladen, Sprachnachrichten bleiben aus." &
 fi
 cd /app
-exec node --import tsx server/index.ts
+exec node dist/index.js

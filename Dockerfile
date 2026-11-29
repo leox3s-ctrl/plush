@@ -16,7 +16,11 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
 # Ohne VITE_SUPABASE_*: Die Oberfläche meldet sich bei diesem Server an (window.__TW_AUTH, web/src/auth.ts).
-RUN npx vite build && npm prune --omit=dev --no-audit --no-fund && npm install --no-save --no-audit --no-fund tsx
+# Der Server kommt gebündelt und minifiziert ins Image (eine Datei, ohne Kommentare und Tests), Pakete bleiben in node_modules.
+RUN npx vite build \
+ && npx esbuild server/index.ts scripts/passwort.ts --bundle --platform=node --format=esm --target=node24 --packages=external \
+      --minify --keep-names --legal-comments=none --entry-names=[name] --outdir=dist-server --log-level=warning \
+ && npm prune --omit=dev --no-audit --no-fund
 
 FROM node:24-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends bubblewrap socat ffmpeg git curl ca-certificates tini \
@@ -26,11 +30,9 @@ COPY --from=whisper /whisper-cli /opt/whisper/bin/whisper-cli
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/web/dist ./web/dist
-COPY package.json tsconfig.json ./
-COPY server ./server
-# Der Server nutzt die gemeinsame Übersetzungslogik der Oberfläche.
-COPY web/src/i18n/core.ts ./web/src/i18n/core.ts
-COPY scripts/passwort.ts ./scripts/passwort.ts
+COPY --from=build /app/dist-server ./dist
+COPY package.json ./
+RUN npm pkg set scripts.passwort="node dist/passwort.js" scripts.start="node dist/index.js"
 COPY deploy/selfhost/entrypoint.sh /entrypoint.sh
 ARG PLUSH_VERSION=dev
 ENV NODE_ENV=production TEAMWERK_SELFHOST=1 PORT=4321 HOST=0.0.0.0 TZ=Europe/Berlin \
