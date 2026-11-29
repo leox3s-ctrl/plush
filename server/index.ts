@@ -47,9 +47,7 @@ const api = new Hono();
 setTeamLangSource(() => db.settings.lang);
 app.use('*', async (c, next) => {
   const l = langFromHeader(c.req.header('x-tw-lang'));
-  if (!l) return next();
-  if (c.req.path.startsWith('/api/') && db.settings.lang !== l) { db.settings.lang = l; save(); }
-  return withLang(l, next);
+  return l ? withLang(l, next) : next();
 });
 /* Unlesbarer Body oder ein Fehler im Handler: eine deutsche Meldung im gewohnten Format statt „Internal Server Error“. */
 app.onError((err, c) => {
@@ -1179,6 +1177,13 @@ api.delete('/vault/:id', (c) => (deleteEntry(c.req.param('id')) ? c.json({ ok: t
 // Claude verbinden (MCP + OAuth). Vor der Anmeldung eingehängt: /api/mcp prüft seine eigenen Tokens.
 mountMcp(app, api);
 app.use('/api/*', requireAuth);
+// Erst nach der Anmeldung: nur Mitglieder bestimmen die Sprache des Teams.
+app.use('/api/*', async (c, next) => {
+  const l = langFromHeader(c.req.header('x-tw-lang'));
+  // Öffentliche Pfade (Webhooks, OAuth) laufen ohne Mitglied durch und dürfen nichts umstellen.
+  if (l && db.settings.lang !== l && (!authOn || actor())) { db.settings.lang = l; save(); }
+  return next();
+});
 app.route('/api', api);
 // Unbekannte Schnittstelle: JSON statt der App-Seite, sonst scheitert die Oberfläche am Parsen.
 app.all('/api/*', (c) => c.json({ error: tr('Diese Schnittstelle gibt es nicht. Lade die Seite neu, vielleicht ist Teamwerk inzwischen aktualisiert.') }, 404));
