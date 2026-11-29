@@ -575,7 +575,11 @@ function TrustLive() {
    gemeinsamem 9-s-Takt) und laufen nur, solange die Karte zu sehen ist (.play). Bei reduzierter Bewegung zeigen sie
    ihr Endbild. Daten sind ausgedacht. */
 
-const furBg = (c: string) => ({ ['--art' as string]: `url(/fell/${c}-fluffy.webp)` });
+/** Heller Grundton je Fellfarbe: die Fläche bleibt ruhig, das Fell gibt nur Struktur. */
+const TINT: Record<string, string> = { sky: '#d6e7f7', mint: '#d3efe2', clay: '#f4ddd2', amber: '#f7e5c6', rose: '#f6d8e0', teal: '#cfece8', lime: '#e3efca' };
+/** Versatz pro Balken der Wellenform, damit sie nicht gleichförmig pumpt. */
+const WAVE = [-0.1, -0.5, -0.2, -0.8, -0.35, -0.65, -0.05, -0.45, -0.9, -0.25, -0.7, -0.15, -0.55, -0.85, -0.3, -0.6, -0.1, -0.75, -0.4, -0.95];
+const furBg = (c: string) => ({ ['--art' as string]: `url(/fell/${c}-fluffy.webp)`, ['--tint' as string]: TINT[c] ?? '#ece9e4' });
 const MiniFur = ({ c }: { c: string }) => <span className="mini-fur" style={{ backgroundImage: `url(/fell/${c}-fluffy.webp)` }} aria-hidden="true" />;
 
 function Feat({ wide, color, title, soon, text, children }: { wide?: boolean; color: string; title: string; soon?: boolean; text: string; children: ReactNode }) {
@@ -592,7 +596,8 @@ function Features() {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const cards = [...(box.current?.querySelectorAll<HTMLElement>('.feat') ?? [])];
-    if (still() || !('IntersectionObserver' in window)) return;
+    if (still()) return; // CSS zeigt dann das Endbild
+    if (!('IntersectionObserver' in window)) { cards.forEach((c) => c.classList.add('play')); return; }
     const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('play', e.isIntersecting)), { threshold: 0.3 });
     cards.forEach((c) => io.observe(c));
     return () => io.disconnect();
@@ -623,7 +628,7 @@ function Features() {
 
       <Feat color="mint" title={t('Sprachnachrichten')} text={t('Aufträge einfach einsprechen. Die Spracherkennung läuft auf deinem eigenen Server, die Aufnahme verlässt ihn nicht.')}>
         <div className="sc-voice">
-          <div className="pill-rec"><span className="mic" /><span className="wave">{Array.from({ length: 14 }, (_, k) => <i key={k} style={{ ['--k' as string]: k }} />)}</span><span className="sec">0:06</span></div>
+          <div className="pill-rec"><span className="rec" /><span className="wave">{WAVE.map((d, k) => <i key={k} style={{ ['--d' as string]: `${d}s` }} />)}</span><span className="sec">0:06</span></div>
           <p className="said">{words.map((w, k) => <span key={k} style={{ ['--k' as string]: k }}>{w} </span>)}</p>
         </div>
       </Feat>
@@ -631,8 +636,10 @@ function Features() {
       <Feat color="clay" soon title={t('Korrekturen werden zu Regeln')} text={t('Änderst du einen Entwurf, fragt Teamwerk, ob das künftig immer so sein soll. Die Regel landet sichtbar im Wissen des Agenten.')}>
         <div className="sc-rule">
           <div className="draft"><p className="d-k">{t('Entwurf')}</p><p><del>{t('Sehr geehrte Frau Berger,')}</del> <ins>{t('Hallo Frau Berger,')}</ins></p><p className="d-rest">{t('anbei wie besprochen unser Angebot …')}</p></div>
-          <div className="ask-rule"><span>{t('Bei Bestandskunden künftig immer so?')}</span><b>{t('Als Regel merken')}</b></div>
-          <div className="saved">✓ {t('Regel gespeichert')}</div>
+          <div className="rule-slot">
+            <div className="ask-rule"><span>{t('Bei Bestandskunden künftig immer so?')}</span><b>{t('Als Regel merken')}</b></div>
+            <div className="saved">✓ {t('Regel gespeichert')}</div>
+          </div>
         </div>
       </Feat>
 
@@ -646,7 +653,7 @@ function Features() {
 
       <Feat color="rose" title={t('Eigene Mailadresse')} text={t('Kollegen ohne Login geben Aufträge per Mail oder setzen den Agenten in CC. Die Antwort kommt per Mail, nach außen nur mit Freigabe.')}>
         <div className="sc-mail">
-          <div className="note-in"><span className="ni-ico" /><div><b>Jonas Keller</b><small>{t('CC: Agent Vertrieb')}</small><p>{t('Kannst du bei Brandt wegen des Angebots nachfassen?')}</p></div></div>
+          <div className="note-in"><span className="ni-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="M4.5 7.5l7.5 5.5 7.5-5.5" /></svg></span><div><b>Jonas Keller</b><small>{t('CC: Agent Vertrieb')}</small><p>{t('Kannst du bei Brandt wegen des Angebots nachfassen?')}</p></div></div>
           <div className="reply"><MiniFur c="teal" /><p>{t('Mach ich. Der Entwurf liegt dir zur Freigabe vor.')}</p></div>
         </div>
       </Feat>

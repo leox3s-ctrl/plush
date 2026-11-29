@@ -255,7 +255,7 @@ const en: Dict = {
   'vor 2 Min.': '2 min ago',
   'An: einkauf@beispiel-gmbh.de · Betreff: Ihr Angebot Nr. A-2026-118': 'To: purchasing@example-inc.com · Subject: Your quote no. A-2026-118',
   'Sehr geehrte Frau Berger,': 'Dear Ms. Berger,',
-  'Hallo Frau Berger,': 'Hi Anna,',
+  'Hallo Frau Berger,': 'Hi Ms Berger,',
   'anbei unser Angebot über 240 Stück wie besprochen, inklusive Lieferung bis KW 51 …': 'attached is our quote for 240 units as discussed, including delivery by week 51 …',
   'Du hast die Anrede geändert. Bei Bestandskunden künftig immer so?': 'You changed the greeting. Always do this for existing customers?',
   'Freigeben & Regel merken': 'Approve & remember rule',
