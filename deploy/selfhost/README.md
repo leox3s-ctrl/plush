@@ -8,8 +8,8 @@ Die Anleitung für Kunden steht auf https://useplush.com/installieren (`web/src/
 | Teil | Wo |
 |---|---|
 | Install-Skript (`curl -fsSL https://useplush.com/install.sh \| sudo bash`) | `web/public/install.sh`, liegt nach dem Vercel-Build unter useplush.com |
-| App-Image `ghcr.io/leox3s-ctrl/plush` | `Dockerfile`, gebaut von `.github/workflows/images.yml` |
-| Rechner-Image `ghcr.io/leox3s-ctrl/plush-computer` | `computer/Dockerfile`, derselbe Workflow |
+| App-Image `ghcr.io/useplush/plush` | `Dockerfile`, gebaut von `.github/workflows/images.yml` |
+| Rechner-Image `ghcr.io/useplush/plush-computer` | `computer/Dockerfile`, derselbe Workflow |
 | Start im Container | `deploy/selfhost/entrypoint.sh` (startet `dist/index.js`) |
 | Gebündelter Server | esbuild im `Dockerfile`: `server/` + `scripts/passwort.ts` → `dist/*.js`, minifiziert, ohne Kommentare und Tests; das Repo bleibt privat |
 | Eigene Konten, Lizenzprüfung | `server/selfhost.ts` (an mit `TEAMWERK_SELFHOST=1`, im Image voreingestellt) |

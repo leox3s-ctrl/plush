@@ -40,7 +40,7 @@ ARG PLUSH_VERSION=dev
 # Version für den Hinweis „Neue Version verfügbar“ (server/update.ts): als Env und als Label, das ghcr.io zeigt.
 LABEL org.opencontainers.image.revision=$PLUSH_VERSION
 ENV NODE_ENV=production TEAMWERK_SELFHOST=1 PORT=4321 HOST=0.0.0.0 TZ=Europe/Berlin \
-    TEAMWERK_DATA=/var/lib/plush TEAMWERK_COMPUTER_IMAGE=ghcr.io/leox3s-ctrl/plush-computer:latest \
+    TEAMWERK_DATA=/var/lib/plush TEAMWERK_COMPUTER_IMAGE=ghcr.io/useplush/plush-computer:latest \
     PLUSH_VERSION=$PLUSH_VERSION
 EXPOSE 4321
 ENTRYPOINT ["tini", "--", "/entrypoint.sh"]

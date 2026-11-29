@@ -9,7 +9,7 @@
 import { spawn } from 'node:child_process';
 import { SELFHOST } from './selfhost.ts';
 
-const REPO = process.env.PLUSH_UPDATE_REPO || 'leox3s-ctrl/plush';
+const REPO = process.env.PLUSH_UPDATE_REPO || 'useplush/plush';
 export const VERSION = (process.env.PLUSH_VERSION ?? '').trim();
 const ON = SELFHOST && !!VERSION && VERSION !== 'dev' && process.env.PLUSH_UPDATE_CHECK !== '0';
 const ARCH = process.arch === 'arm64' ? 'arm64' : 'amd64';

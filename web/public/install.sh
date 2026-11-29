@@ -9,8 +9,8 @@
 # Anleitung: https://useplush.com/installieren
 set -euo pipefail
 
-IMAGE="${PLUSH_IMAGE:-ghcr.io/leox3s-ctrl/plush:latest}"
-COMPUTER_IMAGE="${PLUSH_COMPUTER_IMAGE:-ghcr.io/leox3s-ctrl/plush-computer:latest}"
+IMAGE="${PLUSH_IMAGE:-ghcr.io/useplush/plush:latest}"
+COMPUTER_IMAGE="${PLUSH_COMPUTER_IMAGE:-ghcr.io/useplush/plush-computer:latest}"
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 ask() { # ask "Frage" "Vorgabe" → Antwort (liest vom Terminal, auch wenn das Skript per curl | bash kommt)
