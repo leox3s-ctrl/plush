@@ -91,6 +91,12 @@ const en: Dict = {
   'Anrufe (optional)': 'Calls (optional)',
   'Plush kann dich anrufen, wenn eine Freigabe wartet. Dafür brauchst du ein eigenes Konto bei twilio.com. Account SID, Auth Token und Nummer trägst du direkt in Plush in den Einstellungen bei „Bei Freigaben anrufen“ ein, auf dem Server ist nichts zu tun.': 'Plush can call you when an approval is waiting. You need your own twilio.com account. Enter Account SID, Auth Token and number directly in Plush’s settings under “Call me for approvals”; nothing to do on the server.',
   'Anrufe gehen nur, wenn Plush aus dem Internet erreichbar ist, also auf einem Server. Auf dem Mac (localhost) erreicht Twilio Plush nicht.': 'Calls only work when Plush is reachable from the internet, i.e. on a server. On a Mac (localhost), Twilio can’t reach Plush.',
+  'Gibt es eine neue Version, zeigt Plush Admins oben einen Hinweis mit diesem Befehl.': 'When a new version is out, Plush shows admins a notice at the top with this command.',
+  // update.tsx
+  'Neue Plush-Version verfügbar.': 'A new Plush version is available.',
+  'Auf dem Server ausführen:': 'Run on the server:',
+  'Ausblenden': 'Hide',
+  'Bis zur nächsten Version ausblenden': 'Hide until the next version',
   // landing.tsx
   'Läuft auf deinem eigenen Server': 'Runs on your own server',
   'Mit deinem Claude-Abo oder API-Key': 'With your Claude plan or API key',

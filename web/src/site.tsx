@@ -351,6 +351,7 @@ export function InstallPage() {
           <tr><td><code>sudo plush passwort name@firma.de</code></td><td>{t('Passwort zurücksetzen (Plush verschickt keine Mails)')}</td></tr>
           <tr><td><code>sudo plush restart</code></td><td>{t('Neu starten, z. B. nach Änderungen an /opt/plush/.env')}</td></tr>
         </tbody></table>
+        <p className="note">{t('Gibt es eine neue Version, zeigt Plush Admins oben einen Hinweis mit diesem Befehl.')}</p>
         <h3>{t('Daten und Sicherung')}</h3>
         <p>{t('Alles liegt auf deinem Server in /var/lib/plush. Eine Sicherung lädst du in Plush unter Einstellungen → Allgemein herunter. Zusätzlich lohnen sich die automatischen Backups deines Server-Anbieters.')}</p>
         <h3>{t('Sicherheit')}</h3>

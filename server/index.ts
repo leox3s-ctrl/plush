@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import { issuePair, redeemPair, devicesOf } from './pair.ts';
 import { savePhone, phonePublic, testCall, hookAllowed, callHook } from './calls.ts';
 import { requireAuth, assertSafeBind, authOn, localAuth, isFixed, emailOk, nameFrom, deleteAuthUser } from './auth.ts';
+import { startUpdateCheck, updateInfo } from './update.ts';
 import { SELFHOST, needsLicense, currentLicense, setLicenseKey, hasAccounts, accountExists, createAccount, checkPassword, setPassword, issueToken, tooMany, noteFail, MIN_PASSWORD } from './selfhost.ts';
 import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
@@ -1323,6 +1324,9 @@ if (localAuth) {
 if (SELFHOST) {
   const licenseInfo = () => { const l = currentLicense(); return { selfhost: true, on: true, exempt: false, licensed: !!l, paid: !!l, paidAt: l?.info.issuedAt || undefined, email: l?.info.email, price: 10, currency: 'eur' as const, admin: !authOn || isAdmin() }; };
   api.get('/license', (c) => c.json(licenseInfo()));
+  /** Neue Version auf ghcr.io? (server/update.ts) Nur Admins sehen den Hinweis, beantwortet wird es allen. */
+  api.get('/update', (c) => c.json(updateInfo()));
+  startUpdateCheck();
   api.post('/license/key', async (c) => {
     if (authOn && !isAdmin()) return c.json({ error: tr('Den Lizenzschlüssel tragen nur Admins ein.'), code: 'forbidden' }, 403);
     const b = await c.req.json().catch(() => ({}));

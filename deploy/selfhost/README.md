@@ -14,6 +14,7 @@ Die Anleitung für Kunden steht auf https://useplush.com/installieren (`web/src/
 | Gebündelter Server | esbuild im `Dockerfile`: `server/` + `scripts/passwort.ts` → `dist/*.js`, minifiziert, ohne Kommentare und Tests; das Repo bleibt privat |
 | Eigene Konten, Lizenzprüfung | `server/selfhost.ts` (an mit `TEAMWERK_SELFHOST=1`, im Image voreingestellt) |
 | Lizenzverkauf (Polar → Schlüssel) | `api/license.ts` (Vercel-Funktion), Seite `/lizenz` |
+| Hinweis „Neue Version verfügbar“ | `server/update.ts` liest alle 6 h das Label `org.opencontainers.image.revision` von `:latest` auf ghcr.io und vergleicht es mit `PLUSH_VERSION`; Leiste für Admins in `web/src/update.tsx`. Abschalten: `PLUSH_UPDATE_CHECK=0` |
 | Passwort zurücksetzen | `scripts/passwort.ts`, beim Kunden `plush passwort name@firma.de` |
 
 ## Wie es läuft

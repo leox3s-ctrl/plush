@@ -1,4 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { UpdateBanner } from './update';
 import { useStore, useOffline, call, ago, agoShort, clock, when, dur, cadence, everyOf, lastStarts, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, type EndpointT, threadsOf, openAsks } from './api';
 import { PRESETS, presetOf, ownName, type Preset } from './providers';
 import { ProviderLogo } from './provider-logo';
@@ -228,6 +229,7 @@ export function App() {
         {sideOn && <Resizer width={sideW} set={setSideW} app={appRef} />}
         <main className="g2-main">
           {offline && <div className="banner" role="status"><span className="bn-dot" />{t('Verbindung unterbrochen · verbinde neu …')}</div>}
+          <UpdateBanner s={s} />
           {wide}
         </main>
         {wsm && <WorkspaceMenu s={s} part={sideOn ? 'me' : undefined} close={() => setWsm(false)} />}
@@ -262,6 +264,7 @@ export function App() {
     <div className={'app g2 g2m' + (tab ? ' with-tabs' : '')} ref={appRef}>
       <main className="m-main">
         {offline && <div className="banner" role="status"><span className="bn-dot" />{t('Verbindung unterbrochen · verbinde neu …')}</div>}
+        <UpdateBanner s={s} />
         {baseTab ? (
           <div className={'m-base' + (onBase ? '' : ' m-under')} ref={onBase ? undefined : swipe.under} aria-hidden={onBase ? undefined : true} key="base">
             {baseTab === 'team' ? <MTeam s={s} menu={onBase && wsm} onMenu={onMenu} /> : <MHome s={s} menu={onBase && wsm} onMenu={onMenu} />}

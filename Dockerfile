@@ -35,6 +35,8 @@ COPY package.json ./
 RUN npm pkg set scripts.passwort="node dist/passwort.js" scripts.start="node dist/index.js"
 COPY deploy/selfhost/entrypoint.sh /entrypoint.sh
 ARG PLUSH_VERSION=dev
+# Version für den Hinweis „Neue Version verfügbar“ (server/update.ts): als Env und als Label, das ghcr.io zeigt.
+LABEL org.opencontainers.image.revision=$PLUSH_VERSION
 ENV NODE_ENV=production TEAMWERK_SELFHOST=1 PORT=4321 HOST=0.0.0.0 TZ=Europe/Berlin \
     TEAMWERK_DATA=/var/lib/plush TEAMWERK_COMPUTER_IMAGE=ghcr.io/leox3s-ctrl/plush-computer:latest \
     PLUSH_VERSION=$PLUSH_VERSION

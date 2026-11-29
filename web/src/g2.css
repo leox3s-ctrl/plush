@@ -581,3 +581,13 @@
 .g2-menu.compact .g2-mi { padding: 6px 10px; }
 .g2-menu.compact .g2-mi small { display: inline; margin-left: 8px; }
 .g2-menu.compact .g2-mi .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Selbst gehostet: neue Version verfügbar (update.tsx). Schmale Leiste oben, nur für Admins, pro Version wegklickbar. */
+:root.g2 .upd-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 16px 0; padding: 8px 10px 8px 14px; border-radius: 12px; background: var(--g-surf2); border: 1px solid var(--g-line2); color: var(--g-mut); font-size: 13px; }
+:root.g2 .upd-banner b { color: var(--g-ink, inherit); font-weight: 600; }
+:root.g2 .upd-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--g-acc); }
+:root.g2 .upd-text { flex: 1 1 auto; min-width: 0; }
+:root.g2 .upd-banner code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 7px; border-radius: 6px; background: var(--g-surf3, rgba(127,127,127,.14)); user-select: all; }
+:root.g2 .upd-btn { height: 26px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--g-line2); background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
+:root.g2 .upd-btn:hover { background: var(--g-surf3, rgba(127,127,127,.14)); }
+:root.g2 .upd-x { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 7px; background: transparent; color: var(--g-mut); cursor: pointer; }
+:root.g2 .upd-x:hover { background: var(--g-surf3, rgba(127,127,127,.14)); }
