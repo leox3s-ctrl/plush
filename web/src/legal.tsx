@@ -8,13 +8,13 @@ import { lang } from './i18n';
 
 /** Angaben zum Betreiber. Erst wenn alle Pflichtfelder gefüllt sind, verlinkt die Fußzeile die Seiten (legalReady). */
 export const OPERATOR = {
-  name: '',          // Vor- und Nachname bzw. Firma, z. B. „Max Muster“ oder „Mandatswerk, Inh. …“
+  name: 'Leo Friederichsen', // Vor- und Nachname bzw. Firma, z. B. „Max Muster“ oder „Mandatswerk, Inh. …“
   street: '',        // Straße und Hausnummer (ladungsfähige Anschrift, kein Postfach)
   city: '',          // PLZ und Ort
   country: 'Deutschland',
-  email: '',         // Kontakt-E-Mail
+  email: 'friederichsenleo@gmail.com', // Kontakt-E-Mail
   phone: '',         // optional
-  smallBusiness: true, // Kleinunternehmer nach § 19 UStG
+  smallBusiness: false, // Kleinunternehmer nach § 19 UStG (für Leo noch offen; Polar führt die USt beim Verkauf ohnehin ab)
   vatId: '',         // optional, USt-IdNr.
 };
 export const legalReady = !!(OPERATOR.name && OPERATOR.street && OPERATOR.city && OPERATOR.email);
