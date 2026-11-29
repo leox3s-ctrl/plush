@@ -104,7 +104,8 @@ export function Activity({ s, view = 'live' }: { s: State; view?: 'live' | 'stat
         </div>
       </div>
 
-      <RunList s={s} now={now} only={only} setOnly={setOnly} />
+      {/* Läufe erst nach Klick auf einen Agenten in der Heatmap, sonst bleibt die Seite eine ruhige Übersicht. */}
+      {(only || !s.runs.length) && <RunList s={s} now={now} only={only} setOnly={setOnly} />}
       </>}
     </div>
   );
@@ -194,7 +195,7 @@ function Heatmap({ s, now, R, only, setOnly }: { s: State; now: number; R: (type
         const st = row[N - 1].live;
         return (
           <div key={l.id} className={'hm-row' + (only && only !== l.id ? ' dim' : '')}>
-            <button className={'tl-name' + (only === l.id ? ' on' : '') + (n ? '' : ' idle')} onClick={() => setOnly(only === l.id ? null : l.id)} title={only === l.id ? t('Filter aufheben') : t('Nur diesen Agenten zeigen')}>
+            <button className={'tl-name' + (only === l.id ? ' on' : '') + (n ? '' : ' idle')} onClick={() => setOnly(only === l.id ? null : l.id)} title={only === l.id ? t('Läufe ausblenden') : t('Läufe von {name} zeigen', { name: l.a?.name ?? t('Entfernt') })}>
               {l.a ? <Bot color={l.a.color} seed={l.a.id} size={22} status={st ?? 'idle'} /> : <span className="tl-gone" />}
               <span>{l.a?.name ?? t('Entfernt')}</span>
               {n > 0 && <small>{n}</small>}
@@ -227,7 +228,7 @@ function Heatmap({ s, now, R, only, setOnly }: { s: State; now: number; R: (type
       </div>
 
       <div className="hm-foot">
-        <span>{t('{size} pro Kästchen', { size: R.bucketLabel })}</span>
+        <span>{t('{size} pro Kästchen', { size: R.bucketLabel })}{!only && s.runs.length > 0 && <> · {t('Klick auf einen Agenten zeigt seine Läufe')}</>}</span>
         <span className="hm-legend" aria-hidden="true">{t('weniger')}{[0, 30, 55, 80, 100].map((p) => <i key={p} className={p ? '' : 'off'} style={{ '--p': p + '%' } as CSSProperties} />)}{t('mehr')}</span>
       </div>
 
