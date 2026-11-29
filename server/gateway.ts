@@ -28,6 +28,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { mailOwners, mailTargets } from './mailroute.ts';
+import { startHelpNotify } from './helpnotify.ts';
 import { t, withLang, langFromHeader, type Lang } from './i18n/index.ts';
 import { licenseOn, isLicensed, infoOf, createCheckout, checkSession, validSession, PRICE_CENTS, TRIAL_DAYS, type License } from './license.ts';
 
@@ -417,6 +418,7 @@ server.on('upgrade', async (req, socket, head) => {
 // Alle Teams laufen dauerhaft: Automationen, Telegram und LinkedIn-Abfragen brauchen den Prozess auch ohne offenen Browser.
 for (const p of procs.values()) void start(p).catch((e) => { if (!(e instanceof Locked)) fail(`${p.id || 'Haupt-Team'} startet nicht:`, e.message); });
 log(licenseOn ? `Lizenz an: ${(PRICE_CENTS / 100).toFixed(2)} € einmalig je Team, ${TRIAL_DAYS} Tage Testzeit` : 'Lizenz aus (kein STRIPE_SECRET_KEY): alle Teams laufen ohne Kauf.');
+startHelpNotify(log);
 if (!SUPA) log('Ohne SUPABASE_URL gibt es keine Anmeldung, alles geht an das Haupt-Team.');
 server.listen(PORT, HOST, () => log(`läuft auf http://${HOST}:${PORT} · Haupt-Team auf ${FIRST_PORT} · ${teams.length} weitere Teams · neue Konten ${OPEN ? `bekommen ein eigenes Team (höchstens ${MAX})` : 'brauchen eine Einladung'}`));
 
