@@ -34,6 +34,7 @@ import { agentMailOn, agentMailDomain, agentMailSuffix, teamSlug, ensureMailName
 import { startPasswordLogin, submitLoginCode, confirmAppLogin, cancelLogin, LoginError, type LoginStep } from './linkedin-login.ts';
 import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, warnGoogleMissing, GOOGLE_SOON, revoke as revokeGoogle } from './google.ts';
 import { apiKeyOnly } from './tenant.ts';
+import { inviteCode, memberForInvite, dropInvite } from './invite.ts';
 import { mountLlmProxy, opencodeModels, openaiModels } from './llmproxy.ts';
 import { mountMcp } from './mcp.ts';
 import { withLang, langFromHeader, setTeamLangSource, t as tr, currentLang } from './i18n/index.ts';
@@ -581,7 +582,21 @@ api.post('/members', async (c) => {
   const m: Member = { id: uid('m_'), email, name: String(b.name ?? '').trim().slice(0, 40) || nameFrom(email), role: isFixed(email) ? 'admin' : role, invitedAt: Date.now(), invitedBy: me() };
   upsert('members', m);
   log('Du', tr('lädt {name} ein ({role})', { name: m.name, role: roleName(m.role) }));
-  return c.json(m);
+  return c.json({ ...m, invite: inviteCode(m) });
+});
+/** Code für den Einladungslink einer offenen Einladung. Nur für Admins, das Token ist ein Zugangsnachweis. */
+api.get('/members/:id/invite', (c) => {
+  if (!isAdmin()) return adminOnly(c, tr('Einladungslinks sehen nur Admins.'));
+  const m = db.members.find((x) => x.id === c.req.param('id'));
+  if (!m) return c.json({ error: tr('Nicht gefunden.') }, 404);
+  if (m.joinedAt) return c.json({ error: tr('{name} ist schon dabei.', { name: m.name }) }, 409);
+  return c.json({ code: inviteCode(m) });
+});
+/** Ohne Anmeldung: Wer einen Einladungslink öffnet, sieht Adresse und wer eingeladen hat. */
+api.get('/invite/:code', (c) => {
+  const m = memberForInvite(c.req.param('code'));
+  if (!m) return c.json({ error: tr('Dieser Einladungslink gilt nicht mehr. Bitte die Person, die dich eingeladen hat, um einen neuen.') }, 404);
+  return c.json({ email: m.email, by: m.invitedBy });
 });
 api.patch('/members/:id', async (c) => {
   const m = db.members.find((x) => x.id === c.req.param('id'));
@@ -615,6 +630,7 @@ api.delete('/members/:id', (c) => {
   if (actor()?.id === m.id) return c.json({ error: tr('Du kannst dich nicht selbst entfernen.') }, 400);
   if (m.role === 'admin' && !db.members.some((x) => x.id !== m.id && x.role === 'admin')) return c.json({ error: tr('Es muss mindestens eine Person mit Admin-Rechten geben.') }, 400);
   remove('members', m.id);
+  dropInvite(m.id);
   if (db.personal[m.id]) { delete db.personal[m.id]; save(); }
   log('Du', tr('entfernt {name} aus dem Team', { name: m.name }));
   return c.json({ ok: true });
@@ -1296,6 +1312,9 @@ if (localAuth) {
     if (accountExists(email)) return c.json({ error: tr('Für diese E-Mail gibt es schon ein Konto. Melde dich an.'), code: 'user_already_exists' }, 400);
     const first = !hasAccounts();
     const invited = db.members.find((x) => x.email === email);
+    // Ohne Bestätigungsmail beweist erst der Einladungslink, dass die Adresse wirklich dieser Person gehört.
+    if (!first && invited && !invited.joinedAt && !isFixed(email) && memberForInvite(b.invite)?.id !== invited.id)
+      return c.json({ error: tr('Öffne bitte den Einladungslink, den du bekommen hast, und registrier dich darüber.'), code: 'invite_required' }, 403);
     if (!first && !invited && !isFixed(email)) return c.json({ error: tr('Für {who} gibt es keine Einladung. Bitte jemanden mit Admin-Rechten, dich unter „Mitglieder“ einzuladen.', { who: email }), code: 'signup_disabled' }, 403);
     createAccount(email, password);
     if (first && !invited) {
@@ -1364,9 +1383,9 @@ if (SELFHOST) {
     if (!setLicenseKey(String(b.key ?? ''))) return c.json({ error: tr('Dieser Lizenzschlüssel ist ungültig. Kopier ihn bitte vollständig von der Seite nach dem Kauf (er beginnt mit PLUSH1.).') }, 400);
     return c.json(licenseInfo());
   });
-  // Ohne Lizenz geht nur Anmelden und Schlüssel eintragen. Webhooks und Co. ruhen ebenfalls.
+  // Ohne Lizenz geht nur Anmelden (samt Einladungslink) und Schlüssel eintragen. Webhooks und Co. ruhen ebenfalls.
   app.use('/api/*', async (c, next) => {
-    if (!needsLicense() || /^\/api\/(auth\/|license(\/key)?$|me$)/.test(c.req.path)) return next();
+    if (!needsLicense() || /^\/api\/(auth\/|invite\/[^/]+$|license(\/key)?$|me$)/.test(c.req.path)) return next();
     const msg = currentLicense() ? 'Diese Plush-Version ist nach deinem Update-Jahr erschienen.' : 'Für dieses Plush fehlt noch der Lizenzschlüssel.';
     return c.json({ error: tr(msg), code: 'license', license: licenseInfo() }, 402);
   });

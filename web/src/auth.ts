@@ -39,7 +39,7 @@ function localClient() {
   return {
     auth: {
       signInWithPassword: (c: { email: string; password: string }) => withSession(post('login', c), 'SIGNED_IN'),
-      signUp: (c: { email: string; password: string; options?: unknown }) => withSession(post('signup', { email: c.email, password: c.password }), 'SIGNED_IN'),
+      signUp: (c: { email: string; password: string; options?: { invite?: string } }) => withSession(post('signup', { email: c.email, password: c.password, invite: c.options?.invite }), 'SIGNED_IN'),
       updateUser: (c: { password?: string }) => withSession(post('password', { password: c.password }, true), 'USER_UPDATED'),
       resetPasswordForEmail: noMail,
       resend: noMail,

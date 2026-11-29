@@ -162,5 +162,9 @@ const en: Dict = {
   "Diese Modelle gibt es bei OpenCode nicht (oder nicht mit Werkzeugen): {list}": "OpenCode doesn't have these models (or not with tools): {list}",
   "Für diese Schnittstelle kann Plush keine Modelle laden. Trag sie selbst ein.": "Plush can't load models for this API. Enter them yourself.",
   "Der Anbieter nimmt den Schlüssel nicht an. Prüf den Schlüssel und ob Guthaben da ist.": "The provider rejects the key. Check the key and whether there is credit.",
+  'Einladungslinks sehen nur Admins.': 'Only admins can see invite links.',
+  '{name} ist schon dabei.': '{name} has already joined.',
+  'Dieser Einladungslink gilt nicht mehr. Bitte die Person, die dich eingeladen hat, um einen neuen.': 'This invite link is no longer valid. Ask the person who invited you for a new one.',
+  'Öffne bitte den Einladungslink, den du bekommen hast, und registrier dich darüber.': 'Please open the invite link you received and sign up through it.',
 };
 export default en;

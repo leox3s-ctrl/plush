@@ -9,8 +9,8 @@ import './routines.css';
 import './members.css';
 
 /* Mitglieder: Menschen im Team. Aufgebaut wie Automationen: Überblick oben, eine Karte pro Person,
-   Kachel zum Einladen am Ende. Der Zugang hängt an der E-Mail-Adresse: wer hier steht, sich registriert
-   und die Adresse bestätigt, ist drin. */
+   Kachel zum Einladen am Ende. Der Zugang hängt an der E-Mail-Adresse: wer hier steht, sich über den
+   Einladungslink registriert (und auf dem gemeinsamen Server die Adresse bestätigt), ist drin. */
 
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
 const ROLE: Record<RoleT, { label: string; icon: string; short: string; does: string }> = {
@@ -18,9 +18,47 @@ const ROLE: Record<RoleT, { label: string; icon: string; short: string; does: st
   member: { label: t('Mitglied'), icon: 'user', short: t('Arbeitet mit den Agenten.'), does: t('Gibt den Agenten Aufträge, entscheidet Freigaben und pflegt Wissen und Automationen. Schlüssel und Rechte bleiben tabu.') },
 };
 const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
-/** Absichtlich ohne E-Mail im Link: die würde sonst in Server- und Proxy-Logs landen. */
-export const inviteLink = () => `${location.origin}/app?einladung=1`;
+/** Link mit einmaligem Code statt E-Mail (die würde sonst in Server- und Proxy-Logs landen). Er füllt die Registrierung aus. */
+export const inviteLink = (code: string) => `${location.origin}/app?einladung=${encodeURIComponent(code)}`;
 const copy = (text: string, ok: string, fail = text) => (navigator.clipboard?.writeText(text) ?? Promise.reject()).then(() => toast(ok), () => toast(fail));
+
+/** Code einer offenen Einladung, vorab geladen: Teilen-Menü und Zwischenablage brauchen den Klick, ohne Warten dazwischen. */
+function useInviteCode(m: MemberT, on: boolean, given?: string) {
+  const [code, setCode] = useState(given ?? '');
+  useEffect(() => {
+    if (!on || code) return;
+    let live = true;
+    call<{ code: string }>('GET', `/members/${m.id}/invite`).then((r) => { if (live && r?.code) setCode(r.code); }, () => {});
+    return () => { live = false; };
+  }, [m.id, on, code]);
+  return code;
+}
+
+/**
+ * Plush verschickt selbst keine Mail: Die Einladung geht aus dem Mailprogramm oder Messenger der einladenden Person.
+ * Mit Teilen-Menü (iPhone, Safari, Chrome) frei wählbar, sonst als fertige Mail (mailto, öffnen Mac- und iPhone-App im Mailprogramm).
+ */
+function sendInvite(m: MemberT, by: string, code: string) {
+  const url = inviteLink(code);
+  const subject = by ? t('{name} lädt dich zu Plush ein', { name: by }) : t('Einladung zu Plush');
+  const text = t('Hallo {name}, ich habe dich zu unserem Plush eingeladen. Über diesen Link legst du dein Konto an, mit der Adresse {email}:', { name: m.name, email: m.email });
+  if (typeof navigator.share === 'function') {
+    navigator.share({ title: subject, text, url }).catch((e: Error) => { if (e?.name !== 'AbortError') copy(url, t('Teilen ging nicht. Link kopiert, schick ihn an {email}.', { email: m.email })); });
+    return;
+  }
+  location.href = `mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(`${text}\n\n${url}`)}`;
+}
+
+/** Die beiden Wege, eine Einladung loszuschicken: Teilen/Mail und Link kopieren. */
+function InviteActions({ m, by, code, small }: { m: MemberT; by: string; code: string; small?: boolean }) {
+  const cls = small ? 'btn small' : 'btn';
+  return (
+    <>
+      <button type="button" className={cls + ' rt-run'} disabled={!code} onClick={() => sendInvite(m, by, code)}><Icon n="send" size={small ? 12 : 14} />{t('Einladung senden')}</button>
+      <button type="button" className={cls + ' ghost'} disabled={!code} onClick={() => copy(inviteLink(code), t('Link kopiert. Schick ihn an {email}.', { email: m.email }))}><Icon n="copy" size={small ? 12 : 14} />{t('Link kopieren')}</button>
+    </>
+  );
+}
 /** Darf die angemeldete Person Einstellungen, Freiraum, Tresor und Verbindungen ändern? Der Server prüft es ebenso. */
 export const canAdmin = (s: State) => s.me.role === 'admin';
 /** Hinweis für Mitglieder auf Seiten, die nur Admins ändern dürfen. what wird hier übersetzt (deutscher Text wie „den Tresor“). */
@@ -167,6 +205,7 @@ function Card({ m, i, s, canEdit, fixed, lastAdmin }: { m: MemberT; i: number; s
   const joined = !!m.joinedAt;
   const active = joined && !!m.lastSeenAt && Date.now() - m.lastSeenAt < 15 * 60_000;
   const state = !joined ? t('eingeladen') : self ? t('das bist du') : active ? t('gerade aktiv') : t('dabei');
+  const code = useInviteCode(m, canEdit && !joined);
   const roleLocked = !canEdit || fixed || lastAdmin;
   const lockWhy = fixed ? t('Fest eingetragen, bleibt Admin') : lastAdmin ? t('Es muss mindestens eine Person mit Admin-Rechten geben') : undefined;
   return (
@@ -197,8 +236,8 @@ function Card({ m, i, s, canEdit, fixed, lastAdmin }: { m: MemberT; i: number; s
       </div>
       <blockquote className="rt-prompt">{ROLE[m.role].short}{fixed && <> {t('Fest eingetragen in')} <code>TEAMWERK_ALLOWED_EMAILS</code>.</>}</blockquote>
       <footer className="rt-foot">
-        {canEdit && !joined && <button className="btn small rt-run" onClick={() => copy(inviteLink(), t('Link kopiert. Schick ihn an {email}.', { email: m.email }))}><Icon n="copy" size={12} />{t('Link kopieren')}</button>}
-        <span className="rt-last">{joined ? t('dabei seit {date}', { date: day(m.joinedAt!) }) : `${m.invitedBy ? t('eingeladen von {name}', { name: m.invitedBy }) : t('eingeladen')} · ${day(m.invitedAt)}`}</span>
+        {canEdit && !joined && <InviteActions m={m} by={s.me.id ? s.me.name : ''} code={code} small />}
+        {!(canEdit && !joined) && <span className="rt-last">{joined ? t('dabei seit {date}', { date: day(m.joinedAt!) }) : `${m.invitedBy ? t('eingeladen von {name}', { name: m.invitedBy }) : t('eingeladen')} · ${day(m.invitedAt)}`}</span>}
         {canEdit && !self && !fixed && (sure
           ? <button className="btn danger small" onClick={drop}>{t('Entfernen?')}</button>
           : <button className="mini" title={lastAdmin ? t('Es muss mindestens eine Person mit Admin-Rechten geben') : t('Entfernen')} aria-label={t('{name} entfernen', { name: m.name })} disabled={lastAdmin} onClick={drop}><Icon n="trash" size={15} /></button>)}
@@ -209,6 +248,7 @@ function Card({ m, i, s, canEdit, fixed, lastAdmin }: { m: MemberT; i: number; s
 
 function InviteSheet({ s, f, setF }: { s: State; f: Form; setF: (f: Form | null) => void }) {
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<MemberT & { invite?: string } | null>(null);
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
   const taken = s.members.some((m) => m.email === f.email.trim().toLowerCase());
   const submit = async (e: FormEvent) => {
@@ -216,13 +256,20 @@ function InviteSheet({ s, f, setF }: { s: State; f: Form; setF: (f: Form | null)
     if (!emailOk(f.email)) return toast(t('Bitte gib eine gültige E-Mail-Adresse ein.'));
     if (taken) return toast(t('Diese Adresse ist schon im Team.'));
     setBusy(true);
-    const r = await act(call<MemberT>('POST', '/members', { email: f.email.trim(), name: f.name.trim(), role: f.role }));
+    const r = await act(call<MemberT & { invite?: string }>('POST', '/members', { email: f.email.trim(), name: f.name.trim(), role: f.role }));
     setBusy(false);
-    if (!r) return;
-    setF(null);
-    // Nach dem Warten auf den Server darf der Browser die Zwischenablage oft nicht mehr beschreiben.
-    copy(inviteLink(), t('{name} ist eingeladen. Link kopiert, schick ihn an {email}.', { name: r.name, email: r.email }), t('{name} ist eingeladen. Den Link kopierst du auf der Karte.', { name: r.name }));
+    if (r) setDone(r);
   };
+  // Zweiter Schritt: Nach dem Warten auf den Server dürfen Teilen-Menü und Zwischenablage oft nicht mehr, deshalb ein eigener Klick.
+  if (done) return (
+    <Sheet title={t('{name} ist eingeladen', { name: done.name })} close={() => setF(null)}>
+      <div className="form sheet-form">
+        <p className="wide mut small">{t('Jetzt nur noch den Link schicken, per Mail, Chat oder Messenger. Wer ihn öffnet, landet direkt bei der Registrierung, die Adresse {email} ist schon ausgefüllt.', { email: done.email })}</p>
+        <div className="wide actions"><InviteActions m={done} by={s.me.id ? s.me.name : ''} code={done.invite ?? ''} /><button type="button" className="btn ghost" onClick={() => setF(null)}>{t('Fertig')}</button></div>
+        <p className="wide faint small">{t('Später findest du beides auch auf der Karte der Person.')}</p>
+      </div>
+    </Sheet>
+  );
   return (
     <Sheet title={t('Jemanden einladen')} close={() => setF(null)}>
       <form className="form sheet-form" onSubmit={submit}>
@@ -230,7 +277,7 @@ function InviteSheet({ s, f, setF }: { s: State; f: Form; setF: (f: Form | null)
         <label>{t('Name (optional)')}<input value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder={t('Wie das Team die Person sieht')} maxLength={40} /></label>
         <div className="field"><span>{t('Rolle')}</span><Select label={t('Rolle')} value={f.role} options={(['member', 'admin'] as RoleT[]).map((r) => ({ value: r, label: ROLE[r].label }))} onChange={(v) => set({ role: v as RoleT })} /></div>
         <p className="wide mut small">{taken ? t('Diese Adresse ist schon im Team.') : ROLE[f.role].does}</p>
-        <p className="wide faint small">{t('Plush verschickt keine Mail. Nach dem Einladen liegt der Link in deiner Zwischenablage. Wer sich damit mit genau dieser Adresse registriert und sie bestätigt, ist drin.')}</p>
+        <p className="wide faint small">{t('Danach schickst du der Person einen Link, aus deinem Mailprogramm oder Messenger. Plush selbst verschickt keine Mail.')}</p>
         <div className="wide actions"><button className="btn" disabled={busy || !emailOk(f.email) || taken}>{t('Einladen')}</button><button type="button" className="btn ghost" onClick={() => setF(null)}>{t('Abbrechen')}</button></div>
       </form>
     </Sheet>

@@ -113,12 +113,18 @@ function useCooldown(): [number, () => void] {
 /** Für den SSH-Befehl: 1-2-3-4.sslip.io → 1.2.3.4, sonst der Hostname. */
 const sshHost = () => { const m = location.hostname.match(/^(\d+)-(\d+)-(\d+)-(\d+)\.sslip\.io$/); return m ? m.slice(1).join('.') : location.hostname; };
 
-/** Einladungslink aus Einstellungen → Mitglieder: /app?einladung=1 öffnet direkt die Registrierung. */
+/**
+ * Einladungslink aus Einstellungen → Mitglieder: /app?einladung=<code> öffnet direkt die Registrierung und füllt die Adresse
+ * über /api/invite/<code> aus. Der Code bleibt für diesen Tab gemerkt (Neuladen), selbst gehostet braucht ihn die Registrierung.
+ * Ältere Links: =1 (nur Registrierung) und =name@firma.de (Adresse direkt).
+ */
 const invite = new URLSearchParams(location.search).get('einladung');
-const invited = invite !== null;
-/** ?einladung=name@firma.de füllt die Adresse schon aus (der Link aus „Mitglieder“ trägt bisher nur =1). */
+const INVITE_KEY = 'tw-invite';
+const inviteCode = invite && invite !== '1' && !emailOk(invite) ? invite.trim() : (() => { try { return sessionStorage.getItem(INVITE_KEY) ?? ''; } catch { return ''; } })();
+const invited = invite !== null || !!inviteCode;
 const invitedEmail = invite && emailOk(invite) ? invite.trim() : '';
-if (invited) history.replaceState(null, '', location.pathname + location.hash);
+if (invite !== null) history.replaceState(null, '', location.pathname + location.hash);
+try { if (inviteCode) sessionStorage.setItem(INVITE_KEY, inviteCode); } catch { /* privater Modus */ }
 
 function AuthScreens({ notice }: { notice?: Notice }) {
   const [view, setView] = useState<View>(invited ? 'register' : 'login');
@@ -130,6 +136,17 @@ function AuthScreens({ notice }: { notice?: Notice }) {
   const [sent, setSent] = useState<Sent | null>(null);
   const [wait, startWait] = useCooldown();
   const [lic, setLic] = useState('');
+  /** Wer eingeladen hat (aus dem Einladungslink). */
+  const [by, setBy] = useState('');
+  useEffect(() => {
+    if (!inviteCode) return;
+    void fetch(`/api/invite/${encodeURIComponent(inviteCode)}`, { headers: { 'x-tw-lang': lang } })
+      .then(async (r) => {
+        const j = (await r.json().catch(() => ({}))) as { email?: string; by?: string; error?: string };
+        if (r.ok && j.email) { setEmail((e) => e || j.email!); setBy(j.by ?? ''); }
+        else { try { sessionStorage.removeItem(INVITE_KEY); } catch {} if (j.error) setMsg({ kind: 'err', text: j.error }); }
+      }, () => {});
+  }, []);
 
   /** Selbst gehostet und noch ohne Konto: Das erste Konto wird Admin. */
   const [setup, setSetup] = useState(false);
@@ -154,7 +171,7 @@ function AuthScreens({ notice }: { notice?: Notice }) {
   const register = (e: FormEvent) => { e.preventDefault();
     if (pw.length < MIN) return setMsg({ kind: 'err', text: t('Das Passwort braucht mindestens {n} Zeichen.', { n: MIN }) });
     void run(async () => {
-      const { data, error } = await sb!.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: redirectTo('signup') } });
+      const { data, error } = await sb!.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: redirectTo('signup'), ...(localAuth && inviteCode ? { invite: inviteCode } : {}) } });
       if (error) return setMsg({ kind: 'err', text: authMessage(error) });
       if (data.session) return; // Bestätigung ist im Projekt aus: direkt angemeldet.
       setPw(''); setSent({ email: email.trim(), kind: 'signup' }); startWait(); setView('sent');
@@ -250,7 +267,7 @@ function AuthScreens({ notice }: { notice?: Notice }) {
   );
 
   if (view === 'register') return (
-    <Shell title={setup ? t('Plush einrichten') : invited ? t('Du bist eingeladen') : t('Konto anlegen')}
+    <Shell title={setup ? t('Plush einrichten') : invited ? (by ? t('{name} hat dich eingeladen', { name: by }) : t('Du bist eingeladen')) : t('Konto anlegen')}
       sub={setup ? t('Leg das erste Konto an. Es bekommt Admin-Rechte, weitere Leute lädst du danach unter „Mitglieder“ ein.')
         : localAuth ? t('Leg dein Konto mit der Adresse an, an die die Einladung ging.')
         : invited ? t('Leg dein Konto mit der Adresse an, an die die Einladung ging. Danach bestätigst du sie über einen Link.') : t('Danach bestätigst du deine E-Mail-Adresse über einen Link.')}

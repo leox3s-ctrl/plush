@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import type { MiddlewareHandler } from 'hono';
 import { db, upsert, uid, actorStore, type Member } from './store.ts';
+import { dropInvite } from './invite.ts';
 import { t } from './i18n/index.ts';
 import { SELFHOST, verifyLocalToken, deleteAccount } from './selfhost.ts';
 
@@ -33,7 +34,7 @@ function memberFor(email: string, meta: Record<string, unknown>): Member | undef
   if (!m) { m = { id: uid('m_'), email, name: metaName || nameFrom(email), role: 'admin', invitedAt: now, joinedAt: now, lastSeenAt: now }; upsert('members', m); return m; }
   let dirty = false;
   if (fixed && m.role !== 'admin') { m.role = 'admin'; dirty = true; }
-  if (!m.joinedAt) { m.joinedAt = now; dirty = true; }
+  if (!m.joinedAt) { m.joinedAt = now; dirty = true; dropInvite(m.id); }
   if (!m.lastSeenAt || now - m.lastSeenAt > 5 * 60_000) { m.lastSeenAt = now; dirty = true; }
   if (dirty) upsert('members', m);
   return m;
@@ -49,7 +50,7 @@ const keyFor: JWTVerifyGetKey = async (header, token) => {
 };
 
 /** Aufrufe von außen, die ihr eigenes Geheimnis mitbringen (Webhook-Token, OAuth-state). */
-const PUBLIC = [/^\/api\/auth\/(state|login|signup|reset)$/, /^\/api\/hooks\/[^/]+$/, /^\/api\/pair\/[^/]+$/, /^\/api\/calls\/[^/]+\/[a-z]+$/, /^\/api\/mail\/inbound$/, /^\/api\/oauth\/callback$/, /^\/api\/oauth\/client-metadata$/, /^\/api\/mcp(\/token|\/register)?$/];
+const PUBLIC = [/^\/api\/auth\/(state|login|signup|reset)$/, /^\/api\/hooks\/[^/]+$/, /^\/api\/pair\/[^/]+$/, /^\/api\/invite\/[^/]+$/, /^\/api\/calls\/[^/]+\/[a-z]+$/, /^\/api\/mail\/inbound$/, /^\/api\/oauth\/callback$/, /^\/api\/oauth\/client-metadata$/, /^\/api\/mcp(\/token|\/register)?$/];
 
 export const requireAuth: MiddlewareHandler = async (c, next) => {
   if (!authOn || PUBLIC.some((r) => r.test(c.req.path))) return next();

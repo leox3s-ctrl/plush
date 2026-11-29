@@ -559,6 +559,8 @@ export type Secrets = {
   linkedinCookies?: Record<string, LiSession>;
   /** Anrufe (server/calls.ts): Twilio Auth Token und der PIN, den man am Telefon eingibt. */
   twilioToken?: string; phonePin?: string;
+  /** Offene Einladungen (server/invite.ts): Token pro Mitglieds-ID. */
+  invites?: Record<string, string>;
 };
 export type GoogleGrant = { refreshToken: string; accessToken?: string; expiresAt?: number; scope?: string };
 export function secrets(): Secrets {

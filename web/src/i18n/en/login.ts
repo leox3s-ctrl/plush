@@ -85,5 +85,6 @@ const en: Dict = {
   'ein und starte den Server neu.': 'and restart the server.',
   'Erneut versuchen': 'Try again',
   'Mit anderem Konto anmelden': 'Sign in with a different account',
+  '{name} hat dich eingeladen': '{name} invited you',
 };
 export default en;
