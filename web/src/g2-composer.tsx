@@ -145,6 +145,8 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   const hook = useRef<ComposerHook | null>(null);
   useEffect(() => {
     const h: ComposerHook = { agent, fill: (t) => { setText(t); requestAnimationFrame(() => { const e = ta.current; if (e) { e.focus(); e.setSelectionRange(t.length, t.length); } }); }, voice: () => void vr.start(), pick: () => picker.current?.click() };
+    // Die Chatliste unter einem offenen Chat (App.tsx, .m-under) ist nicht das Feld, in das Befehle schreiben sollen.
+    if (wrap.current?.closest('.m-under')) return;
     setActiveComposer(h);
     const prev = hook.current; hook.current = h;
     return () => setActiveComposer(null, h ?? prev);

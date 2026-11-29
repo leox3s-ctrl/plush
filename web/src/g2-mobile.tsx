@@ -424,14 +424,23 @@ export const takeQuiet = () => { const q = quiet; quiet = false; return q; };
  * sonst springt der Chat für einen Moment zurück ins Bild.
  */
 export function useSwipeBack(enabled: boolean, back: string, routeKey: string) {
-  const [shown, setShown] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const under = useRef<HTMLDivElement>(null);
   const shade = useRef<HTMLDivElement>(null);
   const live = useRef({ enabled, back });
   live.current = { enabled, back };
   const leaving = useRef(false);
-  const clearTop = () => { if (top.current) { top.current.style.transition = ''; top.current.style.transform = ''; } };
+  // Zeigen und Verstecken der Unterlage läuft direkt über Klassen, nicht über React-State: Sonst zeichnete schon
+  // das Aufsetzen des Fingers die ganze App neu.
+  const setShown = (on: boolean) => {
+    if (on) nodes.current = [top.current, under.current, shade.current];
+    const [t, u] = on ? [top.current, under.current] : nodes.current;
+    t?.classList.toggle('dragging', on); u?.classList.toggle('show', on);
+  };
+  const clear = (el: HTMLElement | null) => { if (el) { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; } };
+  // Die Knoten vom Beginn der Geste merken: Nach dem Zurückwischen ist die Unterlage die Seite selbst und hängt nicht mehr an under.
+  const nodes = useRef<(HTMLElement | null)[]>([]);
+  const clearTop = () => { for (const el of [top.current, under.current, shade.current, ...nodes.current]) clear(el); };
   // Neue Seite ist da: alte Verschiebung weg und die Unterlage abbauen, noch bevor der Browser malt.
   useLayoutEffect(() => {
     if (!leaving.current) return;
@@ -512,7 +521,7 @@ export function useSwipeBack(enabled: boolean, back: string, routeKey: string) {
     addEventListener('touchcancel', end);
     return () => { if (raf) cancelAnimationFrame(raf); removeEventListener('touchstart', start); removeEventListener('touchmove', move); removeEventListener('touchend', end); removeEventListener('touchcancel', end); };
   }, []);
-  return { dragging: shown, top, under, shade };
+  return { top, under, shade };
 }
 
 /* ---------------- Zeile seitlich wischen (wie in iOS-Mail) ---------------- */

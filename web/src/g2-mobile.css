@@ -213,11 +213,13 @@
    Oben die aktuelle Seite, die dem Finger folgt; darunter die Seite, zu der es zurückgeht. */
 .m-top { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; z-index: 1; background: var(--g-bg); will-change: auto; }
 .m-top.dragging { will-change: transform; box-shadow: -10px 0 30px rgba(0, 0, 0, 0.35); }
-.m-under { position: absolute; inset: 0; z-index: 0; display: flex; flex-direction: column; background: var(--g-bg); pointer-events: none; transform: translate3d(-28%, 0, 0); will-change: transform; contain: layout paint; }
+.m-base { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+/* Unterlage: bleibt gebaut, ist aber unsichtbar, bis der Finger am Rand aufsetzt (.show). */
+.m-under { position: absolute; inset: 0; z-index: 0; display: flex; flex-direction: column; background: var(--g-bg); pointer-events: none; transform: translate3d(-28%, 0, 0); contain: layout paint; visibility: hidden; }
+.m-under.show { visibility: visible; will-change: transform; }
 /* Abdunkeln über eine eigene Ebene mit opacity statt filter: brightness, das müsste jedes Bild neu gezeichnet werden. */
 .m-shade { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, 0.4); will-change: opacity; }
-/* Darunter muss nichts lebendig sein: Animationen (Plüsch-Gesichter, Puls) stehen, solange gewischt wird. */
-.m-under *, .m-under *::before, .m-under *::after { animation-play-state: paused !important; }
+/* Die Unterlage ist dieselbe Seite wie nach dem Zurückwischen: Animationen laufen normal weiter, sonst sprängen sie danach. */
 .m-under .m-dock { pointer-events: none; }
 
 /* ---------------- Zeile seitlich wischen (SwipeRow) ---------------- */

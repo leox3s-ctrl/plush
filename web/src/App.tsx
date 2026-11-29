@@ -243,28 +243,35 @@ export function App() {
   /* Schmal (iPhone): g2-Hülle mit drei Reitern unten (g2-mobile.tsx). */
   const tab = tabOf(route, arg);
   const onMenu = () => setWsm(!wsm);
-  const mview = home ? <MHome s={s} menu={wsm} onMenu={onMenu} />
-    : route === 'team' ? <MTeam s={s} menu={wsm} onMenu={onMenu} />
-      : agent ? <MAgentView s={s} agent={agent} rest={hiring || grouping ? behind.current : raw} key={agent.id} />
-        : route === 'g' && s.groups?.some((g) => g.id === arg) ? <MGroupView s={s} g={s.groups.find((x) => x.id === arg)!} key={arg} />
-          : <MPage s={s} tab={tab} back={backOf(route, arg, sub, prevRoute.current)} menu={wsm} onMenu={onMenu} key={route + '/' + (arg ?? '')}>{view}</MPage>;
+  /*
+   * Reiter-Seite (Chats, Team) als feste Unterlage: Sie bleibt gebaut, solange du in einem Chat darüber bist,
+   * und ist nach dem Zurückwischen einfach wieder die Seite. Vorher lag beim Wischen eine Kopie darunter, die
+   * danach weggeworfen und neu gebaut wurde (mit allen Einblend-Animationen): kurzer Stillstand mit Ruckeln.
+   */
   const backTo = backOf(route, arg, sub, prevRoute.current);
+  const onBase = home || route === 'team';
+  const baseTab: 'chats' | 'team' | null = home ? 'chats' : route === 'team' ? 'team' : !tab && (backTo === 'chats' || backTo === 'team') ? backTo : null;
+  const mview = onBase ? null
+    : agent ? <MAgentView s={s} agent={agent} rest={hiring || grouping ? behind.current : raw} key={agent.id} />
+      : route === 'g' && s.groups?.some((g) => g.id === arg) ? <MGroupView s={s} g={s.groups.find((x) => x.id === arg)!} key={arg} />
+        : <MPage s={s} tab={tab} back={backTo} menu={wsm} onMenu={onMenu} key={route + '/' + (arg ?? '')}>{view}</MPage>;
   return (
     <div className={'app g2 g2m' + (tab ? ' with-tabs' : '')} ref={appRef}>
       <main className="m-main">
         {offline && <div className="banner" role="status"><span className="bn-dot" />Verbindung unterbrochen · verbinde neu …</div>}
-        {/* Beim Zurückwischen: die Seite, zu der es zurückgeht, liegt schon darunter. */}
-        {swipe.dragging && (
-          <div className="m-under" ref={swipe.under} aria-hidden="true">
-            {/* Nur die Reiter-Seiten lassen sich vorab zeigen; bei anderen Zielen (Liste, Einstellungen, Chat) bleibt die Unterlage leer statt die falsche Seite zu zeigen. */}
-            {backTo === 'team' ? <MTeam s={s} menu={false} onMenu={() => {}} /> : backTo === 'chats' ? <MHome s={s} menu={false} onMenu={() => {}} /> : null}
-            {(backTo === 'team' || backTo === 'chats') && <MTabs s={s} tab={backTo === 'team' ? 'team' : 'chats'} />}
-            <div className="m-shade" ref={swipe.shade} />
+        {baseTab ? (
+          <div className={'m-base' + (onBase ? '' : ' m-under')} ref={onBase ? undefined : swipe.under} aria-hidden={onBase ? undefined : true} key="base">
+            {baseTab === 'team' ? <MTeam s={s} menu={onBase && wsm} onMenu={onMenu} /> : <MHome s={s} menu={onBase && wsm} onMenu={onMenu} />}
+            <MTabs s={s} tab={baseTab} />
+            {!onBase && <div className="m-shade" ref={swipe.shade} />}
           </div>
+        ) : (
+          // Andere Ziele (Liste, Einstellungen): beim Wischen nur eine leere, abgedunkelte Unterlage statt einer falschen Seite.
+          <div className="m-under" ref={swipe.under} aria-hidden="true" key="base"><div className="m-shade" ref={swipe.shade} /></div>
         )}
-        <div className={'m-top' + (swipe.dragging ? ' dragging' : '')} ref={swipe.top}>{mview}</div>
+        {mview && <div className="m-top" ref={swipe.top}>{mview}</div>}
       </main>
-      {tab && <MTabs s={s} tab={tab} />}
+      {tab && !baseTab && <MTabs s={s} tab={tab} />}
       {wsm && <WorkspaceMenu s={s} close={() => setWsm(false)} />}
       {keys && <Shortcuts close={() => setKeys(false)} />}
       {pal && <CommandPalette s={s} agent={agent} close={() => setPal(false)} />}
