@@ -244,7 +244,20 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .plan.hot { border-color: var(--ink); box-shadow: 0 18px 40px -20px rgba(30, 24, 16, 0.25); }
 .hot-tag { align-self: flex-start; margin-bottom: 12px !important; padding: 2px 8px; border-radius: var(--r-sm); background: var(--brand-soft); color: var(--brand-ink); font-size: 12px; font-weight: 500; }
 .price .note { margin-top: 18px !important; }
-.plans.one { grid-template-columns: minmax(0, 420px); }
+.plans.one { grid-template-columns: minmax(0, 420px); justify-content: center; }
+/* Preis in der Mitte: Überschrift, Karte und Hinweis mittig; Plüsch schaut über die Karte */
+.price .price-head { justify-content: center; text-align: center; margin-bottom: calc(36px + 76px); }
+.price .note { margin-inline: auto; text-align: center; }
+.price-stage { position: relative; --s: 118px; }
+.price-stage .plan { position: relative; z-index: 1; height: 100%; }
+.price-stage .peek-top { left: 74%; }
+/* Haken ticken nacheinander ein, sobald der Plüsch aufgetaucht ist (einmalig) */
+.price-stage .plan li { opacity: 0; transform: translateY(4px); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); transition-delay: calc(250ms + var(--i, 0) * 110ms); }
+.price-stage .plan li::before { transform: rotate(-45deg) scale(0); transition: transform 200ms var(--ease-out); transition-delay: calc(330ms + var(--i, 0) * 110ms); }
+.price-stage:has(.peek.seen) .plan li { opacity: 1; transform: none; }
+.price-stage:has(.peek.seen) .plan li::before { transform: rotate(-45deg) scale(1); }
+@media (prefers-reduced-motion: reduce) { .price-stage .plan li, .price-stage .plan li::before { transition: none; } }
+:root[data-motion='calm'] :is(.price-stage .plan li, .price-stage .plan li::before) { transition: none; }
 .plans.one .for { min-height: 0; }
 @media (max-width: 1080px) { .plans:not(.one) { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .plans { grid-template-columns: 1fr; } }

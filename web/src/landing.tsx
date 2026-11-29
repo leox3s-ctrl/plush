@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/eb-garamond';
@@ -541,6 +541,7 @@ function Landing() {
   const [view, setView] = useState<View | null>(null);
   const [signedIn, setSignedIn] = useState(false);
   const [endHappy, setEndHappy] = useState(false);
+  const [priceHappy, setPriceHappy] = useState(false);
 
   useEffect(() => {
     void sb?.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
@@ -635,13 +636,18 @@ function Landing() {
               </div>
             </div>
             <div className="plans one">
+              {/* Plüsch schaut über die Karte und freut sich, wenn der Zeiger auf dem Knopf liegt; Haken ticken nacheinander ein */}
+              <div className="price-stage">
+              <Peek color="teal" mood={priceHappy ? 'happy' : 'idle'} look="-0.4,1.3" />
               <article className="plan hot">
                 <h3>{t('Lizenz')}</h3><p className="for">{t('Ein Preis für dein ganzes Team.')}</p>
                 <p className="amt"><b>{t('10 €')}</b> <span>{t('einmalig')}</span></p>
                 <p className="setup">{t('14 Tage kostenlos testen, ohne Kreditkarte')}</p>
-                <ul>{LICENSE_ITEMS.map((it) => <li key={it}>{it}</li>)}</ul>
-                <button className="btn wide dark" {...cta('register')}>{t('Kostenlos testen')}</button>
+                <ul>{LICENSE_ITEMS.map((it, i) => <li key={it} style={{ '--i': i } as CSSProperties}>{it}</li>)}</ul>
+                <button className="btn wide dark" {...cta('register')} onPointerEnter={() => setPriceHappy(true)} onPointerLeave={() => setPriceHappy(false)}
+                  onFocus={() => setPriceHappy(true)} onBlur={() => setPriceHappy(false)}>{t('Kostenlos testen')}</button>
               </article>
+              </div>
             </div>
             <p className="note">{t('Die Lizenz kaufst du in der App, einmalig pro Team. Die Kosten für die KI-Modelle zahlst du direkt bei deinem Anbieter.')}</p>
           </div>
