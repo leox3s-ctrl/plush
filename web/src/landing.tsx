@@ -59,7 +59,7 @@ function LogoBand() {
     <div className="works">
       <div className="logo-band" role="img" aria-label={t('Verbindet sich mit Gmail, Google Kalender, Notion, Slack, Pipedrive, Qonto, Stripe, LinkedIn und rund 170 weiteren Diensten.')}>
         <div className="logo-run" aria-hidden="true">
-          {[...LOGOS, ...LOGOS].map(([f, name], i) => <span className="logo-tile" key={i} title={name}><img src={`/logos/${f}`} alt="" width={22} height={22} loading="lazy" draggable={false} /></span>)}
+          {[...LOGOS, ...LOGOS].map(([f, name], i) => <span className="logo-tile" key={i} title={name}><img src={`/logos/${f}`} alt="" width={34} height={34} loading="lazy" draggable={false} /></span>)}
         </div>
       </div>
       <p>{t('Rund 170 Dienste lassen sich verbinden.')}</p>
