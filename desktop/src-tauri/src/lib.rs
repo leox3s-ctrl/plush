@@ -1,4 +1,4 @@
-//! Teamwerk für den Mac: ein dünner Client für den eigenen Teamwerk-Server.
+//! Plüsch für den Mac: ein dünner Client für den eigenen Plüsch-Server.
 //!
 //! - Hauptfenster: lädt `<server>/app`, also genau die Web-App mit ihrer Anmeldung.
 //! - Menüleiste: Fenster `tray` lädt `<server>/app/tray` und bleibt versteckt offen. Es hält die
@@ -65,7 +65,7 @@ pub(crate) fn l(de: &'static str, en: &'static str) -> &'static str {
 
 /// Name der App: auf Englisch „Plush“.
 pub(crate) fn app_name() -> &'static str {
-    l("Teamwerk", "Plush")
+    l("Plüsch", "Plush")
 }
 
 #[cfg(target_os = "macos")]
@@ -195,7 +195,7 @@ fn is_loopback(u: &Url) -> bool {
 fn normalize(input: &str) -> Result<Url, String> {
     let t = input.trim().trim_end_matches('/');
     if t.is_empty() {
-        return Err(l("Gib die Adresse deines Teamwerk-Servers ein.", "Enter the address of your Plush server.").into());
+        return Err(l("Gib die Adresse deines Plüsch-Servers ein.", "Enter the address of your Plush server.").into());
     }
     let with = if t.contains("://") { t.to_string() } else { format!("https://{t}") };
     let u = Url::parse(&with).map_err(|_| l("Das ist keine gültige Adresse.", "That's not a valid address.").to_string())?;
@@ -212,7 +212,7 @@ fn origin_of(u: &Url) -> String {
     u.origin().ascii_serialization()
 }
 
-/// Prüft, ob unter der Adresse ein Teamwerk läuft und ob die Anmeldung an ist.
+/// Prüft, ob unter der Adresse ein Plüsch läuft und ob die Anmeldung an ist.
 fn probe(base: &Url) -> Result<ServerInfo, String> {
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(8)).redirects(3).build();
     let unreachable = |e: ureq::Error| match e {
@@ -221,9 +221,9 @@ fn probe(base: &Url) -> Result<ServerInfo, String> {
     };
     let page = agent.get(base.join("app").unwrap().as_str()).call().map_err(unreachable)?;
     let body = page.into_string().unwrap_or_default();
-    // Seitentitel „Teamwerk …“ (auf Englisch ggf. „Plush …“).
-    if !body.contains("<title>Teamwerk") && !body.contains("<title>Plush") {
-        return Err(l("Unter dieser Adresse läuft kein Teamwerk.", "There's no Plush running at this address.").into());
+    // Seitentitel „Plüsch …“ (auf Englisch ggf. „Plush …“).
+    if !body.contains("<title>Plüsch") && !body.contains("<title>Teamwerk") && !body.contains("<title>Plush") {
+        return Err(l("Unter dieser Adresse läuft kein Plüsch.", "There's no Plush running at this address.").into());
     }
     let auth = match agent.get(base.join("api/state").unwrap().as_str()).call() {
         Ok(_) => false,
@@ -294,11 +294,11 @@ fn show_host(app: &AppHandle, online: Option<bool>) {
     let host = server_host(app);
     let (title, tip, item) = match (&host, online) {
         (None, _) => (app_name().to_string(), app_name().to_string(), l("Kein Server eingetragen", "No server set").to_string()),
-        (Some(h), Some(false)) if german() => (format!("Teamwerk · getrennt · {h}"), format!("Teamwerk · {h} nicht erreichbar"), format!("Getrennt von {h}")),
+        (Some(h), Some(false)) if german() => (format!("Plüsch · getrennt · {h}"), format!("Plüsch · {h} nicht erreichbar"), format!("Getrennt von {h}")),
         (Some(h), Some(false)) => (format!("Plush · offline · {h}"), format!("Plush · can't reach {h}"), format!("Disconnected from {h}")),
-        (Some(h), Some(true)) if german() => (format!("Teamwerk · {h}"), format!("Teamwerk · {h}"), format!("Verbunden mit {h}")),
+        (Some(h), Some(true)) if german() => (format!("Plüsch · {h}"), format!("Plüsch · {h}"), format!("Verbunden mit {h}")),
         (Some(h), Some(true)) => (format!("Plush · {h}"), format!("Plush · {h}"), format!("Connected to {h}")),
-        (Some(h), None) if german() => (format!("Teamwerk · {h}"), format!("Teamwerk · {h}"), format!("Verbinde mit {h} …")),
+        (Some(h), None) if german() => (format!("Plüsch · {h}"), format!("Plüsch · {h}"), format!("Verbinde mit {h} …")),
         (Some(h), None) => (format!("Plush · {h}"), format!("Plush · {h}"), format!("Connecting to {h} …")),
     };
     if let Some(w) = app.get_webview_window("main") {
@@ -547,7 +547,7 @@ fn open_settings_window(app: &AppHandle) {
     }
     let (h1, h2) = (app.clone(), app.clone());
     let res = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
-        .title(l("Teamwerk · Einstellungen", "Plush · Settings"))
+        .title(l("Plüsch · Einstellungen", "Plush · Settings"))
         .theme(Some(tauri::Theme::Dark))
         .background_color(tauri::window::Color(15, 15, 16, 255))
         .inner_size(480.0, 720.0)
@@ -561,7 +561,7 @@ fn open_settings_window(app: &AppHandle) {
     }
 }
 
-/// Menüleiste oben: Teamwerk-Menü mit Verbindungsstatus und Einstellungen (⌘,), dazu Bearbeiten
+/// Menüleiste oben: Plüsch-Menü mit Verbindungsstatus und Einstellungen (⌘,), dazu Bearbeiten
 /// (Kopieren und Einfügen in Feldern), Ansicht und Fenster.
 fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let host = MenuItem::with_id(app, "app-host", l("Nicht verbunden", "Not connected"), true, None::<&str>)?;
@@ -573,7 +573,7 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         app_name(),
         true,
         &[
-            &PredefinedMenuItem::about(app, Some(l("Über Teamwerk", "About Plush")), None)?,
+            &PredefinedMenuItem::about(app, Some(l("Über Plüsch", "About Plush")), None)?,
             &PredefinedMenuItem::separator(app)?,
             &host,
             &disconnect,
@@ -581,12 +581,12 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::services(app, Some(l("Dienste", "Services")))?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::hide(app, Some(l("Teamwerk ausblenden", "Hide Plush")))?,
+            &PredefinedMenuItem::hide(app, Some(l("Plüsch ausblenden", "Hide Plush")))?,
             &PredefinedMenuItem::hide_others(app, Some(l("Andere ausblenden", "Hide Others")))?,
             &PredefinedMenuItem::show_all(app, Some(l("Alle einblenden", "Show All")))?,
             &PredefinedMenuItem::separator(app)?,
             // Eigener Eintrag: Das vordefinierte Beenden würde am „in der Menüleiste bleiben“ hängen bleiben.
-            &MenuItem::with_id(app, "app-quit", l("Teamwerk beenden", "Quit Plush"), true, Some("CmdOrCtrl+Q"))?,
+            &MenuItem::with_id(app, "app-quit", l("Plüsch beenden", "Quit Plush"), true, Some("CmdOrCtrl+Q"))?,
         ],
     )?;
     let edit = Submenu::with_items(
@@ -625,10 +625,10 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         &[
             &host,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "open", l("Teamwerk öffnen", "Open Plush"), true, None::<&str>)?,
+            &MenuItem::with_id(app, "open", l("Plüsch öffnen", "Open Plush"), true, None::<&str>)?,
             &MenuItem::with_id(app, "settings", l("Einstellungen …", "Settings …"), true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "quit", l("Teamwerk beenden", "Quit Plush"), true, Some("CmdOrCtrl+Q"))?,
+            &MenuItem::with_id(app, "quit", l("Plüsch beenden", "Quit Plush"), true, Some("CmdOrCtrl+Q"))?,
         ],
     )?;
     TrayIconBuilder::with_id(TRAY_ID)
@@ -858,8 +858,8 @@ fn quit(app: AppHandle) {
 
 pub fn run() {
     tauri::Builder::default()
-        // Zweiter Start: das laufende Teamwerk nach vorn holen statt ein zweites zu öffnen.
-        // Mit --tray (open -a Teamwerk --args --tray) öffnet sich das Menüleisten-Fenster, etwa für Kurzbefehle.
+        // Zweiter Start: das laufende Plüsch nach vorn holen statt ein zweites zu öffnen.
+        // Mit --tray (open -a Plüsch --args --tray) öffnet sich das Menüleisten-Fenster, etwa für Kurzbefehle.
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if args.iter().any(|a| a == "--tray") {
                 toggle_tray(app)
@@ -913,12 +913,12 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("Teamwerk konnte nicht starten")
+        .expect("Plüsch konnte nicht starten")
         .run(|app, ev| match ev {
             // Klick aufs Dock-Symbol bei verstecktem Fenster.
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => show_main(app, None),
-            // Alle Fenster zu heißt nicht beenden: Teamwerk bleibt in der Menüleiste.
+            // Alle Fenster zu heißt nicht beenden: Plüsch bleibt in der Menüleiste.
             RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
             _ => {}
         });

@@ -7,7 +7,7 @@ const en: Dict = {
   "Du": "You",
   "{name} schreibt …": "{name} is typing …",
   "Gruppenchat": "Group chat",
-  "Profil und Teamwerk": "Profile and Plush",
+  "Profil und Plüsch": "Profile and Plush",
   "Postfach, {n} offen": "Inbox, {n} open",
   "Postfach": "Inbox",
   "Neu": "New",

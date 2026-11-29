@@ -114,7 +114,7 @@ const en: Dict = {
   'Ein neues Gespräch ändert daran nichts; weniger freigegebene Verbindungen oder kürzeres Wissen schon.': "A new conversation won't change that; fewer enabled Connections or shorter Knowledge will.",
   'Verbindungen ansehen': 'View Connections',
   'Verstanden': 'Got it',
-  'Teamwerk': 'Plush',
+  'Plüsch': 'Plush',
   'Auf diese Nachricht antworten': 'Reply to this message',
   'Automatisch verschriftet': 'Transcribed automatically',
   'Reaktion von {name}: {r}': 'Reaction from {name}: {r}',

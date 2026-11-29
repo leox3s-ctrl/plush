@@ -1,5 +1,5 @@
 /**
- * Letzter Stand der App auf dem Gerät (IndexedDB). Beim Start zeigt Teamwerk ihn sofort an, statt auf /api/state
+ * Letzter Stand der App auf dem Gerät (IndexedDB). Beim Start zeigt Plüsch ihn sofort an, statt auf /api/state
  * zu warten; der frische Stand vom Server ersetzt ihn, sobald er da ist. Gehört immer zu einer Anmeldung:
  * Ein anderer Login auf demselben Gerät sieht nie die Daten der vorigen Person.
  */

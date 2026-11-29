@@ -5,7 +5,7 @@ import { go, act, calm, toast } from './bus';
 import { t } from './i18n';
 
 /* Einstellungsgespräch: describe the job in a sentence, the new colleague takes shape while you type,
-   Teamwerk drafts a job profile you can still edit, and a stamp seals the hire. */
+   Plüsch drafts a job profile you can still edit, and a stamp seals the hire. */
 
 type Kind = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
 type Idea = { name: string; why: string; sentence: string; tools: string[]; kind: Kind; time: string; color?: string; tpl?: (typeof TEMPLATES)[number] };

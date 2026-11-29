@@ -3,7 +3,7 @@
  * Every address comes from the MCP registry and was checked against the server's OAuth metadata (Nov 2026).
  *
  * auth:
- * - oauth: Teamwerk registers itself with the service (dynamic client registration). One click, then the service's login.
+ * - oauth: Plüsch registers itself with the service (dynamic client registration). One click, then the service's login.
  * - app:   the service has no self-registration. You create an OAuth app there and enter client ID and secret once.
  * - none:  public, no login.
  * - fields: a few values from the service's developer portal (e.g. WhatsApp: phone number ID and token).
@@ -12,8 +12,8 @@
  * - google: Gmail per Google-Login, IMAP/SMTP with XOAUTH2 (server/google.ts). One click, any number of accounts.
  * - composio: login through Composio's own app for the service (server/composio.ts). Only offered when the server has
  *   COMPOSIO_API_KEY. Entries with auth 'app' and a composio toolkit become one click instead of your own app.
- * google: true = Google service. With Teamwerk's own Google client (GOOGLE_CLIENT_ID/SECRET) it is one click instead of your own app.
- * native: built into Teamwerk (server/native.ts) because the service has no MCP server of its own.
+ * google: true = Google service. With Plüsch's own Google client (GOOGLE_CLIENT_ID/SECRET) it is one click instead of your own app.
+ * native: built into Plüsch (server/native.ts) because the service has no MCP server of its own.
  * - cookie: LinkedIn-Konto (server/linkedin.ts). Log in with your LinkedIn account (or paste the session cookie); agents act as your account.
  */
 import { t } from './i18n/index.ts';
@@ -21,12 +21,12 @@ import { t } from './i18n/index.ts';
 export type Audience = 'business' | 'creator' | 'life';
 export type CatalogEntry = {
   id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox' | 'google' | 'composio' | 'cookie';
-  /** Google service: uses Teamwerk's Google client when the server has one (server/google.ts). */
+  /** Google service: uses Plüsch's Google client when the server has one (server/google.ts). */
   google?: boolean;
   /** Composio-Toolkit des Dienstes (server/composio.ts). Bei Google-Diensten ohne eigenen Google-Client und bei Einträgen mit
    *  auth 'app' läuft die Anmeldung darüber, sobald der Server COMPOSIO_API_KEY hat. */
   composio?: string;
-  /** Not offered on this server yet (Google service without Teamwerk's Google client). The tile shows "Bald verfügbar". */
+  /** Not offered on this server yet (Google service without Plüsch's Google client). The tile shows "Bald verfügbar". */
   soon?: boolean;
   /** A few words for the tile. */
   short: string;
@@ -52,7 +52,7 @@ export const CATEGORIES = [
 ] as const;
 
 const GOOGLE_SETUP = 'https://console.cloud.google.com/apis/credentials';
-const GOOGLE_NOTE = 'Auf diesem Server ist noch kein Google-Client für Teamwerk eingerichtet (GOOGLE_CLIENT_ID, siehe README). Bis dahin: eigenen OAuth-Client vom Typ „Webanwendung“ in der Google Cloud Console anlegen und die Weiterleitungsadresse eintragen.';
+const GOOGLE_NOTE = 'Auf diesem Server ist noch kein Google-Client für Plüsch eingerichtet (GOOGLE_CLIENT_ID, siehe README). Bis dahin: eigenen OAuth-Client vom Typ „Webanwendung“ in der Google Cloud Console anlegen und die Weiterleitungsadresse eintragen.';
 const GOOGLE_PARAMS = { access_type: 'offline', prompt: 'consent' };
 
 const ALL: Audience[] = ['business', 'creator', 'life'], BIZ: Audience[] = ['business'], LIFE: Audience[] = ['life'];
@@ -63,7 +63,7 @@ export const CATALOG: CatalogEntry[] = [
   // Büro & Kalender
   { id: 'gmail-imap', name: 'Gmail', short: 'Ein Klick mit deinem Google-Konto', cat: 'Büro & Kalender', url: '', auth: 'google', google: true, composio: 'gmail', for: ['business', 'creator', 'life'],
     does: 'Liest und sortiert dein Gmail-Postfach, speichert Anhänge, legt Antworten als Entwurf an und verschickt nach deinem Ja.',
-    note: 'Anmeldung über Google, kein Passwort. Teamwerk bekommt vollen Zugriff auf das Postfach (IMAP/SMTP); Agenten löschen trotzdem nichts und senden nur nach deinem Ja. Bei Google-Workspace-Konten muss der Admin IMAP und Drittanbieter-Apps erlauben.' },
+    note: 'Anmeldung über Google, kein Passwort. Plüsch bekommt vollen Zugriff auf das Postfach (IMAP/SMTP); Agenten löschen trotzdem nichts und senden nur nach deinem Ja. Bei Google-Workspace-Konten muss der Admin IMAP und Drittanbieter-Apps erlauben.' },
   { id: 'imap', name: 'E-Mail-Postfach', short: 'Jedes Postfach per IMAP, z. B. GMX, Web.de, IONOS', cat: 'Büro & Kalender', url: '', auth: 'mailbox', for: ['business', 'creator', 'life'],
     does: 'Liest und sortiert dein Postfach, speichert Anhänge, legt Antworten als Entwurf an und verschickt nach deinem Ja.',
     note: 'Viele Anbieter verlangen ein App-Passwort statt deines normalen Passworts, oder dass IMAP in den Einstellungen eingeschaltet ist. Outlook.com und Microsoft 365 erlauben keine Anmeldung per Passwort mehr.' },

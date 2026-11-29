@@ -1,4 +1,4 @@
-# Teamwerk
+# Plüsch
 
 Ein Team aus KI-Agenten, das auf deinem Claude-Abo oder einem API-Key läuft.
 
@@ -46,12 +46,12 @@ Authentication → URL Configuration die Site URL setzen und `<deine-domain>/**`
 erlauben (lokal zusätzlich `http://localhost:4321/**`). Für echten Mailversand eigenes SMTP
 hinterlegen, der eingebaute Versand von Supabase schafft nur wenige Mails pro Stunde.
 
-Ohne die Variablen läuft Teamwerk wie bisher ohne Anmeldung, dann aber nur auf `127.0.0.1`.
+Ohne die Variablen läuft Plüsch wie bisher ohne Anmeldung, dann aber nur auf `127.0.0.1`.
 
 ## Mitglieder
 
 Auf der Seite „Mitglieder“ (Seitenleiste oben) lädt ein Admin weitere Menschen per E-Mail ein (`web/src/members.tsx`,
-Endpunkte `/api/members` in `server/index.ts`). Teamwerk verschickt keine Mail: der Einladungslink
+Endpunkte `/api/members` in `server/index.ts`). Plüsch verschickt keine Mail: der Einladungslink
 (`/app?einladung=1`) landet in der Zwischenablage. Wer sich mit der eingeladenen Adresse registriert und sie
 bestätigt, ist drin. Die Liste liegt in `data/db.json`.
 
@@ -64,7 +64,7 @@ der Server; Log, Chat und Freigaben zeigen mit Anmeldung den Namen statt „Du�
 ## Mehrere Teams (eigene Konten)
 
 Auf dem Server läuft vorn das Gateway (`server/gateway.ts`, `npm run gateway`). Wer sich neu registriert und
-noch in keinem Team ist, bekommt ein eigenes, leeres Team: einen eigenen Teamwerk-Prozess mit eigenem
+noch in keinem Team ist, bekommt ein eigenes, leeres Team: einen eigenen Plüsch-Prozess mit eigenem
 Datenordner (`/var/lib/teamwerk-teams/<kennung>`), eigenem Claude-Code-Ordner und eigenen Agenten-Rechnern.
 Das Gateway prüft das Supabase-Token, sucht das Team (eigenes zuerst, dann Einladungen) und reicht die Anfrage
 durch, auch Live-Updates und die Live-Ansicht. Webhooks und OAuth-Rückwege tragen die Team-Kennung vorn
@@ -84,8 +84,8 @@ durch, auch Live-Updates und die Live-Ansicht. Webhooks und OAuth-Rückwege trag
 ## Google-Dienste per Google-Login
 
 Gmail, Google Kalender, Google Drive und Gmail (Google-MCP) verbinden sich mit einem Klick: Google-Konto
-wählen, Zugriff erlauben, fertig. Dafür hat Teamwerk einen eigenen OAuth-Client bei Google. Ohne ihn
-fällt Teamwerk auf „eigene App eintragen“ zurück und der Gmail-Eintrag meldet, dass er fehlt.
+wählen, Zugriff erlauben, fertig. Dafür hat Plüsch einen eigenen OAuth-Client bei Google. Ohne ihn
+fällt Plüsch auf „eigene App eintragen“ zurück und der Gmail-Eintrag meldet, dass er fehlt.
 
 - **Gmail** (`server/google.ts`) läuft über IMAP/SMTP mit XOAUTH2, also mit denselben Werkzeugen wie jedes
   andere Postfach (`server/mail.ts`): lesen, verschieben, Entwürfe, senden nach Freigabe.
@@ -93,9 +93,9 @@ fällt Teamwerk auf „eigene App eintragen“ zurück und der Gmail-Eintrag mel
 - Refresh-Tokens liegen in `data/secrets.json` (`googleTokens` bzw. `connectorOAuth`), nie im Browser.
   Access-Tokens werden kurz vor Ablauf erneuert. „Entfernen“ widerruft den Zugriff bei Google.
 
-### Einrichten in der Google Cloud Console (einmal pro Teamwerk-Installation)
+### Einrichten in der Google Cloud Console (einmal pro Plüsch-Installation)
 
-1. Auf [console.cloud.google.com](https://console.cloud.google.com) ein Projekt anlegen, z. B. „Teamwerk“.
+1. Auf [console.cloud.google.com](https://console.cloud.google.com) ein Projekt anlegen, z. B. „Plüsch“.
 2. Unter „APIs & Dienste › Bibliothek“ aktivieren: Gmail API, Google Calendar API, Google Drive API.
    Meldet ein Dienst später „API not enabled“, steht in der Meldung, was noch fehlt.
 3. „Google Auth Platform › Branding“: App-Name, Support-Adresse. „Zielgruppe“: Extern, Status „Testen“,
@@ -127,15 +127,15 @@ Variablen steht nur im Server-Log.
   zugelassenen Prüfer. Das kostet Geld und dauert Wochen. Kalender ist nur *sensibel* (Verifizierung ohne Audit),
   `drive.file` ist unkritisch.
 - **Breiter Gmail-Bereich**: IMAP/SMTP geht nur mit `https://mail.google.com/` (voller Zugriff, auch
-  endgültiges Löschen; Teamwerk-Agenten löschen trotzdem nichts). Google fragt bei der Prüfung nach dem
+  endgültiges Löschen; Plüsch-Agenten löschen trotzdem nichts). Google fragt bei der Prüfung nach dem
   engsten Bereich. Verlangen sie `gmail.modify` + `gmail.send`, muss `server/mail.ts` für Gmail auf die
   Gmail-API umgebaut werden. Am Audit ändert das nichts, auch diese Bereiche sind eingeschränkt.
 - **Google Workspace**: Der Admin kann Drittanbieter-Apps oder IMAP sperren, dann scheitert die Anmeldung
-  mit einer Meldung in Teamwerk.
+  mit einer Meldung in Plüsch.
 
 ### Ohne eigenen Google-Client: Composio
 
-Statt eines eigenen OAuth-Clients kann Teamwerk Composio (composio.dev) nutzen. Composio hat eigene, geprüfte
+Statt eines eigenen OAuth-Clients kann Plüsch Composio (composio.dev) nutzen. Composio hat eigene, geprüfte
 Apps; Gmail, Google Kalender und Google Drive sind dann für alle im Team ein Klick: „Verbinden“,
 Google-Konto wählen, fertig. Von Composio sehen die Nutzer nichts (`server/composio.ts`).
 
@@ -151,7 +151,7 @@ diese Einträge ausgeblendet.
 - Der Key bleibt auf dem Server. Er geht nur als Header an Composio, nie in den Browser oder zu den Agenten.
 - Composio erfährt keine Namen, nur eine zufällige Kennung dieser Installation. „Entfernen“ löscht das Konto
   bei Composio und widerruft den Zugriff beim Dienst.
-- Werkzeugaufrufe laufen über Teamwerks Freigaben wie bei jeder anderen Verbindung.
+- Werkzeugaufrufe laufen über die Freigaben von Plüsch wie bei jeder anderen Verbindung.
 - **Datenschutz:** Mails, Termine, Dateien und alle anderen Zugriffe über Composio laufen in den USA. Für Kunden braucht es einen
   AVV mit Composio und eine abgesicherte Übermittlung in die USA.
 
@@ -166,7 +166,7 @@ Ein Befehl liest und schreibt nur im eigenen Arbeitsordner, sieht weder `data/`,
 zu laufen. Unter Linux deshalb vorher: `sudo apt install bubblewrap socat`.
 
 **Eigener Rechner** (Werkzeug `computer`, ersetzt „Befehle“): Jeder Agent bekommt einen Docker-Container mit
-Linux-Desktop, Chromium, Python und Node (`server/computer.ts`, Image aus `computer/`). Teamwerk, die Schlüssel und
+Linux-Desktop, Chromium, Python und Node (`server/computer.ts`, Image aus `computer/`). Plüsch, die Schlüssel und
 der Freiraum bleiben auf dem Host, im Container laufen nur die Werkzeuge (`shell`, `screenshot`, `click`, `type`,
 `key`, `scroll`, `open_url`). Eingehängt ist nur der eigene Arbeitsordner. Der Container startet beim ersten Aufruf
 und hält nach 10 Minuten ohne Aufruf an; das Löschen des Agenten entfernt ihn.

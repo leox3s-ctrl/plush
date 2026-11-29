@@ -11,7 +11,7 @@ import { googleClient } from './google.ts';
 import { scoped } from './tenant.ts';
 import { t as tr } from './i18n/index.ts';
 
-const UA = { 'user-agent': 'Teamwerk' };
+const UA = { 'user-agent': 'Plusch' };
 const TIMEOUT = 15000;
 type Meta = Record<string, any>;
 type Pending = { connectorId: string; verifier: string; pkce: boolean; redirectUri: string; resource: string; tokenEndpoint: string; clientId: string; clientSecret?: string; authMethod?: string; issuer: string; at: number };
@@ -37,7 +37,7 @@ export async function discover(mcpUrl: string) {
     const r = await fetch(mcpUrl, {
       method: 'POST', signal: AbortSignal.timeout(TIMEOUT),
       headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...UA },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Teamwerk', version: '1' } } }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Plüsch', version: '1' } } }),
     });
     hinted = r.headers.get('www-authenticate')?.match(/resource_metadata="([^"]+)"/)?.[1] ?? '';
     await r.body?.cancel().catch(() => {});
@@ -59,24 +59,24 @@ async function register(as: Meta, redirectUri: string): Promise<Pick<OAuthGrant,
     try {
       const r = await fetch(as.registration_endpoint, {
         method: 'POST', signal: AbortSignal.timeout(TIMEOUT), headers: { 'content-type': 'application/json', accept: 'application/json', ...UA },
-        body: JSON.stringify({ client_name: 'Teamwerk', redirect_uris: [redirectUri], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: method }),
+        body: JSON.stringify({ client_name: 'Plüsch', redirect_uris: [redirectUri], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: method }),
       });
       if (!r.ok) continue;
       const j = await r.json();
       if (j.client_id) return { clientId: j.client_id, clientSecret: j.client_secret, authMethod: j.token_endpoint_auth_method ?? method };
     } catch {}
   }
-  throw new Error(tr('Teamwerk konnte sich bei diesem Dienst nicht als App registrieren.'));
+  throw new Error(tr('Plüsch konnte sich bei diesem Dienst nicht als App registrieren.'));
 }
 
-/** Öffentliche Adresse von Teamwerks Client-Metadaten. Nur über https und nicht lokal, denn der Dienst lädt das Dokument selbst. */
+/** Öffentliche Adresse der Client-Metadaten von Plüsch. Nur über https und nicht lokal, denn der Dienst lädt das Dokument selbst. */
 export function clientMetadataUrl(origin: string): string | '' {
   const u = new URL(origin);
   return u.protocol === 'https:' && !/^(localhost|127\.|\[::1\])/.test(u.hostname) && !u.hostname.endsWith('.localhost') ? `${origin}/api/oauth/client-metadata` : '';
 }
 /** Das Dokument hinter clientMetadataUrl: die client_id muss genau seine eigene Adresse sein. */
 export const clientMetadata = (origin: string) => ({
-  client_id: `${origin}/api/oauth/client-metadata`, client_name: 'Teamwerk', client_uri: origin,
+  client_id: `${origin}/api/oauth/client-metadata`, client_name: 'Plüsch', client_uri: origin,
   redirect_uris: [`${origin}/api/oauth/callback`], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none',
 });
 
@@ -110,14 +110,14 @@ export async function startLogin(con: Connector, origin: string): Promise<string
     : await discover(con.url);
   const pkce = entry?.endpoints?.pkce ?? true;
   const g: OAuthGrant = { ...(secrets().connectorOAuth?.[con.id] ?? {}) };
-  // Google services use Teamwerk's own Google client if the server has one (unless you entered your own app).
+  // Google services use Plüsch's own Google client if the server has one (unless you entered your own app).
   const gc = entry?.google && !g.manual ? googleClient() : null;
   if (gc) Object.assign(g, { clientId: gc.id, clientSecret: gc.secret, authMethod: 'client_secret_post' });
   // A client registered for another redirect address (e.g. local vs. VPS) or another issuer can't be reused.
   const dynamic = g.clientId && !g.manual && !gc;
   if (dynamic && (g.redirectUri !== redirectUri || g.issuer !== d.issuer)) { delete g.clientId; delete g.clientSecret; delete g.authMethod; }
   if (!g.clientId) {
-    // Erst Selbstregistrierung; lehnt der Dienst sie ab (Vercel lässt nur geprüfte Adressen zu) oder hat keine, weist sich Teamwerk
+    // Erst Selbstregistrierung; lehnt der Dienst sie ab (Vercel lässt nur geprüfte Adressen zu) oder hat keine, weist sich Plüsch
     // mit seinem Metadaten-Dokument aus (Client ID Metadata Document): die client_id ist dann dessen öffentliche https-Adresse.
     const cimd = d.as.client_id_metadata_document_supported === true && clientMetadataUrl(origin);
     const reg = d.as.registration_endpoint ? await register(d.as, redirectUri).catch((e: Error) => e) : null;
@@ -206,14 +206,14 @@ async function refresh(con: Connector): Promise<string | null> {
   }
 }
 
-/* Header, die Teamwerk oder das MCP-Protokoll selbst setzen. Ein Token darin würde die Verbindung zerlegen. */
+/* Header, die Plüsch oder das MCP-Protokoll selbst setzen. Ein Token darin würde die Verbindung zerlegen. */
 const RESERVED = new Set(['host', 'content-type', 'content-length', 'accept', 'connection', 'transfer-encoding', 'cookie', 'user-agent', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id']);
 /** Header-Name für den Token einer eigenen Verbindung. undefined = Standard (Authorization: Bearer), Text = Fehlermeldung. */
 export function parseTokenHeader(v: unknown): { name?: string } | string {
   const n = String(v ?? '').trim().replace(/:$/, '');
   if (!n || n.toLowerCase() === 'authorization') return {};
   if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(n)) return tr('Der Header-Name darf nur Buchstaben, Ziffern und Bindestriche enthalten, z. B. x-api-key.');
-  if (RESERVED.has(n.toLowerCase())) return tr('Den Header „{name}“ setzt Teamwerk selbst. Nimm einen anderen.', { name: n });
+  if (RESERVED.has(n.toLowerCase())) return tr('Den Header „{name}“ setzt Plüsch selbst. Nimm einen anderen.', { name: n });
   return { name: n };
 }
 

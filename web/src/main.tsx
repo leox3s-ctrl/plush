@@ -23,7 +23,7 @@ import { t } from './i18n';
 class Crash extends Component<{ children: ReactNode }, { err: Error | null }> {
   state = { err: null as Error | null };
   static getDerivedStateFromError(err: Error) { return { err }; }
-  componentDidCatch(err: Error) { console.error('Teamwerk ist abgestürzt:', err); }
+  componentDidCatch(err: Error) { console.error('Plüsch ist abgestürzt:', err); }
   render() {
     if (!this.state.err) return this.props.children;
     return (

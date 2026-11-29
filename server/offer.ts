@@ -48,7 +48,7 @@ export function offerConnection(agent: Agent, service: string, why?: string): { 
     const name = service.trim().slice(0, 40);
     return {
       card: { kind: 'connect', name, state: 'missing', text: t('{name} verbinden', { name }), ...(reason ? { why: reason } : {}) },
-      reply: `${name} gibt es in Teamwerk nicht als fertigen Dienst. Unter deiner Antwort steht jetzt eine Karte, mit der der Mensch eine eigene MCP-Adresse für ${name} hinterlegen kann. Sag ihm das in einem Satz, ohne die Schritte aufzuzählen.`,
+      reply: `${name} gibt es in Plüsch nicht als fertigen Dienst. Unter deiner Antwort steht jetzt eine Karte, mit der der Mensch eine eigene MCP-Adresse für ${name} hinterlegen kann. Sag ihm das in einem Satz, ohne die Schritte aufzuzählen.`,
     };
   }
   const mine = db.connectors.filter((c) => c.catalogId === e.id);
@@ -59,6 +59,6 @@ export function offerConnection(agent: Agent, service: string, why?: string): { 
     card: { kind: 'connect', catalogId: e.id, name: t(e.name), state, text: t('{name} verbinden', { name: t(e.name) }), ...(reason ? { why: reason } : {}) },
     reply: state === 'grant'
       ? `${e.name} ist verbunden, aber nicht für dich freigegeben. Unter deiner Antwort steht jetzt ein Knopf, mit dem der Mensch es für dich freigibt. Sag ihm das in einem Satz und warte. Danach bekommst du die Werkzeuge im nächsten Lauf.`
-      : `Unter deiner Antwort steht jetzt ein Knopf „${e.name} verbinden“. Der Mensch meldet sich damit an, die Verbindung wird dabei für dich freigegeben. Sag ihm das in einem Satz, ohne die Schritte in Teamwerk aufzuzählen, und warte. Danach bekommst du die Werkzeuge im nächsten Lauf.`,
+      : `Unter deiner Antwort steht jetzt ein Knopf „${e.name} verbinden“. Der Mensch meldet sich damit an, die Verbindung wird dabei für dich freigegeben. Sag ihm das in einem Satz, ohne die Schritte in Plüsch aufzuzählen, und warte. Danach bekommst du die Werkzeuge im nächsten Lauf.`,
   };
 }

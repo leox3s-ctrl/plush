@@ -1,6 +1,6 @@
 /**
  * LinkedIn-Konto: Agenten arbeiten als dein eigenes LinkedIn-Konto, über die Web-Schnittstelle (Voyager), die auch
- * linkedin.com im Browser benutzt. Ohne Drittanbieter: Teamwerk spricht direkt mit www.linkedin.com.
+ * linkedin.com im Browser benutzt. Ohne Drittanbieter: Plüsch spricht direkt mit www.linkedin.com.
  *
  * Anmeldung mit E-Mail, Passwort und dem Code, den LinkedIn schickt (server/linkedin-login.ts), oder mit dem
  * Sitzungs-Cookie aus dem eigenen Browser (li_at, optional JSESSIONID). Gespeichert wird nur die Sitzung, in
@@ -160,7 +160,7 @@ export function parseCookieInput(liAtRaw: unknown, jsRaw?: unknown): { liAt: str
   js = js.replace(/^JSESSIONID=/, '').replace(/^"|"$/g, '').trim();
   if (!liAt) return t('Das li_at-Cookie fehlt.');
   if (liAt.length < 40 || !/^[\w\-.~%+/=]+$/.test(liAt)) return t('Das sieht nicht nach einem li_at-Cookie aus. Kopier den Wert aus den Entwicklertools (Anwendung → Cookies → www.linkedin.com).');
-  if (js && !/^ajax:\d{6,}$/.test(js)) return t('JSESSIONID hat die Form ajax:1234567890… Lass das Feld sonst leer, Teamwerk holt es selbst.');
+  if (js && !/^ajax:\d{6,}$/.test(js)) return t('JSESSIONID hat die Form ajax:1234567890… Lass das Feld sonst leer, Plüsch holt es selbst.');
   return { liAt, jsession: js };
 }
 
@@ -172,8 +172,8 @@ export class LiError extends Error {
 // Erst beim Werfen übersetzen (Sprache hängt an der Anfrage bzw. am Team).
 const MSG_DE = {
   auth: 'Die LinkedIn-Sitzung ist abgelaufen oder ungültig. Melde dich unter Verbindungen → LinkedIn-Konto neu an.',
-  checkpoint: 'LinkedIn verlangt eine Sicherheitsbestätigung. Öffne linkedin.com im Browser, bestätige dort und melde dich danach unter Verbindungen neu an. Teamwerk hat die Verbindung bis dahin angehalten.',
-  blocked: 'LinkedIn hat die Anfrage abgewiesen (Code 999, Verdacht auf Automatisierung). Teamwerk hat die Verbindung angehalten. Prüf dein Konto im Browser und melde dich erst dann neu an.',
+  checkpoint: 'LinkedIn verlangt eine Sicherheitsbestätigung. Öffne linkedin.com im Browser, bestätige dort und melde dich danach unter Verbindungen neu an. Plüsch hat die Verbindung bis dahin angehalten.',
+  blocked: 'LinkedIn hat die Anfrage abgewiesen (Code 999, Verdacht auf Automatisierung). Plüsch hat die Verbindung angehalten. Prüf dein Konto im Browser und melde dich erst dann neu an.',
   rate: 'LinkedIn meldet zu viele Anfragen. Für heute aufhören und nicht wiederholen.',
 };
 const MSG = {
@@ -518,7 +518,7 @@ export function linkedinSessionTools(con: Connector, approve: LiApprove) {
       count(con, 'profile');
       return p ? JSON.stringify(p, null, 1) : `Profil „${ref.publicId}“ nicht gefunden.`;
     })));
-  if (enabled('message')) tools.push(tool('linkedin_send_message', 'Schickt eine LinkedIn-Nachricht als der Mensch: als Antwort in ein bestehendes Gespräch (conversation) oder an ein Profil (profile; geht nur bei Kontakten). Schreib den fertigen Text, kein Markdown. Ob vorher gefragt wird, regelt Teamwerk.',
+  if (enabled('message')) tools.push(tool('linkedin_send_message', 'Schickt eine LinkedIn-Nachricht als der Mensch: als Antwort in ein bestehendes Gespräch (conversation) oder an ein Profil (profile; geht nur bei Kontakten). Schreib den fertigen Text, kein Markdown. Ob vorher gefragt wird, regelt Plüsch.',
     { text: z.string().min(1).max(8000).describe('Die Nachricht, genau so, wie sie ankommen soll'), conversation: z.string().optional().describe('urn:li:msg_conversation:(…) für eine Antwort'), profile: z.string().optional().describe('Profil-Adresse, Profilname oder urn:li:fsd_profile:… für eine neue Nachricht') },
     (a) => run(async () => {
       if (!a.conversation === !a.profile) return 'Gib entweder conversation (Antwort) oder profile (neue Nachricht) an, nicht beides.';

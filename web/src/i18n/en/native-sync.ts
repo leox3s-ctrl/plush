@@ -10,7 +10,7 @@ const en: Dict = {
   'Freigeben': "Approve",
   'arbeitet …': 'working …',
   'Ein Agent': 'An agent',
-  'Teamwerk': 'Plush',
+  'Plüsch': 'Plush',
   'Antwort nicht angekommen': "Reply didn't arrive",
 };
 export default en;

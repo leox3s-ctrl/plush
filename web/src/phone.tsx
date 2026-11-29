@@ -1,5 +1,5 @@
 /**
- * Einstellungen → Benachrichtigungen → Anrufe (server/calls.ts): Teamwerk ruft dich über Twilio an, wenn eine Freigabe
+ * Einstellungen → Benachrichtigungen → Anrufe (server/calls.ts): Plüsch ruft dich über Twilio an, wenn eine Freigabe
  * wartet. Du gibst deinen PIN ein und entscheidest per Taste. Agenten können dich auch selbst anrufen (Werkzeug call_me).
  */
 import { useEffect, useState, type FormEvent } from 'react';
@@ -67,7 +67,7 @@ export function PhoneSection({ s }: { s: State }) {
           <div className="ph-actions">
             <button className="btn small" disabled={busy !== ''}><Icon n="check" size={13} />{busy === 'save' ? t('Speichert …') : t('Speichern')}</button>
             <button type="button" className="btn ghost small" disabled={!ready || busy !== ''} onClick={test}><Icon n="phone" size={13} />{busy === 'test' ? t('Ruft an …') : t('Testanruf')}</button>
-            {p.base && <span className="mut small ph-base"><Icon n="globe" size={12} />{t('Twilio erreicht Teamwerk unter {host}', { host: p.base.replace(/^https?:\/\//, '') })}</span>}
+            {p.base && <span className="mut small ph-base"><Icon n="globe" size={12} />{t('Twilio erreicht Plüsch unter {host}', { host: p.base.replace(/^https?:\/\//, '') })}</span>}
           </div>
         </form>
       )}

@@ -73,7 +73,7 @@ const en: Dict = {
   'Abo, Token, API-Key oder eigener Endpunkt': 'Subscription, token, API key or your own endpoint',
   'Wie viel Agenten ohne dich dürfen': 'How much agents may do without you',
   'Mitglieder einladen': 'Invite members',
-  'Menschen in dein Teamwerk holen': 'Bring people into your Plush',
+  'Menschen in dein Plüsch holen': 'Bring people into your Plush',
   'Browser, Telegram, Ruhezeiten': 'Browser, Telegram, quiet hours',
   'Einstellungen': 'Settings',
   'Profil, Darstellung, Daten und Nutzung': 'Profile, Appearance, data and usage',

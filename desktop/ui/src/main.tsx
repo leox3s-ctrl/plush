@@ -22,7 +22,7 @@ document.documentElement.lang = DE ? 'de' : 'en';
 
 const T = (window as unknown as { __TAURI__?: { core: { invoke: <R>(cmd: string, args?: Record<string, unknown>) => Promise<R> } } }).__TAURI__;
 const invoke = <R = void,>(cmd: string, args?: Record<string, unknown>) =>
-  T ? T.core.invoke<R>(cmd, args) : Promise.reject(new Error(L('Diese Seite läuft nur in der Teamwerk-App.', 'This page only runs in the Plush app.')));
+  T ? T.core.invoke<R>(cmd, args) : Promise.reject(new Error(L('Diese Seite läuft nur in der Plüsch-App.', 'This page only runs in the Plush app.')));
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const q = new URLSearchParams(location.search);
@@ -32,7 +32,7 @@ function Shell({ title, sub, children }: { title: string; sub?: ReactNode; child
   return (
     <main className="auth">
       <div className="auth-card">
-        <div className="auth-brand"><span className="g2-mark dk-mark" aria-hidden="true" /><span>{L('Teamwerk', 'Plush')}</span></div>
+        <div className="auth-brand"><span className="g2-mark dk-mark" aria-hidden="true" /><span>{L('Plüsch', 'Plush')}</span></div>
         <div className="auth-head"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
         {children}
       </div>
@@ -149,7 +149,7 @@ function Setup({ settings }: { settings: boolean }) {
   const { st, load, err } = useStatus();
   return (
     <Shell title={settings ? L('Einstellungen', 'Settings') : L('Mit deinem Team verbinden', 'Connect to your team')}
-      sub={settings ? L('Für diese App auf diesem Mac. Alles andere stellst du in Teamwerk selbst ein.', 'For this app on this Mac. Everything else you set up in Plush itself.') : L('Deine Agenten laufen auf dem Server, auch wenn dieser Mac aus ist. Die App ist dein Fenster dorthin.', 'Your agents run on the server, even when this Mac is off. The app is your window to them.')}>
+      sub={settings ? L('Für diese App auf diesem Mac. Alles andere stellst du in Plüsch selbst ein.', 'For this app on this Mac. Everything else you set up in Plush itself.') : L('Deine Agenten laufen auf dem Server, auch wenn dieser Mac aus ist. Die App ist dein Fenster dorthin.', 'Your agents run on the server, even when this Mac is off. The app is your window to them.')}>
       {!st ? (err ? <NoteLine note={{ kind: 'err', text: err }} /> : <div className="dk-check"><i className="g2-spin" aria-hidden="true" />{L('Lädt …', 'Loading …')}</div>) : <>
         <Connections st={st} load={load} setup={!settings} />
         {settings && <Prefs st={st} load={load} />}
@@ -184,7 +184,7 @@ function Root() {
   const [view, setView] = useState<View>(startView);
   if (view === 'setup' || view === 'settings') return <Setup settings={view === 'settings'} />;
   if (view === 'offline') return <Offline toSetup={() => setView('setup')} />;
-  return <main className="auth"><div className="dk-wait"><i className="g2-spin dk-spin" aria-hidden="true" /><p>{L('Verbinde mit deinem Teamwerk …', 'Connecting to your Plush …')}</p></div></main>;
+  return <main className="auth"><div className="dk-wait"><i className="g2-spin dk-spin" aria-hidden="true" /><p>{L('Verbinde mit deinem Plüsch …', 'Connecting to your Plush …')}</p></div></main>;
 }
 
 createRoot(document.getElementById('root')!).render(<Root />);

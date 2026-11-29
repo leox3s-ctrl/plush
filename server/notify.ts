@@ -27,7 +27,7 @@ export class TgError extends Error {
 /** Lokal (ohne NODE_ENV=production) bleibt Telegram aus: Ein zweiter Server mit demselben Bot-Token würde dem
  *  Live-Server Nachrichten wegschnappen (409) und Freigaben doppelt aufs Handy schicken. Zum Testen: TEAMWERK_TELEGRAM=1. */
 export const TELEGRAM_OFF = process.env.NODE_ENV !== 'production' && process.env.TEAMWERK_TELEGRAM !== '1';
-const offMsg = () => t('Telegram ist auf diesem lokalen Teamwerk aus, damit es dem Live-Server nicht in die Quere kommt. Zum Testen mit TEAMWERK_TELEGRAM=1 starten, am besten mit einem eigenen Test-Bot.');
+const offMsg = () => t('Telegram ist auf diesem lokalen Plüsch aus, damit es dem Live-Server nicht in die Quere kommt. Zum Testen mit TEAMWERK_TELEGRAM=1 starten, am besten mit einem eigenen Test-Bot.');
 
 /** body: JSON, or FormData for uploads (sendDocument). */
 export async function tg(method: string, body: Record<string, unknown> | FormData, o: { token?: string; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<any> {
@@ -102,7 +102,7 @@ function approvalText(ap: Approval): string {
   if (ap.channel) out += `\n${t('Wohin:')} ${esc(ap.channel)}`;
   if (detail) out += ap.kind === 'tool' ? `\n\n<pre>${esc(detail)}</pre>` : `\n\n${esc(detail)}`;
   if (draft) out += `\n\n<blockquote>${esc(draft)}</blockquote>`;
-  if (ap.kind === 'question') out += '\n\n' + (ap.options?.length ? t('Tipp auf eine Antwort oder antworte in Teamwerk.') : t('Antworte in Teamwerk.'));
+  if (ap.kind === 'question') out += '\n\n' + (ap.options?.length ? t('Tipp auf eine Antwort oder antworte in Plüsch.') : t('Antworte in Plüsch.'));
   return out;
 }
 
@@ -154,7 +154,7 @@ export async function testTelegram(): Promise<{ ok: boolean; error?: string }> {
   if (!token()) return { ok: false, error: t('Trag zuerst den Bot-Token ein.') };
   if (!config().chatId) return { ok: false, error: t('Trag zuerst die Chat-ID ein.') };
   try {
-    await sendTelegram(t('Teamwerk ist verbunden. Hier kommen ab jetzt Freigaben an.'));
+    await sendTelegram(t('Plüsch ist verbunden. Hier kommen ab jetzt Freigaben an.'));
     return { ok: true };
   } catch (e) { return { ok: false, error: explain(e) }; }
 }
@@ -205,12 +205,12 @@ async function onCallback(cq: any) {
   if (ap.tgMessageId !== cq.message.message_id) return answer(cq.id, t('Nicht erlaubt.'));
   if (m[2][0] === 'o') {
     const opt = ap.kind === 'question' ? ap.options?.[Number(m[2].slice(1))] : undefined;
-    if (!opt) return answer(cq.id, t('Antworte in Teamwerk.'));
+    if (!opt) return answer(cq.id, t('Antworte in Plüsch.'));
     const done = decide(ap.id, 'approve', { answer: opt });
     if (done) log('Telegram', t('Antwort per Telegram: {title} · {answer}', { title: ap.title, answer: opt }));
     return answer(cq.id, done ? t('Beantwortet') : t('Nicht mehr offen'));
   }
-  if (ap.kind === 'question') return answer(cq.id, t('Antworte in Teamwerk.'));
+  if (ap.kind === 'question') return answer(cq.id, t('Antworte in Plüsch.'));
   const done = decide(ap.id, m[2] as 'approve' | 'deny');
   if (done) log('Telegram', m[2] === 'approve' ? t('Freigabe per Telegram: {title}', { title: ap.title }) : t('Ablehnung per Telegram: {title}', { title: ap.title }));
   return answer(cq.id, !done ? t('Nicht mehr offen') : m[2] === 'approve' ? t('Freigegeben') : t('Abgelehnt'));

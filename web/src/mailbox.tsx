@@ -88,7 +88,7 @@ export function MailForm({ con, entry, done, cancel }: { con?: ConnectorT; entry
       <div className="wide actions">
         <button className="btn small" disabled={busy || !!preset?.blocked}>{busy ? t('Prüfe Zugang…') : con ? t('Prüfen und speichern') : t('Verbinden')}</button>
         {cancel && <button type="button" className="btn ghost small" onClick={cancel}>{t('Abbrechen')}</button>}
-        <span className="cx-hint"><Icon n="key" size={12} /> {t('Das Passwort liegt nur auf dem Teamwerk-Server. Agenten sehen es nie.')}</span>
+        <span className="cx-hint"><Icon n="key" size={12} /> {t('Das Passwort liegt nur auf dem Plüsch-Server. Agenten sehen es nie.')}</span>
       </div>
     </form>
   );

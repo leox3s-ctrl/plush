@@ -4,7 +4,7 @@ import { CATALOG } from './catalog.ts';
 import { t, currentLang } from './i18n/index.ts';
 
 /* Einrichtung nach der Registrierung (web/src/onboarding.tsx): Aus den Angaben zum Business entsteht ein Vorschlag,
-   wie Teamwerk dort hilft: Agenten, Automationen, Apps, Wissen und Freiraum. Gespeichert wird hier nichts;
+   wie Plüsch dort hilft: Agenten, Automationen, Apps, Wissen und Freiraum. Gespeichert wird hier nichts;
    die Oberfläche zeigt den Vorschlag und legt nur an, was der Mensch abhakt.
    scope 'team': erste Einrichtung durch einen Admin. scope 'me': ein neues Mitglied in einem eingerichteten Team. */
 
@@ -35,18 +35,18 @@ export async function plan(body: any) {
   const team = p.scope === 'team';
   const en = currentLang() === 'en';
   if (team && (!p.company || !p.about)) return { error: t('Sag uns kurz, wie dein Business heißt und was ihr macht.') };
-  if (!team && !p.role && !p.focus.length && !p.pain) return { error: t('Sag uns kurz, was du machst und wobei Teamwerk helfen soll.') };
+  if (!team && !p.role && !p.focus.length && !p.pain) return { error: t('Sag uns kurz, was du machst und wobei Plüsch helfen soll.') };
 
   const agents = db.agents.map((a) => `- ${a.name}${a.isChief ? ' (Koordination, bleibt immer)' : ''}: ${a.role}${!a.isChief && untouched(a.id) ? ' [Vorlage, noch unbenutzt]' : ''}`).join('\n');
   const apps = CATALOG.filter((e) => !e.soon).map((e) => `${e.id}: ${e.name} (${e.short})`).join('\n');
   const knows = db.pages.filter((x) => x.body.trim()).map((x) => `## ${x.title}\n${x.body.trim().slice(0, 600)}`).join('\n\n') || '(noch leer)';
   const biz = team
-    ? `Firma: ${p.company}\nBranche: ${p.industry || 'k. A.'}\nGröße: ${p.size || 'k. A.'}\nWebsite: ${p.website || 'k. A.'}\nWas sie machen: ${p.about}\nWobei Teamwerk helfen soll: ${p.focus.join(', ') || 'k. A.'}\nGenutzte Tools: ${p.tools.join(', ') || 'k. A.'}`
-    : `Neues Mitglied im Team „${db.settings.workspace}“\nName: ${p.name || 'k. A.'}\nRolle: ${p.role || 'k. A.'}\nWobei Teamwerk helfen soll: ${p.focus.join(', ') || 'k. A.'}\nWas gerade viel Zeit kostet: ${p.pain || 'k. A.'}\nGenutzte Tools: ${p.tools.join(', ') || 'k. A.'}`;
+    ? `Firma: ${p.company}\nBranche: ${p.industry || 'k. A.'}\nGröße: ${p.size || 'k. A.'}\nWebsite: ${p.website || 'k. A.'}\nWas sie machen: ${p.about}\nWobei Plüsch helfen soll: ${p.focus.join(', ') || 'k. A.'}\nGenutzte Tools: ${p.tools.join(', ') || 'k. A.'}`
+    : `Neues Mitglied im Team „${db.settings.workspace}“\nName: ${p.name || 'k. A.'}\nRolle: ${p.role || 'k. A.'}\nWobei Plüsch helfen soll: ${p.focus.join(', ') || 'k. A.'}\nWas gerade viel Zeit kostet: ${p.pain || 'k. A.'}\nGenutzte Tools: ${p.tools.join(', ') || 'k. A.'}`;
 
-  const raw = await quick(`Teamwerk ist eine App, in der KI-Agenten für ein Unternehmen arbeiten: Sie recherchieren im Web, schreiben Texte und Entwürfe, arbeiten in verbundenen Apps (Postfach, Kalender, CRM …), laufen per Automation zu festen Zeiten und fragen vor allem, was nach außen geht, um Freigabe. Eine „Koordination“ nimmt Aufträge an und verteilt sie. Im „Wissen“ steht, was jeder Agent über den Betrieb weiß.
+  const raw = await quick(`Plüsch ist eine App, in der KI-Agenten für ein Unternehmen arbeiten: Sie recherchieren im Web, schreiben Texte und Entwürfe, arbeiten in verbundenen Apps (Postfach, Kalender, CRM …), laufen per Automation zu festen Zeiten und fragen vor allem, was nach außen geht, um Freigabe. Eine „Koordination“ nimmt Aufträge an und verteilt sie. Im „Wissen“ steht, was jeder Agent über den Betrieb weiß.
 
-Jemand hat sich gerade registriert. Mach einen konkreten Vorschlag, wie ${team ? 'dieses Unternehmen' : 'diese Person'} Teamwerk nutzen sollte.
+Jemand hat sich gerade registriert. Mach einen konkreten Vorschlag, wie ${team ? 'dieses Unternehmen' : 'diese Person'} Plüsch nutzen sollte.
 
 ${biz}
 
@@ -72,7 +72,7 @@ ${team ? '- "pages": kurze Einträge fürs Wissen, nur aus den Angaben oben able
 
 Antworte nur mit JSON:
 {
- "summary": "zwei Sätze: wo Teamwerk hier am meisten Zeit spart",
+ "summary": "zwei Sätze: wo Plüsch hier am meisten Zeit spart",
  "agents": [{"name":"…","role":"ein Satz, was er tut","instructions":"…","starters":["drei kurze typische Aufträge"],"why":"ein Satz, warum er hier hilft"}],
  "drop": [],
  "automations": [{"name":"zwei bis vier Wörter","agent":"…","kind":"weekdays|daily|weekly|monthly","weekday":1,"time":"HH:MM","prompt":"Auftrag in ein bis zwei Sätzen","why":"ein kurzer Satz"}],

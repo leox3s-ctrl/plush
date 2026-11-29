@@ -22,4 +22,4 @@ export const desk = (cmd: string, args?: Record<string, unknown>) =>
   invoke(cmd, args)?.catch((e) => { console.warn('App-Befehl fehlgeschlagen:', cmd, e); }) ?? Promise.resolve(undefined);
 /** Wie desk, aber Fehler kommen als Ausnahme mit lesbarem Text an (für Formulare). */
 export const deskTry = <R = unknown>(cmd: string, args?: Record<string, unknown>): Promise<R> =>
-  (invoke(cmd, args) as Promise<R> | null)?.catch((e) => { throw new Error(typeof e === 'string' ? e : e?.message ?? String(e)); }) ?? Promise.reject(new Error(t('Das geht nur in der Teamwerk-App.')));
+  (invoke(cmd, args) as Promise<R> | null)?.catch((e) => { throw new Error(typeof e === 'string' ? e : e?.message ?? String(e)); }) ?? Promise.reject(new Error(t('Das geht nur in der Plüsch-App.')));

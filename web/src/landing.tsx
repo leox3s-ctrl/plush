@@ -24,7 +24,7 @@ const rich = (s: string) => s.split(/(<(?:b|em)>.*?<\/(?:b|em)>)/).map((p, i) =>
 /* ---------- Inhalte ---------- */
 
 const WHY = [
-  { t: t('Vertrauen, das wächst'), d: t('Neue Agenten starten in der Probezeit. Teamwerk zählt mit, was du freigibst, änderst oder ablehnst, und schlägt erst dann mehr Freiraum vor. Ein Fehler setzt die Stufe zurück.') },
+  { t: t('Vertrauen, das wächst'), d: t('Neue Agenten starten in der Probezeit. Plüsch zählt mit, was du freigibst, änderst oder ablehnst, und schlägt erst dann mehr Freiraum vor. Ein Fehler setzt die Stufe zurück.') },
   { t: t('Deine Daten bleiben bei dir'), d: t('Jede Firma bekommt eine eigene Instanz auf einem Server in der EU. Mit Datenkarte, AVV und Protokoll, damit deine Datenschutzbeauftragte nicht lange suchen muss.') },
   { t: t('Fertige Abläufe statt leerer Werkbank'), d: t('Du musst keine Agenten bauen. Wir richten einen Ablauf ein, der in deinem Betrieb sofort Stunden spart, und testen ihn erst im Trockenlauf mit deinen echten Daten.') },
 ];
@@ -37,9 +37,9 @@ const FAQ = [
   [t('Was passiert, wenn ein Agent einen Fehler macht?'), t('Alles, was nach außen geht oder etwas verändert, braucht anfangs deine Freigabe. Jede Aktion steht im Protokoll. Macht ein Agent einen Fehler, fällt er in der Probezeit eine Stufe zurück.')],
   [t('Brauchen wir dafür technisches Wissen?'), t('Nein. Wir richten den ersten Ablauf mit dir ein und verbinden eure Werkzeuge. Danach gibst du Aufträge im Chat oder per Sprachnachricht.')],
   [t('Wo liegen unsere Daten?'), t('Auf einer eigenen Instanz in einem deutschen Rechenzentrum. Die KI-Modelle laufen über eine EU-Region. Wo ein Dienst außerhalb der EU nötig ist, zeigt die Datenkarte das offen an.')],
-  [t('Ersetzt Teamwerk Mitarbeiter?'), t('Teamwerk übernimmt Routine, die heute Stunden frisst, damit dein Team mehr Zeit für Kunden und Entscheidungen hat. Entschieden wird weiter von Menschen.')],
+  [t('Ersetzt Plüsch Mitarbeiter?'), t('Plüsch übernimmt Routine, die heute Stunden frisst, damit dein Team mehr Zeit für Kunden und Entscheidungen hat. Entschieden wird weiter von Menschen.')],
   [t('Können wir einen eigenen API-Key nutzen?'), t('Ja, das ist der Normalfall: Dein Team läuft mit deinem eigenen API-Key, die Modellkosten rechnest du direkt mit dem Anbieter ab.')],
-  [t('Was kostet Teamwerk?'), t('Du testest 14 Tage kostenlos. Danach kaufst du einmalig die Lizenz für 10 €. Es gibt kein Abo, also auch nichts zu kündigen. Deine Daten bekommst du vollständig als Export.')],
+  [t('Was kostet Plüsch?'), t('Du testest 14 Tage kostenlos. Danach kaufst du einmalig die Lizenz für 10 €. Es gibt kein Abo, also auch nichts zu kündigen. Deine Daten bekommst du vollständig als Export.')],
 ];
 
 
@@ -166,7 +166,7 @@ function Auth({ view, setView, close }: { view: View; setView: (v: View) => void
       {view === 'login' && (
         <form onSubmit={login} noValidate>
           <h3 id="a-title">{t('Willkommen zurück')}</h3>
-          <p className="sub">{t('Melde dich bei Teamwerk an.')}</p>
+          <p className="sub">{t('Melde dich bei Plüsch an.')}</p>
           <Msg />
           {unconfirmed && (
             <button type="button" className="btn ghost block small-gap" disabled={busy || wait > 0}
@@ -489,7 +489,7 @@ function Features() {
         </div>
       </Feat>
 
-      <Feat color="clay" soon title={t('Korrekturen werden zu Regeln')} text={t('Änderst du einen Entwurf, fragt Teamwerk, ob das künftig immer so sein soll. Die Regel landet sichtbar im Wissen des Agenten.')}>
+      <Feat color="clay" soon title={t('Korrekturen werden zu Regeln')} text={t('Änderst du einen Entwurf, fragt Plüsch, ob das künftig immer so sein soll. Die Regel landet sichtbar im Wissen des Agenten.')}>
         <div className="sc-rule">
           <div className="draft"><p className="d-k">{t('Entwurf')}</p><p><del>{t('Sehr geehrte Frau Berger,')}</del> <ins>{t('Hallo Frau Berger,')}</ins></p><p className="d-rest">{t('anbei wie besprochen unser Angebot …')}</p></div>
           <div className="rule-slot">
@@ -571,7 +571,7 @@ function Landing() {
       <a className="skip" href="#inhalt">{t('Zum Inhalt springen')}</a>
       <header className="top">
         <div className="top-in">
-          <a href="#" className="home" aria-label={t('Teamwerk, nach oben')}><Brand /></a>
+          <a href="#" className="home" aria-label={t('Plüsch, nach oben')}><Brand /></a>
           <nav aria-label={t('Seiten')}>
             <a href="#funktionen">{t('Funktionen')}</a>
             <a href="#preise">{t('Preise')}</a><a href="#faq">{t('FAQ')}</a>
@@ -617,7 +617,7 @@ function Landing() {
         <section className="band panel" id="warum" aria-labelledby="h-why">
           <div className="frame why">
             <div className="why-lead">
-              <p className="kicker">{t('Warum Teamwerk')}</p>
+              <p className="kicker">{t('Warum Plüsch')}</p>
               <h2 id="h-why">{t('Kein Werkzeugkasten.')}<br />{t('Ein Team, das du einarbeitest.')}</h2>
             </div>
             <dl className="why-list">

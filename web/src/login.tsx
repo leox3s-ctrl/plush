@@ -39,7 +39,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [signedIn, a.notice, a.mode]);
 
   if (!authEnabled) return <>{children}</>;
-  if (!a.ready || (signedIn && lostSession)) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{t('Teamwerk startet …')}</p></div>;
+  if (!a.ready || (signedIn && lostSession)) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{t('Plüsch startet …')}</p></div>;
   if (signedIn && (a.mode === 'recovery' || a.mode === 'change')) return <NewPassword mode={a.mode} />;
   if (!signedIn) return <AuthScreens notice={a.notice} />;
   if (denied) return <Denied text={denied} email={a.session?.user.email} />;
@@ -51,7 +51,7 @@ function Shell({ title, sub, children, foot }: { title: string; sub?: ReactNode;
   return (
     <main className="auth">
       <div className="auth-card">
-        <div className="auth-brand"><Bot color="ember" shape="nut" size={40} /><span>{t('Teamwerk')}</span></div>
+        <div className="auth-brand"><Bot color="ember" shape="nut" size={40} /><span>{t('Plüsch')}</span></div>
         <div className="auth-head"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
         {children}
       </div>
@@ -268,7 +268,7 @@ function LicenseWall({ lock, email }: { lock: LicenseT; email?: string }) {
     <Shell title={t('Deine Testzeit ist vorbei')} sub={t('Mit der Lizenz geht es sofort weiter: einmalig {price}, kein Abo. Dein Team und deine Daten sind noch da.', { price })} foot={email ? <>{t('Angemeldet als {email}', { email })}</> : undefined}>
       {err && <Note n={{ kind: 'err', text: err }} />}
       <button className="btn auth-wide" disabled={busy} onClick={buy}>{t('Lizenz für {price} kaufen', { price })}</button>
-      <p className="auth-hint">{t('Bezahlt wird über Stripe. Danach schaltet sich Teamwerk von selbst frei.')}</p>
+      <p className="auth-hint">{t('Bezahlt wird über Stripe. Danach schaltet sich Plüsch von selbst frei.')}</p>
       <button className="btn ghost auth-wide" onClick={() => void signOut()}>{t('Abmelden')}</button>
     </Shell>
   );
@@ -283,7 +283,7 @@ function Denied({ text, email }: { text: string; email?: string }) {
   );
   return (
     <Shell title={t('Kein Zugang')} sub={text} foot={email ? <>{t('Angemeldet als {email}', { email })}</> : undefined}>
-      <p className="auth-hint">{t('Wer Teamwerk betreibt, muss deine Adresse freischalten. Falls du das selbst bist: trag sie in')} <code>TEAMWERK_ALLOWED_EMAILS</code> {t('ein und starte den Server neu.')}</p>
+      <p className="auth-hint">{t('Wer Plüsch betreibt, muss deine Adresse freischalten. Falls du das selbst bist: trag sie in')} <code>TEAMWERK_ALLOWED_EMAILS</code> {t('ein und starte den Server neu.')}</p>
       {/* Sobald dich jemand eingeladen hat, reicht ein neuer Versuch; ohne den Knopf bliebe nur Abmelden. */}
       <button className="btn auth-wide" onClick={() => location.reload()}>{t('Erneut versuchen')}</button>
       <button className="btn ghost auth-wide" onClick={() => void signOut()}>{t('Mit anderem Konto anmelden')}</button>

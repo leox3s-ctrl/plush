@@ -87,7 +87,7 @@ export function useNativeSync(s: State | null, offline: boolean, enabled: boolea
       seenMsg.current.add(m.id);
       const ag = s.agents.find((x) => x.id === m.agentId);
       // Ohne id: die Apps behandeln eine id als Freigabe (Tipp öffnet das Postfach).
-      void desk('notify', { title: ag?.name ?? t('Teamwerk'), body: m.text.replace(/[#*`>]+/g, '').slice(0, 180) });
+      void desk('notify', { title: ag?.name ?? t('Plüsch'), body: m.text.replace(/[#*`>]+/g, '').slice(0, 180) });
     }
   }, [msgs, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (enabled) void desk('set_online', { online: !offline }); }, [offline, enabled]);

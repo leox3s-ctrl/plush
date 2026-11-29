@@ -658,7 +658,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
   const startReply = (id: string) => {
     const m = msgs.find((x) => x.id === id);
     if (!m) return;
-    const who = m.from === 'user' ? (m.by && m.by !== s.me?.name ? m.by : 'Du') : m.from === 'agent' ? agent.name : (m.by?.replace(/^Übergabe von /, '') ?? t('Teamwerk'));
+    const who = m.from === 'user' ? (m.by && m.by !== s.me?.name ? m.by : 'Du') : m.from === 'agent' ? agent.name : (m.by?.replace(/^Übergabe von /, '') ?? t('Plüsch'));
     setReply({ id, who, text: snippet(m.from === 'agent' ? splitReplies(m.text).text : m.text) });
     // Sofort fokussieren, noch im Touch-Ende bzw. Klick: Nur dann öffnet iOS die Tastatur (wie bei WhatsApp).
     composer.current?.focus();

@@ -1,7 +1,7 @@
 /**
  * Anrufe aufs Handy über Twilio: Ein Agent braucht dein Ja, also klingelt dein Telefon.
  *
- * Ablauf: Twilio ruft deine Nummer an und holt sich die Ansage hier (TwiML). Erst nach deinem PIN liest Teamwerk
+ * Ablauf: Twilio ruft deine Nummer an und holt sich die Ansage hier (TwiML). Erst nach deinem PIN liest Plüsch
  * die offenen Freigaben vor, du entscheidest per Taste (1 Ja, 2 Nein, 3 Wiederholen, 0 Später in der App).
  * Fragen mit Antwortvorschlägen gehen auch: 1 bis 8 wählt eine Antwort, 9 überspringt.
  * Agenten können dich außerdem selbst anrufen (Werkzeug call_me in runtime.ts), etwa wenn du es ihnen gesagt hast.
@@ -29,7 +29,7 @@ const TTL = 15 * 60_000;
 const kindText = (k: Approval['kind']) => ({ tool: t('möchte ein Werkzeug benutzen'), action: t('braucht dein Ja'), question: t('hat eine Frage'), hire: t('schlägt eine Einstellung vor') })[k];
 
 export const phone = (): PhoneSettings => ({ ...PHONE_DEFAULT, ...db.settings.phone });
-/** Was noch fehlt, damit Teamwerk anrufen kann. Leer = bereit. */
+/** Was noch fehlt, damit Plüsch anrufen kann. Leer = bereit. */
 export function phoneMissing(p = phone()): string[] {
   const s = secrets();
   const miss: string[] = [];
@@ -112,7 +112,7 @@ async function place(c: Omit<Call, 'tries' | 'authed' | 'skip' | 'created'>): Pr
 const hookUrl = (key: string, step: string) => `${phone().base}/api/calls/${scoped(key)}/${step}`;
 
 /** Testanruf aus den Einstellungen (ohne Ruhezeit-Sperre, aber mit PIN). */
-export const testCall = () => place({ queue: [], message: { agentId: '', text: t('Das ist ein Testanruf von Teamwerk. Wenn du das hörst, funktioniert alles. Tschüss.') } });
+export const testCall = () => place({ queue: [], message: { agentId: '', text: t('Das ist ein Testanruf von Plüsch. Wenn du das hörst, funktioniert alles. Tschüss.') } });
 
 /** Werkzeug call_me: ein Agent ruft dich an. Antwort ist der Text für den Agenten. */
 export async function agentCall(agentId: string, text: string): Promise<string> {
@@ -172,8 +172,8 @@ export function signatureOk(path: string, params: Record<string, string>, sig: s
 /**
  * Darf dieser Rückruf durch? Mit X-Twilio-Signature zählt nur die Signatur. Twilio-Testkonten schicken keine
  * Signatur mit; dann muss die zufällige Anruf-Kennung aus der Adresse bekannt sein (18 Byte, 15 Minuten gültig), die
- * Account SID passen und die Call SID zu dem Anruf gehören, den Teamwerk gestartet hat. Kam der Rückruf vor der
- * Antwort von Twilio an, merkt sich Teamwerk die erste Call SID. Danach schützt immer noch der PIN.
+ * Account SID passen und die Call SID zu dem Anruf gehören, den Plüsch gestartet hat. Kam der Rückruf vor der
+ * Antwort von Twilio an, merkt sich Plüsch die erste Call SID. Danach schützt immer noch der PIN.
  */
 export function hookAllowed(rawKey: string, path: string, params: Record<string, string>, sig: string | undefined): boolean {
   if (sig) return signatureOk(path, params, sig);
@@ -195,7 +195,7 @@ export async function callHook(rawKey: string, step: string, digits: string): Pr
 
   if (step === 'start') {
     const what = c.message ? (c.message.agentId ? t('{name} möchte dir etwas sagen.', { name: agentName(c.message.agentId) }) : '') : c.queue.length === 1 ? t('Eine Sache wartet auf dich.') : t('{n} Sachen warten auf dich.', { n: c.queue.length });
-    return twiml(gather(key, 'pin', say(t('Hallo, hier ist Teamwerk. {what} Bitte gib deinen PIN ein und drücke danach die Raute.', { what })), { finish: '#', timeout: 12 }) + bye(t('Ich habe keinen PIN gehört. Tschüss.')));
+    return twiml(gather(key, 'pin', say(t('Hallo, hier ist Plüsch. {what} Bitte gib deinen PIN ein und drücke danach die Raute.', { what })), { finish: '#', timeout: 12 }) + bye(t('Ich habe keinen PIN gehört. Tschüss.')));
   }
   if (step === 'pin') {
     const ok = digits.length === pin.length && timingSafeEqual(Buffer.from(digits.padEnd(pin.length)), Buffer.from(pin));

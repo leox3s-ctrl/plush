@@ -30,6 +30,6 @@ const en: Dict = {
   'Speichern': 'Save',
   'Ruft an …': 'Calling …',
   'Testanruf': 'Test call',
-  'Twilio erreicht Teamwerk unter {host}': 'Twilio reaches Plush at {host}',
+  'Twilio erreicht Plüsch unter {host}': 'Twilio reaches Plush at {host}',
 };
 export default en;

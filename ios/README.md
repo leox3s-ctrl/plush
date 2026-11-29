@@ -1,6 +1,6 @@
-# Teamwerk fürs iPhone
+# Plüsch fürs iPhone
 
-Dünner Client (SwiftUI) für einen laufenden Teamwerk-Server, wie die Mac-App in `desktop/`. Die Agenten bleiben auf dem Server, die App ist nur das Fenster dorthin.
+Dünner Client (SwiftUI) für einen laufenden Plüsch-Server, wie die Mac-App in `desktop/`. Die Agenten bleiben auf dem Server, die App ist nur das Fenster dorthin.
 
 - **Oberfläche:** WKWebView mit `<server>/app`, also der normalen Web-App mit ihrer Anmeldung. Hinter Statusleiste und Home-Leiste setzt die App die Farben der Seite (oben und unten abgetastet), deshalb braucht die Web-App keine Safe-Area-Anpassung.
 - **Einrichtung** (`SetupView.swift`): Server-Adresse eingeben, gespeicherte Server antippen. Server wechseln, trennen und entfernen geht auch in der Web-App unter Einstellungen → iPhone-App (derselbe Bereich wie „Desktop-App“ auf dem Mac).

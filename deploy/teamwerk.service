@@ -1,5 +1,5 @@
 [Unit]
-Description=Teamwerk
+Description=Plüsch
 After=network-online.target docker.service
 Wants=network-online.target
 
@@ -9,7 +9,7 @@ Group=teamwerk
 WorkingDirectory=/opt/teamwerk
 EnvironmentFile=/etc/teamwerk.env
 Environment=NODE_ENV=production HOST=127.0.0.1 PORT=4321 TEAMWERK_DATA=/var/lib/teamwerk
-# Mehrere Teams: Das Gateway nimmt 4321 an und startet je Team einen Teamwerk-Prozess (Haupt-Team auf 4421, weitere ab 4422).
+# Mehrere Teams: Das Gateway nimmt 4321 an und startet je Team einen Plüsch-Prozess (Haupt-Team auf 4421, weitere ab 4422).
 # Weitere Teams liegen in /var/lib/teamwerk-teams. Höchstzahl und Registrierung lassen sich in /etc/teamwerk.env überschreiben.
 Environment=TEAMWERK_MAX_TEAMS=5
 # Zeitpläne („08:00“) und Datumsangaben gelten in deutscher Zeit, nicht in der UTC des Servers.

@@ -1,5 +1,5 @@
 /**
- * Teamwerk auf dem iPhone (und in jedem schmalen Fenster) im g2-Stil, nach dem Mockup „Teamwerk iPhone · g2“.
+ * Plüsch auf dem iPhone (und in jedem schmalen Fenster) im g2-Stil, nach dem Mockup „Plüsch iPhone · g2“.
  * Am Mac zeigt die Seitenleiste alles auf einmal; dafür fehlt hier der Platz. Darum drei Reiter unten:
  * Chats (Start), Postfach, Team. Profil und Einstellungen liegen hinter dem Bild oben links.
  * Chat, Eingabefeld (mit @, /, Büroklammer, Freigabe im Feld) und Agent-Details sind dieselben Bausteine wie breit.

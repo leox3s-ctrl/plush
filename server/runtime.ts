@@ -51,11 +51,11 @@ const CTX_WINDOW = 150_000;
 function childEnv() {
   const env: Record<string, string | undefined> = { ...process.env };
   for (const k of Object.keys(env)) if (k.startsWith('CLAUDE') && k !== 'CLAUDE_CODE_OAUTH_TOKEN' && k !== 'CLAUDE_CONFIG_DIR') delete env[k];
-  // Teamwerk's own configuration (Supabase, SMTP, other keys of this machine) is none of the agents' business:
+  // Plüsch's own configuration (Supabase, SMTP, other keys of this machine) is none of the agents' business:
   // shell commands inherit this environment. ANTHROPIC_* stays for Claude Code and is hidden from the shell by shellSandbox.
   for (const k of Object.keys(env)) if (/^(SUPABASE|TEAMWERK|VITE_|SMTP|IMAP)/i.test(k) || (!k.startsWith('ANTHROPIC_') && !k.startsWith('CLAUDE') && /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|TOKEN|CREDENTIAL/i.test(k))) delete env[k];
   env.CLAUDE_AGENT_SDK_CLIENT_APP = 'teamwerk/0.1.0';
-  // Agents only get the connectors Teamwerk hands them. Without this, Claude Code pulls in every
+  // Agents only get the connectors Plüsch hands them. Without this, Claude Code pulls in every
   // claude.ai connector of the logged-in account and inlines all their tool definitions (~580k tokens).
   env.ENABLE_CLAUDEAI_MCP_SERVERS = 'false';
   // Die Modelle haben ein Fenster von 1 Mio. Tokens; Claude Code fasst den Verlauf von sich aus erst kurz davor zusammen.
@@ -219,8 +219,8 @@ ${currentLang() === 'en' ? '- Die Oberfläche des Menschen ist auf Englisch. Ant
 - Braucht eine Nachricht keine inhaltliche Antwort (z. B. „danke“, „ok“, „passt“, „super“, ein Daumen), schreibst du kein „Okay“, „Alles klar“, „Gern“ oder Ähnliches. Deine ganze Antwort ist dann nur: [[Reaktion: 👍]] (erlaubt: ${REACTIONS.join(' ')}). Die Oberfläche setzt das Emoji als Reaktion an die Nachricht des Menschen. Ist „ok“ die Zustimmung zu einem Vorschlag von dir, führst du ihn aus und antwortest normal.
 - Erwähnt der Mensch einen Kollegen mit @Name, beziehst du ihn per hand_off ein.
 - Wiederkehrende Aufgaben legst du mit create_routine an, wenn der Mensch das möchte. Bestehende Automationen siehst du mit list_routines und änderst, pausierst, startest oder löschst sie mit update_routine, run_routine und delete_routine. Soll sich der Rhythmus einer Automation ändern, änderst du sie, statt eine zweite anzulegen.
-- Bevor du sagst, dass du etwas nicht kannst, prüf deine Werkzeuge. Nur der Mensch selbst kann in Teamwerk: Verbindungen anmelden (dafür gibt es offer_connection), den Tresor füllen, Freiraum, Werkzeuge und Verbindungen eines Agenten einstellen, Agenten entfernen und Freigaben entscheiden. Dafür nennst du ihm die Stelle in Teamwerk.
-- Fehlt dir für einen Auftrag ein Dienst, ein Konto oder ein Postfach, oder fragt der Mensch danach: Ruf offer_connection auf. Dann steht unter deiner Antwort ein Knopf, mit dem er es direkt im Chat verbindet und für dich freigibt. Zähl dann keine Schritte in Teamwerk auf, ein Satz reicht. Passwörter und Schlüssel für Befehle legt er im „Tresor“ ab. Behaupte nicht, etwas sei verbunden, das nicht unter DEINE VERBINDUNGEN steht.
+- Bevor du sagst, dass du etwas nicht kannst, prüf deine Werkzeuge. Nur der Mensch selbst kann in Plüsch: Verbindungen anmelden (dafür gibt es offer_connection), den Tresor füllen, Freiraum, Werkzeuge und Verbindungen eines Agenten einstellen, Agenten entfernen und Freigaben entscheiden. Dafür nennst du ihm die Stelle in Plüsch.
+- Fehlt dir für einen Auftrag ein Dienst, ein Konto oder ein Postfach, oder fragt der Mensch danach: Ruf offer_connection auf. Dann steht unter deiner Antwort ein Knopf, mit dem er es direkt im Chat verbindet und für dich freigibt. Zähl dann keine Schritte in Plüsch auf, ein Satz reicht. Passwörter und Schlüssel für Befehle legt er im „Tresor“ ab. Behaupte nicht, etwas sei verbunden, das nicht unter DEINE VERBINDUNGEN steht.
 
 Heute ist ${today}.${promptSection(agent)}`;
   if (agent.isChief) s += `
@@ -432,7 +432,7 @@ function realish(p: string): string {
 
 /**
  * Shell commands run in the OS sandbox of Claude Code (Seatbelt on macOS, bubblewrap on Linux): they read and write
- * only in the agent's own workspace, never Teamwerk's files (secrets.json, db.json, auth.env, other workspaces) or the
+ * only in the agent's own workspace, never Plüsch's files (secrets.json, db.json, auth.env, other workspaces) or the
  * keys of this machine, and never see the Claude login from the environment. There is no way out of the sandbox
  * (allowUnsandboxedCommands: false), and a missing sandbox stops the run instead of running commands unprotected.
  * Bash still goes through canUseTool and the Freiraum; a command that wants a new host asks there as SandboxNetworkAccess.
@@ -500,7 +500,7 @@ function catOf(ap: Pick<Approval, 'kind' | 'toolName' | 'payload' | 'vault' | 'a
 /**
  * The Freiraum table, enforced in code. allow = runs without you · review = the Prüfer decides by your rules, else it waits ·
  * human = waits for you. Each mode allows everything the one before it does.
- * Fixed in every mode: Tresor commands wait for you; Teamwerk's own data is off limits (touchesData, denied before this).
+ * Fixed in every mode: Tresor commands wait for you; Plüsch's own data is off limits (touchesData, denied before this).
  */
 const TABLE: Record<Cat, Record<Mode, 'allow' | 'review' | 'human'>> = {
   files:    { ask: 'human', edits: 'allow', auto: 'allow',  full: 'allow' },
@@ -521,7 +521,7 @@ const KIND_LABEL: Record<Approval['kind'], string> = {
   question: 'Frage', action: 'Freigabe für einen Schritt nach außen', tool: 'Werkzeug', hire: 'Einstellung eines neuen Agenten',
 };
 /**
- * File tools must never reach Teamwerk's own data (secrets.json, db.json, other agents' workspaces),
+ * File tools must never reach Plüsch's own data (secrets.json, db.json, other agents' workspaces),
  * neither directly nor by searching a folder that contains it.
  */
 function touchesData(agentId: string, toolName: string, input: Record<string, unknown>): boolean {
@@ -706,13 +706,13 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         if (twin) return text(`Es gibt schon eine Automation mit genau diesem Auftrag: „${twin.name}“ (${cadence(twin)}, id ${twin.id}). Leg keine zweite an, sondern ändere sie mit update_routine.`);
         const r = createRoutine({ name: a.name.trim() || 'Automation', agentId: who.id, ...(who.id !== agent.id ? { createdBy: agent.id } : {}), prompt: a.prompt.trim(), kind: a.kind, time, weekday: a.kind === 'weekly' ? a.weekday : 1, every: a.everyHours, until: a.until?.trim() }, agent.name);
         live()?.attachments.push({ kind: 'routine', id: r.id, text: `${r.name} · ${cadence(r)}`, name: r.name, cadence: cadence(r), ...(r.nextAt ? { nextAt: r.nextAt } : {}), agentId: who.id });
-        const when = r.nextAt ? `Nächster Lauf: ${new Date(r.nextAt).toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Er läuft, wenn eine App den Webhook aufruft. Die Adresse steht in Teamwerk unter Automationen.';
+        const when = r.nextAt ? `Nächster Lauf: ${new Date(r.nextAt).toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Er läuft, wenn eine App den Webhook aufruft. Die Adresse steht in Plüsch unter Automationen.';
         return text(`Automation „${r.name}“ angelegt für ${who.id === agent.id ? 'dich' : who.name}: ${cadence(r)}. ${when}`);
       }),
     ...(routineTools(agent, run, signal, text, live) as any[]),
     ...(scheduleTools(agent, run, text) as any[]),
     // Anruf aufs Handy (server/calls.ts), nur wenn Anrufe eingeschaltet sind.
-    ...(db.settings.phone?.on ? [tool('call_me', 'Ruft den Menschen auf seinem Handy an und liest ihm deine Nachricht vor (er gibt vorher seinen PIN ein). Deine offenen Freigaben liest der Anruf danach vor, er kann sie per Taste beantworten. Nur nutzen, wenn der Mensch es ausdrücklich will (z. B. „ruf mich an, wenn …“) oder wenn etwas wirklich dringend ist und sonst eine Frist verstreicht. Nie für Routine-Updates. In den Ruhezeiten ruft Teamwerk nicht an.',
+    ...(db.settings.phone?.on ? [tool('call_me', 'Ruft den Menschen auf seinem Handy an und liest ihm deine Nachricht vor (er gibt vorher seinen PIN ein). Deine offenen Freigaben liest der Anruf danach vor, er kann sie per Taste beantworten. Nur nutzen, wenn der Mensch es ausdrücklich will (z. B. „ruf mich an, wenn …“) oder wenn etwas wirklich dringend ist und sonst eine Frist verstreicht. Nie für Routine-Updates. In den Ruhezeiten ruft Plüsch nicht an.',
       { message: z.string().describe('Was du sagen willst: ein bis drei kurze, gesprochene Sätze ohne Formatierung, Links oder Aufzählungen.') },
       async (a) => text(await agentCall(agent.id, a.message)))] : []),
   ];
@@ -936,7 +936,7 @@ function routineTools(agent: Agent, run: Run, signal: AbortSignal, text: ToolTex
       async (a) => {
         const r = pick(a.routine);
         if (typeof r === 'string') return text(r);
-        const ap = await ask(agent, run, { kind: 'action', title: t('Automation „{name}“ löschen?', { name: r.name }), detail: a.reason ?? '', verb: t('Löschen'), channel: t('Teamwerk · Automationen'),
+        const ap = await ask(agent, run, { kind: 'action', title: t('Automation „{name}“ löschen?', { name: r.name }), detail: a.reason ?? '', verb: t('Löschen'), channel: t('Plüsch · Automationen'),
           draft: `**${r.name}** · ${cadence(r)}${r.enabled ? '' : ' · ' + t('pausiert')} · ${t('führt {name} aus', { name: nameOf(r.agentId) })}\n\n${r.prompt.slice(0, 3000)}` }, signal);
         if (ap.status !== 'approved') return text(`Nicht gelöscht.${ap.answer ? ' Hinweis: ' + ap.answer : ''}`);
         if (!db.routines.some((x) => x.id === r.id)) return text(`„${r.name}“ gibt es schon nicht mehr.`);
@@ -952,7 +952,7 @@ function routineTools(agent: Agent, run: Run, signal: AbortSignal, text: ToolTex
 function chiefTools(agent: Agent, text: ToolText) {
   const others = () => db.agents.map((x) => x.name).join(', ');
   return [
-    tool('update_agent', 'Ändert einen Agenten (auch dich selbst): Name, Aufgabe (role), Arbeitsanweisung oder Modell. Freiraum, Werkzeuge, Verbindungen und das Entfernen eines Agenten stellt der Mensch selbst in Teamwerk ein.',
+    tool('update_agent', 'Ändert einen Agenten (auch dich selbst): Name, Aufgabe (role), Arbeitsanweisung oder Modell. Freiraum, Werkzeuge, Verbindungen und das Entfernen eines Agenten stellt der Mensch selbst in Plüsch ein.',
       { agent: z.string().describe('Name des Agenten'),
         name: z.string().optional().describe('Neuer Name (höchstens 40 Zeichen)'),
         role: z.string().optional().describe('Neue Aufgabe in einem Satz'),
@@ -1018,7 +1018,7 @@ export function startRun(agentId: string, prompt: string, o: { trigger: Run['tri
     const thread = db.threads.find((t) => t.id === o.threadId && t.agentId === agentId) ?? mainThread(agentId);
     const run: Run = { id: uid('r_'), agentId, threadId: thread.id, trigger: o.trigger, title: short(prompt, 90), status: 'running', startedAt: Date.now(), steps: [], ...(o.parentRunId ? { parentRunId: o.parentRunId } : {}), ...(o.tgMsg ? { tgMsg: o.tgMsg } : {}), ...(o.reportTo ? { reportTo: o.reportTo } : {}) };
     upsert('runs', run);
-    // A group turn's prompt is Teamwerk talking to the agent; the group shows the conversation itself.
+    // A group turn's prompt is Plüsch talking to the agent; the group shows the conversation itself.
     if (o.trigger !== 'group') post({ agentId, threadId: thread.id, from: o.trigger === 'chat' ? 'user' : 'handoff', by: o.by, text: prompt, runId: run.id, ...(attachments.length ? { attachments } : {}), ...(o.reply ? { reply: { ...o.reply, text: short(o.reply.text, 280) } } : {}) });
     if (o.trigger === 'chat') log(o.by ?? 'Du', t('Auftrag an {name}: {text}', { name: agent.name, text: short(prompt, 120) }));
     void exec(agent, run, `${stamp()}\n${full}`, o.depth ?? 0, thread);
@@ -1074,7 +1074,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     else if (!pending) pending = setTimeout(() => { pending = null; lastEmit = Date.now(); emit({ type: 'delta', agentId: agent.id, text: live.text }); }, 80);
   };
   // ToolSearch: Werkzeuge der Verbindungen (Gmail allein ~38 Tsd. Tokens) gehen nur als Name mit und werden erst bei Bedarf geladen.
-  // Ohne ToolSearch in dieser Liste schickt Claude Code jede Beschreibung bei jeder Nachricht mit. Teamwerk-Werkzeuge und Rechner bleiben geladen (alwaysLoad).
+  // Ohne ToolSearch in dieser Liste schickt Claude Code jede Beschreibung bei jeder Nachricht mit. Plüsch-Werkzeuge und Rechner bleiben geladen (alwaysLoad).
   const builtin = ['ToolSearch', ...(agent.tools.includes('web') ? ['WebSearch', 'WebFetch'] : []), ...(agent.tools.includes('files') ? ['Read', 'Write', 'Edit', 'Glob', 'Grep'] : []), ...(agent.tools.includes('shell') && !agent.tools.includes('computer') ? ['Bash'] : [])];
   const mcpServers: Record<string, any> = { team: teamTools(agent, run, depth, abort.signal) };
   // Own computer: commands and the desktop run in the agent's container, file tools stay on the host (same folder).
@@ -1140,10 +1140,10 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   }
   let sys = systemPrompt(agent);
   if (agent.tools.includes('computer')) sys += computerPrompt();
-  if (usable.length) sys += `\n\nDEINE VERBINDUNGEN\n${usable.join('\n')}\nIhre Werkzeuge sind erst nur dem Namen nach da: Lade sie mit ToolSearch (z. B. „gmail senden“ oder „linkedin nachricht“), bevor du sie aufrufst. Nutze sie, statt den Menschen nach Daten zu fragen, die dort stehen. Ob ein Aufruf vorher ein Ja braucht, regelt Teamwerk für dich; frag nicht selbst nach.`;
+  if (usable.length) sys += `\n\nDEINE VERBINDUNGEN\n${usable.join('\n')}\nIhre Werkzeuge sind erst nur dem Namen nach da: Lade sie mit ToolSearch (z. B. „gmail senden“ oder „linkedin nachricht“), bevor du sie aufrufst. Nutze sie, statt den Menschen nach Daten zu fragen, die dort stehen. Ob ein Aufruf vorher ein Ja braucht, regelt Plüsch für dich; frag nicht selbst nach.`;
   if (thread.tgChat) {
     const who = db.settings.telegramChat?.links.find((l) => l.chatId === thread.tgChat)?.name;
-    sys += `\n\nKANAL: TELEGRAM\nDieses Gespräch läuft über den Telegram-Bot von Teamwerk${who ? ` mit ${who}` : ''}. Deine Antworten gehen automatisch als Telegram-Nachricht zurück; die Verbindung besteht also schon und funktioniert. Für deine Antworten hier brauchst du kein Werkzeug; send_telegram nur für Nachrichten zu einem späteren Zeitpunkt oder an andere verbundene Menschen. Schreib kurz und handytauglich, ohne Tabellen. Dateien, die du in deinem Arbeitsordner anlegst, gehen automatisch als Datei in den Chat (bis 5 Stück, je bis 50 MB); erwähne nur den Dateinamen. Dateien aus dem Chat findest du unter uploads/.`;
+    sys += `\n\nKANAL: TELEGRAM\nDieses Gespräch läuft über den Telegram-Bot von Plüsch${who ? ` mit ${who}` : ''}. Deine Antworten gehen automatisch als Telegram-Nachricht zurück; die Verbindung besteht also schon und funktioniert. Für deine Antworten hier brauchst du kein Werkzeug; send_telegram nur für Nachrichten zu einem späteren Zeitpunkt oder an andere verbundene Menschen. Schreib kurz und handytauglich, ohne Tabellen. Dateien, die du in deinem Arbeitsordner anlegst, gehen automatisch als Datei in den Chat (bis 5 Stück, je bis 50 MB); erwähne nur den Dateinamen. Dateien aus dem Chat findest du unter uploads/.`;
   }
   if (thread.mailConv && agentMailOn()) sys += agentMailChannel(agent);
   if (thread.groupId && groupHooks.system) sys += groupHooks.system(agent, thread);
@@ -1158,7 +1158,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     permissionMode: 'default', mcpServers, mcpServersDelivery: 'initialize',
     ...(builtin.includes('Bash') ? { sandbox: shellSandbox(agent.id) } : {}),
     canUseTool: async (toolName: string, input: Record<string, unknown>, ctx: any) => {
-      if (touchesData(agent.id, toolName, input)) return { behavior: 'deny', message: 'Auf Teamwerks eigene Daten (Schlüssel, Datenbank, andere Arbeitsordner) haben Agenten keinen Zugriff.' };
+      if (touchesData(agent.id, toolName, input)) return { behavior: 'deny', message: 'Auf die eigenen Daten von Plüsch (Schlüssel, Datenbank, andere Arbeitsordner) haben Agenten keinen Zugriff.' };
       // Tresor: a command with $NAME always waits for a human, even if Bash is always allowed.
       const isShell = toolName === 'Bash' || toolName === PC_SHELL;
       const vars = isShell ? referenced(agent.id, input.command) : [];
@@ -1207,10 +1207,10 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       // Forces the permission check for commands with Tresor variables, so canUseTool always sees them.
       PreToolUse: [
         { matcher: `Bash|${PC_SHELL}`, hooks: [async (h: any) => (referenced(agent.id, h?.tool_input?.command).length ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: 'Nutzt den Tresor' } } : {})] },
-        // Teamwerk's own data stays off limits, whether or not Claude Code would ask first.
-        { matcher: 'Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep', hooks: [async (h: any) => (touchesData(agent.id, h?.tool_name, h?.tool_input ?? {}) ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'Auf Teamwerks eigene Daten (Schlüssel, Datenbank, andere Arbeitsordner) haben Agenten keinen Zugriff.' } } : {})] },
+        // Plüsch's own data stays off limits, whether or not Claude Code would ask first.
+        { matcher: 'Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep', hooks: [async (h: any) => (touchesData(agent.id, h?.tool_name, h?.tool_input ?? {}) ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'Auf die eigenen Daten von Plüsch (Schlüssel, Datenbank, andere Arbeitsordner) haben Agenten keinen Zugriff.' } } : {})] },
       ],
-      // Teamwerk's own data stays off limits even where Claude Code would not ask (e.g. inside cwd).
+      // Plüsch's own data stays off limits even where Claude Code would not ask (e.g. inside cwd).
       // Every tool output is redacted before the model sees it.
       PostToolUse: [{ hooks: [async (h: any) => {
         const f = redactor(agent.id);
@@ -1284,7 +1284,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         if (m.session_id) thread.sessionId = m.session_id;
         // Grundlast messen, solange die Sitzung offen ist (lokale Schätzung, kein API-Aufruf).
         const base = await Promise.race([q.getContextUsage({ detail: 'summary' }).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
-        if (base) thread.ctxBase = baseOf(base, (key) => (key === 'team' ? t('Teamwerk-Werkzeuge') : key === PC ? t('Eigener Rechner') : key === AGENT_MAIL_KEY ? t('Eigene E-Mail') : mails.get(key)?.name ?? cons.get(key)?.con.name ?? key), (key) => key === 'team' || key === PC);
+        if (base) thread.ctxBase = baseOf(base, (key) => (key === 'team' ? t('Plüsch-Werkzeuge') : key === PC ? t('Eigener Rechner') : key === AGENT_MAIL_KEY ? t('Eigene E-Mail') : mails.get(key)?.name ?? cons.get(key)?.con.name ?? key), (key) => key === 'team' || key === PC);
         close();
         // A later turn (an instruction that came in as the answer was being written) has the whole context and answers in full.
         if (m.subtype === 'success' && !m.is_error) { final = m.result || final; noteRun(true); }
@@ -1335,7 +1335,7 @@ function baseOf(u: any, label: (serverKey: string) => string, loaded: (serverKey
   const prompt = cat(/system prompt/i);
   const tools = cat(/tools/i);
   const per = new Map<string, number>();
-  // Mit ToolSearch gehen die Verbindungen nur als Name mit; dann zählen nur die immer geladenen Server (Teamwerk, Rechner).
+  // Mit ToolSearch gehen die Verbindungen nur als Name mit; dann zählen nur die immer geladenen Server (Plüsch, Rechner).
   const deferred = (u.categories ?? []).some((c: any) => c.kind === 'deferred' && (c.tokens ?? 0) > 0);
   // Die Antwort kommt in camelCase (mcpTools/serverName), die Typen nennen snake_case; beides lesen.
   for (const t of u.mcpTools ?? u.mcp_tools ?? []) { const k = t.serverName ?? t.server_name; if (k && (!deferred || loaded(k))) per.set(k, (per.get(k) ?? 0) + (t.tokens ?? 0)); }

@@ -4,7 +4,7 @@
  * noVNC hört im Container und ist nur an 127.0.0.1 des Hosts gebunden; nach außen gibt es ihn nur über diesen
  * Proxy, also hinter der Anmeldung. Das Token kommt wie bei EventSource als ?access_token= (ein WebSocket kann
  * keinen Header setzen). Der Origin muss zur Adresse des Servers passen, sonst könnte eine fremde Webseite im
- * Browser einen lokalen Teamwerk ohne Anmeldung erreichen und den Rechner fernsteuern.
+ * Browser einen lokalen Plüsch ohne Anmeldung erreichen und den Rechner fernsteuern.
  */
 import net from 'node:net';
 import type { IncomingMessage } from 'node:http';

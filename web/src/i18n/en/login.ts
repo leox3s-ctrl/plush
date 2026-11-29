@@ -2,8 +2,8 @@ import type { Dict } from "../core";
 
 /** Englisch für web/src/login.tsx. Schlüssel = deutscher Text genau wie im Code. */
 const en: Dict = {
-  'Teamwerk startet …': 'Plush is starting …',
-  'Teamwerk': 'Plush',
+  'Plüsch startet …': 'Plush is starting …',
+  'Plüsch': 'Plush',
   'Sprache': 'Language',
   'Passwort': 'Password',
   'Passwort verbergen': 'Hide password',
@@ -52,7 +52,7 @@ const en: Dict = {
   'Deine Testzeit ist vorbei': 'Your trial is over',
   'Mit der Lizenz geht es sofort weiter: einmalig {price}, kein Abo. Dein Team und deine Daten sind noch da.': 'Buy the license to carry on right away: {price} once, no subscription. Your team and your data are still here.',
   'Lizenz für {price} kaufen': 'Buy license for {price}',
-  'Bezahlt wird über Stripe. Danach schaltet sich Teamwerk von selbst frei.': 'Payment runs through Stripe. Plush unlocks on its own afterwards.',
+  'Bezahlt wird über Stripe. Danach schaltet sich Plüsch von selbst frei.': 'Payment runs through Stripe. Plush unlocks on its own afterwards.',
   'Kauf die Lizenz im Hauptfenster, dann geht es hier sofort weiter.': 'Buy the license in the main window, then this carries on right away.',
   'Lizenz': 'License',
   'Lizenz aktiv': 'License active',
@@ -69,7 +69,7 @@ const en: Dict = {
   'Angemeldet als {email}': 'Signed in as {email}',
   'Neu anmelden': "Sign in again",
   'Kein Zugang': 'No access',
-  'Wer Teamwerk betreibt, muss deine Adresse freischalten. Falls du das selbst bist: trag sie in': 'Whoever runs Plush has to approve your address. If that’s you: add it to',
+  'Wer Plüsch betreibt, muss deine Adresse freischalten. Falls du das selbst bist: trag sie in': 'Whoever runs Plush has to approve your address. If that’s you: add it to',
   'ein und starte den Server neu.': 'and restart the server.',
   'Erneut versuchen': 'Try again',
   'Mit anderem Konto anmelden': 'Sign in with a different account',

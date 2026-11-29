@@ -48,7 +48,7 @@ export function Freiraum({ s }: { s: State }) {
             </button>
           ))}
         </div>
-        <p className="faint small">{t('Teamwerks eigene Daten (Schlüssel, Datenbank, andere Arbeitsordner) sind für Agenten in jedem Modus gesperrt.')}</p>
+        <p className="faint small">{t('Die eigenen Daten von Plüsch (Schlüssel, Datenbank, andere Arbeitsordner) sind für Agenten in jedem Modus gesperrt.')}</p>
       </section>
 
       <section className="card">

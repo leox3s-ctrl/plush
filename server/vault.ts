@@ -56,7 +56,7 @@ export function wrapCommand(command: string, vars: VaultVar[]): string {
 }
 
 /** Replaces every secret value of the agent (and its URL-encoded/base64 form) with [Tresor: NAME].
- *  Teamwerk's own keys (API-Key, Abo-Token, Bot-Token, Verbindungs-Tokens) are always redacted too. */
+ *  Plüsch's own keys (API-Key, Abo-Token, Bot-Token, Verbindungs-Tokens) are always redacted too. */
 export function redactor(agentId: string): ((s: string) => string) | null {
   const pairs: [string, string][] = [];
   const s = secrets();
@@ -91,7 +91,7 @@ export function redactDeep(x: unknown, f: (s: string) => string): { value: unkno
   return { value: changed ? value : x, changed };
 }
 
-/** Defense in depth for everything Teamwerk stores itself (messages, run errors). */
+/** Defense in depth for everything Plüsch stores itself (messages, run errors). */
 export function scrub(agentId: string, s: string): string {
   const f = redactor(agentId);
   return f ? f(s) : s;

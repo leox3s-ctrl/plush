@@ -1,7 +1,7 @@
 /**
  * Gateway für mehrere Teams auf einem Server.
  *
- * Jedes Team ist ein eigener Teamwerk-Prozess (server/index.ts) mit eigenem Datenordner und eigenem Port auf
+ * Jedes Team ist ein eigener Plüsch-Prozess (server/index.ts) mit eigenem Datenordner und eigenem Port auf
  * 127.0.0.1. Das Gateway nimmt alle Anfragen an (Caddy → PORT), erkennt das Team und reicht sie unverändert
  * durch, auch Server-Sent Events und WebSockets. Die Teams selbst prüfen die Anmeldung weiterhin vollständig.
  *
@@ -326,8 +326,8 @@ const originOf = (req: http.IncomingMessage) => {
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 function donePage(req: http.IncomingMessage, res: http.ServerResponse, ok: boolean) {
   const [title, text, back] = withLang(langOf(req), () => ok
-    ? [t('Danke, deine Lizenz ist aktiv.'), t('Du kannst dieses Fenster schließen und in Teamwerk weitermachen.'), t('Zu Teamwerk')]
-    : [t('Die Zahlung ist noch nicht bestätigt.'), t('Sobald Stripe sie bestätigt, wird deine Lizenz von selbst aktiv. Du kannst dieses Fenster schließen.'), t('Zu Teamwerk')]);
+    ? [t('Danke, deine Lizenz ist aktiv.'), t('Du kannst dieses Fenster schließen und in Plüsch weitermachen.'), t('Zu Plüsch')]
+    : [t('Die Zahlung ist noch nicht bestätigt.'), t('Sobald Stripe sie bestätigt, wird deine Lizenz von selbst aktiv. Du kannst dieses Fenster schließen.'), t('Zu Plüsch')]);
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
   res.end(`<!doctype html><html lang="${langOf(req)}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <style>html{color-scheme:dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f0f10;color:#ededee;font:16px/1.5 system-ui,-apple-system,sans-serif}main{max-width:380px;padding:32px 24px;text-align:center}h1{font-size:22px;margin:0 0 8px;letter-spacing:-.02em}p{margin:0 0 24px;color:#a3a3a8}a{display:inline-block;padding:10px 18px;border-radius:10px;background:#ededee;color:#0f0f10;text-decoration:none;font-weight:600}</style>
@@ -360,7 +360,7 @@ async function licenseApi(req: http.IncomingMessage, res: http.ServerResponse, u
     if (team.license) return sendData(res, 200, { ...infoOf(team), url: null });
     try {
       const lang = langOf(req);
-      const s = await createCheckout({ team: team.id, email, origin: originOf(req), lang, name: withLang(lang, () => t('Teamwerk-Lizenz')) });
+      const s = await createCheckout({ team: team.id, email, origin: originOf(req), lang, name: withLang(lang, () => t('Plüsch-Lizenz')) });
       team.pending = s.id; saveRegistry();
       return sendData(res, 200, { url: s.url });
     } catch (e) {

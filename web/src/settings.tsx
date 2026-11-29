@@ -111,8 +111,8 @@ const menuItem = (icon: string, label: string, onClick: () => void, extra?: Reac
   <button className="wsm-item" role="menuitem" onClick={onClick}><Icon n={icon} size={16} /><span>{label}</span>{extra}</button>
 );
 
-/* ---------------- Menü: zuerst du (Profil), darunter das Teamwerk ---------------- */
-/** part: nur einen Teil zeigen. Breit (g2) öffnet das Logo oben das Teamwerk, das Profil unten nur dich. Ohne part beides (iPhone, eingeklappt). */
+/* ---------------- Menü: zuerst du (Profil), darunter das Plüsch ---------------- */
+/** part: nur einen Teil zeigen. Breit (g2) öffnet das Logo oben das Plüsch, das Profil unten nur dich. Ohne part beides (iPhone, eingeklappt). */
 export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void; part?: 'me' | 'team' }) {
   const p = usePrefs();
   const box = useMenu(close, part === 'team' ? '.g2-brand' : '.brand, .g2-me');
@@ -127,7 +127,7 @@ export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void;
   // Schmal (iPhone): wie in der Rerun-App aufs Nötigste gekürzt. Design, Akzentfarbe und Zahlen stehen in den Einstellungen.
   const slim = matchMedia('(max-width: 860px)').matches;
   return (
-    <div className={'wsm' + (part ? ' wsm-only-' + part : '')} ref={box} role="menu" aria-label={part === 'team' ? t('Teamwerk') : part === 'me' ? t('Profil') : t('Profil und Teamwerk')}>
+    <div className={'wsm' + (part ? ' wsm-only-' + part : '')} ref={box} role="menu" aria-label={part === 'team' ? t('Plüsch') : part === 'me' ? t('Profil') : t('Profil und Plüsch')}>
       {part !== 'team' && <>
       {/* Profil: was nur dich betrifft. */}
       {!part && <div className="wsm-sec" role="presentation">{t('Profil')}</div>}
@@ -153,8 +153,8 @@ export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void;
       </>}
 
       {part !== 'me' && <>
-      {/* Teamwerk: gilt für alle im Team. */}
-      {!part && <div className="wsm-sec wsm-sec-team" role="presentation">{t('Teamwerk')}</div>}
+      {/* Plüsch: gilt für alle im Team. */}
+      {!part && <div className="wsm-sec wsm-sec-team" role="presentation">{t('Plüsch')}</div>}
       <button className="wsm-head" role="menuitem" onClick={() => to('settings/team')}>
         <Bot color={p.accent} shape="nut" size={34} />
         <span className="grow"><b>{s.settings.workspace}</b><small>{s.members.length > 1 ? t('{n} Menschen', { n: s.members.length }) + ' · ' : ''}{tn(s.agents.length, '{n} Agent', '{n} Agenten')} · {provider}</small></span>
@@ -188,20 +188,20 @@ const SECTIONS: Section[] = [
   { id: 'profil', label: t('Profil'), icon: 'user', scope: t('Wie du im Team erscheinst: Name und Profilbild.'), group: 'me' },
   { id: 'darstellung', label: t('Darstellung'), icon: 'sun', scope: t('Nur für dich.'), group: 'me' },
   // Nur in den Apps (desktop/, ios/): mit welchem Server sie verbunden sind.
-  ...(inDesktop ? [{ id: 'desktop', label: t('Desktop-App'), icon: 'cloud', scope: t('Nur für die Teamwerk-App auf diesem Mac.'), group: 'me' as const }] : []),
-  ...(inIOS ? [{ id: 'desktop', label: t('iPhone-App'), icon: 'cloud', scope: t('Nur für die Teamwerk-App auf diesem iPhone.'), group: 'me' as const }] : []),
+  ...(inDesktop ? [{ id: 'desktop', label: t('Desktop-App'), icon: 'cloud', scope: t('Nur für die Plüsch-App auf diesem Mac.'), group: 'me' as const }] : []),
+  ...(inIOS ? [{ id: 'desktop', label: t('iPhone-App'), icon: 'cloud', scope: t('Nur für die Plüsch-App auf diesem iPhone.'), group: 'me' as const }] : []),
   // Am PC: QR-Code, mit dem die iPhone-App sich verbindet und anmeldet (pair.tsx).
-  ...(!inIOS ? [{ id: 'handy', label: t('Handy verbinden'), icon: 'phone', scope: t('Scann den Code mit der Teamwerk-App auf dem iPhone. Sie verbindet sich mit diesem Server und meldet dich an.'), group: 'me' as const }] : []),
+  ...(!inIOS ? [{ id: 'handy', label: t('Handy verbinden'), icon: 'phone', scope: t('Scann den Code mit der Plüsch-App auf dem iPhone. Sie verbindet sich mit diesem Server und meldet dich an.'), group: 'me' as const }] : []),
   // Claude (claude.ai, App, Claude Code) als Konnektor: MCP unter /api/mcp (claude.tsx, server/mcp.ts).
-  { id: 'claude', label: t('Claude verbinden'), icon: 'link', scope: t('Gib Claude Zugriff auf Teamwerk: Agenten beauftragen, Gespräche lesen, Postfach und Wissen. Claude handelt dabei als du.'), group: 'me' },
-  // Teamwerk: gilt für alle im Team.
-  { id: 'team', label: t('Allgemein'), icon: 'board', scope: t('Gilt für alle, die dieses Teamwerk benutzen.'), group: 'team' },
+  { id: 'claude', label: t('Claude verbinden'), icon: 'link', scope: t('Gib Claude Zugriff auf Plüsch: Agenten beauftragen, Gespräche lesen, Postfach und Wissen. Claude handelt dabei als du.'), group: 'me' },
+  // Plüsch: gilt für alle im Team.
+  { id: 'team', label: t('Allgemein'), icon: 'board', scope: t('Gilt für alle, die dieses Plüsch benutzen.'), group: 'team' },
   { id: 'modelle', label: t('Modelle'), icon: 'cpu', scope: t('Worauf deine Agenten laufen. Gilt für das ganze Team.'), group: 'team' },
   { id: 'freiraum', label: t('Freiraum'), icon: 'shield', scope: t('Wie viel deine Agenten ohne dich tun dürfen.'), group: 'team' },
   { id: 'benachrichtigungen', label: t('Benachrichtigungen'), icon: 'inbox', scope: inIOS ? t('Ton und Konfetti gelten nur hier, Telegram und Ruhezeiten für das ganze Team.') : t('Browser-Hinweise gelten nur hier, Telegram und Ruhezeiten für das ganze Team.'), group: 'team' },
   { id: 'daten', label: t('Daten & Nutzung'), icon: 'runs', scope: t('Verbrauch, Speicher und Sicherung.'), group: 'team' },
 ];
-const GROUPS: [Section['group'], string][] = [['me', t('Dein Profil')], ['team', t('Teamwerk')]];
+const GROUPS: [Section['group'], string][] = [['me', t('Dein Profil')], ['team', t('Plüsch')]];
 
 /** models/freiraum: die Ansichten kommen aus App.tsx herein, damit settings.tsx App nicht importieren muss. */
 /** bare: nur der Abschnitt, ohne eigene Navigation (in der Verwaltung der breiten Ansicht, die hat ihre eigene Unterleiste). */
@@ -269,7 +269,7 @@ function IconPicker({ st, reload }: { st: DeskStatus; reload: () => void }) {
   return (
     <section className="card">
       <h3>{t('App-Symbol')}</h3>
-      <p className="mut">{t('So sieht Teamwerk auf deinem Home-Bildschirm aus.')}</p>
+      <p className="mut">{t('So sieht Plüsch auf deinem Home-Bildschirm aus.')}</p>
       <div className="dicons" role="radiogroup" aria-label={t('App-Symbol')}>
         {st.icons!.map((x) => (
           <button key={x.id} role="radio" aria-checked={st.icon === x.id} className={'dicon-opt' + (st.icon === x.id ? ' on' : '')} disabled={!!busy} onClick={() => void pick(x.id)}>
@@ -345,7 +345,7 @@ function DesktopSection() {
       {st && inDesktop && (
         <section className="card">
           <h3>{t('App auf diesem Mac')}</h3>
-          <Toggle on={st.autostart} icon="laptop" title={t('Beim Anmelden am Mac starten')} sub={t('Freigaben kommen auch an, wenn du Teamwerk nicht geöffnet hast.')} onClick={() => void prefs({ autostart: !st.autostart })} />
+          <Toggle on={st.autostart} icon="laptop" title={t('Beim Anmelden am Mac starten')} sub={t('Freigaben kommen auch an, wenn du Plüsch nicht geöffnet hast.')} onClick={() => void prefs({ autostart: !st.autostart })} />
           <Toggle on={st.keepInTray} icon="board" title={t('In der Menüleiste bleiben')} sub={t('Fenster schließen versteckt es nur, das Symbol oben bleibt.')} onClick={() => void prefs({ keepInTray: !st.keepInTray })} />
         </section>
       )}
@@ -398,7 +398,7 @@ function ProfileSection({ s }: { s: State }) {
           <label>{t('Dein Name')}<input key={me.name} defaultValue={(me.name === 'Du' || me.name === t('Du')) && !s.me.id ? '' : me.name} placeholder={t('Dein Vorname')} maxLength={40} onBlur={(e) => saveName(e.target)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
           {account && <label>{t('E-Mail')}<input value={account} readOnly disabled /></label>}
         </div>
-        {!s.me.id && <p className="mut small">{t('Die Anmeldung ist aus. Name und Bild gelten nur für dich auf diesem Teamwerk.')}</p>}
+        {!s.me.id && <p className="mut small">{t('Die Anmeldung ist aus. Name und Bild gelten nur für dich auf diesem Plüsch.')}</p>}
       </section>
       {authEnabled && (
         <section className="card">
@@ -414,7 +414,7 @@ function ProfileSection({ s }: { s: State }) {
   );
 }
 
-/** Konto löschen: du trittst aus diesem Teamwerk aus. Was du mit den Agenten gebaut hast, bleibt beim Team. */
+/** Konto löschen: du trittst aus diesem Plüsch aus. Was du mit den Agenten gebaut hast, bleibt beim Team. */
 function DeleteAccount({ s }: { s: State }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
@@ -424,7 +424,7 @@ function DeleteAccount({ s }: { s: State }) {
   // Gleiche Regeln wie DELETE /api/me; der Server prüft sie noch einmal.
   const blocked = (s.fixedIds ?? []).includes(s.me.id) ? t('Deine Adresse steht in der Server-Konfiguration (TEAMWERK_ALLOWED_EMAILS). Löschen geht nur dort.')
     : s.me.role === 'admin' && !others.some((m) => m.role === 'admin')
-      ? (others.length ? t('Du bist die letzte Person mit Admin-Rechten. Mach zuerst jemand anderen unter „Mitglieder“ zum Admin.') : t('Du bist die einzige Person in diesem Teamwerk. Ohne dich käme niemand mehr hinein.'))
+      ? (others.length ? t('Du bist die letzte Person mit Admin-Rechten. Mach zuerst jemand anderen unter „Mitglieder“ zum Admin.') : t('Du bist die einzige Person in diesem Plüsch. Ohne dich käme niemand mehr hinein.'))
       : '';
   const ok = typed.trim().toLowerCase() === email.toLowerCase();
   const close = () => { if (!busy) { setOpen(false); setTyped(''); } };
@@ -442,7 +442,7 @@ function DeleteAccount({ s }: { s: State }) {
     <section className="card">
       <h3>{t('Konto löschen')}</h3>
       <div className="prow"><div className="prow-main static">
-        <span className="grow"><b>{t('Aus diesem Teamwerk austreten')}</b><small>{blocked || t('Dein Zugang, dein Profilbild und deine persönlichen Einstellungen werden gelöscht. Agenten, Chats und Wissen bleiben beim Team.')}</small></span>
+        <span className="grow"><b>{t('Aus diesem Plüsch austreten')}</b><small>{blocked || t('Dein Zugang, dein Profilbild und deine persönlichen Einstellungen werden gelöscht. Agenten, Chats und Wissen bleiben beim Team.')}</small></span>
         <button className="btn danger" disabled={!!blocked} onClick={() => setOpen(true)}><Icon n="trash" size={14} />{t('Konto löschen')}</button>
       </div></div>
       {open && (
@@ -519,7 +519,7 @@ function AlertsSection() {
       {/* In der iPhone-App kommen Mitteilungen und die Zahl am Symbol nativ (ios/Notifier.swift): Browser-Schalter ausblenden. */}
       <h3>{inIOS ? t('In dieser App') : t('In diesem Browser')}</h3>
       {!inIOS && <Toggle on={p.desktop && perm === 'granted'} title={t('Desktop-Benachrichtigungen')} onClick={toggleDesktop}
-        sub={perm === 'denied' ? t('Im Browser blockiert. Erlaub sie in den Website-Einstellungen.') : t('Neue Freigaben, fertige Läufe und Fehler, solange Teamwerk im Hintergrund ist.')} />}
+        sub={perm === 'denied' ? t('Im Browser blockiert. Erlaub sie in den Website-Einstellungen.') : t('Neue Freigaben, fertige Läufe und Fehler, solange Plüsch im Hintergrund ist.')} />}
       <Toggle on={p.sound} title={t('Ton bei neuer Freigabe')} sub={t('Ein kurzer, leiser Zweiklang.')} onClick={() => { setPrefs({ sound: !p.sound }); if (!p.sound) chime(); }}>
         <button className="btn ghost small" onClick={chime}><Icon n="play" size={12} />{t('Anhören')}</button>
       </Toggle>

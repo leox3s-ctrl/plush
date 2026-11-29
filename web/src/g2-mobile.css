@@ -1,4 +1,4 @@
-/* Teamwerk auf dem iPhone im g2-Stil (g2-mobile.tsx). Gleiche Farben wie breit (g2.css), eigene Hülle:
+/* Plüsch auf dem iPhone im g2-Stil (g2-mobile.tsx). Gleiche Farben wie breit (g2.css), eigene Hülle:
    Reiter unten, großer Titel oben, Chat im Vollbild, Agent-Details als Blatt. Kein Glas, kein Leuchten. */
 
 :root.g2m, :root.g2m body { height: 100%; }

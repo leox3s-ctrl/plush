@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Teamwerk auf einem Ubuntu-VPS einrichten oder aktualisieren. Als root ausführen, mehrfach ausführbar.
+# Plüsch auf einem Ubuntu-VPS einrichten oder aktualisieren. Als root ausführen, mehrfach ausführbar.
 #
 #   TEAMWERK_DOMAIN=teamwerk.example.com bash deploy/setup.sh
 #
@@ -110,7 +110,7 @@ systemctl enable --now teamwerk >/dev/null
 systemctl restart teamwerk caddy
 
 sleep 2
-curl -fsS -o /dev/null -w "Teamwerk lokal: %{http_code}\n" http://127.0.0.1:4321/ || { journalctl -u teamwerk -n 30 --no-pager; exit 1; }
+curl -fsS -o /dev/null -w "Plüsch lokal: %{http_code}\n" http://127.0.0.1:4321/ || { journalctl -u teamwerk -n 30 --no-pager; exit 1; }
 echo
 echo "Fertig. Damit https://$DOMAIN erreichbar ist, müssen 80 und 443 offen sein, z. B.:"
 echo "  ufw allow 80/tcp && ufw allow 443/tcp   (und ggf. in der Firewall des Anbieters)"

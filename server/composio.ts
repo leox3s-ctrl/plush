@@ -2,7 +2,7 @@
  * Dienste über Composio (composio.dev): Google ohne eigenen Google-Client (GOOGLE_CLIENT_ID) und alle Dienste,
  * für die man sonst eine eigene OAuth-App anlegen müsste (Slack, Outlook, HubSpot …, siehe server/catalog.ts).
  *
- * Composio hat für diese Dienste eigene, geprüfte Apps. Wer Teamwerk betreibt, trägt einmal COMPOSIO_API_KEY in
+ * Composio hat für diese Dienste eigene, geprüfte Apps. Wer Plüsch betreibt, trägt einmal COMPOSIO_API_KEY in
  * /etc/teamwerk.env ein; die Nutzer klicken auf „Verbinden“, melden sich beim Dienst an und sind fertig.
  * Von Composio sehen sie nichts.
  *
@@ -29,7 +29,7 @@ export const composioConfigured = () => !!composioKey();
 export const composioReplaces = (con?: Connector) => con?.auth === 'app' && !!catalogEntry(con.catalogId ?? '')?.composio && composioConfigured();
 export const isComposio = (con?: Connector) => con?.auth === 'composio';
 /** Hinweis auf der Kachel. Eine Funktion, weil die Sprache erst beim Ausliefern feststeht. */
-export const composioNote = () => t('Anmeldung direkt beim Dienst, ohne Passwort oder Schlüssel in Teamwerk. Die Zugriffe laufen über den Dienst Composio (USA); Teamwerk speichert keine Zugangsdaten.');
+export const composioNote = () => t('Anmeldung direkt beim Dienst, ohne Passwort oder Schlüssel in Plüsch. Die Zugriffe laufen über den Dienst Composio (USA); Plüsch speichert keine Zugangsdaten.');
 
 type Offer = { auth: string; composio?: string; google?: boolean; note?: string; url: string; setup?: string; native?: string; endpoints?: unknown; scopes?: string[]; fields?: unknown };
 /**
@@ -68,7 +68,7 @@ async function api(method: string, p: string, body?: unknown): Promise<any> {
   return j;
 }
 
-/** Eine feste, zufällige Nutzer-ID pro Teamwerk-Installation. Composio erfährt so weder Namen noch Adressen. */
+/** Eine feste, zufällige Nutzer-ID pro Plüsch-Installation. Composio erfährt so weder Namen noch Adressen. */
 function userId(): string {
   const s = secrets();
   if (!s.composioUser) { s.composioUser = 'teamwerk-' + randomBytes(9).toString('hex'); saveSecrets(s); }

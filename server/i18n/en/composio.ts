@@ -2,7 +2,7 @@ import type { Dict } from "../../../web/src/i18n/core.ts";
 
 /** Englisch für server/composio.ts. Schlüssel = deutscher Text genau wie im Code. */
 const en: Dict = {
-  'Anmeldung direkt beim Dienst, ohne Passwort oder Schlüssel in Teamwerk. Die Zugriffe laufen über den Dienst Composio (USA); Teamwerk speichert keine Zugangsdaten.': 'Sign in directly with the service, no password or key in Plush. Access runs through Composio (USA); Plush doesn\'t store any credentials.',
+  'Anmeldung direkt beim Dienst, ohne Passwort oder Schlüssel in Plüsch. Die Zugriffe laufen über den Dienst Composio (USA); Plüsch speichert keine Zugangsdaten.': 'Sign in directly with the service, no password or key in Plush. Access runs through Composio (USA); Plush doesn\'t store any credentials.',
   'Composio ist gerade nicht erreichbar. Versuch es gleich noch einmal.': 'Composio can\'t be reached right now. Try again in a moment.',
   'Composio lehnt den Schlüssel dieses Servers ab (COMPOSIO_API_KEY).': 'Composio rejects this server\'s key (COMPOSIO_API_KEY).',
   'Composio hat die Anfrage abgelehnt. Die Details stehen im Server-Log.': 'Composio rejected the request. The details are in the server log.',

@@ -1,7 +1,7 @@
 [package]
 name = "teamwerk-desktop"
 version = "0.1.0"
-description = "Teamwerk für den Mac: Fenster, Menüleiste und Mitteilungen für deinen Teamwerk-Server"
+description = "Plüsch für den Mac: Fenster, Menüleiste und Mitteilungen für deinen Plüsch-Server"
 edition = "2021"
 
 [lib]

@@ -1,4 +1,4 @@
-/* Teamwerk · Felder. Eingabefelder und Textboxen app-weit, im Glut-Look:
+/* Plüsch · Felder. Eingabefelder und Textboxen app-weit, im Glut-Look:
    ruhige dunkle Fläche, feine Kante, beim Überfahren etwas heller, im Fokus eine warme Kante
    in der Agentenfarbe (--tone) bzw. Glut. Kein Glas, kein Leuchten.
    Liegt über glut.css (Import in main.tsx danach). Felder ohne Rahmen (Chat, Wissen, Tresor)

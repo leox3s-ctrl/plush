@@ -1,5 +1,5 @@
 /**
- * Connectors built into Teamwerk for services without an MCP server of their own.
+ * Connectors built into Plüsch for services without an MCP server of their own.
  * Only official APIs: LinkedIn "Share on LinkedIn" (own profile) and the WhatsApp Cloud API (business number).
  * Every outward step asks the human first, with the full text on the approval card.
  */
@@ -54,7 +54,7 @@ function linkedin(con: Connector, approve: Approve) {
     return r.j as { sub: string; name?: string; email?: string };
   };
   return [
-      tool('linkedin_profile', 'Zeigt, mit welchem LinkedIn-Profil Teamwerk verbunden ist (Name, E-Mail).', {}, async () => {
+      tool('linkedin_profile', 'Zeigt, mit welchem LinkedIn-Profil Plüsch verbunden ist (Name, E-Mail).', {}, async () => {
         try { const u = await me(); return text(`Verbunden als ${u.name ?? 'unbekannt'}${u.email ? ` (${u.email})` : ''}.`); }
         catch (e: any) { return text(e.message); }
       }),

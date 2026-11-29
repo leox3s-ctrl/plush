@@ -58,7 +58,7 @@ export function LinkedInPanel({ s, c }: { s: State; c: ConnectorT }) {
       {form && <SignIn c={c} done={() => setForm(false)} cancel={ready ? () => setForm(false) : undefined} />}
 
       <p className="cx-hint li-risk">
-        {t('Das ist nicht die offizielle Schnittstelle, sondern deine eigene Sitzung. LinkedIn verbietet automatisierten Zugriff in seinen Nutzungsbedingungen und kann das Konto einschränken oder sperren; Teamwerk läuft auf einem Server, LinkedIn sieht also dessen Adresse. Profile und Nachrichten anderer sind personenbezogene Daten (DSGVO). Captchas löst Teamwerk nicht selbst: Dann hält die Verbindung an, bis du dich neu anmeldest. Dein Passwort speichert Teamwerk nicht, nur die Sitzung.')}
+        {t('Das ist nicht die offizielle Schnittstelle, sondern deine eigene Sitzung. LinkedIn verbietet automatisierten Zugriff in seinen Nutzungsbedingungen und kann das Konto einschränken oder sperren; Plüsch läuft auf einem Server, LinkedIn sieht also dessen Adresse. Profile und Nachrichten anderer sind personenbezogene Daten (DSGVO). Captchas löst Plüsch nicht selbst: Dann hält die Verbindung an, bis du dich neu anmeldest. Dein Passwort speichert Plüsch nicht, nur die Sitzung.')}
         {' '}{t('Nur posten, ohne dieses Risiko: die Kachel „LinkedIn“ (offizielle Schnittstelle).')}
       </p>
 
@@ -107,7 +107,7 @@ function Watch({ s, c, li, patch }: { s: State; c: ConnectorT; li: LiSettingsT; 
   return (
     <section className="li-watch">
       <button className="tg-switch" role="switch" aria-checked={w.on} disabled={off} onClick={toggle}>
-        <span className="grow"><b>{t('Bei Antworten aufwachen')}</b><small>{off ? t('„Nachrichten lesen“ ist aus.') : t('Teamwerk fragt das Postfach regelmäßig ab und startet einen Agenten mit jeder neuen Nachricht, in einem eigenen Gespräch pro Kontakt.')}</small></span>
+        <span className="grow"><b>{t('Bei Antworten aufwachen')}</b><small>{off ? t('„Nachrichten lesen“ ist aus.') : t('Plüsch fragt das Postfach regelmäßig ab und startet einen Agenten mit jeder neuen Nachricht, in einem eigenen Gespräch pro Kontakt.')}</small></span>
         <i className={'switch sm' + (w.on ? ' on' : '')} />
       </button>
       {w.on && (
@@ -119,7 +119,7 @@ function Watch({ s, c, li, patch }: { s: State; c: ConnectorT; li: LiSettingsT; 
           <small className="faint grow li-poll">{li.pollError ? <span className="bad">{li.pollError}</span> : li.lastPoll ? t('zuletzt {when}', { when: ago(Math.min(li.lastPoll, Date.now())) }) : t('noch nicht abgefragt')}</small>
         </div>
       )}
-      {w.on && !agent && <p className="cx-hint bad">{t('Wähle einen Agenten, sonst weckt Teamwerk niemanden.')}</p>}
+      {w.on && !agent && <p className="cx-hint bad">{t('Wähle einen Agenten, sonst weckt Plüsch niemanden.')}</p>}
       {w.on && agent && <p className="cx-hint">{t('{name} bekommt diese Verbindung automatisch, damit er antworten kann. Ob eine Antwort vorher gefragt wird, bestimmt „Nachricht senden“ oben.', { name: agent.name })}</p>}
     </section>
   );
@@ -206,7 +206,7 @@ function SignIn({ c, done, cancel }: { c: ConnectorT; done: () => void; cancel?:
         </form>
       ) : (
         <form onSubmit={cookie}>
-          <p>{rich(t('Öffne {link} im Browser und melde dich an. Dann Entwicklertools (Rechtsklick → Untersuchen) → {app} bzw. {storage} → Cookies → www.linkedin.com und den Wert von {cookie} kopieren. Teamwerk prüft das Cookie bei LinkedIn und speichert es nur, wenn es funktioniert.'), {
+          <p>{rich(t('Öffne {link} im Browser und melde dich an. Dann Entwicklertools (Rechtsklick → Untersuchen) → {app} bzw. {storage} → Cookies → www.linkedin.com und den Wert von {cookie} kopieren. Plüsch prüft das Cookie bei LinkedIn und speichert es nur, wenn es funktioniert.'), {
             link: <a href="https://www.linkedin.com/feed/" target="_blank" rel="noreferrer">linkedin.com ↗</a>, app: <b>{t('Anwendung')}</b>, storage: <b>{t('Speicher')}</b>, cookie: <code>li_at</code>,
           })}</p>
           <div className="cx-fields">

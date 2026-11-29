@@ -1,7 +1,7 @@
 /**
  * Gmail per Google-Login: ein Klick, Google-Konto wählen, Zugriff erlauben, fertig.
  *
- * Teamwerk hat dafür einen eigenen OAuth-Client bei Google (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET,
+ * Plüsch hat dafür einen eigenen OAuth-Client bei Google (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET,
  * Anleitung im README). Das Postfach läuft danach wie jedes andere über IMAP und SMTP (server/mail.ts),
  * nur meldet es sich mit XOAUTH2 und einem Access-Token statt mit einem Passwort an. So bleiben alle
  * Werkzeuge der Agenten gleich.
@@ -42,7 +42,7 @@ export const googleClient = () => {
 export const googleConfigured = () => !!googleClient();
 
 /**
- * Catalog as the browser sees it: with Teamwerk's Google client, Google's MCP services (Kalender, Drive …)
+ * Catalog as the browser sees it: with Plüsch's Google client, Google's MCP services (Kalender, Drive …)
  * are one click (auth oauth) instead of "bring your own app". server/oauth.ts then uses that client.
  */
 /**
@@ -60,7 +60,7 @@ export function adoptGoogleClient(isGoogle: (catalogId?: string) => boolean) {
 }
 
 /**
- * Without Teamwerk's Google client the Google tiles are "Bald verfügbar": nobody in a team should have to create
+ * Without Plüsch's Google client the Google tiles are "Bald verfügbar": nobody in a team should have to create
  * an OAuth client in the Google Cloud Console. Connections that already exist keep working.
  */
 export function withGoogleClient<T extends { google?: boolean; composio?: string; auth: string; note?: string; soon?: boolean }>(catalog: T[]): T[] {
@@ -70,7 +70,7 @@ export function withGoogleClient<T extends { google?: boolean; composio?: string
   if (!googleConfigured()) return catalog.map((e) => (e.google ? { ...e, soon: true } : e));
   return catalog.map((e) => (e.google && e.auth === 'app' ? { ...e, auth: 'oauth', note: undefined } : e));
 }
-const COMPOSIO_NOTE = 'Anmeldung über Google, kein Passwort. Die Zugriffe laufen über den Dienst Composio (USA); Teamwerk speichert keine Google-Zugangsdaten.';
+const COMPOSIO_NOTE = 'Anmeldung über Google, kein Passwort. Die Zugriffe laufen über den Dienst Composio (USA); Plüsch speichert keine Google-Zugangsdaten.';
 /**
  * Shown to people in the app. The technical part (which variables are missing) only goes to the server log.
  * Deutscher Text = Schlüssel fürs Wörterbuch: beim Ausliefern mit t(GOOGLE_SOON) übersetzen.
@@ -220,5 +220,5 @@ export async function disconnectGoogle(conId: string): Promise<string | undefine
   saveGrant(conId, null);
   if (!g?.refreshToken) return;
   if (await revoke(g.refreshToken)) return;
-  return t('Google war nicht erreichbar, der Zugriff ist dort noch nicht widerrufen. Entferne Teamwerk unter myaccount.google.com/permissions.');
+  return t('Google war nicht erreichbar, der Zugriff ist dort noch nicht widerrufen. Entferne Plüsch unter myaccount.google.com/permissions.');
 }
