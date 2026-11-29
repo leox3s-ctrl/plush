@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { call, type State } from './api';
 import { canAdmin } from './members';
 import { Icon } from './ui';
-import { t } from './i18n';
+import { t, locale } from './i18n';
 import { BUY_URL, date } from './license';
 
 /** Selbst gehostet: Stand der Update-Prüfung (server/update.ts). canRun: Update per Klick möglich (Installation über install.sh). */
@@ -28,28 +28,48 @@ export function useUpdate(enabled: boolean): [UpdateT | null, (u: UpdateT) => vo
   return [u, setU];
 }
 
-/** Leiste „Neue Version verfügbar“ für Admins: Update per Klick, sonst Befehl zum Kopieren. Pro Version wegklickbar. */
-export function UpdateBanner({ s }: { s: State }) {
+/** Gemeinsamer Ablauf für Leiste und Einstellungen: Stand, Update anstoßen, während des Neustarts nachfragen. */
+function useUpdateRunner(s: State) {
   const [u, setU] = useUpdate(!!s.settings.selfhost && canAdmin(s));
-  const [hidden, setHidden] = useState(() => localStorage.getItem(KEY) ?? '');
-  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [checking, setChecking] = useState(false);
   const from = useRef('');
-
   // Während des Updates alle 2 s nachfragen. Ist der Server weg, startet er gerade neu; meldet er eine neue Version: neu laden.
   const running = busy || u?.run?.step === 'pull' || u?.run?.step === 'restart';
   useEffect(() => {
     if (!running) return;
+    if (!from.current && u) from.current = u.current;
     const iv = setInterval(() => {
       void fetch('/api/update', { headers: authHeader() }).then((r) => r.json()).then((r: UpdateT) => {
         if (from.current && r.current && r.current !== from.current) location.reload();
-        else setU(r);
+        else { setU(r); if (r.run?.step === 'error') setBusy(false); }
       }, () => { /* startet gerade neu */ });
     }, 2000);
     return () => clearInterval(iv);
-  }, [running, setU]);
+  }, [running, setU, u]);
+  const go = () => {
+    if (!u) return;
+    from.current = u.current; setBusy(true); setErr('');
+    call<UpdateT>('POST', '/update').then((r) => setU(r), (e: Error) => { setErr(e.message); setBusy(false); });
+  };
+  const check = () => { setChecking(true); call<UpdateT>('POST', '/update/check').then((r) => setU(r), () => {}).finally(() => setChecking(false)); };
+  const failed = u?.run?.step === 'error' ? (u.run.failed === 'pull' ? t('Die neue Version ließ sich nicht laden.') : t('Der Neustart ließ sich nicht anstoßen.')) : '';
+  const problem = failed || err ? `${failed || err}${u?.run?.error ? ` (${u.run.error.slice(0, 160)})` : ''}` : '';
+  const step = u?.run?.step === 'restart' ? t('Plush startet neu … gleich geht es weiter.') : t('Neue Version wird geladen … das kann ein paar Minuten dauern.');
+  return { u, setU, running, step, problem, go, check, checking };
+}
 
+function useCopy(): [boolean, () => void] {
+  const [copied, setCopied] = useState(false);
+  return [copied, () => { void navigator.clipboard?.writeText(CMD).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }); }];
+}
+
+/** Leiste „Neue Version verfügbar“ für Admins: Update per Klick, sonst Befehl zum Kopieren. Pro Version wegklickbar. */
+export function UpdateBanner({ s }: { s: State }) {
+  const { u, running, step, problem, go } = useUpdateRunner(s);
+  const [hidden, setHidden] = useState(() => localStorage.getItem(KEY) ?? '');
+  const [copied, copy] = useCopy();
   if (u?.expired && u.latest && hidden !== u.latest && !running) return (
     <div className="upd-banner" role="status">
       <span className="upd-dot" />
@@ -59,15 +79,7 @@ export function UpdateBanner({ s }: { s: State }) {
     </div>
   );
   if (!u?.available || !u.latest || (hidden === u.latest && !running)) return null;
-  const copy = () => { void navigator.clipboard?.writeText(CMD).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }); };
   const close = () => { localStorage.setItem(KEY, u.latest!); setHidden(u.latest!); };
-  const go = () => {
-    from.current = u.current; setBusy(true); setErr('');
-    call<UpdateT>('POST', '/update').then((r) => setU(r), (e: Error) => { setErr(e.message); setBusy(false); });
-  };
-  const failed = u.run?.step === 'error' ? (u.run.failed === 'pull' ? t('Die neue Version ließ sich nicht laden.') : t('Der Neustart ließ sich nicht anstoßen.')) : '';
-  const step = u.run?.step === 'restart' ? t('Plush startet neu … gleich geht es weiter.') : t('Neue Version wird geladen … das kann ein paar Minuten dauern.');
-
   if (running) return (
     <div className="upd-banner" role="status"><i className="spin upd-spin" /><span className="upd-text"><b>{t('Plush wird aktualisiert.')}</b> {step}</span></div>
   );
@@ -76,13 +88,47 @@ export function UpdateBanner({ s }: { s: State }) {
       <span className="upd-dot" />
       <span className="upd-text">
         <b>{t('Neue Plush-Version verfügbar.')}</b>{' '}
-        {failed || err ? <span className="upd-err">{failed || err}{u.run?.error ? ` (${u.run.error.slice(0, 160)})` : ''} {t('Alternativ auf dem Server:')}</span>
+        {problem ? <span className="upd-err">{problem} {t('Alternativ auf dem Server:')}</span>
           : u.canRun ? t('Aktualisieren dauert ein paar Minuten, Plush startet dabei kurz neu.') : t('Auf dem Server ausführen:')}
       </span>
-      {(!u.canRun || failed || err) && <><code>{CMD}</code><button type="button" className="upd-btn" onClick={copy}>{copied ? t('Kopiert') : t('Kopieren')}</button></>}
-      {u.canRun && <button type="button" className="upd-btn upd-go" onClick={go}>{failed || err ? t('Nochmal versuchen') : t('Jetzt aktualisieren')}</button>}
+      {(!u.canRun || problem) && <><code>{CMD}</code><button type="button" className="upd-btn" onClick={copy}>{copied ? t('Kopiert') : t('Kopieren')}</button></>}
+      {u.canRun && <button type="button" className="upd-btn upd-go" onClick={go}>{problem ? t('Nochmal versuchen') : t('Jetzt aktualisieren')}</button>}
       <button type="button" className="upd-x" onClick={close} aria-label={t('Ausblenden')} title={t('Bis zur nächsten Version ausblenden')}><Icon n="x" size={14} /></button>
     </div>
+  );
+}
+
+const short = (v?: string) => (v ? v.slice(0, 7) : '–');
+const dayOf = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '');
+
+/** Karte „Updates“ in Einstellungen → Allgemein (Web, Mac- und iPhone-App teilen diese Seite). Nur selbst gehostet, nur Admins. */
+export function UpdateCard({ s }: { s: State }) {
+  const { u, running, step, problem, go, check, checking } = useUpdateRunner(s);
+  const [copied, copy] = useCopy();
+  if (!u?.on) return null;
+  const showCmd = !!u.available && (!u.canRun || !!problem) && !running;
+  return (
+    <section className="card upd-card">
+      <h3>{t('Updates')}</h3>
+      <div className="prow"><div className="prow-main static">
+        <span className="grow">
+          <b>{running ? t('Plush wird aktualisiert.') : u.available ? t('Neue Version verfügbar') : u.expired ? t('Neue Version erschienen') : t('Plush ist aktuell')}</b>
+          <small>{running ? step
+            : u.expired ? t('Dein Update-Jahr ist am {date} abgelaufen, deine Version läuft unbefristet weiter. Für neue Versionen brauchst du einen neuen Schlüssel.', { date: u.updatesUntil ? date(u.updatesUntil) : '' })
+            : u.available ? t('Installiert: {cur} · Neu: {new}{date}', { cur: short(u.current), new: short(u.latest), date: u.latestAt ? ` (${dayOf(u.latestAt)})` : '' })
+            : t('Version {cur}', { cur: short(u.current) })}</small>
+        </span>
+        {running ? <i className="spin" />
+          : u.expired ? <a className="btn small" href={BUY_URL} target="_blank" rel="noopener">{t('Neuer Schlüssel')}</a>
+          : u.available && u.canRun ? <button className="btn small" onClick={go}>{problem ? t('Nochmal versuchen') : t('Jetzt aktualisieren')}</button>
+          : <button className="btn small ghost" onClick={check} disabled={checking}>{checking ? <i className="spin" /> : null}{t('Nach Updates suchen')}</button>}
+      </div></div>
+      {problem && <p className="upd-card-note err">{problem}</p>}
+      {showCmd && (
+        <div className="upd-card-cmd"><span>{t('Auf dem Server ausführen:')}</span><code>{CMD}</code><button className="btn small ghost" onClick={copy}>{copied ? t('Kopiert') : t('Kopieren')}</button></div>
+      )}
+      {!running && !showCmd && <p className="upd-card-note">{u.canRun ? t('Plush sucht alle 6 Stunden selbst nach Updates. Beim Aktualisieren startet es kurz neu, deine Daten bleiben erhalten.') : t('Plush sucht alle 6 Stunden selbst nach Updates. Aktualisiert wird auf dem Server mit {cmd}.', { cmd: CMD })}</p>}
+    </section>
   );
 }
 
