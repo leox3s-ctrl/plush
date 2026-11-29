@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { authEnabled, authMessage, localAuth, redirectTo, sb, setMode, setNotice, signOut, useAuth, type Notice } from './auth';
 import { boot, useDenied, useDeniedCode, useLicenseLock, type LicenseT } from './api';
-import { BUY_URL, buyLicense, priceText, sendLicenseKey, useLicense } from './license';
+import { BUY_URL, buyLicense, date, priceText, sendLicenseKey, useLicense } from './license';
 import { toast } from './bus';
 import { Icon, AppMark } from './ui';
 import { setLang } from './prefs';
@@ -282,13 +282,22 @@ function LicenseWall({ lock, email }: { lock: LicenseT; email?: string }) {
   const foot = email ? <>{t('Angemeldet als {email}', { email })}</> : undefined;
   if (lock.selfhost) {
     const save = (e: FormEvent) => { e.preventDefault(); setBusy(true); setErr(''); sendLicenseKey(key.trim()).then(() => location.reload(), (e: Error) => { setErr(e.message); setBusy(false); }); };
-    if (!(now ?? lock).admin) return (
-      <Shell title={t('Lizenz fehlt noch')} sub={t('Für dieses Plush ist noch kein Lizenzschlüssel eingetragen. Das macht jemand mit Admin-Rechten.')} foot={foot}>
+    const cur = now ?? lock;
+    // Schlüssel gültig, aber diese Version ist nach dem Update-Jahr erschienen: neuer Schlüssel oder zurück auf die alte Version.
+    const old = !!cur.outdated;
+    const until = cur.updatesUntil ? date(cur.updatesUntil) : '';
+    if (!cur.admin) return (
+      <Shell title={old ? t('Update-Jahr abgelaufen') : t('Lizenz fehlt noch')} sub={old ? t('Diese Plush-Version ist nach dem Update-Jahr eurer Lizenz erschienen. Jemand mit Admin-Rechten trägt einen neuen Schlüssel ein oder wechselt zurück auf die vorige Version.') : t('Für dieses Plush ist noch kein Lizenzschlüssel eingetragen. Das macht jemand mit Admin-Rechten.')} foot={foot}>
         <button className="btn ghost auth-wide" onClick={() => void signOut()}>{t('Abmelden')}</button>
       </Shell>
     );
+    const back = old && <p className="auth-hint">{cur.lastVersion
+      ? <>{t('Oder zurück auf deine bisherige Version, die unbefristet weiterläuft. Auf dem Server:')} <code>sudo plush version {cur.lastVersion.slice(0, 40)}</code></>
+      : t('Oder zurück auf deine bisherige Version, die unbefristet weiterläuft: auf dem Server mit sudo plush version <commit> (Anleitung auf useplush.com/installieren).')}</p>;
     return (
-      <Shell title={t('Lizenzschlüssel eintragen')} sub={t('Plush kostet einmalig {price} und gilt lebenslang für diese Installation. Den Schlüssel bekommst du direkt nach dem Kauf.', { price })} foot={foot}>
+      <Shell title={old ? t('Update-Jahr abgelaufen') : t('Lizenzschlüssel eintragen')} sub={old
+        ? t('Deine Lizenz enthält Updates bis {date}. Diese Version ist danach erschienen. Mit einem neuen Schlüssel ({price}) bekommst du ein weiteres Jahr Updates.', { date: until, price })
+        : t('Plush kostet einmalig {price}, inklusive einem Jahr Updates. Deine Version läuft unbefristet. Den Schlüssel bekommst du direkt nach dem Kauf.', { price })} foot={foot}>
         <form className="form auth-form" onSubmit={save}>
           {err && <Note n={{ kind: 'err', text: err }} />}
           <label>{t('Lizenzschlüssel')}
@@ -296,7 +305,8 @@ function LicenseWall({ lock, email }: { lock: LicenseT; email?: string }) {
           </label>
           <button className="btn auth-wide" disabled={busy || !key.trim()}>{busy ? t('Wird geprüft …') : t('Freischalten')}</button>
         </form>
-        <a className="btn ghost auth-wide" href={BUY_URL} target="_blank" rel="noopener">{t('Lizenz für {price} kaufen', { price })}</a>
+        <a className="btn ghost auth-wide" href={BUY_URL} target="_blank" rel="noopener">{old ? t('Neuen Schlüssel für {price} kaufen', { price }) : t('Lizenz für {price} kaufen', { price })}</a>
+        {back}
         <button className="auth-link" onClick={() => void signOut()}>{t('Abmelden')}</button>
       </Shell>
     );

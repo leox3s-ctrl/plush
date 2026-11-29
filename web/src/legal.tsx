@@ -113,7 +113,7 @@ function LizenzbedingungenDe() {
       <p>Plush betreibst du selbst. Wir stellen keine Server bereit und hosten Plush nicht für dich. Für den Betrieb brauchst du einen eigenen Server oder Mac mit Docker sowie einen eigenen Zugang zu einem KI-Anbieter (zum Beispiel ein Claude-Abo oder einen API-Key von Anthropic). Die Kosten dafür und die Bedingungen dieser Anbieter liegen bei dir.</p>
 
       <h2>3. Updates</h2>
-      <p>Wir stellen Updates bereit, solange wir Plush weiterentwickeln. Einen Anspruch auf neue Funktionen gibt es nicht. Gesetzliche Pflichten zur Bereitstellung von Aktualisierungen für Verbraucher (§ 327f BGB) bleiben unberührt. Updates spielst du selbst ein (Befehl <code>plush update</code>).</p>
+      <p>Im Kauf sind Updates für <b>ein Jahr ab dem Kaufdatum</b> enthalten: Du darfst alle Versionen nutzen, die wir in diesem Zeitraum veröffentlichen. Versionen, die du in dieser Zeit erhalten hast, darfst du danach unbefristet weiter nutzen. Für Versionen, die nach Ablauf des Jahres erscheinen, brauchst du einen neuen Lizenzschlüssel; Plush prüft das anhand des Kaufdatums im Schlüssel. Einen Anspruch auf neue Funktionen gibt es nicht. Gesetzliche Pflichten zur Bereitstellung von Aktualisierungen für Verbraucher (§ 327f BGB) bleiben unberührt. Updates spielst du selbst ein (Befehl <code>plush update</code> oder per Klick in Plush).</p>
 
       <h2>4. Was nicht erlaubt ist</h2>
       <ul className="doc-list">
@@ -215,7 +215,7 @@ function LizenzbedingungenEn() {
       <p>You run Plush yourself. We do not provide servers or host Plush for you. To run it you need your own server or Mac with Docker and your own access to an AI provider (for example a Claude plan or an Anthropic API key). Their costs and terms are your responsibility.</p>
 
       <h2>3. Updates</h2>
-      <p>We provide updates for as long as we keep developing Plush. There is no entitlement to new features. Statutory obligations to provide updates to consumers (§ 327f BGB) remain unaffected. You install updates yourself (command <code>plush update</code>).</p>
+      <p>Your purchase includes updates for <b>one year from the date of purchase</b>: you may use every version we release during that period. Versions you received during that time you may keep using indefinitely. Versions released after the year ends require a new license key; Plush checks this against the purchase date in the key. There is no entitlement to new features. Statutory obligations to provide updates to consumers (§ 327f BGB) remain unaffected. You install updates yourself (command <code>plush update</code> or with one click in Plush).</p>
 
       <h2>4. What is not allowed</h2>
       <ul className="doc-list">

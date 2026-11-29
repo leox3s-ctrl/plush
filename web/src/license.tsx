@@ -6,6 +6,7 @@ import { t, locale } from './i18n';
 /** „10 €“ bzw. „€10“, Cent nur wenn nötig. */
 export const priceText = (l: Pick<LicenseT, 'price'>) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: l.price % 1 ? 2 : 0 }).format(l.price);
 export const day = (ts: number) => new Date(ts).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
+export const date = (ts: number) => new Date(ts).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
 
 /**
  * Öffnet die Bezahlseite von Polar. Im Browser im selben Fenster; die Mac- und die iPhone-App öffnen fremde
@@ -48,6 +49,11 @@ export function LicenseCard() {
       <div className="prow"><div className="prow-main static">
         <span className="grow"><b>{t('Lizenz aktiv')}</b><small>{lic.email ? t('Lebenslang, gekauft mit {email}.', { email: lic.email }) : t('Lebenslang für diese Installation.')}</small></span><span className="pill">{t('Aktiv')}</span>
       </div></div>
+      {lic.updatesUntil && <div className="prow"><div className="prow-main static">
+        {lic.updatesUntil > Date.now()
+          ? <span className="grow"><b>{t('Updates bis {date}', { date: date(lic.updatesUntil) })}</b><small>{t('Ein Jahr Updates ist im Kauf enthalten. Danach läuft deine Version unbefristet weiter.')}</small></span>
+          : <><span className="grow"><b>{t('Update-Jahr abgelaufen am {date}', { date: date(lic.updatesUntil) })}</b><small>{t('Deine Version läuft unbefristet weiter. Für neue Versionen brauchst du einen neuen Schlüssel.')}</small></span><a className="btn small" href={BUY_URL} target="_blank" rel="noopener">{t('Neuer Schlüssel')}</a></>}
+      </div></div>}
     </section>
   );
   const buy = () => { setBusy(true); void act(buyLicense()).finally(() => setBusy(false)); };

@@ -48,7 +48,9 @@ export type RoleT = 'admin' | 'member';
 export type MemberT = { id: string; email: string; name: string; role: RoleT; invitedAt: number; invitedBy?: string; joinedAt?: number; lastSeenAt?: number; avatar?: string };
 /** Lizenz des Teams (server/license.ts, beantwortet vom Gateway). */
 /** selfhost: eigener Server mit Lizenzschlüssel (server/selfhost.ts); admin: darf den Schlüssel eintragen. */
-export type LicenseT = { on: boolean; exempt: boolean; licensed: boolean; paid: boolean; paidAt?: number; trialEnds?: number; price: number; currency: 'eur'; selfhost?: boolean; admin?: boolean; email?: string };
+export type LicenseT = { on: boolean; exempt: boolean; licensed: boolean; paid: boolean; paidAt?: number; trialEnds?: number; price: number; currency: 'eur'; selfhost?: boolean; admin?: boolean; email?: string;
+  /** Selbst gehostet: Update-Jahr. outdated: Schlüssel gültig, aber diese Version ist danach erschienen; lastVersion: Rückweg. */
+  updatesUntil?: number; builtAt?: number; outdated?: boolean; lastVersion?: string };
 export type MeT = { id: string; email: string; name: string; role: RoleT; avatar?: string };
 export type State = {
   settings: SettingsT; models: { id: string; label: string; hint: string }[]; agents: AgentT[]; messages: MessageT[]; runs: RunT[];

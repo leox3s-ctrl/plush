@@ -15,6 +15,8 @@ const en: Dict = {
   'Aktualisieren dürfen nur Admins.': 'Only admins can update.',
   'Update per Klick gibt es nur im Docker-Image.': 'One-click updates only work in the Docker image.',
   'Plush wurde nicht mit install.sh installiert. Bitte auf dem Server aktualisieren: plush update': 'Plush wasn’t installed with install.sh. Please update on the server: plush update',
+  'Diese Plush-Version ist nach deinem Update-Jahr erschienen.': 'This Plush version was released after your update year.',
+  'Diese Version ist nach deinem Update-Jahr erschienen. Mit einem neuen Lizenzschlüssel geht es weiter.': 'This version was released after your update year. A new license key lets you continue.',
 };
 
 export default en;

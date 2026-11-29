@@ -41,3 +41,14 @@ test('Bremse: zehn Fehlversuche sperren', () => {
   s.noteFail(k);
   assert.equal(s.tooMany(k), true);
 });
+
+test('Update-Jahr: Versionen bis ein Jahr nach dem Kauf sind gedeckt, spätere nicht', () => {
+  const bought = Date.parse('2026-12-01T00:00:00Z');
+  const info = { id: 'x', issuedAt: bought };
+  assert.equal(s.updatesUntil(info), bought + 365 * 86400_000);
+  assert.equal(s.covers(info, bought - 86400_000), true, 'ältere Version');
+  assert.equal(s.covers(info, bought + 364 * 86400_000), true, 'innerhalb des Jahres');
+  assert.equal(s.covers(info, bought + 366 * 86400_000), false, 'nach dem Jahr');
+  assert.equal(s.covers(info, 0), true, 'ohne Erscheinungsdatum keine Grenze');
+  assert.equal(s.covers({ id: 'x', issuedAt: 0 }, Date.now()), true, 'Schlüssel ohne Kaufdatum: keine Grenze');
+});

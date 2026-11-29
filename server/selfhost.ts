@@ -56,8 +56,50 @@ export function setLicenseKey(raw: string): LicenseKeyInfo | undefined {
   return info;
 }
 
-/** Braucht diese Installation noch einen Schlüssel? */
-export const needsLicense = () => SELFHOST && !currentLicense();
+// ---------- Update-Jahr ----------
+/*
+ * Im Kauf steckt ein Jahr Updates. Danach läuft Plush unbefristet weiter, aber nur in Versionen, die innerhalb dieses
+ * Jahres erschienen sind (wie bei JetBrains). Das Erscheinungsdatum trägt das Image als PLUSH_BUILT (Commit-Zeit in
+ * Sekunden, gesetzt von .github/workflows/images.yml), das Kaufdatum steht im Schlüssel (iat). Ohne Erscheinungsdatum
+ * (lokal, ältere Images) gibt es keine Grenze. Wer neu kauft, bekommt einen neuen Schlüssel und damit ein neues Jahr.
+ */
+export const UPDATE_DAYS = 365;
+const BUILT = (Number(process.env.PLUSH_BUILT) || 0) * 1000;
+const COVER_FILE = path.join(DATA, 'update-cover.json');
+
+/** Bis wann erscheinende Versionen mit diesem Schlüssel laufen. undefined: ohne Grenze (Schlüssel ohne Kaufdatum). */
+export const updatesUntil = (info: LicenseKeyInfo) => (info.issuedAt ? info.issuedAt + UPDATE_DAYS * 86400_000 : undefined);
+/** Deckt der Schlüssel eine Version, die zu diesem Zeitpunkt erschienen ist? */
+export const covers = (info: LicenseKeyInfo, builtAt = BUILT) => { const u = updatesUntil(info); return !builtAt || u === undefined || builtAt <= u; };
+
+/**
+ * Für `plush update` (install.sh) und den Rückweg: Bis wann der Schlüssel Updates deckt und welche Version zuletzt
+ * gedeckt lief. Liegt im Datenordner, den das Skript auf dem Server lesen kann.
+ */
+function writeCover(info: LicenseKeyInfo) {
+  const until = updatesUntil(info);
+  let prev: { version?: string } = {};
+  try { prev = JSON.parse(fs.readFileSync(COVER_FILE, 'utf8')); } catch { /* neu */ }
+  const version = (process.env.PLUSH_VERSION ?? '').trim();
+  const ok = covers(info);
+  const next = { until: until ? Math.floor(until / 1000) : 0, version: ok && version && version !== 'dev' ? version : prev.version };
+  try { fs.writeFileSync(COVER_FILE, JSON.stringify(next) + '\n'); } catch { /* Datenordner schreibgeschützt: egal */ }
+}
+/** Zuletzt gedeckt gelaufene Version (für den Rückweg auf der Sperrseite). */
+export const lastCoveredVersion = (): string | undefined => { try { return (JSON.parse(fs.readFileSync(COVER_FILE, 'utf8')) as { version?: string }).version; } catch { return undefined; } };
+export const builtAt = () => BUILT || undefined;
+
+let wrote = '';
+/** Gültiger Schlüssel, aber diese Version ist nach dem Update-Jahr erschienen? */
+export function outdated(): boolean {
+  const l = currentLicense();
+  if (!l) return false;
+  if (wrote !== l.key) { wrote = l.key; writeCover(l.info); }
+  return !covers(l.info);
+}
+
+/** Braucht diese Installation noch einen (neueren) Schlüssel? */
+export const needsLicense = () => SELFHOST && (!currentLicense() || outdated());
 
 // ---------- Konten ----------
 

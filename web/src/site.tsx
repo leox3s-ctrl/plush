@@ -172,7 +172,7 @@ export function LicensePage() {
           <h1>{t('Danke! Hier ist dein Lizenzschlüssel.')}</h1>
           <Plushie color="amber" size={92} mood="happy" className="thanks-plush" />
         </div>
-        <p className="lede">{t('Er gilt lebenslang für eine Plush-Installation. Speicher ihn gut ab: Diese Seite ist der einzige Ort, an dem er steht.')}</p>
+        <p className="lede">{t('Er gilt unbefristet für eine Plush-Installation, Updates sind ein Jahr lang inklusive. Speicher ihn gut ab: Diese Seite ist der einzige Ort, an dem er steht.')}</p>
         <Cmd>{res.key}</Cmd>
         <div className="cta"><button className="btn light" onClick={() => save(res.key)}>{t('Als Datei speichern')}</button><a className="btn dark" href="/installieren">{t('Weiter zur Installation')}</a></div>
         {res.email && <p className="note">{t('Gekauft mit {email}. Die Quittung kommt von Polar per Mail.', { email: res.email })}</p>}
@@ -186,7 +186,7 @@ export function LicensePage() {
         <div className="lic-copy">
           <p className="kicker lic-rise" style={{ '--i': 0 } as CSSProperties}>{t('Lizenz')}</p>
           <h1 className="lic-rise" style={{ '--i': 1 } as CSSProperties}>{t('Einmal 10 €,')}<br /><em>{t('für immer deins.')}</em></h1>
-          <p className="lede lic-rise" style={{ '--i': 2 } as CSSProperties}>{t('Mit der Lizenz läuft Plush auf deinem eigenen Server oder Mac, für dich allein oder dein ganzes Team. Kein Abo, keine Verlängerung.')}</p>
+          <p className="lede lic-rise" style={{ '--i': 2 } as CSSProperties}>{t('Mit der Lizenz läuft Plush auf deinem eigenen Server oder Mac, für dich allein oder dein ganzes Team. Kein Abo, ein Jahr Updates inklusive.')}</p>
           {err && <p className="note err-text">{err}</p>}
           <div className="cta lic-rise" style={{ '--i': 3 } as CSSProperties}>
             <button className="btn dark lic-buy" onClick={buy} disabled={busy}>{busy ? t('Einen Moment …') : <>{t('Lizenz für 10 € kaufen')} <span className="arrow">→</span></>}</button>
@@ -200,7 +200,7 @@ export function LicensePage() {
 
       <ul className="lic-perks">
         {[
-          ['∞', t('Einmal zahlen'), t('Kein Abo, nichts zu kündigen, keine Verlängerung.')],
+          ['∞', t('Einmal zahlen'), t('Kein Abo, nichts zu kündigen. Ein Jahr Updates ist dabei, deine Version läuft danach unbefristet weiter.')],
           ['✦', t('Dein Claude-Abo'), t('Die KI läuft mit deinem Claude Pro oder Max oder einem API-Key. Das zahlst du direkt bei Anthropic.')],
           ['⌂', t('Dein Server oder Mac'), t('Deine Daten bleiben bei dir. Ein kleiner Server kostet ab etwa 5 € im Monat, ein Mac geht auch.')],
         ].map(([icon, h, p], i) => (
@@ -245,6 +245,7 @@ function LicenseCard() {
           <div className="lic-price"><span className="lic-cur">€</span><span className="lic-num">10</span><span className="lic-once">{t('einmalig')}</span></div>
           <dl className="lic-rows">
             <div><dt>{t('Laufzeit')}</dt><dd>{t('lebenslang')}</dd></div>
+            <div><dt>{t('Updates')}</dt><dd>{t('1 Jahr inklusive')}</dd></div>
             <div><dt>{t('Nutzer')}</dt><dd>{t('du oder dein ganzes Team')}</dd></div>
             <div><dt>{t('Installation')}</dt><dd>{t('eine')}</dd></div>
           </dl>
@@ -349,11 +350,14 @@ export function InstallPage() {
         <p>{t('Auf dem Server gibt es den Befehl plush (auf dem Mac: ~/plush/plush):')}</p>
         <table className="doc-table"><tbody>
           <tr><td><code>sudo plush update</code></td><td>{t('Neueste Version laden und neu starten')}</td></tr>
+          <tr><td><code>sudo plush version &lt;commit&gt;</code></td><td>{t('Auf eine bestimmte Version wechseln, z. B. zurück auf die letzte aus deinem Update-Jahr')}</td></tr>
           <tr><td><code>sudo plush logs</code></td><td>{t('Protokoll ansehen, wenn etwas hakt')}</td></tr>
           <tr><td><code>sudo plush passwort name@firma.de</code></td><td>{t('Passwort zurücksetzen (Plush verschickt keine Mails)')}</td></tr>
           <tr><td><code>sudo plush restart</code></td><td>{t('Neu starten, z. B. nach Änderungen an /opt/plush/.env')}</td></tr>
         </tbody></table>
         <p className="note">{t('Gibt es eine neue Version, zeigt Plush Admins oben einen Hinweis. Dort reicht ein Klick auf „Jetzt aktualisieren“, der Befehl ist nur der Weg von Hand.')}</p>
+        <h3 id="update-jahr">{t('Update-Jahr')}</h3>
+        <p>{t('Im Kauf ist ein Jahr Updates enthalten, gerechnet ab dem Kauf. Danach läuft deine Version unbefristet weiter, nur neue Versionen gibt es nicht mehr. Plush bietet sie dann nicht mehr an, und sudo plush update bleibt auf deiner Version. Mit einem neuen Schlüssel gibt es ein weiteres Jahr.')}</p>
         <h3>{t('Daten und Sicherung')}</h3>
         <p>{t('Alles liegt auf deinem Server in /var/lib/plush. Eine Sicherung lädst du in Plush unter Einstellungen → Allgemein herunter. Zusätzlich lohnen sich die automatischen Backups deines Server-Anbieters.')}</p>
         <h3>{t('Sicherheit')}</h3>

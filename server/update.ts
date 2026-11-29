@@ -7,7 +7,7 @@
  * außer dieser Abfrage bei ghcr.io. Ohne Image-Version (lokal, gemeinsamer Server) ist alles aus.
  */
 import { spawn } from 'node:child_process';
-import { SELFHOST } from './selfhost.ts';
+import { SELFHOST, currentLicense, covers, updatesUntil } from './selfhost.ts';
 
 const REPO = process.env.PLUSH_UPDATE_REPO || 'useplush/plush';
 export const VERSION = (process.env.PLUSH_VERSION ?? '').trim();
@@ -17,11 +17,20 @@ const ACCEPT = ['application/vnd.oci.image.index.v1+json', 'application/vnd.dock
 
 /** run: Update per Klick läuft (Schritt) oder ist gescheitert (error). canRun: über install.sh installiert, Klick möglich. */
 export type UpdateRun = { step: 'pull' | 'restart' | 'error'; failed?: 'pull' | 'restart'; error?: string; startedAt: number };
-export type UpdateInfo = { on: boolean; current: string; latest?: string; latestAt?: string; available: boolean; checkedAt?: number; canRun?: boolean; run?: UpdateRun };
+/** expired: es gibt eine neuere Version, die erst nach dem Update-Jahr erschienen ist (updatesUntil); sie wird nicht angeboten. */
+export type UpdateInfo = { on: boolean; current: string; latest?: string; latestAt?: string; latestBuilt?: number; available: boolean; expired?: boolean; updatesUntil?: number; checkedAt?: number; canRun?: boolean; run?: UpdateRun };
 let info: UpdateInfo = { on: ON, current: VERSION, available: false };
-export const updateInfo = (): UpdateInfo => ({ ...info, ...(run ? { run } : {}) });
+/** Neuere Version gefunden: Deckt das Update-Jahr sie? Wird bei jeder Abfrage neu bewertet (Schlüssel kann sich ändern). */
+function judged(i: UpdateInfo): UpdateInfo {
+  const l = currentLicense();
+  const newer = !!i.latest && i.latest !== 'dev' && i.latest !== i.current;
+  const until = l ? updatesUntil(l.info) : undefined;
+  const ok = !l || covers(l.info, i.latestBuilt ?? (i.latestAt ? Date.parse(i.latestAt) || 0 : 0));
+  return { ...i, available: newer && ok, expired: newer && !ok ? true : undefined, updatesUntil: until };
+}
+export const updateInfo = (): UpdateInfo => ({ ...judged(info), ...(run ? { run } : {}) });
 
-async function latestRevision(): Promise<{ revision?: string; created?: string }> {
+async function latestRevision(): Promise<{ revision?: string; created?: string; built?: number }> {
   const get = (url: string, headers: Record<string, string> = {}) => fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
   const tok = ((await (await get(`https://ghcr.io/token?scope=repository:${REPO}:pull`)).json()) as { token?: string }).token;
   if (!tok) throw new Error('kein Token');
@@ -35,19 +44,22 @@ async function latestRevision(): Promise<{ revision?: string; created?: string }
   if (!m.config?.digest) throw new Error('kein Config-Blob');
   const cfg = (await (await get(`https://ghcr.io/v2/${REPO}/blobs/${m.config.digest}`, { authorization: `Bearer ${tok}` })).json()) as { created?: string; config?: { Labels?: Record<string, string>; Env?: string[] } };
   const revision = cfg.config?.Labels?.['org.opencontainers.image.revision'] ?? cfg.config?.Env?.find((e) => e.startsWith('PLUSH_VERSION='))?.slice(14);
-  return { revision, created: cfg.created };
+  // Erscheinungsdatum für das Update-Jahr: Label plush.built (Sekunden), sonst die Bauzeit des Images.
+  const built = Number(cfg.config?.Labels?.['plush.built'] ?? cfg.config?.Env?.find((e) => e.startsWith('PLUSH_BUILT='))?.slice(12)) * 1000 || undefined;
+  return { revision, created: cfg.created, built };
 }
 
 export async function checkUpdate() {
-  if (!ON) return info;
+  if (!ON) return updateInfo();
   try {
-    const { revision, created } = await latestRevision();
-    info = { on: true, current: VERSION, latest: revision, latestAt: created, available: !!revision && revision !== 'dev' && revision !== VERSION, checkedAt: Date.now() };
+    const { revision, created, built } = await latestRevision();
+    info = judged({ on: true, current: VERSION, latest: revision, latestAt: created, latestBuilt: built, available: false, checkedAt: Date.now() });
     if (info.available) console.log(`Neue Plush-Version verfügbar (${revision?.slice(0, 7)}). Aktualisieren: plush update`);
+    else if (info.expired) console.log(`Neue Plush-Version (${revision?.slice(0, 7)}) ist nach dem Update-Jahr erschienen und wird nicht angeboten.`);
   } catch (e) {
     console.warn('Update-Prüfung:', (e as Error).message);
   }
-  return info;
+  return updateInfo();
 }
 
 export function startUpdateCheck() {
@@ -99,6 +111,7 @@ async function canRun() {
 export async function startUpdate(): Promise<{ ok: true } | { error: string }> {
   if (!ON) return { error: 'Update per Klick gibt es nur im Docker-Image.' };
   if (run && run.step !== 'error') return { ok: true };
+  if (updateInfo().expired) return { error: 'Diese Version ist nach deinem Update-Jahr erschienen. Mit einem neuen Lizenzschlüssel geht es weiter.' };
   const me = await ownContainer();
   if (!me) return { error: 'Plush wurde nicht mit install.sh installiert. Bitte auf dem Server aktualisieren: plush update' };
   run = { step: 'pull', startedAt: Date.now() };

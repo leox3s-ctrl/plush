@@ -6,7 +6,7 @@ import { issuePair, redeemPair, devicesOf } from './pair.ts';
 import { savePhone, phonePublic, testCall, hookAllowed, callHook } from './calls.ts';
 import { requireAuth, assertSafeBind, authOn, localAuth, isFixed, emailOk, nameFrom, deleteAuthUser } from './auth.ts';
 import { startUpdateCheck, updateState, startUpdate, checkUpdate } from './update.ts';
-import { SELFHOST, needsLicense, currentLicense, setLicenseKey, hasAccounts, accountExists, createAccount, checkPassword, setPassword, issueToken, tooMany, noteFail, MIN_PASSWORD } from './selfhost.ts';
+import { SELFHOST, needsLicense, currentLicense, setLicenseKey, outdated, updatesUntil, builtAt, lastCoveredVersion, hasAccounts, accountExists, createAccount, checkPassword, setPassword, issueToken, tooMany, noteFail, MIN_PASSWORD } from './selfhost.ts';
 import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
@@ -1322,7 +1322,15 @@ if (localAuth) {
   });
 }
 if (SELFHOST) {
-  const licenseInfo = () => { const l = currentLicense(); return { selfhost: true, on: true, exempt: false, licensed: !!l, paid: !!l, paidAt: l?.info.issuedAt || undefined, email: l?.info.email, price: 10, currency: 'eur' as const, admin: !authOn || isAdmin() }; };
+  const licenseInfo = () => {
+    const l = currentLicense();
+    const old = !!l && outdated();
+    return {
+      selfhost: true, on: true, exempt: false, licensed: !!l && !old, paid: !!l, paidAt: l?.info.issuedAt || undefined, email: l?.info.email, price: 10, currency: 'eur' as const, admin: !authOn || isAdmin(),
+      // Update-Jahr: bis wann erscheinende Versionen laufen; outdated: diese Version ist danach erschienen (Rückweg: lastVersion).
+      updatesUntil: l ? updatesUntil(l.info) : undefined, builtAt: builtAt(), outdated: old || undefined, lastVersion: old ? lastCoveredVersion() : undefined,
+    };
+  };
   api.get('/license', (c) => c.json(licenseInfo()));
   /** Neue Version auf ghcr.io? (server/update.ts) Nur Admins sehen den Hinweis, beantwortet wird es allen. */
   api.get('/update', async (c) => c.json(await updateState()));
@@ -1344,7 +1352,8 @@ if (SELFHOST) {
   // Ohne Lizenz geht nur Anmelden und Schlüssel eintragen. Webhooks und Co. ruhen ebenfalls.
   app.use('/api/*', async (c, next) => {
     if (!needsLicense() || /^\/api\/(auth\/|license(\/key)?$|me$)/.test(c.req.path)) return next();
-    return c.json({ error: tr('Für dieses Plush fehlt noch der Lizenzschlüssel.'), code: 'license', license: licenseInfo() }, 402);
+    const msg = currentLicense() ? 'Diese Plush-Version ist nach deinem Update-Jahr erschienen.' : 'Für dieses Plush fehlt noch der Lizenzschlüssel.';
+    return c.json({ error: tr(msg), code: 'license', license: licenseInfo() }, 402);
   });
 }
 // Erst nach der Anmeldung: nur Mitglieder bestimmen die Sprache des Teams.

@@ -3,10 +3,13 @@ import { call, type State } from './api';
 import { canAdmin } from './members';
 import { Icon } from './ui';
 import { t } from './i18n';
+import { BUY_URL, date } from './license';
 
 /** Selbst gehostet: Stand der Update-Prüfung (server/update.ts). canRun: Update per Klick möglich (Installation über install.sh). */
 export type UpdateT = {
   on: boolean; current: string; latest?: string; latestAt?: string; available: boolean; canRun?: boolean;
+  /** expired: neuere Version erschienen, aber nach dem Update-Jahr (updatesUntil) – wird nicht angeboten. */
+  expired?: boolean; updatesUntil?: number;
   run?: { step: 'pull' | 'restart' | 'error'; failed?: 'pull' | 'restart'; error?: string };
 };
 const CMD = 'sudo plush update';
@@ -47,6 +50,14 @@ export function UpdateBanner({ s }: { s: State }) {
     return () => clearInterval(iv);
   }, [running, setU]);
 
+  if (u?.expired && u.latest && hidden !== u.latest && !running) return (
+    <div className="upd-banner" role="status">
+      <span className="upd-dot" />
+      <span className="upd-text"><b>{t('Neue Plush-Version erschienen.')}</b> {t('Dein Update-Jahr ist am {date} abgelaufen, deine Version läuft unbefristet weiter. Für neue Versionen brauchst du einen neuen Schlüssel.', { date: u.updatesUntil ? date(u.updatesUntil) : '' })}</span>
+      <a className="upd-btn upd-go" href={BUY_URL} target="_blank" rel="noopener">{t('Neuer Schlüssel')}</a>
+      <button type="button" className="upd-x" onClick={() => { localStorage.setItem(KEY, u.latest!); setHidden(u.latest!); }} aria-label={t('Ausblenden')} title={t('Bis zur nächsten Version ausblenden')}><Icon n="x" size={14} /></button>
+    </div>
+  );
   if (!u?.available || !u.latest || (hidden === u.latest && !running)) return null;
   const copy = () => { void navigator.clipboard?.writeText(CMD).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }); };
   const close = () => { localStorage.setItem(KEY, u.latest!); setHidden(u.latest!); };

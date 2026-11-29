@@ -163,15 +163,36 @@ fi
 
 cat > plush <<SH
 #!/bin/sh
-# Plush bedienen: ./plush update | logs | status | restart | stop | start | passwort name@firma.de
+# Plush bedienen: ./plush update | version <commit> | logs | status | restart | stop | start | passwort name@firma.de
 cd "$DIR" || exit 1
 case "\${1:-}" in
-  update) docker compose pull && docker pull "$COMPUTER_IMAGE" >/dev/null && docker compose up -d && docker image prune -f >/dev/null && echo "Plush ist aktuell." ;;
+  update)
+    # Update-Jahr der Lizenz: Ist die neue Version danach erschienen, bleibt die laufende (Plush schreibt update-cover.json).
+    . ./.env
+    OLD=\$(docker image inspect -f '{{.Id}}' "\$PLUSH_IMAGE" 2>/dev/null)
+    docker compose pull plush || exit 1
+    UNTIL=\$(sed -n 's/.*"until":\\([0-9]*\\).*/\\1/p' "\$PLUSH_DATA/update-cover.json" 2>/dev/null)
+    BUILT=\$(docker image inspect -f '{{index .Config.Labels "plush.built"}}' "\$PLUSH_IMAGE" 2>/dev/null)
+    if [ -n "\$OLD" ] && [ "\${UNTIL:-0}" -gt 0 ] 2>/dev/null && [ "\${BUILT:-0}" -gt "\$UNTIL" ] 2>/dev/null; then
+      docker tag "\$OLD" "\$PLUSH_IMAGE"
+      echo "Die neue Version ist nach deinem Update-Jahr erschienen (Updates bis \$(date -d @\$UNTIL +%d.%m.%Y 2>/dev/null || date -r \$UNTIL +%d.%m.%Y))."
+      echo "Plush bleibt auf deiner Version und läuft weiter. Für neue Versionen: neuen Schlüssel auf https://useplush.com/lizenz kaufen und in Plush eintragen."
+      exit 0
+    fi
+    docker compose pull && docker pull "$COMPUTER_IMAGE" >/dev/null && docker compose up -d && docker image prune -f >/dev/null && echo "Plush ist aktuell." ;;
+  version)
+    # Auf eine bestimmte Version wechseln (z. B. zurück auf die letzte vom Update-Jahr gedeckte): plush version <commit>
+    [ -n "\${2:-}" ] || { echo "Aufruf: plush version <commit>  (oder: plush version latest)"; exit 1; }
+    . ./.env
+    IMG="\${PLUSH_IMAGE%:*}:\$2"
+    docker pull -q "\$IMG" >/dev/null || exit 1
+    sed -i.bak "s#^PLUSH_IMAGE=.*#PLUSH_IMAGE=\$IMG#" .env && rm -f .env.bak
+    docker compose up -d && echo "Plush läuft jetzt mit Version \$2." ;;
   logs) docker compose logs -f --tail 200 plush ;;
   status) docker compose ps ;;
   restart|stop|start) docker compose "\$1" ;;
   passwort) shift; docker compose exec plush npm run --silent passwort -- "\$@" ;;
-  *) echo "Aufruf: ./plush update | logs | status | restart | stop | start | passwort name@firma.de" ;;
+  *) echo "Aufruf: ./plush update | version <commit> | logs | status | restart | stop | start | passwort name@firma.de" ;;
 esac
 SH
 chmod +x plush

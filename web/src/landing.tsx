@@ -29,10 +29,10 @@ const rich = (s: string) => s.split(/(<(?:b|em)>.*?<\/(?:b|em)>)/).map((p, i) =>
 
 
 /** Harte Fakten unter dem Hero statt Kundenlogos (noch keine zahlenden Kunden, also nichts erfinden). */
-const FACTS = [t('Läuft auf deinem eigenen Server'), t('Freigabe pro Aktion'), t('Mit deinem Claude-Abo oder API-Key'), t('10 € einmalig, lebenslang')];
+const FACTS = [t('Läuft auf deinem eigenen Server'), t('Freigabe pro Aktion'), t('Mit deinem Claude-Abo oder API-Key'), t('10 € einmalig, 1 Jahr Updates')];
 
 /** Ein Preis: die Lizenz für eine eigene Installation, einmalig über Polar (api/license.ts). */
-const LICENSE_ITEMS = [t('Läuft auf deinem Server oder Mac'), t('Alle Funktionen ohne Aufpreis'), t('Lebenslang, kein Abo'), t('Mit deinem Claude-Abo oder API-Key'), t('Sichere Zahlung über Polar')];
+const LICENSE_ITEMS = [t('Läuft auf deinem Server oder Mac'), t('Alle Funktionen ohne Aufpreis'), t('Unbefristet, kein Abo'), t('Mit deinem Claude-Abo oder API-Key'), t('Sichere Zahlung über Polar')];
 
 const FAQ = [
   [t('Was passiert, wenn ein Agent einen Fehler macht?'), t('Alles, was nach außen geht oder etwas verändert, braucht anfangs deine Freigabe. Jede Aktion steht im Protokoll. Macht ein Agent einen Fehler, fällt er in der Probezeit eine Stufe zurück.')],
@@ -40,7 +40,7 @@ const FAQ = [
   [t('Brauche ich dafür technisches Wissen?'), t('Ein bisschen. Du mietest einen Server (ab etwa 5 € im Monat) und kopierst einen Befehl, die Anleitung führt dich durch. Danach gibst du Aufträge im Chat oder per Sprachnachricht.')],
   [t('Wo liegen meine Daten?'), t('Auf deinem eigenen Server oder Mac. Wir sehen sie nie. Nach außen gehen nur die Anfragen an Claude und an die Dienste, die du verbindest.')],
   [t('Kann ich mein Claude-Abo nutzen?'), t('Ja. Plush läuft mit deinem Claude-Abo (Pro oder Max) oder mit einem API-Key von Anthropic. Die Kosten dafür zahlst du direkt dort.')],
-  [t('Was kostet Plush?'), t('Einmalig 10 € für die Lizenz, lebenslang. Es gibt kein Abo, also auch nichts zu kündigen. Dazu kommen nur dein Server und deine Claude-Kosten.')],
+  [t('Was kostet Plush?'), t('Einmalig 10 € für die Lizenz. Ein Jahr Updates ist inklusive, deine Version läuft danach unbefristet weiter. Es gibt kein Abo, also auch nichts zu kündigen. Dazu kommen nur dein Server und deine Claude-Kosten.')],
 ];
 
 
@@ -784,7 +784,7 @@ function Landing() {
                 <div className="plan-main">
                   <h3>{t('Lizenz')}</h3><p className="for">{t('Ein Preis, egal ob für dich allein oder für ein ganzes Team.')}</p>
                   <p className="amt"><b>{t('10 €')}</b> <span>{t('einmalig')}</span> <span className="beta">{t('Beta-Preis')}</span></p>
-                  <p className="setup">{t('Gilt lebenslang für deine Installation.')}</p>
+                  <p className="setup">{t('Unbefristet für deine Installation, 1 Jahr Updates inklusive.')}</p>
                   <button className="btn wide dark" type="button" onClick={buy} disabled={buying}>{buying ? t('Einen Moment …') : t('Lizenz kaufen')}</button>
                   {buyErr && <p className="setup err-text" role="alert">{buyErr}</p>}
                 </div>
