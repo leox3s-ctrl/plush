@@ -379,3 +379,7 @@
   .su-ag.on .su-ag-fig .bot .part { animation: none; }
   .su-steps li::before, .su-cast li, .su-sw, .su-sw::after { transition: none; }
 }
+
+/* KI-Schritt: Anbieter-Liste aus „Modelle“ */
+.ob-prov .card { margin: 4px 0 0; }
+.ob-prov .card h3 { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }

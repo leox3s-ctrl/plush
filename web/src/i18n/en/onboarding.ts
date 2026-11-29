@@ -2,6 +2,11 @@ import type { Dict } from "../core";
 
 /** Englisch für web/src/onboarding.tsx. Schlüssel = deutscher Text genau wie im Code. */
 const en: Dict = {
+  'Verbinde deine KI': 'Connect your AI',
+  'Mit deinem eigenen Schlüssel: Claude, GPT, Gemini, DeepSeek und viele mehr. Die Vorschläge im nächsten Schritt brauchen das schon.': 'With your own key: Claude, GPT, Gemini, DeepSeek and many more. The suggestions in the next step already need it.',
+  'Claude mit Abo oder Schlüssel, GPT, Gemini, DeepSeek, lokale Modelle und viele mehr. Die Vorschläge im nächsten Schritt brauchen das schon.': 'Claude with a subscription or key, GPT, Gemini, DeepSeek, local models and many more. The suggestions in the next step already need it.',
+  'Der Standard-Anbieter antwortet noch nicht. Prüf ihn oben oder füg einen weiteren hinzu.': 'The default provider isn\'t answering yet. Check it above or add another one.',
+  'Ohne verbundene KI kommen die Vorschläge aus unseren Vorlagen. Eine KI verbindest du später unter „Modelle“.': 'Without a connected AI, these suggestions come from our templates. You can connect an AI later under “Models”.',
   'Über uns': 'About us',
   // Branchen, Größen, Schwerpunkte (Werte bleiben deutsch, nur die Anzeige wird übersetzt)
   'Agentur & Beratung': 'Agency & consulting',

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { call, DAYS, type State, type AgentT, type CatalogT, type ConnectorT, type ModeT, type RoutineT } from './api';
+import { call, DAYS, type EndpointT, type State, type AgentT, type CatalogT, type ConnectorT, type ModeT, type RoutineT } from './api';
 import { Bot, Icon, TEMPLATES, AppMark } from './ui';
 import { go } from './bus';
 import { confetti, getPrefs, setPrefs, usePrefs, ACCENTS, askDesktop, chime, type Theme } from './prefs';
@@ -9,6 +9,7 @@ import { MODES } from './freiraum';
 import { authEnabled, signOut } from './auth';
 import { saveSynced, onSynced } from './sync';
 import { t, tn } from './i18n';
+import { Endpoints } from './endpoints';
 import './onboarding.css';
 
 /* Einrichtung direkt nach der Registrierung, als eigener Bildschirm vor der App.
@@ -247,73 +248,39 @@ function Floor({ s, team, biz }: { s: State; team: boolean; biz: Biz }) {
   );
 }
 
-/* ---------- 2 · KI-Anbieter: Claude-Abo oder API-Key (nur, wenn noch keiner läuft) ---------- */
+/* ---------- 2 · KI-Anbieter: dieselbe Liste wie unter „Modelle“ (nur, wenn noch keiner läuft) ---------- */
 function ProviderStep({ s, next, back }: { s: State; next: () => void; back: () => void }) {
-  const p = s.settings;
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-  // Weitere Teams auf einem geteilten Server: nur eigener API-Key (kein Claude-Abo).
-  const [kind, setKind] = useState<'abo' | 'apikey'>(p.provider === 'apikey' || p.apiKeyOnly ? 'apikey' : 'abo');
-  // Selbst gehostet (Docker) gibt es keine Claude-Code-Anmeldung im Container: immer der Token aus `claude setup-token`.
-  const [where, setWhere] = useState<'local' | 'server'>(p.selfhost ? 'server' : p.provider === 'token' ? 'server' : p.provider === 'subscription' ? 'local' : local ? 'local' : 'server');
-  const [secret, setSecret] = useState('');
-  const [test, setTest] = useState<{ ok: boolean; model: string; error: string } | 'run' | null>(null);
-  const provider = kind === 'apikey' ? 'apikey' : where === 'server' ? 'token' : 'subscription';
-  const stored = provider === 'apikey' ? p.hasApiKey : provider === 'token' ? p.hasToken : true;
-  const tail = provider === 'apikey' ? p.apiKeyTail : p.tokenTail;
-  const canGo = stored || !!secret.trim();
+  const [ready, setReady] = useState<'?' | 'run' | 'ok' | 'bad'>('?');
+  const [model, setModel] = useState('');
   const auto = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(auto.current), []);
-
-  const connect = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!canGo || test === 'run') return;
-    setTest('run');
-    try {
-      const b: Record<string, string> = { provider };
-      if (secret.trim()) b[provider === 'apikey' ? 'apiKey' : 'oauthToken'] = secret.trim();
-      await call('PATCH', '/settings', b);
-      setSecret('');
-      const r = await call<{ ok: boolean; model: string; error: string }>('POST', '/provider/test');
-      setTest(r);
-      if (r.ok) auto.current = setTimeout(next, 900);
-    } catch (err: any) { setTest({ ok: false, model: '', error: err.message }); }
+  const check = async () => {
+    setReady('run');
+    const r = await call<{ ok: boolean; model: string }>('GET', '/provider/status?fresh=1').catch(() => ({ ok: false, model: '' }));
+    setReady(r.ok ? 'ok' : 'bad'); setModel(r.model);
+    return r.ok;
   };
-  const card = (id: 'abo' | 'apikey', icon: string, title: string, sub: string, children: ReactNode) => (
-    <div className={'ob-pv' + (kind === id ? ' on' : '')}>
-      <button type="button" className="ob-pv-head" aria-pressed={kind === id} onClick={() => { setKind(id); setTest(null); setSecret(''); }}>
-        <span className="ob-pv-ic"><Icon n={icon} size={18} /></span>
-        <span className="grow"><b>{title}</b><small>{sub}</small></span>
-        <i className="ob-radio" />
-      </button>
-      {kind === id && <div className="ob-pv-body">{children}</div>}
-    </div>
-  );
-
+  /* Erster Anbieter ohne Claude: Claude raus und dessen erstes Modell als Standard, sonst liefe alles weiter über das nicht verbundene Claude. */
+  const added = async (x: 'claude' | EndpointT) => {
+    if (x !== 'claude' && x.models[0]) {
+      const claude = await call<{ ok: boolean }>('POST', '/provider/claude/test').catch(() => ({ ok: false }));
+      if (!claude.ok) await call('PATCH', '/settings', { provider: 'custom', oauthToken: '', apiKey: '', defaultModel: `@${x.id}:${x.models[0]}` }).catch(() => {});
+    }
+    if (await check()) auto.current = setTimeout(next, 1400);
+  };
   return (
-    <form className="su-card" onSubmit={connect}>
-      <Head kicker={t('Damit deine Agenten denken können')} title={t('Verbinde deinen KI-Anbieter')} sub={p.apiKeyOnly ? t('Plush arbeitet mit Claude. Dein Team läuft mit deinem eigenen API-Key von Anthropic, abgerechnet pro Nutzung. Die Vorschläge im nächsten Schritt brauchen ihn schon.') : t('Plush arbeitet mit Claude. Nutze dein Abo oder einen API-Key. Die Vorschläge im nächsten Schritt brauchen das schon.')} />
-      {!p.apiKeyOnly && card('abo', 'laptop', t('Claude-Abo'), t('Pro oder Max, ohne Zusatzkosten pro Auftrag.'), <>
-        {!p.selfhost && <div className="cx-seg ob-seg" role="radiogroup" aria-label={t('Wo läuft Plush?')}>
-          <button type="button" role="radio" aria-checked={where === 'local'} className={where === 'local' ? 'on' : ''} onClick={() => { setWhere('local'); setTest(null); }}>{t('Auf diesem Rechner')}</button>
-          <button type="button" role="radio" aria-checked={where === 'server'} className={where === 'server' ? 'on' : ''} onClick={() => { setWhere('server'); setTest(null); }}>{t('Auf einem Server')}</button>
-        </div>}
-        {where === 'local'
-          ? <p className="ob-note">{t('Nutzt die Anmeldung von Claude Code auf diesem Rechner. Nichts einzutragen, einfach testen.')}</p>
-          : <>
-            <p className="ob-note">{t('Führ auf deinem Rechner {cmd} aus und füg den Token hier ein.', { cmd: '§' }).split('§').map((x, k) => (k ? [<code key={k}>claude setup-token</code>, x] : x))}</p>
-            <input type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={p.hasToken ? t('Gespeichert {tail} · neuen Token einfügen', { tail }) : t('Abo-Token einfügen')} aria-label={t('Abo-Token')} />
-          </>}
-      </>)}
-      {card('apikey', 'key', t('Anthropic API-Key'), t('Abrechnung pro Token über die Anthropic Console.'), <>
-        <input type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={p.hasApiKey ? t('Gespeichert {tail} · neuen Key einfügen', { tail }) : 'sk-ant-…'} aria-label={t('API-Key')} />
-        <p className="ob-note">{t('Einen Key bekommst du unter {link}.', { link: '§' }).split('§').map((x, k) => (k ? [<a key={k} href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">console.anthropic.com</a>, x] : x))}</p>
-      </>)}
-      {test && test !== 'run' && <p className={'ob-result ' + (test.ok ? 'ok' : 'bad')}><Icon n={test.ok ? 'check' : 'x'} size={14} />{test.ok ? t('Verbunden · {model}', { model: test.model }) : test.error || t('Keine Antwort erhalten.')}</p>}
+    <div className="su-card ob-prov">
+      <Head kicker={t('Damit deine Agenten denken können')} title={t('Verbinde deine KI')}
+        sub={s.settings.apiKeyOnly ? t('Mit deinem eigenen Schlüssel: Claude, GPT, Gemini, DeepSeek und viele mehr. Die Vorschläge im nächsten Schritt brauchen das schon.') : t('Claude mit Abo oder Schlüssel, GPT, Gemini, DeepSeek, lokale Modelle und viele mehr. Die Vorschläge im nächsten Schritt brauchen das schon.')} />
+      <Endpoints s={s} onAdded={(x) => void added(x)} />
+      {ready === 'ok' && <p className="ob-result ok"><Icon n="check" size={14} />{t('Verbunden · {model}', { model })}</p>}
+      {ready === 'bad' && <p className="ob-result bad"><Icon n="x" size={14} />{t('Der Standard-Anbieter antwortet noch nicht. Prüf ihn oben oder füg einen weiteren hinzu.')}</p>}
       <Foot back={back} note={<small className="faint"><Icon n="lock" size={12} /> {t('Schlüssel bleiben auf dem Server.')}</small>}>
-        <button type="button" className="btn ghost" onClick={next}>{t('Überspringen')}</button>
-        <button className="btn shine" disabled={!canGo || test === 'run'}>{test === 'run' ? <><i className="spin" />{t('Prüft …')}</> : <>{t('Verbinden und testen')}<Icon n="play" size={13} /></>}</button>
+        {ready === 'ok'
+          ? <button type="button" className="btn shine" onClick={next}>{t('Weiter')}<Icon n="play" size={13} /></button>
+          : <button type="button" className="btn ghost" onClick={next}>{t('Überspringen')}</button>}
       </Foot>
-    </form>
+    </div>
   );
 }
 
@@ -359,6 +326,8 @@ function PlanStep({ s, scope, biz, next, back }: { s: State; scope: Scope; biz: 
   const load = async () => {
     setBusy(true); setErr(''); setTick(0);
     try {
+      const st = await call<{ ok: boolean }>('GET', '/provider/status').catch(() => ({ ok: false }));
+      if (!st.ok) { const f = fallbackPlan(s, scope, biz); return take({ ...f, summary: f.summary + ' ' + t('Ohne verbundene KI kommen die Vorschläge aus unseren Vorlagen. Eine KI verbindest du später unter „Modelle“.') }); }
       take(await call<Plan>('POST', '/onboarding/plan', { scope, ...biz, tools: toolNames(s, biz.tools) }));
     } catch (e: any) { setErr(e.message || t('Keine Antwort erhalten.')); } finally { setBusy(false); }
   };
