@@ -365,63 +365,65 @@ function usePeeks() {
   }, []);
 }
 
-/* ---------- Live-Demo im Hero: drei Agenten arbeiten nacheinander und fragen dich ---------- */
+/* ---------- Live-Demo im Hero: das Plush-Fenster, in dem Agenten Aufträge erledigen ----------
+   Seit 30.11. statt der Freigabe-Karte: Links die Agenten mit Status, rechts der Chat. Du gibst einen Auftrag,
+   der Agent hakt seine Schritte ab und fragt am Ende einmal nach. Ohne Klick gibt die Demo selbst frei.
+   Alltägliche Abläufe, Daten sind ausgedacht. */
 
-type Scene = { color: string; dot: string; agent: string; source: string; busy: [string, string]; facts: [string, string][];
-  title: string; to: string; body: string[]; done: string };
-/** Alltägliche Abläufe statt Firmenpost (30.11.): Plush ist nicht nur für Betriebe. Daten sind ausgedacht. */
+type Scene = { agent: string; ask: string; voice?: boolean; steps: [string, string][]; q: string; preview: string; go: string; done: string };
+const AGENTS = [
+  { id: 'haus', name: t('Haushalt'), color: 'teal' },
+  { id: 'frei', name: t('Freizeit'), color: 'amber' },
+  { id: 'kauf', name: t('Einkäufe'), color: 'rose' },
+];
 const SCENES: Scene[] = [
-  { color: 'teal', dot: '#2bb5a4', agent: t('Agent Haushalt · Ablauf „Verträge im Blick“'), source: t('Gefunden in deinem Postfach'),
-    busy: [t('Ich schaue deine Verträge durch …'), t('Ich schreibe die Kündigung …')],
-    facts: [[t('Vertrag'), t('Fitnessstudio, 29,90 € im Monat')], [t('Verlängert sich'), t('am 31.12. um 12 Monate')], [t('Kündigen bis'), t('Freitag')]],
-    title: t('Soll ich dein Fitnessstudio kündigen, bevor es sich verlängert?'), to: 'kuendigung@fitwerk.example',
-    body: [t('Hiermit kündige ich meine Mitgliedschaft (Nr. 40812)'), t('fristgerecht zum 31.12.2026.'), t('Bitte bestätigen Sie mir die Kündigung schriftlich.')],
-    done: t('Kündigung ist raus') },
-  { color: 'amber', dot: '#d9932b', agent: t('Agent Freizeit · Ablauf „Treffen planen“'), source: t('Aus eurem Gruppenchat'),
-    busy: [t('Ich gleiche eure Kalender ab …'), t('Ich schreibe der Gruppe …')],
-    facts: [[t('Wer'), t('Lisa, Ben und du')], [t('Alle frei'), t('Freitag ab 19 Uhr')], [t('Vorschlag'), t('Da Enzo, Tisch um 19:30')]],
-    title: t('Freitag, 19:30 bei Da Enzo. Soll ich reservieren?'), to: t('Gruppe „Freitagsrunde“'),
-    body: [t('Freitag passt allen! Ich habe für 19:30'), t('einen Tisch bei Da Enzo reserviert.'), t('Steht schon in euren Kalendern.')],
-    done: t('Reserviert, die Gruppe weiß Bescheid') },
-  { color: 'rose', dot: '#e0607e', agent: t('Agent Haushalt · Ablauf „Pakete“'), source: t('Deine Sprachnachricht: „Die Jacke ist zu klein.“'),
-    busy: [t('Ich suche die Bestellung …'), t('Ich bereite die Rücksendung vor …')],
-    facts: [[t('Bestellung'), t('Winterjacke, Größe M, 89 €')], [t('Geliefert'), t('vor 12 Tagen')], [t('Rückgabe bis'), t('Sonntag')]],
-    title: t('Soll ich die Jacke zurückschicken und die Abholung buchen?'), to: t('Onlineshop · Rücksendung'),
-    body: [t('Grund: Artikel zu klein'), t('Abholung: Samstag zwischen 10 und 14 Uhr'), t('Erstattung: 89 € zurück auf dein Konto')],
-    done: t('Abholung gebucht, Label liegt im Postfach') },
+  { agent: 'haus', ask: t('Kündige mein Fitnessstudio, bevor es sich verlängert.'),
+    steps: [[t('Vertrag in deinen Mails gefunden'), t('FitWerk, 29,90 € im Monat')], [t('Frist geprüft'), t('verlängert sich am 31.12., kündigen bis Freitag')], [t('Kündigung geschrieben'), '']],
+    q: t('Kündigung an FitWerk senden?'), preview: t('„Hiermit kündige ich meine Mitgliedschaft fristgerecht …“'), go: t('Senden'),
+    done: t('Gesendet. Ich sage Bescheid, wenn die Bestätigung kommt.') },
+  { agent: 'frei', ask: t('Plan was mit Lisa und Ben am Freitag.'),
+    steps: [[t('Eure Kalender abgeglichen'), t('alle frei ab 19 Uhr')], [t('Tisch gefunden'), t('Da Enzo, 19:30')], [t('Nachricht an die Gruppe geschrieben'), '']],
+    q: t('Reservieren und der Gruppe schreiben?'), preview: t('„Freitag passt allen! Tisch bei Da Enzo um 19:30 …“'), go: t('Reservieren'),
+    done: t('Reserviert. Steht schon in euren Kalendern.') },
+  { agent: 'kauf', ask: t('Die Jacke ist zu klein.'), voice: true,
+    steps: [[t('Bestellung gefunden'), t('Winterjacke, Größe M, 89 €')], [t('Rückgabe geprüft'), t('noch bis Sonntag möglich')], [t('Abholung vorbereitet'), t('Samstag, 10 bis 14 Uhr')]],
+    q: t('Jacke zurückschicken und Abholung buchen?'), preview: t('89 € kommen zurück auf dein Konto'), go: t('Buchen'),
+    done: t('Abholung gebucht, das Label liegt im Postfach.') },
 ];
 
-type Phase = 'read' | 'draft' | 'wait' | 'done';
-type Result = 'ok' | 'edit' | 'no' | null;
+type Phase = 'ask' | 'work' | 'wait' | 'done';
 const PAUSE = 'M8 5v14M16 5v14', PLAY = 'M8 5v14l11-7z';
+const Fur = ({ c, lg }: { c: string; lg?: boolean }) => <span className={lg ? 'aw-fur lg' : 'aw-fur'} style={{ backgroundImage: `url(/fell/${c}-fluffy.webp)` }} aria-hidden="true" />;
 
-function AskDemo() {
+function AppDemo() {
   const calm = useRef(still()).current;
   const [i, setI] = useState(0);
-  const [phase, setPhase] = useState<Phase>(calm ? 'wait' : 'read');
-  const [lines, setLines] = useState(calm ? 3 : 0);
-  const [result, setResult] = useState<Result>(null);
+  const [phase, setPhase] = useState<Phase>(calm ? 'wait' : 'ask');
+  const [n, setN] = useState(calm ? 3 : 0);          // fertige Schritte
+  const [result, setResult] = useState<'ok' | 'edit' | null>(null);
   const [paused, setPaused] = useState(false);
-  const [hold, setHold] = useState(false);       // Zeiger/Fokus auf der Karte: nicht von selbst freigeben
-  const [hover, setHover] = useState(false);     // Zeiger auf „Freigeben“: Agent freut sich schon
+  const [hold, setHold] = useState(false);           // Zeiger/Fokus im Fenster: nicht von selbst freigeben
+  const [hover, setHover] = useState(false);
   const [ducked, setDucked] = useState(false);
   const [hop, setHop] = useState(0);
-  const [pressed, setPressed] = useState(false); // Demo „klickt“ selbst
+  const [pressed, setPressed] = useState(false);
+  const [doneIds, setDoneIds] = useState<string[]>([]);
   const fig = useRef<HTMLDivElement>(null);
   const s = SCENES[i];
+  const agent = AGENTS.find((a) => a.id === s.agent)!;
 
-  useEffect(() => { SCENES.forEach((x) => { new Image().src = `/fell/${x.color}-fluffy.webp`; }); }, []);
+  useEffect(() => { AGENTS.forEach((a) => { new Image().src = `/fell/${a.color}-fluffy.webp`; }); }, []);
 
-  const decide = (r: Exclude<Result, null>) => { setResult(r); setPhase('done'); setPressed(false); if (r === 'ok') setHop((h) => h + 1); };
+  const decide = (r: 'ok' | 'edit') => { setResult(r); setPhase('done'); setPressed(false); if (r === 'ok') { setHop((h) => h + 1); setDoneIds((d) => [...new Set([...d, s.agent])]); } };
 
   useEffect(() => {
     if (calm || paused) return;
     const tm: number[] = [];
     const at = (ms: number, f: () => void) => { tm.push(window.setTimeout(f, ms)); };
-    if (phase === 'read') at(2600, () => setPhase('draft'));
-    if (phase === 'draft') { setLines(0); s.body.forEach((_, k) => at(500 + k * 600, () => setLines(k + 1))); at(500 + s.body.length * 600 + 400, () => setPhase('wait')); }
-    if (phase === 'wait' && !hold) { at(4600, () => setPressed(true)); at(4900, () => decide('ok')); }
-    if (phase === 'done') at(2800, () => { setDucked(true); at(420, () => { setI((n) => (n + 1) % SCENES.length); setResult(null); setLines(0); setPhase('read'); setDucked(false); }); });
+    if (phase === 'ask') at(1100, () => setPhase('work'));
+    if (phase === 'work') { setN(0); s.steps.forEach((_, k) => at(1000 + k * 1000, () => setN(k + 1))); at(1000 + s.steps.length * 1000 + 200, () => setPhase('wait')); }
+    if (phase === 'wait' && !hold) { at(3800, () => setPressed(true)); at(4100, () => decide('ok')); }
+    if (phase === 'done') at(3000, () => { setDucked(true); at(420, () => { setI((x) => (x + 1) % SCENES.length); setResult(null); setN(0); setPhase('ask'); setDucked(false); }); });
     return () => tm.forEach(clearTimeout);
   }, [phase, paused, hold, i]);
 
@@ -431,48 +433,64 @@ function AskDemo() {
     p.classList.remove('hop'); void (p as HTMLElement).offsetWidth; p.classList.add('hop');
   }, [hop]);
 
-  const working = phase === 'read' || phase === 'draft';
-  const mood: Mood = result === 'ok' || (hover && phase === 'wait') ? 'happy' : result === 'no' ? 'sad' : working ? 'busy' : 'idle';
-  const look = phase === 'wait' ? '-1.1,1.2' : working ? '0.3,1.3' : undefined;
-  const heading = working ? s.busy[phase === 'read' ? 0 : 1] : s.title;
-  const state = result === 'ok' ? s.done : result === 'edit' ? t('Du überarbeitest den Entwurf, er lernt daraus') : result === 'no' ? t('Abgelehnt, der Agent merkt sich das') : '';
-  const happyOn = { onPointerEnter: () => setHover(true), onPointerLeave: () => setHover(false), onFocus: () => setHover(true), onBlur: () => setHover(false) };
+  const working = phase === 'ask' || phase === 'work';
+  const mood: Mood = result === 'ok' || (hover && phase === 'wait') ? 'happy' : working ? 'busy' : 'idle';
+  const look = phase === 'wait' ? '-0.6,1.3' : working ? '0.4,1.3' : undefined;
+  const status = (id: string): [string, string] => id === s.agent
+    ? (working ? ['busy', t('Arbeitet …')] : phase === 'wait' ? ['wait', t('Wartet auf dich')] : result === 'edit' ? ['', t('Du überarbeitest')] : ['ok', t('Erledigt')])
+    : doneIds.includes(id) ? ['ok', t('Erledigt')] : ['', t('Nichts zu tun')];
+  const shown = phase === 'ask' ? 0 : phase === 'work' ? Math.min(n + 1, s.steps.length) : s.steps.length;
 
   return (
-    <div className={`stage ${phase === 'draft' ? 'typing' : ''} ${ducked ? 'ducked' : ''}`} ref={fig} style={{ ['--fur' as string]: `url(/fell/${s.color}-fluffy.webp)` }}>
-      <Peek color={s.color} mood={mood} look={look} ducked={ducked} />
+    <div className={`stage ${phase === 'work' ? 'typing' : ''} ${ducked ? 'ducked' : ''}`} ref={fig} style={{ ['--fur' as string]: `url(/fell/${agent.color}-fluffy.webp)` }}>
+      <Peek color={agent.color} mood={mood} look={look} ducked={ducked} />
       <span className="paw paw-l" aria-hidden="true" />
       <span className="paw paw-r" aria-hidden="true" />
-      <article className={`ask ph-${phase} ${result ? `r-${result}` : ''}`} aria-labelledby="ask-t"
+      <figure className="aw" aria-label={t('Beispiel aus der App')}
         onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocusCapture={() => setHold(true)} onBlurCapture={() => setHold(false)}>
-        <header className="ask-head">
-          <span className="ask-from"><span className="dot" style={{ ['--dot' as string]: s.dot }} aria-hidden="true" />{s.agent}</span>
-          <span className="ask-meta">
+        <div className="aw-bar">
+          <span className="aw-lights" aria-hidden="true"><i /><i /><i /></span>
+          <b>Plush</b>
+          <span className="aw-meta">
             <span className="sample">{calm ? t('Beispiel') : t('Beispiel · live')}</span>
             {!calm && <button type="button" className="demo-toggle" onClick={() => setPaused((p) => !p)} aria-pressed={paused} aria-label={paused ? t('Demo fortsetzen') : t('Demo anhalten')}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paused ? PLAY : PAUSE} /></svg></button>}
           </span>
-        </header>
-        <h2 id="ask-t" className="ask-t" key={heading}>{heading}</h2>
-        <div className="ask-body">
-          <div className={`mail ${phase === 'read' ? 'in' : 'out'}`} key={`${i}-${phase === 'read'}`}>
-            <p className="mail-kind">{phase === 'read' ? s.source : t('Entwurf')}</p>
-            {phase === 'read' ? (
-              <dl className="found">{s.facts.map(([k, v], n) => <div key={k} style={{ ['--n' as string]: n }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-            ) : <>
-              <p className="mail-meta"><span>{t('An')}</span> {s.to}</p>
-              <p className="mail-text">{s.body.map((l, k) => <span key={k} className={k < lines ? 'ln on' : 'ln'}>{l} </span>)}</p>
-            </>}
+        </div>
+        <div className="aw-body">
+          <aside className="aw-side">
+            <p className="aw-h">{t('Deine Agenten')}</p>
+            <ul>{AGENTS.map((a) => { const [k, txt] = status(a.id); return (
+              <li key={a.id} className={a.id === s.agent ? 'on' : ''}><Fur c={a.color} /><span><b>{a.name}</b><small className={k}>{txt}</small></span></li>
+            ); })}</ul>
+          </aside>
+          <div className="aw-chat">
+            <div className="aw-head"><Fur c={agent.color} lg /><span><b>{agent.name}</b><small>{t('Agent auf deinem Server')}</small></span></div>
+            <div className="aw-msgs" key={i}>
+              <p className={s.voice ? 'aw-me voice' : 'aw-me'}>
+                {s.voice && <span className="aw-wave" aria-label={t('Sprachnachricht')}>{[5, 9, 6, 11, 7, 10, 4, 8, 6].map((h, k) => <i key={k} style={{ height: h }} />)}</span>}
+                {s.voice ? <>„{s.ask}“</> : s.ask}
+              </p>
+              {shown > 0 && <ol className="aw-steps">
+                {s.steps.slice(0, shown).map(([st, sub], k) => { const ok = k < n; return (
+                  <li key={k} className={ok ? 'ok' : 'run'}><i aria-hidden="true">{ok ? '✓' : ''}</i><span>{st}{ok && sub && <small>{sub}</small>}</span></li>
+                ); })}
+              </ol>}
+              {(phase === 'wait' || phase === 'done') && (result === 'ok'
+                ? <p className="aw-ask sent" role="status">✓ {s.done}</p>
+                : result === 'edit'
+                  ? <p className="aw-ask sent edit" role="status">{t('Du überarbeitest den Entwurf, der Agent lernt daraus.')}</p>
+                  : <div className="aw-ask">
+                      <span className="q">{s.q}<small>{s.preview}</small></span>
+                      <button type="button" className="btn light" onClick={() => decide('edit')}>{t('Ändern')}</button>
+                      <button type="button" className={`btn dark ${pressed ? 'pressed' : ''}`} onClick={() => decide('ok')}
+                        onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}>{s.go}</button>
+                    </div>)}
+            </div>
           </div>
         </div>
-        <footer className="ask-foot">
-          <button type="button" className={`btn dark ok-btn ${pressed ? 'pressed' : ''}`} disabled={phase !== 'wait'} {...happyOn} onClick={() => decide('ok')}>{t('Freigeben')}</button>
-          <button type="button" className="btn light" disabled={phase !== 'wait'} onClick={() => decide('edit')}>{t('Ändern')}</button>
-          <button type="button" className="btn ghost" disabled={phase !== 'wait'} onClick={() => decide('no')}>{t('Ablehnen')}</button>
-          <p className="ask-state" role="status" aria-live="polite">{state}</p>
-        </footer>
-        <p className="cap">{calm ? t('Beispiel aus der App, Daten sind ausgedacht.') : t('Beispiel aus der App, Daten sind ausgedacht. Ohne Klick gibt die Demo nach ein paar Sekunden selbst frei.')}</p>
-      </article>
+      </figure>
+      <p className="cap">{calm ? t('Beispiel aus der App, Daten sind ausgedacht.') : t('Beispiel aus der App, Daten sind ausgedacht. Ohne Klick gibt die Demo nach ein paar Sekunden selbst frei.')}</p>
     </div>
   );
 }
@@ -718,9 +736,9 @@ function Landing() {
             {/* Breit: Aussage links, Live-Demo rechts, beides im ersten Bildschirm. Schmal: untereinander. */}
             <div className="hero-grid">
               <div className="hero-head">
-                <p className="kicker">{t('KI-Mitarbeiter für Alltag und Arbeit')}</p>
-                <h1 id="h-hero">{t('Routine, die liegen bleibt.')}<br /><em>{t('Erledigt, wenn du nickst.')}</em></h1>
-                <p className="lede">{t('Agenten, die Verträge im Blick behalten, Treffen planen und Anfragen beantworten, privat genauso wie im Job. Alles, was nach außen geht, braucht anfangs deine Freigabe, und Plush läuft auf deinem eigenen Server.')}</p>
+                <p className="kicker">{t('Dein eigenes KI-Team, auf deinem Server')}</p>
+                <h1 id="h-hero">{t('Du sagst, was zu tun ist.')}<br /><em>{t('Dein Agent erledigt es.')}</em></h1>
+                <p className="lede">{t('Plush gibt dir Agenten, die wie Mitarbeiter arbeiten: Sie lesen Mails, planen Termine und kümmern sich um Verträge, privat genauso wie im Job. Bevor etwas rausgeht, fragen sie dich.')}</p>
                 <div className="cta">
                   <a className="btn dark" href="/install">{t('Loslegen')}</a>
                   <a className="btn light" href="#pricing">{t('Preise ansehen')}</a>
@@ -729,7 +747,7 @@ function Landing() {
                   {FACTS.map((f) => <li key={f}>{f}</li>)}
                 </ul>
               </div>
-              <AskDemo />
+              <AppDemo />
             </div>
           </div>
         </section>
