@@ -178,3 +178,39 @@
 .rt-window { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; color: var(--mut); }
 .rt-window > .ic { flex: none; color: var(--dim); }
 .rt-window > .sel { margin-left: auto; min-width: 160px; }
+
+/* Kompakte Karte: nur Agent, Name, Schalter und nächster Start. Klick öffnet das Panel rechts. */
+.rt-page .rt-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.rt-mini { gap: 10px; padding: 12px 12px 12px 14px; cursor: pointer; }
+.rt-mini:hover { transform: translateY(-1px); }
+.rt-mini:focus-visible { outline: 2px solid color-mix(in srgb, var(--c) 60%, transparent); outline-offset: 2px; }
+.rt-mini .rt-head { gap: 9px; }
+.rt-mini .rt-name b { font-size: 14px; -webkit-line-clamp: 1; }
+.rt-mini .rt-name small { font-size: 10px; }
+.rt-mini .rt-noagent { width: 28px; height: 28px; border-radius: 8px; }
+.rt-mini .rt-toggle { padding: 2px 2px 2px 8px; font-size: 11.5px; }
+.rt-mini .rt-next { gap: 6px; font-size: 12.5px; }
+.rt-mini .rt-next-row > span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-mini .rt-in { font-size: 11.5px; }
+.rt-mini .rt-bar { height: 3px; }
+.rt-sched { font-style: normal; color: var(--dim); }
+.rt-add-mini { min-height: 0; flex-direction: row; gap: 10px; padding: 14px; }
+.rt-add-mini > span { width: 28px; height: 28px; border-radius: 8px; margin: 0; }
+.rt-add-mini b { font-size: 13.5px; }
+
+/* Detail-Panel einer Automation */
+.rt-detail { display: flex; flex-direction: column; gap: 16px; padding: 10px 20px 20px; }
+.rt-detail .rt-agent { font-size: 14px; font-weight: 600; color: var(--fg); text-align: left; padding: 0; }
+.rt-detail .rt-agent:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rt-detail .rt-name small { font: 400 12.5px var(--ui); letter-spacing: 0; text-transform: none; color: var(--mut); }
+.rt-detail .rt-prompt { white-space: pre-wrap; }
+.rt-detail .rt-foot { margin-top: 4px; }
+.rt-detail .rt-del:hover { color: var(--bad); background: var(--bad-soft); }
+.rt-detail.off .rt-when, .rt-detail.off .rt-next { opacity: 0.6; }
+.rt-sec { display: flex; flex-direction: column; gap: 8px; }
+.rt-sec > span { font: 500 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.rt-sec .hook { width: 100%; }
+.rt-mini .rt-toggle.quiet { padding-left: 2px; }
+.rt-mini .rt-toggle.quiet .rt-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.rt-mini .rt-sched::first-letter { text-transform: uppercase; }
+.rt-mini .rt-sched { display: inline-block; }

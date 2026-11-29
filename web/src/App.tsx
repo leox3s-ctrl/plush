@@ -587,68 +587,104 @@ function Routines({ s }: { s: State }) {
     return s.runs.some((x) => (x.status === 'running' || x.status === 'waiting') && !!x.threadId && th.has(x.threadId));
   };
   const today = (new Date(now).getDay() + 6) % 7;
-  const card = (r: RoutineT, i: number) => {
+  // Kompakte Karte im Grid, alles Weitere im Panel rechts (Klick auf die Karte).
+  const [openId, setOpenId] = useState<string | null>(null);
+  const toggle = (r: RoutineT) => act(call('PATCH', `/routines/${r.id}`, { enabled: !r.enabled }));
+  const info = (r: RoutineT) => {
     const a = s.agents.find((x) => x.id === r.agentId);
-    const url = `${location.origin}/api/hooks/${r.token}`;
     const busy = busyOf(r);
-    const days = daysOf(r);
     const next = r.enabled && r.nextAt ? r.nextAt : undefined;
-    const nextDay = next ? (new Date(next).getDay() + 6) % 7 : -1;
     const from = next ? Math.max(r.lastRunAt ?? 0, next - periodOf(r)) : 0;
     const frac = next ? Math.min(1, Math.max(0, (now - from) / (next - from))) : 0;
     const state = busy ? 'läuft gerade' : !r.enabled ? 'pausiert' : r.kind === 'webhook' ? 'lauscht' : 'aktiv';
+    return { a, busy, next, frac, state };
+  };
+  const switchBtn = (r: RoutineT, state: string, quiet?: boolean) => (
+    <button className={'rt-toggle' + (r.enabled ? ' on' : '') + (quiet && state !== 'läuft gerade' ? ' quiet' : '')} role="switch" aria-checked={r.enabled} aria-label={`„${r.name}“ ${r.enabled ? 'pausieren' : 'fortsetzen'}`} title={r.enabled ? 'Pausieren' : 'Fortsetzen'}
+      onClick={(e) => { e.stopPropagation(); toggle(r); }} onKeyDown={(e) => e.stopPropagation()}>
+      <span className="rt-state" key={state}>{state}</span><i className={'switch sm' + (r.enabled ? ' on' : '')} />
+    </button>
+  );
+  const card = (r: RoutineT, i: number) => {
+    const { a, busy, next, frac, state } = info(r);
+    const sched = r.kind === 'webhook' ? 'per Webhook' : r.kind === 'hourly' && everyOf(r) > 1 ? `alle ${everyOf(r)} Std.` : r.kind === 'monthly' ? 'Monatsletzter' : shortCadence(r);
     return (
-      <section className={`card rt c-${a?.color ?? 'slate'}` + (r.enabled ? '' : ' off') + (busy ? ' busy' : '')} key={r.id} style={{ '--i': i } as CSSProperties}>
+      <section className={`card rt rt-mini c-${a?.color ?? 'slate'}` + (r.enabled ? '' : ' off') + (busy ? ' busy' : '')} key={r.id} style={{ '--i': i } as CSSProperties}
+        role="button" tabIndex={0} aria-haspopup="dialog" aria-label={`${r.name}, Details öffnen`} onClick={() => setOpenId(r.id)}
+        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setOpenId(r.id); } }}>
         <header className="rt-head">
-          {a ? <Bot color={a.color} seed={a.id} size={34} status={busy ? 'running' : 'idle'} /> : <span className="rt-noagent"><Icon n="user" size={16} /></span>}
+          {a ? <Bot color={a.color} seed={a.id} size={28} status={busy ? 'running' : 'idle'} /> : <span className="rt-noagent"><Icon n="user" size={14} /></span>}
           <div className="rt-name"><b title={r.name}>{r.name}</b><small>{a?.name ?? 'Agent fehlt'}</small></div>
-          <button className={'rt-toggle' + (r.enabled ? ' on' : '')} role="switch" aria-checked={r.enabled} aria-label={`„${r.name}“ ${r.enabled ? 'pausieren' : 'fortsetzen'}`} title={r.enabled ? 'Pausieren' : 'Fortsetzen'}
-            onClick={() => act(call('PATCH', `/routines/${r.id}`, { enabled: !r.enabled }))}>
-            <span className="rt-state" key={state}>{state}</span><i className={'switch sm' + (r.enabled ? ' on' : '')} />
-          </button>
+          {switchBtn(r, state, true)}
         </header>
-        {r.kind === 'webhook' ? (
-          <div className="rt-when hook-when">
-            <span className="rt-radar"><Icon n="plug" size={16} /></span>
-            <div className="rt-time"><b className="rt-hook-t">Webhook</b><small>Startet, sobald eine App die Adresse aufruft.</small></div>
+        <div className="rt-next">
+          <div className="rt-next-row">
+            <span><i className="rt-sched">{sched}</i>{' · '}{busy ? 'läuft gerade …' : r.kind === 'webhook' ? (r.enabled ? 'wartet auf eine App' : 'pausiert') : next ? <b>{when(next)}</b> : 'pausiert'}</span>
+            {next && !busy && <span className="rt-in">{until(next - now).replace(/ \d+ Min\.$/, '')}</span>}
           </div>
-        ) : (
-          <div className="rt-when">
-            <div className="rt-time"><b>{r.kind === 'hourly' ? (everyOf(r) > 1 ? `${everyOf(r)} h` : 'xx:00') : r.time}</b><small>{shortCadence(r)}</small></div>
-            {days ? (
-              <ol className="rt-week" aria-label={cadence(r)}>
-                {WEEK.map((d, k) => <li key={d} style={{ '--k': k } as CSSProperties} className={[days.includes(k) && 'on', k === today && 'today', k === nextDay && 'next'].filter(Boolean).join(' ')}>{d}</li>)}
-              </ol>
-            ) : <span className="rt-month"><Icon n="clock" size={14} />letzter Tag im Monat</span>}
-          </div>
-        )}
-        {r.kind !== 'webhook' && (
-          <div className="rt-next">
-            <div className="rt-next-row">
-              <span>{busy ? 'Läuft gerade …' : next ? <>Nächster Start <b>{when(next)}</b></> : 'Pausiert, startet nicht von selbst'}</span>
-              {next && !busy && <span className="rt-in">{until(next - now)}</span>}
-            </div>
-            <div className="rt-bar"><i style={{ width: `${(busy ? 1 : frac) * 100}%` }} /></div>
-          </div>
-        )}
-        {r.kind === 'hourly' && (
-          <div className="rt-window">
-            <Icon n="clock" size={13} /><span>Zeitfenster</span>
-            {everyOf(r) === 1 && r.until ? <span className="mut">ab {r.time}</span> : null}
-            <Select label="Letzter Lauf am Tag" value={r.until ?? ''} options={untilOpts(r.until || everyOf(r) > 1 ? r.time : '07:00', everyOf(r))}
-              onChange={(v) => act(call('PATCH', `/routines/${r.id}`, v ? { until: v, ...(everyOf(r) === 1 && !r.until ? { time: '07:00' } : {}) } : { until: null }))} />
-          </div>
-        )}
-        <blockquote className="rt-prompt clamp2" title={r.prompt}>{r.prompt}</blockquote>
-        {r.kind === 'webhook' && <button className="hook" title="Adresse kopieren" onClick={() => copyHook(url)}><code>POST {url}</code><Icon n="copy" size={14} /></button>}
-        <footer className="rt-foot">
-          <button className="btn small rt-run" disabled={busy || !a || starting === r.id} title={a ? undefined : 'Der Agent dieser Automation fehlt.'} onClick={() => runNow(r)}>{starting === r.id ? <i className="spin" /> : <Icon n="play" size={12} />}Jetzt ausführen</button>
-          <span className="rt-last">{r.lastRunAt ? `zuletzt ${ago(r.lastRunAt)}` : 'noch nie gelaufen'}</span>
-          <button className="mini" title="Löschen" aria-label={`„${r.name}“ löschen`} onClick={() => softDelete(r.id, `/routines/${r.id}`, `„${r.name}“`)}><Icon n="trash" size={15} /></button>
-        </footer>
+          {r.kind !== 'webhook' && <div className="rt-bar"><i style={{ width: `${(busy ? 1 : frac) * 100}%` }} /></div>}
+        </div>
       </section>
     );
   };
+  const detail = (r: RoutineT) => {
+    const { a, busy, next, frac, state } = info(r);
+    const url = `${location.origin}/api/hooks/${r.token}`;
+    const days = daysOf(r);
+    const nextDay = next ? (new Date(next).getDay() + 6) % 7 : -1;
+    return (
+      <Sheet title={r.name} close={() => setOpenId(null)}>
+        <div className={`rt-detail c-${a?.color ?? 'slate'}` + (r.enabled ? '' : ' off') + (busy ? ' busy' : '')}>
+          <div className="rt-head">
+            {a ? <Bot color={a.color} seed={a.id} size={34} status={busy ? 'running' : 'idle'} /> : <span className="rt-noagent"><Icon n="user" size={16} /></span>}
+            <div className="rt-name">{a ? <button className="rt-agent" onClick={() => go('a/' + a.id)}>{a.name}</button> : <b>Agent fehlt</b>}<small>{r.kind === 'webhook' ? 'Webhook' : cadence(r)}</small></div>
+            {switchBtn(r, state)}
+          </div>
+          {r.kind === 'webhook' ? (
+            <div className="rt-when hook-when">
+              <span className="rt-radar"><Icon n="plug" size={16} /></span>
+              <div className="rt-time"><b className="rt-hook-t">Webhook</b><small>Startet, sobald eine App die Adresse aufruft.</small></div>
+            </div>
+          ) : (
+            <div className="rt-when">
+              <div className="rt-time"><b>{r.kind === 'hourly' ? (everyOf(r) > 1 ? `${everyOf(r)} h` : 'xx:00') : r.time}</b><small>{shortCadence(r)}</small></div>
+              {days ? (
+                <ol className="rt-week" aria-label={cadence(r)}>
+                  {WEEK.map((d, k) => <li key={d} style={{ '--k': k } as CSSProperties} className={[days.includes(k) && 'on', k === today && 'today', k === nextDay && 'next'].filter(Boolean).join(' ')}>{d}</li>)}
+                </ol>
+              ) : <span className="rt-month"><Icon n="clock" size={14} />letzter Tag im Monat</span>}
+            </div>
+          )}
+          {r.kind !== 'webhook' && (
+            <div className="rt-next">
+              <div className="rt-next-row">
+                <span>{busy ? 'Läuft gerade …' : next ? <>Nächster Start <b>{when(next)}</b></> : 'Pausiert, startet nicht von selbst'}</span>
+                {next && !busy && <span className="rt-in">{until(next - now)}</span>}
+              </div>
+              <div className="rt-bar"><i style={{ width: `${(busy ? 1 : frac) * 100}%` }} /></div>
+            </div>
+          )}
+          {r.kind === 'hourly' && (
+            <div className="rt-window">
+              <Icon n="clock" size={13} /><span>Zeitfenster</span>
+              {everyOf(r) === 1 && r.until ? <span className="mut">ab {r.time}</span> : null}
+              <Select label="Letzter Lauf am Tag" value={r.until ?? ''} options={untilOpts(r.until || everyOf(r) > 1 ? r.time : '07:00', everyOf(r))}
+                onChange={(v) => act(call('PATCH', `/routines/${r.id}`, v ? { until: v, ...(everyOf(r) === 1 && !r.until ? { time: '07:00' } : {}) } : { until: null }))} />
+            </div>
+          )}
+          <div className="rt-sec"><span>Auftrag</span><blockquote className="rt-prompt">{r.prompt}</blockquote></div>
+          {r.kind === 'webhook' && <div className="rt-sec"><span>Adresse</span><button className="hook" title="Adresse kopieren" onClick={() => copyHook(url)}><code>POST {url}</code><Icon n="copy" size={14} /></button></div>}
+          <footer className="rt-foot">
+            <button className="btn small rt-run" disabled={busy || !a || starting === r.id} title={a ? undefined : 'Der Agent dieser Automation fehlt.'} onClick={() => runNow(r)}>{starting === r.id ? <i className="spin" /> : <Icon n="play" size={12} />}Jetzt ausführen</button>
+            <span className="rt-last">{r.lastRunAt ? `zuletzt ${ago(r.lastRunAt)}` : 'noch nie gelaufen'}</span>
+            <button className="btn ghost small rt-del" onClick={() => { setOpenId(null); softDelete(r.id, `/routines/${r.id}`, `„${r.name}“`); }}><Icon n="trash" size={13} />Löschen</button>
+          </footer>
+        </div>
+      </Sheet>
+    );
+  };
+  const openR = openId ? list.find((r) => r.id === openId) : undefined;
+  useEffect(() => { if (openId && !openR) setOpenId(null); }, [openId, !openR]);
   /* Next 24 hours as one axis: every scheduled start is a dot. */
   const H = 864e5;
   const marks = list
@@ -697,7 +733,7 @@ function Routines({ s }: { s: State }) {
       {list.length ? (
         <div className="rt-grid">
           {list.map(card)}
-          <button className="rt-add" style={{ '--i': list.length } as CSSProperties} onClick={() => setF(blank)}><span><Icon n="plus" size={18} /></span><b>Neue Automation</b><small>Zeitplan oder Webhook</small></button>
+          <button className="rt-add rt-add-mini" style={{ '--i': list.length } as CSSProperties} onClick={() => setF(blank)}><span><Icon n="plus" size={16} /></span><b>Neue Automation</b></button>
         </div>
       ) : (
         <div className="rt-empty">
@@ -717,6 +753,7 @@ function Routines({ s }: { s: State }) {
           </div>
         </div>
       )}
+      {openR && detail(openR)}
       {f && (
         <Sheet title="Neue Automation" close={() => setF(null)}>
           <form className="form sheet-form" onSubmit={submit}>
