@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ProviderLogo } from './provider-logo';
 import { t } from './i18n';
 import { Cmd, INSTALL_CMD, INSTALL_CMD_MAC, Plushie } from './site';
 import { GUIDES, guideTitle } from './guides';
@@ -244,7 +245,13 @@ export function InstallPage() {
             <p className="note">{t('Mit API-Key: einen Key unter console.anthropic.com anlegen und in Plush einfügen. Abgerechnet wird dann pro Nutzung.')}</p>
             <p className="note">{t('Der Token gehört zu deinem Abo und bleibt auf deinem Server. Nach den Regeln von Anthropic nutzt jede Person ihr eigenes Abo: Teil deinen Token nicht mit anderen.')}</p>
           </div>
-          <Plushie color="teal" size={96} className="ip-claude-plush" />
+          {/* Plüsch und Claude als kleines Team: Plüsch winkt, Claude-Kachel lehnt sich daneben, ein Funke dazwischen. */}
+          <div className="ip-claude-duo" aria-hidden="true">
+            <Plushie color="teal" size={88} mood="happy" className="ip-duo-plush" />
+            <span className="ip-duo-spark">✦</span>
+            <span className="ip-duo-claude"><ProviderLogo id="claude" size={40} /></span>
+            <span className="ip-duo-label">Plush <i>+</i> Claude</span>
+          </div>
         </Reveal>
       </div></section>
 
