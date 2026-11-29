@@ -21,6 +21,7 @@ const en: Dict = {
   '{name}, {n} neu': '{name}, {n} new',
   'Neue Plush-Version verfügbar': 'New Plush version available',
   'Update da': 'Update ready',
+  '{name}: Einstellungen, Mitglieder, Verbindungen …': '{name}: settings, members, connections …',
   'Details, anheften, entlassen': 'Details, pin, dismiss',
   'Mehr zu {name}': 'More for {name}',
   'Neues Gespräch': "New chat",

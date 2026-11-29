@@ -118,7 +118,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
   return (
     <aside className={'g2-side' + (collapsed ? ' col' : '')} aria-label="Chats">
       <div className="g2-side-top">
-        <button className={'g2-brand' + (teamMenu ? ' on' : '')} onClick={onTeamMenu} aria-haspopup="menu" aria-expanded={teamMenu} title={t('Plush: Einstellungen, Mitglieder, Verbindungen …')}><span className="g2-mark" aria-hidden="true" /><span className="hide-col">{t('Plush')}</span>{upd && <i className="g2-upd" title={t('Neue Plush-Version verfügbar')} aria-label={t('Neue Plush-Version verfügbar')} />}<Icon n="chev" size={13} /></button>
+        <button className={'g2-brand' + (teamMenu ? ' on' : '')} onClick={onTeamMenu} aria-haspopup="menu" aria-expanded={teamMenu} title={t('{name}: Einstellungen, Mitglieder, Verbindungen …', { name: s.settings.workspace || 'Plush' })}><span className="g2-mark" aria-hidden="true" /><span className="hide-col g2-brand-t">{s.settings.workspace || 'Plush'}</span>{upd && <i className="g2-upd" title={t('Neue Plush-Version verfügbar')} aria-label={t('Neue Plush-Version verfügbar')} />}<Icon n="chev" size={13} /></button>
         <span className="grow hide-col" />
         <button className="g2-ib" onClick={toggle} title={collapsed ? t('Seitenleiste ausklappen (⌘\\)') : t('Seitenleiste einklappen (⌘\\)')} aria-label={collapsed ? t('Seitenleiste ausklappen') : t('Seitenleiste einklappen')}><Icon n="panel" size={17} /></button>
       </div>
