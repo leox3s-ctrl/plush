@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import './select.css';
+import { ProviderLogo } from './provider-logo';
 
-export type Opt = { value: string; label: string; hint?: string; group?: string };
+/** groupLogo: Logo vor der Gruppen-Überschrift (Anbieter, siehe provider-logo.tsx). */
+export type Opt = { value: string; label: string; hint?: string; group?: string; groupLogo?: string };
 type Props = {
   value: string;
   options: Opt[];
@@ -91,7 +93,7 @@ export function Select({ value, options, onChange, label, variant = 'field', pla
           <div ref={list} id={base + '-list'} role="listbox" tabIndex={-1} className="sel-list" aria-label={label}
             aria-activedescendant={edit === null && nav.length ? oid(act) : undefined} onKeyDown={onKey}>
             {chunks.map((c, ci) => c.g
-              ? <div key={ci} role="group" aria-labelledby={`${base}-g${ci}`}><div id={`${base}-g${ci}`} className="sel-grp" aria-hidden="true">{c.g}</div>{c.items.map(([o, i]) => row(o, i))}</div>
+              ? <div key={ci} role="group" aria-labelledby={`${base}-g${ci}`}><div id={`${base}-g${ci}`} className="sel-grp" aria-hidden="true">{c.items[0]?.[0].groupLogo && <ProviderLogo id={c.items[0][0].groupLogo} size={13} />}{c.g}</div>{c.items.map(([o, i]) => row(o, i))}</div>
               : <Fragment key={ci}>{c.items.map(([o, i]) => row(o, i))}</Fragment>)}
             {newLabel && edit === null && row(nav[options.length], options.length, ' sel-add', '+ ' + newLabel)}
           </div>

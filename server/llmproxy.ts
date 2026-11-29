@@ -13,6 +13,8 @@ import { db, secrets, type Endpoint, type EndpointRoute } from './store.ts';
 /** Schlüssel nur für diesen Prozess. Claude Code schickt ihn mit, das Gateway von außen kennt ihn nie. */
 export const LLM_TOKEN = 'tw-local-' + randomBytes(24).toString('base64url');
 const PORT = Number(process.env.PORT ?? 4321);
+/** Ehrliche Kennung gegenüber den Anbietern. Ohne sie schickt Node „node“, das manche Anbieter (Cloudflare) abweisen. */
+const UA = { 'User-Agent': 'Plush/0.1 (+https://useplush.com)' };
 export const proxyBase = (epId: string) => `http://127.0.0.1:${PORT}/llm/${epId}`;
 
 /** OpenCode: eine Adresse pro Schnittstelle. Welche ein Modell nutzt, steht in dessen Modell-Liste (opencodeModels). */
@@ -29,7 +31,7 @@ export function routeOf(ep: Endpoint, model: string): EndpointRoute {
 export type ModelInfo = { id: string; name?: string; free?: boolean; route?: EndpointRoute };
 /** Modelle eines OpenCode-Kontos: nur Text-Modelle mit Werkzeugen über eine Schnittstelle, die wir übersetzen können. */
 export async function opencodeModels(): Promise<ModelInfo[]> {
-  const r = await fetch('https://opencode.ai/zen/v1/models', { signal: AbortSignal.timeout(15_000) });
+  const r = await fetch('https://opencode.ai/zen/v1/models', { headers: UA, signal: AbortSignal.timeout(15_000) });
   if (!r.ok) throw new Error(`OpenCode antwortet mit ${r.status}.`);
   const data: any[] = (await r.json())?.data ?? [];
   const out: ModelInfo[] = [];
@@ -46,7 +48,7 @@ export async function opencodeModels(): Promise<ModelInfo[]> {
 }
 /** Modelle einer OpenAI-kompatiblen Schnittstelle (GET /models). */
 export async function openaiModels(base: string, key?: string): Promise<ModelInfo[]> {
-  const r = await fetch(`${base.replace(/\/+$/, '')}/models`, { headers: key ? { Authorization: `Bearer ${key}` } : {}, signal: AbortSignal.timeout(15_000) });
+  const r = await fetch(`${base.replace(/\/+$/, '')}/models`, { headers: { ...UA, ...(key ? { Authorization: `Bearer ${key}` } : {}) }, signal: AbortSignal.timeout(15_000) });
   if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'Der Schlüssel wird nicht angenommen.' : `Der Anbieter antwortet mit ${r.status}.`);
   const data: any[] = (await r.json())?.data ?? [];
   return data.filter((m) => typeof m?.id === 'string').map((m) => ({ id: m.id, name: m.name })).sort((a, b) => a.id.localeCompare(b.id));
@@ -196,8 +198,11 @@ function claudeError(status: number, message: string) {
   const code = type === 'authentication_error' ? 401 : type === 'billing_error' ? 402 : status >= 400 && status < 600 ? status : 500;
   return new Response(JSON.stringify({ type: 'error', error: { type, message } }), { status: code, headers: { 'content-type': 'application/json' } });
 }
-async function upstreamMessage(r: Response) {
+async function upstreamMessage(r: Response, ep?: Endpoint, model?: string) {
   const t = await r.text().catch(() => '');
+  console.error(`[llm] ${ep?.name ?? '?'} ${model ?? ''}: HTTP ${r.status} ${t.replace(/\s+/g, ' ').slice(0, 300)}`);
+  // Cloudflare „error code: 1010“: der Anbieter lässt dieses Programm nicht zu. Nicht umgehen, klar sagen.
+  if (r.status === 403 && /error code: 1010/.test(t)) return `${ep?.name ?? 'Der Anbieter'} lässt Anfragen von Plush nicht zu (Cloudflare 1010). Das liegt beim Anbieter, nicht an deinem Schlüssel.`;
   try { const j = JSON.parse(t); return String(j?.error?.message ?? j?.message ?? j?.error ?? t).slice(0, 500); } catch { return t.slice(0, 500) || `HTTP ${r.status}`; }
 }
 
@@ -212,15 +217,19 @@ async function handle(ep: Endpoint, body: any, incoming: Headers): Promise<Respo
   if (route.api === 'messages') {
     // Spricht schon Claude: unverändert weiter, nur mit dem echten Schlüssel.
     const r = await fetch(`${base}/messages`, { method: 'POST', body: JSON.stringify(body),
-      headers: { 'content-type': 'application/json', 'anthropic-version': incoming.get('anthropic-version') ?? '2023-06-01', ...(key ? { 'x-api-key': key } : {}), ...auth } });
-    if (!r.ok) return claudeError(r.status, await upstreamMessage(r));
+      headers: { ...UA, 'content-type': 'application/json', 'anthropic-version': incoming.get('anthropic-version') ?? '2023-06-01', ...(key ? { 'x-api-key': key } : {}), ...auth } });
+    if (!r.ok) return claudeError(r.status, await upstreamMessage(r, ep, model));
     return new Response(r.body, { status: r.status, headers: { 'content-type': r.headers.get('content-type') ?? 'application/json' } });
   }
 
   const responses = route.api === 'responses';
   const req = responses ? toResponses(body, model) : toChat(body, model);
-  const r = await fetch(`${base}/${responses ? 'responses' : 'chat/completions'}`, { method: 'POST', body: JSON.stringify(req), headers: { 'content-type': 'application/json', ...auth } });
-  if (!r.ok) return claudeError(r.status, await upstreamMessage(r));
+  const r = await fetch(`${base}/${responses ? 'responses' : 'chat/completions'}`, { method: 'POST', body: JSON.stringify(req), headers: { ...UA, 'content-type': 'application/json', ...auth } });
+  if (!r.ok) {
+    const msg = await upstreamMessage(r, ep, model);
+    // 1010 ist keine Anmeldesache: als Fehler ohne Wiederholung melden statt „Schlüssel falsch“.
+    return claudeError(/1010/.test(msg) ? 400 : r.status, msg);
+  }
   if (!body.stream) {
     const j = await r.json();
     return Response.json(responses ? fromResponses(j, model) : fromChat(j, model));
@@ -296,6 +305,6 @@ export function mountLlmProxy(app: Hono) {
     const body = await c.req.json().catch(() => null);
     if (!body) return claudeError(400, 'Die Anfrage war nicht lesbar.');
     try { return await handle(ep, body, c.req.raw.headers); }
-    catch (e: any) { return claudeError(502, `Der Anbieter ist nicht erreichbar: ${String(e?.message ?? e).slice(0, 200)}`); }
+    catch (e: any) { console.error(`[llm] ${ep.name}: ${String(e?.message ?? e)}`); return claudeError(502, `Der Anbieter ist nicht erreichbar: ${String(e?.message ?? e).slice(0, 200)}`); }
   });
 }

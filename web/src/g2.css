@@ -572,3 +572,7 @@
 :root.g2 .msgs .chip.reply kbd { transition: color 0.22s ease, border-color 0.22s ease; }
 @media (prefers-reduced-motion: reduce) { :root.g2 .msgs .chip.reply { transition: background-color 0.15s, border-color 0.15s, color 0.15s; } :root.g2 .msgs .chip.reply:hover:not(:disabled) { transform: none; } }
 :root.g2 .g2-tree .quiet .thr-act .mini { width: 26px; height: 26px; border-radius: 7px; }
+/* Modell-Menü: Anbieter als Überschrift mit Logo */
+.g2-mgrp { display: flex; align-items: center; gap: 7px; padding: 8px 10px 4px; font-size: 11.5px; font-weight: 550; color: var(--g-faint); letter-spacing: 0.01em; }
+.g2-mgrp.sep { margin-top: 4px; border-top: 1px solid var(--g-line); padding-top: 10px; }
+.g2-mgrp .pv-logo { color: var(--g-mut); }

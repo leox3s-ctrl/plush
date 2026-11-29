@@ -1,7 +1,8 @@
 import { useNarrow } from './home';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { call, statusOf, type State, type AgentT, type ApprovalT, type RunT } from './api';
 import { Bot, Icon } from './ui';
+import { ProviderLogo } from './provider-logo';
 import { act, toast, go, modelOpts, modelShown, calm } from './bus';
 import { ApprovalCard, decideApproval, useAttach, UpChip, ReplyBar, MAX_FILES, type ComposerApi, type Voice, type ReplyT } from './chat';
 import { useRecorder, RecordBar, MicButton, canRecord } from './voice';
@@ -327,7 +328,11 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
               <span className="grow" />
               <span className="g2-chipwrap g2-modelchip">
                 {chip('model', <>{modelName(s, agent.model)}</>, t('Modell von {name}', { name: agent.name }))}
-                {menuBox('model', t('Modell von {name}', { name: agent.name }), <>{modelOpts(s, true).map((o) => mi(o.value, o.label, o.hint, o.value === modelShown(s, agent.model), () => void act(call('PATCH', `/agents/${agent.id}`, { model: o.value }))))}<div className="g2-msep" /><button className="g2-mi" onClick={() => { setMenu(null); vw('modelle'); }}>{t('Anbieter und Schlüssel …')}</button></>, true)}
+                {menuBox('model', t('Modell von {name}', { name: agent.name }), <>{modelOpts(s, true).map((o, i, all) => (
+                  <Fragment key={o.value}>
+                    {o.group && o.group !== all[i - 1]?.group && <div className={'g2-mgrp' + (i ? ' sep' : '')}>{o.groupLogo && <ProviderLogo id={o.groupLogo} size={14} />}<span>{o.group}</span></div>}
+                    {mi(o.value, o.label, o.hint, o.value === modelShown(s, agent.model), () => void act(call('PATCH', `/agents/${agent.id}`, { model: o.value })))}
+                  </Fragment>))}<div className="g2-msep" /><button className="g2-mi" onClick={() => { setMenu(null); vw('modelle'); }}>{t('Anbieter und Schlüssel …')}</button></>, true)}
               </span>
               {canRecord && <MicButton vr={vr} className="g2-ib" />}
               {busyHere && !text.trim() && !ask
