@@ -52,6 +52,8 @@
 :root.g2 body { background: var(--g-bg); color: var(--g-text); font-family: var(--ui); font-feature-settings: normal; }
 :root.g2 ::selection { background: var(--g-acc-soft); }
 :root.g2 :focus-visible { outline: 2px solid var(--g-acc); outline-offset: 2px; }
+/* Fields show focus with their own border (or, like the knowledge document, not at all); no ring around them. */
+:root.g2 :is(input:not([type='checkbox']):not([type='radio']), textarea, select, [contenteditable='true']):focus-visible { outline: none; }
 .g2 kbd { font: 500 11px var(--ui); color: var(--g-faint); border: 1px solid var(--g-line); border-radius: 5px; padding: 0 5px; line-height: 17px; background: none; box-shadow: none; }
 .g2 .faint { color: var(--g-faint); }
 
