@@ -591,3 +591,28 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .auth .tips li::before { content: '· '; color: var(--muted); }
 .auth .arrow { display: inline-block; }
 @media (max-width: 520px) { .auth { padding: 24px 20px; } .auth .row2 { grid-template-columns: 1fr; } }
+
+/* ---------- Warum: Logos schweben schwerelos um den Satz ----------
+   Außen: Platz + Größe. Mitte: langsames Treiben (eigene Dauer/Phase je Kachel), dazu leichtes Drehen.
+   Kleine Kacheln liegen „weiter hinten“: blasser und leicht unscharf. Der Satz liegt immer darüber. */
+.why-one .frame { position: relative; }
+.why-one .frame > :not(.float-logos) { position: relative; z-index: 1; }
+.float-logos { position: absolute; inset: 0 0 18% 0; pointer-events: none; z-index: 0; }
+.float-at { position: absolute; transform: translate(-50%, -50%) scale(var(--s)); }
+.float-at.far { opacity: 0.7; filter: blur(1.2px); }
+.float-drift { display: block; pointer-events: auto; animation: nw-float var(--d) ease-in-out var(--delay) infinite; }
+.float-drift .logo-tile { transition: transform 300ms var(--ease-out); }
+@media (hover: hover) { .float-drift:hover .logo-tile { transform: scale(1.12) rotate(0deg); } }
+@keyframes nw-float {
+  0%   { transform: translate(0, 0) rotate(0deg); }
+  25%  { transform: translate(14px, -18px) rotate(var(--r)); }
+  50%  { transform: translate(-6px, -30px) rotate(calc(var(--r) * 0.3)); }
+  75%  { transform: translate(-16px, -10px) rotate(calc(var(--r) * -0.7)); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+@media (max-width: 760px) {
+  .float-at { transform: translate(-50%, -50%) scale(calc(var(--s) * 0.7)); }
+  .float-at:is(.far, .mid) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .float-drift { animation: none; } }
+:root[data-motion='calm'] .float-drift { animation: none; }

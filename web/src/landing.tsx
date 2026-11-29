@@ -66,6 +66,28 @@ function LogoBand() {
   );
 }
 
+/* ---------- Schwebende Logos um den Warum-Satz: wie in der Schwerelosigkeit ----------
+   Jede Kachel hat Platz (x/y in % des Abschnitts), Größe, Tiefe (klein = weiter weg = leicht unscharf) und eigene Dauer,
+   damit sich nichts im Gleichtakt bewegt. Die Mitte bleibt für den Satz frei. */
+const FLOAT: [string, number, number, number, number][] = [
+  // Datei, x %, y %, Größe (1 = 64 px), Dauer s
+  ['gmail.png', 7, 20, 1.05, 19], ['notion.png', 20, 10, 0.72, 23], ['slack.png', 4, 52, 0.85, 21], ['gcal.png', 15, 78, 0.62, 26],
+  ['stripe.png', 26, 92, 0.9, 24], ['linkedin.png', 92, 17, 0.95, 22], ['hubspot.svg', 78, 9, 0.6, 27], ['github.svg', 95, 46, 0.7, 20],
+  ['whatsapp.png', 91, 80, 1.0, 25], ['figma.svg', 73, 93, 0.66, 18], ['gdrive.png', 33, 30, 0.5, 29], ['trello.png', 67, 28, 0.52, 28],
+];
+function FloatingLogos() {
+  return (
+    <div className="float-logos" aria-hidden="true">
+      {FLOAT.map(([f, x, y, s, d], i) => (
+        <span key={f} className={'float-at' + (s < 0.7 ? ' far' : '') + (y > 30 && y < 70 ? ' mid' : '')}
+          style={{ left: `${x}%`, top: `${y}%`, '--s': s, '--d': `${d}s`, '--delay': `${-i * 3.7}s`, '--r': `${(i % 2 ? 1 : -1) * (6 + (i * 5) % 11)}deg` } as CSSProperties}>
+          <span className="float-drift"><span className="logo-tile"><img src={`/logos/${f}`} alt="" width={34} height={34} draggable={false} /></span></span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 const Brand = () => <span className="brand"><Mark />{'plush'}</span>;
 
 /** Sprachwahl auf der Startseite. Ohne Anmeldung gibt es nichts zu synchronisieren: nur tw-prefs ergänzen und neu laden
@@ -635,6 +657,7 @@ function Landing() {
 
         <section className="band why-one" id="warum" aria-labelledby="h-why">
           <div className="frame">
+            <FloatingLogos />
             <p className="kicker">{t('Warum Plush')}</p>
             <h2 id="h-why">{t('Kein Werkzeugkasten.')}<br /><em>{t('Ein Team, das du einarbeitest.')}</em></h2>
             {/* Plüsch schaut unten aus der Kante des Abschnitts hoch, Augen folgen dem Zeiger */}
