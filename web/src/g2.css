@@ -118,7 +118,7 @@
 .g2-rowwrap:hover .g2-more, .g2-more.on { display: grid; }
 .g2-more:hover { color: var(--g-text); }
 .g2-rowwrap:hover .g2-chat > :is(.g2-meta, .g2-n, .g2-badge, .ic) { visibility: hidden; }
-.g2-rowmenu { top: 44px; right: 4px; left: auto; bottom: auto; min-width: 220px; }
+.g2-menu.g2-rowmenu { top: 44px; right: 4px; left: auto; bottom: auto; min-width: 220px; }
 .g2-stack, .g2-av .g-stack { display: inline-flex; }
 .g2-stack .bot { margin-left: -5px; } .g2-stack .bot:first-child { margin-left: 0; }
 
