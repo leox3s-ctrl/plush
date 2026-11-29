@@ -237,7 +237,7 @@
 .g2-next:hover > .ic:last-child { opacity: 1; transform: translateX(2px); }
 /* Vorschläge: drei ruhige Text-Karten. Kein Symbol (die Startfragen sind frei formuliert, ein Symbol wäre geraten), keine Farbe pro Karte.
    Hover nur über Rand und Fläche; „Einsetzen“ zeigt, was ein Klick tut (der Text landet im Eingabefeld, nichts wird gesendet). */
-.g2-sugs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(760px, 100%); margin: var(--s3) auto var(--s6); }
+.g2-sugs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 8px; width: min(760px, 100%); margin: var(--s3) auto var(--s6); }
 .g2-sug { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 12px 14px; border: 1px solid var(--g-line); border-radius: 10px; background: transparent; color: var(--g-text2); font-size: 13.5px; line-height: 1.45; text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s, color .15s; animation: g2-sug-in .2s ease-out both; }
 .g2-sug-t { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .g2-sug-go { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--g-faint); transition: color .15s; }
