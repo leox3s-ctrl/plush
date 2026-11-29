@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { call, clock, dur, ago, openAsks, type State, type AgentT, type GroupT, type MessageT, type Attachment } from './api';
 import { Bot, BotLink, Icon, Md, Sheet, SecLabel } from './ui';
 import { Select, type Opt } from './select';
-import { ApprovalCard, FileCard, FilePreview, LiveBubble, Mentions, cleanLive, plus, splitReplies, systemEvent, useSuggest, type FileRef } from './chat';
+import { ApprovalCard, FileCard, FilePreview, LiveBubble, useMsgWindow, Mentions, cleanLive, plus, splitReplies, systemEvent, useSuggest, type FileRef } from './chat';
 import { go, act, toast, markSeen, useSeen } from './bus';
 
 /** Im Gruppengespräch beendet ein Agent seinen Beitrag mit [[Fertig]]; das gehört nicht in die Blase. */
@@ -196,6 +196,7 @@ export function GroupView({ s, g }: { s: State; g: GroupT }) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const members = membersOf(s, g);
   const msgs = s.messages.filter((m) => m.groupId === g.id);
+  const win = useMsgWindow(msgs, box, g.id);
   const threads = new Set((s.threads ?? []).filter((t) => t.groupId === g.id).map((t) => t.id));
   const inGroup = (runId: string) => { const r = s.runs.find((x) => x.id === runId); return !!r?.threadId && threads.has(r.threadId); };
   const speaker = members.find((m) => m.agentId === g.live?.speaker);
@@ -276,7 +277,7 @@ export function GroupView({ s, g }: { s: State; g: GroupT }) {
         })}
         {members.length < 2 && <span className="hint">Die Gruppe braucht mindestens zwei Agenten. <button className="linkish" onClick={() => setEdit(true)}>Mitglieder wählen</button></span>}
       </div>
-      <div className={'msgs' + (speaker ? ' c-' + speaker.agent.color : '')} data-state={openAp.length ? 'wait' : running ? 'work' : undefined} ref={box} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }}>
+      <div className={'msgs' + (speaker ? ' c-' + speaker.agent.color : '')} data-state={openAp.length ? 'wait' : running ? 'work' : undefined} ref={box} onScroll={(e) => { const b = e.currentTarget; win.onScroll(b); stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }}>
         <div className="msgs-in">
           {!msgs.length && !running && (
             <div className="empty">
@@ -286,7 +287,8 @@ export function GroupView({ s, g }: { s: State; g: GroupT }) {
               <p className="mut">Schreib die erste Nachricht. Danach antworten die Agenten nacheinander in ihrer Rolle und gehen aufeinander ein. Mit @Name sprichst du einzelne direkt an.</p>
             </div>
           )}
-          {msgs.map(bubble)}
+          {win.hidden > 0 && <button className="msgs-more" onClick={win.more}>Ältere Nachrichten ({win.hidden})</button>}
+          {win.shown.map(bubble)}
           {speaker && (
             <div className={'msg agent live g-msg c-' + speaker.agent.color}>
               <span className="who-line"><BotLink agent={speaker.agent} size={18} status={openAp.length ? 'waiting' : 'running'} /><b>{speaker.agent.name}</b>{speaker.role && <span className="g-role">{speaker.role}</span>}

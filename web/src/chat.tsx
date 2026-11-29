@@ -77,9 +77,35 @@ export function ReplyBar({ r, onClose }: { r: ReplyT; onClose: () => void }) {
     </div>
   );
 }
+/**
+ * Lange Verläufe: Beim Öffnen nur die letzten Nachrichten bauen, ältere beim Hochscrollen in Stücken nachladen.
+ * Hunderte Nachrichten auf einmal kosteten auf dem iPhone beim Öffnen und Zurückwischen spürbar Zeit.
+ * Die Scrollposition bleibt beim Nachladen stehen (oben eingefügte Höhe wird ausgeglichen).
+ */
+const WINDOW = 50;
+export function useMsgWindow<T>(msgs: T[], box: RefObject<HTMLDivElement | null>, resetKey: string) {
+  const [n, setN] = useState(WINDOW);
+  const before = useRef<{ h: number; top: number } | null>(null);
+  useEffect(() => { setN(WINDOW); }, [resetKey]);
+  useLayoutEffect(() => {
+    const b = box.current, was = before.current;
+    before.current = null;
+    // Absolut setzen: Neuere Browser halten die Position beim Einfügen oben schon selbst (Scroll-Anker), ältere nicht.
+    if (b && was) b.scrollTop = was.top + (b.scrollHeight - was.h);
+  }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Zitat anspringen, das noch nicht gebaut ist: alles zeigen (jumpTo versucht es danach noch einmal).
+  useEffect(() => { const f = () => setN(Infinity); addEventListener('tw-msgs-all', f); return () => removeEventListener('tw-msgs-all', f); }, []);
+  const hidden = Math.max(0, msgs.length - n);
+  const more = () => { if (!hidden || before.current) return; const b = box.current; if (!b) return; before.current = { h: b.scrollHeight, top: b.scrollTop }; setN((x) => x + WINDOW); };
+  /** Aus onScroll aufrufen: früh nachladen, damit man beim Wischen nach oben nicht an einer Kante hängen bleibt. */
+  const onScroll = (b: HTMLDivElement) => { if (hidden && b.scrollTop < 1200) more(); };
+  return { shown: hidden ? msgs.slice(hidden) : msgs, hidden, more, onScroll };
+}
+
 /** Springt zur zitierten Nachricht und lässt sie kurz aufleuchten. */
-function jumpTo(id: string) {
+function jumpTo(id: string, again = true) {
   const el = document.querySelector<HTMLElement>(`.msg[data-mid="${CSS.escape(id)}"]`);
+  if (!el && again) { dispatchEvent(new window.Event('tw-msgs-all')); setTimeout(() => jumpTo(id, false), 60); return; }
   if (!el) { toast('Die Nachricht steht nicht mehr im Verlauf.'); return; }
   el.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
@@ -581,6 +607,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
   const stick = useRef(true);
   const [preview, setPreview] = useState<FileRef | null>(null);
   const msgs = s.messages.filter((m) => m.agentId === agent.id && threadOf(m) === threadId);
+  const win = useMsgWindow(msgs, box, threadId);
   const agentBusy = s.live[agent.id] !== undefined;
   const cur = [...s.runs].reverse().find((r) => r.agentId === agent.id && (r.status === 'running' || r.status === 'waiting'));
   /* One agent works on one order at a time. If it is busy in another conversation, this one says so instead of showing the live run. */
@@ -606,6 +633,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
   const count = useRef(msgs.length);
   useEffect(() => { if (msgs.length > count.current && !stick.current) setUnread(true); count.current = msgs.length; }, [msgs.length]);
   const onScroll = (b: HTMLDivElement) => {
+    win.onScroll(b);
     const d = b.scrollHeight - b.scrollTop - b.clientHeight;
     stick.current = d < 80;
     const far = d > 320;
@@ -720,7 +748,8 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
                 <button key={t} className="chip" style={{ '--i': i } as React.CSSProperties} onClick={() => (t.includes('…') ? composer.current?.fill(t.replace(/…\s*$/, '')) : composer.current?.send(t))}>{t}</button>))}</div>}
             </div>
           )}
-          {msgs.map(bubble)}
+          {win.hidden > 0 && <button className="msgs-more" onClick={win.more}>Ältere Nachrichten ({win.hidden})</button>}
+          {win.shown.map(bubble)}
           {busy && (
             <div className="msg agent live">
               <span className="who-line"><BotLink agent={agent} size={26} status={openAp.length ? 'waiting' : 'running'} /><b>{agent.name}</b>{!openAp.length && <span className="typing" aria-label="arbeitet"><i /><i /><i /></span>}</span>
