@@ -8,6 +8,7 @@ import { authEnabled, authMessage, redirectTo, sb } from './auth';
 import { t, lang, locale, LANGS, type Lang } from './i18n';
 import { Connect, LicensePage, buyLicense } from './site';
 import { InstallPage } from './install-page';
+import { BlogPage } from './blog';
 import { Datenschutz, Impressum, Lizenzbedingungen, legalReady } from './legal';
 
 /* Öffentliche Startseite (seit 29.11. heller Stil mit Haarlinien und Kreuzen, EB Garamond + Geist, beide lokal):
@@ -682,7 +683,7 @@ function Landing() {
   const [endHappy, setEndHappy] = useState(false);
 
   useEffect(() => {
-    document.title = `Plush · ${t('KI-Mitarbeiter für Alltag und Arbeit')}`;
+    if (!page.startsWith('/blog')) document.title = `Plush · ${t('KI-Mitarbeiter für Alltag und Arbeit')}`; // Blog setzt Titel selbst
     void sb?.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
     const h = location.hash;
     if (h === '#anmelden' || h === '#verbinden') connect();
@@ -715,7 +716,7 @@ function Landing() {
           <a href={page ? '/' : '#'} className="home" aria-label={t('Plush, nach oben')}><Brand /></a>
           <nav aria-label={t('Seiten')}>
             <a href="/#funktionen">{t('Funktionen')}</a>
-            <a href="/#preise">{t('Preise')}</a><a href="/installieren">{t('Anleitung')}</a>
+            <a href="/#preise">{t('Preise')}</a><a href="/installieren">{t('Anleitung')}</a><a href="/blog">Blog</a>
           </nav>
           <div className="top-cta">
             <LangSwitch />
@@ -727,7 +728,7 @@ function Landing() {
         </div>
       </header>
 
-      {page === '/lizenz' || page === '/installieren' || page === '/impressum' || page === '/datenschutz' || page === '/lizenzbedingungen' ? <main id="inhalt">{page === '/lizenz' ? <LicensePage /> : page === '/installieren' ? <InstallPage /> : page === '/impressum' ? <Impressum /> : page === '/datenschutz' ? <Datenschutz /> : <Lizenzbedingungen />}</main> : <main id="inhalt">
+      {page === '/blog' || page.startsWith('/blog/') ? <main id="inhalt"><BlogPage path={page} /></main> : page === '/lizenz' || page === '/installieren' || page === '/impressum' || page === '/datenschutz' || page === '/lizenzbedingungen' ? <main id="inhalt">{page === '/lizenz' ? <LicensePage /> : page === '/installieren' ? <InstallPage /> : page === '/impressum' ? <Impressum /> : page === '/datenschutz' ? <Datenschutz /> : <Lizenzbedingungen />}</main> : <main id="inhalt">
         <section className="band hero" aria-labelledby="h-hero">
           <div className="frame">
             {/* Breit: Aussage links, Live-Demo rechts, beides im ersten Bildschirm. Schmal: untereinander. */}
@@ -828,7 +829,7 @@ function Landing() {
         <div className="foot-in">
           <span className="foot-brand">{'plush'} · © {new Date().getFullYear()}</span>
           <nav aria-label={t('Fußzeile')}>
-            <a href="/#funktionen">{t('Funktionen')}</a><a href="/#preise">{t('Preise')}</a><a href="/installieren">{t('Anleitung')}</a><a href="/lizenz">{t('Lizenz')}</a>
+            <a href="/#funktionen">{t('Funktionen')}</a><a href="/#preise">{t('Preise')}</a><a href="/installieren">{t('Anleitung')}</a><a href="/blog">Blog</a><a href="/lizenz">{t('Lizenz')}</a>
             {legalReady && <><a href="/impressum">{t('Impressum')}</a><a href="/datenschutz">{t('Datenschutz')}</a><a href="/lizenzbedingungen">{t('Lizenzbedingungen')}</a></>}
             {signedIn ? <a href={APP}>{t('Zur App')}</a> : <button type="button" className="foot-link" onClick={connect}>{t('Verbinden')}</button>}
           </nav>
