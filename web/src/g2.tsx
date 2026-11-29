@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { call, openAsks, when, threadsOf, type State, type AgentT, type GroupT, type ThreadT } from './api';
 import { Bot, Icon } from './ui';
 import { go, act, useSeen, unreadOf, markSeen, seenNow } from './bus';
@@ -155,6 +155,9 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
 const hello = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? t('Guten Morgen') : h >= 11 && h < 18 ? t('Guten Tag') : t('Guten Abend'); };
 const IDEAS: [string, string][] = [['cal', t('Plan die Woche mit dem Team und sag mir, wer was übernimmt')], ['globe', t('Recherchier die Preise unserer drei wichtigsten Wettbewerber')], ['doc', t('Entwirf einen kurzen Newsletter für diesen Monat')]];
 
+/** Farben der drei Vorschläge, passend zu den Plüsch-Farben. */
+const SUG_COLORS = ['amber', 'sky', 'violet'];
+
 /** Eine Zeile Teamstatus: wer wartet, wer arbeitet, wer blockiert ist. Jedes Stück führt in den Chat. */
 function TeamLine({ s }: { s: State }) {
   const asks = openAsks(s);
@@ -238,7 +241,13 @@ export function G2Home({ s }: { s: State }) {
           </div>
           <G2Composer s={s} agent={target} mode="home" busy={tbusy} api={api} onSend={send} onTarget={setTo} onGroup={(ids, text) => setGroup({ agents: ids, topic: text })} />
           <div className="g2-sugs">
-            {ideas.map(([ic, t]) => <button key={t} className="g2-sug" onClick={() => api.current?.fill(t.replace(/…\s*$/, ''))}><Icon n={ic} size={15} />{t}</button>)}
+            {ideas.map(([ic, txt], i) => (
+              <button key={txt} className={`g2-sug c-${SUG_COLORS[i % SUG_COLORS.length]}`} style={{ '--i': i } as CSSProperties} onClick={() => api.current?.fill(txt.replace(/…\s*$/, ''))}>
+                <span className="g2-sug-ic"><Icon n={ic} size={15} /></span>
+                <span className="g2-sug-t">{txt}</span>
+                <span className="g2-sug-go"><Icon n="arrow" size={13} /></span>
+              </button>
+            ))}
           </div>
         </section>
       </div>
