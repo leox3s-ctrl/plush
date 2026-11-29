@@ -30,28 +30,11 @@ const WHY = [
 ];
 
 
-const LEVELS: [string, string, ('w' | 'on' | '')[]][] = [
-  [t('Recherchieren'), t('macht er selbst'), ['w', 'w', 'w']],
-  [t('Termin bestätigen'), t('verdient sich Freiraum'), ['on', 'on', '']],
-  [t('Angebot senden'), t('fragt immer'), ['on', '', '']],
-  [t('Zahlung auslösen'), t('gesperrt'), ['', '', '']],
-];
-
 const STEPS = [
   [t('Ablauf wählen'), t('Wir sprechen 30 Minuten über deinen Betrieb und suchen den Ablauf, der am meisten Zeit frisst.')],
   [t('Einrichten'), t('Wir verbinden Postfach, Ablage und Buchhaltung und bringen dem Agenten eure Preise und Vorlagen bei.')],
   [t('Trockenlauf'), t('Der Agent arbeitet eine Woche mit echten Daten, sendet aber nichts. Du prüfst und korrigierst.')],
   [t('Scharf schalten'), t('Ab jetzt läuft er mit Freigabe. Mit jeder guten Entscheidung verdient er sich mehr Freiraum.')],
-];
-
-type Flow = { area: string; t: string; d: string; steps: [string, boolean][]; saves: string };
-const FLOWS: Flow[] = [
-  { area: t('Vertrieb'), t: t('Posteingang Vertrieb'), d: t('Aus einer Anfrage wird ein Angebot, ohne dass jemand abtippt.'), saves: t('6 Std. / Woche'),
-    steps: [[t('Anfrage im Postfach erkennen'), false], [t('Angebot aus Preisliste und alten Angeboten entwerfen'), false], [t('Angebot senden'), true], [t('Nach 7 Tagen freundlich nachfassen'), false]] },
-  { area: t('Buchhaltung'), t: t('Offene Posten'), d: t('Zahlungen abgleichen und freundlich, aber konsequent erinnern.'), saves: t('4 Std. / Woche'),
-    steps: [[t('Zahlungseingänge mit Rechnungen abgleichen'), false], [t('Erinnerung nach Stufe senden'), true], [t('Mahnung vorbereiten'), true], [t('Wochenliste an die Buchhaltung'), false]] },
-  { area: t('Personal'), t: t('Bewerbereingang'), d: t('Keine Bewerbung bleibt liegen, jede bekommt schnell eine Antwort.'), saves: t('5 Std. / Woche'),
-    steps: [[t('Bewerbungen sichten und Kurzprofil anlegen'), false], [t('Eingangsbestätigung senden'), true], [t('Passende Kandidaten für dich markieren'), false], [t('Terminvorschläge schicken'), true]] },
 ];
 
 const DATA = [
@@ -472,104 +455,6 @@ function AskDemo() {
   );
 }
 
-/* ---------- Abläufe laufen live durch, sobald man hinscrollt ---------- */
-
-/** Zähler, der einmal hochläuft, wenn das Element sichtbar wird. Bei reduzierter Bewegung sofort am Ende. -1 = noch nicht gestartet. */
-function useRun(ref: React.RefObject<HTMLElement | null>, end: number, ms: number) {
-  const [n, setN] = useState(-1);
-  const [run, setRun] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (still() || !('IntersectionObserver' in window)) { setN(end); return; }
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setRun((r) => r + 1); io.disconnect(); } }, { threshold: 0.35 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  useEffect(() => {
-    if (!run) return;
-    setN(0);
-    const iv = setInterval(() => setN((x) => { if (x >= end) { clearInterval(iv); return x; } return x + 1; }), ms);
-    return () => clearInterval(iv);
-  }, [run]);
-  return [n, () => setRun((r) => r + 1)] as const;
-}
-
-/* Zeitplan in Takten à 150 ms: Zeile r beginnt bei r*5, jeder Schritt läuft 4 Takte, Freigabe-Schritte warten 5 Takte länger. */
-const RUN = 4, WAIT = 5;
-const flowPlan = FLOWS.map((f, r) => { let at = r * 5; return f.steps.map(([, ask]) => { const s = at; at += RUN + (ask ? WAIT : 0) + 1; return s; }); });
-const FLOW_END = Math.max(...flowPlan.map((p, r) => p[p.length - 1] + RUN + (FLOWS[r].steps[p.length - 1][1] ? WAIT : 0) + 1));
-
-function FlowsLive() {
-  const box = useRef<HTMLUListElement>(null);
-  const [tick, replay] = useRun(box, FLOW_END, 150);
-  const st = (r: number, k: number): string => {
-    if (tick < 0) return '';
-    const s = flowPlan[r][k], ask = FLOWS[r].steps[k][1];
-    if (tick < s) return 'todo';
-    if (tick < s + RUN) return 'run';
-    if (ask && tick < s + RUN + WAIT) return 'wait';
-    return 'ok';
-  };
-  return (
-    <>
-      <ul className={`flow-list ${tick >= 0 ? 'live' : ''}`} ref={box}>
-        {FLOWS.map((f, r) => {
-          const all = f.steps.every((_, k) => st(r, k) === 'ok');
-          return (
-            <li className="flow" key={f.t}>
-              <p className="flow-area">{f.area}</p>
-              <div className="flow-main"><h3>{f.t}</h3><p>{f.d}</p></div>
-              <ol className="flow-steps">{f.steps.map(([s, ask], k) => {
-                const c = st(r, k);
-                return <li key={s} className={c}>{s}{ask && <span className={`tag ${c}`}>{c === 'wait' ? t('wartet auf dich') : c === 'ok' ? t('freigegeben') : t('Freigabe')}</span>}</li>;
-              })}</ol>
-              <p className="flow-saves">{f.saves}{tick >= 0 && <span className={`flow-done ${all ? 'on' : ''}`}>{all ? t('erledigt') : t('läuft …')}</span>}</p>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="note flows-note">{t('Die Stunden sind unsere Schätzung für einen typischen Betrieb. Im Pilot rechnen wir sie mit deinen Zahlen nach.')}
-        {tick >= FLOW_END && !still() && <> <button type="button" className="replay" onClick={replay}>{t('Nochmal abspielen')}</button></>}</p>
-    </>
-  );
-}
-
-/* ---------- Freiraum: Probezeit zählt hoch, bei 20 schlägt Teamwerk die nächste Stufe vor ---------- */
-
-const GOAL = 20;
-function TrustLive() {
-  const box = useRef<HTMLDivElement>(null);
-  const [n] = useRun(box, GOAL, 140);
-  const c = Math.max(0, n);
-  const up = c >= GOAL;
-  return (
-    <div className="trust-side" ref={box}>
-      <table className="levels">
-        <caption className="vh">{t('Freiraum pro Aktion in drei Stufen')}</caption>
-        <thead><tr><th scope="col">{t('Aktion')}</th><th scope="col">{t('Stand')}</th><th scope="col"><span className="vh">{t('Stufen 1 bis 3')}</span></th></tr></thead>
-        <tbody>
-          {LEVELS.map(([a, s, lv], r) => {
-            const cells = r === 1 && up ? (['on', 'on', 'on'] as const) : lv;
-            return (
-              <tr key={a} className={r === 1 ? 'probe-row' : ''}><th scope="row">{a}</th><td>{r === 1 && up ? t('Vorschlag: Stufe 3') : s}</td>
-                <td><span className="lv" aria-label={t('{n} von 3 Stufen', { n: cells.filter(Boolean).length })}>{cells.map((x, i) => <i key={i} className={`${x} ${r === 1 && i === 2 && up ? 'new' : ''}`} />)}</span></td></tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <div className={`probe ${up ? 'up' : ''}`}>
-        <div className="probe-top">
-          <span>{t('Probezeit „Termin bestätigen“')}</span>
-          <span className="sample">{t('Beispiel')}</span>
-        </div>
-        <div className="probe-bar" role="progressbar" aria-valuemin={0} aria-valuemax={GOAL} aria-valuenow={c} aria-label={t('Freigaben ohne Änderung')}><i style={{ width: `${(c / GOAL) * 100}%` }} /></div>
-        <p className="probe-text">{up ? t('{n} Freigaben ohne Änderung. Teamwerk schlägt dir vor, dass er Termine künftig selbst bestätigt.', { n: GOAL }) : t('{n} von {g} Freigaben ohne Änderung', { n: c, g: GOAL })}</p>
-      </div>
-    </div>
-  );
-}
-
 /* ---------- Funktionen: Karten mit kleiner Szene aus der App, die in Schleife läuft ----------
    Hintergrund = stark verschwommenes Plüsch-Fell in einer Agentenfarbe. Die Szenen sind reines CSS (Keyframes mit
    gemeinsamem 9-s-Takt) und laufen nur, solange die Karte zu sehen ist (.play). Bei reduzierter Bewegung zeigen sie
@@ -719,7 +604,7 @@ function Landing() {
         <div className="top-in">
           <a href="#" className="home" aria-label={t('Teamwerk, nach oben')}><Brand /></a>
           <nav aria-label={t('Seiten')}>
-            <a href="#funktionen">{t('Funktionen')}</a><a href="#ablaeufe">{t('Abläufe')}</a><a href="#freiraum">{t('Freiraum')}</a><a href="#daten">{t('Datenschutz')}</a>
+            <a href="#funktionen">{t('Funktionen')}</a><a href="#daten">{t('Datenschutz')}</a>
             <a href="#preise">{t('Preise')}</a><a href="#faq">{t('FAQ')}</a>
           </nav>
           <div className="top-cta">
@@ -772,28 +657,7 @@ function Landing() {
           </div>
         </section>
 
-        <section className="band panel" id="freiraum" aria-labelledby="h-trust">
-          <div className="frame trust">
-            <div className="trust-copy">
-              <p className="kicker">{t('Freiraum')}</p>
-              <h2 id="h-trust">{t('Pro Aktion entscheidest du, wie viel er allein darf.')}</h2>
-              <p>{t('Recherchieren darf ein Agent sofort. Zahlungen bleiben gesperrt, bis du es anders willst. Dazwischen verdient er sich Freiraum mit jeder guten Entscheidung.')}</p>
-            </div>
-            <TrustLive />
-          </div>
-        </section>
-
-        <section className="band" id="ablaeufe" aria-labelledby="h-flows">
-          <div className="frame flows">
-            <div className="sec-head">
-              <p className="kicker">{t('Fertige Abläufe')}</p>
-              <h2 id="h-flows">{t('Drei Abläufe, mit denen Betriebe anfangen')}</h2>
-            </div>
-            <FlowsLive />
-          </div>
-        </section>
-
-        <section className="band" aria-labelledby="h-steps">
+        <section className="band panel" aria-labelledby="h-steps">
           <div className="frame steps">
             <h2 id="h-steps">{t('So kommt der erste Agent in deinen Betrieb')}</h2>
             <ol className="step-row">
@@ -882,7 +746,7 @@ function Landing() {
         <div className="foot-in">
           <span className="foot-brand">{t('teamwerk')} · © {new Date().getFullYear()} · {t('Preise vorläufig')}</span>
           <nav aria-label={t('Fußzeile')}>
-            <a href="#ablaeufe">{t('Abläufe')}</a><a href="#daten">{t('Datenschutz')}</a><a href="#preise">{t('Preise')}</a>
+            <a href="#funktionen">{t('Funktionen')}</a><a href="#daten">{t('Datenschutz')}</a><a href="#preise">{t('Preise')}</a>
             {signedIn ? <a href={APP}>{t('Zur App')}</a> : <button type="button" className="foot-link" onClick={() => open('login')}>{t('Anmelden')}</button>}
           </nav>
         </div>
