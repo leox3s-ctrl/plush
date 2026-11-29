@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { DATA, db, modelFor, save, emit, upsert, remove, log, uid, secrets, publicAgent, createRoutine, cadence, fixRoutine, MODELS, mainThread, type Routine, type Thread, type Step, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message, type PlanStep, type Task } from './store.ts';
+import { DATA, db, modelFor, parseRef, availableModels, save, emit, upsert, remove, log, uid, secrets, publicAgent, createRoutine, cadence, fixRoutine, mainThread, type Routine, type Thread, type Step, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message, type PlanStep, type Task } from './store.ts';
 import { notifyApproval, notifyDecision } from './notify.ts';
 import { agentCall } from './calls.ts';
 import { chatRunEnded, agentSend, telegramPeople } from './telegram.ts';
@@ -48,7 +48,7 @@ setBusyCheck(isBusy);
 /** Environment for the Claude Code process: your login, a server token or an API key. */
 /** Fenster, ab dem Claude Code den Verlauf eines Gesprächs selbst zusammenfasst (Mindestwert 100 000). */
 const CTX_WINDOW = 150_000;
-function childEnv() {
+function childEnv(model = modelFor()) {
   const env: Record<string, string | undefined> = { ...process.env };
   for (const k of Object.keys(env)) if (k.startsWith('CLAUDE') && k !== 'CLAUDE_CODE_OAUTH_TOKEN' && k !== 'CLAUDE_CONFIG_DIR') delete env[k];
   // Plush's own configuration (Supabase, SMTP, other keys of this machine) is none of the agents' business:
@@ -63,17 +63,18 @@ function childEnv() {
   env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = String(CTX_WINDOW);
   const s = secrets();
   const mode = db.settings.provider;
-  if (mode === 'custom') {
-    // Eigener Endpunkt. Immer ein Schlüssel setzen, sonst nähme Claude Code die Anmeldung dieses Rechners
-    // und schickte dein Abo-Token an den fremden Endpunkt.
-    const c = db.settings.custom;
-    const key = s.customKey || 'teamwerk-no-key';
-    delete env.CLAUDE_CODE_OAUTH_TOKEN; delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN;
-    env.ANTHROPIC_BASE_URL = c.baseUrl;
-    if (c.auth === 'bearer') env.ANTHROPIC_AUTH_TOKEN = key; else env.ANTHROPIC_API_KEY = key;
-    // Claude Code ruft für Nebenaufgaben (Titel, Zusammenfassungen) eigene Claude-Modelle auf; die gibt es dort nicht.
-    const main = modelFor();
-    for (const k of ['ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_SMALL_FAST_MODEL']) env[k] = main;
+  const ref = parseRef(model);
+  if (ref || mode === 'custom') {
+    // Anderer Anbieter. Immer einen Schlüssel setzen, sonst nähme Claude Code die Anmeldung dieses Rechners
+    // und schickte dein Abo-Token an den fremden Endpunkt. Ohne Anbieter (Claude-Zugang aus, nichts verbunden) scheitert der Aufruf.
+    const key = (ref && s.endpointKeys?.[ref.ep.id]?.replace(/\s+/g, '')) || 'teamwerk-no-key';
+    delete env.CLAUDE_CODE_OAUTH_TOKEN; delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN; delete env.ANTHROPIC_BASE_URL;
+    if (ref) {
+      env.ANTHROPIC_BASE_URL = ref.ep.baseUrl;
+      if (ref.ep.auth === 'bearer') { env.ANTHROPIC_AUTH_TOKEN = key; env.ANTHROPIC_API_KEY = ''; } else env.ANTHROPIC_API_KEY = key;
+      // Claude Code ruft für Nebenaufgaben (Titel, Zusammenfassungen) eigene Claude-Modelle auf; die gibt es dort nicht.
+      for (const k of ['ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_SMALL_FAST_MODEL']) env[k] = ref.model;
+    } else env.ANTHROPIC_API_KEY = key;
     env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1';
   } else if (mode === 'apikey' && s.anthropicKey) {
     env.ANTHROPIC_API_KEY = s.anthropicKey.replace(/\s+/g, '');
@@ -93,6 +94,11 @@ function childEnv() {
   return env;
 }
 
+/** Modell-ID, die an Claude Code geht: bei anderen Anbietern ohne „@id:“ davor. */
+const sdkModel = (ref: string) => parseRef(ref)?.model ?? ref;
+/** model + env für einen Aufruf, beides passend zum gewählten Modell. */
+const callModel = (id?: string) => { const m = modelFor(id); return { model: sdkModel(m), env: childEnv(m) }; };
+
 /** Deutscher Text = Schlüssel fürs Wörterbuch; angezeigt wird errText(code). */
 const ERR: Record<string, string> = {
   authentication_failed: 'Die Anmeldung bei Claude ist fehlgeschlagen. Prüfe unter „Modelle“, ob dein Abo oder dein API-Key verbunden ist.',
@@ -111,7 +117,7 @@ export async function quick(prompt: string, system = 'Du bist ein präziser Assi
   let out = '', err = '';
   for await (const m of query({
     prompt,
-    options: { systemPrompt: system + quickLang(), settingSources: [], tools: [], maxTurns: 1, model: modelFor(), env: childEnv(), persistSession: false, cwd: path.join(DATA, 'workspaces') },
+    options: { systemPrompt: system + quickLang(), settingSources: [], tools: [], maxTurns: 1, ...callModel(), persistSession: false, cwd: path.join(DATA, 'workspaces') },
   }) as AsyncIterable<any>) {
     if (m.type === 'assistant' && m.error) err = errText(m.error);
     if (m.type === 'result') { if (m.subtype === 'success' && !m.is_error) out = m.result; else err ||= String(m.result ?? m.subtype); }
@@ -141,7 +147,7 @@ const STATUS_TTL = 15 * 60_000;
 const TEST_TIMEOUT = 30_000;
 export function providerFp() {
   const s = secrets(), st = db.settings;
-  return createHash('sha256').update(JSON.stringify([st.provider, s.oauthToken ?? '', s.anthropicKey ?? '', s.customKey ?? '', st.custom, modelFor()])).digest('hex').slice(0, 16);
+  return createHash('sha256').update(JSON.stringify([st.provider, s.oauthToken ?? '', s.anthropicKey ?? '', s.endpointKeys ?? {}, st.endpoints ?? [], modelFor()])).digest('hex').slice(0, 16);
 }
 function noteStatus(p: Omit<ProviderStatus, 'at' | 'fp' | 'auth'> & { code?: string }) {
   const auth = !p.ok && (AUTH_CODES.has(p.code ?? '') || AUTH_TEXT.test(p.error));
@@ -160,24 +166,27 @@ export async function providerStatus(fresh = false): Promise<ProviderStatus> {
   return testing;
 }
 
-export async function testProvider(): Promise<ProviderStatus> {
-  let source = '', model = '', error = '', ok = false, code = '';
+/** model: ein bestimmtes Modell prüfen (z. B. gleich nach dem Hinzufügen eines Anbieters). Dann bleibt der gemerkte Stand unberührt. */
+export async function testProvider(model?: string): Promise<ProviderStatus> {
+  let source = '', seen = '', error = '', ok = false, code = '', authStop = false;
   // Ein nicht erreichbarer Endpunkt würde sonst minutenlang wiederholt; der Test soll schnell Bescheid geben.
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), TEST_TIMEOUT);
   try {
     for await (const m of query({
       prompt: 'Antworte nur mit: ok',
-      options: { systemPrompt: 'Verbindungstest.', settingSources: [], tools: [], maxTurns: 1, model: modelFor(), env: childEnv(), persistSession: false, cwd: path.join(DATA, 'workspaces'), abortController: ac },
+      options: { systemPrompt: 'Verbindungstest.', settingSources: [], tools: [], maxTurns: 1, ...callModel(model), persistSession: false, cwd: path.join(DATA, 'workspaces'), abortController: ac },
     }) as AsyncIterable<any>) {
-      if (m.type === 'system' && m.subtype === 'init') { source = m.apiKeySource; model = m.model; }
+      if (m.type === 'system' && m.subtype === 'init') { source = m.apiKeySource; seen = m.model; }
+      if (m.type === 'system' && m.subtype === 'api_retry' && AUTH_CODES.has(m.error)) { code = m.error; error = errText(m.error); authStop = true; ac.abort(); break; }
       if (m.type === 'assistant' && m.error) { code = m.error; error = errText(m.error); }
       if (m.type === 'result') { ok = m.subtype === 'success' && !m.is_error; if (!ok) error ||= String(m.result ?? m.subtype); }
     }
-  } catch (e: any) { error = ac.signal.aborted ? t('Keine Antwort innerhalb von {n} Sekunden. Ist der Dienst erreichbar?', { n: TEST_TIMEOUT / 1000 }) : String(e?.message ?? e); }
+  } catch (e: any) { if (!authStop) error = ac.signal.aborted ? t('Keine Antwort innerhalb von {n} Sekunden. Ist der Dienst erreichbar?', { n: TEST_TIMEOUT / 1000 }) : String(e?.message ?? e); }
   finally { clearTimeout(timer); }
-  if (ac.signal.aborted && !ok) error = t('Keine Antwort innerhalb von {n} Sekunden. Ist der Dienst erreichbar?', { n: TEST_TIMEOUT / 1000 });
-  return noteStatus({ ok, source, model, error, code });
+  if (ac.signal.aborted && !ok && !authStop) error = t('Keine Antwort innerhalb von {n} Sekunden. Ist der Dienst erreichbar?', { n: TEST_TIMEOUT / 1000 });
+  if (model) return { ok, source, model: sdkModel(model), error, auth: !ok && (AUTH_CODES.has(code) || AUTH_TEXT.test(error)), at: Date.now(), fp: '' };
+  return noteStatus({ ok, source, model: seen, error, code });
 }
 
 /** Who else is on board, as the agent sees it in its prompt: the Koordination first, then everyone by name. */
@@ -977,7 +986,7 @@ function chiefTools(agent: Agent, text: ToolText) {
         name: z.string().optional().describe('Neuer Name (höchstens 40 Zeichen)'),
         role: z.string().optional().describe('Neue Aufgabe in einem Satz'),
         instructions: z.string().optional().describe('Neue vollständige Arbeitsanweisung in Du-Form. Ersetzt die bisherige ganz.'),
-        model: z.string().optional().describe(`Modell, z. B. ${MODELS.map((m) => m.label).join(', ')}`) },
+        model: z.string().optional().describe('Modell, z. B. Opus 5.5 oder eine Modell-ID eines verbundenen Anbieters') },
       async (a) => {
         const n = a.agent.trim().replace(/^@/, '').toLowerCase();
         const target = n === agent.name.toLowerCase() ? agent : findAgent(a.agent);
@@ -985,10 +994,10 @@ function chiefTools(agent: Agent, text: ToolText) {
         const changed: string[] = [];
         if (a.model?.trim()) {
           const w = a.model.trim().toLowerCase();
-          const custom = db.settings.provider === 'custom' ? db.settings.custom.models : [];
-          const id = MODELS.find((m) => m.id === w || m.label.toLowerCase() === w || m.label.toLowerCase().split(' ')[0] === w)?.id ?? custom.find((m) => m.toLowerCase() === w);
-          if (!id) return text(`Unbekanntes Modell „${a.model}“. Möglich: ${[...MODELS.map((m) => m.label), ...custom].join(', ')}`);
-          target.model = id; changed.push(t('Modell {model}', { model: MODELS.find((m) => m.id === id)?.label ?? id }));
+          const list = availableModels();
+          const hit = list.find((m) => m.id.toLowerCase() === w || m.label.toLowerCase() === w || (!m.ep && m.label.toLowerCase().split(' ')[0] === w));
+          if (!hit) return text(`Unbekanntes Modell „${a.model}“. Möglich: ${list.map((m) => m.ep ? `${m.label} (${m.ep.name})` : m.label).join(', ')}`);
+          target.model = hit.id; changed.push(t('Modell {model}', { model: hit.label }));
         }
         if (a.name?.trim()) {
           const nn = a.name.trim().slice(0, 40);
@@ -1085,7 +1094,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   emit({ type: 'delta', agentId: agent.id, text: '' });
   const cwd = path.join(DATA, 'workspaces', agent.id);
   fs.mkdirSync(cwd, { recursive: true });
-  let final = '', err = '', lastEmit = 0, pending: NodeJS.Timeout | null = null;
+  let final = '', err = '', lastEmit = 0, pending: NodeJS.Timeout | null = null, authStop = false;
   const writes = new Map<string, string>(); // tool_use id → file path, until the result arrives
   const cards = new Map<string, Step>(); // tool_use id → step with a card, until the result says how it went
   const push = () => {
@@ -1170,7 +1179,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   if (thread.task) sys += taskSection(thread.task);
   if (offline.length) sys += `\n\nGerade nicht verfügbar (Anmeldung fehlt oder ist abgelaufen): ${offline.join(', ')}. Brauchst du sie, sag dem Menschen, dass er sie unter „Verbindungen“ neu anmelden muss.`;
   const options: any = {
-    systemPrompt: sys, cwd, model: modelFor(agent.model), env: childEnv(),
+    systemPrompt: sys, cwd, ...callModel(agent.model),
     settingSources: [], tools: builtin, includePartialMessages: true, abortController: abort,
     // Work on the own computer takes many small steps (one per click); 60 would end a form halfway.
     maxTurns: agent.tools.includes('computer') ? 150 : 60,
@@ -1266,12 +1275,16 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         const meta = m.compact_metadata ?? {};
         console.log(`[kontext] ${agent.name}: Verlauf zusammengefasst (${meta.trigger ?? '?'}, ${meta.pre_tokens ?? '?'} → ${meta.post_tokens ?? '?'} Tokens)`);
         post({ agentId: agent.id, threadId: thread.id, from: 'system', text: t('Älterer Verlauf zusammengefasst, damit jede Nachricht schlank bleibt. Das Wichtigste bleibt im Gedächtnis.'), runId: run.id });
+      } else if (m.type === 'system' && m.subtype === 'api_retry' && AUTH_CODES.has(m.error)) {
+        // Falscher Schlüssel wird nicht besser: Claude Code würde sonst minutenlang wiederholen.
+        err = errText(m.error); if (modelFor(agent.model) === modelFor()) noteRun(false, m.error, err);
+        authStop = true; abort.abort();
       } else if (m.type === 'stream_event' && !m.parent_tool_use_id) {
         const ev = m.event;
         if (ev.type === 'message_start' && live.text) { live.text += '\n\n'; }
         if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { live.text += ev.delta.text; push(); }
       } else if (m.type === 'assistant' && !m.parent_tool_use_id) {
-        if (m.error) { err = ERR[m.error] ? t(ERR[m.error]) : t('Fehler: {msg}', { msg: m.error }); noteRun(false, m.error, err); }
+        if (m.error) { err = ERR[m.error] ? t(ERR[m.error]) : t('Fehler: {msg}', { msg: m.error }); if (modelFor(agent.model) === modelFor()) noteRun(false, m.error, err); }
         const u = m.message?.usage;
         if (u) thread.ctx = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0);
         for (const b of m.message?.content ?? []) if (b.type === 'tool_use' && b.name !== 'ToolSearch') {
@@ -1307,7 +1320,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         if (base) thread.ctxBase = baseOf(base, (key) => (key === 'team' ? t('Plush-Werkzeuge') : key === PC ? t('Eigener Rechner') : key === AGENT_MAIL_KEY ? t('Eigene E-Mail') : mails.get(key)?.name ?? cons.get(key)?.con.name ?? key), (key) => key === 'team' || key === PC);
         close();
         // A later turn (an instruction that came in as the answer was being written) has the whole context and answers in full.
-        if (m.subtype === 'success' && !m.is_error) { final = m.result || final; noteRun(true); }
+        if (m.subtype === 'success' && !m.is_error) { final = m.result || final; if (modelFor(agent.model) === modelFor()) noteRun(true); }
         else err ||= m.subtype === 'error_max_turns' ? t('Der Lauf wurde nach zu vielen Schritten beendet.') : short(m.result ?? (m.errors ?? []).join(' ') ?? m.subtype, 300) || t('Der Lauf ist fehlgeschlagen.');
       }
     }
@@ -1316,7 +1329,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   } finally { close(); }
   if (pending) clearTimeout(pending);
   if (err && !final && builtin.includes('Bash') && /sandbox/i.test(err) && /unavailable|not available|bubblewrap|bwrap|socat|dependenc|unsupported/i.test(err)) err = t(SANDBOX_MISSING);
-  const stopped = abort.signal.aborted;
+  const stopped = abort.signal.aborted && !authStop;
   if (err && thread.sessionId && !final && /conversation|session/i.test(err)) { thread.sessionId = undefined; thread.ctx = undefined; }
   // [[Reaktion: 👍]] instead of an empty "Okay": the emoji goes onto the message that started the run.
   let { text, reaction } = splitReaction(final || (stopped ? live.text : ''));

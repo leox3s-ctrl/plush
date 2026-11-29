@@ -150,5 +150,12 @@ const en: Dict = {
   'schnell': 'fast',
   'am schnellsten': 'fastest',
   'am stärksten': 'most capable',
+  "Verbinde zuerst einen anderen Anbieter mit mindestens einem Modell.": "Connect another provider with at least one model first.",
+  "Adressen im eigenen Netz (localhost, 192.168 …) gehen auf diesem Server nicht.": "Addresses on the local network (localhost, 192.168 …) don't work on this server.",
+  "Trag die Adresse des Anbieters ein.": "Enter the provider's address.",
+  "Trag mindestens ein Modell ein.": "Enter at least one model.",
+  "Höchstens 20 Anbieter.": "At most 20 providers.",
+  "Anbieter nicht gefunden.": "Provider not found.",
+  "Der Anbieter nimmt den Schlüssel nicht an. Prüf den Schlüssel, „Senden als“ und ob Guthaben da ist.": "The provider rejects the key. Check the key, “Send as” and whether there is credit.",
 };
 export default en;

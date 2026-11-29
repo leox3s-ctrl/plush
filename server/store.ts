@@ -195,6 +195,9 @@ export type Settings = {
   /** Eigener Endpunkt (provider 'custom'): Anthropic-kompatible Schnittstelle, z. B. LiteLLM oder ein Anbieter mit /v1/messages.
    *  Der Schlüssel liegt in secrets().customKey. models: Modell-IDs dieses Endpunkts, das erste ist der Standard. */
   custom: CustomEndpoint;
+  /** Weitere Anbieter (OpenRouter, DeepSeek, Ollama …), alle gleichzeitig nutzbar. Schlüssel in secrets().endpointKeys[id].
+   *  Ihre Modelle heißen in agent.model / defaultModel „@<id>:<modell>“ (modelRef). */
+  endpoints?: Endpoint[];
   /** Freiraum des Teams; Agenten können einen eigenen haben. rules: woran sich der Prüfer im Modus „auto“ hält. */
   mode: Mode; rules: string;
   /** Teams (früher „Bereiche“). Die Koordination (isChief) gehört zu keinem Team. */
@@ -267,6 +270,21 @@ export type DB = {
   /** Claude-Verbindungen (server/mcp.ts). Nur Hashes der Tokens. */
   mcpGrants?: McpGrant[];
 };
+/** preset: Vorlage aus dem Katalog der Oberfläche (web/src/providers.ts), nur zur Anzeige. */
+export type Endpoint = { id: string; preset: string; name: string; baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer' };
+export const modelRef = (ep: string, model: string) => `@${ep}:${model}`;
+/** „@id:modell“ → Anbieter und Modell. Modell-IDs dürfen selbst Doppelpunkte haben (Ollama: qwen3:8b). */
+export function parseRef(ref?: string): { ep: Endpoint; model: string } | null {
+  const m = ref?.match(/^@([a-z0-9]+):(.+)$/);
+  const ep = m && db.settings.endpoints?.find((e) => e.id === m[1]);
+  return ep && ep.models.includes(m![2]) ? { ep, model: m![2] } : null;
+}
+/** Alles, was gerade wählbar ist: Claude-Modelle (wenn ein Claude-Zugang gewählt ist) und die Modelle aller Anbieter. */
+export function availableModels(): { id: string; label: string; ep?: Endpoint }[] {
+  const out: { id: string; label: string; ep?: Endpoint }[] = db.settings.provider === 'custom' ? [] : MODELS.map((m) => ({ id: m.id, label: m.label }));
+  for (const ep of db.settings.endpoints ?? []) for (const m of ep.models) out.push({ id: modelRef(ep.id, m), label: m, ep });
+  return out;
+}
 export type McpGrant = { id: string; memberId: string; client: string; createdAt: number; lastUsedAt?: number; access: string; accessExp: number; refresh: string; refreshExp: number };
 
 export const uid = (p = '') => p + randomUUID().replace(/-/g, '').slice(0, 10);
@@ -281,16 +299,14 @@ export const MODELS = [
 ];
 
 /**
- * Welches Modell ein Aufruf bekommt. Beim eigenen Endpunkt nur dessen Modelle (gespeicherte Claude-Modelle fallen
- * auf das erste zurück), sonst nur Claude-Modelle (Modelle des eigenen Endpunkts fallen auf den Standard zurück).
- * So bleibt die Wahl je Agent erhalten, wenn man den Anbieter hin und her wechselt.
+ * Welches Modell ein Aufruf bekommt: das gewählte, wenn es gerade verfügbar ist, sonst der Standard, sonst das erste
+ * verfügbare. So bleibt die Wahl je Agent erhalten, wenn man einen Anbieter entfernt und wieder hinzufügt.
  */
 export function modelFor(id?: string): string {
-  const st = db.settings;
-  const ok = st.provider === 'custom' ? (x?: string) => !!x && st.custom.models.includes(x) : (x?: string) => !!x && MODELS.some((m) => m.id === x);
+  const list = availableModels(), ok = (x?: string) => !!x && list.some((m) => m.id === x);
   if (ok(id)) return id!;
-  if (ok(st.defaultModel)) return st.defaultModel;
-  return st.provider === 'custom' ? st.custom.models[0] ?? st.defaultModel : MODELS[0].id;
+  if (ok(db.settings.defaultModel)) return db.settings.defaultModel;
+  return list[0]?.id ?? MODELS[0].id;
 }
 
 const RULES = 'Befehle, die nur lesen oder im Arbeitsordner arbeiten, darfst du freigeben.\nAlles, was etwas löscht, Geld kostet oder Daten aus dem Haus gibt, wartet auf mich.';
@@ -440,6 +456,25 @@ function migrate(d: DB): DB {
   const cu: any = d.settings.custom ?? {};
   d.settings.custom = { baseUrl: typeof cu.baseUrl === 'string' ? cu.baseUrl : '', models: Array.isArray(cu.models) ? cu.models.filter((m: unknown) => typeof m === 'string' && m) : [],
     auth: cu.auth === 'bearer' ? 'bearer' : 'x-api-key' };
+  // 29.11.2026: mehrere Anbieter. Der frühere eine eigene Endpunkt wird zum Anbieter „custom“, seine Modelle zu „@custom:…“.
+  if (!Array.isArray(d.settings.endpoints)) {
+    d.settings.endpoints = [];
+    const c = d.settings.custom;
+    if (c.baseUrl) {
+      let name = c.baseUrl; try { name = new URL(c.baseUrl).host; } catch {}
+      const known: [RegExp, string][] = [[/openrouter\.ai/, 'openrouter'], [/ai-gateway\.vercel/, 'vercel'], [/opencode\.ai/, 'opencode'], [/deepseek\.com/, 'deepseek'],
+        [/z\.ai|bigmodel\.cn/, 'zai'], [/moonshot/, 'kimi'], [/minimax/, 'minimax'], [/dashscope|aliyuncs/, 'qwen'], [/:11434/, 'ollama']];
+      const preset = known.find(([re]) => re.test(c.baseUrl))?.[1] ?? 'custom';
+      d.settings.endpoints.push({ id: 'custom', preset, name, baseUrl: c.baseUrl, models: c.models, auth: c.auth });
+      const re = (m?: string) => (m && c.models.includes(m) ? `@custom:${m}` : m);
+      for (const a of d.agents) a.model = re(a.model) ?? a.model;
+      d.settings.defaultModel = re(d.settings.defaultModel) ?? d.settings.defaultModel;
+      d.settings.custom = { baseUrl: '', models: [], auth: 'x-api-key' };
+    }
+  }
+  d.settings.endpoints = d.settings.endpoints.filter((e: any) => e && typeof e.id === 'string' && /^[a-z0-9]+$/.test(e.id) && typeof e.baseUrl === 'string')
+    .map((e: any) => ({ id: e.id, preset: String(e.preset || 'custom'), name: String(e.name || e.id).slice(0, 60), baseUrl: e.baseUrl,
+      models: Array.isArray(e.models) ? e.models.filter((m: unknown) => typeof m === 'string' && m) : [], auth: e.auth === 'bearer' ? 'bearer' : 'x-api-key' }));
   // Teams: nur Namen, Leitung nur als Agenten-ID. Die Koordination steht über den Teams (früher Bereich „Zentrale“).
   if (!Array.isArray(d.settings.boxes)) d.settings.boxes = [];
   d.settings.boxes = [...new Set(d.settings.boxes.filter((b) => typeof b === 'string' && b.trim()))];
@@ -470,6 +505,8 @@ function load(): DB {
   return seed();
 }
 export const db: DB = load();
+// Schlüssel des früheren eigenen Endpunkts zieht mit zum Anbieter „custom“ (siehe migrate).
+{ const s = secrets(); if (s.customKey && db.settings.endpoints?.some((e) => e.id === 'custom') && !s.endpointKeys?.custom) { s.endpointKeys = { ...s.endpointKeys, custom: s.customKey }; delete s.customKey; saveSecrets(s); } }
 // Weitere Teams: nur eigener API-Key oder eigener Endpunkt (server/tenant.ts).
 if (apiKeyOnly && (db.settings.provider === 'subscription' || db.settings.provider === 'token')) db.settings.provider = 'apikey';
 
@@ -498,6 +535,8 @@ export type Secrets = {
   anthropicKey?: string; oauthToken?: string; telegramToken?: string;
   /** Schlüssel des eigenen Endpunkts (settings.custom). */
   customKey?: string;
+  /** Schlüssel der Anbieter in settings.endpoints, nach deren id. */
+  endpointKeys?: Record<string, string>;
   connectorTokens?: Record<string, string>; connectorOAuth?: Record<string, OAuthGrant>;
   vault?: Record<string, { value: string }>;
   /** Passwords of e-mail connectors. Kept apart from connectorTokens, which go out as Bearer headers. */

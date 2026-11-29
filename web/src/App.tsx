@@ -1,5 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { useStore, useOffline, call, ago, agoShort, clock, when, dur, cadence, everyOf, lastStarts, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, threadsOf, openAsks } from './api';
+import { useStore, useOffline, call, ago, agoShort, clock, when, dur, cadence, everyOf, lastStarts, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, type EndpointT, threadsOf, openAsks } from './api';
+import { PRESETS, presetOf, type Preset } from './providers';
+import { ProviderLogo } from './provider-logo';
 import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, markToken, matches, AppMark } from './ui';
 import { Chat } from './chat';
 import { go, toast, act, agentName, modelOpts, modelShown, modelsOf, typing, setToastSink, useSeen, unreadOf, markSeen, seenNow, type ToastT } from './bus';
@@ -1002,31 +1004,98 @@ function RunView({ s, r }: { s: State; r: RunT }) {
 }
 
 /* ---------------- provider ---------------- */
-/** Eigener Endpunkt: Adresse, Modelle und Schlüssel. use: noch nicht gewählt, Speichern schaltet ihn gleich ein. */
-function CustomEndpoint({ s, use, onDone, urlRef, keyRef }: { s: State; use: boolean; onDone: () => void; urlRef?: RefObject<HTMLInputElement>; keyRef?: RefObject<HTMLInputElement> }) {
-  const c = s.settings.custom ?? { baseUrl: '', models: [], auth: 'x-api-key' as const };
-  const [url, setUrl] = useState(c.baseUrl);
-  const [models, setModels] = useState(c.models.join(', '));
-  const [auth, setAuth] = useState<string>(c.auth);
+/** Weitere Anbieter: verbundene Liste mit Prüfen/Bearbeiten/Entfernen, darunter der Katalog zum Hinzufügen. */
+function EndpointForm({ s, preset, ep, onDone, onCancel }: { s: State; preset: Preset; ep?: EndpointT; onDone: (e: EndpointT) => void; onCancel: () => void }) {
+  const [name, setName] = useState(ep?.name ?? (preset.id === 'custom' ? '' : preset.name));
+  const [url, setUrl] = useState(ep?.baseUrl ?? preset.baseUrl);
+  const [models, setModels] = useState((ep?.models ?? preset.models).join(', '));
+  const [auth, setAuth] = useState<string>(ep?.auth ?? preset.auth);
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
+  const tail = ep ? s.settings.endpointKeys?.[ep.id] : '';
   const save = (e: FormEvent) => {
     e.preventDefault();
-    if (!url.trim()) return toast(t('Trag die Adresse deines Endpunkts ein.'));
+    if (!url.trim()) return toast(t('Trag die Adresse des Anbieters ein.'));
     setBusy(true);
-    call('PATCH', '/settings', { custom: { baseUrl: url, models, auth }, ...(key.trim() ? { customKey: key } : {}), ...(use ? { provider: 'custom' } : {}) })
-      .then(() => { setKey(''); toast(use ? t('Eigener Endpunkt ist jetzt aktiv.') : t('Gespeichert.')); onDone(); }, (er) => toast(er.message))
+    const body = { name, baseUrl: url, models, auth, ...(key.trim() ? { key } : !ep && preset.noKey ? { key: 'ollama' } : {}), ...(ep ? {} : { preset: preset.id }) };
+    call<EndpointT>(ep ? 'PATCH' : 'POST', ep ? `/provider/endpoints/${ep.id}` : '/provider/endpoints', body)
+      .then((r) => { setKey(''); onDone(r); }, (er) => toast(er.message))
       .finally(() => setBusy(false));
   };
   return (
-    <form className="form pv-custom" onSubmit={save}>
-      <label className="wide">{t('Adresse')}<input ref={urlRef} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://llm.example.com" inputMode="url" autoComplete="off" spellCheck={false} /></label>
+    <form className="form pv-custom pv-epform" onSubmit={save}>
+      {preset.note && <p className="wide mut small">{t(preset.note)}</p>}
+      <label>{t('Name')}<input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('z. B. LiteLLM im Büro')} autoComplete="off" /></label>
+      <label>{t('Schlüssel')}{preset.keyUrl && !ep && <a className="pv-keylink" href={preset.keyUrl} target="_blank" rel="noreferrer">{t('Schlüssel holen')} ↗</a>}
+        <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} autoFocus={!!preset.baseUrl && !preset.noKey}
+          placeholder={tail ? t('Gespeichert {tail} · neu einfügen', { tail }) : preset.noKey ? t('nicht nötig') : t('Schlüssel einfügen')} /></label>
+      <label className="wide">{t('Adresse')}<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://llm.example.com" inputMode="url" autoComplete="off" spellCheck={false} autoFocus={!preset.baseUrl} /></label>
       <label className="wide">{t('Modelle')}<input value={models} onChange={(e) => setModels(e.target.value)} placeholder={t('z. B. deepseek-chat, glm-4.6')} autoComplete="off" spellCheck={false} /></label>
-      <label>{t('Schlüssel')}<input ref={keyRef} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={s.settings.hasCustomKey ? t('Gespeichert {tail} · neu einfügen', { tail: s.settings.customKeyTail }) : t('Schlüssel einfügen')} /></label>
-      <div className="field"><span>{t('Senden als')}</span><Select label={t('Senden als')} value={auth} options={[{ value: 'x-api-key', label: 'x-api-key', hint: t('Standard') }, { value: 'bearer', label: t('Bearer-Token') }]} onChange={setAuth} /></div>
-      <p className="wide mut small">{t('Claude Code hängt /v1/messages selbst an die Adresse an. Das erste Modell ist der Standard, beim Agenten kannst du ein anderes wählen. Alles, was deine Agenten lesen, geht an diesen Anbieter: Prüf vorher, wie er mit Daten umgeht.')}</p>
-      <div className="wide row"><button className="btn small" disabled={busy || !url.trim()}>{busy ? <i className="spin" /> : null}{use ? t('Speichern und verwenden') : t('Speichern')}</button></div>
+      <div className="field"><span>{t('Senden als')}</span><Select label={t('Senden als')} value={auth} options={[{ value: 'x-api-key', label: 'x-api-key' }, { value: 'bearer', label: t('Bearer-Token') }]} onChange={setAuth} /></div>
+      <p className="wide mut small">{t('Modell-IDs mit Komma trennen. Bei jedem Agenten wählst du, welches Modell er nutzt. Alles, was ein Agent liest, geht an diesen Anbieter: Prüf vorher, wie er mit Daten umgeht.')}</p>
+      <div className="wide row"><button className="btn small" disabled={busy || !url.trim() || !models.trim()}>{busy ? <i className="spin" /> : null}{ep ? t('Speichern') : t('Hinzufügen und prüfen')}</button><button type="button" className="btn ghost small" onClick={onCancel}>{t('Abbrechen')}</button></div>
     </form>
+  );
+}
+
+function Endpoints({ s }: { s: State }) {
+  const list = s.settings.endpoints ?? [];
+  const [adding, setAdding] = useState<Preset | null>(null);
+  const [edit, setEdit] = useState<string | null>(null);
+  const [rm, setRm] = useState<string | null>(null);
+  const [tests, setTests] = useState<Record<string, ProviderStatusT | 'run'>>({});
+  const test = (id: string) => {
+    setTests((x) => ({ ...x, [id]: 'run' }));
+    call<ProviderStatusT>('POST', `/provider/endpoints/${id}/test`)
+      .then((r) => setTests((x) => ({ ...x, [id]: r })), (e) => setTests((x) => ({ ...x, [id]: { ok: false, source: '', model: '', error: e.message } })));
+  };
+  const remove = (e: EndpointT) => { setRm(null); void act(call('DELETE', `/provider/endpoints/${e.id}`)).then((r) => r && toast(t('{name} entfernt.', { name: e.name }))); };
+  const host = (u: string) => { try { return new URL(u).host; } catch { return u; } };
+  const presets = PRESETS.filter((p) => !(p.local && s.settings.apiKeyOnly));
+  return (
+    <section className="card">
+      <h3>{t('Weitere Anbieter')}<small className="faint">{t('Mehrere gleichzeitig, Modell pro Agent')}</small></h3>
+      {list.length > 0 && (
+        <div className="pv-eps">
+          {list.map((e) => {
+            const r = tests[e.id], st = r === 'run' ? 'run' : r ? (r.ok ? 'ok' : 'bad') : 'idle';
+            return (
+              <div key={e.id} className={'pv-ep s-' + st}>
+                <div className="pv-ep-row">
+                  <ProviderLogo id={e.preset} size={22} />
+                  <span className="grow pv-t"><b>{e.name}</b><small className="mono">{host(e.baseUrl)} · {e.models.join(', ')}{s.settings.endpointKeys?.[e.id] ? ` · ${t('Schlüssel')} ${s.settings.endpointKeys[e.id]}` : ''}</small></span>
+                  {st !== 'idle' && <span className="pv-light"><i />{st === 'run' ? t('prüft …') : st === 'ok' ? t('verbunden') : t('keine Verbindung')}</span>}
+                  {rm === e.id
+                    ? <><button className="btn danger small" onClick={() => remove(e)}>{t('Entfernen')}</button><button className="btn ghost small" onClick={() => setRm(null)}>{t('Abbrechen')}</button></>
+                    : <>
+                      <button className="btn ghost small" disabled={st === 'run'} onClick={() => test(e.id)}>{t('Prüfen')}</button>
+                      <button className="mini" title={t('Bearbeiten')} aria-label={t('{name} bearbeiten', { name: e.name })} onClick={() => setEdit(edit === e.id ? null : e.id)}><Icon n="edit" size={14} /></button>
+                      <button className="mini danger" title={t('Anbieter entfernen')} aria-label={t('{name} entfernen', { name: e.name })} onClick={() => setRm(e.id)}><Icon n="trash" size={14} /></button>
+                    </>}
+                </div>
+                {r && r !== 'run' && !r.ok && <p className="pv-result bad"><Icon n="x" size={14} />{r.error || t('Keine Antwort erhalten.')}</p>}
+                {r && r !== 'run' && r.ok && <p className="pv-result ok"><Icon n="check" size={14} />{t('Antwortet')}{r.model ? ` · ${r.model}` : ''}</p>}
+                {edit === e.id && <EndpointForm s={s} preset={presetOf(e.preset)} ep={e} onCancel={() => setEdit(null)} onDone={() => { setEdit(null); toast(t('Gespeichert.')); test(e.id); }} />}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {adding
+        ? <div className="pv-adding"><b className="pv-adding-t"><ProviderLogo id={adding.id} size={20} />{t('{name} hinzufügen', { name: adding.id === 'custom' ? t(adding.name) : adding.name })}</b>
+            <EndpointForm s={s} preset={adding} onCancel={() => setAdding(null)} onDone={(e) => { setAdding(null); toast(t('{name} ist verbunden. Wähle das Modell beim Agenten.', { name: e.name })); test(e.id); }} /></div>
+        : <>
+          {!list.length && <p className="mut small pv-eps-empty">{t('GPT, Gemini, DeepSeek, GLM, Kimi, lokale Modelle über Ollama und alles mit einer Claude-kompatiblen Schnittstelle. Deine Agenten behalten ihre Werkzeuge.')}</p>}
+          <div className="pv-cat">
+            {presets.map((p) => (
+              <button key={p.id} className="pv-cat-i" onClick={() => setAdding(p)}>
+                <ProviderLogo id={p.id} size={22} />
+                <span className="pv-cat-t"><b>{p.id === 'custom' ? t(p.name) : p.name}</b><small>{t(p.tag)}</small></span>
+              </button>
+            ))}
+          </div>
+        </>}
+    </section>
   );
 }
 
@@ -1036,7 +1105,6 @@ function Provider({ s }: { s: State }) {
   const p = s.settings;
   const [test, setTest] = useState<ProviderStatusT | 'run' | null>('run');
   const tokRef = useRef<HTMLInputElement>(null), keyRef = useRef<HTMLInputElement>(null);
-  const curlRef = useRef<HTMLInputElement>(null), ckeyRef = useRef<HTMLInputElement>(null);
   const [key, setKey] = useState('');
   const [tok, setTok] = useState('');
   const set = (b: any) => act(call('PATCH', '/settings', b));
@@ -1044,11 +1112,10 @@ function Provider({ s }: { s: State }) {
   const [pick, setPick] = useState<ProviderT | null>(null);
   const SRC: Record<string, string> = { none: t('Anmeldung von Claude Code (dein Abo)'), user: t('API-Key'), project: t('API-Key'), org: t('API-Key'), temporary: t('API-Key'), oauth: t('Abo-Token'),
     ANTHROPIC_API_KEY: p.provider === 'custom' ? t('deinen Schlüssel') : t('API-Key'), ANTHROPIC_AUTH_TOKEN: t('Bearer-Token'), CLAUDE_CODE_OAUTH_TOKEN: t('Abo-Token') };
-  const NAME = { subscription: t('Claude-Abo'), token: t('Abo-Token'), apikey: t('API-Key'), custom: t('Eigener Endpunkt') };
+  const NAME = { subscription: t('Claude-Abo'), token: t('Abo-Token'), apikey: t('API-Key'), custom: t('Ohne Claude') };
   const shown = modelShown(s);
   const model = modelsOf(s).find((m) => m.id === shown)?.label ?? shown;
   const choose = (id: ProviderT) => {
-    if (id === 'custom' && !p.custom?.baseUrl) { setPick('custom'); return; }
     setPick(null);
     set({ provider: id });
   };
@@ -1056,19 +1123,19 @@ function Provider({ s }: { s: State }) {
   const [rm, setRm] = useState<ProviderT | null>(null);
   const remove = (id: ProviderT) => {
     const back = p.provider === id ? { provider: 'subscription' } : {};
-    const body = id === 'token' ? { oauthToken: '' } : id === 'apikey' ? { apiKey: '' } : { custom: { baseUrl: '', models: [] }, customKey: '' };
+    const body = id === 'token' ? { oauthToken: '' } : { apiKey: '' };
     setRm(null); setPick(null);
     void set({ ...body, ...back }).then((r) => r && toast(t('{name} entfernt.', { name: NAME[id as keyof typeof NAME] })));
   };
   const saved: Partial<Record<ProviderT, string>> = {
     ...(p.hasToken ? { token: `Token ${p.tokenTail ?? ''}` } : {}),
     ...(p.hasApiKey ? { apikey: `Key ${p.apiKeyTail ?? ''}` } : {}),
-    ...(p.custom?.baseUrl ? { custom: (() => { try { return new URL(p.custom!.baseUrl).host; } catch { return p.custom!.baseUrl; } })() } : {}),
   };
   const opt = (id: ProviderT, tag: string, title: string, sub: string, body?: ReactNode) => (
     <div className={'pv' + (p.provider === id ? ' on' : '')}>
       <button className="pv-head" aria-pressed={p.provider === id} onClick={() => choose(id)}>
         <i className="radio" aria-hidden="true" />
+        {id !== 'custom' && <ProviderLogo id="claude" size={18} />}
         <span className="grow pv-t"><b>{title}</b><small>{sub}</small></span>
         <em className="pv-tag">{tag}</em>
       </button>
@@ -1092,7 +1159,7 @@ function Provider({ s }: { s: State }) {
     call<ProviderStatusT>('GET', '/provider/status' + (fresh ? '?fresh=1' : ''))
       .then((r) => { if (n === seq.current) setTest(r); }, (e) => { if (n === seq.current) setTest({ ok: false, source: '', model: '', error: e.message }); });
   };
-  const fp = [p.provider, p.hasToken, p.tokenTail, p.hasApiKey, p.apiKeyTail, p.hasCustomKey, p.customKeyTail, JSON.stringify(p.custom ?? null), shown].join('|');
+  const fp = [p.provider, p.hasToken, p.tokenTail, p.hasApiKey, p.apiKeyTail, JSON.stringify(p.endpoints ?? null), JSON.stringify(p.endpointKeys ?? null), shown].join('|');
   useEffect(() => { check(); }, [fp]); // eslint-disable-line react-hooks/exhaustive-deps
   const runTest = () => check(true);
   const state = test === 'run' ? 'run' : test ? (test.ok ? 'ok' : 'bad') : 'idle';
@@ -1100,9 +1167,9 @@ function Provider({ s }: { s: State }) {
   const focus = (r: RefObject<HTMLInputElement | null>) => setTimeout(() => { r.current?.scrollIntoView({ block: 'center', behavior: calmNow() ? 'auto' : 'smooth' }); r.current?.focus(); }, 120);
   /* Was bei einem Fehler hilft, je nach Anbieter. null: kein Anmeldeproblem (z. B. Limit erreicht), dann nur die Meldung. */
   const help: { title: string; text: string; steps?: ReactNode[]; act: string; run: () => void } | null = !bad ? null
-    : p.provider === 'custom' ? { title: bad.auth ? t('Der Endpunkt nimmt die Anmeldung nicht an.') : t('Der Endpunkt antwortet nicht wie erwartet.'),
+    : modelShown(s).startsWith('@') ? { title: bad.auth ? t('Der Anbieter nimmt die Anmeldung nicht an.') : t('Der Anbieter antwortet nicht wie erwartet.'),
         text: bad.auth ? t('Prüf den Schlüssel und ob er als x-api-key oder Bearer-Token gehen muss.') : t('Prüf die Adresse (ohne /v1/messages), ob der Dienst läuft und ob es die Modell-ID dort gibt.'),
-        act: bad.auth ? t('Schlüssel prüfen') : t('Adresse prüfen'), run: () => focus(bad.auth ? ckeyRef : curlRef) }
+        act: t('Anbieter bearbeiten'), run: () => document.querySelector('.pv-eps')?.scrollIntoView({ block: 'center', behavior: calmNow() ? 'auto' : 'smooth' }) }
     : !bad.auth ? null
     : p.provider === 'subscription' ? { title: t('Claude Code ist auf diesem Rechner nicht angemeldet.'),
         text: t('„Dieser Rechner“ ist der, auf dem Plush läuft. Auf einem Server ist dafür das Abo-Token da: Es nutzt dein Abo, ohne dass Claude Code dort angemeldet sein muss.'),
@@ -1141,7 +1208,7 @@ function Provider({ s }: { s: State }) {
         )}
       </section>
       <section className="card">
-        <h3>{t('Anbieter')}<small className="faint" title={t('Schlüssel und Token werden nie an die Oberfläche zurückgegeben.')}>{t('Schlüssel bleiben auf dem Server')}</small></h3>
+        <h3>{t('Claude')}<small className="faint" title={t('Schlüssel und Token werden nie an die Oberfläche zurückgegeben.')}>{t('Schlüssel bleiben auf dem Server')}</small></h3>
         <div className="pv-list">
           {p.apiKeyOnly && <p className="hint">{t('Dein Team läuft mit deinem eigenen API-Key von Anthropic. Ein Claude-Abo geht auf diesem Server nicht. Den Key bekommst du unter console.anthropic.com → API Keys.')}</p>}
           {!p.apiKeyOnly && opt('subscription', t('ohne Zusatzkosten'), t('Claude-Abo auf diesem Rechner'), t('Anmeldung von Claude Code (Pro oder Max). Nichts einzutragen.'))}
@@ -1153,10 +1220,10 @@ function Provider({ s }: { s: State }) {
             <form className="keyrow" onSubmit={(e) => { e.preventDefault(); if (key.trim()) set({ apiKey: key }).then(() => { setKey(''); toast(t('API-Key gespeichert.')); }); }}>
               <input ref={keyRef} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={p.hasApiKey ? t('Neuen Key einfügen') : 'sk-ant-…'} aria-label={t('API-Key')} /><button className="btn small" disabled={!key.trim()}>{t('Speichern')}</button>
             </form>)}
-          {opt('custom', t('Anthropic-kompatibel'), t('Eigener Endpunkt'), t('Andere Modelle über eine Schnittstelle mit /v1/messages, z. B. LiteLLM.'),
-            <CustomEndpoint s={s} use={p.provider !== 'custom'} urlRef={curlRef} keyRef={ckeyRef} onDone={() => { setPick(null); check(true); }} />)}
+          {(p.provider === 'custom' || (p.endpoints ?? []).some((e) => e.models.length)) && opt('custom', t('nur andere'), t('Ohne Claude'), t('Deine Agenten nutzen nur die weiteren Anbieter unten.'))}
         </div>
       </section>
+      <Endpoints s={s} />
       <section className="card">
         <h3>{t('Standard-Modell')}</h3>
         <div className="prow"><div className="prow-main static pv-default">

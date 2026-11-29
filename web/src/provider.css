@@ -52,3 +52,34 @@
 }
 .pv-default > .sel { flex: 0 0 220px; }
 @media (max-width: 860px) { .pv-default { flex-wrap: wrap; } .pv-default > .sel { flex-basis: 100%; } }
+
+/* Weitere Anbieter: verbundene Liste, darunter der Katalog als ruhiges Raster */
+.pv-eps { display: flex; flex-direction: column; }
+.pv-ep { border-top: 1px solid var(--line); padding: 10px 0; display: flex; flex-direction: column; gap: 8px; }
+.pv-ep:first-child { border-top: 0; padding-top: 0; }
+.pv-ep-row { display: flex; align-items: center; gap: 8px; }
+.pv-ep-row .pv-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-ep .pv-result { padding-top: 0; border-top: 0; }
+.pv-ep .pv-custom { padding: 4px 0 4px; }
+.pv-eps + .pv-cat, .pv-eps + .pv-adding { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pv-eps-empty { margin: 0 0 12px; }
+.pv-cat { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.pv-cat-i { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--card2); box-shadow: inset 0 0 0 1px var(--line); text-align: left; transition: box-shadow 0.15s, background 0.15s; }
+.pv-cat-i:hover { box-shadow: inset 0 0 0 1px var(--fg2); }
+.pv-cat-i b { font-weight: 550; font-size: 13.5px; }
+.pv-cat-i small { color: var(--mut); font-size: 12px; }
+.pv-adding { display: flex; flex-direction: column; gap: 10px; }
+.pv-adding-t { font-weight: 550; }
+.pv-adding .pv-custom { padding: 0; }
+.pv-epform label { position: relative; }
+.pv-keylink { position: absolute; top: 0; right: 0; font-size: 12px; font-weight: 400; color: var(--mut); }
+.pv-keylink:hover { color: var(--fg); }
+@media (max-width: 860px) { .pv-ep-row { flex-wrap: wrap; } .pv-ep-row .pv-t { flex-basis: 100%; } }
+/* Logos: feste Fläche, damit Zeilen und Kacheln gleich ausgerichtet bleiben */
+.pv-logo { flex: none; display: inline-flex; align-items: center; justify-content: center; line-height: 1; color: var(--fg); }
+.pv-logo svg { width: 1em; height: 1em; display: block; }
+.pv-logo .ic { color: var(--mut); }
+.pv-cat-i { flex-direction: row; align-items: center; gap: 10px; }
+.pv-cat-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pv-adding-t { display: flex; align-items: center; gap: 8px; }
+.pv-ep-row { gap: 10px; }

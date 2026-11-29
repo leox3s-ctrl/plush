@@ -10,8 +10,8 @@ import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, PROVIDERS, createRoutine, fixRoutine, appendNote, HHMM, DATA, isMode, MODE_LABEL, actor, isAdmin, me, cleanLook, localizeSeed, type Mode, type Routine, type Page, type Connector, type Member } from './store.ts';
-import { startRun, stopRun, instruct, decide, createAgent, liveText, isBusy, quick, parseJson, providerStatus, recover, workspaceOf, appHooks, taskBrief } from './runtime.ts';
+import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, PROVIDERS, modelRef, type Endpoint, createRoutine, fixRoutine, appendNote, HHMM, DATA, isMode, MODE_LABEL, actor, isAdmin, me, cleanLook, localizeSeed, type Mode, type Routine, type Page, type Connector, type Member } from './store.ts';
+import { startRun, stopRun, instruct, decide, createAgent, liveText, isBusy, quick, parseJson, providerStatus, testProvider, recover, workspaceOf, appHooks, taskBrief } from './runtime.ts';
 import { syncTelegram, testTelegram, findTelegramChat, telegramConflict, onTelegramConflict, tokenOk } from './notify.ts';
 import { createLink, setLinkAgent, unlink, ensureCommands, forgetAgentInTelegram } from './telegram.ts';
 import { createEntry, updateEntry, deleteEntry, forgetAgent } from './vault.ts';
@@ -74,7 +74,7 @@ api.use('*', async (c, next) => {
 const publicSettings = () => {
   const s = secrets();
   return { ...db.settings, ...(apiKeyOnly ? { apiKeyOnly: true } : {}), hasApiKey: !!s.anthropicKey, apiKeyTail: tail(s.anthropicKey), hasToken: !!s.oauthToken, tokenTail: tail(s.oauthToken),
-    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, hasCustomKey: !!s.customKey, customKeyTail: tail(s.customKey), agentMailDomain: agentMailDomain(), agentMailSuffix: agentMailSuffix() || undefined, phone: phonePublic() };
+    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, endpointKeys: Object.fromEntries((db.settings.endpoints ?? []).map((e) => [e.id, tail(s.endpointKeys?.[e.id])])), agentMailDomain: agentMailDomain(), agentMailSuffix: agentMailSuffix() || undefined, phone: phonePublic() };
 };
 const state = () => ({
   settings: publicSettings(), models: MODELS.map((m) => ({ ...m, hint: tr(m.hint) })),
@@ -806,28 +806,10 @@ api.patch('/settings', async (c) => {
   if (b.workspace !== undefined) db.settings.workspace = String(b.workspace).trim().slice(0, 60) || db.settings.workspace;
   // Weiteres Team: mit dem ersten echten Firmennamen bekommt es sein Kürzel für die Mail-Adressen.
   if (b.workspace !== undefined && agentMailOn()) teamSlug();
-  if (b.custom && typeof b.custom === 'object') {
-    const cu = db.settings.custom;
-    if (b.custom.baseUrl !== undefined) {
-      // Claude Code hängt /v1/messages selbst an; wer die volle Adresse einfügt, bekäme sie doppelt.
-      const u = String(b.custom.baseUrl).trim().replace(/\/+$/, '').replace(/\/v1\/messages$/, '');
-      if (u) { let ok = false; try { ok = /^https?:$/.test(new URL(u).protocol); } catch {} if (!ok) return bad(tr('Bitte gib die Adresse vollständig an, mit https:// am Anfang.')); }
-      cu.baseUrl = u;
-    }
-    if (b.custom.models !== undefined) {
-      const raw = Array.isArray(b.custom.models) ? b.custom.models : String(b.custom.models).split(/[\s,]+/);
-      const list = [...new Set<string>(raw.map((x: unknown) => String(x).trim()).filter(Boolean))];
-      const wrong = list.find((m) => !/^[\w.:/@+-]{1,120}$/.test(m));
-      if (wrong) return bad(tr('„{id}“ ist keine gültige Modell-ID.', { id: wrong.slice(0, 40) }));
-      cu.models = list.slice(0, 12);
-    }
-    if (b.custom.auth !== undefined) cu.auth = b.custom.auth === 'bearer' ? 'bearer' : 'x-api-key';
-  }
-  if (b.customKey !== undefined) { s.customKey = String(b.customKey).trim() || undefined; saveSecrets(s); }
   if (b.provider !== undefined) {
     if (!PROVIDERS.includes(b.provider)) return bad(tr('Unbekannter Anbieter.'));
     if (apiKeyOnly && (b.provider === 'subscription' || b.provider === 'token')) return bad(tr('Auf diesem Server läuft dein Team mit deinem eigenen API-Key von Anthropic (oder einem eigenen Endpunkt). Ein Claude-Abo geht hier nicht.'));
-    if (b.provider === 'custom' && !db.settings.custom.baseUrl) return bad(tr('Trag zuerst die Adresse deines Endpunkts ein.'));
+    if (b.provider === 'custom' && !(db.settings.endpoints ?? []).some((e) => e.models.length)) return bad(tr('Verbinde zuerst einen anderen Anbieter mit mindestens einem Modell.'));
     db.settings.provider = b.provider;
   }
   if (b.defaultModel) db.settings.defaultModel = String(b.defaultModel).slice(0, 120);
@@ -905,6 +887,88 @@ api.get('/stats', (c) => {
   return c.json({ bytes, messages: db.messages.length, runs: db.runs.length, log: db.log.length, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, serverTime: Date.now() });
 });
 api.post('/provider/test', async (c) => c.json(await providerStatus(true)));
+
+/* ---- weitere Anbieter (settings.endpoints) ----
+   Alles mit einer Claude-kompatiblen Schnittstelle (/v1/messages): OpenRouter, DeepSeek, Ollama, LiteLLM … Schlüssel nur in secrets.json. */
+const PRIVATE_HOST = /^(localhost|.*\.localhost|.*\.local|.*\.internal|0\.0\.0\.0|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|\[?::1?\]?|\[?f[cd][0-9a-f:]*\]?)$/i;
+function endpointInput(b: any, cur?: Endpoint): Endpoint | string {
+  const e: Endpoint = cur ? { ...cur, models: [...cur.models] } : { id: uid().slice(0, 8).toLowerCase().replace(/[^a-z0-9]/g, '') || 'ep', preset: 'custom', name: '', baseUrl: '', models: [], auth: 'x-api-key' };
+  if (!cur && typeof b.preset === 'string') e.preset = b.preset.replace(/[^\w-]/g, '').slice(0, 30) || 'custom';
+  if (b.name !== undefined) e.name = String(b.name).trim().slice(0, 60);
+  if (b.baseUrl !== undefined) {
+    // Claude Code hängt /v1/messages selbst an; wer die volle Adresse einfügt, bekäme sie doppelt.
+    const u = String(b.baseUrl).trim().replace(/\/+$/, '').replace(/\/v1\/messages$/, '').replace(/\/v1$/, '');
+    let url: URL | null = null; try { url = new URL(u); } catch {}
+    if (!url || !/^https?:$/.test(url.protocol)) return tr('Bitte gib die Adresse vollständig an, mit https:// am Anfang.');
+    // Weitere Teams dürfen nicht an Dienste dieses Servers oder seines Netzes (Ollama, Datenbank …).
+    if (apiKeyOnly && PRIVATE_HOST.test(url.hostname)) return tr('Adressen im eigenen Netz (localhost, 192.168 …) gehen auf diesem Server nicht.');
+    e.baseUrl = u;
+  }
+  if (b.models !== undefined) {
+    const raw = Array.isArray(b.models) ? b.models : String(b.models).split(/[\s,]+/);
+    const list = [...new Set<string>(raw.map((x: unknown) => String(x).trim()).filter(Boolean))];
+    const wrong = list.find((m) => !/^[\w.:/@+-]{1,120}$/.test(m));
+    if (wrong) return tr('„{id}“ ist keine gültige Modell-ID.', { id: wrong.slice(0, 40) });
+    e.models = list.slice(0, 20);
+  }
+  if (b.auth !== undefined) e.auth = b.auth === 'bearer' ? 'bearer' : 'x-api-key';
+  if (!e.baseUrl) return tr('Trag die Adresse des Anbieters ein.');
+  if (!e.models.length) return tr('Trag mindestens ein Modell ein.');
+  if (!e.name) { try { e.name = new URL(e.baseUrl).host; } catch { e.name = e.baseUrl; } }
+  return e;
+}
+function setEndpointKey(id: string, key: unknown) {
+  if (key === undefined) return;
+  const s = secrets();
+  const k = String(key).replace(/\s+/g, '');
+  s.endpointKeys = { ...s.endpointKeys }; if (k) s.endpointKeys[id] = k; else delete s.endpointKeys[id];
+  saveSecrets(s);
+}
+api.post('/provider/endpoints', async (c) => {
+  const b = await c.req.json().catch(() => null);
+  if (!b || typeof b !== 'object') return c.json({ error: tr('Ungültige Anfrage.') }, 400);
+  const list = db.settings.endpoints ??= [];
+  if (list.length >= 20) return c.json({ error: tr('Höchstens 20 Anbieter.') }, 400);
+  const e = endpointInput(b);
+  if (typeof e === 'string') return c.json({ error: e }, 400);
+  list.push(e);
+  setEndpointKey(e.id, b.key);
+  pushSettings();
+  return c.json(e);
+});
+api.patch('/provider/endpoints/:id', async (c) => {
+  const b = await c.req.json().catch(() => null);
+  const list = db.settings.endpoints ?? [];
+  const i = list.findIndex((x) => x.id === c.req.param('id'));
+  if (i < 0) return c.json({ error: tr('Anbieter nicht gefunden.') }, 404);
+  if (!b || typeof b !== 'object') return c.json({ error: tr('Ungültige Anfrage.') }, 400);
+  const e = endpointInput(b, list[i]);
+  if (typeof e === 'string') return c.json({ error: e }, 400);
+  list[i] = e;
+  setEndpointKey(e.id, b.key);
+  pushSettings();
+  return c.json(e);
+});
+api.delete('/provider/endpoints/:id', (c) => {
+  const id = c.req.param('id');
+  const list = db.settings.endpoints ?? [];
+  if (!list.some((x) => x.id === id)) return c.json({ error: tr('Anbieter nicht gefunden.') }, 404);
+  db.settings.endpoints = list.filter((x) => x.id !== id);
+  setEndpointKey(id, '');
+  // Ohne Claude-Zugang und ohne andere Anbieter bliebe nichts übrig: zurück zum Claude-Zugang.
+  if (db.settings.provider === 'custom' && !db.settings.endpoints.some((e) => e.models.length)) db.settings.provider = apiKeyOnly ? 'apikey' : 'subscription';
+  pushSettings();
+  return c.json({ ok: true });
+});
+/** Prüft einen Anbieter mit einem kurzen Aufruf (erstes Modell oder ?model=). */
+api.post('/provider/endpoints/:id/test', async (c) => {
+  const e = (db.settings.endpoints ?? []).find((x) => x.id === c.req.param('id'));
+  if (!e) return c.json({ error: tr('Anbieter nicht gefunden.') }, 404);
+  const m = c.req.query('model');
+  const r = await testProvider(modelRef(e.id, m && e.models.includes(m) ? m : e.models[0]));
+  if (!r.ok && r.auth) r.error = tr('Der Anbieter nimmt den Schlüssel nicht an. Prüf den Schlüssel, „Senden als“ und ob Guthaben da ist.');
+  return c.json(r);
+});
 api.get('/provider/status', async (c) => c.json(await providerStatus(c.req.query('fresh') === '1')));
 api.post('/notify/test', async (c) => c.json(await testTelegram()));
 api.post('/notify/telegram/chat', async (c) => c.json(await findTelegramChat()));
