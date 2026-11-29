@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { t, lang } from './i18n';
+import { legalReady } from './legal';
 
 /* Selbst hosten auf useplush.com: Lizenz kaufen (/lizenz), Anleitung (/installieren) und „Mit deinem Plush verbinden“.
    Plush läuft beim Kunden (Docker-Image, web/public/install.sh), diese Seiten verkaufen nur den Schlüssel und zeigen den Weg. */
@@ -192,6 +193,7 @@ export function LicensePage() {
             <a className="btn light" href="/installieren">{t('Erst die Anleitung lesen')}</a>
           </div>
           <p className="lic-safe lic-rise" style={{ '--i': 4 } as CSSProperties}>{t('Sicher bezahlt über Polar · Schlüssel sofort auf dieser Seite')}</p>
+          {legalReady && <p className="lic-safe lic-terms">{t('Mit dem Kauf gelten unsere')} <a href="/lizenzbedingungen">{t('Lizenzbedingungen')}</a>. {t('Verkäufer und Rechnungssteller ist Polar.')}</p>}
         </div>
         <LicenseCard />
       </div>

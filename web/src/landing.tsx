@@ -7,6 +7,7 @@ import './analytics';
 import { authEnabled, authMessage, redirectTo, sb } from './auth';
 import { t, lang, locale, LANGS, type Lang } from './i18n';
 import { Connect, InstallPage, LicensePage, buyLicense } from './site';
+import { Datenschutz, Impressum, Lizenzbedingungen, legalReady } from './legal';
 
 /* Öffentliche Startseite (seit 29.11. heller Stil mit Haarlinien und Kreuzen, EB Garamond + Geist, beide lokal):
    Freigabe-Karte mit Plüsch-Agent, Warum, Freiraum, Abläufe, Start, Datenschutz, Preise, FAQ.
@@ -725,7 +726,7 @@ function Landing() {
         </div>
       </header>
 
-      {page === '/lizenz' || page === '/installieren' ? <main id="inhalt">{page === '/lizenz' ? <LicensePage /> : <InstallPage />}</main> : <main id="inhalt">
+      {page === '/lizenz' || page === '/installieren' || page === '/impressum' || page === '/datenschutz' || page === '/lizenzbedingungen' ? <main id="inhalt">{page === '/lizenz' ? <LicensePage /> : page === '/installieren' ? <InstallPage /> : page === '/impressum' ? <Impressum /> : page === '/datenschutz' ? <Datenschutz /> : <Lizenzbedingungen />}</main> : <main id="inhalt">
         <section className="band hero" aria-labelledby="h-hero">
           <div className="frame">
             {/* Breit: Aussage links, Live-Demo rechts, beides im ersten Bildschirm. Schmal: untereinander. */}
@@ -827,6 +828,7 @@ function Landing() {
           <span className="foot-brand">{'plush'} · © {new Date().getFullYear()}</span>
           <nav aria-label={t('Fußzeile')}>
             <a href="/#funktionen">{t('Funktionen')}</a><a href="/#preise">{t('Preise')}</a><a href="/installieren">{t('Anleitung')}</a><a href="/lizenz">{t('Lizenz')}</a>
+            {legalReady && <><a href="/impressum">{t('Impressum')}</a><a href="/datenschutz">{t('Datenschutz')}</a><a href="/lizenzbedingungen">{t('Lizenzbedingungen')}</a></>}
             {signedIn ? <a href={APP}>{t('Zur App')}</a> : <button type="button" className="foot-link" onClick={connect}>{t('Verbinden')}</button>}
           </nav>
         </div>

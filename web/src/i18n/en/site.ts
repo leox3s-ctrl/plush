@@ -97,6 +97,11 @@ const en: Dict = {
   'Auf dem Server ausführen:': 'Run on the server:',
   'Ausblenden': 'Hide',
   'Bis zur nächsten Version ausblenden': 'Hide until the next version',
+  'Impressum': 'Legal notice',
+  'Datenschutz': 'Privacy',
+  'Lizenzbedingungen': 'License terms',
+  'Mit dem Kauf gelten unsere': 'Purchases are subject to our',
+  'Verkäufer und Rechnungssteller ist Polar.': 'Polar is the seller and issues the invoice.',
   // landing.tsx
   'Läuft auf deinem eigenen Server': 'Runs on your own server',
   'Mit deinem Claude-Abo oder API-Key': 'With your Claude plan or API key',

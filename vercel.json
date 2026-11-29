@@ -5,6 +5,18 @@
   "framework": null,
   "rewrites": [
     {
+      "source": "/lizenzbedingungen",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/datenschutz",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/impressum",
+      "destination": "/index.html"
+    },
+    {
       "source": "/lizenz",
       "destination": "/index.html"
     },
