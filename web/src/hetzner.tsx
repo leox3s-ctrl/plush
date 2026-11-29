@@ -14,7 +14,10 @@ const KEY_RE = /^PLUSH1\.[A-Za-z0-9._~-]+$/;
 
 type Loc = { name: string; city: string; country: string };
 type Type = { name: string; cores: number; memory: number; disk: number; architecture: 'x86' | 'arm'; cpu_type: string; deprecated?: boolean | null; prices: { location: string; price_monthly: { gross: string } }[] };
-type Saved = { id: number; ip: string; host: string; at: number; type: string; where?: string };
+type Saved = { id: number; ip: string; host: string; at: number; type: string; where?: string; ssh?: boolean };
+// Root-Passwort gibt Hetzner nur einmal zurück. Damit es ein Neuladen übersteht, bleibt es in diesem Tab (sessionStorage).
+const ROOT_PW = 'plush-hz-rootpw';
+const loadPw = (id?: number) => { try { const v = JSON.parse(sessionStorage.getItem(ROOT_PW) || 'null') as { id: number; pw: string } | null; return v && v.id === id ? v.pw : ''; } catch { return ''; } };
 
 class HzError extends Error { constructor(msg: string, public status = 0, public code = '') { super(msg); } }
 
@@ -57,7 +60,7 @@ export function HetznerSetup() {
   const [existing, setExisting] = useState<{ id: number; name: string; ip: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [rootPw, setRootPw] = useState('');
+  const [rootPw, setRootPw] = useState(() => loadPw(load()?.id));
 
   // Typen, die an diesem Standort zu haben sind: mind. 2 Kerne und 4 GB, nicht abgekündigt, günstigste zuerst.
   const fit = types.filter((ty) => ty.cores >= 2 && ty.memory >= 4 && !ty.deprecated && price(ty, loc) && ty.cpu_type === 'shared')
@@ -134,10 +137,11 @@ export function HetznerSetup() {
 
       const ip = res.server.public_net.ipv4.ip;
       const where = (locs || []).find((x) => x.name === used[1])?.city || used[1];
-      const s: Saved = { id: res.server.id, ip, host: hostFor(ip), at: Date.now(), type: used[0].name, where: t('{city}, {cores} Kerne, {ram} GB, {price} im Monat', { city: where, cores: used[0].cores, ram: used[0].memory, price: eur(price(used[0], used[1])!) }) };
+      const s: Saved = { id: res.server.id, ip, host: hostFor(ip), at: Date.now(), type: used[0].name, ssh: keys.length > 0, where: t('{city}, {cores} Kerne, {ram} GB, {price} im Monat', { city: where, cores: used[0].cores, ram: used[0].memory, price: eur(price(used[0], used[1])!) }) };
       localStorage.setItem(SAVED, JSON.stringify(s));
       try { sessionStorage.removeItem(KEY_HANDOFF); } catch { /* egal */ }
       setRootPw(res.root_password || '');
+      try { if (res.root_password) sessionStorage.setItem(ROOT_PW, JSON.stringify({ id: s.id, pw: res.root_password })); } catch { /* egal */ }
       setToken('');
       setSaved(s);
     } catch (x) { setErr((x as Error).message); }
@@ -150,7 +154,7 @@ export function HetznerSetup() {
     localStorage.setItem(SAVED, JSON.stringify(s)); setToken(''); setSaved(s);
   };
 
-  if (saved) return <Progress s={saved} rootPw={rootPw} reset={() => { localStorage.removeItem(SAVED); setSaved(null); setLocs(null); setRootPw(''); }} />;
+  if (saved) return <Progress s={saved} rootPw={rootPw} reset={() => { localStorage.removeItem(SAVED); setSaved(null); setLocs(null); setRootPw(''); try { sessionStorage.removeItem(ROOT_PW); } catch { /* egal */ } }} />;
 
   const chosen = fit.find((ty) => ty.name === type);
   return (
@@ -227,13 +231,15 @@ function Progress({ s, rootPw, reset }: { s: Saved; rootPw: string; reset: () =>
   // Schnell bis ~60 %, dann immer langsamer gegen 95 %; erst die echte Antwort macht 100 %.
   const pct = ready ? 100 : Math.min(95, 95 * (1 - Math.exp(-sec / 150)));
   const steps = [t('Server startet'), t('Docker wird installiert'), t('Plush wird geladen und bekommt HTTPS'), t('Fertig')];
+  const noPw = s.ssh ? t('Root-Login: nur per SSH-Schlüssel (Hetzner vergibt dann kein Passwort).')
+    : t('Root-Passwort: hier nicht mehr verfügbar. Neues setzen: Hetzner-Konsole → Server → Rescue → Root-Passwort zurücksetzen.');
   const save = () => {
     const lines = [
       t('Dein Plush bei Hetzner'), '',
       `${t('Adresse:')} ${url}`, `${t('IP:')} ${s.ip}`,
       ...(s.where ? [`${t('Server:')} ${s.where}`] : []),
       `${t('Hetzner-Server-ID:')} ${s.id}`,
-      ...(rootPw ? [`${t('Root-Passwort (nur für die Hetzner-Konsole):')} ${rootPw}`] : []),
+      rootPw ? `${t('Root-Passwort (nur für die Hetzner-Konsole):')} ${rootPw}` : noPw,
       '', t('Erste Schritte: Adresse öffnen, erstes Konto anlegen (wird Admin), Lizenzschlüssel eintragen, Claude verbinden.'),
       t('Server verwalten oder löschen: https://console.hetzner.cloud'),
       t('Anleitung: {url}', { url: 'https://useplush.com/installieren' }), '',
@@ -265,6 +271,7 @@ function Progress({ s, rootPw, reset }: { s: Saved; rootPw: string; reset: () =>
       {s.where && <p className="note">{t('Server:')} {s.where}</p>}
       <p className="note">{t('Adresse:')} <a href={url} target="_blank" rel="noreferrer">{s.host}</a> · {t('IP:')} {s.ip}</p>
       {rootPw && <p className="note">{t('Root-Passwort für die Hetzner-Konsole (wird nur jetzt angezeigt, steckt auch in der Datei):')} <code>{rootPw}</code></p>}
+      {!rootPw && <p className="note">{noPw}</p>}
       <p className="note"><button type="button" className="linkish" onClick={reset}>{t('Einen anderen Server einrichten')}</button></p>
     </div>
   );

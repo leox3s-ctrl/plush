@@ -55,6 +55,8 @@ const en: Dict = {
   'Öffne die Adresse, leg das erste Konto an (es wird Admin) und verbinde Claude.': 'Open the address, create the first account (it becomes admin) and connect Claude.',
   'Zugangsdaten speichern': 'Save access details',
   'Root-Passwort für die Hetzner-Konsole (wird nur jetzt angezeigt, steckt auch in der Datei):': 'Root password for the Hetzner console (shown only now, also in the file):',
+  'Root-Login: nur per SSH-Schlüssel (Hetzner vergibt dann kein Passwort).': 'Root login: SSH key only (Hetzner sets no password then).',
+  'Root-Passwort: hier nicht mehr verfügbar. Neues setzen: Hetzner-Konsole → Server → Rescue → Root-Passwort zurücksetzen.': 'Root password: no longer available here. Set a new one: Hetzner console → server → Rescue → Reset root password.',
   'Einen anderen Server einrichten': 'Set up a different server',
 };
 export default en;
