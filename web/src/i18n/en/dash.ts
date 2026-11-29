@@ -81,5 +81,14 @@ const en: Dict = {
   'Teilnehmer': 'Members',
   'Runden': 'Rounds',
   'Zuletzt': 'Last active',
+  'In der Warteschlange': 'Queued',
+  'Erledigte löschen': 'Clear finished',
+  'Nochmal tippen zum Löschen': 'Tap again to delete',
+  '{n} Aufgabe wirklich löschen?': 'Really delete {n} task?',
+  '{n} Aufgaben wirklich löschen?': 'Really delete {n} tasks?',
+  '{n} Aufgabe gelöscht.': '{n} task deleted.',
+  '{n} Aufgaben gelöscht.': '{n} tasks deleted.',
+  'Aufgabe löschen': 'Delete task',
+  'Beschreib ein Endergebnis, der Agent plant den Weg und fragt nach, wenn etwas fehlt. Chats und Automationen findest du unter „Läufe & Statistik“.': 'Describe the end result. The agent plans the way there and asks if something is missing. Chats and automations are under “Runs & stats”.',
 };
 export default en;

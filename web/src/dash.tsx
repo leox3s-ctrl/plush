@@ -1,9 +1,10 @@
 import { Fragment, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { call, clock, ago, agoShort, openAsks, type State, type AgentT, type RunT } from './api';
+import { call, clock, ago, agoShort, openAsks, type State, type AgentT, type RunT, type ThreadT } from './api';
+import { softDelete, usePending } from './softdel';
 import { Bot, Icon, SearchField, matches } from './ui';
-import { go, act, agentName } from './bus';
+import { go, act, agentName, toast } from './bus';
 import { openTask } from './task';
-import { lookOf, nowOf, StateTag, runNo, toolsOf, approveNow, modelName, shortRole } from './shell';
+import { lookOf, nowOf, StateTag, toolsOf, approveNow, modelName, shortRole } from './shell';
 import { useNarrow } from './home';
 import { t, tn, locale } from './i18n';
 
@@ -18,12 +19,6 @@ function RunState({ r }: { r: RunT }) {
   const d = RUN[r.status];
   return <span className={'au-rs t-' + d.tone}>{d.icon === 'dot' ? <i className="au-dot" /> : <Icon n={d.icon} size={13} />}{d.label}</span>;
 }
-/** Schritte „4/6“: aus dem Plan der Aufgabe, sonst die Zahl der Werkzeugschritte. */
-function stepsOf(s: State, r: RunT) {
-  const plan = r.threadId ? s.threads?.find((t) => t.id === r.threadId)?.task?.plan : undefined;
-  if (plan?.length) return `${plan.filter((p) => p.status === 'done' || p.status === 'skip').length}/${plan.length}`;
-  return String(r.steps.length);
-}
 const chiefOf = (s: State) => s.agents.find((a) => a.isChief);
 const askTo = (s: State, x: ReturnType<typeof openAsks>[number]) => x.groupId ? 'g/' + x.groupId : (s.threads ?? []).find((t) => t.id === x.threadId)?.main ? 'a/' + x.a.agentId : `a/${x.a.agentId}/${x.threadId}`;
 
@@ -36,27 +31,6 @@ function MHead({ h, p, children }: { h: string; p?: ReactNode; children?: ReactN
 }
 const agentLook = (look: string) => (look === 'running' ? 'running' : look === 'waiting' ? 'waiting' : 'idle') as 'running' | 'waiting' | 'idle';
 
-
-function RunTable({ s, runs, ids }: { s: State; runs: RunT[]; ids?: boolean }) {
-  return (
-    <table className="au-table">
-      <thead><tr>{ids && <th style={{ width: 90 }}>{t('ID')}</th>}<th>{t('Aufgabe')}</th><th style={{ width: '18%' }}>{t('Zuständig')}</th><th style={{ width: '16%' }}>{t('Status')}</th><th className="r" style={{ width: 80 }}>{t('Schritte')}</th>{ids && <th className="r" style={{ width: 110 }}>{t('Gestartet')}</th>}</tr></thead>
-      <tbody>{runs.map((r) => {
-        const a = s.agents.find((x) => x.id === r.agentId);
-        return (
-          <tr key={r.id} onClick={() => go('runs/' + r.id)}>
-            {ids && <td className="num dim">{t('L-{n}', { n: runNo(s, r) })}</td>}
-            <td className="strong">{r.title || t('Lauf')}</td>
-            <td><span className="au-who">{a && <Bot color={a.color} seed={a.id} size={18} />}{a?.name ?? t('Agent')}</span></td>
-            <td><RunState r={r} /></td>
-            <td className="r num">{stepsOf(s, r)}</td>
-            {ids && <td className="r num dim" title={new Date(r.startedAt).toLocaleString(locale)}>{agoShort(r.startedAt)}</td>}
-          </tr>
-        );
-      })}</tbody>
-    </table>
-  );
-}
 
 /* ---------------- Agenten ---------------- */
 export function AgentsPage({ s }: { s: State }) {
@@ -108,15 +82,71 @@ export function AgentsPage({ s }: { s: State }) {
 }
 
 /* ---------------- Aufgaben ---------------- */
+/** Eine Aufgabe = ein Gespräch, das über „Neue Aufgabe“ entstanden ist. Chats, Automationen und Postfach-Läufe stehen unter „Läufe & Statistik“. */
+type TaskRow = { th: ThreadT; run?: RunT; first?: RunT };
+function taskRows(s: State, gone: (id: string) => boolean): TaskRow[] {
+  return (s.threads ?? []).filter((th) => th.task && !gone(th.id)).map((th) => {
+    const rs = s.runs.filter((r) => r.threadId === th.id && !r.parentRunId);
+    return { th, first: rs.reduce<RunT | undefined>((m, r) => (!m || r.startedAt < m.startedAt ? r : m), undefined), run: rs.reduce<RunT | undefined>((m, r) => (!m || r.startedAt > m.startedAt ? r : m), undefined) };
+  }).sort((x, y) => y.th.task!.createdAt - x.th.task!.createdAt);
+}
+const taskBusy = (x: TaskRow) => x.run?.status === 'running' || x.run?.status === 'waiting';
+const taskTo = (x: TaskRow) => `a/${x.th.agentId}/${x.th.id}`;
+const delTask = (x: TaskRow) => softDelete(x.th.id, `/threads/${x.th.id}`, t('„{title}“', { title: x.th.title }));
+function taskSteps(x: TaskRow) {
+  const plan = x.th.task?.plan;
+  if (plan?.length) return `${plan.filter((p) => p.status === 'done' || p.status === 'skip').length}/${plan.length}`;
+  return '';
+}
+function TaskState({ x }: { x: TaskRow }) {
+  return x.run ? <RunState r={x.run} /> : <span className="au-rs t-wait"><i className="au-dot" />{t('In der Warteschlange')}</span>;
+}
+/** „Erledigte löschen“: erster Klick fragt, zweiter löscht alles, was gerade nicht läuft. */
+function ClearDone({ rows, mobile }: { rows: TaskRow[]; mobile?: boolean }) {
+  const [sure, setSure] = useState(false);
+  const done = rows.filter((x) => !taskBusy(x));
+  if (!done.length) return null;
+  const clear = () => {
+    if (!sure) { setSure(true); setTimeout(() => setSure(false), 4000); return; }
+    setSure(false);
+    for (const x of done) void act(call('DELETE', `/threads/${x.th.id}`));
+    toast(tn(done.length, '{n} Aufgabe gelöscht.', '{n} Aufgaben gelöscht.'));
+  };
+  if (mobile) return <button className={'m-ib' + (sure ? ' warn' : '')} onClick={clear} aria-label={t('Erledigte löschen')} title={sure ? t('Nochmal tippen zum Löschen') : t('Erledigte löschen')}><Icon n="trash" size={19} /></button>;
+  return <button className={'au-btn ghost' + (sure ? ' warn' : '')} onClick={clear}><Icon n="trash" size={14} />{sure ? tn(done.length, '{n} Aufgabe wirklich löschen?', '{n} Aufgaben wirklich löschen?') : t('Erledigte löschen')}</button>;
+}
+function TaskTable({ s, rows }: { s: State; rows: TaskRow[] }) {
+  return (
+    <table className="au-table">
+      <thead><tr><th>{t('Aufgabe')}</th><th style={{ width: '18%' }}>{t('Zuständig')}</th><th style={{ width: '16%' }}>{t('Status')}</th><th className="r" style={{ width: 80 }}>{t('Schritte')}</th><th className="r" style={{ width: 110 }}>{t('Gestartet')}</th><th style={{ width: 44 }} /></tr></thead>
+      <tbody>{rows.map((x) => {
+        const a = s.agents.find((y) => y.id === x.th.agentId);
+        const at = x.first?.startedAt ?? x.th.task!.createdAt;
+        return (
+          <tr key={x.th.id} onClick={() => go(taskTo(x))}>
+            <td className="strong">{x.th.title}</td>
+            <td><span className="au-who">{a && <Bot color={a.color} seed={a.id} size={18} />}{a?.name ?? t('Agent')}</span></td>
+            <td><TaskState x={x} /></td>
+            <td className="r num">{taskSteps(x) || '–'}</td>
+            <td className="r num dim" title={new Date(at).toLocaleString(locale)}>{agoShort(at)}</td>
+            <td className="r">{!taskBusy(x) && <button className="au-ic au-row-del" aria-label={t('Aufgabe löschen')} title={t('Aufgabe löschen')} onClick={(e) => { e.stopPropagation(); delTask(x); }}><Icon n="trash" size={14} /></button>}</td>
+          </tr>
+        );
+      })}</tbody>
+    </table>
+  );
+}
 export function TasksPage({ s }: { s: State }) {
   const narrow = useNarrow();
-  const runs = [...s.runs].filter((r) => !r.parentRunId).sort((x, y) => y.startedAt - x.startedAt).slice(0, 80);
-  const live = runs.filter((r) => r.status === 'running' || r.status === 'waiting').length;
+  const gone = usePending();
+  const rows = taskRows(s, gone);
+  const live = rows.filter(taskBusy).length;
   const asks = openAsks(s);
-  if (narrow) return <TasksMobile s={s} runs={runs} live={live} asks={asks} />;
+  if (narrow) return <TasksMobile s={s} rows={rows} live={live} asks={asks} />;
   return (
     <div className="au-page">
-      <Head h={t('Aufgaben')} p={`${tn(runs.length, '{n} Aufgabe', '{n} Aufgaben')} · ${tn(live, '{n} läuft', '{n} laufen')}`}>
+      <Head h={t('Aufgaben')} p={`${tn(rows.length, '{n} Aufgabe', '{n} Aufgaben')} · ${tn(live, '{n} läuft', '{n} laufen')}`}>
+        <ClearDone rows={rows} />
         <button className="au-btn ghost" onClick={() => go('inbox')}><Icon n="inbox" size={14} />{t('Verlauf der Freigaben')}</button>
         <button className="au-btn primary" onClick={openTask}><Icon n="plus" size={14} />{t('Neue Aufgabe')}</button>
       </Head>
@@ -139,21 +169,21 @@ export function TasksPage({ s }: { s: State }) {
           </table>
         </section>
       )}
-      {runs.length ? <RunTable s={s} runs={runs} ids /> : (
-        <div className="au-none"><Icon n="task" size={22} /><b>{t('Noch keine Aufgaben')}</b><p>{t('Beschreib ein Endergebnis, der Agent plant den Weg und fragt nach, wenn etwas fehlt.')}</p><button className="au-btn primary" onClick={openTask}><Icon n="plus" size={14} />{t('Neue Aufgabe')}</button></div>
+      {rows.length ? <TaskTable s={s} rows={rows} /> : (
+        <div className="au-none"><Icon n="task" size={22} /><b>{t('Noch keine Aufgaben')}</b><p>{t('Beschreib ein Endergebnis, der Agent plant den Weg und fragt nach, wenn etwas fehlt. Chats und Automationen findest du unter „Läufe & Statistik“.')}</p><button className="au-btn primary" onClick={openTask}><Icon n="plus" size={14} />{t('Neue Aufgabe')}</button></div>
       )}
     </div>
   );
 }
 
 /** iPhone: dieselben Aufgaben als Liste im Stil der Team-Seite statt der breiten Tabelle. */
-function TasksMobile({ s, runs, live, asks }: { s: State; runs: RunT[]; live: number; asks: ReturnType<typeof openAsks> }) {
+function TasksMobile({ s, rows, live, asks }: { s: State; rows: TaskRow[]; live: number; asks: ReturnType<typeof openAsks> }) {
   // Wie im Team-Reiter: „läuft“ zählt nur, was gerade arbeitet; was auf dich wartet, steht extra.
-  const run = runs.filter((r) => r.status === 'running').length, wait = live - run;
-  const sub = runs.length ? [tn(runs.length, '{n} Aufgabe', '{n} Aufgaben'), run ? tn(run, '{n} läuft', '{n} laufen') : '', wait ? tn(wait, '{n} wartet auf dich', '{n} warten auf dich') : ''].filter(Boolean).join(' · ') : '';
+  const run = rows.filter((x) => x.run?.status === 'running').length, wait = live - run;
+  const sub = rows.length ? [tn(rows.length, '{n} Aufgabe', '{n} Aufgaben'), run ? tn(run, '{n} läuft', '{n} laufen') : '', wait ? tn(wait, '{n} wartet auf dich', '{n} warten auf dich') : ''].filter(Boolean).join(' · ') : '';
   return (
     <div className="m-tasks">
-      <MHead h={t('Aufgaben')} p={sub}><button className="m-ib" onClick={openTask} aria-label={t('Neue Aufgabe')}><Icon n="plus" size={21} /></button></MHead>
+      <MHead h={t('Aufgaben')} p={sub}><ClearDone rows={rows} mobile /><button className="m-ib" onClick={openTask} aria-label={t('Neue Aufgabe')}><Icon n="plus" size={21} /></button></MHead>
       {asks.length > 0 && <>
         <div className="m-gh">{t('Braucht dich')}</div>
         <div className="m-group">
@@ -173,22 +203,24 @@ function TasksMobile({ s, runs, live, asks }: { s: State; runs: RunT[]; live: nu
           })}
         </div>
       </>}
-      {runs.length ? <>
+      {rows.length ? <>
         {asks.length > 0 && <div className="m-gh">{t('Alle Aufgaben')}</div>}
         <div className={'m-group' + (asks.length ? '' : ' m-tasks-first')}>
-          {runs.map((r) => {
-            const a = s.agents.find((x) => x.id === r.agentId);
-            const d = RUN[r.status];
+          {rows.map((x) => {
+            const a = s.agents.find((y) => y.id === x.th.agentId);
+            const st = taskSteps(x);
             return (
-              <button key={r.id} className="m-grow m-task" onClick={() => go('runs/' + r.id)}>
-                {a ? <Bot color={a.color} seed={a.id} status={r.status === 'running' ? 'running' : r.status === 'waiting' ? 'waiting' : 'idle'} size={32} /> : <span className="m-grow-ic"><Icon n="task" size={19} /></span>}
-                <span className="m-grow-t">
-                  <b>{r.title || t('Lauf')}</b>
-                  <small><span className={'m-task-st t-' + d.tone}>{d.label}</span> · {a?.name ?? t('Agent')} · {ago(r.startedAt)}</small>
-                </span>
-                {stepsOf(s, r).includes('/') && <span className="m-grow-meta num">{stepsOf(s, r)}</span>}
-                <Icon n="chev" size={14} />
-              </button>
+              <div key={x.th.id} className="m-grow m-task">
+                <button className="m-task-main" onClick={() => go(taskTo(x))}>
+                  {a ? <Bot color={a.color} seed={a.id} status={x.run?.status === 'running' ? 'running' : x.run?.status === 'waiting' ? 'waiting' : 'idle'} size={32} /> : <span className="m-grow-ic"><Icon n="task" size={19} /></span>}
+                  <span className="m-grow-t">
+                    <b>{x.th.title}</b>
+                    <small>{x.run ? <span className={'m-task-st t-' + RUN[x.run.status].tone}>{RUN[x.run.status].label}</span> : t('In der Warteschlange')} · {a?.name ?? t('Agent')} · {ago(x.first?.startedAt ?? x.th.task!.createdAt)}</small>
+                  </span>
+                  {st && <span className="m-grow-meta num">{st}</span>}
+                </button>
+                {!taskBusy(x) && <button className="m-ib" onClick={() => delTask(x)} aria-label={t('Aufgabe löschen')}><Icon n="trash" size={17} /></button>}
+              </div>
             );
           })}
         </div>

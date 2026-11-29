@@ -254,3 +254,5 @@
 .g2m .ib-auto .ic { grid-column: 3; grid-row: 1 / span 2; }
 .g2m .ib-auto .ib-sep { display: none; }
 .m-sheet:focus, .convo-sheet:focus { outline: none; }
+
+.m-ib.warn { color: var(--warn, #f0a23b); }

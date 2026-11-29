@@ -143,3 +143,8 @@
 
 @media (prefers-reduced-motion: reduce) { .au-state .au-dot { animation: none !important; } }
 :root[data-motion='calm'] .au-state .au-dot { animation: none !important; }
+
+/* Aufgaben: Löschen pro Zeile, erst beim Überfahren sichtbar */
+.au-row-del { width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 8px; color: var(--dim); opacity: 0; transition: opacity .12s, background .12s, color .12s; }
+.au-table tr:hover .au-row-del, .au-row-del:focus-visible { opacity: 1; }
+.au-row-del:hover { background: rgba(240, 92, 92, 0.1); color: var(--bad, #e5534b); }
