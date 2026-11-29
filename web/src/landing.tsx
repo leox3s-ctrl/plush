@@ -6,7 +6,8 @@ import './landing.css';
 import './analytics';
 import { authEnabled, authMessage, redirectTo, sb } from './auth';
 import { t, lang, locale, LANGS, type Lang } from './i18n';
-import { Connect, InstallPage, LicensePage, buyLicense } from './site';
+import { Connect, LicensePage, buyLicense } from './site';
+import { InstallPage } from './install-page';
 import { Datenschutz, Impressum, Lizenzbedingungen, legalReady } from './legal';
 
 /* Öffentliche Startseite (seit 29.11. heller Stil mit Haarlinien und Kreuzen, EB Garamond + Geist, beide lokal):
