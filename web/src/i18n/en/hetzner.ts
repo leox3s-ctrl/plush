@@ -43,6 +43,17 @@ const en: Dict = {
   'Hetzner hat gerade an keinem Standort Platz für eine passende Größe. Versuch es in ein paar Minuten noch einmal.': 'Hetzner has no room for a suitable size at any location right now. Try again in a few minutes.',
   '{city}, {cores} Kerne, {ram} GB, {price} im Monat': '{city}, {cores} cores, {ram} GB, {price} a month',
   'Server:': 'Server:',
+  'Dein Plush bei Hetzner': 'Your Plush on Hetzner',
+  'Hetzner-Server-ID:': 'Hetzner server ID:',
+  'Root-Passwort (nur für die Hetzner-Konsole):': 'Root password (Hetzner console only):',
+  'Erste Schritte: Adresse öffnen, erstes Konto anlegen (wird Admin), Lizenzschlüssel eintragen, Claude verbinden.': 'First steps: open the address, create the first account (it becomes admin), enter your license key, connect Claude.',
+  'Server verwalten oder löschen: https://console.hetzner.cloud': 'Manage or delete the server: https://console.hetzner.cloud',
+  'plush-server.txt': 'plush-server.txt',
+  'Dein Plush läuft!': 'Your Plush is running!',
+  '{m}:{s} Min.': '{m}:{s} min',
+  'Öffne die Adresse, leg das erste Konto an (es wird Admin) und verbinde Claude.': 'Open the address, create the first account (it becomes admin) and connect Claude.',
+  'Zugangsdaten speichern': 'Save access details',
+  'Root-Passwort für die Hetzner-Konsole (wird nur jetzt angezeigt, steckt auch in der Datei):': 'Root password for the Hetzner console (shown only now, also in the file):',
   'Einen anderen Server einrichten': 'Set up a different server',
 };
 export default en;

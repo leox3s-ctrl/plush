@@ -1073,3 +1073,27 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .bf-key i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; }
 .bf-key i:nth-of-type(2) { margin-left: 12px; }
 @media (max-width: 520px) { .bf-srow { grid-template-columns: 96px 1fr 40px; font-size: 13px; } }
+
+/* Hetzner: Fortschritt lebendig (Plüsch hüpft, Balken mit Glanz, Schritte gleiten herein, Haken beim Fertigwerden) */
+.hz-run { position: relative; overflow: hidden; }
+.hz-head { display: flex; align-items: center; gap: 14px; }
+.hz-head b { display: block; font-size: 17px; font-weight: 600; color: var(--ink); }
+.hz-time { display: block; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hz-plush.working { animation: hz-hop 1.4s cubic-bezier(.5, 0, .5, 1) infinite; transform-origin: 50% 100%; }
+@keyframes hz-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 12% { transform: translateY(0) scale(1.08, .9); } 40% { transform: translateY(-9px) scale(.96, 1.05); } 62% { transform: translateY(0) scale(1.06, .94); } 78% { transform: scale(1); } }
+.is-ready .hz-plush { animation: hz-pop .6s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes hz-pop { from { transform: scale(.6) rotate(-8deg); } to { transform: none; } }
+.hz-bar { height: 8px; border-radius: 99px; background: var(--panel); overflow: hidden; }
+.hz-bar span { position: relative; display: block; height: 100%; border-radius: inherit; background: var(--brand-ink); transition: width .6s ease-out; overflow: hidden; }
+.hz-bar span::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); transform: translateX(-100%); animation: hz-shine 1.6s ease-in-out infinite; }
+.is-ready .hz-bar span::after { animation: none; }
+@keyframes hz-shine { to { transform: translateX(100%); } }
+.hz-run .hz-steps li { animation: hz-in .45s ease-out both; animation-delay: calc(var(--i) * 90ms); }
+@keyframes hz-in { from { opacity: 0; transform: translateX(-8px); } }
+.hz-steps li::before { transition: background .3s, border-color .3s, transform .3s; }
+.hz-steps li[data-state='done']::before { content: '✓'; display: grid; place-items: center; width: 16px; height: 16px; border: 0; color: #fff; font-size: 10px; font-weight: 700; animation: hz-check .4s cubic-bezier(.3, 1.6, .5, 1); }
+.hz-steps li[data-state='next']::before, .hz-steps li[data-state='now']::before { width: 12px; height: 12px; margin: 2px; }
+@keyframes hz-check { from { transform: scale(0); } }
+.hz-done { animation: hz-in .5s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .hz-run *, .hz-run *::before, .hz-run *::after { animation: none !important; transition: none !important; } }
+.hz-run .cta { justify-content: flex-start; margin-top: 4px; }

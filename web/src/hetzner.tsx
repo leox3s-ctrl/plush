@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
+import { Confetti, Plushie } from './site';
 import { t, lang } from './i18n';
 
 /* Weg B beim Selbst-Hosten: Plush per Klick auf einem Hetzner-Server im Konto des Kunden anlegen.
@@ -203,7 +204,8 @@ export function HetznerSetup() {
   );
 }
 
-/** Nach dem Anlegen: warten, bis Plush per HTTPS antwortet. Übersteht ein Neuladen der Seite (localStorage). */
+/** Nach dem Anlegen: warten, bis Plush per HTTPS antwortet. Übersteht ein Neuladen der Seite (localStorage).
+    Fortschritt ist geschätzt (Zeit seit dem Anlegen), echt ist nur „Fertig“: dann lädt das Bild vom Server. */
 function Progress({ s, rootPw, reset }: { s: Saved; rootPw: string; reset: () => void }) {
   const url = `https://${s.host}`;
   const [ready, setReady] = useState(false);
@@ -217,24 +219,52 @@ function Progress({ s, rootPw, reset }: { s: Saved; rootPw: string; reset: () =>
       img.src = `${url}/app-icon.png?t=${Date.now()}`;
     };
     ping();
-    const a = setInterval(ping, 5000), b = setInterval(() => setNow(Date.now()), 1000);
+    const a = setInterval(ping, 5000), b = setInterval(() => setNow(Date.now()), 500);
     return () => { off = true; clearInterval(a); clearInterval(b); };
   }, [url, ready]);
-  const min = Math.floor((now - s.at) / 60_000);
-  const step = ready ? 3 : min < 1 ? 0 : min < 2 ? 1 : 2;
+  const sec = (now - s.at) / 1000, min = Math.floor(sec / 60);
+  const step = ready ? 3 : sec < 50 ? 0 : sec < 120 ? 1 : 2;
+  // Schnell bis ~60 %, dann immer langsamer gegen 95 %; erst die echte Antwort macht 100 %.
+  const pct = ready ? 100 : Math.min(95, 95 * (1 - Math.exp(-sec / 150)));
   const steps = [t('Server startet'), t('Docker wird installiert'), t('Plush wird geladen und bekommt HTTPS'), t('Fertig')];
+  const save = () => {
+    const lines = [
+      t('Dein Plush bei Hetzner'), '',
+      `${t('Adresse:')} ${url}`, `${t('IP:')} ${s.ip}`,
+      ...(s.where ? [`${t('Server:')} ${s.where}`] : []),
+      `${t('Hetzner-Server-ID:')} ${s.id}`,
+      ...(rootPw ? [`${t('Root-Passwort (nur für die Hetzner-Konsole):')} ${rootPw}`] : []),
+      '', t('Erste Schritte: Adresse öffnen, erstes Konto anlegen (wird Admin), Lizenzschlüssel eintragen, Claude verbinden.'),
+      t('Server verwalten oder löschen: https://console.hetzner.cloud'),
+      t('Anleitung: {url}', { url: 'https://useplush.com/installieren' }), '',
+    ];
+    const el = document.createElement('a');
+    el.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/plain' }));
+    el.download = t('plush-server.txt'); el.click();
+    setTimeout(() => URL.revokeObjectURL(el.href), 1000);
+  };
   return (
-    <div className="hz hz-box">
-      <ol className="hz-steps">{steps.map((x, i) => <li key={x} data-state={i < step ? 'done' : i === step ? 'now' : 'next'}>{x}</li>)}</ol>
+    <div className={`hz hz-box hz-run ${ready ? 'is-ready' : ''}`}>
+      {ready && <Confetti />}
+      <div className="hz-head">
+        <Plushie color={ready ? 'amber' : 'sky'} size={56} mood={ready ? 'happy' : 'idle'} wave={ready} className={ready ? 'hz-plush' : 'hz-plush working'} />
+        <div>
+          <b>{ready ? t('Dein Plush läuft!') : steps[step] + ' …'}</b>
+          <span className="hz-time">{ready ? s.host : t('{m}:{s} Min.', { m: min, s: String(Math.floor(sec % 60)).padStart(2, '0') })}</span>
+        </div>
+      </div>
+      <div className="hz-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><span style={{ width: `${pct}%` }} /></div>
+      <ol className="hz-steps">{steps.map((x, i) => <li key={x} style={{ '--i': i } as CSSProperties} data-state={i < step || ready ? 'done' : i === step ? 'now' : 'next'}>{x}</li>)}</ol>
       {!ready && <p className="note">{t('Das dauert meist 3 bis 6 Minuten. Du kannst die Seite offen lassen oder später wiederkommen.')}</p>}
       {!ready && min >= 15 && <p className="note err-text">{t('Das dauert ungewöhnlich lange. In der Hetzner-Konsole zeigt /var/log/plush-install.log, woran es hängt.')}</p>}
-      {ready && <>
-        <p>{t('Dein Plush läuft. Öffne die Adresse, leg das erste Konto an (es wird Admin) und verbinde Claude.')}</p>
-        <div className="cta"><a className="btn dark" href={url} target="_blank" rel="noreferrer">{t('Plush öffnen')} <span className="arrow">→</span></a></div>
-      </>}
+      {ready && <p className="hz-done">{t('Öffne die Adresse, leg das erste Konto an (es wird Admin) und verbinde Claude.')}</p>}
+      <div className="cta">
+        {ready && <a className="btn dark" href={url} target="_blank" rel="noreferrer">{t('Plush öffnen')} <span className="arrow">→</span></a>}
+        <button type="button" className="btn light" onClick={save}>{t('Zugangsdaten speichern')}</button>
+      </div>
       {s.where && <p className="note">{t('Server:')} {s.where}</p>}
       <p className="note">{t('Adresse:')} <a href={url} target="_blank" rel="noreferrer">{s.host}</a> · {t('IP:')} {s.ip}</p>
-      {rootPw && <p className="note">{t('Root-Passwort für die Hetzner-Konsole (wird nur jetzt angezeigt):')} <code>{rootPw}</code></p>}
+      {rootPw && <p className="note">{t('Root-Passwort für die Hetzner-Konsole (wird nur jetzt angezeigt, steckt auch in der Datei):')} <code>{rootPw}</code></p>}
       <p className="note"><button type="button" className="linkish" onClick={reset}>{t('Einen anderen Server einrichten')}</button></p>
     </div>
   );
