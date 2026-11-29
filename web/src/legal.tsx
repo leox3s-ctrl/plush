@@ -7,7 +7,7 @@ import { lang } from './i18n';
    ENTWURF (29.11.): von Claude geschrieben, vor dem Livegang rechtlich prüfen lassen.
    Deutsch und Englisch; bei Abweichungen gilt die deutsche Fassung. Beide Fassungen bei Änderungen gemeinsam pflegen. */
 
-/** Angaben zum Betreiber. Erst wenn alle Pflichtfelder gefüllt sind, verlinkt die Fußzeile die Seiten (legalReady). */
+/** Angaben zum Betreiber. Leere Felder werden einfach weggelassen. Anschrift trägt Cornelia später selbst ein (Pflicht fürs Impressum). */
 export const OPERATOR = {
   name: 'Leo Friederichsen', // Vor- und Nachname bzw. Firma, z. B. „Max Muster“ oder „Mandatswerk, Inh. …“
   street: '',        // Straße und Hausnummer (ladungsfähige Anschrift, kein Postfach)
@@ -18,7 +18,8 @@ export const OPERATOR = {
   smallBusiness: false, // Kleinunternehmer nach § 19 UStG (für Leo noch offen; Polar führt die USt beim Verkauf ohnehin ab)
   vatId: '',         // optional, USt-IdNr.
 };
-export const legalReady = !!(OPERATOR.name && OPERATOR.street && OPERATOR.city && OPERATOR.email);
+/** Seiten verlinken, sobald Name und E-Mail stehen. */
+export const legalReady = !!(OPERATOR.name && OPERATOR.email);
 export const LEGAL_PAGES = ['/impressum', '/datenschutz', '/lizenzbedingungen'] as const;
 
 const en = lang === 'en';
@@ -32,7 +33,6 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
       <p className="kicker">{en ? 'Legal' : 'Rechtliches'}</p>
       <h1>{title}</h1>
       {en && <p className="note">This English version is provided for convenience. If it differs from the German version, the German version applies.</p>}
-      {!legalReady && <p className="legal-draft">{en ? 'Draft: operator details are still missing. This page is not linked yet.' : 'Entwurf: Angaben zum Betreiber fehlen noch. Diese Seite ist noch nicht verlinkt.'}</p>}
       {children}
       <p className="note legal-stand">{en ? 'Last updated' : 'Stand'}: {STAND}</p>
     </div></section>
@@ -40,7 +40,7 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const Address = () => (
-  <p>{op('name', 'Name')}<br />{op('street', en ? 'Street' : 'Straße')}<br />{op('city', en ? 'Postcode and city' : 'PLZ und Ort')}<br />{en ? 'Germany' : OPERATOR.country}</p>
+  <p>{[OPERATOR.name, OPERATOR.street, OPERATOR.city, en ? 'Germany' : OPERATOR.country].filter(Boolean).map((x, i) => <span key={i}>{i > 0 && <br />}{x}</span>)}</p>
 );
 
 function ImpressumDe() {
