@@ -554,6 +554,144 @@ function Features() {
   );
 }
 
+/* ---------- „So kommt der erste Agent“ als App-Fenster im g2-Look ----------
+   Links die vier Schritte als Tabs, rechts ein dunkles Teamwerk-Fenster, das den gewählten Schritt vorspielt.
+   Wechselt alle paar Sekunden von selbst, hält bei Zeiger/Fokus an, ein Klick wählt fest. Bei reduzierter Bewegung kein Wechsel. */
+
+const STEP_MS = 4600;
+const Logo = ({ n }: { n: string }) => <img className="aw-logo" src={`/logos/${n}.png`} alt="" width={18} height={18} loading="lazy" />;
+
+function StepScene({ i }: { i: number }) {
+  if (i === 0) return (
+    <div className="aw-scene">
+      <p className="aw-bot"><MiniFur c="sun" /><span>{t('Was frisst bei euch gerade am meisten Zeit?')}</span></p>
+      <div className="aw-opts">
+        {[[t('Posteingang Vertrieb'), t('Anfragen zu Angeboten machen')], [t('Offene Posten'), t('Zahlungen abgleichen, erinnern')], [t('Bewerbereingang'), t('Bewerbungen sichten, antworten')]].map(([h, p], k) => (
+          <div key={h} className={`aw-opt ${k === 0 ? 'pick' : ''}`} style={{ ['--k' as string]: k }}><b>{h}</b><small>{p}</small><span className="aw-check" aria-hidden="true" /></div>
+        ))}
+      </div>
+    </div>
+  );
+  if (i === 1) return (
+    <div className="aw-scene">
+      <p className="aw-bot"><MiniFur c="teal" /><span>{t('Ich verbinde, was ich für den Vertrieb brauche:')}</span></p>
+      <div className="aw-conns">
+        {[['gmail', 'Gmail', t('Postfach')], ['gdrive', 'Google Drive', t('Vorlagen & alte Angebote')], ['pipedrive', 'Pipedrive', t('Kunden & Deals')]].map(([l, n, d], k) => (
+          <div className="aw-conn" key={l} style={{ ['--k' as string]: k }}><Logo n={l} /><span><b>{n}</b><small>{d}</small></span>
+            <span className="aw-st"><i className="ing">{t('verbinde …')}</i><i className="ed">✓ {t('verbunden')}</i></span></div>
+        ))}
+        <div className="aw-conn kb" style={{ ['--k' as string]: 3 }}><span className="aw-doc" aria-hidden="true" /><span><b>Preisliste_2026.pdf</b><small>{t('ins Wissen übernommen')}</small></span></div>
+      </div>
+    </div>
+  );
+  if (i === 2) return (
+    <div className="aw-scene">
+      <div className="aw-dryhead"><span>{t('Trockenlauf · Tag 3 von 7')}</span><b>{t('nichts gesendet')}</b></div>
+      <div className="aw-dry">
+        {[[t('Angebot an Werkstatt Brandt'), t('Entwurf')], [t('Nachfassen bei Hofmann & Söhne'), t('Entwurf')], [t('Rückfrage an Lena Vogt'), t('Entwurf')]].map(([a, b], k) => (
+          <div className="aw-dryrow" key={a} style={{ ['--k' as string]: k }}><span>{a}</span><small>{b}</small><em>{t('nicht gesendet')}</em></div>
+        ))}
+      </div>
+      <p className="aw-note" style={{ ['--k' as string]: 3 }}>{t('Du korrigierst die Anrede. Er merkt es sich für den Rest der Woche.')}</p>
+    </div>
+  );
+  return (
+    <div className="aw-scene">
+      <div className="aw-live"><span><b>{t('Posteingang Vertrieb')}</b><small>{t('mit Freigabe für alles, was rausgeht')}</small></span><span className="aw-switch" aria-hidden="true"><i /></span></div>
+      <p className="aw-bot late"><MiniFur c="teal" /><span>{t('Neue Anfrage von Werkstatt Brandt. Das Angebot ist fertig.')}</span></p>
+    </div>
+  );
+}
+
+function StepsApp() {
+  const calm = useRef(still()).current;
+  const box = useRef<HTMLDivElement>(null);
+  const [i, setI] = useState(0);
+  const [auto, setAuto] = useState(!calm);
+  const [hold, setHold] = useState(false);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !('IntersectionObserver' in window)) { setSeen(true); return; }
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!auto || hold || !seen) return;
+    const tm = setTimeout(() => setI((n) => (n + 1) % STEPS.length), STEP_MS);
+    return () => clearTimeout(tm);
+  }, [i, auto, hold, seen]);
+  const pick = (k: number) => { setI(k); setAuto(false); };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const k = (i + (e.key === 'ArrowDown' ? 1 : STEPS.length - 1)) % STEPS.length;
+    pick(k); box.current?.querySelector<HTMLButtonElement>(`#st-${k}`)?.focus();
+  };
+  return (
+    <div className={`steps-app ${hold || !seen ? 'hold' : ''} ${auto ? 'auto' : ''}`} ref={box}
+      onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocusCapture={() => setHold(true)} onBlurCapture={() => setHold(false)}>
+      <div className="stepper" role="tablist" aria-label={t('Schritte bis zum ersten Agenten')} aria-orientation="vertical" onKeyDown={onKey}>
+        {STEPS.map(([h, p], k) => (
+          <button key={h} id={`st-${k}`} role="tab" type="button" aria-selected={k === i} aria-controls="steps-panel" tabIndex={k === i ? 0 : -1}
+            className={k === i ? 'on' : k < i ? 'past' : ''} onClick={() => pick(k)}>
+            <span className="n">{k + 1}</span>
+            <span className="st-txt"><b>{h}</b><small>{p}</small></span>
+            {k === i && auto && <i className="st-timer" key={i} style={{ ['--ms' as string]: `${STEP_MS}ms` }} />}
+          </button>
+        ))}
+      </div>
+      <div className="app-win" id="steps-panel" role="tabpanel" aria-labelledby={`st-${i}`}>
+        <div className="aw-bar"><i /><i /><i /><span>Teamwerk</span></div>
+        <div className="aw-body">
+          <aside className="aw-side" aria-hidden="true">
+            <p className="aw-side-h">{t('Chats')}</p>
+            {[['sun', t('Chief')], ['teal', t('Vertrieb')], ['amber', t('Buchhaltung')], ['rose', t('Personal')]].map(([c, n], k) => (
+              <span key={c} className={`aw-chat ${(i === 0 && k === 0) || (i > 0 && k === 1) ? 'on' : ''}`}><MiniFur c={c} />{n}</span>
+            ))}
+          </aside>
+          <div className="aw-main">
+            <div key={i} className="aw-stage">{<StepScene i={i} />}</div>
+            <div className={`aw-composer ${i === 2 ? 'busy' : ''} ${i === 3 ? 'ask' : ''}`} key={`c${i}`}>
+              {i === 2 && <svg className="aw-trace" aria-hidden="true"><rect x="1" y="1" rx="13" pathLength={100} /></svg>}
+              {i === 3 ? <>
+                <span className="aw-ask"><b>{t('Agent Vertrieb möchte senden:')}</b> {t('Angebot an Werkstatt Brandt')}</span>
+                <span className="aw-btns"><span className="aw-ok">{t('Freigeben')}</span><span className="aw-edit">{t('Ändern')}</span></span>
+              </> : <>
+                <span className="aw-ph">{i === 2 ? t('Vertrieb arbeitet im Trockenlauf. Du kannst trotzdem schreiben …') : t('Schreib deinem Team …  @ für Agenten, / für Aktionen')}</span>
+                <span className="aw-send" aria-hidden="true" />
+              </>}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Datenkarte als dunkles App-Panel: Pakete wandern von der Quelle zum Ziel ---------- */
+
+function DataMap() {
+  return (
+    <figure className="dmap">
+      <figcaption className="dmap-h"><span>{t('Datenkarte: was wohin fließt')}</span><span className="dmap-live">{t('live')}</span></figcaption>
+      <ul className="dmap-list">
+        {MAP.map(([from, what, to, where, k, rg], i) => (
+          <li key={i} className={`dmap-row ${k}`} style={{ ['--k' as string]: i }}>
+            <span className="dm-node">{from}</span>
+            <span className="dm-track" aria-hidden="true"><span className="dm-pkt"><i /></span><small>{what}</small></span>
+            <span className="dm-node to">{to}<small>{where}</small></span>
+            <span className={`rg ${k}`}>{rg}</span>
+            <span className="vh">{t('{a} gehen von {b} nach {c} ({d})', { a: what, b: from, c: to, d: rg })}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="dmap-foot">{t('Wo ein Dienst außerhalb der EU nötig ist, steht er offen in der Karte.')}</p>
+    </figure>
+  );
+}
+
 /* ---------- Seite ---------- */
 
 function Landing() {
@@ -646,16 +784,15 @@ function Landing() {
           </div>
         </section>
 
-        <section className="band panel" aria-labelledby="h-steps">
+        <section className="band dark" aria-labelledby="h-steps">
           <div className="frame steps">
+            <p className="kicker">{t('In vier Schritten')}</p>
             <h2 id="h-steps">{t('So kommt der erste Agent in deinen Betrieb')}</h2>
-            <ol className="step-row">
-              {STEPS.map(([h, p], i) => <li key={h}><span className="n">{i + 1}</span><h3>{h}</h3><p>{p}</p></li>)}
-            </ol>
+            <StepsApp />
           </div>
         </section>
 
-        <section className="band" id="daten" aria-labelledby="h-data">
+        <section className="band dark" id="daten" aria-labelledby="h-data">
           <div className="frame data">
             <div className="data-copy">
               <p className="kicker">{t('Datenschutz')}</p>
@@ -664,18 +801,7 @@ function Landing() {
                 {DATA.map(([h, p]) => <li key={h}><strong>{h}.</strong> {p}</li>)}
               </ul>
             </div>
-            <figure className="map">
-              <table>
-                <caption>{t('Datenkarte: was wohin fließt')}</caption>
-                <thead><tr><th scope="col">{t('Von')}</th><th scope="col">{t('Was')}</th><th scope="col">{t('Nach')}</th><th scope="col">{t('Region')}</th></tr></thead>
-                <tbody>
-                  {MAP.map(([from, what, to, where, k, rg], i) => (
-                    <tr key={i}><td>{from}</td><td>{what}</td><td>{to} <small>{where}</small></td><td><span className={`rg ${k}`}>{rg}</span></td></tr>
-                  ))}
-                </tbody>
-              </table>
-              <figcaption>{t('Wo ein Dienst außerhalb der EU nötig ist, steht er offen in der Karte.')}</figcaption>
-            </figure>
+            <DataMap />
           </div>
         </section>
 
