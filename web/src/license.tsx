@@ -8,7 +8,7 @@ export const priceText = (l: Pick<LicenseT, 'price'>) => new Intl.NumberFormat(l
 export const day = (ts: number) => new Date(ts).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
 
 /**
- * Öffnet die Bezahlseite von Stripe. Im Browser im selben Fenster; die Mac- und die iPhone-App öffnen fremde
+ * Öffnet die Bezahlseite von Polar. Im Browser im selben Fenster; die Mac- und die iPhone-App öffnen fremde
  * Adressen von selbst im Browser und bleiben stehen, deshalb fragt die Sperrseite danach regelmäßig nach (useLicense).
  */
 /** Kaufseite für selbst gehostete Server: Dort gibt es nach der Zahlung den Lizenzschlüssel. */

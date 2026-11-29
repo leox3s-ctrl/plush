@@ -271,7 +271,7 @@ function NewPassword({ mode }: { mode: 'recovery' | 'change' }) {
   );
 }
 
-/** Keine Lizenz: kaufen (gehostet über Stripe) oder Schlüssel eintragen (selbst gehostet). Fragt regelmäßig nach, damit die Seite nach dem Kauf von selbst aufgeht. */
+/** Keine Lizenz: kaufen (gehostet über Polar) oder Schlüssel eintragen (selbst gehostet). Fragt regelmäßig nach, damit die Seite nach dem Kauf von selbst aufgeht. */
 function LicenseWall({ lock, email }: { lock: LicenseT; email?: string }) {
   const now = useLicense(true);
   const [busy, setBusy] = useState(false);
@@ -306,7 +306,7 @@ function LicenseWall({ lock, email }: { lock: LicenseT; email?: string }) {
     <Shell title={t('Plush freischalten')} sub={t('Mit der Lizenz geht es sofort los: einmalig {price}, kein Abo, lebenslang.', { price })} foot={foot}>
       {err && <Note n={{ kind: 'err', text: err }} />}
       <button className="btn auth-wide" disabled={busy} onClick={buy}>{t('Lizenz für {price} kaufen', { price })}</button>
-      <p className="auth-hint">{t('Bezahlt wird über Stripe. Danach schaltet sich Plush von selbst frei.')}</p>
+      <p className="auth-hint">{t('Bezahlt wird über Polar. Danach schaltet sich Plush von selbst frei.')}</p>
       <button className="btn ghost auth-wide" onClick={() => void signOut()}>{t('Abmelden')}</button>
     </Shell>
   );

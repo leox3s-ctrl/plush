@@ -12,7 +12,7 @@ Die Anleitung für Kunden steht auf https://useplush.com/installieren (`web/src/
 | Rechner-Image `ghcr.io/leox3s-ctrl/plush-computer` | `computer/Dockerfile`, derselbe Workflow |
 | Start im Container | `deploy/selfhost/entrypoint.sh` |
 | Eigene Konten, Lizenzprüfung | `server/selfhost.ts` (an mit `TEAMWERK_SELFHOST=1`, im Image voreingestellt) |
-| Lizenzverkauf (Stripe → Schlüssel) | `api/license.ts` (Vercel-Funktion), Seite `/lizenz` |
+| Lizenzverkauf (Polar → Schlüssel) | `api/license.ts` (Vercel-Funktion), Seite `/lizenz` |
 | Passwort zurücksetzen | `scripts/passwort.ts`, beim Kunden `plush passwort name@firma.de` |
 
 ## Wie es läuft
@@ -39,7 +39,7 @@ Die Anleitung für Kunden steht auf https://useplush.com/installieren (`web/src/
 ## Einmalig einzurichten
 
 1. Nach dem ersten Lauf von `images.yml`: beide Pakete auf GitHub unter Packages → Package settings → „Public“.
-2. Bei Vercel (Projekt hinter useplush.com): `STRIPE_SECRET_KEY` und `PLUSH_LICENSE_PRIVATE_KEY` (aus `license.env`) setzen.
+2. Bei Vercel (Projekt hinter useplush.com): `POLAR_ACCESS_TOKEN` (Organization Access Token mit `checkouts:write`), `POLAR_PRODUCT_ID` (Produkt „Plush Lizenz“, 10 € einmalig) und `PLUSH_LICENSE_PRIVATE_KEY` (aus `license.env`) setzen. Zum Testen mit Sandbox-Konto zusätzlich `POLAR_API_BASE=https://sandbox-api.polar.sh/v1`.
 
 ## Lokal testen
 

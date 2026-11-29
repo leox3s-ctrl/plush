@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isLicensed, infoOf, trialEnds, validSession } from './license.ts';
+import { isLicensed, infoOf, trialEnds, validSession, polarError } from './license.ts';
 
 const DAY = 86_400_000;
 const now = 1_800_000_000_000;
 
-test('ohne Stripe-Schlüssel ist alles frei', () => {
+test('ohne Polar-Zugang ist alles frei', () => {
   assert.equal(isLicensed({ createdAt: now - 100 * DAY }, now, false, 7), true);
   assert.deepEqual(infoOf({ createdAt: now - 100 * DAY }, now, false, 7), { on: false, price: 10, currency: 'eur', exempt: true, licensed: true, paid: false });
 });
@@ -25,7 +25,7 @@ test('Testzeit läuft ab dem Anlegen, danach gesperrt', () => {
 });
 
 test('gekaufte Lizenz gilt auch nach der Testzeit', () => {
-  const team = { createdAt: now - 400 * DAY, license: { paidAt: now - DAY, session: 'cs_test_abc12345' } };
+  const team = { createdAt: now - 400 * DAY, license: { paidAt: now - DAY, session: '6f1c2e9a-3b4d-4c5e-8f70-1a2b3c4d5e6f' } };
   assert.equal(isLicensed(team, now, true, 7), true);
   const info = infoOf(team, now, true, 7);
   assert.equal(info.paid, true); assert.equal(info.paidAt, now - DAY); assert.equal(info.trialEnds, undefined);
@@ -35,9 +35,16 @@ test('ohne Testzeit sofort gesperrt', () => {
   assert.equal(isLicensed({ createdAt: now }, now, true, 0), false);
 });
 
-test('Kauf-Kennung von Stripe wird geprüft', () => {
-  assert.equal(validSession('cs_test_a1B2c3D4e5'), true);
-  assert.equal(validSession('cs_live_a1B2c3D4e5'), true);
+test('Kauf-Kennung von Polar wird geprüft', () => {
+  assert.equal(validSession('6f1c2e9a-3b4d-4c5e-8f70-1a2b3c4d5e6f'), true);
+  assert.equal(validSession('6F1C2E9A-3B4D-4C5E-8F70-1A2B3C4D5E6F'), true);
   assert.equal(validSession('../v1/customers'), false);
-  assert.equal(validSession('cs_'), false);
+  assert.equal(validSession('cs_test_a1B2c3D4e5'), false);
+  assert.equal(validSession('6f1c2e9a-3b4d-4c5e-8f70-1a2b3c4d5e6f/../x'), false);
+});
+
+test('Fehlertext aus Polar-Antworten', () => {
+  assert.equal(polarError({ detail: 'Not found' }), 'Not found');
+  assert.equal(polarError({ detail: [{ msg: 'field required' }, { msg: 'bad id' }] }), 'field required; bad id');
+  assert.equal(polarError({}), 'Fehler');
 });

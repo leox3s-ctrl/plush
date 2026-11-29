@@ -30,8 +30,8 @@ const rich = (s: string) => s.split(/(<(?:b|em)>.*?<\/(?:b|em)>)/).map((p, i) =>
 /** Harte Fakten unter dem Hero statt Kundenlogos (noch keine zahlenden Kunden, also nichts erfinden). */
 const FACTS = [t('Läuft auf deinem eigenen Server'), t('Freigabe pro Aktion'), t('Mit deinem Claude-Abo oder API-Key'), t('10 € einmalig, lebenslang')];
 
-/** Ein Preis: die Lizenz für eine eigene Installation, einmalig über Stripe (api/license.ts). */
-const LICENSE_ITEMS = [t('Läuft auf deinem Server oder Mac'), t('Alle Funktionen ohne Aufpreis'), t('Lebenslang, kein Abo'), t('Mit deinem Claude-Abo oder API-Key'), t('Sichere Zahlung über Stripe')];
+/** Ein Preis: die Lizenz für eine eigene Installation, einmalig über Polar (api/license.ts). */
+const LICENSE_ITEMS = [t('Läuft auf deinem Server oder Mac'), t('Alle Funktionen ohne Aufpreis'), t('Lebenslang, kein Abo'), t('Mit deinem Claude-Abo oder API-Key'), t('Sichere Zahlung über Polar')];
 
 const FAQ = [
   [t('Was passiert, wenn ein Agent einen Fehler macht?'), t('Alles, was nach außen geht oder etwas verändert, braucht anfangs deine Freigabe. Jede Aktion steht im Protokoll. Macht ein Agent einen Fehler, fällt er in der Probezeit eine Stufe zurück.')],

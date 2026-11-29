@@ -52,7 +52,7 @@ const en: Dict = {
   'Deine Testzeit ist vorbei': 'Your trial is over',
   'Mit der Lizenz geht es sofort weiter: einmalig {price}, kein Abo. Dein Team und deine Daten sind noch da.': 'Buy the license to carry on right away: {price} once, no subscription. Your team and your data are still here.',
   'Lizenz für {price} kaufen': 'Buy license for {price}',
-  'Bezahlt wird über Stripe. Danach schaltet sich Plush von selbst frei.': 'Payment runs through Stripe. Plush unlocks on its own afterwards.',
+  'Bezahlt wird über Polar. Danach schaltet sich Plush von selbst frei.': 'Payment runs through Polar. Plush unlocks on its own afterwards.',
   'Kauf die Lizenz im Hauptfenster, dann geht es hier sofort weiter.': 'Buy the license in the main window, then this carries on right away.',
   'Lizenz': 'License',
   'Lizenz aktiv': 'License active',

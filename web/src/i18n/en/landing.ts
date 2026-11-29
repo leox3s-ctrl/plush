@@ -415,7 +415,7 @@ const en: Dict = {
   'Alle Funktionen ohne Aufpreis': 'All features, no add-ons',
   'Kein Abo, keine Verlängerung': 'No subscription, no renewal',
   'Läuft mit deinem eigenen API-Key': 'Runs on your own API key',
-  'Sichere Zahlung über Stripe': 'Secure payment via Stripe',
+  'Sichere Zahlung über Polar': 'Secure payment via Polar',
   'Ja, das ist der Normalfall: Dein Team läuft mit deinem eigenen API-Key, die Modellkosten rechnest du direkt mit dem Anbieter ab.': "Yes, that's the default: your team runs on your own API key, and you settle model costs directly with the provider.",
   'Was kostet Plush?': 'What does Plush cost?',
   'Du testest 14 Tage kostenlos. Danach kaufst du einmalig die Lizenz für 10 €. Es gibt kein Abo, also auch nichts zu kündigen. Deine Daten bekommst du vollständig als Export.': "You try it free for 14 days. After that you buy the license once for €10. There's no subscription, so nothing to cancel. You get all your data as an export.",

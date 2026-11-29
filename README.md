@@ -75,9 +75,9 @@ durch, auch Live-Updates und die Live-Ansicht. Webhooks und OAuth-Rückwege trag
   Anmeldung des Servers. Composio (`COMPOSIO_API_KEY`) teilen sie sich, mit getrennten Konten.
 - `TEAMWERK_MAX_TEAMS` begrenzt die Zahl weiterer Teams (Dienst: 5), `TEAMWERK_OPEN_SIGNUP=0` schaltet die
   offene Registrierung ab (dann wie früher nur mit Einladung).
-- **Lizenz** (`server/license.ts`): Mit `STRIPE_SECRET_KEY` braucht jedes weitere Team nach der Testzeit
-  (`TEAMWERK_LICENSE_TRIAL_DAYS`, Standard 14 Tage) eine einmalig gekaufte Lizenz (`TEAMWERK_LICENSE_PRICE_CENTS`,
-  Standard 1000 = 10 €). Gekauft wird in der App über Stripe Checkout, der Stand steht in `teams.json`. Ohne Lizenz
+- **Lizenz** (`server/license.ts`): Mit `POLAR_ACCESS_TOKEN` und `POLAR_PRODUCT_ID` braucht jedes weitere Team nach der Testzeit
+  (`TEAMWERK_LICENSE_TRIAL_DAYS`, Standard 0 Tage) eine einmalig gekaufte Lizenz (`TEAMWERK_LICENSE_PRICE_CENTS`,
+  Anzeige, Standard 1000 = 10 €; der Betrag kommt vom Polar-Produkt). Gekauft wird in der App über Polar, der Stand steht in `teams.json`. Ohne Lizenz
   beantwortet das Gateway alles für das Team mit 402 und hält dessen Prozess an. Ohne Schlüssel ist das Lizenzsystem
   aus, das Haupt-Team braucht nie eine Lizenz. Ein Webhook ist nicht nötig.
 

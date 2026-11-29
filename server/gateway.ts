@@ -15,7 +15,7 @@
  *   Empfängeradresse gehört (aus den Datenbanken der Teams gelesen, server/agentmail.ts). Alles andere
  *   (Startseite, Oberfläche) geht an das Haupt-Team.
  *
- * Lizenz (server/license.ts): Mit STRIPE_SECRET_KEY braucht jedes weitere Team nach der Testzeit eine gekaufte Lizenz.
+ * Lizenz (server/license.ts): Mit POLAR_ACCESS_TOKEN und POLAR_PRODUCT_ID braucht jedes weitere Team nach der Testzeit eine gekaufte Lizenz.
  * Ohne sie beantwortet das Gateway alles für dieses Team mit 402 und hält den Prozess an. /api/license* beantwortet es selbst.
  *
  * Das Haupt-Team ist die bisherige Installation: gleicher Datenordner (TEAMWERK_DATA), nichts zieht um.
@@ -78,7 +78,7 @@ let stopping = false;
 /** Umgebung eines Team-Prozesses. Weitere Teams erben keine Schlüssel und kein Abo des Betreibers. */
 function envFor(p: Proc): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(p.port), HOST: '127.0.0.1', TEAMWERK_DATA: p.data };
-  for (const k of Object.keys(env)) if (k.startsWith('STRIPE_') || k.startsWith('TEAMWERK_LICENSE_')) delete env[k];
+  for (const k of Object.keys(env)) if (k.startsWith('POLAR_') || k.startsWith('STRIPE_') || k.startsWith('TEAMWERK_LICENSE_')) delete env[k];
   delete env.TEAMWERK_TEAMS_DIR; delete env.TEAMWERK_MAX_TEAMS; delete env.TEAMWERK_OPEN_SIGNUP; delete env.TEAMWERK_TEAM_PORT;
   // Agenten-Mail: alle Teams teilen sich die Resend-Domain; Kürzel und Doppel prüfen sie über die anderen Datenbanken.
   env.TEAMWERK_MAIN_DATA = MAIN_DATA; env.AGENT_MAIL_TEAMS_DIR = TEAMS_DIR;
@@ -310,7 +310,7 @@ function activate(id: string, lic: License) {
   return true;
 }
 const lastCheck = new Map<string, number>();
-/** Offener Kauf: bei Stripe nachsehen (höchstens alle 4 s je Team), falls die Rückleitung nie ankam. */
+/** Offener Kauf: bei Polar nachsehen (höchstens alle 4 s je Team), falls die Rückleitung nie ankam. */
 async function settlePending(team: Team) {
   if (team.license || !team.pending || Date.now() - (lastCheck.get(team.id) ?? 0) < 4000) return;
   lastCheck.set(team.id, Date.now());
@@ -318,7 +318,7 @@ async function settlePending(team: Team) {
     const r = await checkSession(team.pending);
     if (r.state === 'paid' && r.team === team.id) activate(team.id, r.license);
     else if (r.state === 'expired') { delete team.pending; saveRegistry(); }
-  } catch (e) { fail('Stripe:', (e as Error).message); }
+  } catch (e) { fail('Polar:', (e as Error).message); }
 }
 const originOf = (req: http.IncomingMessage) => {
   const proto = String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim() || 'http';
@@ -328,22 +328,22 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 function donePage(req: http.IncomingMessage, res: http.ServerResponse, ok: boolean) {
   const [title, text, back] = withLang(langOf(req), () => ok
     ? [t('Danke, deine Lizenz ist aktiv.'), t('Du kannst dieses Fenster schließen und in Plush weitermachen.'), t('Zu Plush')]
-    : [t('Die Zahlung ist noch nicht bestätigt.'), t('Sobald Stripe sie bestätigt, wird deine Lizenz von selbst aktiv. Du kannst dieses Fenster schließen.'), t('Zu Plush')]);
+    : [t('Die Zahlung ist noch nicht bestätigt.'), t('Sobald Polar sie bestätigt, wird deine Lizenz von selbst aktiv. Du kannst dieses Fenster schließen.'), t('Zu Plush')]);
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
   res.end(`<!doctype html><html lang="${langOf(req)}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <style>html{color-scheme:dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f0f10;color:#ededee;font:16px/1.5 system-ui,-apple-system,sans-serif}main{max-width:380px;padding:32px 24px;text-align:center}h1{font-size:22px;margin:0 0 8px;letter-spacing:-.02em}p{margin:0 0 24px;color:#a3a3a8}a{display:inline-block;padding:10px 18px;border-radius:10px;background:#ededee;color:#0f0f10;text-decoration:none;font-weight:600}</style>
 <main><h1>${esc(title)}</h1><p>${esc(text)}</p><a href="/app">${esc(back)}</a></main></html>`);
 }
 
-/** /api/license (Stand), /api/license/checkout (Kauf starten), /api/license/done (Rückweg von Stripe, ohne Anmeldung). */
+/** /api/license (Stand), /api/license/checkout (Kauf starten), /api/license/done (Rückweg von Polar, ohne Anmeldung). */
 async function licenseApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL) {
   req.resume();
   const p = url.pathname;
   if (p === '/api/license/done' && req.method === 'GET') {
-    const sid = url.searchParams.get('session_id') ?? '';
+    const sid = url.searchParams.get('checkout_id') ?? '';
     let ok = false;
-    // Welches Team bezahlt hat, sagt Stripe selbst (Metadaten des Kaufs), nicht der Aufrufer.
-    if (licenseOn && validSession(sid)) try { const r = await checkSession(sid); ok = r.state === 'paid' && activate(r.team, r.license); } catch (e) { fail('Stripe:', (e as Error).message); }
+    // Welches Team bezahlt hat, sagt Polar selbst (Metadaten des Kaufs), nicht der Aufrufer.
+    if (licenseOn && validSession(sid)) try { const r = await checkSession(sid); ok = r.state === 'paid' && activate(r.team, r.license); } catch (e) { fail('Polar:', (e as Error).message); }
     return donePage(req, res, ok);
   }
   const h = req.headers.authorization;
@@ -360,12 +360,11 @@ async function licenseApi(req: http.IncomingMessage, res: http.ServerResponse, u
     if (!licenseOn || !team) return sendJson(res, 400, tr(req, 'Dieses Team braucht keine Lizenz.'));
     if (team.license) return sendData(res, 200, { ...infoOf(team), url: null });
     try {
-      const lang = langOf(req);
-      const s = await createCheckout({ team: team.id, email, origin: originOf(req), lang, name: withLang(lang, () => t('Plush-Lizenz')) });
+      const s = await createCheckout({ team: team.id, email, origin: originOf(req) });
       team.pending = s.id; saveRegistry();
       return sendData(res, 200, { url: s.url });
     } catch (e) {
-      fail('Stripe:', (e as Error).message);
+      fail('Polar:', (e as Error).message);
       return sendJson(res, 502, tr(req, 'Die Bezahlseite ließ sich gerade nicht öffnen. Versuch es gleich noch einmal.'));
     }
   }
@@ -417,7 +416,7 @@ server.on('upgrade', async (req, socket, head) => {
 
 // Alle Teams laufen dauerhaft: Automationen, Telegram und LinkedIn-Abfragen brauchen den Prozess auch ohne offenen Browser.
 for (const p of procs.values()) void start(p).catch((e) => { if (!(e instanceof Locked)) fail(`${p.id || 'Haupt-Team'} startet nicht:`, e.message); });
-log(licenseOn ? `Lizenz an: ${(PRICE_CENTS / 100).toFixed(2)} € einmalig je Team, ${TRIAL_DAYS} Tage Testzeit` : 'Lizenz aus (kein STRIPE_SECRET_KEY): alle Teams laufen ohne Kauf.');
+log(licenseOn ? `Lizenz an: ${(PRICE_CENTS / 100).toFixed(2)} € einmalig je Team, ${TRIAL_DAYS} Tage Testzeit` : 'Lizenz aus (POLAR_ACCESS_TOKEN oder POLAR_PRODUCT_ID fehlt): alle Teams laufen ohne Kauf.');
 startHelpNotify(log);
 if (!SUPA) log('Ohne SUPABASE_URL gibt es keine Anmeldung, alles geht an das Haupt-Team.');
 server.listen(PORT, HOST, () => log(`läuft auf http://${HOST}:${PORT} · Haupt-Team auf ${FIRST_PORT} · ${teams.length} weitere Teams · neue Konten ${OPEN ? `bekommen ein eigenes Team (höchstens ${MAX})` : 'brauchen eine Einladung'}`));

@@ -1,26 +1,33 @@
 /**
  * Lizenzverkauf auf useplush.com (Vercel-Funktionen): einmal 10 €, dafür ein Schlüssel für die eigene Installation.
+ * Bezahlt wird über Polar (polar.sh). Polar ist Händler (Merchant of Record): Umsatzsteuer und Rechnung laufen dort.
  * Der Schlüssel ist PLUSH1.<daten>.<Ed25519-Signatur>; geprüft wird er offline in server/selfhost.ts.
- * POST /api/license {lang?}        → { url } der Stripe-Bezahlseite, danach /lizenz?session_id=…
- * GET  /api/license?session_id=cs_… → { state, key, email }, sobald Stripe den Kauf als bezahlt meldet.
- * Env bei Vercel: STRIPE_SECRET_KEY, PLUSH_LICENSE_PRIVATE_KEY (base64 PKCS8), optional STRIPE_PRICE_ID, PLUSH_LICENSE_PRICE_CENTS.
+ * POST /api/license {lang?}            → { url } der Polar-Bezahlseite, danach /lizenz?checkout_id=…
+ * GET  /api/license?checkout_id=<uuid> → { state, key, email }, sobald Polar den Kauf als bezahlt meldet.
+ * Env bei Vercel: POLAR_ACCESS_TOKEN (Organization Access Token, checkouts:write), POLAR_PRODUCT_ID (Produkt mit 10 € einmalig),
+ * PLUSH_LICENSE_PRIVATE_KEY (base64 PKCS8). Zum Testen optional POLAR_API_BASE=https://sandbox-api.polar.sh/v1.
+ * Den Betrag legt das Produkt bei Polar fest.
  * Es wird nichts gespeichert: Derselbe Kauf ergibt immer denselben Schlüssel (Ed25519 ist deterministisch).
  */
 import { createPrivateKey, sign } from 'node:crypto';
 
-const PRICE_CENTS = Math.round(Number(process.env.PLUSH_LICENSE_PRICE_CENTS ?? 1000)) || 1000;
+const API = process.env.POLAR_API_BASE?.trim().replace(/\/+$/, '') || 'https://api.polar.sh/v1';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function stripe(method: 'GET' | 'POST', path: string, form?: Record<string, string>): Promise<any> {
-  const key = process.env.STRIPE_SECRET_KEY?.trim();
+async function polar(method: 'GET' | 'POST', path: string, body?: unknown): Promise<any> {
+  const key = process.env.POLAR_ACCESS_TOKEN?.trim();
   if (!key) throw new Error('Der Verkauf ist noch nicht eingerichtet.');
-  const r = await fetch(`https://api.stripe.com/v1${path}`, {
+  const r = await fetch(`${API}${path}`, {
     method,
-    headers: { authorization: `Bearer ${key}`, ...(form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}) },
-    body: form ? new URLSearchParams(form).toString() : undefined,
+    headers: { authorization: `Bearer ${key}`, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(15_000),
   });
   const j: any = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`Stripe ${r.status}: ${j?.error?.message ?? 'Fehler'}`);
+  if (!r.ok) {
+    const msg = typeof j?.detail === 'string' ? j.detail : Array.isArray(j?.detail) ? j.detail.map((d: any) => d?.msg).filter(Boolean).join('; ') : '';
+    throw new Error(`Polar ${r.status}: ${msg || 'Fehler'}`);
+  }
   return j;
 }
 
@@ -36,18 +43,15 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 export async function POST(req: Request) {
   const origin = new URL(req.url).origin;
-  const b = (await req.json().catch(() => ({}))) as { lang?: string };
-  const lang = b.lang === 'en' ? 'en' : 'de';
-  const item: Record<string, string> = process.env.STRIPE_PRICE_ID
-    ? { 'line_items[0][price]': process.env.STRIPE_PRICE_ID }
-    : { 'line_items[0][price_data][currency]': 'eur', 'line_items[0][price_data][unit_amount]': String(PRICE_CENTS), 'line_items[0][price_data][product_data][name]': lang === 'en' ? 'Plush lifetime license' : 'Plush Lizenz (lebenslang)' };
+  const product = process.env.POLAR_PRODUCT_ID?.trim();
   try {
-    const s = await stripe('POST', '/checkout/sessions', {
-      mode: 'payment', 'line_items[0][quantity]': '1', ...item, locale: lang,
-      success_url: `${origin}/lizenz?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/#preise`,
-      'metadata[product]': 'plush-selfhost',
+    if (!product) throw new Error('Der Verkauf ist noch nicht eingerichtet.');
+    const s = await polar('POST', '/checkouts/', {
+      products: [product],
+      success_url: `${origin}/lizenz?checkout_id={CHECKOUT_ID}`,
+      metadata: { product: 'plush-selfhost' },
     });
+    if (!s.url) throw new Error('Polar hat keine Bezahlseite geliefert.');
     return json({ url: s.url });
   } catch (e) {
     return json({ error: (e as Error).message }, 502);
@@ -55,14 +59,16 @@ export async function POST(req: Request) {
 }
 
 export async function GET(req: Request) {
-  const id = new URL(req.url).searchParams.get('session_id') ?? '';
-  if (!/^cs_[A-Za-z0-9_]{8,200}$/.test(id)) return json({ error: 'Unbekannter Kauf.' }, 400);
+  const id = new URL(req.url).searchParams.get('checkout_id') ?? '';
+  if (!UUID.test(id)) return json({ error: 'Unbekannter Kauf.' }, 400);
   try {
-    const s = await stripe('GET', `/checkout/sessions/${encodeURIComponent(id)}`);
+    const s = await polar('GET', `/checkouts/${encodeURIComponent(id)}`);
     if (s.metadata?.product !== 'plush-selfhost') return json({ error: 'Unbekannter Kauf.' }, 404);
-    if (s.payment_status !== 'paid') return json({ state: s.status === 'expired' ? 'expired' : 'open' });
-    const email = s.customer_details?.email ?? undefined;
-    return json({ state: 'paid', email, key: licenseKey(s.id, email, s.created) });
+    // „confirmed“ heißt nur: auf Bezahlen geklickt. Bezahlt ist erst „succeeded“.
+    if (s.status !== 'succeeded') return json({ state: s.status === 'expired' || s.status === 'failed' ? 'expired' : 'open' });
+    const email = s.customer_email ?? undefined;
+    const created = Math.floor((Date.parse(s.created_at) || 0) / 1000);
+    return json({ state: 'paid', email, key: licenseKey(s.id, email, created) });
   } catch (e) {
     return json({ error: (e as Error).message }, 502);
   }

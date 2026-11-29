@@ -7,7 +7,7 @@ import { t, lang } from './i18n';
 export const INSTALL_CMD = 'curl -fsSL https://useplush.com/install.sh | sudo bash';
 export const INSTALL_CMD_MAC = 'curl -fsSL https://useplush.com/install.sh | bash';
 
-/** Stripe-Bezahlseite öffnen (api/license.ts). */
+/** Polar-Bezahlseite öffnen (api/license.ts). */
 export async function buyLicense(): Promise<void> {
   const r = await fetch('/api/license', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lang }) });
   const j = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
@@ -135,15 +135,15 @@ export function Confetti() {
 type KeyState = { state: 'paid'; key: string; email?: string } | { state: 'open' | 'expired' } | { error: string };
 
 export function LicensePage() {
-  const session = new URLSearchParams(location.search).get('session_id');
+  const session = new URLSearchParams(location.search).get('checkout_id');
   const [res, setRes] = useState<KeyState | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => {
     if (!session) return;
     let n = 0, off = false;
-    // Stripe meldet die Zahlung manchmal erst Sekunden nach der Rückkehr: kurz nachfragen.
-    const load = () => void fetch(`/api/license?session_id=${encodeURIComponent(session)}`).then((r) => r.json()).then((j: KeyState) => {
+    // Polar meldet die Zahlung manchmal erst Sekunden nach der Rückkehr: kurz nachfragen.
+    const load = () => void fetch(`/api/license?checkout_id=${encodeURIComponent(session)}`).then((r) => r.json()).then((j: KeyState) => {
       if (off) return;
       setRes(j);
       if ('state' in j && j.state === 'open' && ++n < 20) setTimeout(load, 3000);
@@ -174,7 +174,7 @@ export function LicensePage() {
         <p className="lede">{t('Er gilt lebenslang für eine Plush-Installation. Speicher ihn gut ab: Diese Seite ist der einzige Ort, an dem er steht.')}</p>
         <Cmd>{res.key}</Cmd>
         <div className="cta"><button className="btn light" onClick={() => save(res.key)}>{t('Als Datei speichern')}</button><a className="btn dark" href="/installieren">{t('Weiter zur Installation')}</a></div>
-        {res.email && <p className="note">{t('Gekauft mit {email}. Die Quittung kommt von Stripe per Mail.', { email: res.email })}</p>}
+        {res.email && <p className="note">{t('Gekauft mit {email}. Die Quittung kommt von Polar per Mail.', { email: res.email })}</p>}
       </>}
     </div></section>
   );
@@ -191,7 +191,7 @@ export function LicensePage() {
             <button className="btn dark lic-buy" onClick={buy} disabled={busy}>{busy ? t('Einen Moment …') : <>{t('Lizenz für 10 € kaufen')} <span className="arrow">→</span></>}</button>
             <a className="btn light" href="/installieren">{t('Erst die Anleitung lesen')}</a>
           </div>
-          <p className="lic-safe lic-rise" style={{ '--i': 4 } as CSSProperties}>{t('Sicher bezahlt über Stripe · Schlüssel sofort auf dieser Seite')}</p>
+          <p className="lic-safe lic-rise" style={{ '--i': 4 } as CSSProperties}>{t('Sicher bezahlt über Polar · Schlüssel sofort auf dieser Seite')}</p>
         </div>
         <LicenseCard />
       </div>
@@ -209,7 +209,7 @@ export function LicensePage() {
       <div className="lic-steps">
         <h2>{t('So geht es weiter')}</h2>
         <ol>
-          <li style={{ '--i': 0 } as CSSProperties}><b>{t('Bezahlen')}</b><span>{t('Kurz und sicher über Stripe.')}</span></li>
+          <li style={{ '--i': 0 } as CSSProperties}><b>{t('Bezahlen')}</b><span>{t('Kurz und sicher über Polar.')}</span></li>
           <li style={{ '--i': 1 } as CSSProperties}><b>{t('Schlüssel abholen')}</b><span>{t('Er erscheint direkt danach hier. Speicher ihn als Datei.')}</span></li>
           <li style={{ '--i': 2 } as CSSProperties}><b>{t('Plush einrichten')}</b><span>{t('Installieren, Schlüssel eintragen, fertig. Etwa 15 Minuten.')}</span></li>
         </ol>
