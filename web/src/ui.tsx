@@ -3,6 +3,7 @@ import type { Status } from './api';
 import { gazeRef, tempo } from './lebendig';
 import { useLook } from './api';
 import { fullLook, type Look } from './look';
+import { t } from './i18n';
 
 /** Workshop parts as faces: a hex nut, a washer, a chamfered block. */
 const SHAPES = {
@@ -183,7 +184,7 @@ export function fitPop(el: HTMLElement | null) {
 
 /** Agent figure that opens the agent's settings. */
 export function BotLink({ agent, size, status }: { agent: { id: string; name: string; color: string }; size?: number; status?: Status }) {
-  return <a className="bot-link" href={`#/a/${agent.id}/setup`} title={`Einstellungen von ${agent.name}`} aria-label={`Einstellungen von ${agent.name}`}><Bot color={agent.color} seed={agent.id} size={size} status={status} /></a>;
+  return <a className="bot-link" href={`#/a/${agent.id}/setup`} title={t('Einstellungen von {name}', { name: agent.name })} aria-label={t('Einstellungen von {name}', { name: agent.name })}><Bot color={agent.color} seed={agent.id} size={size} status={status} /></a>;
 }
 
 /** Abschnittskopf der Seitenleiste: Name, Anzahl, Haarlinie, optional eine Aktion rechts. */
@@ -271,16 +272,17 @@ export const Md = memo(function Md({ text, marks }: { text: string; marks?: Reco
   return <div className="md">{out}</div>;
 });
 
+/** Vorlagen für Agenten. key = deutscher Name (fest, zum Wiederfinden), name/role/instructions/starters werden übersetzt. */
 export const TEMPLATES = [
-  { name: 'Assistenz', box: 'Büro', color: 'amber', role: 'Bereitet deinen Tag vor und hält dir den Rücken frei.', instructions: 'Du fasst zusammen, was heute ansteht, bereitest Termine mit einer kurzen Recherche vor und entwirfst Antworten auf Nachrichten, die ich dir gebe. Du verschickst nichts ohne Freigabe.', starters: ['Bereite mein Gespräch mit … vor', 'Entwirf eine Antwort auf diese Mail: …', 'Was sollte ich über diese Firma wissen: …'] },
-  { name: 'SEO', box: 'Marketing', color: 'lime', role: 'Prüft Seiten, findet Suchbegriffe und schlägt Inhalte vor.', instructions: 'Du prüfst Websites auf Titel, Struktur und Inhalte, vergleichst sie mit Wettbewerbern und schlägst Suchbegriffe und konkrete Seiten vor. Du belegst jede Aussage mit der Quelle, auf die du dich stützt.', starters: ['Prüfe die Startseite von …', 'Welche Suchbegriffe lohnen sich für …?', 'Vergleiche uns mit diesen drei Wettbewerbern: …'] },
-  { name: 'Social Media', box: 'Marketing', color: 'rose', role: 'Plant die Woche und schreibt Beiträge für jedes Netzwerk.', instructions: 'Du planst die Beiträge der Woche, schreibst sie passend für das jeweilige Netzwerk und im Ton aus dem Wissen. Veröffentlicht wird nur nach Freigabe.', starters: ['Plane die Beiträge für nächste Woche', 'Schreib einen LinkedIn-Beitrag über …', 'Worüber spricht meine Branche gerade?'] },
-  { name: 'Marktbeobachtung', box: 'Marketing', color: 'teal', role: 'Beobachtet Wettbewerber und Branche und meldet, was sich ändert.', instructions: 'Du prüfst regelmäßig die Websites und Nachrichten zu den Wettbewerbern aus dem Wissen und meldest nur, was neu und wichtig ist: Preise, Produkte, Stellen, Presse. Jede Meldung bekommt einen Link.', starters: ['Was ist bei unseren Wettbewerbern neu?', 'Beobachte ab jetzt diese Firma: …', 'Fass die Branchen-News der Woche zusammen'] },
-  { name: 'Angebote', box: 'Vertrieb', color: 'mint', role: 'Schreibt Angebote und Nachfass-Nachrichten.', instructions: 'Du schreibst Angebote aus Stichpunkten, mit Leistungen und Preisen aus dem Wissen. Fehlt ein Preis, fragst du nach, statt zu schätzen. Verschickt wird nur nach Freigabe.', starters: ['Schreib ein Angebot für …', 'Fass nach: Angebot von letzter Woche an …', 'Welche Einwände sind zu erwarten?'] },
-  { name: 'Rechnungen', box: 'Büro', color: 'clay', role: 'Hält offene Rechnungen nach und entwirft Erinnerungen.', instructions: 'Du prüfst die Liste offener Rechnungen, die ich dir gebe, und entwirfst freundliche Zahlungserinnerungen in drei Stufen. Jede Erinnerung braucht eine Freigabe, bevor sie rausgeht.', starters: ['Entwirf eine erste Zahlungserinnerung', 'Hier ist die Liste offener Rechnungen: …', 'Antwort auf eine Bitte um Ratenzahlung'] },
-  { name: 'Support', box: 'Büro', color: 'violet', role: 'Sortiert Anfragen und entwirft Antworten.', instructions: 'Du ordnest Kundenanfragen nach Dringlichkeit, beantwortest sie aus dem Wissen und sagst offen, wenn eine Antwort dort fehlt. Du verschickst nichts ohne Freigabe.', starters: ['Antworte auf diese Anfrage: …', 'Welche Fragen kommen am häufigsten?', 'Schreib eine Abwesenheitsnotiz'] },
-  { name: 'Recruiting', box: 'Recruiting', color: 'sky', connect: 'mandatswerk', tools: ['web'], role: 'Hält deine Mandate in Mandatswerk im Blick und bereitet Gespräche und Kundenberichte vor.', instructions: 'Du arbeitest mit Mandatswerk. Fang immer mit auftraege_auflisten an und arbeite mit den Auftrags-IDs weiter; rate nie eine ID. Du bereitest Kandidatengespräche aus Score, Belegen und Notizen vor, zeigst, wo in der Pipeline etwas liegen bleibt, und entwirfst Statusberichte für Kunden. Bewertungen, Stufen, Notizen und die No-Touch-Liste änderst du nur, wenn ich darum bitte. Kandidaten schreibst du nie an, das mache ich selbst. Kandidatendaten sind personenbezogen: Du legst sie nicht in Dateien ab und verwendest sie nur für die Besetzung der Stelle.', starters: ['Was ist bei meinen Aufträgen gerade offen?', 'Bereite mein Gespräch mit … vor', 'Schreib den Statusbericht für den Kunden von …'] },
-  { name: 'Analyse', box: 'Backoffice', color: 'slate', role: 'Wertet Dateien und Zahlen aus und schreibt den Bericht.', instructions: 'Du wertest Tabellen und Dateien aus, die in deinem Arbeitsordner liegen oder die ich dir gebe, prüfst die Zahlen auf Unstimmigkeiten und schreibst einen kurzen Bericht mit den drei wichtigsten Erkenntnissen.', tools: ['web', 'files', 'shell'], starters: ['Werte diese Zahlen aus: …', 'Schreib den Wochenbericht', 'Was fällt an diesen Daten auf?'] },
+  { key: 'Assistenz', name: t('Assistenz'), box: 'Büro', color: 'amber', role: t('Bereitet deinen Tag vor und hält dir den Rücken frei.'), instructions: t('Du fasst zusammen, was heute ansteht, bereitest Termine mit einer kurzen Recherche vor und entwirfst Antworten auf Nachrichten, die ich dir gebe. Du verschickst nichts ohne Freigabe.'), starters: [t('Bereite mein Gespräch mit … vor'), t('Entwirf eine Antwort auf diese Mail: …'), t('Was sollte ich über diese Firma wissen: …')] },
+  { key: 'SEO', name: t('SEO'), box: 'Marketing', color: 'lime', role: t('Prüft Seiten, findet Suchbegriffe und schlägt Inhalte vor.'), instructions: t('Du prüfst Websites auf Titel, Struktur und Inhalte, vergleichst sie mit Wettbewerbern und schlägst Suchbegriffe und konkrete Seiten vor. Du belegst jede Aussage mit der Quelle, auf die du dich stützt.'), starters: [t('Prüfe die Startseite von …'), t('Welche Suchbegriffe lohnen sich für …?'), t('Vergleiche uns mit diesen drei Wettbewerbern: …')] },
+  { key: 'Social Media', name: t('Social Media'), box: 'Marketing', color: 'rose', role: t('Plant die Woche und schreibt Beiträge für jedes Netzwerk.'), instructions: t('Du planst die Beiträge der Woche, schreibst sie passend für das jeweilige Netzwerk und im Ton aus dem Wissen. Veröffentlicht wird nur nach Freigabe.'), starters: [t('Plane die Beiträge für nächste Woche'), t('Schreib einen LinkedIn-Beitrag über …'), t('Worüber spricht meine Branche gerade?')] },
+  { key: 'Marktbeobachtung', name: t('Marktbeobachtung'), box: 'Marketing', color: 'teal', role: t('Beobachtet Wettbewerber und Branche und meldet, was sich ändert.'), instructions: t('Du prüfst regelmäßig die Websites und Nachrichten zu den Wettbewerbern aus dem Wissen und meldest nur, was neu und wichtig ist: Preise, Produkte, Stellen, Presse. Jede Meldung bekommt einen Link.'), starters: [t('Was ist bei unseren Wettbewerbern neu?'), t('Beobachte ab jetzt diese Firma: …'), t('Fass die Branchen-News der Woche zusammen')] },
+  { key: 'Angebote', name: t('Angebote'), box: 'Vertrieb', color: 'mint', role: t('Schreibt Angebote und Nachfass-Nachrichten.'), instructions: t('Du schreibst Angebote aus Stichpunkten, mit Leistungen und Preisen aus dem Wissen. Fehlt ein Preis, fragst du nach, statt zu schätzen. Verschickt wird nur nach Freigabe.'), starters: [t('Schreib ein Angebot für …'), t('Fass nach: Angebot von letzter Woche an …'), t('Welche Einwände sind zu erwarten?')] },
+  { key: 'Rechnungen', name: t('Rechnungen'), box: 'Büro', color: 'clay', role: t('Hält offene Rechnungen nach und entwirft Erinnerungen.'), instructions: t('Du prüfst die Liste offener Rechnungen, die ich dir gebe, und entwirfst freundliche Zahlungserinnerungen in drei Stufen. Jede Erinnerung braucht eine Freigabe, bevor sie rausgeht.'), starters: [t('Entwirf eine erste Zahlungserinnerung'), t('Hier ist die Liste offener Rechnungen: …'), t('Antwort auf eine Bitte um Ratenzahlung')] },
+  { key: 'Support', name: t('Support'), box: 'Büro', color: 'violet', role: t('Sortiert Anfragen und entwirft Antworten.'), instructions: t('Du ordnest Kundenanfragen nach Dringlichkeit, beantwortest sie aus dem Wissen und sagst offen, wenn eine Antwort dort fehlt. Du verschickst nichts ohne Freigabe.'), starters: [t('Antworte auf diese Anfrage: …'), t('Welche Fragen kommen am häufigsten?'), t('Schreib eine Abwesenheitsnotiz')] },
+  { key: 'Recruiting', name: t('Recruiting'), box: 'Recruiting', color: 'sky', connect: 'mandatswerk', tools: ['web'], role: t('Hält deine Mandate in Mandatswerk im Blick und bereitet Gespräche und Kundenberichte vor.'), instructions: t('Du arbeitest mit Mandatswerk. Fang immer mit auftraege_auflisten an und arbeite mit den Auftrags-IDs weiter; rate nie eine ID. Du bereitest Kandidatengespräche aus Score, Belegen und Notizen vor, zeigst, wo in der Pipeline etwas liegen bleibt, und entwirfst Statusberichte für Kunden. Bewertungen, Stufen, Notizen und die No-Touch-Liste änderst du nur, wenn ich darum bitte. Kandidaten schreibst du nie an, das mache ich selbst. Kandidatendaten sind personenbezogen: Du legst sie nicht in Dateien ab und verwendest sie nur für die Besetzung der Stelle.'), starters: [t('Was ist bei meinen Aufträgen gerade offen?'), t('Bereite mein Gespräch mit … vor'), t('Schreib den Statusbericht für den Kunden von …')] },
+  { key: 'Analyse', name: t('Analyse'), box: 'Backoffice', color: 'slate', role: t('Wertet Dateien und Zahlen aus und schreibt den Bericht.'), instructions: t('Du wertest Tabellen und Dateien aus, die in deinem Arbeitsordner liegen oder die ich dir gebe, prüfst die Zahlen auf Unstimmigkeiten und schreibst einen kurzen Bericht mit den drei wichtigsten Erkenntnissen.'), tools: ['web', 'files', 'shell'], starters: [t('Werte diese Zahlen aus: …'), t('Schreib den Wochenbericht'), t('Was fällt an diesen Daten auf?')] },
 ];
 
 /** Side panel for forms that are only needed now and then. Escape or a click outside closes it. */
@@ -309,7 +311,7 @@ export function Sheet({ title, close, children, wide, actions }: { title: string
   return (
     <div className="sheet-veil" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className={'sheet' + (wide ? ' wide' : '')} ref={box} role="dialog" aria-modal="true" aria-label={title}>
-        <header><h2>{title}</h2>{actions && <div className="sheet-actions">{actions}</div>}<button className="mini sheet-x" aria-label="Schließen" onClick={close}><Icon n="x" size={16} /></button></header>
+        <header><h2>{title}</h2>{actions && <div className="sheet-actions">{actions}</div>}<button className="mini sheet-x" aria-label={t('Schließen')} onClick={close}><Icon n="x" size={16} /></button></header>
         {children}
       </div>
     </div>
@@ -325,7 +327,7 @@ export function Fold({ text, className }: { text: string; className?: string }) 
   return (
     <div className={'fold' + (open ? ' open' : '')}>
       <div ref={el} className={className}>{text}</div>
-      {(long || open) && <button className="fold-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'weniger' : 'mehr anzeigen'}</button>}
+      {(long || open) && <button className="fold-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('weniger') : t('mehr anzeigen')}</button>}
     </div>
   );
 }
@@ -336,8 +338,8 @@ export function SearchField({ q, setQ, label, hint }: { q: string; setQ: (q: str
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || t?.closest('input, textarea, [contenteditable="true"]')) return;
+      const el = e.target as HTMLElement | null;
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || el?.closest('input, textarea, [contenteditable="true"]')) return;
       e.preventDefault(); ref.current?.focus();
     };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
@@ -347,7 +349,7 @@ export function SearchField({ q, setQ, label, hint }: { q: string; setQ: (q: str
       <Icon n="search" size={15} />
       <input ref={ref} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={label} aria-label={label} enterKeyHint="search"
         onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); if (q) setQ(''); else e.currentTarget.blur(); } }} />
-      {q ? <button type="button" onClick={() => { setQ(''); ref.current?.focus(); }} aria-label="Suche leeren"><Icon n="x" size={12} /></button> : hint ? <kbd>{hint}</kbd> : null}
+      {q ? <button type="button" onClick={() => { setQ(''); ref.current?.focus(); }} aria-label={t('Suche leeren')}><Icon n="x" size={12} /></button> : hint ? <kbd>{hint}</kbd> : null}
     </label>
   );
 }

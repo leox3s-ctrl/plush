@@ -14,6 +14,7 @@
  * → Formular mit dem Code absenden → /feed.
  */
 import { constants, publicEncrypt, randomUUID } from 'node:crypto';
+import { t } from './i18n/index.ts';
 
 const BASE = 'https://www.linkedin.com';
 const TIMEOUT = 45000;
@@ -31,7 +32,8 @@ export type LoginStep =
 export class LoginError extends Error {
   constructor(msg: string, public retry = false) { super(msg); }
 }
-const ERR = {
+// Erst beim Werfen übersetzen (Sprache hängt an der Anfrage).
+const ERR_DE = {
   net: 'LinkedIn ist gerade nicht erreichbar. Versuch es gleich noch einmal.',
   wrong: 'E-Mail oder Passwort stimmt nicht.',
   code: 'Der Code stimmt nicht oder ist abgelaufen. Prüf die E-Mail von LinkedIn und gib den neuesten Code ein.',
@@ -42,6 +44,8 @@ const ERR = {
   expired: 'Die Anmeldung hat zu lange gedauert. Fang noch einmal mit E-Mail und Passwort an.',
   app: 'Die Bestätigung in der LinkedIn-App ist noch nicht angekommen. Tipp in der App auf „Ja, ich bin es“ und versuch es dann noch einmal.',
 };
+const ERR = Object.fromEntries(Object.keys(ERR_DE).map((k) => [k, ''])) as Record<keyof typeof ERR_DE, string>;
+for (const k of Object.keys(ERR_DE) as (keyof typeof ERR_DE)[]) Object.defineProperty(ERR, k, { get: () => t(ERR_DE[k]) });
 
 // ---------------- Cookies ----------------
 class Jar {
@@ -274,7 +278,7 @@ async function authenticate(key: string, f: Flow, body: string, requestId: strin
 
 /** Step 1: e-mail and password. key = connector id. The password is used for this one request and then dropped. */
 export async function startPasswordLogin(key: string, email: string, password: string): Promise<LoginStep> {
-  if (!email.trim() || !password) throw new LoginError('E-Mail und Passwort fehlen.');
+  if (!email.trim() || !password) throw new LoginError(t('E-Mail und Passwort fehlen.'));
   flows.delete(key);
   const f: Flow = { jar: new Jar(), headers: new Headers(), path: '/login', at: Date.now() };
   let path = '/login', r: Res | null = null;
@@ -302,8 +306,8 @@ export async function submitLoginCode(key: string, code: string): Promise<LoginS
   const f = flows.get(key);
   if (!f?.form || Date.now() - f.at > TTL) { flows.delete(key); throw new LoginError(ERR.expired); }
   const pin = code.replace(/\s+/g, '');
-  if (!/^\d{6}$/.test(pin)) throw new LoginError('Der Code hat sechs Ziffern.');
-  if (f.form.via === 'app') throw new LoginError('Hier wartet LinkedIn auf die Bestätigung in der App, nicht auf einen Code.');
+  if (!/^\d{6}$/.test(pin)) throw new LoginError(t('Der Code hat sechs Ziffern.'));
+  if (f.form.via === 'app') throw new LoginError(t('Hier wartet LinkedIn auf die Bestätigung in der App, nicht auf einen Code.'));
   return submitForm(key, f, [...f.form.fields, ['pin', pin]]);
 }
 
@@ -311,7 +315,7 @@ export async function submitLoginCode(key: string, code: string): Promise<LoginS
 export async function confirmAppLogin(key: string): Promise<LoginStep> {
   const f = flows.get(key);
   if (!f?.form || Date.now() - f.at > TTL) { flows.delete(key); throw new LoginError(ERR.expired); }
-  if (f.form.via !== 'app') throw new LoginError('Hier wartet LinkedIn auf einen Code.');
+  if (f.form.via !== 'app') throw new LoginError(t('Hier wartet LinkedIn auf einen Code.'));
   const fields: [string, string][] = [...f.form.fields.filter(([n]) => n !== 'recognizedDevice' && n !== 'userResponse'), ['recognizedDevice', 'true'], ['userResponse', '']];
   const fd = new FormData();
   for (const [n, v] of fields) fd.append(n, v);

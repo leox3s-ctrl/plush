@@ -41,7 +41,7 @@ final class Actions {
             // Der Seite Zeit für die Anfrage an den Server lassen.
             try? await Task.sleep(for: .seconds(3))
         } else if app.applicationState != .active {
-            await Notifier.shared.postPlain(title: "Antwort noch nicht gesendet", body: "Öffne Teamwerk, dann geht sie raus.")
+            await Notifier.shared.postPlain(title: L("Antwort noch nicht gesendet", "Reply not sent yet"), body: L("Öffne Teamwerk, dann geht sie raus.", "Open Plush to send it."))
         }
         if task != .invalid { app.endBackgroundTask(task) }
     }

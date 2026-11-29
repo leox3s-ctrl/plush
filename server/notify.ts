@@ -6,13 +6,14 @@
 import { db, upsert, log, secrets, quietNow, type Approval } from './store.ts';
 import { decide } from './runtime.ts';
 import { onTgMessage, onTgCallback, chatApproval, ensureCommands } from './telegram.ts';
+import { t } from './i18n/index.ts';
 
 type TgResponse = { ok: boolean; result?: any; error_code?: number; description?: string };
 type Button = { text: string; data: string };
 
 const TOKEN_RE = /^\d{5,}:[A-Za-z0-9_-]{20,}$/;
 /** Looks like a bot token from @BotFather (checked before saving, so a typo shows up right away). */
-export const tokenOk = (t: string) => TOKEN_RE.test(t);
+export const tokenOk = (s: string) => TOKEN_RE.test(s);
 export const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n).trimEnd() + ' …' : s);
 const token = () => secrets().telegramToken?.trim() || '';
@@ -26,16 +27,16 @@ export class TgError extends Error {
 /** Lokal (ohne NODE_ENV=production) bleibt Telegram aus: Ein zweiter Server mit demselben Bot-Token würde dem
  *  Live-Server Nachrichten wegschnappen (409) und Freigaben doppelt aufs Handy schicken. Zum Testen: TEAMWERK_TELEGRAM=1. */
 export const TELEGRAM_OFF = process.env.NODE_ENV !== 'production' && process.env.TEAMWERK_TELEGRAM !== '1';
-const OFF_MSG = 'Telegram ist auf diesem lokalen Teamwerk aus, damit es dem Live-Server nicht in die Quere kommt. Zum Testen mit TEAMWERK_TELEGRAM=1 starten, am besten mit einem eigenen Test-Bot.';
+const offMsg = () => t('Telegram ist auf diesem lokalen Teamwerk aus, damit es dem Live-Server nicht in die Quere kommt. Zum Testen mit TEAMWERK_TELEGRAM=1 starten, am besten mit einem eigenen Test-Bot.');
 
 /** body: JSON, or FormData for uploads (sendDocument). */
 export async function tg(method: string, body: Record<string, unknown> | FormData, o: { token?: string; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<any> {
   if (TELEGRAM_OFF) throw new TgError(503, 'local off');
-  const t = o.token ?? token();
-  if (!TOKEN_RE.test(t)) throw new TgError(401, 'invalid token format');
+  const tok = o.token ?? token();
+  if (!TOKEN_RE.test(tok)) throw new TgError(401, 'invalid token format');
   const timeout = AbortSignal.timeout(o.timeoutMs ?? 15000);
   const form = body instanceof FormData;
-  const res = await fetch(`https://api.telegram.org/bot${t}/${method}`, {
+  const res = await fetch(`https://api.telegram.org/bot${tok}/${method}`, {
     method: 'POST', ...(form ? {} : { headers: { 'content-type': 'application/json' } }), body: form ? body : JSON.stringify(body),
     signal: o.signal ? AbortSignal.any([o.signal, timeout]) : timeout,
   });
@@ -48,9 +49,9 @@ export async function tg(method: string, body: Record<string, unknown> | FormDat
 /** Downloads a file the bot received (file_path from getFile). Stops at maxBytes. */
 export async function tgDownload(filePath: string, maxBytes: number): Promise<Buffer> {
   if (TELEGRAM_OFF) throw new TgError(503, 'local off');
-  const t = token();
-  if (!TOKEN_RE.test(t) || !/^[\w./-]+$/.test(filePath) || filePath.includes('..')) throw new TgError(400, 'invalid file');
-  const res = await fetch(`https://api.telegram.org/file/bot${t}/${filePath}`, { signal: AbortSignal.timeout(120000) });
+  const tok = token();
+  if (!TOKEN_RE.test(tok) || !/^[\w./-]+$/.test(filePath) || filePath.includes('..')) throw new TgError(400, 'invalid file');
+  const res = await fetch(`https://api.telegram.org/file/bot${tok}/${filePath}`, { signal: AbortSignal.timeout(120000) });
   if (!res.ok || !res.body) throw new TgError(res.status, 'download failed');
   const parts: Buffer[] = [];
   let n = 0;
@@ -62,19 +63,19 @@ export async function tgDownload(filePath: string, maxBytes: number): Promise<Bu
   return Buffer.concat(parts);
 }
 
-/** German message for the UI. */
+/** Message for the UI, in the person's language. */
 export function explain(e: unknown): string {
   if (e instanceof TgError) {
-    if (e.description === 'local off') return OFF_MSG;
+    if (e.description === 'local off') return offMsg();
     const d = e.description.toLowerCase();
-    if (e.code === 401 || e.code === 404) return 'Der Bot-Token stimmt nicht.';
-    if (d.includes('chat not found') || d.includes("can't initiate") || d.includes('chat_id is empty')) return 'Chat nicht gefunden. Schreib deinem Bot zuerst eine Nachricht.';
-    if (d.includes('blocked')) return 'Du hast den Bot in Telegram blockiert. Entsperr ihn und versuch es noch einmal.';
-    if (e.code === 409) return 'Der Bot wird gerade anderweitig abgefragt (oder hat einen Webhook). Versuch es gleich noch einmal.';
-    if (e.code === 429) return 'Telegram bremst gerade. Versuch es in einer Minute noch einmal.';
-    return `Telegram meldet einen Fehler: ${cut(e.description, 120)}`;
+    if (e.code === 401 || e.code === 404) return t('Der Bot-Token stimmt nicht.');
+    if (d.includes('chat not found') || d.includes("can't initiate") || d.includes('chat_id is empty')) return t('Chat nicht gefunden. Schreib deinem Bot zuerst eine Nachricht.');
+    if (d.includes('blocked')) return t('Du hast den Bot in Telegram blockiert. Entsperr ihn und versuch es noch einmal.');
+    if (e.code === 409) return t('Der Bot wird gerade anderweitig abgefragt (oder hat einen Webhook). Versuch es gleich noch einmal.');
+    if (e.code === 429) return t('Telegram bremst gerade. Versuch es in einer Minute noch einmal.');
+    return t('Telegram meldet einen Fehler: {msg}', { msg: cut(e.description, 120) });
   }
-  return 'Telegram ist gerade nicht erreichbar.';
+  return t('Telegram ist gerade nicht erreichbar.');
 }
 
 /** Sends a message to the configured chat. Returns the message id. Throws on failure. A flat list is one row, nested lists are rows. */
@@ -88,28 +89,30 @@ export async function sendTelegram(text: string, buttons?: Button[] | Button[][]
 
 const enabled = () => !TELEGRAM_OFF && config().telegram && !!token() && !!config().chatId;
 
-const KIND: Record<Approval['kind'], string> = {
-  action: 'braucht ein Ja', question: 'hat eine Frage', tool: 'möchte ein Werkzeug benutzen', hire: 'schlägt eine Einstellung vor',
-};
+/** Nach dem Agentennamen. Eine Funktion: Die Sprache steht erst beim Senden fest. */
+const kindText = (k: Approval['kind']): string | undefined => ({
+  action: t('braucht ein Ja'), question: t('hat eine Frage'), tool: t('möchte ein Werkzeug benutzen'), hire: t('schlägt eine Einstellung vor'),
+} as Record<string, string>)[k];
 
 function approvalText(ap: Approval): string {
-  const agent = db.agents.find((a) => a.id === ap.agentId)?.name ?? 'Ein Agent';
+  const agent = db.agents.find((a) => a.id === ap.agentId)?.name ?? t('Ein Agent');
   const draft = cut(String(ap.draft ?? '').trim(), 800);
   const detail = cut(String(ap.detail ?? '').trim(), draft ? 300 : 600);
-  let t = `${esc(agent)} ${KIND[ap.kind] ?? 'braucht dich'}:\n<b>${esc(cut(ap.title, 300))}</b>`;
-  if (ap.channel) t += `\nWohin: ${esc(ap.channel)}`;
-  if (detail) t += ap.kind === 'tool' ? `\n\n<pre>${esc(detail)}</pre>` : `\n\n${esc(detail)}`;
-  if (draft) t += `\n\n<blockquote>${esc(draft)}</blockquote>`;
-  if (ap.kind === 'question') t += ap.options?.length ? '\n\nTipp auf eine Antwort oder antworte in Teamwerk.' : '\n\nAntworte in Teamwerk.';
-  return t;
+  let out = `${esc(agent)} ${kindText(ap.kind) ?? t('braucht dich')}:\n<b>${esc(cut(ap.title, 300))}</b>`;
+  if (ap.channel) out += `\n${t('Wohin:')} ${esc(ap.channel)}`;
+  if (detail) out += ap.kind === 'tool' ? `\n\n<pre>${esc(detail)}</pre>` : `\n\n${esc(detail)}`;
+  if (draft) out += `\n\n<blockquote>${esc(draft)}</blockquote>`;
+  if (ap.kind === 'question') out += '\n\n' + (ap.options?.length ? t('Tipp auf eine Antwort oder antworte in Teamwerk.') : t('Antworte in Teamwerk.'));
+  return out;
 }
 
 function outcomeLine(ap: Approval): string {
-  const who = ap.decidedBy === 'Autopilot' ? 'Prüfer' : ap.decidedBy || 'Du';
-  if (ap.status === 'approved') return `✓ Freigegeben (${esc(who)})`;
-  if (ap.status === 'denied') return ap.kind === 'question' ? `– Übersprungen (${esc(who)})` : `✗ Abgelehnt (${esc(who)})`;
-  if (ap.status === 'answered') return `✓ Beantwortet (${esc(who)})${ap.answer ? ': ' + esc(cut(ap.answer, 300)) : ''}`;
-  if (ap.status === 'expired') return '– Nicht mehr offen';
+  // 'Autopilot' und 'Du' sind feste Kennungen, nur die Anzeige wird übersetzt.
+  const who = esc(ap.decidedBy === 'Autopilot' ? t('Prüfer') : !ap.decidedBy || ap.decidedBy === 'Du' ? t('Du') : ap.decidedBy);
+  if (ap.status === 'approved') return `✓ ${t('Freigegeben ({who})', { who })}`;
+  if (ap.status === 'denied') return ap.kind === 'question' ? `– ${t('Übersprungen ({who})', { who })}` : `✗ ${t('Abgelehnt ({who})', { who })}`;
+  if (ap.status === 'answered') return `✓ ${t('Beantwortet ({who})', { who })}${ap.answer ? ': ' + esc(cut(ap.answer, 300)) : ''}`;
+  if (ap.status === 'expired') return `– ${t('Nicht mehr offen')}`;
   return '';
 }
 
@@ -124,8 +127,8 @@ export async function notifyApproval(ap: Approval): Promise<void> {
     const buttons: Button[] | Button[][] | undefined = ap.kind === 'question'
       ? ap.options?.length ? ap.options.slice(0, 4).map((o, i) => [{ text: cut(o, 60), data: `ap:${ap.id}:o${i}` }]) : undefined
       : [
-        { text: ap.kind === 'hire' ? 'Einstellen' : ap.verb || 'Freigeben', data: `ap:${ap.id}:approve` },
-        { text: 'Ablehnen', data: `ap:${ap.id}:deny` },
+        { text: ap.kind === 'hire' ? t('Einstellen') : ap.verb || t('Freigeben'), data: `ap:${ap.id}:approve` },
+        { text: t('Ablehnen'), data: `ap:${ap.id}:deny` },
       ];
     ap.tgMessageId = await sendTelegram(approvalText(ap), buttons);
     upsert('approvals', ap);
@@ -147,11 +150,11 @@ export async function notifyDecision(ap: Approval): Promise<void> {
 }
 
 export async function testTelegram(): Promise<{ ok: boolean; error?: string }> {
-  if (TELEGRAM_OFF) return { ok: false, error: OFF_MSG };
-  if (!token()) return { ok: false, error: 'Trag zuerst den Bot-Token ein.' };
-  if (!config().chatId) return { ok: false, error: 'Trag zuerst die Chat-ID ein.' };
+  if (TELEGRAM_OFF) return { ok: false, error: offMsg() };
+  if (!token()) return { ok: false, error: t('Trag zuerst den Bot-Token ein.') };
+  if (!config().chatId) return { ok: false, error: t('Trag zuerst die Chat-ID ein.') };
   try {
-    await sendTelegram('Teamwerk ist verbunden. Hier kommen ab jetzt Freigaben an.');
+    await sendTelegram(t('Teamwerk ist verbunden. Hier kommen ab jetzt Freigaben an.'));
     return { ok: true };
   } catch (e) { return { ok: false, error: explain(e) }; }
 }
@@ -194,28 +197,28 @@ async function onCallback(cq: any) {
   const fromOk = chat?.type !== 'private' || String(cq.from?.id ?? '') === want;
   if (!chatOk || !fromOk) {
     console.warn('[telegram] Button von fremdem Chat ignoriert:', chat?.id, cq.from?.id);
-    return answer(cq.id, 'Nicht erlaubt.');
+    return answer(cq.id, t('Nicht erlaubt.'));
   }
   const m = /^ap:([A-Za-z0-9_]+):(approve|deny|o[0-3])$/.exec(String(cq.data ?? ''));
   const ap = m ? db.approvals.find((x) => x.id === m[1]) : undefined;
-  if (!m || !ap || ap.status !== 'open') return answer(cq.id, 'Nicht mehr offen');
-  if (ap.tgMessageId !== cq.message.message_id) return answer(cq.id, 'Nicht erlaubt.');
+  if (!m || !ap || ap.status !== 'open') return answer(cq.id, t('Nicht mehr offen'));
+  if (ap.tgMessageId !== cq.message.message_id) return answer(cq.id, t('Nicht erlaubt.'));
   if (m[2][0] === 'o') {
     const opt = ap.kind === 'question' ? ap.options?.[Number(m[2].slice(1))] : undefined;
-    if (!opt) return answer(cq.id, 'Antworte in Teamwerk.');
+    if (!opt) return answer(cq.id, t('Antworte in Teamwerk.'));
     const done = decide(ap.id, 'approve', { answer: opt });
-    if (done) log('Telegram', `Antwort per Telegram: ${ap.title} · ${opt}`);
-    return answer(cq.id, done ? 'Beantwortet' : 'Nicht mehr offen');
+    if (done) log('Telegram', t('Antwort per Telegram: {title} · {answer}', { title: ap.title, answer: opt }));
+    return answer(cq.id, done ? t('Beantwortet') : t('Nicht mehr offen'));
   }
-  if (ap.kind === 'question') return answer(cq.id, 'Antworte in Teamwerk.');
+  if (ap.kind === 'question') return answer(cq.id, t('Antworte in Teamwerk.'));
   const done = decide(ap.id, m[2] as 'approve' | 'deny');
-  if (done) log('Telegram', `${m[2] === 'approve' ? 'Freigabe' : 'Ablehnung'} per Telegram: ${ap.title}`);
-  return answer(cq.id, !done ? 'Nicht mehr offen' : m[2] === 'approve' ? 'Freigegeben' : 'Abgelehnt');
+  if (done) log('Telegram', m[2] === 'approve' ? t('Freigabe per Telegram: {title}', { title: ap.title }) : t('Ablehnung per Telegram: {title}', { title: ap.title }));
+  return answer(cq.id, !done ? t('Nicht mehr offen') : m[2] === 'approve' ? t('Freigegeben') : t('Abgelehnt'));
 }
 
 const sleep = (ms: number, signal: AbortSignal) => new Promise<void>((r) => {
-  const t = setTimeout(r, ms);
-  signal.addEventListener('abort', () => { clearTimeout(t); r(); }, { once: true });
+  const tm = setTimeout(r, ms);
+  signal.addEventListener('abort', () => { clearTimeout(tm); r(); }, { once: true });
 });
 
 async function loop(tok: string, signal: AbortSignal) {
@@ -263,8 +266,8 @@ export function syncTelegram() {
 /** Finds the chat id of the most recent private message to the bot. */
 export async function findTelegramChat(): Promise<{ chatId: string; name: string } | { error: string }> {
   const tok = token();
-  if (TELEGRAM_OFF) return { error: OFF_MSG };
-  if (!tok) return { error: 'Trag zuerst den Bot-Token ein.' };
+  if (TELEGRAM_OFF) return { error: offMsg() };
+  if (!tok) return { error: t('Trag zuerst den Bot-Token ein.') };
   useToken(tok);
   if (!poll || poll.token !== tok) {
     try {
@@ -273,7 +276,7 @@ export async function findTelegramChat(): Promise<{ chatId: string; name: string
       for (const u of updates) if (u.message) rememberChat(u.message);
     } catch (e) { return { error: explain(e) }; }
   }
-  return lastPrivateChat ?? { error: 'Schreib deinem Bot in Telegram eine Nachricht und versuch es dann noch einmal.' };
+  return lastPrivateChat ?? { error: t('Schreib deinem Bot in Telegram eine Nachricht und versuch es dann noch einmal.') };
 }
 
 /** After quiet hours: announce what was held back, oldest first. Checked every minute. */

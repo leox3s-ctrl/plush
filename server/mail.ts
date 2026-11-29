@@ -10,6 +10,7 @@ import { tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { secrets, saveSecrets, type Connector, type MailSettings } from './store.ts';
 import { googleAccessToken } from './google.ts';
+import { t } from './i18n/index.ts';
 
 /**
  * E-Mail-Postfach per IMAP (lesen, sortieren, Entwürfe) und optional SMTP (senden).
@@ -28,7 +29,7 @@ import { googleAccessToken } from './google.ts';
 const TIMEOUTS = { connectionTimeout: 20_000, greetingTimeout: 15_000, socketTimeout: 60_000 };
 const MAX_READ = 30 * 1024 * 1024;
 const MAX_ATTACH = 20 * 1024 * 1024;
-const short = (s: unknown, n = 200) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
+const short = (s: unknown, n = 200) => { const v = String(s ?? '').replace(/\s+/g, ' ').trim(); return v.length > n ? v.slice(0, n) + '…' : v; };
 
 export const mailPassword = (conId: string) => secrets().mailPasswords?.[conId];
 /** Login for IMAP/SMTP: a password, or an OAuth access token (XOAUTH2). */
@@ -40,7 +41,7 @@ export async function mailAuth(con: Connector): Promise<MailAuth> {
     try { return { accessToken: await googleAccessToken(con) }; } catch (e: any) { throw readable(e.message); }
   }
   const pass = mailPassword(con.id);
-  if (!pass) throw readable('Für dieses Postfach ist kein Passwort hinterlegt. Der Mensch muss es unter „Verbindungen“ eintragen.');
+  if (!pass) throw readable(t('Für dieses Postfach ist kein Passwort hinterlegt. Der Mensch muss es unter „Verbindungen“ eintragen.'));
   return { pass };
 }
 /** Can an agent use this mailbox right now (without asking the network)? */
@@ -58,18 +59,18 @@ export function parseSettings(b: any, prev?: MailSettings): MailSettings | strin
   const user = String(b.user ?? prev?.user ?? '').trim();
   const port = Number(b.port ?? prev?.port ?? 993);
   const okHost = (h: string) => /^[a-z0-9.-]{1,253}$/.test(h) && !h.startsWith('.') && !h.endsWith('.');
-  if (!okHost(host)) return 'Der IMAP-Server fehlt oder ist ungültig, z. B. imap.gmx.net.';
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return 'Der IMAP-Port ist ungültig (meist 993).';
-  if (!user || user.length > 200) return 'Der Benutzername fehlt (meist deine E-Mail-Adresse).';
+  if (!okHost(host)) return t('Der IMAP-Server fehlt oder ist ungültig, z. B. imap.gmx.net.');
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return t('Der IMAP-Port ist ungültig (meist 993).');
+  if (!user || user.length > 200) return t('Der Benutzername fehlt (meist deine E-Mail-Adresse).');
   const smtpHost = String(b.smtpHost ?? prev?.smtpHost ?? '').trim().toLowerCase();
   const out: MailSettings = { host, port, user };
   if (smtpHost) {
     const smtpPort = Number(b.smtpPort ?? prev?.smtpPort ?? 465);
-    if (!okHost(smtpHost)) return 'Der SMTP-Server ist ungültig, z. B. mail.gmx.net.';
-    if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) return 'Der SMTP-Port ist ungültig (meist 465 oder 587).';
+    if (!okHost(smtpHost)) return t('Der SMTP-Server ist ungültig, z. B. mail.gmx.net.');
+    if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) return t('Der SMTP-Port ist ungültig (meist 465 oder 587).');
     const from = String(b.from ?? prev?.from ?? '').trim();
-    if (from && (!/^[^\s@<>]+@[^\s@<>]+$/.test(from) || from.length > 200)) return 'Die Absenderadresse ist ungültig.';
-    if (!from && !user.includes('@')) return 'Zum Senden brauche ich eine Absenderadresse, weil der Benutzername keine E-Mail-Adresse ist.';
+    if (from && (!/^[^\s@<>]+@[^\s@<>]+$/.test(from) || from.length > 200)) return t('Die Absenderadresse ist ungültig.');
+    if (!from && !user.includes('@')) return t('Zum Senden brauche ich eine Absenderadresse, weil der Benutzername keine E-Mail-Adresse ist.');
     Object.assign(out, { smtpHost, smtpPort, ...(from ? { from } : {}) });
   }
   return out;
@@ -78,17 +79,20 @@ export function parseSettings(b: any, prev?: MailSettings): MailSettings | strin
 export const sender = (m: MailSettings) => m.from || m.user;
 export const mailUrl = (m: MailSettings) => `imap://${m.host}:${m.port}`;
 
-/** Readable German error for the person (never contains the password). */
+const errText = (e: any) => `${e?.responseText ?? ''} ${e?.response ?? ''} ${e?.message ?? ''} ${e?.code ?? ''}`;
+/** Login refused (wrong password, IMAP off, token not accepted). */
+const authFailed = (e: any) => e?.authenticationFailed || e?.code === 'EAUTH' || /AUTHENTICATIONFAILED|invalid credentials|authentication failed|login failed|LOGIN.*(fail|denied)|535/i.test(errText(e));
+/** Readable error for the person, in their language (never contains the password). */
 export function mailError(e: any): string {
-  const msg = `${e?.responseText ?? ''} ${e?.response ?? ''} ${e?.message ?? ''} ${e?.code ?? ''}`;
-  if (e?.authenticationFailed || e?.code === 'EAUTH' || /AUTHENTICATIONFAILED|invalid credentials|authentication failed|login failed|LOGIN.*(fail|denied)|535/i.test(msg))
-    return 'Anmeldung abgelehnt: Benutzername oder Passwort stimmt nicht. Viele Anbieter (Gmail, iCloud, Yahoo, oft auch GMX und Web.de) verlangen ein App-Passwort oder dass IMAP in den Einstellungen eingeschaltet ist.';
-  if (/ENOTFOUND|EAI_AGAIN/.test(msg)) return 'Server nicht gefunden. Prüf den Servernamen.';
-  if (/ECONNREFUSED/.test(msg)) return 'Der Server lehnt die Verbindung ab. Prüf den Port (IMAP meist 993, SMTP 465 oder 587).';
-  if (/certificate|self.signed|CERT_|DEPTH_ZERO|UNABLE_TO_VERIFY/i.test(msg)) return 'Das TLS-Zertifikat des Servers ist ungültig. Teamwerk verbindet sich nur verschlüsselt mit gültigem Zertifikat.';
-  if (/STARTTLS/i.test(msg)) return 'Der Server bietet auf diesem Port keine Verschlüsselung an. Nimm Port 993 (IMAP) bzw. 465 (SMTP).';
-  if (/ETIMEDOUT|ETIMEOUT|timeout|timed out/i.test(msg)) return 'Keine Antwort vom Server (Zeitüberschreitung). Prüf Servername und Port.';
-  return short(e?.responseText || e?.response || e?.message || String(e), 200) || 'Unbekannter Fehler.';
+  const msg = errText(e);
+  if (authFailed(e))
+    return t('Anmeldung abgelehnt: Benutzername oder Passwort stimmt nicht. Viele Anbieter (Gmail, iCloud, Yahoo, oft auch GMX und Web.de) verlangen ein App-Passwort oder dass IMAP in den Einstellungen eingeschaltet ist.');
+  if (/ENOTFOUND|EAI_AGAIN/.test(msg)) return t('Server nicht gefunden. Prüf den Servernamen.');
+  if (/ECONNREFUSED/.test(msg)) return t('Der Server lehnt die Verbindung ab. Prüf den Port (IMAP meist 993, SMTP 465 oder 587).');
+  if (/certificate|self.signed|CERT_|DEPTH_ZERO|UNABLE_TO_VERIFY/i.test(msg)) return t('Das TLS-Zertifikat des Servers ist ungültig. Teamwerk verbindet sich nur verschlüsselt mit gültigem Zertifikat.');
+  if (/STARTTLS/i.test(msg)) return t('Der Server bietet auf diesem Port keine Verschlüsselung an. Nimm Port 993 (IMAP) bzw. 465 (SMTP).');
+  if (/ETIMEDOUT|ETIMEOUT|timeout|timed out/i.test(msg)) return t('Keine Antwort vom Server (Zeitüberschreitung). Prüf Servername und Port.');
+  return short(e?.responseText || e?.response || e?.message || String(e), 200) || t('Unbekannter Fehler.');
 }
 
 async function withImap<T>(m: MailSettings, cred: MailAuth, fn: (c: ImapFlow) => Promise<T>): Promise<T> {
@@ -111,19 +115,19 @@ const smtp = (m: MailSettings, cred: MailAuth) => nodemailer.createTransport({
 export async function testMail(m: MailSettings, login: string | MailAuth): Promise<string | null> {
   const pass = typeof login === 'string' ? { pass: login } : login;
   // With a token there is no password to get wrong: a refusal means the account doesn't allow IMAP/SMTP for it.
-  const why = (e: any) => { const t = mailError(e); return 'accessToken' in pass && t.startsWith('Anmeldung abgelehnt') ? 'Der Server lehnt die Anmeldung mit dem Google-Zugriff ab.' : t; };
+  const why = (e: any) => ('accessToken' in pass && authFailed(e) ? t('Der Server lehnt die Anmeldung mit dem Google-Zugriff ab.') : mailError(e));
   try { await withImap(m, pass, async (c) => { await c.list(); }); }
   catch (e) { return 'IMAP: ' + why(e); }
   if (m.smtpHost) {
-    const t = smtp(m, pass);
-    try { await t.verify(); } catch (e) { return 'SMTP: ' + why(e); } finally { t.close(); }
+    const tr = smtp(m, pass);
+    try { await tr.verify(); } catch (e) { return 'SMTP: ' + why(e); } finally { tr.close(); }
   }
   return null;
 }
 
 // ---- for the agent ----
 
-/** German labels for steps and approval cards. effect is shown on the card (display only). */
+/** German labels for steps and approval cards (keys for t(), translated where shown). effect is shown on the card (display only). */
 export const MAIL_TOOLS: Record<string, { label: string; effect?: 'read' | 'destructive' }> = {
   folders: { label: 'Ordner ansehen', effect: 'read' },
   search: { label: 'Postfach durchsuchen', effect: 'read' },
@@ -185,11 +189,11 @@ export function mailServer(con: Connector, hooks: MailHooks) {
 
 export function mailTools(con: Connector, hooks: MailHooks) {
   const m = con.mail!;
-  const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] });
-  const fail = (t: string) => ({ content: [{ type: 'text' as const, text: t }], isError: true });
+  const text = (s: string) => ({ content: [{ type: 'text' as const, text: s }] });
+  const fail = (s: string) => ({ content: [{ type: 'text' as const, text: s }], isError: true });
   const run = async <T>(fn: (c: ImapFlow) => Promise<T>) => withImap(m, await mailAuth(con), fn);
   // With Google there is no password: a refused login means the Google access no longer works, not a wrong password.
-  const why = (e: any) => { const t = mailError(e); return m.oauth === 'google' && t.startsWith('Anmeldung abgelehnt') ? 'Gmail lehnt den Google-Zugriff ab. Der Mensch muss sich unter „Verbindungen“ neu bei Google anmelden.' : t; };
+  const why = (e: any) => (m.oauth === 'google' && authFailed(e) ? t('Gmail lehnt den Google-Zugriff ab. Der Mensch muss sich unter „Verbindungen“ neu bei Google anmelden.') : mailError(e));
   const guard = (fn: (a: any) => Promise<any>) => async (a: any) => { try { return await fn(a); } catch (e: any) { return fail(e?.readable ? e.message : why(e)); } };
 
   /** Full message, parsed. Read-only (EXAMINE), so nothing gets marked as read. */
@@ -232,8 +236,9 @@ export function mailTools(con: Connector, hooks: MailHooks) {
       ...(orig?.messageId ? { inReplyTo: orig.messageId, references: refs } : {}),
     };
     // Header lines end in two spaces: hard line breaks when the approval card renders the draft as Markdown.
-    const head = [`**Von:** ${sender(m)}`, `**An:** ${to.join(', ')}`, cc.length ? `**Cc:** ${cc.join(', ')}` : '', bcc.length ? `**Bcc:** ${bcc.join(', ')}` : '',
-      `**Betreff:** ${subject || '(ohne Betreff)'}`, files.length ? `**Anhänge:** ${files.map((f) => f.filename).join(', ')}` : '', orig ? `**Antwort auf:** ${parsedAddr(orig.from)}, „${short(orig.subject, 80)}“` : ''].filter(Boolean);
+    // Steht auf der Freigabe-Karte, deshalb in der Sprache des Menschen.
+    const head = [`**${t('Von:')}** ${sender(m)}`, `**${t('An:')}** ${to.join(', ')}`, cc.length ? `**Cc:** ${cc.join(', ')}` : '', bcc.length ? `**Bcc:** ${bcc.join(', ')}` : '',
+      `**${t('Betreff:')}** ${subject || t('(ohne Betreff)')}`, files.length ? `**${t('Anhänge:')}** ${files.map((f) => f.filename).join(', ')}` : '', orig ? `**${t('Antwort auf:')}** ${parsedAddr(orig.from)}, „${short(orig.subject, 80)}“` : ''].filter(Boolean);
     const summary = `${head.join('  \n')}\n\n${String(a.body ?? '')}`;
     return { opts, summary };
   };
@@ -359,13 +364,13 @@ export function mailTools(con: Connector, hooks: MailHooks) {
         if (typeof r === 'string') return fail(r);
         const to = ([] as string[]).concat(r.opts.to as string[]);
         const ok = await hooks.approveSend({
-          title: `E-Mail an ${short(to.join(', '), 60)} senden?`, channel: short(`E-Mail an ${to.join(', ')}`, 80), draft: r.summary,
-          detail: `Geht raus über ${m.smtpHost} als ${sender(m)}.`,
+          title: t('E-Mail an {to} senden?', { to: short(to.join(', '), 60) }), channel: short(t('E-Mail an {to}', { to: to.join(', ') }), 80), draft: r.summary,
+          detail: t('Geht raus über {host} als {from}.', { host: m.smtpHost, from: sender(m) }),
         });
         if (!ok.ok) return fail(`Nicht freigegeben, nichts verschickt.${ok.note ? ' Hinweis: ' + ok.note : ''}`);
         const pass = await mailAuth(con);
-        const t = smtp(m, pass);
-        try { await t.sendMail(r.opts); } finally { t.close(); }
+        const tr = smtp(m, pass);
+        try { await tr.sendMail(r.opts); } finally { tr.close(); }
         // Copy to "Gesendet"; Gmail and Microsoft do that themselves, a second copy would be a duplicate.
         let extra = '';
         try {

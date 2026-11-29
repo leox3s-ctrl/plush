@@ -7,6 +7,7 @@ import { tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { secrets, upsert, type Connector } from './store.ts';
 import { linkedinSessionTools } from './linkedin.ts';
+import { t } from './i18n/index.ts';
 
 /** Asks the human and resolves true only on an explicit yes. */
 export type Approve = (a: { title: string; verb: string; channel: string; draft: string; strict?: boolean }) => Promise<boolean>;
@@ -44,11 +45,11 @@ const little = (t: string) => t.replace(/[\\|{}@\[\]()<>#*_~]/g, (c) => '\\' + c
 function linkedin(con: Connector, approve: Approve) {
   const g = secrets().connectorOAuth?.[con.id];
   if (!g?.accessToken) return null;
-  if (g.expiresAt && g.expiresAt < Date.now()) { expire(con, 'LinkedIn-Anmeldung abgelaufen (gilt 60 Tage). Bitte neu anmelden.'); return null; }
+  if (g.expiresAt && g.expiresAt < Date.now()) { expire(con, t('LinkedIn-Anmeldung abgelaufen (gilt 60 Tage). Bitte neu anmelden.')); return null; }
   const auth = { authorization: `Bearer ${g.accessToken}` };
   const me = async () => {
     const r = await call('https://api.linkedin.com/v2/userinfo', { headers: auth });
-    if (r.status === 401) expire(con, 'LinkedIn-Anmeldung ungültig. Bitte neu anmelden.');
+    if (r.status === 401) expire(con, t('LinkedIn-Anmeldung ungültig. Bitte neu anmelden.'));
     if (!r.ok) throw new Error(`LinkedIn antwortet mit ${r.status}: ${r.j?.message ?? r.body.slice(0, 200)}`);
     return r.j as { sub: string; name?: string; email?: string };
   };
@@ -64,7 +65,7 @@ function linkedin(con: Connector, approve: Approve) {
           visibility: z.enum(['PUBLIC', 'CONNECTIONS']).optional().describe('PUBLIC (Standard) oder nur für Kontakte') },
         async (a) => {
           const vis = a.visibility ?? 'PUBLIC';
-          const ok = await approve({ title: 'Auf LinkedIn posten?', verb: 'Posten', channel: `LinkedIn · ${vis === 'PUBLIC' ? 'öffentlich' : 'nur Kontakte'}`, draft: a.text + (a.link ? `\n\n${a.link}` : '') });
+          const ok = await approve({ title: t('Auf LinkedIn posten?'), verb: t('Posten'), channel: `LinkedIn · ${vis === 'PUBLIC' ? t('öffentlich') : t('nur Kontakte')}`, draft: a.text + (a.link ? `\n\n${a.link}` : '') });
           if (!ok) return text('Nicht freigegeben. Der Beitrag wurde nicht veröffentlicht.');
           try {
             const u = await me();
@@ -100,7 +101,7 @@ function whatsapp(con: Connector, approve: Approve) {
   const auth = { authorization: `Bearer ${token}` };
   const fail = (r: { status: number; j: any; body: string }) => {
     const e = r.j?.error;
-    if (r.status === 401 || e?.code === 190) expire(con, 'WhatsApp-Token ungültig oder abgelaufen. Trag einen neuen ein.', 'setup');
+    if (r.status === 401 || e?.code === 190) expire(con, t('WhatsApp-Token ungültig oder abgelaufen. Trag einen neuen ein.'), 'setup');
     if (e?.code === 131047 || e?.error_subcode === 2388019) return 'Außerhalb des 24-Stunden-Fensters: Der Kunde hat zuletzt vor mehr als 24 Stunden geschrieben. Nutze whatsapp_send_template mit einer freigegebenen Vorlage.';
     return `WhatsApp antwortet mit ${r.status}: ${e?.error_user_msg ?? e?.message ?? r.body.slice(0, 300)}`;
   };
@@ -123,7 +124,7 @@ function whatsapp(con: Connector, approve: Approve) {
       async (a) => {
         const to = phone(a.to);
         if (to.length < 8) return text('Ungültige Telefonnummer. Sie braucht die Ländervorwahl, z. B. +49 151 2345678.');
-        if (!(await approve({ title: 'WhatsApp-Nachricht senden?', verb: 'Senden', channel: `WhatsApp an +${to}`, draft: a.text }))) return text('Nicht freigegeben. Nichts gesendet.');
+        if (!(await approve({ title: t('WhatsApp-Nachricht senden?'), verb: t('Senden'), channel: t('WhatsApp an +{to}', { to }), draft: a.text }))) return text('Nicht freigegeben. Nichts gesendet.');
         return send({ recipient_type: 'individual', to, type: 'text', text: { body: a.text, preview_url: true } });
       }),
     tool('whatsapp_send_template', 'Schickt eine bei Meta freigegebene WhatsApp-Vorlage, z. B. für die erste Kontaktaufnahme oder Erinnerungen außerhalb des 24-Stunden-Fensters. Der Mensch muss zustimmen.',
@@ -133,8 +134,8 @@ function whatsapp(con: Connector, approve: Approve) {
       async (a) => {
         const to = phone(a.to);
         if (to.length < 8) return text('Ungültige Telefonnummer. Sie braucht die Ländervorwahl, z. B. +49 151 2345678.');
-        const draft = `Vorlage „${a.template}“ (${a.language})${a.params?.length ? `\nPlatzhalter: ${a.params.map((p, i) => `{{${i + 1}}} = ${p}`).join(', ')}` : ''}`;
-        if (!(await approve({ title: 'WhatsApp-Vorlage senden?', verb: 'Senden', channel: `WhatsApp an +${to}`, draft }))) return text('Nicht freigegeben. Nichts gesendet.');
+        const draft = `${t('Vorlage „{name}“ ({lang})', { name: a.template, lang: a.language })}${a.params?.length ? `\n${t('Platzhalter:')} ${a.params.map((p, i) => `{{${i + 1}}} = ${p}`).join(', ')}` : ''}`;
+        if (!(await approve({ title: t('WhatsApp-Vorlage senden?'), verb: t('Senden'), channel: t('WhatsApp an +{to}', { to }), draft }))) return text('Nicht freigegeben. Nichts gesendet.');
         return send({ to, type: 'template', template: { name: a.template, language: { code: a.language }, ...(a.params?.length ? { components: [{ type: 'body', parameters: a.params.map((p) => ({ type: 'text', text: p })) }] } : {}) } });
       }),
   ];

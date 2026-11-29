@@ -17,12 +17,12 @@ struct SetupView: View {
                     TwMark().frame(width: 52, height: 52)
                         .padding(.top, 84)
                         .padding(.bottom, 28)
-                    Text("Teamwerk")
+                    Text(twAppName)
                         .font(.system(size: 32, weight: .semibold))
                         .tracking(-1)
                         .foregroundStyle(Color.twText)
                         .padding(.bottom, 10)
-                    Text("Verbinde die App mit deinem Teamwerk-Server. Deine Agenten arbeiten dort weiter, die App ist dein Fenster dorthin.")
+                    Text(L("Verbinde die App mit deinem Teamwerk-Server. Deine Agenten arbeiten dort weiter, die App ist dein Fenster dorthin.", "Connect the app to your Plush server. Your agents keep working there, the app is your window to it."))
                         .font(.system(size: 15, weight: .medium))
                         .tracking(-0.2)
                         .lineSpacing(2)
@@ -32,7 +32,7 @@ struct SetupView: View {
 
                     // Am schnellsten: QR-Code am PC (Einstellungen → Handy verbinden). Bringt Adresse und Anmeldung mit.
                     Button { scan = true } label: {
-                        Label("QR-Code am PC scannen", systemImage: "qrcode.viewfinder")
+                        Label(L("QR-Code am PC scannen", "Scan QR code on your computer"), systemImage: "qrcode.viewfinder")
                             .font(.system(size: 16, weight: .semibold))
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
@@ -40,7 +40,7 @@ struct SetupView: View {
                     }
                     .buttonStyle(TwButtonStyle())
                     .disabled(busy != nil)
-                    Text("Am PC in Teamwerk: Einstellungen → Handy verbinden")
+                    Text(L("Am PC in Teamwerk: Einstellungen → Handy verbinden", "On your computer in Plush: Settings → Connect phone"))
                         .font(.system(size: 13))
                         .foregroundStyle(Color.twMuted)
                         .padding(.top, 8)
@@ -48,14 +48,14 @@ struct SetupView: View {
 
                     HStack(spacing: 12) {
                         Rectangle().fill(Color.twLine).frame(height: 1)
-                        Text("oder").font(.system(size: 13)).foregroundStyle(Color.twDim)
+                        Text(L("oder", "or")).font(.system(size: 13)).foregroundStyle(Color.twDim)
                         Rectangle().fill(Color.twLine).frame(height: 1)
                     }
                     .padding(.bottom, 20)
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Server-Adresse").font(.system(size: 13, weight: .medium)).foregroundStyle(Color.twMuted)
-                        TextField("", text: $address, prompt: Text("teamwerk.firma.de").foregroundStyle(Color.twDim.opacity(0.7)))
+                        Text(L("Server-Adresse", "Server address")).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.twMuted)
+                        TextField("", text: $address, prompt: Text(L("teamwerk.firma.de", "teamwerk.example.com")).foregroundStyle(Color.twDim.opacity(0.7)))
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .keyboardType(.URL)
@@ -84,7 +84,7 @@ struct SetupView: View {
 
                     Button { connect(address) } label: {
                         Group {
-                            if busy == address && busy != nil { ProgressView().tint(Color.twBackground) } else { Text("Verbinden") }
+                            if busy == address && busy != nil { ProgressView().tint(Color.twBackground) } else { Text(L("Verbinden", "Connect")) }
                         }
                         .font(.system(size: 16, weight: .medium))
                         .frame(maxWidth: .infinity)
@@ -96,7 +96,7 @@ struct SetupView: View {
 
                     if !model.servers.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Gespeicherte Server").font(.system(size: 13, weight: .medium)).foregroundStyle(Color.twMuted)
+                            Text(L("Gespeicherte Server", "Saved servers")).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.twMuted)
                             ForEach(model.servers, id: \.self) { u in
                                 HStack(spacing: 12) {
                                     Image(systemName: "server.rack").font(.system(size: 14)).foregroundStyle(Color.twDim)
@@ -112,7 +112,7 @@ struct SetupView: View {
                                 .contentShape(Rectangle())
                                 .onTapGesture { connect(u.absoluteString) }
                                 .contextMenu {
-                                    Button(role: .destructive) { model.forget(u.absoluteString) } label: { Label("Entfernen", systemImage: "trash") }
+                                    Button(role: .destructive) { model.forget(u.absoluteString) } label: { Label(L("Entfernen", "Remove"), systemImage: "trash") }
                                 }
                             }
                         }
@@ -166,11 +166,11 @@ struct OfflineView: View {
                 }
                 HStack(spacing: 10) {
                     Button { model.web.reload() } label: {
-                        Text("Jetzt versuchen").font(.system(size: 15, weight: .medium)).padding(.horizontal, 16).frame(height: 42)
+                        Text(L("Jetzt versuchen", "Try now")).font(.system(size: 15, weight: .medium)).padding(.horizontal, 16).frame(height: 42)
                     }
                     .buttonStyle(TwButtonStyle())
                     Button { model.disconnect() } label: {
-                        Text("Server ändern").font(.system(size: 15, weight: .medium)).padding(.horizontal, 16).frame(height: 42)
+                        Text(L("Server ändern", "Change server")).font(.system(size: 15, weight: .medium)).padding(.horizontal, 16).frame(height: 42)
                     }
                     .buttonStyle(TwButtonStyle(primary: false))
                 }

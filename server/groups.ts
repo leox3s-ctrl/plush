@@ -1,5 +1,6 @@
 import { db, upsert, remove, uid, log, save, emit, me, type Group, type GroupMember, type Thread, type Message } from './store.ts';
 import { startRun, stopRun, groupHooks } from './runtime.ts';
+import { t as tr } from './i18n/index.ts';
 
 /**
  * Gruppenchat: the human writes, then the members answer one after another in their role.
@@ -56,7 +57,7 @@ export function memberThread(g: Group, agentId: string): Thread {
   let t = db.threads.find((x) => x.groupId === g.id && x.agentId === agentId);
   if (!t) {
     const now = Date.now();
-    t = { id: uid('t_'), agentId, title: `Gruppe: ${g.title}`, groupId: g.id, createdAt: now, updatedAt: now };
+    t = { id: uid('t_'), agentId, title: tr('Gruppe: {title}', { title: g.title }), groupId: g.id, createdAt: now, updatedAt: now };
     upsert('threads', t);
   }
   return t;
@@ -116,7 +117,7 @@ function advance(g: Group) {
       if (mod && !c.done.has('#closing') && c.turns > 1 && c.budget > c.turns) { c.done.add('#closing'); turn = { agentId: mod, closing: true }; }
     }
     if (!turn) return finish(g);
-    if (c.turns >= c.budget) return finish(g, 'Die Runde ist an ihrer Länge angekommen. Du bist dran.');
+    if (c.turns >= c.budget) return finish(g, tr('Die Runde ist an ihrer Länge angekommen. Du bist dran.'));
     if (!db.agents.some((a) => a.id === turn.agentId) || !memberOf(g, turn.agentId)) continue;
     if (c.done.has(turn.agentId) && !turn.closing) continue;
     c.turns++;
@@ -124,7 +125,7 @@ function advance(g: Group) {
     publish(g);
     const t = memberThread(g, turn.agentId);
     const run = startRun(turn.agentId, turnPrompt(g, turn.agentId, !!turn.closing), {
-      trigger: 'group', by: `Gruppe „${g.title}“`, threadId: t.id, queue: true,
+      trigger: 'group', by: `Gruppe „${g.title}“`, // m.by bleibt deutsch (wird in der Oberfläche ausgewertet) threadId: t.id, queue: true,
       skipIf: () => cycles.get(g.id) !== c || c.closed || c.speaker !== turn.agentId,
     });
     // Busy elsewhere: the turn waits in the agent's queue and starts when that work is done.
@@ -146,8 +147,8 @@ groupHooks.ended = ({ thread, run, text, done }) => {
   const c = g && cycles.get(g.id);
   if (!g || !c || c.closed || c.speaker !== thread.agentId) return;
   c.speaker = undefined;
-  if (run.status === 'stopped') return finish(g, 'Runde angehalten.');
-  if (run.status === 'error') return finish(g, `${nameOf(thread.agentId)} ist ausgefallen, die Runde ist beendet.`);
+  if (run.status === 'stopped') return finish(g, tr('Runde angehalten.'));
+  if (run.status === 'error') return finish(g, tr('{name} ist ausgefallen, die Runde ist beendet.', { name: nameOf(thread.agentId) }));
   const ends = done && isMod(memberOf(g, thread.agentId));
   if (done) {
     c.done.add(thread.agentId);
@@ -206,7 +207,7 @@ export const isLive = (g: Group) => cycles.has(g.id);
 /** The human writes. While a round runs, the message simply joins the conversation; the next speakers read it. */
 export function say(g: Group, text: string) {
   postGroup(g, { from: 'user', text, by: me() });
-  log('Du', `schreibt in der Gruppe „${g.title}“: ${short(text, 120)}`);
+  log('Du', tr('schreibt in der Gruppe „{title}“: {text}', { title: g.title, text: short(text, 120) }));
   if (cycles.has(g.id)) { upsert('groups', g); return; }
   begin(g, mentioned(g, text));
 }
@@ -228,22 +229,22 @@ export function stopGroup(g: Group) {
     const t = db.threads.find((x) => x.groupId === g.id && x.agentId === speaker);
     if (t && db.runs.some((r) => r.agentId === speaker && r.threadId === t.id && (r.status === 'running' || r.status === 'waiting'))) stopRun(speaker, true);
   }
-  postGroup(g, { from: 'system', text: 'Runde angehalten.' });
+  postGroup(g, { from: 'system', text: tr('Runde angehalten.') });
   upsert('groups', g);
 }
 
 /** Checks and normalizes members from the UI. Returns an error text or the list. */
 export function cleanMembers(raw: unknown): GroupMember[] | string {
-  if (!Array.isArray(raw)) return 'Wähle mindestens zwei Agenten.';
+  if (!Array.isArray(raw)) return tr('Wähle mindestens zwei Agenten.');
   const out: GroupMember[] = [];
   for (const m of raw) {
     const id = String(m?.agentId ?? '');
     if (!db.agents.some((a) => a.id === id) || out.some((x) => x.agentId === id)) continue;
     out.push({ agentId: id, role: String(m?.role ?? '').trim().slice(0, 40), brief: String(m?.brief ?? '').trim().slice(0, 1200) });
   }
-  if (out.length < 2) return 'Wähle mindestens zwei Agenten.';
-  if (out.length > MAX_MEMBERS) return `Höchstens ${MAX_MEMBERS} Agenten pro Gruppe.`;
-  if (out.filter(isMod).length > 1) return 'Nur ein Mitglied kann die Moderation haben.';
+  if (out.length < 2) return tr('Wähle mindestens zwei Agenten.');
+  if (out.length > MAX_MEMBERS) return tr('Höchstens {n} Agenten pro Gruppe.', { n: MAX_MEMBERS });
+  if (out.filter(isMod).length > 1) return tr('Nur ein Mitglied kann die Moderation haben.');
   return out;
 }
 
@@ -256,7 +257,7 @@ export function createGroup(b: any): Group | string {
     topic: String(b?.topic ?? '').trim().slice(0, 2000), members, rounds: Math.min(3, Math.max(1, Number(b?.rounds) || 1)), createdAt: now, updatedAt: now,
   };
   upsert('groups', g);
-  log('Du', `startet die Gruppe „${g.title}“ mit ${members.map((m) => nameOf(m.agentId)).join(', ')}`);
+  log('Du', tr('startet die Gruppe „{title}“ mit {names}', { title: g.title, names: members.map((m) => nameOf(m.agentId)).join(', ') }));
   return g;
 }
 
@@ -269,20 +270,21 @@ export function updateGroup(g: Group, b: any): Group | string {
   if (b?.title !== undefined) g.title = String(b.title).trim().slice(0, 60) || g.title;
   if (b?.topic !== undefined) g.topic = String(b.topic).trim().slice(0, 2000);
   if (b?.rounds !== undefined) g.rounds = Math.min(3, Math.max(1, Number(b.rounds) || 1));
-  for (const t of db.threads.filter((x) => x.groupId === g.id && x.title !== `Gruppe: ${g.title}`)) { t.title = `Gruppe: ${g.title}`; upsert('threads', t); }
+  const hidden = tr('Gruppe: {title}', { title: g.title });
+  for (const t of db.threads.filter((x) => x.groupId === g.id && x.title !== hidden)) { t.title = hidden; upsert('threads', t); }
   publish(g);
   return g;
 }
 
 export function deleteGroup(g: Group): string | null {
-  if (cycles.has(g.id)) return 'In dieser Gruppe läuft gerade eine Runde. Halte sie zuerst an.';
-  if (db.runs.some((r) => (r.status === 'running' || r.status === 'waiting') && db.threads.some((t) => t.id === r.threadId && t.groupId === g.id))) return 'Ein Mitglied schreibt gerade noch. Halte die Runde zuerst an.';
+  if (cycles.has(g.id)) return tr('In dieser Gruppe läuft gerade eine Runde. Halte sie zuerst an.');
+  if (db.runs.some((r) => (r.status === 'running' || r.status === 'waiting') && db.threads.some((t) => t.id === r.threadId && t.groupId === g.id))) return tr('Ein Mitglied schreibt gerade noch. Halte die Runde zuerst an.');
   db.messages = db.messages.filter((m) => m.groupId !== g.id);
   for (const t of db.threads.filter((x) => x.groupId === g.id)) remove('threads', t.id);
   remove('groups', g.id);
   emit({ type: 'reset', groupId: g.id });
   save();
-  log('Du', `löscht die Gruppe „${g.title}“`);
+  log('Du', tr('löscht die Gruppe „{title}“', { title: g.title }));
   return null;
 }
 

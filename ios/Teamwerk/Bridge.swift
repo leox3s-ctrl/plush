@@ -60,7 +60,7 @@ enum Bridge {
             return nil
 
         default:
-            throw AppError("Das kann die iPhone-App nicht: \(cmd)")
+            throw AppError(L("Das kann die iPhone-App nicht: \(cmd)", "The iPhone app can't do that: \(cmd)"))
         }
     }
 }

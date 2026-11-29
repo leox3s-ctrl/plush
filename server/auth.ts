@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import type { MiddlewareHandler } from 'hono';
 import { db, upsert, uid, actorStore, type Member } from './store.ts';
+import { t } from './i18n/index.ts';
 
 /**
  * Login über Supabase Auth. Die Oberfläche meldet sich bei Supabase an und schickt das
@@ -52,7 +53,7 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
   const h = c.req.header('authorization');
   // EventSource und Download-Links können keinen Header setzen, deshalb bei GET auch ?access_token=.
   const token = h?.startsWith('Bearer ') ? h.slice(7) : c.req.method === 'GET' ? c.req.query('access_token') : undefined;
-  if (!token) return c.json({ error: 'Bitte melde dich an.' }, 401);
+  if (!token) return c.json({ error: t('Bitte melde dich an.') }, 401);
   let email = '';
   let meta: Record<string, unknown> = {};
   try {
@@ -61,10 +62,10 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
     email = String(payload.email ?? '').toLowerCase();
     if (payload.user_metadata && typeof payload.user_metadata === 'object') meta = payload.user_metadata as Record<string, unknown>;
   } catch {
-    return c.json({ error: 'Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.' }, 401);
+    return c.json({ error: t('Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.') }, 401);
   }
   const m = email ? memberFor(email, meta) : undefined;
-  if (!m) return c.json({ error: `Für ${email || 'dieses Konto'} ist Teamwerk nicht freigeschaltet. Bitte jemanden mit Admin-Rechten in deinem Team, dich unter „Mitglieder“ einzuladen.`, code: 'not_allowed' }, 403);
+  if (!m) return c.json({ error: t('Für {who} ist Teamwerk nicht freigeschaltet. Bitte jemanden mit Admin-Rechten in deinem Team, dich unter „Mitglieder“ einzuladen.', { who: email || t('dieses Konto') }), code: 'not_allowed' }, 403);
   return actorStore.run(m, () => next());
 };
 

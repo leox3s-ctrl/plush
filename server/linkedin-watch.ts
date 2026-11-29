@@ -8,17 +8,19 @@ import { db, upsert, uid, mainThread, log, type Connector, type Thread } from '.
 import { startRun } from './runtime.ts';
 import { catalogEntry } from './catalog.ts';
 import { incoming, liSettings, stopConnection, LiError, type Conv, type Msg } from './linkedin.ts';
+import { t, tn } from './i18n/index.ts';
 
 const busy = new Set<string>();
-const GONE = 'Der Agent, der bei Antworten aufwachen soll, existiert nicht mehr. Wähl in den Einstellungen der Verbindung einen anderen.';
+// Übersetzt erst beim Abfragen (Team-Sprache).
+const GONE_DE = 'Der Agent, der bei Antworten aufwachen soll, existiert nicht mehr. Wähl in den Einstellungen der Verbindung einen anderen.';
 const isLinkedIn = (c: Connector) => catalogEntry(c.catalogId)?.native === 'linkedin-session';
 
 function threadFor(agentId: string, conv: Conv): Thread {
-  const t = db.threads.find((x) => x.liConv === conv.urn && x.agentId === agentId);
-  if (t) return t;
+  const found = db.threads.find((x) => x.liConv === conv.urn && x.agentId === agentId);
+  if (found) return found;
   mainThread(agentId);
   const now = Date.now();
-  const n: Thread = { id: uid('t_'), agentId, title: `LinkedIn · ${conv.title || conv.with.join(', ') || 'Gespräch'}`.slice(0, 80), liConv: conv.urn, createdAt: now, updatedAt: now };
+  const n: Thread = { id: uid('t_'), agentId, title: `LinkedIn · ${conv.title || conv.with.join(', ') || t('Gespräch')}`.slice(0, 80), liConv: conv.urn, createdAt: now, updatedAt: now };
   upsert('threads', n);
   return n;
 }
@@ -42,7 +44,8 @@ export async function pollOnce(con: Connector, now = Date.now()): Promise<number
   const agent = db.agents.find((a) => a.id === s.watch.agentId);
   if (!agent) {
     // Agent gelöscht: sichtbar machen statt jede Minute stumm zu überspringen.
-    if (s.pollError !== GONE) { s.pollError = GONE; s.lastPoll = now; upsert('connectors', con); }
+    const gone = t(GONE_DE);
+    if (s.pollError !== gone) { s.pollError = gone; s.lastPoll = now; upsert('connectors', con); }
     return 0;
   }
   s.lastPoll = now;
@@ -67,7 +70,7 @@ export async function pollOnce(con: Connector, now = Date.now()): Promise<number
       const thread = threadFor(agent.id, conv);
       startRun(agent.id, wakePrompt(con, conv, msg), { trigger: 'webhook', by: `LinkedIn · ${msg.from}`, threadId: thread.id });
     }
-    if (news.length) log('LinkedIn', `${news.length} neue Nachricht${news.length === 1 ? '' : 'en'} für ${agent.name}`);
+    if (news.length) log('LinkedIn', tn(news.length, '{n} neue Nachricht für {name}', '{n} neue Nachrichten für {name}', { name: agent.name }));
     upsert('connectors', con);
     return news.length;
   } catch (e: any) {

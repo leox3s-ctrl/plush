@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { call, ago, type State, type TgLinkT } from './api';
 import { Icon } from './ui';
 import { Select } from './select';
 import { act, toast } from './bus';
 import { AdminOnly, canAdmin } from './members';
+import { t, tn, locale } from './i18n';
+
+/** Übersetzter Satz mit Auszeichnung: {name} im Text wird durch parts.name ersetzt. */
+const rich = (s: string, parts: Record<string, ReactNode>) => s.split(/\{(\w+)\}/).map((x, k) => (k % 2 ? <Fragment key={k}>{parts[x]}</Fragment> : x));
+const BOTFATHER = { bf: <code>@BotFather</code>, nb: <code>/newbot</code> };
 
 type Invite = { bot: string; code: string; expiresAt: number };
 
@@ -28,20 +33,20 @@ export function TelegramCard({ s }: { s: State }) {
   const count = chat.links.length;
   const seen = useRef(count);
   useEffect(() => {
-    if (count > seen.current && invite) { const n = [...chat.links].sort((a, b) => b.linkedAt - a.linkedAt)[0]; toast(`${n?.name ?? 'Jemand'} ist per Telegram verbunden.`); setInvite(null); }
+    if (count > seen.current && invite) { const n = [...chat.links].sort((a, b) => b.linkedAt - a.linkedAt)[0]; toast(n?.name ? t('{name} ist per Telegram verbunden.', { name: n.name }) : t('Jemand ist per Telegram verbunden.')); setInvite(null); }
     seen.current = count;
   }, [count]);
   const free = s.settings.mode === 'full' || s.agents.some((a) => a.mode === 'full');
   const admin = canAdmin(s);
-  const copyCode = (t: string) => (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => toast('Befehl kopiert.'), () => toast('Kopieren hat nicht geklappt. Markier den Befehl und kopier ihn selbst.'));
+  const copyCode = (text: string) => (navigator.clipboard?.writeText(text) ?? Promise.reject()).then(() => toast(t('Befehl kopiert.')), () => toast(t('Kopieren hat nicht geklappt. Markier den Befehl und kopier ihn selbst.')));
 
   const saveTok = (e: FormEvent) => {
     e.preventDefault();
-    if (tok.trim()) act(call('PATCH', '/settings', { telegramToken: tok.trim() })).then((r) => { if (r) { setTok(''); toast('Bot-Token gespeichert.'); } });
+    if (tok.trim()) act(call('PATCH', '/settings', { telegramToken: tok.trim() })).then((r) => { if (r) { setTok(''); toast(t('Bot-Token gespeichert.')); } });
   };
   const toggle = () => act(call<{ telegramChat?: { on: boolean } }>('PATCH', '/settings', { telegramChat: { on: !chat.on } })).then((r) => {
     // An older server ignores the field and answers without it.
-    if (r && r.telegramChat?.on !== !chat.on) toast('Der Server kennt den Telegram-Chat noch nicht. Starte Teamwerk neu.');
+    if (r && r.telegramChat?.on !== !chat.on) toast(t('Der Server kennt den Telegram-Chat noch nicht. Starte Teamwerk neu.'));
   });
   const makeLink = () => { setBusy(true); act(call<Invite>('POST', '/telegram/link')).then((r) => r && setInvite(r)).finally(() => setBusy(false)); };
 
@@ -52,32 +57,32 @@ export function TelegramCard({ s }: { s: State }) {
           <Plane />
           <button className="grow cx-name" onClick={() => setOpen(!open)} aria-expanded={open}>
             <b>Telegram</b>
-            <small className="faint">{live ? (count ? `${count} ${count === 1 ? 'Person' : 'Personen'} verbunden` : 'Noch niemand verbunden') : 'Mit deinem Team per Telegram schreiben'}</small>
+            <small className="faint">{live ? (count ? tn(count, '{n} Person verbunden', '{n} Personen verbunden') : t('Noch niemand verbunden')) : t('Mit deinem Team per Telegram schreiben')}</small>
           </button>
-          <span className={'cx-light ' + (clash ? 'warn' : live ? 'ok' : has ? '' : 'warn')}><i />{clash ? 'Konflikt' : live ? 'bereit' : has ? 'aus' : 'Bot fehlt'}</span>
-          <button className="tg-onoff" role="switch" aria-checked={chat.on} aria-label="Chat über Telegram"
-            title={!admin ? 'Nur Admins können das ändern.' : has ? (chat.on ? 'Chat über Telegram ausschalten' : 'Chat über Telegram einschalten') : 'Erst den Bot-Token eintragen'}
+          <span className={'cx-light ' + (clash ? 'warn' : live ? 'ok' : has ? '' : 'warn')}><i />{clash ? t('Konflikt') : live ? t('bereit') : has ? t('aus') : t('Bot fehlt')}</span>
+          <button className="tg-onoff" role="switch" aria-checked={chat.on} aria-label={t('Chat über Telegram')}
+            title={!admin ? t('Nur Admins können das ändern.') : has ? (chat.on ? t('Chat über Telegram ausschalten') : t('Chat über Telegram einschalten')) : t('Erst den Bot-Token eintragen')}
             disabled={!admin} onClick={() => (has ? toggle() : setOpen(true))}>
             <i className={'switch sm' + (chat.on ? ' on' : '')} />
           </button>
-          <button className="mini cx-chev" title="Details" aria-label="Telegram Details" onClick={() => setOpen(!open)}><Icon n="chev" size={15} /></button>
+          <button className="mini cx-chev" title={t('Details')} aria-label={t('Telegram Details')} onClick={() => setOpen(!open)}><Icon n="chev" size={15} /></button>
         </div>
         {clash && (
           <p className="hint tg-clash" role="alert">
-            <b>Ein anderes Programm benutzt diesen Bot.</b> Telegram gibt jede Nachricht nur einem davon, „Starten“ und Antworten landen dann womöglich dort statt hier.
-            Meist ist es ein zweites Teamwerk mit demselben Bot-Token, etwa lokal auf deinem Rechner. Stopp es oder gib ihm einen eigenen Bot (bei <code>@BotFather</code> mit <code>/newbot</code>).
-            {st.telegramConflict ? <small className="faint"> Erkannt {ago(st.telegramConflict)}</small> : null}
+            <b>{t('Ein anderes Programm benutzt diesen Bot.')}</b> {t('Telegram gibt jede Nachricht nur einem davon, „Starten“ und Antworten landen dann womöglich dort statt hier.')}
+            {' '}{rich(t('Meist ist es ein zweites Teamwerk mit demselben Bot-Token, etwa lokal auf deinem Rechner. Stopp es oder gib ihm einen eigenen Bot (bei {bf} mit {nb}).'), BOTFATHER)}
+            {st.telegramConflict ? <small className="faint"> {t('Erkannt {when}', { when: ago(st.telegramConflict) })}</small> : null}
           </p>
         )}
         {open && (
           <div className="cx-more tg-more">
             <AdminOnly s={s} what="den Telegram-Chat" />
             {admin && <div className="tg-step">
-              <b>Bot</b>
-              <small>Leg in Telegram bei <code>@BotFather</code> mit <code>/newbot</code> einen Bot an und trag den Token hier ein. Derselbe Bot schickt auch Freigaben aufs Handy.</small>
+              <b>{t('Bot')}</b>
+              <small>{rich(t('Leg in Telegram bei {bf} mit {nb} einen Bot an und trag den Token hier ein. Derselbe Bot schickt auch Freigaben aufs Handy.'), BOTFATHER)}</small>
               <form className="tg-row" onSubmit={saveTok}>
-                <input type="password" autoComplete="off" value={tok} onChange={(e) => setTok(e.target.value)} placeholder={has ? `Gespeichert ${st.telegramTokenTail ?? ''}` : 'Bot-Token, z. B. 123456:ABC…'} aria-label="Telegram-Bot-Token" />
-                <button className="btn small ghost" disabled={!tok.trim()}>Speichern</button>
+                <input type="password" autoComplete="off" value={tok} onChange={(e) => setTok(e.target.value)} placeholder={has ? t('Gespeichert {tail}', { tail: st.telegramTokenTail ?? '' }) : t('Bot-Token, z. B. 123456:ABC…')} aria-label={t('Telegram-Bot-Token')} />
+                <button className="btn small ghost" disabled={!tok.trim()}>{t('Speichern')}</button>
               </form>
             </div>}
 
@@ -89,19 +94,19 @@ export function TelegramCard({ s }: { s: State }) {
 
             {live && admin && (invite ? (
               <div className="tg-invite">
-                <p>Die Person sucht in Telegram den Bot <b>@{invite.bot}</b> und schickt ihm genau diese Nachricht. Gilt bis {new Date(invite.expiresAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr und nur einmal.</p>
+                <p>{rich(t('Die Person sucht in Telegram den Bot {bot} und schickt ihm genau diese Nachricht. Gilt bis {time} Uhr und nur einmal.'), { bot: <b>@{invite.bot}</b>, time: new Date(invite.expiresAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}</p>
                 <div className="cx-redirect tg-code">
                   <code>/start {invite.code}</code>
-                  <button type="button" className="mini" title="Befehl kopieren" aria-label="Befehl kopieren" onClick={() => copyCode(`/start ${invite.code}`)}><Icon n="copy" size={14} /></button>
+                  <button type="button" className="mini" title={t('Befehl kopieren')} aria-label={t('Befehl kopieren')} onClick={() => copyCode(`/start ${invite.code}`)}><Icon n="copy" size={14} /></button>
                 </div>
-                <button type="button" className="btn ghost small" disabled={busy} onClick={makeLink}>{busy ? 'Erzeugt …' : 'Neuen Code erzeugen'}</button>
+                <button type="button" className="btn ghost small" disabled={busy} onClick={makeLink}>{busy ? t('Erzeugt …') : t('Neuen Code erzeugen')}</button>
               </div>
             ) : (
-              <button className="btn small tg-add" disabled={busy} onClick={makeLink}><Icon n="plus" size={13} />{busy ? 'Erzeugt …' : 'Person verbinden'}</button>
+              <button className="btn small tg-add" disabled={busy} onClick={makeLink}><Icon n="plus" size={13} />{busy ? t('Erzeugt …') : t('Person verbinden')}</button>
             ))}
 
-            <p className="cx-hint">Nur verbundene Personen können dem Bot schreiben, alle anderen werden abgewiesen. Fragen der Agenten beantwortet man direkt im Chat. Was ein Ja braucht, entscheidest du weiter im Postfach{st.notify?.telegram ? ' oder per Telegram-Freigabe' : ''}.</p>
-            {live && free && <p className="cx-hint bad">Freiraum steht bei mindestens einem Agenten auf „Freie Hand“: Der handelt auch nach außen ohne Ja, also auch auf Wunsch einer verbundenen Person.</p>}
+            <p className="cx-hint">{t('Nur verbundene Personen können dem Bot schreiben, alle anderen werden abgewiesen. Fragen der Agenten beantwortet man direkt im Chat.')} {st.notify?.telegram ? t('Was ein Ja braucht, entscheidest du weiter im Postfach oder per Telegram-Freigabe.') : t('Was ein Ja braucht, entscheidest du weiter im Postfach.')}</p>
+            {live && free && <p className="cx-hint bad">{t('Freiraum steht bei mindestens einem Agenten auf „Freie Hand“: Der handelt auch nach außen ohne Ja, also auch auf Wunsch einer verbundenen Person.')}</p>}
           </div>
         )}
       </div>
@@ -116,15 +121,15 @@ function Person({ s, l, admin }: { s: State; l: TgLinkT; admin: boolean }) {
   return (
     <li className="tg-person">
       <span className="tg-ava" aria-hidden="true"><Icon n="user" size={14} /></span>
-      <span className="grow tg-who"><b>{l.name}</b><small className="faint">{l.username ? `@${l.username} · ` : ''}{l.lastAt ? `zuletzt ${ago(l.lastAt)}` : `verbunden ${ago(l.linkedAt)}`}</small></span>
-      <span className="tg-agent"><small className="faint">schreibt mit</small>
-        {admin ? <Select variant="bare" label={`Agent für ${l.name}`} value={value} options={s.agents.map((a) => ({ value: a.id, label: a.name }))}
+      <span className="grow tg-who"><b>{l.name}</b><small className="faint">{l.username ? `@${l.username} · ` : ''}{l.lastAt ? t('zuletzt {when}', { when: ago(l.lastAt) }) : t('verbunden {when}', { when: ago(l.linkedAt) })}</small></span>
+      <span className="tg-agent"><small className="faint">{t('schreibt mit')}</small>
+        {admin ? <Select variant="bare" label={t('Agent für {name}', { name: l.name })} value={value} options={s.agents.map((a) => ({ value: a.id, label: a.name }))}
           onChange={(v) => act(call('PATCH', `/telegram/links/${encodeURIComponent(l.chatId)}`, { agentId: v }))} />
-          : <b>{s.agents.find((a) => a.id === value)?.name ?? 'Agent'}</b>}
+          : <b>{s.agents.find((a) => a.id === value)?.name ?? t('Agent')}</b>}
       </span>
       {admin && <button className={'btn small ' + (sure ? 'danger' : 'ghost')} onBlur={() => setSure(false)}
-        onClick={() => (sure ? act(call('DELETE', `/telegram/links/${encodeURIComponent(l.chatId)}`)).then((r) => r && toast(`${l.name} getrennt.`)) : setSure(true))}>
-        {sure ? 'Wirklich?' : 'Trennen'}
+        onClick={() => (sure ? act(call('DELETE', `/telegram/links/${encodeURIComponent(l.chatId)}`)).then((r) => r && toast(t('{name} getrennt.', { name: l.name }))) : setSure(true))}>
+        {sure ? t('Wirklich?') : t('Trennen')}
       </button>}
     </li>
   );

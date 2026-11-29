@@ -4,6 +4,7 @@
  * Everything here is optional display data: old steps without a card still render as a line.
  */
 import type { StepCard } from './store.ts';
+import { t as tr } from './i18n/index.ts';
 
 const cut = (s: unknown, n: number) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
 /** First non-empty value; a list of addresses becomes "a, b". */
@@ -39,7 +40,7 @@ export function stepCard(name: string, input: any, via?: string): StepCard | und
     if (t === 'linkedin_invite') return { kind: 'message', channel: 'LinkedIn', op: 'Kontaktanfrage', to: cut(String(i.profile ?? '').replace(/^https?:\/\/(www\.)?linkedin\.com\/in\//, '').replace(/\/$/, ''), 60), preview: cut(i.note, 280) };
     if (t === 'linkedin_comment') return { kind: 'message', channel: 'LinkedIn', op: 'Kommentar', preview: cut(i.text, 280) };
     if (t === 'linkedin_publish_post' || t === 'linkedin_post') return { kind: 'message', channel: 'LinkedIn', op: 'Beitrag', preview: cut(i.text, 280) };
-    if (t === 'whatsapp_send_text' || t === 'whatsapp_send_template') return { kind: 'message', channel: 'WhatsApp', to: cut(i.to, 40), preview: cut(i.text ?? (i.template ? `Vorlage „${i.template}“` : ''), 280) };
+    if (t === 'whatsapp_send_text' || t === 'whatsapp_send_template') return { kind: 'message', channel: 'WhatsApp', to: cut(i.to, 40), preview: cut(i.text ?? (i.template ? tr('Vorlage „{name}“', { name: String(i.template) }) : ''), 280) };
     // E-Mail: the built-in mailbox (send, draft) and connectors like Gmail or Outlook (…SEND_EMAIL, …CREATE_EMAIL_DRAFT, reply…).
     const draft = /draft/i.test(t);
     const isMail = (t === 'send' || t === 'draft') && 'body' in i || /(e?mail|message|reply).*(send|draft)|(send|create|reply).*(e?mail|draft)/i.test(t) && !/list|get|search|fetch|read|delete/i.test(t);

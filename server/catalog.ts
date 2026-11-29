@@ -16,6 +16,8 @@
  * native: built into Teamwerk (server/native.ts) because the service has no MCP server of its own.
  * - cookie: LinkedIn-Konto (server/linkedin.ts). Log in with your LinkedIn account (or paste the session cookie); agents act as your account.
  */
+import { t } from './i18n/index.ts';
+
 export type Audience = 'business' | 'creator' | 'life';
 export type CatalogEntry = {
   id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox' | 'google' | 'composio' | 'cookie';
@@ -305,3 +307,14 @@ export const CATALOG: CatalogEntry[] = [
 ];
 
 export const catalogEntry = (id?: string) => (id ? CATALOG.find((e) => e.id === id) : undefined);
+
+/**
+ * Katalog in der Sprache der Anfrage, erst beim Ausliefern (CATALOG selbst bleibt deutsch, Agenten-Prompts nutzen ihn so).
+ * cat bleibt der deutsche Schlüssel: Die Oberfläche ordnet Farben/Symbole danach und übersetzt die Überschrift selbst.
+ */
+export const localizeEntry = (e: CatalogEntry): CatalogEntry => ({
+  ...e, name: t(e.name), short: t(e.short), does: t(e.does),
+  ...(e.note ? { note: t(e.note) } : {}),
+  ...(e.fields ? { fields: e.fields.map((f) => ({ ...f, label: t(f.label) })) } : {}),
+});
+export const localizeCatalog = (list: CatalogEntry[]) => list.map(localizeEntry);

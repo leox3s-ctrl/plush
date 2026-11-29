@@ -1,6 +1,7 @@
 import { db, MODES, type Mode } from './store.ts';
 import { quick, parseJson } from './runtime.ts';
 import { CATALOG } from './catalog.ts';
+import { t, currentLang } from './i18n/index.ts';
 
 /* Einrichtung nach der Registrierung (web/src/onboarding.tsx): Aus den Angaben zum Business entsteht ein Vorschlag,
    wie Teamwerk dort hilft: Agenten, Automationen, Apps, Wissen und Freiraum. Gespeichert wird hier nichts;
@@ -32,8 +33,9 @@ const untouched = (id: string) => !db.messages.some((m) => m.agentId === id) && 
 export async function plan(body: any) {
   const p = input(body);
   const team = p.scope === 'team';
-  if (team && (!p.company || !p.about)) return { error: 'Sag uns kurz, wie dein Business heißt und was ihr macht.' };
-  if (!team && !p.role && !p.focus.length && !p.pain) return { error: 'Sag uns kurz, was du machst und wobei Teamwerk helfen soll.' };
+  const en = currentLang() === 'en';
+  if (team && (!p.company || !p.about)) return { error: t('Sag uns kurz, wie dein Business heißt und was ihr macht.') };
+  if (!team && !p.role && !p.focus.length && !p.pain) return { error: t('Sag uns kurz, was du machst und wobei Teamwerk helfen soll.') };
 
   const agents = db.agents.map((a) => `- ${a.name}${a.isChief ? ' (Koordination, bleibt immer)' : ''}: ${a.role}${!a.isChief && untouched(a.id) ? ' [Vorlage, noch unbenutzt]' : ''}`).join('\n');
   const apps = CATALOG.filter((e) => !e.soon).map((e) => `${e.id}: ${e.name} (${e.short})`).join('\n');
@@ -58,7 +60,7 @@ Verfügbare Apps (id: Name):
 ${apps}
 
 Regeln:
-- Konkret für dieses Business, keine Allgemeinplätze. Deutsch, Du-Form, sachlich.
+- Konkret für dieses Business, keine Allgemeinplätze. ${en ? 'Alle Texte auf Englisch (US), einfach und sachlich, Anrede „you“. Das gilt für summary, Namen, Rollen, Anweisungen, Startfragen, Automationen, Tipps und Wissen; nur die JSON-Schlüssel bleiben wie unten.' : 'Deutsch, Du-Form, sachlich.'}
 - Nichts über das Unternehmen erfinden, was nicht oben steht. Wo etwas fehlt, lieber allgemeiner formulieren.
 ${team ? `- "agents": zwei bis vier NEUE Agenten, die es so noch nicht gibt und die den größten Hebel haben. Name ein bis zwei Wörter. "instructions": drei bis fünf Sätze in Du-Form, mit dem Hinweis, wofür der Agent eine Freigabe braucht (alles nach außen, Löschen, Geld).
 - "drop": Namen von Agenten mit [Vorlage, noch unbenutzt], die für dieses Business keinen Sinn ergeben. Sonst leere Liste.` : `- "agents" und "drop" bleiben leere Listen; neue Agenten stellt ein Admin ein.`}
@@ -81,7 +83,7 @@ Antworte nur mit JSON:
 }
 weekday: 1 = Montag … 5 = Freitag.`);
   const r = parseJson(raw);
-  if (!r?.summary) return { error: 'Der Vorschlag war nicht lesbar. Versuch es noch einmal.' };
+  if (!r?.summary) return { error: t('Der Vorschlag war nicht lesbar. Versuch es noch einmal.') };
 
   const ids = new Set(CATALOG.filter((e) => !e.soon).map((e) => e.id));
   const taken = new Set(db.agents.map((a) => a.name.toLowerCase()));
@@ -96,7 +98,7 @@ weekday: 1 = Montag … 5 = Freitag.`);
   const ref = (v: unknown) => { const n = str(v, 40); return names.has(n) ? n : chief; };
   const drop = !team ? [] : list(r.drop, 6, 40).filter((n) => db.agents.some((a) => a.name === n && !a.isChief && untouched(a.id)));
   const pages: Record<string, string> = {};
-  if (team) for (const k of PAGES) { const v = str(r.pages?.[k], 1500); if (v && !/^(k\. ?a\.|leer|-|…)$/i.test(v)) pages[k] = v; }
+  if (team) for (const k of PAGES) { const v = str(r.pages?.[k], 1500); if (v && !/^(k\. ?a\.|n\/a|leer|empty|-|…)$/i.test(v)) pages[t(k)] = v; }
 
   return {
     summary: str(r.summary, 400),

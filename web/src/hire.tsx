@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { call, DAYS, type State, type AgentT } from './api';
 import { Bot, Icon, TEMPLATES, shapeOf, fitPop } from './ui';
 import { go, act, calm, toast } from './bus';
+import { t } from './i18n';
 
 /* Einstellungsgespräch: describe the job in a sentence, the new colleague takes shape while you type,
    Teamwerk drafts a job profile you can still edit, and a stamp seals the hire. */
@@ -12,22 +13,22 @@ type Draft = { name: string; role: string; instructions: string; box: string; st
 
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
 const RHYTHM: { value: Kind; label: string; short: string }[] = [
-  { value: 'none', label: 'Nur auf Zuruf', short: 'Zeitplan' },
-  { value: 'weekdays', label: 'Werktags', short: 'Werktags' },
-  { value: 'daily', label: 'Jeden Tag', short: 'Täglich' },
-  { value: 'weekly', label: 'Einmal pro Woche', short: 'Wöchentlich' },
-  { value: 'monthly', label: 'Am Monatsletzten', short: 'Monatlich' },
+  { value: 'none', label: t('Nur auf Zuruf'), short: t('Zeitplan') },
+  { value: 'weekdays', label: t('Werktags'), short: t('Werktags') },
+  { value: 'daily', label: t('Jeden Tag'), short: t('Täglich') },
+  { value: 'weekly', label: t('Einmal pro Woche'), short: t('Wöchentlich') },
+  { value: 'monthly', label: t('Am Monatsletzten'), short: t('Monatlich') },
 ];
 const TOOLS = [
-  { id: 'web', icon: 'globe', label: 'Web', hint: 'Suchen und Seiten lesen' },
-  { id: 'files', icon: 'file', label: 'Dateien', hint: 'Im eigenen Arbeitsordner' },
-  { id: 'shell', icon: 'term', label: 'Befehle', hint: 'Jeder Befehl braucht ein Ja' },
+  { id: 'web', icon: 'globe', label: t('Web'), hint: t('Suchen und Seiten lesen') },
+  { id: 'files', icon: 'file', label: t('Dateien'), hint: t('Im eigenen Arbeitsordner') },
+  { id: 'shell', icon: 'term', label: t('Befehle'), hint: t('Jeder Befehl braucht ein Ja') },
 ];
 const EXAMPLES = [
-  'Jeden Montag prüfst du die Websites unserer Wettbewerber und schickst mir nur, was sich geändert hat.',
-  'Du beantwortest Anfragen aus dem Support-Postfach im Ton aus dem Handbuch und legst mir jede Antwort zur Freigabe vor.',
-  'Am Monatsende sammelst du offene Rechnungen und entwirfst freundliche Zahlungserinnerungen.',
-  'Werktags um sieben fasst du die Branchen-News in fünf Punkten zusammen, jeweils mit Quelle.',
+  t('Jeden Montag prüfst du die Websites unserer Wettbewerber und schickst mir nur, was sich geändert hat.'),
+  t('Du beantwortest Anfragen aus dem Support-Postfach im Ton aus dem Handbuch und legst mir jede Antwort zur Freigabe vor.'),
+  t('Am Monatsende sammelst du offene Rechnungen und entwirfst freundliche Zahlungserinnerungen.'),
+  t('Werktags um sieben fasst du die Branchen-News in fünf Punkten zusammen, jeweils mit Quelle.'),
 ];
 
 const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
@@ -72,7 +73,7 @@ export function HireDialog({ s, close, team }: { s: State; close: () => void; te
   const [ideasBusy, setIdeasBusy] = useState(true);
   const loadIdeas = (fresh = false) => {
     setIdeasBusy(true);
-    call<{ ideas: Idea[] }>('POST', '/agent-ideas', { fresh }).then((r) => setIdeas(r.ideas), () => { setIdeas((x) => x ?? fallback); if (fresh) toast('Gerade keine neuen Ideen. Versuch es gleich noch mal.'); }).finally(() => setIdeasBusy(false));
+    call<{ ideas: Idea[] }>('POST', '/agent-ideas', { fresh }).then((r) => setIdeas(r.ideas), () => { setIdeas((x) => x ?? fallback); if (fresh) toast(t('Gerade keine neuen Ideen. Versuch es gleich noch mal.')); }).finally(() => setIdeasBusy(false));
   };
   useEffect(() => loadIdeas(), []);
 
@@ -109,7 +110,7 @@ export function HireDialog({ s, close, team }: { s: State; close: () => void; te
 
   const rhythm = RHYTHM.find((r) => r.value === kind)!;
   const rhythmLabel = kind === 'none' ? rhythm.short : `${kind === 'weekly' ? DAYS[weekday % 7] : rhythm.short} · ${time}`;
-  const toolLabel = tools.length ? TOOLS.filter((t) => tools.includes(t.id)).map((t) => t.label).join(', ') : 'Keine Werkzeuge';
+  const toolLabel = tools.length ? TOOLS.filter((x) => tools.includes(x.id)).map((x) => x.label).join(', ') : t('Keine Werkzeuge');
   const toggle = (id: string) => setTools((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
   const status = phase === 'drafting' ? 'running' : 'idle';
   const empty = !seed && phase === 'write';
@@ -118,38 +119,38 @@ export function HireDialog({ s, close, team }: { s: State; close: () => void; te
   return (
     <div className="hd-veil" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="hd" role="dialog" aria-modal="true" aria-labelledby="hd-title" ref={box}>
-        <button className="mini hd-x" aria-label="Schließen" onClick={close}><Icon n="x" size={17} /></button>
+        <button className="mini hd-x" aria-label={t('Schließen')} onClick={close}><Icon n="x" size={17} /></button>
 
         <header className="hd-head">
           <div className={'hd-figure' + (empty ? ' empty' : '') + (phase === 'hired' ? ' hired' : '')} key={color + (empty ? 'e' : '')}>
             <Bot color={color} seed={seed || 'neu'} shape={seed ? shapeOf(seed) : 'nut'} status={status} size={64} />
           </div>
-          <p className="hd-kicker mono">Stelle Nr. {no}{shownName ? ` · ${shownName}` : ''}</p>
-          <h1 id="hd-title">{phase === 'hired' ? 'Willkommen im Team' : phase === 'draft' ? 'So würde die Stelle aussehen' : 'Wen holst du ins Team?'}</h1>
+          <p className="hd-kicker mono">{t('Stelle Nr. {no}', { no })}{shownName ? ` · ${shownName}` : ''}</p>
+          <h1 id="hd-title">{phase === 'hired' ? t('Willkommen im Team') : phase === 'draft' ? t('So würde die Stelle aussehen') : t('Wen holst du ins Team?')}</h1>
         </header>
 
         {(phase === 'write' || phase === 'drafting') && (
           <form className={'hd-compose' + (phase === 'drafting' ? ' busy' : '')} onSubmit={write}>
             <div className="hd-area">
-              <textarea ref={ta} rows={3} value={text} disabled={phase === 'drafting'} aria-label="Stelle beschreiben"
+              <textarea ref={ta} rows={3} value={text} disabled={phase === 'drafting'} aria-label={t('Stelle beschreiben')}
                 onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) write(); }} />
               {!text && <Rotor items={EXAMPLES} />}
             </div>
             <div className="hd-bar">
               <label className={'hd-chip name' + (name ? ' set' : '')}>
                 <Icon n="tag" size={14} />
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name geben …" aria-label="Name des Agenten" maxLength={40} size={Math.max(10, name.length + 1)} />
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Name geben …')} aria-label={t('Name des Agenten')} maxLength={40} size={Math.max(10, name.length + 1)} />
               </label>
               <div className="hd-anchor">
                 <button type="button" className={'hd-chip' + (pop === 'tools' ? ' open' : '')} aria-expanded={pop === 'tools'} onClick={() => setPop(pop === 'tools' ? null : 'tools')}><Icon n="plug" size={14} />{toolLabel}</button>
                 {pop === 'tools' && (
                   <div className="hd-pop" role="menu" ref={fitPop}>
-                    {TOOLS.map((t) => (
-                      <button type="button" key={t.id} role="menuitemcheckbox" aria-checked={tools.includes(t.id)} className={'hd-opt' + (tools.includes(t.id) ? ' on' : '')} onClick={() => toggle(t.id)}>
-                        <i className="check"><Icon n="check" size={12} /></i><Icon n={t.icon} size={15} /><span><b>{t.label}</b><small>{t.hint}</small></span>
+                    {TOOLS.map((x) => (
+                      <button type="button" key={x.id} role="menuitemcheckbox" aria-checked={tools.includes(x.id)} className={'hd-opt' + (tools.includes(x.id) ? ' on' : '')} onClick={() => toggle(x.id)}>
+                        <i className="check"><Icon n="check" size={12} /></i><Icon n={x.icon} size={15} /><span><b>{x.label}</b><small>{x.hint}</small></span>
                       </button>
                     ))}
-                    <p className="hd-pop-note">{s.connectors.length ? 'Verbindungen gibst du danach in seinen Einstellungen frei.' : 'Verbindungen wie CRM oder Kalender legst du unter „Verbindungen“ an.'}</p>
+                    <p className="hd-pop-note">{s.connectors.length ? t('Verbindungen gibst du danach in seinen Einstellungen frei.') : t('Verbindungen wie CRM oder Kalender legst du unter „Verbindungen“ an.')}</p>
                   </div>
                 )}
               </div>
@@ -164,17 +165,17 @@ export function HireDialog({ s, close, team }: { s: State; close: () => void; te
                     ))}
                     {kind !== 'none' && (
                       <div className="hd-when">
-                        {kind === 'weekly' && <select value={weekday} onChange={(e) => setWeekday(Number(e.target.value))} aria-label="Wochentag">{[1, 2, 3, 4, 5, 6, 7].map((d) => <option key={d} value={d}>{DAYS[d % 7]}</option>)}</select>}
-                        <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Uhrzeit" />
+                        {kind === 'weekly' && <select value={weekday} onChange={(e) => setWeekday(Number(e.target.value))} aria-label={t('Wochentag')}>{[1, 2, 3, 4, 5, 6, 7].map((d) => <option key={d} value={d}>{DAYS[d % 7]}</option>)}</select>}
+                        <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={t('Uhrzeit')} />
                       </div>
                     )}
-                    <p className="hd-pop-note">{kind === 'none' ? 'Der Agent arbeitet, wenn du ihm schreibst.' : 'Legt zusätzlich einen Dauerauftrag mit deiner Beschreibung an.'}</p>
+                    <p className="hd-pop-note">{kind === 'none' ? t('Der Agent arbeitet, wenn du ihm schreibst.') : t('Legt zusätzlich einen Dauerauftrag mit deiner Beschreibung an.')}</p>
                   </div>
                 )}
               </div>
               <span className="grow" />
               <button className="btn relief hd-go" disabled={!text.trim() || phase === 'drafting'}>
-                {phase === 'drafting' ? <><i className="spin" />Schreibt die Stelle …</> : <>Stelle entwerfen<Icon n="arrow" size={15} /></>}
+                {phase === 'drafting' ? <><i className="spin" />{t('Schreibt die Stelle …')}</> : <>{t('Stelle entwerfen')}<Icon n="arrow" size={15} /></>}
               </button>
             </div>
           </form>
@@ -182,22 +183,22 @@ export function HireDialog({ s, close, team }: { s: State; close: () => void; te
 
         {(phase === 'draft' || phase === 'hired') && draft && (
           <section className={'hd-profile' + (phase === 'hired' ? ' hired' : '')}>
-            <div className="hd-profile-head mono"><span>Stellenprofil</span></div>
+            <div className="hd-profile-head mono"><span>{t('Stellenprofil')}</span></div>
             <div className="hd-profile-body">
-              <label>Name<input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
-              <label>Aufgabe in einem Satz<input value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value })} /></label>
-              <label>Arbeitsanweisung<textarea rows={5} value={draft.instructions} onChange={(e) => setDraft({ ...draft, instructions: e.target.value })} /></label>
+              <label>{t('Name')}<input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
+              <label>{t('Aufgabe in einem Satz')}<input value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value })} /></label>
+              <label>{t('Arbeitsanweisung')}<textarea rows={5} value={draft.instructions} onChange={(e) => setDraft({ ...draft, instructions: e.target.value })} /></label>
               <div className="hd-facts">
                 <span><Icon n="plug" size={13} />{toolLabel}</span>
-                <span><Icon n="clock" size={13} />{kind === 'none' ? 'Nur auf Zuruf' : rhythmLabel}</span>
-                {draft.starters.slice(0, 2).map((t) => <span key={t} className="faint">„{t}“</span>)}
+                <span><Icon n="clock" size={13} />{kind === 'none' ? t('Nur auf Zuruf') : rhythmLabel}</span>
+                {draft.starters.slice(0, 2).map((x) => <span key={x} className="faint">{t('„{text}“', { text: x })}</span>)}
               </div>
             </div>
-            {phase === 'hired' && <span className="stamp approve hd-stamp">Eingestellt</span>}
+            {phase === 'hired' && <span className="stamp approve hd-stamp">{t('Eingestellt')}</span>}
             <div className="hd-profile-foot">
-              <button className="btn ghost" disabled={phase === 'hired'} onClick={() => { setPhase('write'); requestAnimationFrame(() => ta.current?.focus()); }}>Beschreibung ändern</button>
+              <button className="btn ghost" disabled={phase === 'hired'} onClick={() => { setPhase('write'); requestAnimationFrame(() => ta.current?.focus()); }}>{t('Beschreibung ändern')}</button>
               <span className="grow" />
-              <button className="btn relief" disabled={phase === 'hired' || hiring || !draft.name.trim()} onClick={() => hire({ ...draft, name: draft.name.trim(), box: draft.box.trim() || s.settings.boxes[0] || '', tools }, text.trim())}>{hiring && phase !== 'hired' && <i className="spin" />}{draft.name.trim() ? `${draft.name.trim()} einstellen` : 'Einstellen'}</button>
+              <button className="btn relief" disabled={phase === 'hired' || hiring || !draft.name.trim()} onClick={() => hire({ ...draft, name: draft.name.trim(), box: draft.box.trim() || s.settings.boxes[0] || '', tools }, text.trim())}>{hiring && phase !== 'hired' && <i className="spin" />}{draft.name.trim() ? t('{name} einstellen', { name: draft.name.trim() }) : t('Einstellen')}</button>
             </div>
           </section>
         )}
@@ -205,23 +206,23 @@ export function HireDialog({ s, close, team }: { s: State; close: () => void; te
         {(phase === 'write' || phase === 'drafting') && (
           <section className={'hd-ideas' + (phase === 'drafting' ? ' wait' : '')} aria-hidden={phase === 'drafting' || undefined}>
             <div className="hd-ideas-head">
-              <span><Icon n="spark" size={14} />Passt zu deinem Betrieb</span>
-              <button className="hd-link" onClick={() => loadIdeas(true)} disabled={ideasBusy}><Icon n="shuffle" size={14} />{ideasBusy && ideas ? 'Denkt nach …' : 'Andere Ideen'}</button>
+              <span><Icon n="spark" size={14} />{t('Passt zu deinem Betrieb')}</span>
+              <button className="hd-link" onClick={() => loadIdeas(true)} disabled={ideasBusy}><Icon n="shuffle" size={14} />{ideasBusy && ideas ? t('Denkt nach …') : t('Andere Ideen')}</button>
             </div>
             <div className="hd-cards">
               {ideas && !(ideasBusy && !ideas.length) ? ideas.map((i) => <IdeaCard key={i.name} i={i} taken={taken} onPick={() => (i.tpl ? useIdea({ ...i, sentence: i.tpl.instructions }) : useIdea(i))} dim={ideasBusy} />)
                 : [0, 1, 2].map((k) => <div key={k} className="hd-card ghost" aria-hidden="true"><span className="sk a" /><span className="sk b" /><span className="sk c" /></div>)}
             </div>
-            {!s.pages.some((p) => p.body.trim()) && <p className="hd-tip">Die Vorschläge werden besser, je mehr im <a href="#/brain">Wissen</a> steht.</p>}
+            {!s.pages.some((p) => p.body.trim()) && <p className="hd-tip">{t('Die Vorschläge werden besser, je mehr im {link} steht.', { link: '§' }).split('§').map((x, k) => (k ? [<a key={k} href="#/brain">{t('Wissen')}</a>, x] : x))}</p>}
 
-            <div className="hd-or"><span>oder</span></div>
+            <div className="hd-or"><span>{t('oder')}</span></div>
             {!browse ? (
-              <button className="btn ghost hd-browse" onClick={() => setBrowse(true)}><Icon n="grid" size={15} />Fertige Vorlagen ansehen</button>
+              <button className="btn ghost hd-browse" onClick={() => setBrowse(true)}><Icon n="grid" size={15} />{t('Fertige Vorlagen ansehen')}</button>
             ) : (
               <div className="hd-tpls">
-                {TEMPLATES.filter((t) => !have.has(t.name)).map((t) => (
-                  <button key={t.name} className="hd-tpl" disabled={hiring} onClick={() => hire({ ...t, tools: (t as any).tools, connectors: consFor(t) })} title="Klick stellt sofort ein">
-                    <Bot color={t.color} seed={t.name} size={28} /><span className="grow"><b>{t.name}</b><small>{t.role}</small></span><Icon n="plus" size={15} />
+                {TEMPLATES.filter((x) => !have.has(x.name)).map((x) => (
+                  <button key={x.name} className="hd-tpl" disabled={hiring} onClick={() => hire({ ...x, tools: (x as any).tools, connectors: consFor(x) })} title={t('Klick stellt sofort ein')}>
+                    <Bot color={x.color} seed={x.name} size={28} /><span className="grow"><b>{x.name}</b><small>{x.role}</small></span><Icon n="plus" size={15} />
                   </button>
                 ))}
               </div>
@@ -244,7 +245,7 @@ function IdeaCard({ i, taken, onPick, dim }: { i: Idea; taken: string[]; onPick:
       <span className="hd-card-top"><Bot color={i.color ?? colorFor(i.name, taken)} seed={i.name} size={34} /><span className="hd-badges">{icons}</span></span>
       <b>{i.name}</b>
       <small>{i.why}</small>
-      <span className="hd-use">Übernehmen<Icon n="arrow" size={13} /></span>
+      <span className="hd-use">{t('Übernehmen')}<Icon n="arrow" size={13} /></span>
     </button>
   );
 }

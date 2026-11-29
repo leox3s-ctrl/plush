@@ -1,0 +1,5 @@
+/* Englischer App-Name und Berechtigungstexte (Deutsch: de.lproj). */
+"CFBundleDisplayName" = "Plush";
+"CFBundleName" = "Plush";
+"NSMicrophoneUsageDescription" = "For voice messages to your agents.";
+"NSCameraUsageDescription" = "To scan the QR code on your computer and for photos you send to your agents.";

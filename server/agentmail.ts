@@ -5,6 +5,7 @@ import { tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { DATA, db, save, emit, upsert, uid, mainThread, log, type Agent, type Thread } from './store.ts';
 import { TENANT } from './tenant.ts';
+import { t } from './i18n/index.ts';
 
 /**
  * Eigene E-Mail-Adresse für jeden Agenten (lisa@agents.example.de), über Resend.
@@ -33,8 +34,8 @@ export const agentMailDomain = () => (agentMailOn() ? cfg().domain : undefined);
 export function agentMailSuffix(force = false): string {
   if (!agentMailOn()) return '';
   if (!TENANT) return '@' + cfg().domain;
-  const t = teamSlug(force);
-  return t ? `.${t}@${cfg().domain}` : '';
+  const ts = teamSlug(force);
+  return ts ? `.${ts}@${cfg().domain}` : '';
 }
 
 // ---- Team-Kürzel (nur weitere Teams) ----
@@ -47,8 +48,8 @@ export function takenTeamSlugs(): Set<string> {
   const dir = teamsDir();
   if (dir) for (const id of (() => { try { return fs.readdirSync(dir); } catch { return []; } })()) {
     if (id === TENANT) continue;
-    const t = readDb(path.join(dir, id))?.settings?.mailTeam;
-    if (typeof t === 'string' && t) out.add(t);
+    const mt = readDb(path.join(dir, id))?.settings?.mailTeam;
+    if (typeof mt === 'string' && mt) out.add(mt);
   }
   const main = process.env.TEAMWERK_MAIN_DATA?.trim();
   if (main && TENANT) for (const a of readDb(main)?.agents ?? []) if (typeof a?.mailName === 'string') out.add(a.mailName.split('.').pop());
@@ -72,7 +73,7 @@ export function teamSlug(force = false): string {
   for (let i = 2; taken.has(n); i++) n = `${base}-${i}`;
   db.settings.mailTeam = n;
   save(); emit({ type: 'settings', item: { mailTeam: n, agentMailSuffix: agentMailSuffix() } });
-  log('E-Mail', `Die Agenten dieses Teams bekommen Adressen wie name.${n}@${cfg().domain}`);
+  log(t('E-Mail'), t('Die Agenten dieses Teams bekommen Adressen wie {address}', { address: `name.${n}@${cfg().domain}` }));
   return n;
 }
 
@@ -104,11 +105,11 @@ export const addressOf = (a: Agent) => `${ensureMailName(a)}${agentMailSuffix(tr
 /** Prüft eine neue Adresse (nur der Teil vor dem @). Fehlertext oder null. */
 export function mailNameError(a: Agent, v: unknown): string | null {
   const n = String(v ?? '').trim().toLowerCase();
-  if (!LOCAL.test(n) || n.includes('..')) return 'Die Adresse darf nur Kleinbuchstaben, Ziffern, Punkt, Minus und Unterstrich enthalten (2 bis 40 Zeichen).';
-  if (RESERVED.has(n)) return `„${n}“ ist für die Domain reserviert.`;
-  if (taken(n, a.id)) return 'Diese Adresse hat schon ein anderer Agent.';
+  if (!LOCAL.test(n) || n.includes('..')) return t('Die Adresse darf nur Kleinbuchstaben, Ziffern, Punkt, Minus und Unterstrich enthalten (2 bis 40 Zeichen).');
+  if (RESERVED.has(n)) return t('„{name}“ ist für die Domain reserviert.', { name: n });
+  if (taken(n, a.id)) return t('Diese Adresse hat schon ein anderer Agent.');
   // Haupt-Team: „lisa.mayer“ wäre dieselbe Adresse wie „lisa“ im Team mit dem Kürzel „mayer“.
-  if (!TENANT && n.includes('.') && takenTeamSlugs().has(n.split('.').pop()!)) return 'Das Ende hinter dem letzten Punkt ist das Kürzel eines anderen Teams. Nimm einen anderen Namen.';
+  if (!TENANT && n.includes('.') && takenTeamSlugs().has(n.split('.').pop()!)) return t('Das Ende hinter dem letzten Punkt ist das Kürzel eines anderen Teams. Nimm einen anderen Namen.');
   return null;
 }
 
@@ -185,7 +186,7 @@ const arr = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : typeof
 /** "Max <max@x.de>" → max@x.de */
 export const bare = (s: string) => (s.match(/<([^>]+)>/)?.[1] ?? s).trim().toLowerCase();
 const ids = (v: unknown) => String(v ?? '').match(/<[^<>\s]+>/g) ?? [];
-const short = (s: unknown, n = 200) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
+const short = (s: unknown, n = 200) => { const v = String(s ?? '').replace(/\s+/g, ' ').trim(); return v.length > n ? v.slice(0, n) + '…' : v; };
 const htmlText = (h: string) => h.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, '').replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi, '\n').replace(/<[^>]+>/g, ' ')
   .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*\n+/g, '\n\n').trim();
 const topic = (s: string) => s.replace(/^\s*((re|aw|wg|fwd?|antw)\s*:\s*)+/i, '').trim().toLowerCase();
@@ -210,9 +211,9 @@ function threadFor(agentId: string, m: { refs: string[]; subject: string; from: 
   }
   mainThread(agentId);
   const now = Date.now();
-  const t: Thread = { id: uid('t_'), agentId, title: `E-Mail · ${short(m.subject || who, 60)}`.slice(0, 80), mailConv: who, createdAt: now, updatedAt: now };
-  upsert('threads', t);
-  return t;
+  const th: Thread = { id: uid('t_'), agentId, title: `${t('E-Mail')} · ${short(m.subject || who, 60)}`.slice(0, 80), mailConv: who, createdAt: now, updatedAt: now };
+  upsert('threads', th);
+  return th;
 }
 
 // Höchstens so viele Weckrufe pro Agent und Stunde, damit ein Mail-Ping-Pong oder Spam nicht das Budget frisst.
@@ -240,7 +241,7 @@ export async function receive(evt: any, workspaceOf: (agentId: string) => string
   const rcpts = [...new Set([...arr(d.to), ...arr(d.cc), ...arr(d.received_for)].map(bare).filter((a) => a.endsWith('@' + dom)))];
   const suffix = agentMailSuffix();
   const agents = suffix ? [...new Set(rcpts.filter((a) => a.endsWith(suffix)).map((a) => db.agents.find((x) => x.mailName === a.slice(0, -suffix.length))).filter((a): a is Agent => !!a))] : [];
-  if (!agents.length) { if (rcpts.length) log('E-Mail', `Mail an ${rcpts.join(', ')}: dazu gibt es keinen Agenten`); return []; }
+  if (!agents.length) { if (rcpts.length) log(t('E-Mail'), t('Mail an {to}: dazu gibt es keinen Agenten', { to: rcpts.join(', ') })); return []; }
   inflight.add(id);
   try {
     const full = await resend(`/emails/receiving/${encodeURIComponent(id)}`);
@@ -292,8 +293,8 @@ export async function receive(evt: any, workspaceOf: (agentId: string) => string
       const thread = threadFor(agent.id, { refs, subject, from });
       const m = add({ id: uid('em_'), agentId: agent.id, dir: 'in', resendId: id, messageId: String(full.message_id ?? d.message_id ?? '') || undefined, refs, from, ...(replyTo ? { replyTo } : {}),
         to: arr(full.to ?? d.to), cc: arr(full.cc ?? d.cc), subject, text, files, threadId: thread.id, ts: Date.now(), ...(verified !== undefined ? { verified } : {}), ...(quiet ? { quiet } : {}) });
-      if (quiet) { log(agent.name, `bekommt eine E-Mail von ${short(from, 60)}, wacht aber nicht auf (${quiet})`); continue; }
-      out.push({ agent, thread, prompt: wakePrompt(agent, m), files, by: `E-Mail · ${short(from, 60)}` });
+      if (quiet) { log(agent.name, t('bekommt eine E-Mail von {from}, wacht aber nicht auf ({why})', { from: short(from, 60), why: own ? t('von einer eigenen Adresse') : auto ? t('automatische Mail oder Verteiler') : t('mehr als {n} Mails in einer Stunde', { n: WAKES_PER_HOUR }) })); continue; }
+      out.push({ agent, thread, prompt: wakePrompt(agent, m), files, by: `E-Mail · ${short(from, 60)}` }); // m.by bleibt deutsch, die Oberfläche übersetzt die Anzeige
     }
     return out;
   } finally { inflight.delete(id); }
@@ -326,8 +327,8 @@ export type AgentMailHooks = {
 };
 
 export function agentMailServer(agent: Agent, hooks: AgentMailHooks) {
-  const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] });
-  const fail = (t: string) => ({ content: [{ type: 'text' as const, text: t }], isError: true });
+  const text = (s: string) => ({ content: [{ type: 'text' as const, text: s }] });
+  const fail = (s: string) => ({ content: [{ type: 'text' as const, text: s }], isError: true });
   const guard = (fn: (a: any) => Promise<any>) => async (a: any) => { try { return await fn(a); } catch (e: any) { return fail(e?.readable ? e.message : `Fehler: ${e?.message ?? e}`); } };
   const me = () => addressOf(agent);
   const find = (id: string) => mailsOf(agent.id).find((m) => m.id === id.trim());
@@ -397,25 +398,26 @@ export async function sendAgentMail(agent: Agent, a: SendArgs, hooks: AgentMailH
   }
   const refs = orig ? [...orig.refs, ...(orig.messageId ? [orig.messageId] : [])].slice(-30) : [];
   const from = `${agent.name.replace(/["<>]/g, '')} <${me()}>`;
-  const draft = [`**Von:** ${me()}`, `**An:** ${to.join(', ')}`, cc.length ? `**Cc:** ${cc.join(', ')}` : '', `**Betreff:** ${subject}`,
-    files.length ? `**Anhänge:** ${files.map((f) => f.filename).join(', ')}` : '', orig ? `**Antwort auf:** ${short(orig.from, 60)}, „${short(orig.subject, 80)}“` : ''].filter(Boolean).join('  \n') + `\n\n${a.text}`;
-  const ok = await hooks.approveSend({ title: `E-Mail an ${short(to.join(', '), 60)} senden?`, channel: short(`E-Mail an ${to.join(', ')}`, 80), draft, detail: `Geht raus als ${me()}.` });
+  // Freigabe-Karte: in der Sprache des Menschen.
+  const draft = [`**${t('Von:')}** ${me()}`, `**${t('An:')}** ${to.join(', ')}`, cc.length ? `**Cc:** ${cc.join(', ')}` : '', `**${t('Betreff:')}** ${subject}`,
+    files.length ? `**${t('Anhänge:')}** ${files.map((f) => f.filename).join(', ')}` : '', orig ? `**${t('Antwort auf:')}** ${short(orig.from, 60)}, „${short(orig.subject, 80)}“` : ''].filter(Boolean).join('  \n') + `\n\n${a.text}`;
+  const ok = await hooks.approveSend({ title: t('E-Mail an {to} senden?', { to: short(to.join(', '), 60) }), channel: short(t('E-Mail an {to}', { to: to.join(', ') }), 80), draft, detail: t('Geht raus als {from}.', { from: me() }) });
   if (!ok.ok) return `Nicht freigegeben, nichts verschickt.${ok.note ? ' Hinweis: ' + ok.note : ''}`;
   const r = await resend('/emails', { method: 'POST', idem: uid('tw_'), body: {
     from, to, ...(cc.length ? { cc } : {}), subject, text: a.text,
     ...(orig?.messageId ? { headers: { 'In-Reply-To': orig.messageId, References: refs.join(' ') } } : {}),
     ...(files.length ? { attachments: files } : {}),
   } });
-  const thread = orig?.threadId && db.threads.some((t) => t.id === orig.threadId) ? orig.threadId : hooks.threadId;
+  const thread = orig?.threadId && db.threads.some((x) => x.id === orig.threadId) ? orig.threadId : hooks.threadId;
   add({ id: uid('em_'), agentId: agent.id, dir: 'out', resendId: String(r?.id ?? ''), refs, from: me(), to, cc, subject, text: a.text, files: (a.anhaenge ?? []).map(String), threadId: thread, ts: Date.now() });
-  log(agent.name, `schickt eine E-Mail an ${short(to.join(', '), 80)}: ${short(subject, 80)}`);
+  log(agent.name, t('schickt eine E-Mail an {to}: {subject}', { to: short(to.join(', '), 80), subject: short(subject, 80) }));
   return { text: `Verschickt an ${to.join(', ')}.` };
 }
 
 export const AGENT_MAIL_LABELS: Record<string, (i: any) => string> = {
-  posteingang: () => 'Schaut in seinen Posteingang',
-  lesen: () => 'Liest eine E-Mail',
-  senden: (i) => `Schreibt eine E-Mail${i?.an ? ` an ${short(i.an, 40)}` : ''}`,
+  posteingang: () => t('Schaut in seinen Posteingang'),
+  lesen: () => t('Liest eine E-Mail'),
+  senden: (i) => (i?.an ? t('Schreibt eine E-Mail an {to}', { to: short(i.an, 40) }) : t('Schreibt eine E-Mail')),
 };
 
 export function agentMailPromptLine(agent: Agent) {

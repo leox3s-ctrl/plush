@@ -26,7 +26,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     func post(_ a: [String: Any]) async {
         await ensureAuthorized()
         let content = UNMutableNotificationContent()
-        content.title = a["title"] as? String ?? "Teamwerk"
+        content.title = a["title"] as? String ?? twAppName
         content.body = a["body"] as? String ?? ""
         content.sound = .default
         content.threadIdentifier = "teamwerk"
@@ -60,10 +60,10 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             actions.append(UNNotificationAction(identifier: "opt:" + o, title: o, options: [.authenticationRequired]))
         }
         if b["reply"] as? Bool == true {
-            actions.append(UNTextInputNotificationAction(identifier: "reply", title: "Antworten", options: [.authenticationRequired], textInputButtonTitle: "Senden", textInputPlaceholder: "Deine Antwort"))
+            actions.append(UNTextInputNotificationAction(identifier: "reply", title: L("Antworten", "Reply"), options: [.authenticationRequired], textInputButtonTitle: L("Senden", "Send"), textInputPlaceholder: L("Deine Antwort", "Your reply")))
         }
         if b["deny"] as? Bool == true {
-            actions.append(UNNotificationAction(identifier: "deny", title: "Ablehnen", options: [.destructive]))
+            actions.append(UNNotificationAction(identifier: "deny", title: L("Ablehnen", "Deny"), options: [.destructive]))
         }
         return UNNotificationCategory(identifier: "tw." + id, actions: actions, intentIdentifiers: [], options: [])
     }

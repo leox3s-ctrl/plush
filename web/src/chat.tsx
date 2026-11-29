@@ -11,6 +11,7 @@ import './chatbg.css';
 import './marks.css';
 import './upload.css';
 import { SharedRunCard } from './runshare';
+import { t, tn, locale } from './i18n';
 import { ConnectCards } from './connect-card';
 import { ActionCards, Check, DecidedCard, LiveCards, LiveNow, Open, decidedApproval, fileNote, stepIcon } from './widgets';
 
@@ -51,29 +52,29 @@ export function LiveBubble({ agentId, clean = cleanLive, onGrow }: { agentId: st
 export const plus = (ms: number) => (ms < 1000 ? '0 s' : dur(ms));
 // Ohne HTTPS gibt es navigator.clipboard nicht; dann soll eine Meldung kommen statt eines stillen Fehlers.
 // Der Aufruf bleibt synchron im Klick, sonst verweigert WebKit (Safari, Mac-App) das Schreiben mangels Nutzergeste.
-const copy = (t: string) => {
+const copy = (txt: string) => {
   let p: Promise<void>;
-  try { p = navigator.clipboard.writeText(t); } catch (e) { p = Promise.reject(e); }
-  return p.then(() => { toast('Kopiert.'); return true; }, () => { toast('Kopieren hat nicht geklappt.'); return false; });
+  try { p = navigator.clipboard.writeText(txt); } catch (e) { p = Promise.reject(e); }
+  return p.then(() => { toast(t('Kopiert.')); return true; }, () => { toast(t('Kopieren hat nicht geklappt.')); return false; });
 };
 /** Kopieren als kleines Icon unter jeder Nachricht; nach dem Klick kurz ein Haken. */
 function CopyBtn({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   useEffect(() => { if (!done) return; const t = window.setTimeout(() => setDone(false), 1400); return () => window.clearTimeout(t); }, [done]);
-  return <button className={'msg-copy' + (done ? ' done' : '')} title={done ? 'Kopiert' : 'Nachricht kopieren'} aria-label={done ? 'Kopiert' : 'Nachricht kopieren'} onClick={() => copy(text).then(setDone)}><Icon n={done ? 'check' : 'copy'} size={13} /></button>;
+  return <button className={'msg-copy' + (done ? ' done' : '')} title={done ? t('Kopiert') : t('Nachricht kopieren')} aria-label={done ? t('Kopiert') : t('Nachricht kopieren')} onClick={() => copy(text).then(setDone)}><Icon n={done ? 'check' : 'copy'} size={13} /></button>;
 }
 /* ---------------- antworten ---------------- */
 /** Worauf eine Nachricht antwortet: Kennung, wer sie geschrieben hat, kurzer Auszug. */
 export type ReplyT = { id: string; who: string; text: string };
 const snippet = (t: string) => t.replace(/\n\nAngehängte Dateien[\s\S]*$/, '').replace(/\[\[[^\]]*\]\]/g, '').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 240);
-const replyLabel = (r: ReplyT) => (r.who === 'Du' ? 'Antwort auf deine Nachricht' : `Antwort an ${r.who}`);
+const replyLabel = (r: ReplyT) => (r.who === 'Du' ? t('Antwort auf deine Nachricht') : t('Antwort an {name}', { name: r.who }));
 /** Steht über dem Eingabefeld, solange eine Antwort vorbereitet ist. Esc oder × bricht ab. */
 export function ReplyBar({ r, onClose }: { r: ReplyT; onClose: () => void }) {
   return (
     <div className="reply-bar" key={r.id}>
       <span className="rb-ic" aria-hidden="true"><Icon n="reply" size={14} /></span>
       <span className="rb-tx"><b>{replyLabel(r)}</b><small>{r.text}</small></span>
-      <button type="button" className="rb-x" aria-label="Antwort abbrechen" title="Abbrechen (Esc)" onClick={onClose}><Icon n="x" size={13} /></button>
+      <button type="button" className="rb-x" aria-label={t('Antwort abbrechen')} title={t('Abbrechen (Esc)')} onClick={onClose}><Icon n="x" size={13} /></button>
     </div>
   );
 }
@@ -106,7 +107,7 @@ export function useMsgWindow<T>(msgs: T[], box: RefObject<HTMLDivElement | null>
 function jumpTo(id: string, again = true) {
   const el = document.querySelector<HTMLElement>(`.msg[data-mid="${CSS.escape(id)}"]`);
   if (!el && again) { dispatchEvent(new window.Event('tw-msgs-all')); setTimeout(() => jumpTo(id, false), 60); return; }
-  if (!el) { toast('Die Nachricht steht nicht mehr im Verlauf.'); return; }
+  if (!el) { toast(t('Die Nachricht steht nicht mehr im Verlauf.')); return; }
   el.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
   setTimeout(() => el.classList.remove('flash'), 1600);
@@ -114,8 +115,8 @@ function jumpTo(id: string, again = true) {
 /** Zitat über der eigenen Nachricht; ein Tipp springt zum Original. */
 function Quote({ r, me }: { r: ReplyT; me?: string }) {
   return (
-    <button className="msg-quote" onClick={() => jumpTo(r.id)} title="Zur Nachricht springen">
-      <b>{r.who === me || r.who === 'Du' ? 'Du' : r.who}</b><span>{r.text}</span>
+    <button className="msg-quote" onClick={() => jumpTo(r.id)} title={t('Zur Nachricht springen')}>
+      <b>{r.who === me || r.who === 'Du' ? t('Du') : r.who}</b><span>{r.text}</span>
     </button>
   );
 }
@@ -208,9 +209,9 @@ function Trigger({ m }: { m: MessageT }) {
   const name = m.by?.match(/„(.+)“/)?.[1];
   return (
     <div className="msg trig">
-      <button className={'trig-line' + (open ? ' open' : '')} onClick={() => setOpen(!open)} aria-expanded={open} title={open ? 'Auftrag ausblenden' : 'Auftrag der Automation anzeigen'}>
+      <button className={'trig-line' + (open ? ' open' : '')} onClick={() => setOpen(!open)} aria-expanded={open} title={open ? t('Auftrag ausblenden') : t('Auftrag der Automation anzeigen')}>
         <i aria-hidden="true" />
-        <span className="trig-chip"><Icon n="clock" size={12} /><span>{kind}</span>{name && <b>{name}</b>}<time>{clock(m.ts)}</time><Icon n="chev" size={11} /></span>
+        <span className="trig-chip"><Icon n="clock" size={12} /><span>{t(kind)}</span>{name && <b>{name}</b>}<time>{clock(m.ts)}</time><Icon n="chev" size={11} /></span>
         <i aria-hidden="true" />
       </button>
       {open && <div className="trig-body">{m.text}</div>}
@@ -238,15 +239,15 @@ function TeamBlock({ s, runs }: { s: State; runs: RunT[] }) {
   const done = runs.filter((r) => r.status === 'done').length;
   return (
     <div className="team-block">
-      <div className="tb-head"><Icon n="arrow" size={13} /><span>{runs.length === 1 ? 'Übergabe' : `${runs.length} Übergaben`}</span><span className="grow" /><span key={done} className="tb-count">{done} von {runs.length} fertig</span></div>
+      <div className="tb-head"><Icon n="arrow" size={13} /><span>{tn(runs.length, 'Übergabe', '{n} Übergaben')}</span><span className="grow" /><span key={done} className="tb-count">{t('{done} von {n} fertig', { done, n: runs.length })}</span></div>
       {runs.map((r) => {
         const a = s.agents.find((x) => x.id === r.agentId);
         const live = r.status === 'running' || r.status === 'waiting';
         return (
           <button key={r.id} className={'tb-row s-' + r.status + (Date.now() - r.startedAt < 10_000 ? ' fresh' : '')} onClick={() => go('runs/' + r.id)}>
             {a && <Bot color={a.color} seed={a.id} size={22} status={r.status === 'running' ? 'running' : r.status === 'waiting' ? 'waiting' : 'idle'} />}
-            <span className="grow"><b>{a?.name ?? 'Agent'}</b><small>{live ? (r.status === 'waiting' ? 'wartet auf dich' : r.steps.at(-1)?.label ?? 'fängt an …') : r.title}</small></span>
-            <span className="tb-st">{live ? <i className="spin" /> : r.status === 'done' ? <Check anim={!!r.endedAt && Date.now() - r.endedAt < 10_000} size={14} /> : r.status === 'error' ? 'Fehler' : 'angehalten'}</span>
+            <span className="grow"><b>{a?.name ?? t('Agent')}</b><small>{live ? (r.status === 'waiting' ? t('wartet auf dich') : r.steps.at(-1)?.label ?? t('fängt an …')) : r.title}</small></span>
+            <span className="tb-st">{live ? <i className="spin" /> : r.status === 'done' ? <Check anim={!!r.endedAt && Date.now() - r.endedAt < 10_000} size={14} /> : r.status === 'error' ? t('Fehler') : t('angehalten')}</span>
             <time>{r.endedAt ? dur(r.endedAt - r.startedAt) : plus(Date.now() - r.startedAt)}</time>
           </button>
         );
@@ -262,8 +263,8 @@ export function FileCard({ f, open, note }: { f: FileRef; open: (f: FileRef) => 
   return (
     <button className="file-card" onClick={() => open(f)}>
       <span className="fc-ic">{ext || <Icon n="file" size={14} />}</span>
-      <span className="grow"><b>{f.name}</b><small>{note && <span className="fc-note">{note} · </span>}{f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : 'Arbeitsordner'}</small></span>
-      <span className="fc-open">Ansehen</span>
+      <span className="grow"><b>{f.name}</b><small>{note && <span className="fc-note">{note} · </span>}{f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : t('Arbeitsordner')}</small></span>
+      <span className="fc-open">{t('Ansehen')}</span>
     </button>
   );
 }
@@ -273,8 +274,8 @@ export function FilePreview({ f, close }: { f: FileRef; close: () => void }) {
   const md = /\.(md|markdown|txt)$/i.test(f.name);
   return (
     <Sheet title={f.name} close={close} wide>
-      <div className="fp-bar"><code>{f.path}</code>{d?.size != null && <small>{(d.size / 1024).toFixed(1).replace('.', ',')} KB</small>}<span className="grow" />{d?.text != null && <button className="btn ghost small" onClick={() => copy(d.text!)}><Icon n="copy" size={13} />Kopieren</button>}</div>
-      {!d ? <p className="mut">Lädt …</p> : d.error ? <p className="hint">{d.error}</p> : d.binary ? <p className="mut">Diese Datei lässt sich hier nicht anzeigen. Sie liegt im Arbeitsordner des Agenten.</p>
+      <div className="fp-bar"><code>{f.path}</code>{d?.size != null && <small>{(d.size / 1024).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KB</small>}<span className="grow" />{d?.text != null && <button className="btn ghost small" onClick={() => copy(d.text!)}><Icon n="copy" size={13} />{t('Kopieren')}</button>}</div>
+      {!d ? <p className="mut">{t('Lädt …')}</p> : d.error ? <p className="hint">{d.error}</p> : d.binary ? <p className="mut">{t('Diese Datei lässt sich hier nicht anzeigen. Sie liegt im Arbeitsordner des Agenten.')}</p>
         : md ? <div className="fp-doc"><Md text={d.text ?? ''} /></div> : <pre className="fp-pre">{d.text}</pre>}
     </Sheet>
   );
@@ -287,9 +288,9 @@ export const decideApproval = (a: Pick<ApprovalT, 'id'>, decision: 'approve' | '
 /** inline: steht im Eingabefeld (breite Ansicht). Hinweis und Antwort tippt man dann ins Eingabefeld, nav blättert durch mehrere offene. */
 /** Kurzfassung des Prüfer-Hinweises für die Karte im Eingabefeld; der ganze Satz steht im Tooltip. */
 function reviewerLine(note: string) {
-  if (/nicht selbst freigeben/.test(note)) return 'Der Prüfer darf das nicht selbst freigeben';
-  if (/konnte nicht entscheiden/.test(note)) return 'Der Prüfer konnte nicht entscheiden';
-  return 'Deine Regeln decken das nicht ab, darum fragt der Prüfer dich';
+  if (/nicht selbst freigeben/.test(note)) return t('Der Prüfer darf das nicht selbst freigeben');
+  if (/konnte nicht entscheiden/.test(note)) return t('Der Prüfer konnte nicht entscheiden');
+  return t('Deine Regeln decken das nicht ab, darum fragt der Prüfer dich');
 }
 
 export function ApprovalCard({ s, a, compact, active, onPick, inline, nav, onEdit }: { s: State; a: ApprovalT; compact?: boolean; active?: boolean; onPick?: () => void; inline?: boolean; nav?: ReactNode; onEdit?: () => void }) {
@@ -326,29 +327,29 @@ export function ApprovalCard({ s, a, compact, active, onPick, inline, nav, onEdi
   });
   const con = a.conId ? s.connectors.find((c) => c.id === a.conId) : undefined;
   const scopes: ['tool' | 'read' | 'con', string][] = con
-    ? [['tool', 'Nur diesen Schritt'], ...(a.effect === 'read' ? [['read', `Alles Lesen in ${con.name}`] as ['read', string]] : []), ...(a.effect !== 'destructive' ? [['con', `Alles in ${con.name} außer Löschen`] as ['con', string]] : [])]
+    ? [['tool', t('Nur diesen Schritt')], ...(a.effect === 'read' ? [['read', t('Alles Lesen in {name}', { name: con.name })] as ['read', string]] : []), ...(a.effect !== 'destructive' ? [['con', t('Alles in {name} außer Löschen', { name: con.name })] as ['con', string]] : [])]
     : [];
-  const KIND = { tool: 'möchte ein Werkzeug benutzen', action: 'braucht dein Ja', question: 'hat eine Frage', hire: 'schlägt eine Einstellung vor' }[a.kind];
-  const verb = a.verb?.trim() || (a.kind === 'hire' ? 'Einstellen' : 'Freigeben');
+  const KIND = { tool: t('möchte ein Werkzeug benutzen'), action: t('braucht dein Ja'), question: t('hat eine Frage'), hire: t('schlägt eine Einstellung vor') }[a.kind];
+  const verb = a.verb?.trim() || (a.kind === 'hire' ? t('Einstellen') : t('Freigeben'));
   const kb = !compact || !!inline;
   const draft = a.draft?.trim() || (a.kind === 'action' && a.detail.length > 140 ? a.detail.trim() : '');
   return (
     <div ref={box} className={'approval' + (compact ? ' compact' : '') + (inline ? ' inline' : '') + (active && !inline ? ' active' : '') + (stamp ? ' stamped' : '')} onMouseDown={onPick}>
       <div className="approval-head">
         {ag && <Bot color={ag.color} seed={ag.id} status={inline ? 'idle' : 'waiting'} size={inline ? 24 : 30} />}
-        <span><b>{ag?.name ?? 'Agent'}</b> {KIND}{a.channel && <span className="chan"><Icon n="arrow" size={11} />{a.channel}</span>}</span>{nav}<time>{ago(a.ts)}</time>
+        <span><b>{ag?.name ?? t('Agent')}</b> {KIND}{a.channel && <span className="chan"><Icon n="arrow" size={11} />{a.channel}</span>}</span>{nav}<time>{ago(a.ts)}</time>
       </div>
-      <h3>{a.title}{a.effect && <span className={'ap-effect ' + a.effect}>{a.effect === 'read' ? 'nur lesen' : 'löscht oder überschreibt'}</span>}</h3>
+      <h3>{a.title}{a.effect && <span className={'ap-effect ' + a.effect}>{a.effect === 'read' ? t('nur lesen') : t('löscht oder überschreibt')}</span>}</h3>
       {a.about && <p className="ap-about">{a.about}</p>}
       {draft ? (
         <div className={'draft-doc' + (full ? ' full' : '')}>
-          <div className="dd-head"><Icon n="file" size={13} /><span className="grow">Entwurf{a.channel ? ` für ${a.channel}` : ''}</span><button className="mini" title="Entwurf kopieren" aria-label="Entwurf kopieren" onClick={() => copy(draft)}><Icon n="copy" size={13} /></button></div>
+          <div className="dd-head"><Icon n="file" size={13} /><span className="grow">{a.channel ? t('Entwurf für {channel}', { channel: a.channel }) : t('Entwurf')}</span><button className="mini" title={t('Entwurf kopieren')} aria-label={t('Entwurf kopieren')} onClick={() => copy(draft)}><Icon n="copy" size={13} /></button></div>
           <div className="dd-body"><Md text={draft} /></div>
-          {draft.length > 520 && <button className="dd-more" onClick={() => setFull(!full)}>{full ? 'Weniger' : 'Ganz lesen'}</button>}
+          {draft.length > 520 && <button className="dd-more" onClick={() => setFull(!full)}>{full ? t('Weniger') : t('Ganz lesen')}</button>}
         </div>
       ) : a.detail ? (a.kind === 'question' ? <p className="detail-say">{a.detail}</p> : <pre className="detail">{a.detail}</pre>) : null}
       {draft && a.detail && a.detail.trim() !== draft && <Fold className="detail-note" text={a.detail} />}
-      {!!a.vault?.length && <p className="ap-vault"><Icon n="lock" size={13} /><span>Tresor: {a.vault.map((v) => <code key={v}>${v}</code>)}</span></p>}
+      {!!a.vault?.length && <p className="ap-vault"><Icon n="lock" size={13} /><span>{t('Tresor:')} {a.vault.map((v) => <code key={v}>${v}</code>)}</span></p>}
       {a.note && (inline && /^Prüfer/.test(a.note)
         ? <p className="ap-why" title={a.note}><Icon n="shield" size={12} /><span>{reviewerLine(a.note)}</span></p>
         : <p className="hint">{a.note}</p>)}
@@ -357,31 +358,31 @@ export function ApprovalCard({ s, a, compact, active, onPick, inline, nav, onEdi
           {inline ? (
             <div className="replies">
               {a.options?.map((o, i) => <button key={o} className="chip reply" disabled={!!stamp} onClick={() => answer('approve', o)}>{kb && <kbd>{i + 1}</kbd>}{o}</button>)}
-              <button className="ap-skip" disabled={!!stamp} title="Der Agent arbeitet ohne diese Angabe weiter" onClick={() => answer('deny', '')}>Überspringen{kb && <kbd>R</kbd>}</button>
+              <button className="ap-skip" disabled={!!stamp} title={t('Der Agent arbeitet ohne diese Angabe weiter')} onClick={() => answer('deny', '')}>{t('Überspringen')}{kb && <kbd>R</kbd>}</button>
             </div>
           ) : <>{!!a.options?.length && <div className="replies">{a.options.map((o, i) => <button key={o} className="chip reply" disabled={!!stamp} onClick={() => answer('approve', o)}>{kb && <kbd>{i + 1}</kbd>}{o}</button>)}</div>}<form className="answer" onSubmit={(e) => { e.preventDefault(); if (note.trim()) answer('approve'); }}>
-            <input ref={field} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()} placeholder={a.options?.length ? 'Oder eigene Antwort …' : 'Deine Antwort …'} aria-label="Antwort" />
-            <button className="btn" disabled={!note.trim() || !!stamp}>Antworten</button>
-            <button type="button" className="btn ghost" disabled={!!stamp} title="Der Agent arbeitet ohne diese Angabe weiter" onClick={() => answer('deny', '')}>Überspringen{kb && <kbd>R</kbd>}</button>
+            <input ref={field} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()} placeholder={a.options?.length ? t('Oder eigene Antwort …') : t('Deine Antwort …')} aria-label={t('Antwort')} />
+            <button className="btn" disabled={!note.trim() || !!stamp}>{t('Antworten')}</button>
+            <button type="button" className="btn ghost" disabled={!!stamp} title={t('Der Agent arbeitet ohne diese Angabe weiter')} onClick={() => answer('deny', '')}>{t('Überspringen')}{kb && <kbd>R</kbd>}</button>
           </form></>}
         </>
       ) : (
         <>
-          {!inline && <input ref={field} className="note" value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()} placeholder="Hinweis für den Agenten (optional)" aria-label="Hinweis" />}
+          {!inline && <input ref={field} className="note" value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()} placeholder={t('Hinweis für den Agenten (optional)')} aria-label={t('Hinweis')} />}
           <div className="actions">
             <button className="btn shine" disabled={!!stamp} onClick={() => answer('approve')}>{verb}{kb && <kbd>{inline ? '⏎' : 'A'}</kbd>}</button>
-            {inline && <button className="btn" disabled={!!stamp} title="Schreib unten ins Feld, was anders sein soll. Der Agent bekommt es als Hinweis." onClick={onEdit}>Ändern{kb && <kbd>E</kbd>}</button>}
-            <button className="btn ghost" disabled={!!stamp} onClick={() => answer('deny')}>Ablehnen{kb && <kbd>R</kbd>}</button>
-            {a.kind === 'tool' && !a.vault?.length && <label className="tick"><input type="checkbox" checked={!!always} onChange={(e) => setAlways(e.target.checked ? (scopes.some(([k]) => k === 'read') ? 'read' : 'tool') : '')} />Für {ag?.name ?? 'diesen Agenten'} immer erlauben</label>}
+            {inline && <button className="btn" disabled={!!stamp} title={t('Schreib unten ins Feld, was anders sein soll. Der Agent bekommt es als Hinweis.')} onClick={onEdit}>{t('Ändern')}{kb && <kbd>E</kbd>}</button>}
+            <button className="btn ghost" disabled={!!stamp} onClick={() => answer('deny')}>{t('Ablehnen')}{kb && <kbd>R</kbd>}</button>
+            {a.kind === 'tool' && !a.vault?.length && <label className="tick"><input type="checkbox" checked={!!always} onChange={(e) => setAlways(e.target.checked ? (scopes.some(([k]) => k === 'read') ? 'read' : 'tool') : '')} />{ag ? t('Für {name} immer erlauben', { name: ag.name }) : t('Für diesen Agenten immer erlauben')}</label>}
           </div>
           {!!always && scopes.length > 1 && (
-            <div className="ap-scope" role="radiogroup" aria-label="Was immer erlaubt ist">
+            <div className="ap-scope" role="radiogroup" aria-label={t('Was immer erlaubt ist')}>
               {scopes.map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={always === k} className={'chip' + (always === k ? ' on' : '')} disabled={!!stamp} onClick={() => setAlways(k)}>{label}</button>)}
             </div>
           )}
         </>
       )}
-      {stamp && <span className={'stamp ' + stamp} aria-live="polite">{stamp === 'approve' ? (a.kind === 'question' ? 'Beantwortet' : a.kind === 'hire' ? 'Eingestellt' : a.verb ? 'Erledigt' : 'Freigegeben') : a.kind === 'question' ? 'Übersprungen' : 'Abgelehnt'} {clock(Date.now())}</span>}
+      {stamp && <span className={'stamp ' + stamp} aria-live="polite">{stamp === 'approve' ? (a.kind === 'question' ? t('Beantwortet') : a.kind === 'hire' ? t('Eingestellt') : a.verb ? t('Erledigt') : t('Freigegeben')) : a.kind === 'question' ? t('Übersprungen') : t('Abgelehnt')} {clock(Date.now())}</span>}
     </div>
   );
 }
@@ -417,8 +418,8 @@ export function useSuggest(s: State, el: RefObject<HTMLTextAreaElement | HTMLInp
     return false;
   };
   const menu = st && items.length ? (
-    <div className="suggest" role="listbox" aria-label={st.kind === '@' ? 'Kollegen' : 'Vorlagen'}>
-      <div className="sg-head">{st.kind === '@' ? 'Kollegen dazuholen' : 'Vorlagen'}</div>
+    <div className="suggest" role="listbox" aria-label={st.kind === '@' ? t('Kollegen') : t('Vorlagen')}>
+      <div className="sg-head">{st.kind === '@' ? t('Kollegen dazuholen') : t('Vorlagen')}</div>
       {items.map((it, j) => (
         <button key={it.key} role="option" aria-selected={j === st.i} className={j === st.i ? 'on' : ''} onMouseEnter={() => setSt({ ...st, i: j })} onMouseDown={(e) => { e.preventDefault(); pick(it); }}>
           {it.agent ? <Bot color={it.agent.color} seed={it.agent.id} size={20} /> : <span className="sg-ic">/</span>}<b>{it.label}</b>{it.sub && <small>{it.sub}</small>}
@@ -449,8 +450,8 @@ export function useAttach(agentId: string) {
   const upload = (list: FileList | File[]) => {
     let room = MAX_FILES - items.length;
     for (const f of Array.from(list)) {
-      if (f.size > 10 * 1024 * 1024) { toast(`${f.name} ist größer als 10 MB.`); continue; }
-      if (room-- <= 0) { toast(`Höchstens ${MAX_FILES} Dateien pro Auftrag.`); break; }
+      if (f.size > 10 * 1024 * 1024) { toast(t('{name} ist größer als 10 MB.', { name: f.name })); continue; }
+      if (room-- <= 0) { toast(t('Höchstens {n} Dateien pro Auftrag.', { n: MAX_FILES })); break; }
       const key = 'u' + ++upSeq, ctl = new AbortController();
       aborts.current.set(key, ctl);
       setItems((xs) => [...xs, { key, name: f.name, size: f.size, p: 0 }]);
@@ -468,7 +469,7 @@ export function useAttach(agentId: string) {
           .catch((e: Error) => { patch(key, () => null); if (e.name !== 'AbortError') toast(e.message); })
           .finally(end);
       };
-      r.onerror = () => { toast(`${f.name} ließ sich nicht lesen.`); patch(key, () => null); end(); };
+      r.onerror = () => { toast(t('{name} ließ sich nicht lesen.', { name: f.name })); patch(key, () => null); end(); };
       r.readAsDataURL(f);
     }
   };
@@ -489,8 +490,8 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend, reply, clearR
   const picker = useRef<HTMLInputElement>(null);
   const slash: Item[] = [
     ...agent.starters.map((t, i) => ({ key: 's' + i, label: t.replace(/\s*…\s*$/, ' …'), insert: t.replace(/…\s*$/, ''), whole: true })),
-    { key: 'r', label: 'Automation anlegen', sub: 'wiederkehrend, z. B. werktags 7 Uhr', insert: 'Leg eine Automation an: ', whole: true },
-    { key: 'h', label: 'Als Wissen notieren', sub: 'dauerhaft fürs ganze Team', insert: 'Notier als Wissen: ', whole: true },
+    { key: 'r', label: t('Automation anlegen'), sub: t('wiederkehrend, z. B. werktags 7 Uhr'), insert: t('Leg eine Automation an: '), whole: true },
+    { key: 'h', label: t('Als Wissen notieren'), sub: t('dauerhaft fürs ganze Team'), insert: t('Notier als Wissen: '), whole: true },
   ];
   const sg = useSuggest(s, ta, text, setText, { self: agent, slash });
   useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = Math.min(e.scrollHeight, 200) + 'px'; } }, [text]);
@@ -503,12 +504,12 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend, reply, clearR
     if (ok) clearSent(); else intoField(v.text);
   });
   const vr = useRecorder(agent.id, () => void voiceDone(false), () => void voiceDone(!busy));
-  const send = (t = text) => {
-    if (!t.trim()) return;
+  const send = (txt = text) => {
+    if (!txt.trim()) return;
     // Enter soll nicht einfach nichts tun: sagen, warum es gerade nicht geht. Der Text bleibt stehen.
-    if (busy) { toast(elsewhere ? `${agent.name} arbeitet gerade in „${elsewhere}“. Schick den Auftrag, sobald das fertig ist.` : waits ? `${agent.name} wartet oben auf deine Entscheidung. Antworte dort oder halte den Auftrag an.` : `${agent.name} arbeitet noch. Schick den Auftrag, sobald die Antwort da ist.`); return; }
-    if (loading || vr.busy) { toast(vr.busy ? 'Die Sprachnachricht wird noch verschriftet.' : 'Warte kurz, die Datei lädt noch hoch.'); return; }
-    onSend(t.trim(), files.map((f) => f.path)).then((ok) => { if (ok) { setText(''); clearSent(); sg.close(); } });
+    if (busy) { toast(elsewhere ? t('{name} arbeitet gerade in „{chat}“. Schick den Auftrag, sobald das fertig ist.', { name: agent.name, chat: elsewhere }) : waits ? t('{name} wartet oben auf deine Entscheidung. Antworte dort oder halte den Auftrag an.', { name: agent.name }) : t('{name} arbeitet noch. Schick den Auftrag, sobald die Antwort da ist.', { name: agent.name })); return; }
+    if (loading || vr.busy) { toast(vr.busy ? t('Die Sprachnachricht wird noch verschriftet.') : t('Warte kurz, die Datei lädt noch hoch.')); return; }
+    onSend(txt.trim(), files.map((f) => f.path)).then((ok) => { if (ok) { setText(''); clearSent(); sg.close(); } });
   };
   // Die Vorschläge stehen im leeren Chat oben; sie füllen oder senden über diese Schnittstelle. Dateien, die auf den Verlauf fallen, landen auch hier.
   (api as { current: ComposerApi | null }).current = { fill: (t) => { setText(t); ta.current?.focus(); }, send: (t) => send(t), upload, drag: setDrag, focus: () => ta.current?.focus() };
@@ -520,7 +521,7 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend, reply, clearR
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); }}
           onDrop={(e) => { setDrag(false); if (e.dataTransfer.files.length) { e.preventDefault(); upload(e.dataTransfer.files); } }}>
           {sg.menu}
-          {drag && <div className="drop-veil" aria-hidden="true"><span className="drop-ic"><Icon n="file" size={18} /><Icon n="file" size={18} /></span><b>Loslassen zum Anhängen</b><span className="mut">bis zu {MAX_FILES} Dateien, je 10 MB</span></div>}
+          {drag && <div className="drop-veil" aria-hidden="true"><span className="drop-ic"><Icon n="file" size={18} /><Icon n="file" size={18} /></span><b>{t('Loslassen zum Anhängen')}</b><span className="mut">{t('bis zu {n} Dateien, je 10 MB', { n: MAX_FILES })}</span></div>}
           {reply && <ReplyBar r={reply} onClose={clearReply} />}
           {items.length > 0 && (
             <div className="up-row">
@@ -528,7 +529,7 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend, reply, clearR
             </div>
           )}
           {vr.show ? <RecordBar vr={vr} canSend={!busy} who={agent.name} onCancel={vr.cancel} onText={() => void voiceDone(false)} onSend={() => void voiceDone(true)} /> : <>
-          <textarea ref={ta} rows={1} value={text} placeholder={`Auftrag für ${agent.name} · @ holt Kollegen dazu, / für Vorlagen`} aria-label={`Auftrag für ${agent.name}`}
+          <textarea ref={ta} rows={1} value={text} placeholder={t('Auftrag für {name} · @ holt Kollegen dazu, / für Vorlagen', { name: agent.name })} aria-label={t('Auftrag für {name}', { name: agent.name })}
             onChange={(e) => { setText(e.target.value); sg.scan(e.target.value, e.target.selectionStart ?? e.target.value.length); }}
             onPaste={(e) => {
               // Text aus Word, Excel oder Webseiten bringt oft ein Bild mit; dann soll der Text eingefügt werden, nicht das Bild hochgeladen.
@@ -539,13 +540,13 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend, reply, clearR
             onKeyDown={(e) => { if (sg.onKey(e)) return; if (e.key === 'Escape' && reply) { e.preventDefault(); clearReply(); return; } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
             onBlur={() => setTimeout(sg.close, 120)} />
           <div className="input-row">
-            <Select variant="bare" placement="up" label="Modell" value={modelShown(s, agent.model)} options={modelOpts(s, true)} onChange={(v) => act(call('PATCH', `/agents/${agent.id}`, { model: v }))} />
+            <Select variant="bare" placement="up" label={t('Modell')} value={modelShown(s, agent.model)} options={modelOpts(s, true)} onChange={(v) => act(call('PATCH', `/agents/${agent.id}`, { model: v }))} />
             <span className="grow" />
             <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) upload(e.target.files); e.target.value = ''; }} />
-            <button className="mini lg" title="Datei anhängen (oder hineinziehen)" aria-label="Datei anhängen" onClick={() => picker.current?.click()}><Icon n="clip" size={16} /></button>
+            <button className="mini lg" title={t('Datei anhängen (oder hineinziehen)')} aria-label={t('Datei anhängen')} onClick={() => picker.current?.click()}><Icon n="clip" size={16} /></button>
             {canRecord && <MicButton vr={vr} className="mini lg" size={16} />}
-            {busy ? <button className="round stop" aria-label="Anhalten" title={elsewhere ? `Anhalten (arbeitet gerade in „${elsewhere}“)` : 'Anhalten'} onClick={() => act(call<{ dropped: number }>('POST', `/agents/${agent.id}/stop`)).then((r) => r?.dropped && toast(`Angehalten. ${r.dropped} ${r.dropped === 1 ? 'wartender Auftrag' : 'wartende Aufträge'} verworfen.`))}><Icon n="stop" size={16} /></button>
-              : <button className="round relief" aria-label="Abschicken" title="Abschicken (Enter)" disabled={!text.trim() || loading > 0 || vr.busy} onClick={() => send()}><Icon n="send" size={17} /></button>}
+            {busy ? <button className="round stop" aria-label={t('Anhalten')} title={elsewhere ? t('Anhalten (arbeitet gerade in „{chat}“)', { chat: elsewhere }) : t('Anhalten')} onClick={() => act(call<{ dropped: number }>('POST', `/agents/${agent.id}/stop`)).then((r) => r?.dropped && toast(tn(r.dropped, 'Angehalten. {n} wartender Auftrag verworfen.', 'Angehalten. {n} wartende Aufträge verworfen.')))}><Icon n="stop" size={16} /></button>
+              : <button className="round relief" aria-label={t('Abschicken')} title={t('Abschicken (Enter)')} disabled={!text.trim() || loading > 0 || vr.busy} onClick={() => send()}><Icon n="send" size={17} /></button>}
           </div>
           </>}
         </div>
@@ -555,18 +556,18 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend, reply, clearR
 }
 
 /** Datei im Eingabefeld. Beim Hochladen wandert ein Lichtpunkt an der Unterkante mit dem echten Fortschritt, fertig gibt es kurz einen Haken. */
-const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 export function UpChip({ f, onRemove }: { f: UpItem; onRemove: () => void }) {
   const up = !f.path;
   const pct = Math.round(f.p * 100);
   return (
     <span className={'up-chip' + (up ? ' up' : '') + (f.fresh ? ' fresh' : '')} title={f.name} style={{ '--p': f.p } as React.CSSProperties}
-      {...(up ? { role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': `${f.name} wird hochgeladen` } : {})}>
+      {...(up ? { role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': t('{name} wird hochgeladen', { name: f.name }) } : {})}>
       <span className="up-ic">{f.fresh ? <Icon n="check" size={13} /> : <Icon n="file" size={13} />}</span>
       <span className="up-name">{f.name}</span>
-      {up && <span className="up-pct">{pct < 100 ? `${pct} %` : 'prüft …'}</span>}
+      {up && <span className="up-pct">{pct < 100 ? t('{n} %', { n: pct }) : t('prüft …')}</span>}
       {!up && f.fresh && <span className="up-pct">{kb(f.size)}</span>}
-      <button aria-label={up ? `Hochladen von ${f.name} abbrechen` : `${f.name} entfernen`} title={up ? 'Abbrechen' : 'Entfernen'} onClick={onRemove}><Icon n="x" size={12} /></button>
+      <button aria-label={up ? t('Hochladen von {name} abbrechen', { name: f.name }) : t('{name} entfernen', { name: f.name })} title={up ? t('Abbrechen') : t('Entfernen')} onClick={onRemove}><Icon n="x" size={12} /></button>
       <i className="up-bar" aria-hidden="true" />
     </span>
   );
@@ -578,7 +579,7 @@ export function UpChip({ f, onRemove }: { f: UpItem; onRemove: () => void }) {
 const BASE_WARN = 40_000;
 const BASE_KEY = 'tw-base-ok';
 const baseOk = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(BASE_KEY) || '{}'); } catch { return {}; } };
-const kTok = (n: number) => `${Math.max(1, Math.round(n / 1000))} Tsd.`;
+const kTok = (n: number) => t('{n} Tsd.', { n: Math.max(1, Math.round(n / 1000)) });
 
 /** Zeigt einmal pro Agent, woraus die Grundlast besteht. „Verstanden“ blendet ihn aus, bis sie um die Hälfte wächst. */
 function HeavyBase({ agent, thread }: { agent: AgentT; thread?: ThreadT }) {
@@ -587,13 +588,13 @@ function HeavyBase({ agent, thread }: { agent: AgentT; thread?: ThreadT }) {
   const muted = ok[agent.id];
   if (!b || b.total < BASE_WARN || (muted && b.total < muted * 1.5)) return null;
   const later = () => { const next = { ...baseOk(), [agent.id]: b.total }; saveSynced(BASE_KEY, next); setOk(next); };
-  const parts = [...b.top.filter((t) => t.tokens >= 3000).map((t) => `${t.name} ${kTok(t.tokens)}`), b.prompt >= 8000 ? `Anweisungen und Wissen ${kTok(b.prompt)}` : ''].filter(Boolean);
+  const parts = [...b.top.filter((t) => t.tokens >= 3000).map((t) => `${t.name} ${kTok(t.tokens)}`), b.prompt >= 8000 ? t('Anweisungen und Wissen {n}', { n: kTok(b.prompt) }) : ''].filter(Boolean);
   return (
     <div className="long-ctx" role="status">
       <Icon n="spark" size={14} />
-      <span className="grow"><b>Jede Nachricht an {agent.name} trägt rund {kTok(b.total)} Tokens Grundlast.</b>{parts.length ? ` Am meisten: ${parts.join(', ')}${parts.at(-1)!.endsWith('.') ? '' : '.'}` : ''} Ein neues Gespräch ändert daran nichts; weniger freigegebene Verbindungen oder kürzeres Wissen schon.</span>
-      <button className="btn small" onClick={() => { go(thread && !thread.main ? `a/${agent.id}/${thread.id}/setup` : `a/${agent.id}/setup`); openPanelView(agent.id, 'conns'); }}>Verbindungen ansehen</button>
-      <button className="btn ghost small" onClick={later}>Verstanden</button>
+      <span className="grow"><b>{t('Jede Nachricht an {name} trägt rund {n} Tokens Grundlast.', { name: agent.name, n: kTok(b.total) })}</b>{parts.length ? ' ' + t('Am meisten: {list}', { list: parts.join(', ') }) + (parts.at(-1)!.endsWith('.') ? '' : '.') : ''} {t('Ein neues Gespräch ändert daran nichts; weniger freigegebene Verbindungen oder kürzeres Wissen schon.')}</span>
+      <button className="btn small" onClick={() => { go(thread && !thread.main ? `a/${agent.id}/${thread.id}/setup` : `a/${agent.id}/setup`); openPanelView(agent.id, 'conns'); }}>{t('Verbindungen ansehen')}</button>
+      <button className="btn ghost small" onClick={later}>{t('Verstanden')}</button>
     </div>
   );
 }
@@ -657,7 +658,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
   const startReply = (id: string) => {
     const m = msgs.find((x) => x.id === id);
     if (!m) return;
-    const who = m.from === 'user' ? (m.by && m.by !== s.me?.name ? m.by : 'Du') : m.from === 'agent' ? agent.name : (m.by?.replace(/^Übergabe von /, '') ?? 'Teamwerk');
+    const who = m.from === 'user' ? (m.by && m.by !== s.me?.name ? m.by : 'Du') : m.from === 'agent' ? agent.name : (m.by?.replace(/^Übergabe von /, '') ?? t('Teamwerk'));
     setReply({ id, who, text: snippet(m.from === 'agent' ? splitReplies(m.text).text : m.text) });
     // Sofort fokussieren, noch im Touch-Ende bzw. Klick: Nur dann öffnet iOS die Tastatur (wie bei WhatsApp).
     composer.current?.focus();
@@ -674,7 +675,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
     }
     finally { sending.current = false; }
   };
-  const replyBtn = (m: MessageT) => <button className="msg-copy msg-reply" title="Antworten" aria-label="Auf diese Nachricht antworten" onClick={() => startReply(m.id)}><Icon n="reply" size={13} /></button>;
+  const replyBtn = (m: MessageT) => <button className="msg-copy msg-reply" title={t('Antworten')} aria-label={t('Auf diese Nachricht antworten')} onClick={() => startReply(m.id)}><Icon n="reply" size={13} /></button>;
   const runOf = (id?: string) => s.runs.find((r) => r.id === id);
   const kids = (runId?: string) => (runId ? s.runs.filter((r) => r.parentRunId === runId) : []);
   const fileRefs = (m: MessageT) => (m.attachments ?? []).filter((a): a is Extract<Attachment, { kind: 'file' }> => a.kind === 'file').map((a) => ({ agentId: m.agentId, path: a.path, name: a.name }));
@@ -689,9 +690,9 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
           <SwipeIc />
           {m.by && m.by !== s.me?.name && <span className="msg-by">{m.by}</span>}
           {m.reply && <Quote r={m.reply} me={s.me?.name} />}
-          {vo ? <div className="bub voice"><VoiceNote agentId={m.agentId} path={vo.path} ms={vo.ms} /><p className="vn-said" title="Automatisch verschriftet">{m.text}</p></div>
+          {vo ? <div className="bub voice"><VoiceNote agentId={m.agentId} path={vo.path} ms={vo.ms} /><p className="vn-said" title={t('Automatisch verschriftet')}>{m.text}</p></div>
             : <div className="bub"><Mentions s={s} text={m.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '')} /></div>}
-          {m.reaction && <span className="react" role="img" aria-label={`Reaktion von ${agent.name}: ${m.reaction}`} title={`Reaktion von ${agent.name}`}>{m.reaction}</span>}
+          {m.reaction && <span className="react" role="img" aria-label={t('Reaktion von {name}: {r}', { name: agent.name, r: m.reaction })} title={t('Reaktion von {name}', { name: agent.name })}>{m.reaction}</span>}
           {fs.length > 0 && <div className="files mine">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} />)}</div>}
           {m.attachments?.map((x) => (x.kind === 'run' ? <SharedRunCard key={x.runId} s={s} runId={x.runId} title={x.title} agentId={x.agentId} /> : null))}
           <span className="meta">{replyBtn(m)}{m.text.trim() && <CopyBtn text={m.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '')} />}</span>
@@ -719,15 +720,15 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
       <div key={m.id} className="msg agent" data-mid={m.id} {...(text ? { 'data-reply': '' } : {})}>
         {text && <SwipeIc />}
         <span className="who-line"><BotLink agent={agent} size={26} /><b>{agent.name}</b><time>{clock(m.ts)}</time>
-          {m.steps?.length ? <details className="steps"><summary><Icon n="chev" size={12} />{m.steps.length} {m.steps.length === 1 ? 'Schritt' : 'Schritte'}{r?.endedAt ? ` · ${dur(r.endedAt - r.startedAt)}` : ''}</summary><ol>{m.steps.map((x, i) => <li key={i}><time>{r ? plus(x.ts - r.startedAt) : ''}</time><span><span className={'st-ic' + (x.ok === false ? ' no' : '')} title={x.ok === false ? 'Nicht ausgeführt' : undefined}><Icon n={stepIcon(x)} size={12} /></span>{x.label}</span></li>)}</ol></details> : null}
+          {m.steps?.length ? <details className="steps"><summary><Icon n="chev" size={12} />{tn(m.steps.length, '{n} Schritt', '{n} Schritte')}{r?.endedAt ? ` · ${dur(r.endedAt - r.startedAt)}` : ''}</summary><ol>{m.steps.map((x, i) => <li key={i}><time>{r ? plus(x.ts - r.startedAt) : ''}</time><span><span className={'st-ic' + (x.ok === false ? ' no' : '')} title={x.ok === false ? t('Nicht ausgeführt') : undefined}><Icon n={stepIcon(x)} size={12} /></span>{x.label}</span></li>)}</ol></details> : null}
         </span>
         {text && <div className="bub"><Md text={text} /></div>}
         {fs.length > 0 && <div className="files">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} note={fileNote(m.steps, f.path)} />)}</div>}
         <ActionCards s={s} m={m} handoffs={!children.length} />
         <ConnectCards s={s} agent={agent} atts={m.attachments} last={isLast} busy={agentBusy} send={send} />
         <TeamBlock s={s} runs={children} />
-        {isLast && options.length > 0 && <div className="replies">{options.map((o) => <button key={o} className="chip reply" disabled={agentBusy} title={agentBusy ? `Erst wenn ${agent.name} fertig ist` : undefined} onClick={() => send(o)}>{o}</button>)}</div>}
-        <span className="meta">{text ? <>{replyBtn(m)}<CopyBtn text={text} /></> : null}{r ? <a href={'#/runs/' + r.id}>Lauf ansehen</a> : null}</span>
+        {isLast && options.length > 0 && <div className="replies">{options.map((o) => <button key={o} className="chip reply" disabled={agentBusy} title={agentBusy ? t('Erst wenn {name} fertig ist', { name: agent.name }) : undefined} onClick={() => send(o)}>{o}</button>)}</div>}
+        <span className="meta">{text ? <>{replyBtn(m)}<CopyBtn text={text} /></> : null}{r ? <a href={'#/runs/' + r.id}>{t('Lauf ansehen')}</a> : null}</span>
       </div>
     );
   };
@@ -743,28 +744,28 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
         onDrop={(e) => { composer.current?.drag(false); if (e.dataTransfer.files.length) { e.preventDefault(); composer.current?.upload(e.dataTransfer.files); } }}>
         <div className="msgs-in">
           {!msgs.length && !busy && (
-            <div className="empty"><BotLink agent={agent} size={120} /><h2>{agent.name}</h2><p>{agent.role}</p><p className="mut">Gib den ersten Auftrag. {agent.name} arbeitet selbstständig und fragt, bevor etwas nach außen geht. Mit @ holst du Kollegen dazu.</p>
+            <div className="empty"><BotLink agent={agent} size={120} /><h2>{agent.name}</h2><p>{agent.role}</p><p className="mut">{t('Gib den ersten Auftrag. {name} arbeitet selbstständig und fragt, bevor etwas nach außen geht. Mit @ holst du Kollegen dazu.', { name: agent.name })}</p>
               {agent.starters.length > 0 && <div className="starters empty-starters">{agent.starters.map((t, i) => (
                 <button key={t} className="chip" style={{ '--i': i } as React.CSSProperties} onClick={() => (t.includes('…') ? composer.current?.fill(t.replace(/…\s*$/, '')) : composer.current?.send(t))}>{t}</button>))}</div>}
             </div>
           )}
-          {win.hidden > 0 && <button className="msgs-more" onClick={win.more}>Ältere Nachrichten ({win.hidden})</button>}
+          {win.hidden > 0 && <button className="msgs-more" onClick={win.more}>{t('Ältere Nachrichten ({n})', { n: win.hidden })}</button>}
           {win.shown.map(bubble)}
           {busy && (
             <div className="msg agent live">
-              <span className="who-line"><BotLink agent={agent} size={26} status={openAp.length ? 'waiting' : 'running'} /><b>{agent.name}</b>{!openAp.length && <span className="typing" aria-label="arbeitet"><i /><i /><i /></span>}</span>
-              {!g2 && (steps.length > 0 || !live || openAp.length > 0) && <LiveNow steps={steps} elapsed={cur ? plus(Date.now() - cur.startedAt) : '0 s'} since={cur?.startedAt} waiting={openAp.length ? (openAp[0].kind === 'question' ? 'wartet auf deine Antwort' : 'wartet auf dein Ja') : undefined} />}
+              <span className="who-line"><BotLink agent={agent} size={26} status={openAp.length ? 'waiting' : 'running'} /><b>{agent.name}</b>{!openAp.length && <span className="typing" aria-label={t('arbeitet')}><i /><i /><i /></span>}</span>
+              {!g2 && (steps.length > 0 || !live || openAp.length > 0) && <LiveNow steps={steps} elapsed={cur ? plus(Date.now() - cur.startedAt) : '0 s'} since={cur?.startedAt} waiting={openAp.length ? (openAp[0].kind === 'question' ? t('wartet auf deine Antwort') : t('wartet auf dein Ja')) : undefined} />}
               {cur && <LiveCards run={cur} hold={openAp.length > 0} />}
               <TeamBlock s={s} runs={kids(cur?.id)} />
               <LiveBubble agentId={agent.id} onGrow={stickEnd} />
             </div>
           )}
-          {g2 ? openAp.length > 0 && <div className="ev-line wait-here"><span className="ev-ic"><Icon n="inbox" size={13} /></span><span className="ev-tx">{openAp.length === 1 ? (openAp[0].kind === 'question' ? 'Wartet auf deine Antwort' : 'Wartet auf dein Ja') : `${openAp.length} Anfragen warten auf dich`} · unten im Eingabefeld</span></div>
+          {g2 ? openAp.length > 0 && <div className="ev-line wait-here"><span className="ev-ic"><Icon n="inbox" size={13} /></span><span className="ev-tx">{openAp.length === 1 ? (openAp[0].kind === 'question' ? t('Wartet auf deine Antwort') : t('Wartet auf dein Ja')) : t('{n} Anfragen warten auf dich', { n: openAp.length })} · {t('unten im Eingabefeld')}</span></div>
             : openAp.map((a) => <ApprovalCard key={a.id} s={s} a={a} compact />)}
-          {away && <div className="to-end"><button className={unread ? 'on' : ''} onClick={toEnd} title="Zum Ende des Chats"><Icon n="chev" size={13} />{unread ? 'Neue Nachrichten' : 'Nach unten'}</button></div>}
+          {away && <div className="to-end"><button className={unread ? 'on' : ''} onClick={toEnd} title={t('Zum Ende des Chats')}><Icon n="chev" size={13} />{unread ? t('Neue Nachrichten') : t('Nach unten')}</button></div>}
         </div>
       </div>
-      {elsewhere && <div className="elsewhere"><span className="dot live" /><span className="grow">{agent.name} arbeitet gerade in <b>„{elsewhere.title}“</b>. Neue Aufträge hier gehen, sobald das fertig ist.</span><button className="btn ghost small" onClick={() => go(elsewhere.groupId ? `g/${elsewhere.groupId}` : `a/${agent.id}/${elsewhere.id}`)}>Ansehen</button></div>}
+      {elsewhere && <div className="elsewhere"><span className="dot live" /><span className="grow">{t('{name} arbeitet gerade in {chat}. Neue Aufträge hier gehen, sobald das fertig ist.', { name: agent.name }).split('{chat}').map((p, i) => (i ? <span key={i}><b>{t('„{title}“', { title: elsewhere.title })}</b>{p}</span> : p))}</span><button className="btn ghost small" onClick={() => go(elsewhere.groupId ? `g/${elsewhere.groupId}` : `a/${agent.id}/${elsewhere.id}`)}>{t('Ansehen')}</button></div>}
       {!busy && <HeavyBase agent={agent} thread={s.threads?.find((t) => t.id === threadId)} />}
       {g2 ? g2({ busy: agentBusy, busyHere: busy, elsewhere: elsewhere?.title, asks: openAp, run: busy ? cur : undefined, api: composer, onSend: send, threadId, reply, clearReply: () => setReply(null) })
         : <Composer s={s} agent={agent} busy={agentBusy} elsewhere={elsewhere?.title} waits={busy && openAp.length > 0} api={composer} onSend={send} reply={reply} clearReply={() => setReply(null)} />}

@@ -3,9 +3,11 @@ import { call, type AgentT, type Status } from './api';
 import { Bot, Icon } from './ui';
 import { act } from './bus';
 import { LOOK_NAMES, LOOK_OPTS, fullLook, randomLook, type Look, type LookKey } from './look';
+import { t, lang } from './i18n';
 
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
-const COLOR_NAMES: Record<string, string> = { ember: 'Glut', amber: 'Bernstein', lime: 'Limette', mint: 'Minze', teal: 'Petrol', sky: 'Himmel', violet: 'Violett', rose: 'Rose', clay: 'Ton', slate: 'Schiefer' };
+// „Ton“ (Farbe) ohne t(): derselbe Schlüssel heißt im Wissen „Tone“ (Tonfall), das Wörterbuch kennt pro Wort nur eine Fassung.
+const COLOR_NAMES: Record<string, string> = { ember: t('Glut'), amber: t('Bernstein'), lime: t('Limette'), mint: t('Minze'), teal: t('Petrol'), sky: t('Himmel'), violet: t('Violett'), rose: t('Rose'), clay: lang === 'en' ? 'Clay' : 'Ton', slate: t('Schiefer') };
 const PARTS: LookKey[] = ['eyes', 'mouth', 'extra', 'fur'];
 
 /**
@@ -42,14 +44,14 @@ export function LookEditor({ agent, status }: { agent: AgentT; status: Status })
       <div className="lk-stage">
         <Bot color={color} seed={agent.id} look={look} status={status} size={148} />
         <div className="lk-stage-act">
-          <button className="btn ghost small" onClick={shuffle} title="Zufälliges Aussehen"><Icon n="shuffle" size={14} />Würfeln</button>
-          {agent.look && <button className="btn ghost small" onClick={() => save({})} title="Zurück zum schlichten Plüsch">Schlicht</button>}
+          <button className="btn ghost small" onClick={shuffle} title={t('Zufälliges Aussehen')}><Icon n="shuffle" size={14} />{t('Würfeln')}</button>
+          {agent.look && <button className="btn ghost small" onClick={() => save({})} title={t('Zurück zum schlichten Plüsch')}>{t('Schlicht')}</button>}
         </div>
       </div>
 
       {!chief && <section className="lk-sec">
-        <small>Farbe</small>
-        <div className="lk-opts" role="radiogroup" aria-label="Farbe">
+        <small>{t('Farbe')}</small>
+        <div className="lk-opts" role="radiogroup" aria-label={t('Farbe')}>
           {COLORS.map((c) => (
             <button key={c} role="radio" aria-checked={color === c} className={'lk-opt' + (color === c ? ' on' : '')} title={COLOR_NAMES[c]} aria-label={COLOR_NAMES[c]} onClick={() => save(latest.current.look, c)}>
               <Bot color={c} seed={agent.id + ':c'} look={look} size={40} />
@@ -77,10 +79,10 @@ export function LookEditor({ agent, status }: { agent: AgentT; status: Status })
 
       <button className={'ap-sw' + (l.cheeks ? ' on' : '')} role="switch" aria-checked={l.cheeks} onClick={() => set('cheeks', !l.cheeks)}>
         <span className="ap-ic"><Icon n="smile" size={15} /></span>
-        <span className="grow"><b>Bäckchen</b><small>Rosa Wangen unter den Augen</small></span>
+        <span className="grow"><b>{t('Bäckchen')}</b><small>{t('Rosa Wangen unter den Augen')}</small></span>
         <i className={'switch sm' + (l.cheeks ? ' on' : '')} />
       </button>
-      {chief && <p className="ap-hint">Die Koordination behält ihr Gelb, damit man sie im Team sofort erkennt.</p>}
+      {chief && <p className="ap-hint">{t('Die Koordination behält ihr Gelb, damit man sie im Team sofort erkennt.')}</p>}
     </div>
   );
 }

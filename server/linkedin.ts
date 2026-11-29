@@ -19,6 +19,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { secrets, saveSecrets, upsert, tail, type Connector } from './store.ts';
+import { t } from './i18n/index.ts';
 
 /** Asks the human and resolves true only on an explicit yes. strict: always a human, whatever the agent's Freiraum. */
 export type LiApprove = (a: { title: string; verb: string; channel: string; draft: string; strict?: boolean }) => Promise<boolean>;
@@ -112,8 +113,8 @@ export function applySettings(con: Connector, b: { actions?: any; watch?: any })
   if (b.actions && typeof b.actions === 'object') for (const { id } of LI_ACTIONS) {
     const a = b.actions[id];
     if (!a || typeof a !== 'object') continue;
-    if (a.mode !== undefined) { if (!MODES.includes(a.mode)) return 'Unbekannte Einstellung.'; s.actions[id].mode = a.mode; }
-    if (a.limit !== undefined) { const n = Number(a.limit); if (!Number.isFinite(n) || n < 0) return 'Das Tageslimit muss eine Zahl ab 0 sein (0 = ohne Limit).'; s.actions[id].limit = Math.min(1000, Math.round(n)); }
+    if (a.mode !== undefined) { if (!MODES.includes(a.mode)) return t('Unbekannte Einstellung.'); s.actions[id].mode = a.mode; }
+    if (a.limit !== undefined) { const n = Number(a.limit); if (!Number.isFinite(n) || n < 0) return t('Das Tageslimit muss eine Zahl ab 0 sein (0 = ohne Limit).'); s.actions[id].limit = Math.min(1000, Math.round(n)); }
   }
   if (b.watch && typeof b.watch === 'object') {
     const turnOn = b.watch.on === true && !s.watch.on;
@@ -157,9 +158,9 @@ export function parseCookieInput(liAtRaw: unknown, jsRaw?: unknown): { liAt: str
   let js = String(jsRaw ?? '').trim() || jar.JSESSIONID || '';
   liAt = liAt.replace(/^"|"$/g, '').replace(/\s+/g, '');
   js = js.replace(/^JSESSIONID=/, '').replace(/^"|"$/g, '').trim();
-  if (!liAt) return 'Das li_at-Cookie fehlt.';
-  if (liAt.length < 40 || !/^[\w\-.~%+/=]+$/.test(liAt)) return 'Das sieht nicht nach einem li_at-Cookie aus. Kopier den Wert aus den Entwicklertools (Anwendung → Cookies → www.linkedin.com).';
-  if (js && !/^ajax:\d{6,}$/.test(js)) return 'JSESSIONID hat die Form ajax:1234567890… Lass das Feld sonst leer, Teamwerk holt es selbst.';
+  if (!liAt) return t('Das li_at-Cookie fehlt.');
+  if (liAt.length < 40 || !/^[\w\-.~%+/=]+$/.test(liAt)) return t('Das sieht nicht nach einem li_at-Cookie aus. Kopier den Wert aus den Entwicklertools (Anwendung → Cookies → www.linkedin.com).');
+  if (js && !/^ajax:\d{6,}$/.test(js)) return t('JSESSIONID hat die Form ajax:1234567890… Lass das Feld sonst leer, Teamwerk holt es selbst.');
   return { liAt, jsession: js };
 }
 
@@ -168,11 +169,16 @@ export class LiError extends Error {
   /** These stop the connection until a new cookie comes in. */
   get stops() { return this.kind === 'auth' || this.kind === 'checkpoint' || this.kind === 'blocked'; }
 }
-const MSG = {
+// Erst beim Werfen übersetzen (Sprache hängt an der Anfrage bzw. am Team).
+const MSG_DE = {
   auth: 'Die LinkedIn-Sitzung ist abgelaufen oder ungültig. Melde dich unter Verbindungen → LinkedIn-Konto neu an.',
   checkpoint: 'LinkedIn verlangt eine Sicherheitsbestätigung. Öffne linkedin.com im Browser, bestätige dort und melde dich danach unter Verbindungen neu an. Teamwerk hat die Verbindung bis dahin angehalten.',
   blocked: 'LinkedIn hat die Anfrage abgewiesen (Code 999, Verdacht auf Automatisierung). Teamwerk hat die Verbindung angehalten. Prüf dein Konto im Browser und melde dich erst dann neu an.',
   rate: 'LinkedIn meldet zu viele Anfragen. Für heute aufhören und nicht wiederholen.',
+};
+const MSG = {
+  get auth() { return t(MSG_DE.auth); }, get checkpoint() { return t(MSG_DE.checkpoint); },
+  get blocked() { return t(MSG_DE.blocked); }, get rate() { return t(MSG_DE.rate); },
 };
 
 /** Stops the connection: no more tools, no more polling, until a new cookie comes in. */
@@ -218,12 +224,12 @@ export class LiClient {
         headers: this.headers(o.accept ?? NORMALIZED, o.body !== undefined ? { 'content-type': o.contentType ?? 'application/json; charset=UTF-8', origin: BASE } : {}),
         ...(o.body !== undefined ? { body: typeof o.body === 'string' ? o.body : JSON.stringify(o.body) } : {}),
       });
-    } catch (e: any) { throw new LiError('net', `LinkedIn ist nicht erreichbar: ${e?.message ?? e}`); }
+    } catch (e: any) { throw new LiError('net', t('LinkedIn ist nicht erreichbar: {err}', { err: e?.message ?? e })); }
     this.absorb(r.headers);
     const body = await r.text();
     classify(r.status, r.headers, body);
     if (!body) return {};
-    try { return JSON.parse(body); } catch { throw new LiError('api', 'LinkedIn hat keine verwertbare Antwort geschickt (kein JSON). Vermutlich hat sich die Schnittstelle geändert.', r.status); }
+    try { return JSON.parse(body); } catch { throw new LiError('api', t('LinkedIn hat keine verwertbare Antwort geschickt (kein JSON). Vermutlich hat sich die Schnittstelle geändert.'), r.status); }
   }
 
   /** Tries the requests in order; the next one only on answers that mean "this address/shape is not accepted". */
@@ -244,7 +250,7 @@ function classify(status: number, h: Headers, body: string) {
     const loc = (h.get('location') ?? '').toLowerCase();
     if (/checkpoint|challenge|captcha/.test(loc)) throw new LiError('checkpoint', MSG.checkpoint, status);
     if (/login|authwall|signup|uas\//.test(loc)) throw new LiError('auth', MSG.auth, status);
-    throw new LiError('api', `LinkedIn leitet um (${status}). Vermutlich hat sich die Schnittstelle geändert.`, status);
+    throw new LiError('api', t('LinkedIn leitet um ({status}). Vermutlich hat sich die Schnittstelle geändert.', { status }), status);
   }
   const html = /html/i.test(h.get('content-type') ?? '');
   if (html && /captcha|checkpoint\/challenge|challengeId/i.test(body.slice(0, 20000))) throw new LiError('checkpoint', MSG.checkpoint, status);
@@ -253,7 +259,7 @@ function classify(status: number, h: Headers, body: string) {
   if (status >= 400) {
     let j: any = null; try { j = JSON.parse(body); } catch {}
     const m = j?.message ?? j?.data?.message ?? j?.errors?.[0]?.message ?? '';
-    throw new LiError('api', `LinkedIn lehnt ab (${status})${m ? ': ' + String(m).slice(0, 240) : ''}.`, status);
+    throw new LiError('api', `${t('LinkedIn lehnt ab ({status})', { status })}${m ? ': ' + String(m).slice(0, 240) : ''}.`, status);
   }
 }
 
@@ -262,7 +268,7 @@ async function fetchJsession(liAt: string): Promise<string> {
   let r: Response;
   try {
     r = await fetch(`${BASE}/feed/`, { redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT), headers: { 'user-agent': UA, accept: 'text/html', 'accept-language': 'de-DE,de;q=0.9', cookie: `li_at=${liAt}` } });
-  } catch (e: any) { throw new LiError('net', `LinkedIn ist nicht erreichbar: ${e?.message ?? e}`); }
+  } catch (e: any) { throw new LiError('net', t('LinkedIn ist nicht erreichbar: {err}', { err: e?.message ?? e })); }
   const body = r.status >= 300 && r.status < 400 ? '' : (await r.text()).slice(0, 20000);
   classify(r.status, r.headers, body);
   const list = typeof (r.headers as any).getSetCookie === 'function' ? (r.headers as any).getSetCookie() as string[] : [];
@@ -288,7 +294,7 @@ export type Me = { name: string; publicId: string; id: string; headline?: string
 export function parseMe(j: any): Me {
   const idx = indexOf(j);
   const mini = j?.miniProfile ?? idx.get(j?.data?.['*miniProfile']) ?? (j?.included ?? []).find((x: any) => x?.firstName !== undefined && x?.publicIdentifier);
-  if (!mini) throw new LiError('api', 'LinkedIn hat kein Profil zurückgegeben. Vermutlich hat sich die Schnittstelle geändert.');
+  if (!mini) throw new LiError('api', t('LinkedIn hat kein Profil zurückgegeben. Vermutlich hat sich die Schnittstelle geändert.'));
   const id = idOf(mini.dashEntityUrn ?? mini.entityUrn ?? '') || String(j?.data?.plainId ?? '');
   return { name: `${mini.firstName ?? ''} ${mini.lastName ?? ''}`.trim(), publicId: mini.publicIdentifier ?? '', id, headline: mini.occupation || undefined };
 }
@@ -342,7 +348,7 @@ const collection = (j: any) => Object.values(j?.data ?? {}).find((v: any) => v &
 const partName = (p: any) => {
   const m = p?.participantType?.member;
   if (m) return `${txt(m.firstName)} ${txt(m.lastName)}`.trim();
-  return txt(p?.participantType?.organization?.name) || txt(p?.participantType?.custom?.name) || 'Unbekannt';
+  return txt(p?.participantType?.organization?.name) || txt(p?.participantType?.custom?.name) || t('Unbekannt');
 };
 export function parseMessage(m: any, meId: string): Msg {
   const fromUrn = String(m?.sender?.entityUrn ?? m?.sender?.hostIdentityUrn ?? '');
@@ -397,7 +403,7 @@ export async function connectSession(con: Connector, liAt: string, jsession: str
 /** Status check with the saved cookie. Stops the connection if LinkedIn says so. */
 export async function checkSession(con: Connector): Promise<string | null> {
   const s = cookies()[con.id];
-  if (!s?.liAt) { Object.assign(con, { status: 'setup', error: undefined }); upsert('connectors', con); return 'Noch kein Cookie eingetragen.'; }
+  if (!s?.liAt) { Object.assign(con, { status: 'setup', error: undefined }); upsert('connectors', con); return t('Noch kein Cookie eingetragen.'); }
   try {
     const me = parseMe(await new LiClient(con.id, { ...s }).req('GET', EP.me));
     liSettings(con).me = me;
@@ -470,7 +476,7 @@ export function linkedinSessionTools(con: Connector, approve: LiApprove) {
   if (enabled('inbox')) tools.push(
     tool('linkedin_conversations', 'Listet die neuesten Gespräche im LinkedIn-Postfach mit der letzten Nachricht.', { limit: z.number().int().min(1).max(40).optional().describe('Höchstens so viele Gespräche, Standard 20') },
       (a) => run(async () => {
-        const g = await gate('inbox', { title: 'LinkedIn-Postfach lesen?', verb: 'Lesen', channel: 'LinkedIn · Nachrichten', draft: 'Liste der neuesten Gespräche' });
+        const g = await gate('inbox', { title: t('LinkedIn-Postfach lesen?'), verb: t('Lesen'), channel: `LinkedIn · ${t('Nachrichten')}`, draft: t('Liste der neuesten Gespräche') });
         if (g) return g;
         const list = parseConversations(await cli.req('GET', EP.conversations(mailbox()), { accept: 'application/graphql' }), meId()).slice(0, a.limit ?? 20);
         count(con, 'inbox');
@@ -482,7 +488,7 @@ export function linkedinSessionTools(con: Connector, approve: LiApprove) {
       { conversation: z.string().describe('urn:li:msg_conversation:(…) aus linkedin_conversations'), count: z.number().int().min(1).max(40).optional().describe('Standard 20') },
       (a) => run(async () => {
         if (!/^urn:li:msg_conversation:/.test(a.conversation)) return 'conversation muss eine urn:li:msg_conversation:(…) aus linkedin_conversations sein.';
-        const g = await gate('inbox', { title: 'LinkedIn-Gespräch lesen?', verb: 'Lesen', channel: `LinkedIn · ${convNames.get(a.conversation) ?? 'Gespräch'}`, draft: 'Letzte Nachrichten dieses Gesprächs' });
+        const g = await gate('inbox', { title: t('LinkedIn-Gespräch lesen?'), verb: t('Lesen'), channel: `LinkedIn · ${convNames.get(a.conversation) ?? t('Gespräch')}`, draft: t('Letzte Nachrichten dieses Gesprächs') });
         if (g) return g;
         const msgs = parseMessages(await cli.req('GET', EP.messages(a.conversation, Date.now(), a.count ?? 20), { accept: 'application/graphql' }), meId());
         count(con, 'inbox');
@@ -493,7 +499,7 @@ export function linkedinSessionTools(con: Connector, approve: LiApprove) {
   if (enabled('search')) tools.push(tool('linkedin_search_people', 'Sucht Personen auf LinkedIn nach Stichworten (z. B. „Vertriebsleiter Maschinenbau Stuttgart“). Gibt Name, Überschrift, Ort, Profil-Adresse und urn zurück.',
     { keywords: z.string().min(2).max(200), start: z.number().int().min(0).max(990).optional().describe('Ab Treffer Nr., für weitere Seiten (10er-Schritte)'), count: z.number().int().min(1).max(25).optional().describe('Standard 10') },
     (a) => run(async () => {
-      const g = await gate('search', { title: 'Auf LinkedIn nach Personen suchen?', verb: 'Suchen', channel: 'LinkedIn · Personensuche', draft: a.keywords });
+      const g = await gate('search', { title: t('Auf LinkedIn nach Personen suchen?'), verb: t('Suchen'), channel: `LinkedIn · ${t('Personensuche')}`, draft: a.keywords });
       if (g) return g;
       const st = a.start ?? 0, n = a.count ?? 10;
       const j = await cli.first([() => cli.req('GET', EP.search(a.keywords, st, n)), () => cli.req('GET', EP.searchOld(a.keywords, st, n))]);
@@ -506,7 +512,7 @@ export function linkedinSessionTools(con: Connector, approve: LiApprove) {
     (a) => run(async () => {
       const ref = profileRef(a.profile);
       if (!ref?.publicId) return ref?.urn ? 'Für das Ansehen brauche ich die Profil-Adresse oder den Profilnamen (aus der Suche: url).' : `„${a.profile}“ ist kein LinkedIn-Profil.`;
-      const g = await gate('profile', { title: 'LinkedIn-Profil ansehen?', verb: 'Ansehen', channel: 'LinkedIn · Profil', draft: `${BASE}/in/${ref.publicId}` });
+      const g = await gate('profile', { title: t('LinkedIn-Profil ansehen?'), verb: t('Ansehen'), channel: `LinkedIn · ${t('Profil')}`, draft: `${BASE}/in/${ref.publicId}` });
       if (g) return g;
       const p = await profile(cli, ref.publicId);
       count(con, 'profile');
@@ -519,7 +525,8 @@ export function linkedinSessionTools(con: Connector, approve: LiApprove) {
       if (a.conversation && !/^urn:li:msg_conversation:/.test(a.conversation)) return 'conversation muss eine urn:li:msg_conversation:(…) sein.';
       const to = a.profile ? await resolve(a.profile) : null;
       const who = to ? to.name : convNames.get(a.conversation!) ?? 'bestehendes Gespräch';
-      const g = await gate('message', { title: `LinkedIn-Nachricht an ${who} senden?`, verb: 'Senden', channel: `LinkedIn · ${who}`, draft: a.text });
+      const whoCard = to ? to.name : convNames.get(a.conversation!) ?? t('bestehendes Gespräch');
+      const g = await gate('message', { title: t('LinkedIn-Nachricht an {who} senden?', { who: whoCard }), verb: t('Senden'), channel: `LinkedIn · ${whoCard}`, draft: a.text });
       if (g) return g;
       const body = {
         message: { body: { attributes: [], text: a.text }, renderContentUnions: [], ...(a.conversation ? { conversationUrn: a.conversation } : {}), originToken: randomUUID() },
@@ -535,7 +542,7 @@ export function linkedinSessionTools(con: Connector, approve: LiApprove) {
     { profile: z.string().describe('Profil-Adresse, Profilname oder urn:li:fsd_profile:…'), note: z.string().max(300).optional().describe('Persönliche Notiz, fertig formuliert') },
     (a) => run(async () => {
       const to = await resolve(a.profile);
-      const g = await gate('invite', { title: `Kontaktanfrage an ${to.name}?`, verb: 'Einladen', channel: `LinkedIn · ${to.name}${to.headline ? ' · ' + to.headline.slice(0, 40) : ''}`, draft: a.note?.trim() || '(ohne Notiz)' });
+      const g = await gate('invite', { title: t('Kontaktanfrage an {name}?', { name: to.name }), verb: t('Einladen'), channel: `LinkedIn · ${to.name}${to.headline ? ' · ' + to.headline.slice(0, 40) : ''}`, draft: a.note?.trim() || t('(ohne Notiz)') });
       if (g) return g;
       const id = idOf(to.urn);
       await cli.first([
@@ -551,7 +558,7 @@ export function linkedinSessionTools(con: Connector, approve: LiApprove) {
       const urn = postUrn(a.post);
       if (!urn) return `„${a.post}“ ist kein LinkedIn-Beitrag. Gib die Adresse (…/feed/update/urn:li:activity:…) an.`;
       const link = `${BASE}/feed/update/${urn}/`;
-      const g = await gate('comment', { title: 'Kommentar auf LinkedIn veröffentlichen?', verb: 'Kommentieren', channel: 'LinkedIn · Kommentar', draft: `${a.text}\n\nUnter: ${link}` });
+      const g = await gate('comment', { title: t('Kommentar auf LinkedIn veröffentlichen?'), verb: t('Kommentieren'), channel: `LinkedIn · ${t('Kommentar')}`, draft: `${a.text}\n\n${t('Unter: {link}', { link })}` });
       if (g) return g;
       const attempts = [() => cli.req('POST', EP.comment, { body: { commentary: { text: a.text, attributesV2: [], $type: 'com.linkedin.voyager.dash.common.text.TextViewModel' }, threadUrn: urn } })];
       if (urn.includes(':activity:')) attempts.push(() => cli.req('POST', EP.commentOld, { body: { updateId: `activity:${urn.split(':').pop()}`, commentaryV2: { text: a.text, attributes: [] } } }));
@@ -567,7 +574,8 @@ export function linkedinSessionTools(con: Connector, approve: LiApprove) {
       const r = a.reaction ?? 'LIKE';
       const names: Record<string, string> = { LIKE: 'Gefällt mir', PRAISE: 'Applaus', APPRECIATION: 'Unterstützung', EMPATHY: 'Herz', INTEREST: 'Interessant', ENTERTAINMENT: 'Lustig' };
       const link = `${BASE}/feed/update/${urn}/`;
-      const g = await gate('react', { title: `Mit „${names[r]}“ auf einen Beitrag reagieren?`, verb: 'Reagieren', channel: 'LinkedIn · Reaktion', draft: `${names[r]} auf ${link}` });
+      const rn = t(names[r]);
+      const g = await gate('react', { title: t('Mit „{reaction}“ auf einen Beitrag reagieren?', { reaction: rn }), verb: t('Reagieren'), channel: `LinkedIn · ${t('Reaktion')}`, draft: t('{reaction} auf {link}', { reaction: rn, link }) });
       if (g) return g;
       await cli.first([() => cli.req('POST', EP.react(urn), { body: { reactionType: r } }), () => cli.req('POST', EP.reactOld, { body: { threadUrn: urn, reactionType: r } })]);
       count(con, 'react');
@@ -577,7 +585,7 @@ export function linkedinSessionTools(con: Connector, approve: LiApprove) {
     { text: z.string().min(1).max(3000).describe('Der vollständige Beitrag'), visibility: z.enum(['PUBLIC', 'CONNECTIONS']).optional().describe('PUBLIC (Standard) oder nur Kontakte') },
     (a) => run(async () => {
       const vis = a.visibility ?? 'PUBLIC';
-      const g = await gate('post', { title: 'Auf LinkedIn posten?', verb: 'Posten', channel: `LinkedIn · ${vis === 'PUBLIC' ? 'öffentlich' : 'nur Kontakte'}`, draft: a.text });
+      const g = await gate('post', { title: t('Auf LinkedIn posten?'), verb: t('Posten'), channel: `LinkedIn · ${vis === 'PUBLIC' ? t('öffentlich') : t('nur Kontakte')}`, draft: a.text });
       if (g) return g;
       const r = await cli.req('POST', EP.post, { body: { visibleToConnectionsOnly: vis === 'CONNECTIONS', externalAudienceProviders: [], commentaryV2: { text: a.text, attributes: [] }, origin: 'FEED', allowedCommentersScope: 'ALL', postState: 'PUBLISHED', media: [] } });
       count(con, 'post');
@@ -606,7 +614,7 @@ export async function incoming(con: Connector): Promise<{ conv: Conv; msg: Msg }
   if (!cli) return [];
   const s = liSettings(con);
   const meId = s.me?.id ?? '';
-  if (!meId) throw new LiError('api', 'Unbekannt, als wer die Verbindung angemeldet ist. Prüf die Verbindung einmal.');
+  if (!meId) throw new LiError('api', t('Unbekannt, als wer die Verbindung angemeldet ist. Prüf die Verbindung einmal.'));
   const since = s.seenAt ?? Date.now();
   const seen = new Set(s.seen ?? []);
   const convs = parseConversations(await cli.req('GET', EP.conversations(`urn:li:fsd_profile:${meId}`), { accept: 'application/graphql' }), meId);

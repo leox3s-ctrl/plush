@@ -7,8 +7,9 @@ import { useEffect, useRef } from 'react';
 import { call, currentStep, liveTextOf, type AgentT, type ApprovalT, type State } from './api';
 import { desk, inIOS } from './desktop';
 import { shapeOf, CHIEF_ID } from './ui';
+import { t } from './i18n';
 
-export const KIND: Record<ApprovalT['kind'], string> = { tool: 'möchte ein Werkzeug benutzen', action: 'braucht dein Ja', question: 'hat eine Frage', hire: 'schlägt eine Einstellung vor' };
+export const KIND: Record<ApprovalT['kind'], string> = { tool: t('möchte ein Werkzeug benutzen'), action: t('braucht dein Ja'), question: t('hat eine Frage'), hire: t('schlägt eine Einstellung vor') };
 
 /** Fellfarben der Plüsch-Figuren wie in pluesch.css (--p), für die Live-Aktivität. */
 const HEX: Record<string, string> = { ember: '#e2733f', sun: '#e8b23c', amber: '#e9a23a', clay: '#c9805c', rose: '#e2587a', violet: '#8a7be0', sky: '#4d97d6', teal: '#2fa7a3', mint: '#41ae84', lime: '#93b83d', slate: '#8d96a3' };
@@ -19,7 +20,7 @@ const lookOf = (a?: AgentT) => (a?.look ? { eyes: a.look.eyes, mouth: a.look.mou
 const shape = (a?: { id: string }) => (!a ? 'nut' : a.id === CHIEF_ID ? 'star' : shapeOf(a.id));
 
 /** Freigeben gibt es nur, wenn nichts gelöscht oder überschrieben wird: sonst erst ansehen. */
-const approveVerb = (a: ApprovalT) => a.kind === 'question' || a.effect === 'destructive' ? undefined : a.verb?.trim() || (a.kind === 'hire' ? 'Einstellen' : 'Freigeben');
+const approveVerb = (a: ApprovalT) => a.kind === 'question' || a.effect === 'destructive' ? undefined : a.verb?.trim() || (a.kind === 'hire' ? t('Einstellen') : t('Freigeben'));
 
 /** Knöpfe in der Mitteilung, wie auf der Karte. */
 function buttons(a: ApprovalT) {
@@ -36,13 +37,13 @@ function activityOf(s: State, offline: boolean) {
   const ag = top && s.agents.find((x) => x.id === top.agentId);
   const working = s.agents.filter((a) => a.id in s.live).slice(0, 3).map((a) => ({
     id: a.id, name: a.name, color: hex(a.isChief ? 'sun' : a.color), shape: shape(a), look: lookOf(a),
-    step: (currentStep(s, a.id) ?? (liveTextOf(a.id) || 'arbeitet …')).replace(/\s+/g, ' ').slice(0, 90),
+    step: (currentStep(s, a.id) ?? (liveTextOf(a.id) || t('arbeitet …'))).replace(/\s+/g, ' ').slice(0, 90),
   }));
   return {
     workspace: s.settings.workspace,
     online: !offline,
     open: open.length,
-    top: top ? { id: top.id, agent: ag?.name ?? 'Ein Agent', color: hex(ag?.isChief ? 'sun' : ag?.color), kind: KIND[top.kind], title: top.title.slice(0, 120), approve: approveVerb(top) ?? null, question: top.kind === 'question', shape: shape(ag), look: lookOf(ag) } : null,
+    top: top ? { id: top.id, agent: ag?.name ?? t('Ein Agent'), color: hex(ag?.isChief ? 'sun' : ag?.color), kind: KIND[top.kind], title: top.title.slice(0, 120), approve: approveVerb(top) ?? null, question: top.kind === 'question', shape: shape(ag), look: lookOf(ag) } : null,
     working,
   };
 }
@@ -71,7 +72,7 @@ export function useNativeSync(s: State | null, offline: boolean, enabled: boolea
       seen.current.add(a.id);
       shown.current.add(a.id);
       const ag = s.agents.find((x) => x.id === a.agentId);
-      void desk('notify', { title: `${ag?.name ?? 'Ein Agent'} ${KIND[a.kind]}`, body: a.title, id: a.id, buttons: buttons(a) });
+      void desk('notify', { title: `${ag?.name ?? t('Ein Agent')} ${KIND[a.kind]}`, body: a.title, id: a.id, buttons: buttons(a) });
     }
   }, [approvals, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
   // Geplante Nachricht eines Agenten (schedule_message) ist da: Mitteilung wie bei einem Messenger.
@@ -86,7 +87,7 @@ export function useNativeSync(s: State | null, offline: boolean, enabled: boolea
       seenMsg.current.add(m.id);
       const ag = s.agents.find((x) => x.id === m.agentId);
       // Ohne id: die Apps behandeln eine id als Freigabe (Tipp öffnet das Postfach).
-      void desk('notify', { title: ag?.name ?? 'Teamwerk', body: m.text.replace(/[#*`>]+/g, '').slice(0, 180) });
+      void desk('notify', { title: ag?.name ?? t('Teamwerk'), body: m.text.replace(/[#*`>]+/g, '').slice(0, 180) });
     }
   }, [msgs, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (enabled) void desk('set_online', { online: !offline }); }, [offline, enabled]);
@@ -116,7 +117,7 @@ export function useNativeSync(s: State | null, offline: boolean, enabled: boolea
           const a = latest.current?.approvals.find((y) => y.id === x.id);
           if (!a || a.status !== 'open') continue;
           try { await call('POST', `/approvals/${a.id}`, { decision: x.decision, answer: x.answer || undefined }); }
-          catch (e) { void desk('notify', { title: 'Antwort nicht angekommen', body: `${a.title}: ${(e as Error).message}` }); }
+          catch (e) { void desk('notify', { title: t('Antwort nicht angekommen'), body: `${a.title}: ${(e as Error).message}` }); }
         }
       } finally { busy = false; }
       if (again) { again = false; return run(); }

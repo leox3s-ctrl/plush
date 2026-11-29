@@ -4,15 +4,16 @@ import { Bot, Icon } from './ui';
 import { go } from './bus';
 import { saveSynced } from './sync';
 import { Stats, hrs } from './stats';
+import { t, tn, locale } from './i18n';
 import './stats.css';
 import './activity.css';
 
 /* Aktivität: a live heatmap (one row per agent, one column per time slot),
    a small totals strip and the run list grouped by day. */
 
-const TRIGGER = { chat: 'Chat', routine: 'Automation', webhook: 'Webhook', handoff: 'Übergabe', group: 'Gruppenchat' } as const;
-const RUNST = { running: 'läuft', waiting: 'wartet auf dich', done: 'fertig', error: 'Fehler', stopped: 'angehalten' } as const;
-const money = (c?: number) => (c == null ? '–' : `${c < 0.1 ? c.toFixed(3) : c.toFixed(2)} $`.replace('.', ','));
+const TRIGGER = { chat: t('Chat'), routine: t('Automation'), webhook: t('Webhook'), handoff: t('Übergabe'), group: t('Gruppenchat') } as const;
+const RUNST = { running: t('läuft'), waiting: t('wartet auf dich'), done: t('fertig'), error: t('Fehler'), stopped: t('angehalten') } as const;
+const money = (c?: number) => (c == null ? '–' : new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', minimumFractionDigits: c < 0.1 ? 3 : 2, maximumFractionDigits: c < 0.1 ? 3 : 2 }).format(c));
 const live = (r: RunT) => r.status === 'running' || r.status === 'waiting';
 
 const H = 36e5;
@@ -21,10 +22,10 @@ const len = (ms: number) => { const s = Math.max(1, Math.round(ms / 1000)); retu
 /** Local UTC offset at t, so day and hour labels stay right across a DST change. */
 const off = (t: number) => -new Date(t).getTimezoneOffset() * 6e4;
 const RANGES = [
-  { id: '1h', label: '1 Std', ms: H, bucket: 2 * 6e4, bucketLabel: '2 Minuten', labelMs: 10 * 6e4 },
-  { id: '6h', label: '6 Std', ms: 6 * H, bucket: 10 * 6e4, bucketLabel: '10 Minuten', labelMs: H },
-  { id: '24h', label: '24 Std', ms: 24 * H, bucket: 30 * 6e4, bucketLabel: '30 Minuten', labelMs: 3 * H },
-  { id: '7d', label: '7 Tage', ms: 7 * 24 * H, bucket: 4 * H, bucketLabel: '4 Stunden', labelMs: 24 * H },
+  { id: '1h', label: t('1 Std'), ms: H, bucket: 2 * 6e4, bucketLabel: t('2 Minuten'), labelMs: 10 * 6e4 },
+  { id: '6h', label: t('6 Std'), ms: 6 * H, bucket: 10 * 6e4, bucketLabel: t('10 Minuten'), labelMs: H },
+  { id: '24h', label: t('24 Std'), ms: 24 * H, bucket: 30 * 6e4, bucketLabel: t('30 Minuten'), labelMs: 3 * H },
+  { id: '7d', label: t('7 Tage'), ms: 7 * 24 * H, bucket: 4 * H, bucketLabel: t('4 Stunden'), labelMs: 24 * H },
 ] as const;
 type RangeId = (typeof RANGES)[number]['id'];
 
@@ -35,7 +36,7 @@ const kindOf = (tool: string) =>
 /** Re-render every second while something runs, otherwise twice a minute so the axis keeps drifting. */
 function useNow(fast: boolean) {
   const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), fast ? 1000 : 30000); return () => clearInterval(t); }, [fast]);
+  useEffect(() => { const tm = setInterval(() => setNow(Date.now()), fast ? 1000 : 30000); return () => clearInterval(tm); }, [fast]);
   return now;
 }
 /** Chief first, then everyone else in hiring order. */
@@ -73,18 +74,18 @@ export function Activity({ s, view = 'live' }: { s: State; view?: 'live' | 'stat
     <div className="page act">
       <header className="act-head">
         <div className="grow">
-          <h1>Aktivität</h1>
+          <h1>{t('Aktivität')}</h1>
           <p className={'act-live' + (running.length ? ' on' : '')}>
-            <i />{running.length ? `${running.length} ${running.length === 1 ? 'Lauf' : 'Läufe'} gerade aktiv` : 'Gerade ruhig'}
-            <span>· aktualisiert live</span>
+            <i />{running.length ? tn(running.length, '{n} Lauf gerade aktiv', '{n} Läufe gerade aktiv') : t('Gerade ruhig')}
+            <span>· {t('aktualisiert live')}</span>
           </p>
         </div>
-        <div className="act-views" role="tablist" aria-label="Ansicht">
-          <button role="tab" className={view === 'live' ? 'on' : ''} aria-selected={view === 'live'} onClick={() => go('arbeit/laeufe')}>Live</button>
-          <button role="tab" className={view === 'stats' ? 'on' : ''} aria-selected={view === 'stats'} onClick={() => go('arbeit/laeufe/statistik')}>Statistik</button>
+        <div className="act-views" role="tablist" aria-label={t('Ansicht')}>
+          <button role="tab" className={view === 'live' ? 'on' : ''} aria-selected={view === 'live'} onClick={() => go('arbeit/laeufe')}>{t('Live')}</button>
+          <button role="tab" className={view === 'stats' ? 'on' : ''} aria-selected={view === 'stats'} onClick={() => go('arbeit/laeufe/statistik')}>{t('Statistik')}</button>
         </div>
         {view === 'live' && (
-          <div className="seg" role="tablist" aria-label="Zeitraum">
+          <div className="seg" role="tablist" aria-label={t('Zeitraum')}>
             {RANGES.map((x) => <button key={x.id} role="tab" className={x.id === range ? "on" : ""} aria-selected={x.id === range} onClick={() => pick(x.id)}>{x.label}</button>)}
           </div>
         )}
@@ -95,11 +96,11 @@ export function Activity({ s, view = 'live' }: { s: State; view?: 'live' | 'stat
       <Heatmap s={s} now={now} R={R} only={only} setOnly={setOnly} />
 
       <div className="act-sum">
-        <div><b>{inRange.length}</b><span>Läufe{fails ? <em> · {fails} mit Fehler</em> : null}</span></div>
-        <div title="Summe der Laufzeiten, mit Wartezeit auf deine Freigaben. Die reine Arbeitszeit steht unter Statistik."><b>{busy ? len(busy) : '–'}</b><span>Laufzeit</span></div>
-        <div><b>{steps}</b><span>Schritte</span></div>
-        <div title={apikey ? 'Abgerechnet über deinen API-Key' : 'Was die Läufe über die API gekostet hätten. Mit Abo zahlst du nichts extra.'}>
-          <b>{cost ? money(cost) : '–'}</b><span>{apikey ? 'Kosten' : 'API-Wert, im Abo enthalten'}</span>
+        <div><b>{inRange.length}</b><span>{t('Läufe')}{fails ? <em> · {t('{n} mit Fehler', { n: fails })}</em> : null}</span></div>
+        <div title={t('Summe der Laufzeiten, mit Wartezeit auf deine Freigaben. Die reine Arbeitszeit steht unter Statistik.')}><b>{busy ? len(busy) : '–'}</b><span>{t('Laufzeit')}</span></div>
+        <div><b>{steps}</b><span>{t('Schritte')}</span></div>
+        <div title={apikey ? t('Abgerechnet über deinen API-Key') : t('Was die Läufe über die API gekostet hätten. Mit Abo zahlst du nichts extra.')}>
+          <b>{cost ? money(cost) : '–'}</b><span>{apikey ? t('Kosten') : t('API-Wert, im Abo enthalten')}</span>
         </div>
       </div>
 
@@ -155,11 +156,11 @@ function Heatmap({ s, now, R, only, setOnly }: { s: State; now: number; R: (type
   }, [s.runs, s.agents, lanes.map((l) => l.id).join(), b0, N, now]);
 
   const labelEvery = R.labelMs;
-  const lbl = (t: number) => (labelEvery >= 24 * H ? new Date(t).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric' }) : clock(t));
+  const lbl = (ts: number) => (labelEvery >= 24 * H ? new Date(ts).toLocaleDateString(locale, { weekday: 'short', day: 'numeric' }) : clock(ts));
   const span = (i: number) => {
     const bs = b0 + i * B, be = Math.min(bs + B, now);
     return B >= 24 * H || (B >= 3 * H && new Date(bs).getDate() !== new Date(now).getDate())
-      ? `${new Date(bs).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric' })}, ${clock(bs)}–${clock(be)}`
+      ? `${new Date(bs).toLocaleDateString(locale, { weekday: 'short', day: 'numeric' })}, ${clock(bs)}–${clock(be)}`
       : `${clock(bs)}–${clock(be)}`;
   };
 
@@ -174,16 +175,16 @@ function Heatmap({ s, now, R, only, setOnly }: { s: State; now: number; R: (type
   };
 
   return (
-    <section className="hm card" aria-label="Heatmap der Aktivität" ref={hostRef} onMouseLeave={() => setTip(null)} style={{ '--n': N } as CSSProperties}>
+    <section className="hm card" aria-label={t('Heatmap der Aktivität')} ref={hostRef} onMouseLeave={() => setTip(null)} style={{ '--n': N } as CSSProperties}>
       <div className="hm-row hm-axis" aria-hidden="true">
         <span />
         <div className="hm-cells">
           {Array.from({ length: N }, (_, i) => {
             /* Label the slot that holds a local label boundary (full hour, midnight), with that slot's own offset. */
-            const t = b0 + i * B, lt = t + off(t), at = Math.ceil(lt / labelEvery) * labelEvery;
-            return <time key={i}>{at < lt + B && i < N - 4 ? lbl(at - off(t)) : ''}</time>;
+            const ts = b0 + i * B, lt = ts + off(ts), at = Math.ceil(lt / labelEvery) * labelEvery;
+            return <time key={i}>{at < lt + B && i < N - 4 ? lbl(at - off(ts)) : ''}</time>;
           })}
-          <span className="hm-now-lbl">jetzt</span>
+          <span className="hm-now-lbl">{t('jetzt')}</span>
         </div>
       </div>
 
@@ -193,9 +194,9 @@ function Heatmap({ s, now, R, only, setOnly }: { s: State; now: number; R: (type
         const st = row[N - 1].live;
         return (
           <div key={l.id} className={'hm-row' + (only && only !== l.id ? ' dim' : '')}>
-            <button className={'tl-name' + (only === l.id ? ' on' : '') + (n ? '' : ' idle')} onClick={() => setOnly(only === l.id ? null : l.id)} title={only === l.id ? 'Filter aufheben' : 'Nur diesen Agenten zeigen'}>
+            <button className={'tl-name' + (only === l.id ? ' on' : '') + (n ? '' : ' idle')} onClick={() => setOnly(only === l.id ? null : l.id)} title={only === l.id ? t('Filter aufheben') : t('Nur diesen Agenten zeigen')}>
               {l.a ? <Bot color={l.a.color} seed={l.a.id} size={22} status={st ?? 'idle'} /> : <span className="tl-gone" />}
-              <span>{l.a?.name ?? 'Entfernt'}</span>
+              <span>{l.a?.name ?? t('Entfernt')}</span>
               {n > 0 && <small>{n}</small>}
             </button>
             <div className={'hm-cells c-' + (l.a?.color ?? 'slate')}>
@@ -209,7 +210,7 @@ function Heatmap({ s, now, R, only, setOnly }: { s: State; now: number; R: (type
                     style={{ '--p': p + '%' } as CSSProperties}
                     onClick={() => open(l.id, c)}
                     onMouseEnter={(e) => show(e, l.id, l.a, i, c)} onFocus={(e) => show(e, l.id, l.a, i, c)} onBlur={() => setTip(null)}
-                    aria-label={`${l.a?.name ?? 'Entfernt'}, ${span(i)}: ${c.runs.length} ${c.runs.length === 1 ? 'Lauf' : 'Läufe'}, ${len(c.busy)}`}
+                    aria-label={`${l.a?.name ?? t('Entfernt')}, ${span(i)}: ${tn(c.runs.length, '{n} Lauf', '{n} Läufe')}, ${len(c.busy)}`}
                   />
                 ) : <i key={i} className="hm-cell off" />;
               })}
@@ -219,29 +220,29 @@ function Heatmap({ s, now, R, only, setOnly }: { s: State; now: number; R: (type
       })}
 
       <div className="hm-row hm-total">
-        <span className="hm-total-lbl">Alle</span>
+        <span className="hm-total-lbl">{t('Alle')}</span>
         <div className="hm-cells">
           {grid.total.map((v, i) => <i key={i} className={'hm-cell' + (v ? '' : ' off')} style={{ '--p': level(v, grid.tmax) + '%' } as CSSProperties} title={v ? `${span(i)}: ${len(v)}` : undefined} />)}
         </div>
       </div>
 
       <div className="hm-foot">
-        <span>{R.bucketLabel} pro Kästchen</span>
-        <span className="hm-legend" aria-hidden="true">weniger{[0, 30, 55, 80, 100].map((p) => <i key={p} className={p ? '' : 'off'} style={{ '--p': p + '%' } as CSSProperties} />)}mehr</span>
+        <span>{t('{size} pro Kästchen', { size: R.bucketLabel })}</span>
+        <span className="hm-legend" aria-hidden="true">{t('weniger')}{[0, 30, 55, 80, 100].map((p) => <i key={p} className={p ? '' : 'off'} style={{ '--p': p + '%' } as CSSProperties} />)}{t('mehr')}</span>
       </div>
 
       {tip && (
         <div className="tl-tip" style={{ left: tip.x, top: tip.y + 8 }}>
-          <div className="tl-tip-h">{tip.a && <Bot color={tip.a.color} seed={tip.a.id} size={18} />}<b>{tip.a?.name ?? 'Entfernt'}</b><span className="tl-st">{span(tip.i)}</span></div>
+          <div className="tl-tip-h">{tip.a && <Bot color={tip.a.color} seed={tip.a.id} size={18} />}<b>{tip.a?.name ?? t('Entfernt')}</b><span className="tl-st">{span(tip.i)}</span></div>
           <div className="tl-tip-m">
-            <span>{tip.c.runs.length} {tip.c.runs.length === 1 ? 'Lauf' : 'Läufe'}</span><span>{len(tip.c.busy)} aktiv</span>
-            <span>{tip.c.steps} {tip.c.steps === 1 ? 'Schritt' : 'Schritte'}</span>
+            <span>{tn(tip.c.runs.length, '{n} Lauf', '{n} Läufe')}</span><span>{t('{time} aktiv', { time: len(tip.c.busy) })}</span>
+            <span>{tn(tip.c.steps, '{n} Schritt', '{n} Schritte')}</span>
           </div>
           <ul>{tip.c.runs.slice(-4).reverse().map((r) => <li key={r.id} className={'st-' + r.status}>{r.title}</li>)}</ul>
-          {tip.c.runs.length > 1 && <small className="hm-tip-hint">Klick zeigt nur {tip.a?.name ?? 'diese'} in der Liste</small>}
+          {tip.c.runs.length > 1 && <small className="hm-tip-hint">{tip.a ? t('Klick zeigt nur {name} in der Liste', { name: tip.a.name }) : t('Klick zeigt nur diese in der Liste')}</small>}
         </div>
       )}
-      {!runs.length && <p className="tl-empty">In diesem Zeitraum ist nichts gelaufen.</p>}
+      {!runs.length && <p className="tl-empty">{t('In diesem Zeitraum ist nichts gelaufen.')}</p>}
     </section>
   );
 }
@@ -253,12 +254,12 @@ const SEEN_KEY = 'tw-act-seen' as const, OPEN_KEY = 'tw-act-open' as const;
 const readJSON = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? '') ?? d; } catch { return d; } };
 const writeJSON = (k: typeof SEEN_KEY | typeof OPEN_KEY, v: unknown) => saveSynced(k, v);
 
-function when(t: number) {
-  if (Date.now() - t < 36e5) return ago(t);
-  const d = new Date(t), n = new Date();
+function when(ts: number) {
+  if (Date.now() - ts < 36e5) return ago(ts);
+  const d = new Date(ts), n = new Date();
   const k = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const dd = Math.round((k(n) - k(d)) / 864e5);
-  return dd === 0 ? clock(t) : dd === 1 ? `gestern ${clock(t)}` : `${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })} ${clock(t)}`;
+  return dd === 0 ? clock(ts) : dd === 1 ? t('gestern {time}', { time: clock(ts) }) : `${d.toLocaleDateString(locale, { day: 'numeric', month: 'short' })} ${clock(ts)}`;
 }
 
 function RunList({ s, now, only, setOnly }: { s: State; now: number; only: string | null; setOnly: (id: string | null) => void }) {
@@ -302,13 +303,13 @@ function RunList({ s, now, only, setOnly }: { s: State; now: number; only: strin
   };
 
   const chief = s.agents.find((a) => a.isChief);
-  if (!s.runs.length) return <div className="blank"><Icon n="runs" size={22} /><b>Noch kein Lauf</b><p>Gib einem Agenten den ersten Auftrag.</p>{chief && <button className="btn small" onClick={() => go('a/' + chief.id)}>Auftrag an {chief.name}</button>}</div>;
+  if (!s.runs.length) return <div className="blank"><Icon n="runs" size={22} /><b>{t('Noch kein Lauf')}</b><p>{t('Gib einem Agenten den ersten Auftrag.')}</p>{chief && <button className="btn small" onClick={() => go('a/' + chief.id)}>{t('Auftrag an {name}', { name: chief.name })}</button>}</div>;
   const shown = only ? groups.filter((g) => g.id === only) : groups;
-  const onlyName = only && (s.agents.find((a) => a.id === only)?.name ?? 'Entfernt');
+  const onlyName = only && (s.agents.find((a) => a.id === only)?.name ?? t('Entfernt'));
   return (
     <div className="rl">
-      {only && <div className="rl-filter">Nur <b>{onlyName}</b><button onClick={() => setOnly(null)} aria-label="Filter aufheben"><Icon n="x" size={13} /></button></div>}
-      {only && !shown.length && <p className="rl-none">{onlyName} hatte noch keinen Lauf.</p>}
+      {only && <div className="rl-filter">{t('Nur')} <b>{onlyName}</b><button onClick={() => setOnly(null)} aria-label={t('Filter aufheben')}><Icon n="x" size={13} /></button></div>}
+      {only && !shown.length && <p className="rl-none">{t('{name} hatte noch keinen Lauf.', { name: onlyName })}</p>}
       {shown.map((g) => {
         const o = isOpen(g.id);
         const max = lim[g.id] ?? 60;
@@ -321,16 +322,16 @@ function RunList({ s, now, only, setOnly }: { s: State; now: number; only: strin
               <span className="rl-chev"><Icon n="chev" size={14} /></span>
               {g.a ? <Bot color={g.a.color} seed={g.a.id} size={28} status={act ? (act.status === 'waiting' ? 'waiting' : 'running') : 'idle'} /> : <span className="tl-gone big" />}
               <span className="rl-head-main">
-                <b>{g.a?.name ?? 'Entfernt'}</b>
+                <b>{g.a?.name ?? t('Entfernt')}</b>
                 <small>
-                  {act ? <span className={'rl-st st-' + act.status}>{RUNST[act.status]}</span> : <span>zuletzt {when(g.runs[0].startedAt)}</span>}
+                  {act ? <span className={'rl-st st-' + act.status}>{RUNST[act.status]}</span> : <span>{t('zuletzt {when}', { when: when(g.runs[0].startedAt) })}</span>}
                   <span title={g.runs[0].title}>{g.runs[0].title}</span>
                 </small>
               </span>
               {/* The badge slot always exists, so the counts line up across groups with and without news. */}
-              {nNew > 0 ? <span className="rl-new" title={`${nNew} ${nNew === 1 ? 'neuer Lauf' : 'neue Läufe'} seit du zuletzt reingeschaut hast`}><Icon n="bell" size={13} />{nNew}</span> : <span />}
-              <span className="rl-n">{g.runs.length}<small> {g.runs.length === 1 ? 'Lauf' : 'Läufe'}</small></span>
-              <span className="rl-n rl-busy" title="Laufzeit">{len(busy)}</span>
+              {nNew > 0 ? <span className="rl-new" title={tn(nNew, '{n} neuer Lauf seit du zuletzt reingeschaut hast', '{n} neue Läufe seit du zuletzt reingeschaut hast')}><Icon n="bell" size={13} />{nNew}</span> : <span />}
+              <span className="rl-n">{g.runs.length}<small> {g.runs.length === 1 ? t('Lauf') : t('Läufe')}</small></span>
+              <span className="rl-n rl-busy" title={t('Laufzeit')}>{len(busy)}</span>
             </button>
             {o && (
               <div className="rl-rows">
@@ -349,21 +350,21 @@ function RunList({ s, now, only, setOnly }: { s: State; now: number; only: strin
                           {r.error && <span className="rl-err">{r.error}</span>}
                         </small>
                       </span>
-                      <span className={'rl-strip c-' + (g.a?.color ?? 'slate')} title={r.steps.map((st) => st.label).join('\n') || 'Keine Schritte'}>
+                      <span className={'rl-strip c-' + (g.a?.color ?? 'slate')} title={r.steps.map((st) => st.label).join('\n') || t('Keine Schritte')}>
                         <i className="rl-fill" style={{ width: live(r) ? '100%' : undefined }} />
                         {r.steps.map((st, j) => <i key={j} className={'rl-step k-' + kindOf(st.tool)} style={{ left: `${Math.min(97, Math.max(3, ((st.ts - r.startedAt) / span) * 100))}%` }} />)}
                       </span>
-                      <span className="rl-n rl-steps">{r.steps.length}<small> {r.steps.length === 1 ? 'Schritt' : 'Schritte'}</small></span>
+                      <span className="rl-n rl-steps">{r.steps.length}<small> {r.steps.length === 1 ? t('Schritt') : t('Schritte')}</small></span>
                       <span className="rl-n">{len(end - r.startedAt)}</span>
                       <span className={'rl-n rl-cost' + (apikey ? '' : ' faint')}>{money(r.costUsd)}</span>
-                      <time title={new Date(r.startedAt).toLocaleString('de-DE')}>{when(r.startedAt)}</time>
+                      <time title={new Date(r.startedAt).toLocaleString(locale)}>{when(r.startedAt)}</time>
                     </button>
                   );
                 })}
                 {g.runs.length > max && (
                   <p className="rl-more">
-                    {g.runs.length - max} {g.runs.length - max === 1 ? 'älterer Lauf' : 'ältere Läufe'} ausgeblendet
-                    <button onClick={() => setLim({ ...lim, [g.id]: max + 60 })}>{Math.min(60, g.runs.length - max)} weitere zeigen</button>
+                    {tn(g.runs.length - max, '{n} älterer Lauf ausgeblendet', '{n} ältere Läufe ausgeblendet')}
+                    <button onClick={() => setLim({ ...lim, [g.id]: max + 60 })}>{t('{n} weitere zeigen', { n: Math.min(60, g.runs.length - max) })}</button>
                   </p>
                 )}
               </div>

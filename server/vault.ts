@@ -1,3 +1,4 @@
+import { t } from './i18n/index.ts';
 import { db, secrets, saveSecrets, upsert, remove, log, uid, type VaultEntry, type Agent } from './store.ts';
 
 /**
@@ -104,7 +105,7 @@ export function markUsed(vars: VaultVar[], agent: Agent) {
     v.entry.lastUsedAt = Date.now(); v.entry.lastUsedBy = agent.name;
     upsert('vault', v.entry);
   }
-  log(agent.name, `nutzt aus dem Tresor: ${[...new Set(vars.map((v) => v.name))].join(', ')}`);
+  log(agent.name, t('nutzt aus dem Tresor: {names}', { names: [...new Set(vars.map((v) => v.name))].join(', ') }));
 }
 
 /** Section for the system prompt: names and purpose only. */
@@ -139,7 +140,7 @@ function clash(e: Pick<VaultEntry, 'id' | 'kind' | 'key'>): string | null {
     if (o.id === e.id) continue;
     const theirs = varNames(o);
     const hit = mine.find((n) => theirs.includes(n));
-    if (hit) return `Die Variable ${hit} gibt es schon im Eintrag „${o.name}“.`;
+    if (hit) return t('Die Variable {hit} gibt es schon im Eintrag „{name}“.', { hit, name: o.name });
   }
   return null;
 }
@@ -149,31 +150,31 @@ const agentList = (x: unknown) => (Array.isArray(x) ? [...new Set(x.map(String))
 export function createEntry(b: Input): VaultEntry | string {
   const kind = b.kind === 'login' ? 'login' : 'secret';
   const name = String(b.name ?? '').trim().slice(0, 60);
-  if (!name) return 'Der Name fehlt.';
+  if (!name) return t('Der Name fehlt.');
   const key = String(b.key ?? '').trim() || suggestKey(name);
-  if (!KEY_RE.test(key)) return 'Der Variablenname darf nur Großbuchstaben, Ziffern und _ enthalten und muss mit einem Buchstaben beginnen.';
+  if (!KEY_RE.test(key)) return t('Der Variablenname darf nur Großbuchstaben, Ziffern und _ enthalten und muss mit einem Buchstaben beginnen.');
   const value = String(b.value ?? '');
-  if (value.length < MIN_LEN) return kind === 'login' ? 'Das Passwort braucht mindestens 4 Zeichen.' : 'Der Wert braucht mindestens 4 Zeichen.';
-  if (value.length > 20000) return 'Der Wert ist zu lang.';
-  const t = Date.now();
+  if (value.length < MIN_LEN) return kind === 'login' ? t('Das Passwort braucht mindestens 4 Zeichen.') : t('Der Wert braucht mindestens 4 Zeichen.');
+  if (value.length > 20000) return t('Der Wert ist zu lang.');
+  const now = Date.now();
   const e: VaultEntry = {
     id: uid('v_'), kind, name, key, description: String(b.description ?? '').trim().slice(0, 300),
     ...(kind === 'login' ? { url: String(b.url ?? '').trim().slice(0, 300), username: String(b.username ?? '').trim().slice(0, 200) } : {}),
-    sharedWithAll: !!b.sharedWithAll, agentIds: agentList(b.agentIds), createdAt: t, updatedAt: t,
+    sharedWithAll: !!b.sharedWithAll, agentIds: agentList(b.agentIds), createdAt: now, updatedAt: now,
   };
   const c = clash(e); if (c) return c;
   const s = secrets(); s.vault = { ...(s.vault ?? {}), [e.id]: { value } }; saveSecrets(s);
   upsert('vault', e);
-  log('Du', `legt im Tresor an: ${e.name}`);
+  log('Du', t('legt im Tresor an: {name}', { name: e.name }));
   return e;
 }
 
 export function updateEntry(id: string, b: Input): VaultEntry | string {
   const e = db.vault.find((x) => x.id === id);
-  if (!e) return 'Nicht gefunden.';
+  if (!e) return t('Nicht gefunden.');
   const next: VaultEntry = { ...e };
-  if (b.name !== undefined) { const n = String(b.name).trim().slice(0, 60); if (!n) return 'Der Name fehlt.'; next.name = n; }
-  if (b.key !== undefined) { const k = String(b.key).trim(); if (!KEY_RE.test(k)) return 'Der Variablenname darf nur Großbuchstaben, Ziffern und _ enthalten und muss mit einem Buchstaben beginnen.'; next.key = k; }
+  if (b.name !== undefined) { const n = String(b.name).trim().slice(0, 60); if (!n) return t('Der Name fehlt.'); next.name = n; }
+  if (b.key !== undefined) { const k = String(b.key).trim(); if (!KEY_RE.test(k)) return t('Der Variablenname darf nur Großbuchstaben, Ziffern und _ enthalten und muss mit einem Buchstaben beginnen.'); next.key = k; }
   if (b.description !== undefined) next.description = String(b.description).trim().slice(0, 300);
   if (next.kind === 'login' && b.url !== undefined) next.url = String(b.url).trim().slice(0, 300);
   if (next.kind === 'login' && b.username !== undefined) next.username = String(b.username).trim().slice(0, 200);
@@ -182,10 +183,10 @@ export function updateEntry(id: string, b: Input): VaultEntry | string {
   const c = clash(next); if (c) return c;
   if (b.value !== undefined) {
     const v = String(b.value);
-    if (v.length < MIN_LEN) return 'Der neue Wert braucht mindestens 4 Zeichen.';
-    if (v.length > 20000) return 'Der Wert ist zu lang.';
+    if (v.length < MIN_LEN) return t('Der neue Wert braucht mindestens 4 Zeichen.');
+    if (v.length > 20000) return t('Der Wert ist zu lang.');
     const s = secrets(); s.vault = { ...(s.vault ?? {}), [e.id]: { value: v } }; saveSecrets(s);
-    log('Du', `ersetzt im Tresor den Wert von: ${next.name}`);
+    log('Du', t('ersetzt im Tresor den Wert von: {name}', { name: next.name }));
   }
   next.updatedAt = Date.now();
   Object.assign(e, next);
@@ -198,7 +199,7 @@ export function deleteEntry(id: string): boolean {
   if (!e) return false;
   const s = secrets(); if (s.vault?.[id]) { delete s.vault[id]; saveSecrets(s); }
   remove('vault', id);
-  log('Du', `löscht aus dem Tresor: ${e.name}`);
+  log('Du', t('löscht aus dem Tresor: {name}', { name: e.name }));
   return true;
 }
 

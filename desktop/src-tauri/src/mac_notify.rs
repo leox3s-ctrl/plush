@@ -155,15 +155,15 @@ fn build_category(key: &str, b: &Buttons) -> Retained<UNNotificationCategory> {
     if b.reply {
         let t: Retained<UNTextInputNotificationAction> = UNTextInputNotificationAction::actionWithIdentifier_title_options_textInputButtonTitle_textInputPlaceholder(
             &NSString::from_str("reply"),
-            &NSString::from_str(if b.options.is_empty() { "Antworten" } else { "Eigene Antwort …" }),
+            &NSString::from_str(if b.options.is_empty() { crate::l("Antworten", "Reply") } else { crate::l("Eigene Antwort …", "Your own answer …") }),
             none,
-            &NSString::from_str("Senden"),
-            &NSString::from_str("Deine Antwort …"),
+            &NSString::from_str(crate::l("Senden", "Send")),
+            &NSString::from_str(crate::l("Deine Antwort …", "Your reply …")),
         );
         actions.push(Retained::into_super(t));
     }
     if b.deny {
-        actions.push(UNNotificationAction::actionWithIdentifier_title_options(&NSString::from_str("deny"), &NSString::from_str("Ablehnen"), UNNotificationActionOptions::Destructive));
+        actions.push(UNNotificationAction::actionWithIdentifier_title_options(&NSString::from_str("deny"), &NSString::from_str(crate::l("Ablehnen", "Deny")), UNNotificationActionOptions::Destructive));
     }
     UNNotificationCategory::categoryWithIdentifier_actions_intentIdentifiers_options(
         &NSString::from_str(key),

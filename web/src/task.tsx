@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { call, type State, type ThreadT, type PlanStepT } from './api';
 import { Bot, Icon } from './ui';
 import { go, act } from './bus';
+import { t } from './i18n';
 import './task.css';
 
 /* „Neue Aufgabe“: Du beschreibst nur das Endergebnis. Der Agent klärt, was ihm fehlt (vor allem woher Daten kommen),
@@ -18,21 +19,21 @@ export function TaskHost({ s }: { s: State }) {
   useEffect(() => {
     if (!pending) return;
     const to = () => { go(`a/${pending.agentId}/${pending.id}`); setPending(null); };
-    if (s.threads?.some((t) => t.id === pending.id)) { to(); return; }
-    const t = window.setTimeout(to, 3000);
-    return () => window.clearTimeout(t);
+    if (s.threads?.some((th) => th.id === pending.id)) { to(); return; }
+    const tm = window.setTimeout(to, 3000);
+    return () => window.clearTimeout(tm);
   }, [pending, s.threads]);
   return open ? <TaskDialog s={s} close={() => setOpen(false)} started={setPending} /> : null;
 }
 
 // Kurz genug für eine Zeile, damit die Beispiele als gleichmäßige Liste stehen.
 const EXAMPLES = [
-  '30 Bäckereien rund um Lindau mit Ansprechpartner und E-Mail, als Excel',
-  'Angebot für Kunde Müller als PDF, Preise wie beim letzten Mal',
-  'Offene Posten aus dem Postfach, sortiert nach Fälligkeit',
+  t('30 Bäckereien rund um Lindau mit Ansprechpartner und E-Mail, als Excel'),
+  t('Angebot für Kunde Müller als PDF, Preise wie beim letzten Mal'),
+  t('Offene Posten aus dem Postfach, sortiert nach Fälligkeit'),
 ];
 
-function TaskDialog({ s, close, started }: { s: State; close: () => void; started: (t: ThreadT) => void }) {
+function TaskDialog({ s, close, started }: { s: State; close: () => void; started: (th: ThreadT) => void }) {
   const chief = s.agents.find((a) => a.isChief);
   const [goal, setGoal] = useState('');
   const [who, setWho] = useState(chief?.id ?? s.agents[0]?.id ?? '');
@@ -55,32 +56,32 @@ function TaskDialog({ s, close, started }: { s: State; close: () => void; starte
       <div className="pal-box tk" role="dialog" aria-modal="true" aria-labelledby="tk-h">
         <div className="tk-head">
           <span className="tk-ic"><Icon n="target" size={16} /></span>
-          <div><h2 id="tk-h">Neue Aufgabe</h2><p>Beschreib nur, was am Ende rauskommen soll. Den Weg plant {sel?.isChief ? 'das Team' : sel?.name ?? 'der Agent'}, und was fehlt, etwa woher die Daten kommen, wird nachgefragt.</p></div>
+          <div><h2 id="tk-h">{t('Neue Aufgabe')}</h2><p>{sel?.isChief ? t('Beschreib nur, was am Ende rauskommen soll. Den Weg plant das Team, und was fehlt, etwa woher die Daten kommen, wird nachgefragt.') : sel ? t('Beschreib nur, was am Ende rauskommen soll. Den Weg plant {name}, und was fehlt, etwa woher die Daten kommen, wird nachgefragt.', { name: sel.name }) : t('Beschreib nur, was am Ende rauskommen soll. Den Weg plant der Agent, und was fehlt, etwa woher die Daten kommen, wird nachgefragt.')}</p></div>
         </div>
-        <label className="tk-lab" htmlFor="tk-goal">Was soll am Ende rauskommen?</label>
-        <textarea id="tk-goal" autoFocus rows={4} value={goal} maxLength={4000} placeholder="Das Ergebnis, nicht den Weg: was, in welcher Form, für wen"
+        <label className="tk-lab" htmlFor="tk-goal">{t('Was soll am Ende rauskommen?')}</label>
+        <textarea id="tk-goal" autoFocus rows={4} value={goal} maxLength={4000} placeholder={t('Das Ergebnis, nicht den Weg: was, in welcher Form, für wen')}
           onChange={(e) => setGoal(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); start(); } }} />
-        {!goal && <div className="tk-ex" aria-label="Beispiele">{EXAMPLES.map((x) => <button key={x} className="tk-exb" title={x} onClick={() => setGoal(x)}><Icon n="arrow" size={12} /><span>{x}</span></button>)}</div>}
-        <div className="tk-lab">Wer kümmert sich?</div>
-        <div className="tk-who" role="radiogroup" aria-label="Wer kümmert sich?">
+        {!goal && <div className="tk-ex" aria-label={t('Beispiele')}>{EXAMPLES.map((x) => <button key={x} className="tk-exb" title={x} onClick={() => setGoal(x)}><Icon n="arrow" size={12} /><span>{x}</span></button>)}</div>}
+        <div className="tk-lab">{t('Wer kümmert sich?')}</div>
+        <div className="tk-who" role="radiogroup" aria-label={t('Wer kümmert sich?')}>
           {agents.map((a) => (
-            <button key={a.id} role="radio" aria-checked={a.id === who} className={'tk-ag' + (a.id === who ? ' on' : '')} onClick={() => setWho(a.id)} title={a.isChief ? 'Plant und verteilt die Schritte ans Team' : a.role}>
-              <Bot color={a.color} seed={a.id} size={20} /><span>{a.name}</span>{a.isChief && <small>verteilt</small>}
+            <button key={a.id} role="radio" aria-checked={a.id === who} className={'tk-ag' + (a.id === who ? ' on' : '')} onClick={() => setWho(a.id)} title={a.isChief ? t('Plant und verteilt die Schritte ans Team') : a.role}>
+              <Bot color={a.color} seed={a.id} size={20} /><span>{a.name}</span>{a.isChief && <small>{t('verteilt')}</small>}
             </button>
           ))}
         </div>
         <div className="tk-foot">
-          <span className="mut"><kbd>⌘↵</kbd> starten</span>
-          <button className="btn ghost small" onClick={close}>Abbrechen</button>
-          <button className="btn small" disabled={!goal.trim() || busy || !who} onClick={start}><Icon n="play" size={13} />Aufgabe starten</button>
+          <span className="mut"><kbd>⌘↵</kbd> {t('starten')}</span>
+          <button className="btn ghost small" onClick={close}>{t('Abbrechen')}</button>
+          <button className="btn small" disabled={!goal.trim() || busy || !who} onClick={start}><Icon n="play" size={13} />{t('Aufgabe starten')}</button>
         </div>
       </div>
     </div>
   );
 }
 
-const ST_LABEL: Record<PlanStepT['status'], string> = { todo: 'offen', doing: 'läuft', done: 'erledigt', skip: 'fällt weg' };
+const ST_LABEL: Record<PlanStepT['status'], string> = { todo: t('offen'), doing: t('läuft'), done: t('erledigt'), skip: t('fällt weg') };
 
 /** Ziel und Plan oben im Aufgaben-Gespräch. Vor dem Plan: der Agent klärt noch, was fehlt. */
 export function TaskPlan({ s, thread, busy, waiting }: { s: State; thread: ThreadT; busy: boolean; waiting: boolean }) {
@@ -91,9 +92,9 @@ export function TaskPlan({ s, thread, busy, waiting }: { s: State; thread: Threa
   const [open, setOpen] = useState(!finished);
   // Arbeitet gerade ein Kollege an einem übergebenen Schritt, steht die Aufgabe nicht still, auch wenn der Besitzer frei ist.
   const away = plan.find((p) => p.status === 'doing' && p.who);
-  const state = finished ? 'Fertig' : waiting ? 'Wartet auf dich' : !plan.length ? (busy ? 'Klärt, was fehlt …' : 'Noch kein Plan') : busy ? 'Arbeitet' : away ? `Bei ${away.who}` : 'Offen';
+  const state = finished ? t('Fertig') : waiting ? t('Wartet auf dich') : !plan.length ? (busy ? t('Klärt, was fehlt …') : t('Noch kein Plan')) : busy ? t('Arbeitet') : away ? t('Bei {name}', { name: away.who }) : t('Offen');
   return (
-    <section className={'tk-plan' + (finished ? ' fin' : '') + (open ? ' open' : '')} aria-label="Aufgabe">
+    <section className={'tk-plan' + (finished ? ' fin' : '') + (open ? ' open' : '')} aria-label={t('Aufgabe')}>
       <button className="tk-top" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="tk-ic"><Icon n={finished ? 'check' : 'target'} size={14} /></span>
         <span className="tk-goal" title={task.goal}>{task.goal}</span>

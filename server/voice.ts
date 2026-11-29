@@ -5,18 +5,20 @@
  * Eingerichtet von deploy/setup.sh unter /opt/whisper. Für andere Orte:
  * TEAMWERK_WHISPER_BIN    whisper-cli (Standard: /opt/whisper/bin/whisper-cli, sonst aus dem PATH)
  * TEAMWERK_WHISPER_MODEL  ggml-Modell (Standard: /opt/whisper/models/current.bin)
- * TEAMWERK_WHISPER_LANG   Sprache, z. B. de, en oder auto (Standard: de)
+ * TEAMWERK_WHISPER_LANG   Sprache, z. B. de, en oder auto (Standard: Sprache der Anfrage bzw. des Teams)
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { t, currentLang } from './i18n/index.ts';
 
 const OPT = '/opt/whisper';
 const BIN = process.env.TEAMWERK_WHISPER_BIN || (fs.existsSync(`${OPT}/bin/whisper-cli`) ? `${OPT}/bin/whisper-cli` : 'whisper-cli');
 const MODEL = process.env.TEAMWERK_WHISPER_MODEL || `${OPT}/models/current.bin`;
-const LANG = (process.env.TEAMWERK_WHISPER_LANG || 'de').trim();
+/** Ohne TEAMWERK_WHISPER_LANG die Sprache der Anfrage bzw. des Teams. */
+const whisperLang = () => process.env.TEAMWERK_WHISPER_LANG?.trim() || currentLang();
 const THREADS = String(Math.max(1, Math.min(8, os.cpus().length)));
 /** Längste Aufnahme, die angenommen wird. Die Oberfläche hört vorher auf. */
 export const MAX_VOICE_MS = 5 * 60_000;
@@ -32,7 +34,7 @@ const run = (cmd: string, args: string[], timeout: number) => new Promise<string
 
 /** Was fehlt, damit Sprachnachrichten gehen. null = alles da. */
 export function voiceMissing(): string | null {
-  if (!fs.existsSync(MODEL)) return `Das Whisper-Modell fehlt (${MODEL}).`;
+  if (!fs.existsSync(MODEL)) return t('Das Whisper-Modell fehlt ({model}).', { model: MODEL });
   return null;
 }
 
@@ -57,7 +59,7 @@ function speedArgs(wav: string): string[] {
 /** Wandelt input in out (mp3) um und gibt den Text zurück. Wirft mit einer Meldung für die Oberfläche. */
 export async function transcribe(input: string, out: string): Promise<string> {
   const missing = voiceMissing();
-  if (missing) throw new Error(`Sprachnachrichten sind auf diesem Server noch nicht eingerichtet. ${missing} Einrichten mit deploy/setup.sh.`);
+  if (missing) throw new Error(t('Sprachnachrichten sind auf diesem Server noch nicht eingerichtet. {missing} Einrichten mit deploy/setup.sh.', { missing }));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-voice-'));
   const wav = path.join(tmp, randomBytes(6).toString('hex') + '.wav');
   try {
@@ -66,18 +68,18 @@ export async function transcribe(input: string, out: string): Promise<string> {
         '-map', '0:a:0', '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '64k', out,
         '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wav], 60_000);
     } catch (e: any) {
-      throw new Error(String(e.message).startsWith('ENOENT') ? 'ffmpeg fehlt auf dem Server. Einrichten mit deploy/setup.sh.' : 'Die Aufnahme ließ sich nicht lesen.');
+      throw new Error(String(e.message).startsWith('ENOENT') ? t('ffmpeg fehlt auf dem Server. Einrichten mit deploy/setup.sh.') : t('Die Aufnahme ließ sich nicht lesen.'));
     }
     let txt: string;
     try {
-      txt = await queued(() => run(BIN, ['-m', MODEL, '-f', wav, '-l', LANG, '-t', THREADS, '-nt', '-np', ...speedArgs(wav)], 5 * 60_000));
+      txt = await queued(() => run(BIN, ['-m', MODEL, '-f', wav, '-l', whisperLang(), '-t', THREADS, '-nt', '-np', ...speedArgs(wav)], 5 * 60_000));
     } catch (e: any) {
       const m = String(e.message);
-      throw new Error(m.startsWith('ENOENT') ? 'whisper.cpp fehlt auf dem Server. Einrichten mit deploy/setup.sh.' : m === 'timeout' ? 'Das Verschriften hat zu lange gedauert.' : 'Das Verschriften hat nicht geklappt.');
+      throw new Error(m.startsWith('ENOENT') ? t('whisper.cpp fehlt auf dem Server. Einrichten mit deploy/setup.sh.') : m === 'timeout' ? t('Das Verschriften hat zu lange gedauert.') : t('Das Verschriften hat nicht geklappt.'));
     }
     // Whisper markiert Stille und Geräusche mit [BLANK_AUDIO], (Musik) usw.
     const text = txt.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-    if (!text) throw new Error('In der Aufnahme war nichts zu verstehen.');
+    if (!text) throw new Error(t('In der Aufnahme war nichts zu verstehen.'));
     return text;
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -102,7 +104,7 @@ export async function saveVoice(workspace: string, buf: Buffer, keep = true): Pr
     fs.writeFileSync(path.join(dir, `.${name}.in`), buf);
   } catch (e) {
     console.error('[voice] Aufnahme nicht gespeichert:', e);
-    throw new Error('Die Sprachnachricht konnte nicht gespeichert werden.');
+    throw new Error(t('Die Sprachnachricht konnte nicht gespeichert werden.'));
   }
   const out = path.join(dir, name), raw = path.join(dir, `.${name}.in`);
   try {

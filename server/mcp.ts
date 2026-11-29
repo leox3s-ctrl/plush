@@ -21,6 +21,7 @@ import { startRun, stopRun, decide, isBusy, taskBrief } from './runtime.ts';
 import { originOf } from './oauth.ts';
 import { authOn } from './auth.ts';
 import { scoped, TENANT } from './tenant.ts';
+import { t as tr } from './i18n/index.ts';
 
 const ACCESS_TTL = 8 * 3600_000;
 const REFRESH_TTL = 90 * 86400_000;
@@ -50,9 +51,9 @@ export function clientLabel(redirectUri: string, name?: string): string {
   try {
     const h = new URL(redirectUri).hostname;
     if (h === 'claude.ai' || h === 'claude.com') return 'Claude';
-    if (['localhost', '127.0.0.1', '[::1]'].includes(h)) return /claude/i.test(name ?? '') ? 'Claude Code' : (name?.trim().slice(0, 40) || 'Programm auf deinem Rechner');
+    if (['localhost', '127.0.0.1', '[::1]'].includes(h)) return /claude/i.test(name ?? '') ? 'Claude Code' : (name?.trim().slice(0, 40) || tr('Programm auf deinem Rechner'));
     return name?.trim().slice(0, 40) || h;
-  } catch { return 'Unbekannt'; }
+  } catch { return tr('Unbekannt'); }
 }
 
 /* ---------------- Codes (nur im Speicher, 5 Minuten, einmal) ---------------- */
@@ -81,7 +82,7 @@ class UserError extends Error {}
 const str = (v: unknown, max = 8000) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const when = (ts: number) => new Date(ts).toLocaleString('de-DE', { timeZone: process.env.TZ || 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const by = () => `${actor()?.name ?? 'Du'} über Claude`;
+const by = () => `${actor()?.name ?? 'Du'} über Claude`; // m.by bleibt deutsch
 
 function findAgent(ref: unknown) {
   const r = str(ref, 200).toLowerCase();
@@ -340,7 +341,7 @@ async function handle(msg: Rpc): Promise<object | null> {
         return ok(msg.id, { content: [{ type: 'text', text }] });
       } catch (e) {
         if (!(e instanceof UserError)) console.error(`[mcp] ${t.name}:`, e);
-        return ok(msg.id, { content: [{ type: 'text', text: e instanceof UserError ? e.message : 'Da ist in Teamwerk etwas schiefgelaufen.' }], isError: true });
+        return ok(msg.id, { content: [{ type: 'text', text: e instanceof UserError ? e.message : tr('Da ist in Teamwerk etwas schiefgelaufen.') }], isError: true });
       }
     }
     case 'resources/list': return ok(msg.id, { resources: [] });
@@ -393,9 +394,9 @@ export function mountMcp(app: Hono, api: Hono) {
     const b = await c.req.json().catch(() => ({}));
     const redirectUri = String(b.redirect_uri ?? '');
     const clientId = String(b.client_id ?? '');
-    if (!clientId || !allowedRedirect(redirectUri)) return c.json({ error: 'Dieser Zugriff kommt nicht von Claude. Teamwerk verbindet sich nur mit Claude und Programmen auf deinem eigenen Rechner.' }, 400);
-    if (b.response_type !== 'code') return c.json({ error: 'Nicht unterstützt (response_type).' }, 400);
-    if (b.code_challenge_method !== 'S256' || !/^[A-Za-z0-9_-]{43,128}$/.test(String(b.code_challenge ?? ''))) return c.json({ error: 'Die Anfrage von Claude ist unvollständig (PKCE fehlt). Versuch es dort noch einmal.' }, 400);
+    if (!clientId || !allowedRedirect(redirectUri)) return c.json({ error: tr('Dieser Zugriff kommt nicht von Claude. Teamwerk verbindet sich nur mit Claude und Programmen auf deinem eigenen Rechner.') }, 400);
+    if (b.response_type !== 'code') return c.json({ error: tr('Nicht unterstützt (response_type).') }, 400);
+    if (b.code_challenge_method !== 'S256' || !/^[A-Za-z0-9_-]{43,128}$/.test(String(b.code_challenge ?? ''))) return c.json({ error: tr('Die Anfrage von Claude ist unvollständig (PKCE fehlt). Versuch es dort noch einmal.') }, 400);
     let name = '';
     try { name = JSON.parse(Buffer.from(clientId.replace(/^tw-/, ''), 'base64url').toString()).n ?? ''; } catch {}
     const url = new URL(redirectUri);
@@ -456,7 +457,7 @@ export function mountMcp(app: Hono, api: Hono) {
   api.delete('/mcp/grants/:id', (c) => {
     const me = actor()?.id ?? '';
     const g = grants().find((x) => x.id === c.req.param('id'));
-    if (!g || (!isAdmin() && g.memberId !== me)) return c.json({ error: 'Diese Verbindung gibt es nicht mehr.' }, 404);
+    if (!g || (!isAdmin() && g.memberId !== me)) return c.json({ error: tr('Diese Verbindung gibt es nicht mehr.') }, 404);
     db.mcpGrants = grants().filter((x) => x !== g);
     save();
     return c.json({ ok: true });

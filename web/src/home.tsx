@@ -4,7 +4,7 @@
  * unten die Suche, die die Liste filtert. Alles andere steht im Profilmenü.
  */
 import { useEffect, useRef, useState } from 'react';
-import { ago, currentStep, openAsks, statusOf, type AgentT, type GroupT, type State } from './api';
+import { ago, agoShort, currentStep, openAsks, statusOf, type AgentT, type GroupT, type State } from './api';
 import { Bot, Icon } from './ui';
 import { go, unreadOf, useSeen } from './bus';
 import { Face, useMe } from './members';
@@ -12,6 +12,7 @@ import { groupUnread, plain, Stack } from './groups';
 import { openTask } from './task';
 import { agentPath } from './threads';
 import './home.css';
+import { t } from './i18n';
 
 /** Schmal genug für die Handy-Ansicht (wie die Media-Queries in mobile.css). */
 export const NARROW = '(max-width: 860px)';
@@ -32,15 +33,15 @@ function agentRow(s: State, seen: Record<string, number>, a: AgentT): Row {
   // Wartet eine Freigabe oder Frage, führt der Tipp in das Gespräch, in dem sie steht.
   // Sonst zurück ins zuletzt offene Gespräch (threads.tsx), nicht immer ins Hauptgespräch.
   const to = mine.length ? (!(s.threads ?? []).find((t) => t.id === mine[0].threadId)?.main ? `a/${a.id}/${mine[0].threadId}` : 'a/' + a.id) : agentPath(s, a.id);
-  const sub = st === 'running' ? currentStep(s, a.id) ?? 'arbeitet …' : st === 'waiting' ? 'wartet auf dich' : last ? (last.from === 'user' ? 'Du: ' : '') + short(last.text) : a.role;
+  const sub = st === 'running' ? currentStep(s, a.id) ?? t('arbeitet …') : st === 'waiting' ? t('wartet auf dich') : last ? (last.from === 'user' ? t('Du') + ': ' : '') + short(last.text) : a.role;
   return { key: a.id, to, name: a.name, sub, live: st !== 'idle', ts: st === 'idle' ? last?.ts : undefined, asks: mine.length, unread: unreadOf(s, seen, a.id), av: <Bot color={a.color} seed={a.id} status={st} size={46} />, tone: a.color };
 }
 
 function groupRow(s: State, seen: Record<string, number>, g: GroupT): Row {
   const sp = g.live?.speaker ? s.agents.find((a) => a.id === g.live!.speaker) : undefined;
   const last = [...s.messages].reverse().find((m) => m.groupId === g.id && (m.from === 'agent' || m.from === 'user'));
-  const who = last && (last.from === 'user' ? 'Du' : s.agents.find((a) => a.id === last.agentId)?.name ?? 'Agent');
-  const sub = sp ? `${sp.name} schreibt …` : last ? `${who}: ${short(last.text)}` : 'Gruppenchat';
+  const who = last && (last.from === 'user' ? t('Du') : s.agents.find((a) => a.id === last.agentId)?.name ?? 'Agent');
+  const sub = sp ? t('{name} schreibt …', { name: sp.name }) : last ? `${who}: ${short(last.text)}` : t('Gruppenchat');
   return { key: g.id, to: 'g/' + g.id, name: g.title, sub, live: !!sp, ts: sp ? undefined : last?.ts, asks: openAsks(s).filter((x) => x.groupId === g.id).length, unread: groupUnread(s, seen, g), av: <Stack s={s} g={g} size={30} speaker={g.live?.speaker} /> };
 }
 
@@ -69,18 +70,18 @@ export function Home({ s, menuOpen, onMenu }: { s: State; menuOpen: boolean; onM
   return (
     <div className="home">
       <header className="home-top">
-        <button className={'home-me brand' + (menuOpen ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Profil und Teamwerk"><Face m={me} size={44} /></button>
+        <button className={'home-me brand' + (menuOpen ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={t('Profil und Teamwerk')}><Face m={me} size={44} /></button>
         <span className="grow" />
-        <button className="home-btn" onClick={() => go('arbeit/postfach')} aria-label={open ? `Postfach, ${open} offen` : 'Postfach'}>
+        <button className="home-btn" onClick={() => go('arbeit/postfach')} aria-label={open ? t('Postfach, {n} offen', { n: open }) : t('Postfach')}>
           <Icon n="bell" size={20} />{open > 0 && <em className="home-badge">{open}</em>}
         </button>
         <div className="home-add" ref={addRef}>
-          <button className={'home-btn' + (add ? ' on' : '')} onClick={() => setAdd(!add)} aria-haspopup="menu" aria-expanded={add} aria-label="Neu"><Icon n="plus" size={20} /></button>
+          <button className={'home-btn' + (add ? ' on' : '')} onClick={() => setAdd(!add)} aria-haspopup="menu" aria-expanded={add} aria-label={t('Neu')}><Icon n="plus" size={20} /></button>
           {add && (
             <div className="home-pop" role="menu">
-              <button role="menuitem" onClick={() => pick(openTask)}><Icon n="target" size={16} /><span>Neue Aufgabe</span></button>
-              <button role="menuitem" onClick={() => pick(() => go('hire'))}><Icon n="user" size={16} /><span>Agent einstellen</span></button>
-              <button role="menuitem" onClick={() => pick(() => go('g/new'))}><Icon n="chat" size={16} /><span>Gruppenchat starten</span></button>
+              <button role="menuitem" onClick={() => pick(openTask)}><Icon n="target" size={16} /><span>{t('Neue Aufgabe')}</span></button>
+              <button role="menuitem" onClick={() => pick(() => go('hire'))}><Icon n="user" size={16} /><span>{t('Agent einstellen')}</span></button>
+              <button role="menuitem" onClick={() => pick(() => go('g/new'))}><Icon n="chat" size={16} /><span>{t('Gruppenchat starten')}</span></button>
             </div>
           )}
         </div>
@@ -92,19 +93,19 @@ export function Home({ s, menuOpen, onMenu }: { s: State; menuOpen: boolean; onM
             <button className={'home-row' + (r.asks || r.unread ? ' unread' : '')} onClick={() => go(r.to)}>
               <span className="home-av">{r.av}{r.asks ? <em className="av-badge ask">{r.asks}</em> : r.unread ? <em className="av-badge">{r.unread}</em> : null}</span>
               <span className="home-t">
-                <span className="home-l1"><b>{r.name}</b>{r.ts ? <time>{ago(r.ts).replace('vor ', '')}</time> : null}</span>
+                <span className="home-l1"><b>{r.name}</b>{r.ts ? <time>{agoShort(r.ts)}</time> : null}</span>
                 <small className={(r.live ? 'live' : '') + (r.asks ? ' warn' : '')}>{r.sub}</small>
               </span>
             </button>
           </li>
         ))}
-        {!shown.length && <li className="home-empty">Nichts gefunden für „{q}“.</li>}
+        {!shown.length && <li className="home-empty">{t('Nichts gefunden für „{q}“.', { q })}</li>}
       </ul>
 
       <label className="home-search">
         <Icon n="search" size={18} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Suche" aria-label="Chats durchsuchen" enterKeyHint="search" />
-        {q && <button onClick={() => setQ('')} aria-label="Suche leeren"><Icon n="x" size={14} /></button>}
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Suche')} aria-label={t('Chats durchsuchen')} enterKeyHint="search" />
+        {q && <button onClick={() => setQ('')} aria-label={t('Suche leeren')}><Icon n="x" size={14} /></button>}
       </label>
     </div>
   );

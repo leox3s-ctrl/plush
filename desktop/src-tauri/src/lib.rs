@@ -38,6 +38,36 @@ macro_rules! dlog {
     ($($t:tt)*) => { if cfg!(debug_assertions) { eprintln!("[teamwerk] {}", format!($($t)*)); } };
 }
 
+// ---------------------------------------------------------------- Sprache
+
+/// Deutsch, wenn die erste bevorzugte Sprache des Systems Deutsch ist, sonst Englisch (wie die Web-App).
+/// Unbekannt: Deutsch. Wird einmal pro Start bestimmt.
+pub(crate) fn german() -> bool {
+    static G: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *G.get_or_init(|| first_language().map(|l| l.trim().to_lowercase().starts_with("de")).unwrap_or(true))
+}
+
+/// macOS: Systemeinstellungen → Sprache & Region (aus dem Finder gestartet gibt es kein LANG).
+#[cfg(target_os = "macos")]
+fn first_language() -> Option<String> {
+    objc2_foundation::NSLocale::preferredLanguages().firstObject().map(|s| s.to_string())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn first_language() -> Option<String> {
+    ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty() && v != "C" && v != "POSIX"))
+}
+
+/// Sichtbarer Text in der Systemsprache: `l("Deutsch", "English")`.
+pub(crate) fn l(de: &'static str, en: &'static str) -> &'static str {
+    if german() { de } else { en }
+}
+
+/// Name der App: auf Englisch „Plush“.
+pub(crate) fn app_name() -> &'static str {
+    l("Teamwerk", "Plush")
+}
+
 #[cfg(target_os = "macos")]
 mod mac_notify;
 
@@ -135,12 +165,12 @@ fn remember(cfg: &mut Config, server: &str) {
 }
 
 fn store_config(app: &AppHandle, cfg: &Config) -> Result<(), String> {
-    let p = config_path(app).ok_or("Kein Ordner für die Einstellungen gefunden.")?;
+    let p = config_path(app).ok_or(l("Kein Ordner für die Einstellungen gefunden.", "No folder found for the settings."))?;
     if let Some(dir) = p.parent() {
-        fs::create_dir_all(dir).map_err(|e| format!("Einstellungen nicht gespeichert: {e}"))?;
+        fs::create_dir_all(dir).map_err(|e| format!("{} {e}", l("Einstellungen nicht gespeichert:", "Settings not saved:")))?;
     }
     let json = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
-    fs::write(p, json).map_err(|e| format!("Einstellungen nicht gespeichert: {e}"))
+    fs::write(p, json).map_err(|e| format!("{} {e}", l("Einstellungen nicht gespeichert:", "Settings not saved:")))
 }
 
 fn apply_autostart(app: &AppHandle, on: bool) {
@@ -165,17 +195,17 @@ fn is_loopback(u: &Url) -> bool {
 fn normalize(input: &str) -> Result<Url, String> {
     let t = input.trim().trim_end_matches('/');
     if t.is_empty() {
-        return Err("Gib die Adresse deines Teamwerk-Servers ein.".into());
+        return Err(l("Gib die Adresse deines Teamwerk-Servers ein.", "Enter the address of your Plush server.").into());
     }
     let with = if t.contains("://") { t.to_string() } else { format!("https://{t}") };
-    let u = Url::parse(&with).map_err(|_| "Das ist keine gültige Adresse.".to_string())?;
+    let u = Url::parse(&with).map_err(|_| l("Das ist keine gültige Adresse.", "That's not a valid address.").to_string())?;
     match u.scheme() {
         "https" => {}
         "http" if is_loopback(&u) => {}
-        "http" => return Err("Bitte https:// verwenden. Ohne Verschlüsselung geht nur localhost.".into()),
-        _ => return Err("Die Adresse muss mit https:// beginnen.".into()),
+        "http" => return Err(l("Bitte https:// verwenden. Ohne Verschlüsselung geht nur localhost.", "Please use https://. Without encryption, only localhost works.").into()),
+        _ => return Err(l("Die Adresse muss mit https:// beginnen.", "The address must start with https://.").into()),
     }
-    Url::parse(&u.origin().ascii_serialization()).map_err(|_| "Das ist keine gültige Adresse.".to_string())
+    Url::parse(&u.origin().ascii_serialization()).map_err(|_| l("Das ist keine gültige Adresse.", "That's not a valid address.").to_string())
 }
 
 fn origin_of(u: &Url) -> String {
@@ -186,13 +216,14 @@ fn origin_of(u: &Url) -> String {
 fn probe(base: &Url) -> Result<ServerInfo, String> {
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(8)).redirects(3).build();
     let unreachable = |e: ureq::Error| match e {
-        ureq::Error::Status(c, _) => format!("Der Server antwortet mit Fehler {c}."),
-        ureq::Error::Transport(_) => "Der Server antwortet nicht. Läuft er, und stimmt die Adresse?".to_string(),
+        ureq::Error::Status(c, _) => if german() { format!("Der Server antwortet mit Fehler {c}.") } else { format!("The server responded with error {c}.") },
+        ureq::Error::Transport(_) => l("Der Server antwortet nicht. Läuft er, und stimmt die Adresse?", "The server isn't responding. Is it running, and is the address right?").to_string(),
     };
     let page = agent.get(base.join("app").unwrap().as_str()).call().map_err(unreachable)?;
     let body = page.into_string().unwrap_or_default();
-    if !body.contains("<title>Teamwerk") {
-        return Err("Unter dieser Adresse läuft kein Teamwerk.".into());
+    // Seitentitel „Teamwerk …“ (auf Englisch ggf. „Plush …“).
+    if !body.contains("<title>Teamwerk") && !body.contains("<title>Plush") {
+        return Err(l("Unter dieser Adresse läuft kein Teamwerk.", "There's no Plush running at this address.").into());
     }
     let auth = match agent.get(base.join("api/state").unwrap().as_str()).call() {
         Ok(_) => false,
@@ -262,10 +293,13 @@ fn server_host(app: &AppHandle) -> Option<String> {
 fn show_host(app: &AppHandle, online: Option<bool>) {
     let host = server_host(app);
     let (title, tip, item) = match (&host, online) {
-        (None, _) => ("Teamwerk".to_string(), "Teamwerk".to_string(), "Kein Server eingetragen".to_string()),
-        (Some(h), Some(false)) => (format!("Teamwerk · getrennt · {h}"), format!("Teamwerk · {h} nicht erreichbar"), format!("Getrennt von {h}")),
-        (Some(h), Some(true)) => (format!("Teamwerk · {h}"), format!("Teamwerk · {h}"), format!("Verbunden mit {h}")),
-        (Some(h), None) => (format!("Teamwerk · {h}"), format!("Teamwerk · {h}"), format!("Verbinde mit {h} …")),
+        (None, _) => (app_name().to_string(), app_name().to_string(), l("Kein Server eingetragen", "No server set").to_string()),
+        (Some(h), Some(false)) if german() => (format!("Teamwerk · getrennt · {h}"), format!("Teamwerk · {h} nicht erreichbar"), format!("Getrennt von {h}")),
+        (Some(h), Some(false)) => (format!("Plush · offline · {h}"), format!("Plush · can't reach {h}"), format!("Disconnected from {h}")),
+        (Some(h), Some(true)) if german() => (format!("Teamwerk · {h}"), format!("Teamwerk · {h}"), format!("Verbunden mit {h}")),
+        (Some(h), Some(true)) => (format!("Plush · {h}"), format!("Plush · {h}"), format!("Connected to {h}")),
+        (Some(h), None) if german() => (format!("Teamwerk · {h}"), format!("Teamwerk · {h}"), format!("Verbinde mit {h} …")),
+        (Some(h), None) => (format!("Plush · {h}"), format!("Plush · {h}"), format!("Connecting to {h} …")),
     };
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.set_title(&title);
@@ -368,7 +402,7 @@ fn media_permission(app: &AppHandle, wv: &tauri::Webview<Wry>, kind: tauri::webv
 fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let (h1, h2, h3, h4) = (app.clone(), app.clone(), app.clone(), app.clone());
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-        .title("Teamwerk")
+        .title(app_name())
         // g2-Look: dunkle Titelleiste und derselbe Grund wie die App (#0f0f10), kein weißes Aufblitzen beim Laden.
         .theme(Some(tauri::Theme::Dark))
         .background_color(tauri::window::Color(15, 15, 16, 255))
@@ -405,7 +439,7 @@ fn ensure_tray_window(app: &AppHandle, base: &Url) {
     }
     let (h1, h2, h3) = (app.clone(), app.clone(), app.clone());
     let built = WebviewWindowBuilder::new(app, "tray", WebviewUrl::External(url))
-        .title("Teamwerk")
+        .title(app_name())
         .inner_size(TRAY_W, 480.0)
         .resizable(false)
         .decorations(false)
@@ -513,7 +547,7 @@ fn open_settings_window(app: &AppHandle) {
     }
     let (h1, h2) = (app.clone(), app.clone());
     let res = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
-        .title("Teamwerk · Einstellungen")
+        .title(l("Teamwerk · Einstellungen", "Plush · Settings"))
         .theme(Some(tauri::Theme::Dark))
         .background_color(tauri::window::Color(15, 15, 16, 255))
         .inner_size(480.0, 720.0)
@@ -530,53 +564,53 @@ fn open_settings_window(app: &AppHandle) {
 /// Menüleiste oben: Teamwerk-Menü mit Verbindungsstatus und Einstellungen (⌘,), dazu Bearbeiten
 /// (Kopieren und Einfügen in Feldern), Ansicht und Fenster.
 fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let host = MenuItem::with_id(app, "app-host", "Nicht verbunden", true, None::<&str>)?;
+    let host = MenuItem::with_id(app, "app-host", l("Nicht verbunden", "Not connected"), true, None::<&str>)?;
     app.state::<AppState>().host_items.lock().unwrap().push(host.clone());
-    let disconnect = MenuItem::with_id(app, "app-disconnect", "Trennen", false, None::<&str>)?;
+    let disconnect = MenuItem::with_id(app, "app-disconnect", l("Trennen", "Disconnect"), false, None::<&str>)?;
     *app.state::<AppState>().disconnect_item.lock().unwrap() = Some(disconnect.clone());
     let teamwerk = Submenu::with_items(
         app,
-        "Teamwerk",
+        app_name(),
         true,
         &[
-            &PredefinedMenuItem::about(app, Some("Über Teamwerk"), None)?,
+            &PredefinedMenuItem::about(app, Some(l("Über Teamwerk", "About Plush")), None)?,
             &PredefinedMenuItem::separator(app)?,
             &host,
             &disconnect,
-            &MenuItem::with_id(app, "app-settings", "Einstellungen …", true, Some("CmdOrCtrl+,"))?,
+            &MenuItem::with_id(app, "app-settings", l("Einstellungen …", "Settings …"), true, Some("CmdOrCtrl+,"))?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::services(app, Some("Dienste"))?,
+            &PredefinedMenuItem::services(app, Some(l("Dienste", "Services")))?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::hide(app, Some("Teamwerk ausblenden"))?,
-            &PredefinedMenuItem::hide_others(app, Some("Andere ausblenden"))?,
-            &PredefinedMenuItem::show_all(app, Some("Alle einblenden"))?,
+            &PredefinedMenuItem::hide(app, Some(l("Teamwerk ausblenden", "Hide Plush")))?,
+            &PredefinedMenuItem::hide_others(app, Some(l("Andere ausblenden", "Hide Others")))?,
+            &PredefinedMenuItem::show_all(app, Some(l("Alle einblenden", "Show All")))?,
             &PredefinedMenuItem::separator(app)?,
             // Eigener Eintrag: Das vordefinierte Beenden würde am „in der Menüleiste bleiben“ hängen bleiben.
-            &MenuItem::with_id(app, "app-quit", "Teamwerk beenden", true, Some("CmdOrCtrl+Q"))?,
+            &MenuItem::with_id(app, "app-quit", l("Teamwerk beenden", "Quit Plush"), true, Some("CmdOrCtrl+Q"))?,
         ],
     )?;
     let edit = Submenu::with_items(
         app,
-        "Bearbeiten",
+        l("Bearbeiten", "Edit"),
         true,
         &[
-            &PredefinedMenuItem::undo(app, Some("Widerrufen"))?,
-            &PredefinedMenuItem::redo(app, Some("Wiederholen"))?,
+            &PredefinedMenuItem::undo(app, Some(l("Widerrufen", "Undo")))?,
+            &PredefinedMenuItem::redo(app, Some(l("Wiederholen", "Redo")))?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::cut(app, Some("Ausschneiden"))?,
-            &PredefinedMenuItem::copy(app, Some("Kopieren"))?,
-            &PredefinedMenuItem::paste(app, Some("Einfügen"))?,
-            &PredefinedMenuItem::select_all(app, Some("Alles auswählen"))?,
+            &PredefinedMenuItem::cut(app, Some(l("Ausschneiden", "Cut")))?,
+            &PredefinedMenuItem::copy(app, Some(l("Kopieren", "Copy")))?,
+            &PredefinedMenuItem::paste(app, Some(l("Einfügen", "Paste")))?,
+            &PredefinedMenuItem::select_all(app, Some(l("Alles auswählen", "Select All")))?,
         ],
     )?;
-    let view = Submenu::with_items(app, "Ansicht", true, &[&PredefinedMenuItem::fullscreen(app, Some("Vollbild"))?])?;
+    let view = Submenu::with_items(app, l("Ansicht", "View"), true, &[&PredefinedMenuItem::fullscreen(app, Some(l("Vollbild", "Enter Full Screen")))?])?;
     let window = Submenu::with_items(
         app,
-        "Fenster",
+        l("Fenster", "Window"),
         true,
         &[
-            &PredefinedMenuItem::minimize(app, Some("Im Dock ablegen"))?,
-            &PredefinedMenuItem::close_window(app, Some("Fenster schließen"))?,
+            &PredefinedMenuItem::minimize(app, Some(l("Im Dock ablegen", "Minimize")))?,
+            &PredefinedMenuItem::close_window(app, Some(l("Fenster schließen", "Close Window")))?,
         ],
     )?;
     Menu::with_items(app, &[&teamwerk, &edit, &view, &window])
@@ -584,23 +618,23 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     // Status-Zeile, Klick öffnet die Verbindungen in den Einstellungen.
-    let host = MenuItem::with_id(app, "host", "Nicht verbunden", true, None::<&str>)?;
+    let host = MenuItem::with_id(app, "host", l("Nicht verbunden", "Not connected"), true, None::<&str>)?;
     app.state::<AppState>().host_items.lock().unwrap().push(host.clone());
     let menu = Menu::with_items(
         app,
         &[
             &host,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "open", "Teamwerk öffnen", true, None::<&str>)?,
-            &MenuItem::with_id(app, "settings", "Einstellungen …", true, None::<&str>)?,
+            &MenuItem::with_id(app, "open", l("Teamwerk öffnen", "Open Plush"), true, None::<&str>)?,
+            &MenuItem::with_id(app, "settings", l("Einstellungen …", "Settings …"), true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "quit", "Teamwerk beenden", true, Some("CmdOrCtrl+Q"))?,
+            &MenuItem::with_id(app, "quit", l("Teamwerk beenden", "Quit Plush"), true, Some("CmdOrCtrl+Q"))?,
         ],
     )?;
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(Image::from_bytes(include_bytes!("../icons/tray@2x.png"))?)
         .icon_as_template(true)
-        .tooltip("Teamwerk")
+        .tooltip(app_name())
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, ev| match ev.id().as_ref() {

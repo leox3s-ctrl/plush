@@ -3,6 +3,8 @@ import { authEnabled, authMessage, redirectTo, sb, setMode, setNotice, signOut, 
 import { boot, useDenied, useDeniedCode } from './api';
 import { toast } from './bus';
 import { Bot, Icon } from './ui';
+import { setLang } from './prefs';
+import { t, lang, LANGS } from './i18n';
 import './login.css';
 
 type View = 'login' | 'register' | 'forgot' | 'sent';
@@ -35,7 +37,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [signedIn, a.notice, a.mode]);
 
   if (!authEnabled) return <>{children}</>;
-  if (!a.ready || (signedIn && lostSession)) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>Teamwerk startet …</p></div>;
+  if (!a.ready || (signedIn && lostSession)) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{t('Teamwerk startet …')}</p></div>;
   if (signedIn && (a.mode === 'recovery' || a.mode === 'change')) return <NewPassword mode={a.mode} />;
   if (!signedIn) return <AuthScreens notice={a.notice} />;
   if (denied) return <Denied text={denied} email={a.session?.user.email} />;
@@ -46,27 +48,40 @@ function Shell({ title, sub, children, foot }: { title: string; sub?: ReactNode;
   return (
     <main className="auth">
       <div className="auth-card">
-        <div className="auth-brand"><Bot color="ember" shape="nut" size={40} /><span>Teamwerk</span></div>
+        <div className="auth-brand"><Bot color="ember" shape="nut" size={40} /><span>{t('Teamwerk')}</span></div>
         <div className="auth-head"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
         {children}
       </div>
       {foot && <div className="auth-foot">{foot}</div>}
+      <LangSwitch />
     </main>
   );
 }
+
+/** Sprachwahl unter der Anmeldung (in den Einstellungen ist man hier noch nicht). */
+function LangSwitch() {
+  return (
+    <div className="auth-lang" role="group" aria-label={t('Sprache')}>
+      {LANGS.map((l, i) => <span key={l.id}>{i > 0 && <i aria-hidden="true">·</i>}<button type="button" className={l.id === lang ? 'on' : ''} aria-pressed={l.id === lang} title={l.label} onClick={() => setLang(l.id)}>{l.id.toUpperCase()}</button></span>)}
+    </div>
+  );
+}
+
+/** Text mit <b> aus dem Wörterbuch in JSX zerlegen: die Wortstellung ist je Sprache anders. */
+const rich = (s: string) => s.split(/(<b>.*?<\/b>)/).map((p, i) => { const m = p.match(/^<b>(.*)<\/b>$/); return m ? <b key={i}>{m[1]}</b> : p; });
 
 function Note({ n }: { n?: Notice | null }) {
   if (!n) return null;
   return <div className={`auth-note ${n.kind}`} role={n.kind === 'err' ? 'alert' : 'status'}><Icon n={n.kind === 'ok' ? 'check' : 'x'} size={15} /><span>{n.text}</span></div>;
 }
 
-function Password({ value, set, auto, label = 'Passwort', autoFocus, name }: { value: string; set: (v: string) => void; auto: 'current-password' | 'new-password'; label?: string; autoFocus?: boolean; name?: string }) {
+function Password({ value, set, auto, label, autoFocus, name }: { value: string; set: (v: string) => void; auto: 'current-password' | 'new-password'; label?: string; autoFocus?: boolean; name?: string }) {
   const [show, setShow] = useState(false);
   return (
-    <label>{label}
+    <label>{label ?? t('Passwort')}
       <div className="auth-pw">
         <input name={name} type={show ? 'text' : 'password'} value={value} onChange={(e) => set(e.target.value)} autoComplete={auto} required minLength={auto === 'new-password' ? MIN : undefined} autoFocus={autoFocus} />
-        <button type="button" className="auth-eye" onClick={() => setShow(!show)} aria-label={show ? 'Passwort verbergen' : 'Passwort anzeigen'} aria-pressed={show}>{show ? 'Verbergen' : 'Zeigen'}</button>
+        <button type="button" className="auth-eye" onClick={() => setShow(!show)} aria-label={show ? t('Passwort verbergen') : t('Passwort anzeigen')} aria-pressed={show}>{show ? t('Verbergen') : t('Zeigen')}</button>
       </div>
     </label>
   );
@@ -106,7 +121,7 @@ function AuthScreens({ notice }: { notice?: Notice }) {
     const pass = (f.namedItem('password') as HTMLInputElement | null)?.value ?? pw;
     if (em !== email) setEmail(em);
     if (pass !== pw) setPw(pass);
-    if (!emailOk(em) || !pass) return setMsg({ kind: 'err', text: 'Gib deine E-Mail-Adresse und dein Passwort ein.' });
+    if (!emailOk(em) || !pass) return setMsg({ kind: 'err', text: t('Gib deine E-Mail-Adresse und dein Passwort ein.') });
     void run(async () => {
       const { error } = await sb!.auth.signInWithPassword({ email: em, password: pass });
       if (error) { setUnconfirmed(error.code === 'email_not_confirmed'); setMsg({ kind: 'err', text: authMessage(error) }); }
@@ -114,7 +129,7 @@ function AuthScreens({ notice }: { notice?: Notice }) {
   };
 
   const register = (e: FormEvent) => { e.preventDefault();
-    if (pw.length < MIN) return setMsg({ kind: 'err', text: `Das Passwort braucht mindestens ${MIN} Zeichen.` });
+    if (pw.length < MIN) return setMsg({ kind: 'err', text: t('Das Passwort braucht mindestens {n} Zeichen.', { n: MIN }) });
     void run(async () => {
       const { data, error } = await sb!.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: redirectTo('signup') } });
       if (error) return setMsg({ kind: 'err', text: authMessage(error) });
@@ -136,72 +151,72 @@ function AuthScreens({ notice }: { notice?: Notice }) {
         ? await sb!.auth.resend({ type: 'signup', email: s.email, options: { emailRedirectTo: redirectTo('signup') } })
         : await sb!.auth.resetPasswordForEmail(s.email, { redirectTo: redirectTo('recovery') });
       if (error) return setMsg({ kind: 'err', text: authMessage(error) });
-      ok = true; startWait(); setMsg({ kind: 'ok', text: 'Wir haben dir den Link noch einmal geschickt.' });
+      ok = true; startWait(); setMsg({ kind: 'ok', text: t('Wir haben dir den Link noch einmal geschickt.') });
     });
     return ok;
   };
 
   const top = <Note n={msg ?? notice} />;
   const emailField = (
-    <label>E-Mail
+    <label>{t('E-Mail')}
       <input name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete={view === 'login' ? 'username' : 'email'} inputMode="email" required autoFocus={!email} />
     </label>
   );
 
   if (view === 'sent' && sent) return (
-    <Shell title="Schau in dein Postfach" sub={<>Wir haben einen Link an <b>{sent.email}</b> geschickt. {sent.kind === 'signup' ? 'Klick darauf, um dein Konto zu bestätigen.' : 'Darüber setzt du ein neues Passwort.'}</>}
-      foot={<button className="auth-link" onClick={() => go('login')}>Zurück zur Anmeldung</button>}>
+    <Shell title={t('Schau in dein Postfach')} sub={<>{rich(t('Wir haben einen Link an <b>{email}</b> geschickt.', { email: sent.email }))} {sent.kind === 'signup' ? t('Klick darauf, um dein Konto zu bestätigen.') : t('Darüber setzt du ein neues Passwort.')}</>}
+      foot={<button className="auth-link" onClick={() => go('login')}>{t('Zurück zur Anmeldung')}</button>}>
       {top}
       <ul className="auth-tips">
-        <li>Die Mail kann ein, zwei Minuten brauchen. Schau auch im Spam-Ordner nach.</li>
-        <li>Öffne den Link am besten in diesem Browser.</li>
-        {sent.kind === 'signup' && <li>Keine Mail? Vielleicht gibt es schon ein Konto mit dieser Adresse. Dann melde dich an oder setz dein Passwort zurück.</li>}
+        <li>{t('Die Mail kann ein, zwei Minuten brauchen. Schau auch im Spam-Ordner nach.')}</li>
+        <li>{t('Öffne den Link am besten in diesem Browser.')}</li>
+        {sent.kind === 'signup' && <li>{t('Keine Mail? Vielleicht gibt es schon ein Konto mit dieser Adresse. Dann melde dich an oder setz dein Passwort zurück.')}</li>}
       </ul>
       <button className="btn ghost auth-wide" disabled={busy || wait > 0} onClick={() => void resend(sent)}>
-        {wait > 0 ? `Erneut senden in ${wait} s` : busy ? 'Wird gesendet …' : 'Mail erneut senden'}
+        {wait > 0 ? t('Erneut senden in {n} s', { n: wait }) : busy ? t('Wird gesendet …') : t('Mail erneut senden')}
       </button>
-      <button className="auth-link" onClick={() => go(sent.kind === 'signup' ? 'register' : 'forgot')}>Andere E-Mail-Adresse verwenden</button>
+      <button className="auth-link" onClick={() => go(sent.kind === 'signup' ? 'register' : 'forgot')}>{t('Andere E-Mail-Adresse verwenden')}</button>
     </Shell>
   );
 
   if (view === 'forgot') return (
-    <Shell title="Passwort vergessen" sub="Gib deine E-Mail ein. Wir schicken dir einen Link, mit dem du ein neues Passwort setzt."
-      foot={<button className="auth-link" onClick={() => go('login')}>Zurück zur Anmeldung</button>}>
+    <Shell title={t('Passwort vergessen')} sub={t('Gib deine E-Mail ein. Wir schicken dir einen Link, mit dem du ein neues Passwort setzt.')}
+      foot={<button className="auth-link" onClick={() => go('login')}>{t('Zurück zur Anmeldung')}</button>}>
       <form className="form auth-form" onSubmit={forgot}>
         {top}
         {emailField}
-        <button className="btn auth-wide" disabled={busy || !emailOk(email)}>{busy ? 'Wird gesendet …' : 'Link schicken'}</button>
+        <button className="btn auth-wide" disabled={busy || !emailOk(email)}>{busy ? t('Wird gesendet …') : t('Link schicken')}</button>
       </form>
     </Shell>
   );
 
   if (view === 'register') return (
-    <Shell title={invited ? 'Du bist eingeladen' : 'Konto anlegen'} sub={invited ? 'Leg dein Konto mit der Adresse an, an die die Einladung ging. Danach bestätigst du sie über einen Link.' : 'Danach bestätigst du deine E-Mail-Adresse über einen Link.'}
-      foot={<>Schon ein Konto? <button className="auth-link" onClick={() => go('login')}>Anmelden</button></>}>
+    <Shell title={invited ? t('Du bist eingeladen') : t('Konto anlegen')} sub={invited ? t('Leg dein Konto mit der Adresse an, an die die Einladung ging. Danach bestätigst du sie über einen Link.') : t('Danach bestätigst du deine E-Mail-Adresse über einen Link.')}
+      foot={<>{t('Schon ein Konto?')} <button className="auth-link" onClick={() => go('login')}>{t('Anmelden')}</button></>}>
       <form className="form auth-form" onSubmit={register}>
         {top}
         {emailField}
         <Password value={pw} set={setPw} auto="new-password" />
-        <small className="auth-hint">Mindestens {MIN} Zeichen.</small>
-        <button className="btn auth-wide" disabled={busy || !emailOk(email) || !pw}>{busy ? 'Wird angelegt …' : 'Konto anlegen'}</button>
+        <small className="auth-hint">{t('Mindestens {n} Zeichen.', { n: MIN })}</small>
+        <button className="btn auth-wide" disabled={busy || !emailOk(email) || !pw}>{busy ? t('Wird angelegt …') : t('Konto anlegen')}</button>
       </form>
     </Shell>
   );
 
   return (
-    <Shell title="Anmelden" foot={<>Noch kein Konto? <button className="auth-link" onClick={() => go('register')}>Registrieren</button></>}>
+    <Shell title={t('Anmelden')} foot={<>{t('Noch kein Konto?')} <button className="auth-link" onClick={() => go('register')}>{t('Registrieren')}</button></>}>
       <form className="form auth-form" onSubmit={login}>
         {top}
         {unconfirmed && (
           <button type="button" className="btn ghost small auth-wide" disabled={busy || wait > 0}
             onClick={() => { const s: Sent = { email: email.trim(), kind: 'signup' }; void resend(s).then((ok) => { if (ok) { setSent(s); setView('sent'); } }); }}>
-            {wait > 0 ? `Erneut senden in ${wait} s` : 'Bestätigungsmail erneut senden'}
+            {wait > 0 ? t('Erneut senden in {n} s', { n: wait }) : t('Bestätigungsmail erneut senden')}
           </button>
         )}
         {emailField}
         <Password value={pw} set={setPw} auto="current-password" name="password" />
-        <button type="button" className="auth-link auth-forgot" onClick={() => go('forgot')}>Passwort vergessen?</button>
-        <button className="btn auth-wide" disabled={busy}>{busy ? 'Wird angemeldet …' : 'Anmelden'}</button>
+        <button type="button" className="auth-link auth-forgot" onClick={() => go('forgot')}>{t('Passwort vergessen?')}</button>
+        <button className="btn auth-wide" disabled={busy}>{busy ? t('Wird angemeldet …') : t('Anmelden')}</button>
       </form>
     </Shell>
   );
@@ -215,24 +230,24 @@ function NewPassword({ mode }: { mode: 'recovery' | 'change' }) {
   const [msg, setMsg] = useState<Notice | null>(null);
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (pw.length < MIN) return setMsg({ kind: 'err', text: `Das Passwort braucht mindestens ${MIN} Zeichen.` });
-    if (pw !== pw2) return setMsg({ kind: 'err', text: 'Die beiden Passwörter stimmen nicht überein.' });
+    if (pw.length < MIN) return setMsg({ kind: 'err', text: t('Das Passwort braucht mindestens {n} Zeichen.', { n: MIN }) });
+    if (pw !== pw2) return setMsg({ kind: 'err', text: t('Die beiden Passwörter stimmen nicht überein.') });
     setBusy(true); setMsg(null);
     const { error } = await sb!.auth.updateUser({ password: pw });
     setBusy(false);
     if (error) return setMsg({ kind: 'err', text: authMessage(error) });
-    setNotice({ kind: 'ok', text: 'Dein Passwort ist geändert.' });
+    setNotice({ kind: 'ok', text: t('Dein Passwort ist geändert.') });
     setMode('normal');
   };
   return (
-    <Shell title={mode === 'recovery' ? 'Neues Passwort setzen' : 'Passwort ändern'} sub={mode === 'recovery' ? 'Wähle ein neues Passwort für dein Konto.' : undefined}
-      foot={mode === 'change' ? <button className="auth-link" onClick={() => setMode('normal')}>Abbrechen</button> : <button className="auth-link" onClick={() => void signOut()}>Abmelden</button>}>
+    <Shell title={mode === 'recovery' ? t('Neues Passwort setzen') : t('Passwort ändern')} sub={mode === 'recovery' ? t('Wähle ein neues Passwort für dein Konto.') : undefined}
+      foot={mode === 'change' ? <button className="auth-link" onClick={() => setMode('normal')}>{t('Abbrechen')}</button> : <button className="auth-link" onClick={() => void signOut()}>{t('Abmelden')}</button>}>
       <form className="form auth-form" onSubmit={save}>
         <Note n={msg} />
-        <Password value={pw} set={setPw} auto="new-password" label="Neues Passwort" autoFocus />
-        <Password value={pw2} set={setPw2} auto="new-password" label="Passwort wiederholen" />
-        <small className="auth-hint">Mindestens {MIN} Zeichen.</small>
-        <button className="btn auth-wide" disabled={busy || !pw || !pw2}>{busy ? 'Wird gespeichert …' : 'Passwort speichern'}</button>
+        <Password value={pw} set={setPw} auto="new-password" label={t('Neues Passwort')} autoFocus />
+        <Password value={pw2} set={setPw2} auto="new-password" label={t('Passwort wiederholen')} />
+        <small className="auth-hint">{t('Mindestens {n} Zeichen.', { n: MIN })}</small>
+        <button className="btn auth-wide" disabled={busy || !pw || !pw2}>{busy ? t('Wird gespeichert …') : t('Passwort speichern')}</button>
       </form>
     </Shell>
   );
@@ -241,16 +256,16 @@ function NewPassword({ mode }: { mode: 'recovery' | 'change' }) {
 function Denied({ text, email }: { text: string; email?: string }) {
   const code = useDeniedCode();
   if (code === 'auth') return (
-    <Shell title="Bitte neu anmelden" sub={text} foot={email ? <>Angemeldet als {email}</> : undefined}>
-      <button className="btn auth-wide" onClick={() => void signOut()}>Neu anmelden</button>
+    <Shell title={t('Bitte neu anmelden')} sub={text} foot={email ? <>{t('Angemeldet als {email}', { email })}</> : undefined}>
+      <button className="btn auth-wide" onClick={() => void signOut()}>{t('Neu anmelden')}</button>
     </Shell>
   );
   return (
-    <Shell title="Kein Zugang" sub={text} foot={email ? <>Angemeldet als {email}</> : undefined}>
-      <p className="auth-hint">Wer Teamwerk betreibt, muss deine Adresse freischalten. Falls du das selbst bist: trag sie in <code>TEAMWERK_ALLOWED_EMAILS</code> ein und starte den Server neu.</p>
+    <Shell title={t('Kein Zugang')} sub={text} foot={email ? <>{t('Angemeldet als {email}', { email })}</> : undefined}>
+      <p className="auth-hint">{t('Wer Teamwerk betreibt, muss deine Adresse freischalten. Falls du das selbst bist: trag sie in')} <code>TEAMWERK_ALLOWED_EMAILS</code> {t('ein und starte den Server neu.')}</p>
       {/* Sobald dich jemand eingeladen hat, reicht ein neuer Versuch; ohne den Knopf bliebe nur Abmelden. */}
-      <button className="btn auth-wide" onClick={() => location.reload()}>Erneut versuchen</button>
-      <button className="btn ghost auth-wide" onClick={() => void signOut()}>Mit anderem Konto anmelden</button>
+      <button className="btn auth-wide" onClick={() => location.reload()}>{t('Erneut versuchen')}</button>
+      <button className="btn ghost auth-wide" onClick={() => void signOut()}>{t('Mit anderem Konto anmelden')}</button>
     </Shell>
   );
 }

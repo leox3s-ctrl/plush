@@ -19,6 +19,7 @@ import { randomBytes } from 'node:crypto';
 import { db, upsert, uid, secrets, saveSecrets, log, type Connector } from './store.ts';
 import { catalogEntry } from './catalog.ts';
 import { scoped } from './tenant.ts';
+import { t } from './i18n/index.ts';
 
 const BASE = (process.env.COMPOSIO_BASE_URL || 'https://backend.composio.dev/api/v3.1').replace(/\/+$/, '');
 const TIMEOUT = 20_000;
@@ -27,7 +28,8 @@ export const composioConfigured = () => !!composioKey();
 /** Alte Verbindung mit eigener App (vor Composio angelegt), deren Dienst es inzwischen über Composio gibt: meldet sich darüber an. */
 export const composioReplaces = (con?: Connector) => con?.auth === 'app' && !!catalogEntry(con.catalogId ?? '')?.composio && composioConfigured();
 export const isComposio = (con?: Connector) => con?.auth === 'composio';
-export const COMPOSIO_NOTE = 'Anmeldung direkt beim Dienst, ohne Passwort oder Schlüssel in Teamwerk. Die Zugriffe laufen über den Dienst Composio (USA); Teamwerk speichert keine Zugangsdaten.';
+/** Hinweis auf der Kachel. Eine Funktion, weil die Sprache erst beim Ausliefern feststeht. */
+export const composioNote = () => t('Anmeldung direkt beim Dienst, ohne Passwort oder Schlüssel in Teamwerk. Die Zugriffe laufen über den Dienst Composio (USA); Teamwerk speichert keine Zugangsdaten.');
 
 type Offer = { auth: string; composio?: string; google?: boolean; note?: string; url: string; setup?: string; native?: string; endpoints?: unknown; scopes?: string[]; fields?: unknown };
 /**
@@ -36,6 +38,7 @@ type Offer = { auth: string; composio?: string; google?: boolean; note?: string;
  */
 export function withComposio<T extends Offer>(catalog: T[]): T[] {
   if (!composioConfigured()) return catalog.filter((e) => e.auth !== 'composio');
+  const COMPOSIO_NOTE = composioNote();
   return catalog.map((e) => {
     if (e.google) return e;
     if (e.auth === 'composio') return { ...e, note: e.note ? `${e.note} ${COMPOSIO_NOTE}` : COMPOSIO_NOTE };
@@ -54,13 +57,13 @@ async function api(method: string, p: string, body?: unknown): Promise<any> {
       headers: { 'x-api-key': composioKey(), accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
-  } catch { throw new Error('Composio ist gerade nicht erreichbar. Versuch es gleich noch einmal.'); }
+  } catch { throw new Error(t('Composio ist gerade nicht erreichbar. Versuch es gleich noch einmal.')); }
   const j: any = await r.json().catch(() => ({}));
   if (!r.ok) {
     console.error(`[composio] ${method} ${p.split('?')[0]} → ${r.status}`, JSON.stringify(j).slice(0, 500));
     throw new Error(r.status === 401 || r.status === 403
-      ? 'Composio lehnt den Schlüssel dieses Servers ab (COMPOSIO_API_KEY).'
-      : 'Composio hat die Anfrage abgelehnt. Die Details stehen im Server-Log.');
+      ? t('Composio lehnt den Schlüssel dieses Servers ab (COMPOSIO_API_KEY).')
+      : t('Composio hat die Anfrage abgelehnt. Die Details stehen im Server-Log.'));
   }
   return j;
 }
@@ -83,7 +86,7 @@ function authConfig(toolkit: string): Promise<string> {
       if (hit) return String(hit.id);
       const made = await api('POST', '/auth_configs', { toolkit: { slug: toolkit }, auth_config: { type: 'use_composio_managed_auth', credentials: {} } });
       const id = made.auth_config?.id ?? made.id;
-      if (!id) throw new Error('Composio hat keine Anmeldung für diesen Dienst angelegt.');
+      if (!id) throw new Error(t('Composio hat keine Anmeldung für diesen Dienst angelegt.'));
       return String(id);
     })();
     configs.set(toolkit, p);
@@ -99,13 +102,13 @@ export const isComposioState = (state: string) => pending.has(state);
 /** Adresse der Google-Anmeldung (über Composio). conId: eine bestehende Verbindung neu anmelden. */
 export async function startComposioLogin(origin: string, catalogId: string, conId?: string): Promise<string> {
   const toolkit = catalogEntry(catalogId)?.composio;
-  if (!toolkit || !composioConfigured()) throw new Error('Die Anmeldung über Composio ist auf diesem Server nicht eingerichtet.');
+  if (!toolkit || !composioConfigured()) throw new Error(t('Die Anmeldung über Composio ist auf diesem Server nicht eingerichtet.'));
   for (const [k, p] of pending) if (Date.now() - p.at > 20 * 60_000) pending.delete(k);
   const state = scoped(randomBytes(24).toString('base64url'));
   const link = await api('POST', '/connected_accounts/link', {
     auth_config_id: await authConfig(toolkit), user_id: userId(), callback_url: `${origin}/api/oauth/callback?state=${state}`,
   });
-  if (!link.redirect_url || !link.connected_account_id) throw new Error('Composio hat keinen Anmeldelink geliefert.');
+  if (!link.redirect_url || !link.connected_account_id) throw new Error(t('Composio hat keinen Anmeldelink geliefert.'));
   pending.set(state, { toolkit, catalogId, account: String(link.connected_account_id), conId, at: Date.now() });
   return String(link.redirect_url);
 }
@@ -142,22 +145,22 @@ const drop = (account: string, revoke = true) => api('DELETE', `/connected_accou
 /** Rücksprung von Composio: Konto prüfen, Verbindung anlegen oder auffrischen. */
 export async function finishComposioLogin(q: Record<string, string>): Promise<Connector> {
   const p = pending.get(String(q.state ?? ''));
-  if (!p) throw new Error('Diese Anmeldung ist abgelaufen oder unbekannt. Starte sie neu.');
+  if (!p) throw new Error(t('Diese Anmeldung ist abgelaufen oder unbekannt. Starte sie neu.'));
   pending.delete(String(q.state));
   // Bei einer Neuanmeldung hängt die bestehende Verbindung am selben Zugriff beim Dienst: nur bei Composio aufräumen.
   const fail = (msg: string): never => { void drop(p.account, !p.conId); throw new Error(msg); };
   const entry = catalogEntry(p.catalogId)!;
   // Die Parameter allein beweisen nichts: Konto-ID muss zu dieser Anmeldung passen, der Status kommt von Composio selbst.
-  if (q.connected_account_id && q.connected_account_id !== p.account) fail('Die Rückmeldung passt nicht zu dieser Anmeldung. Starte sie neu.');
-  if (q.status && q.status !== 'success') fail(`Die Anmeldung bei ${entry.name} wurde abgebrochen.`);
+  if (q.connected_account_id && q.connected_account_id !== p.account) fail(t('Die Rückmeldung passt nicht zu dieser Anmeldung. Starte sie neu.'));
+  if (q.status && q.status !== 'success') fail(t('Die Anmeldung bei {name} wurde abgebrochen.', { name: entry.name }));
   const acc = await api('GET', `/connected_accounts/${enc(p.account)}`);
-  if (acc?.status !== 'ACTIVE') fail(`Die Anmeldung bei ${entry.name} ist nicht fertig geworden. Starte sie neu.`);
+  if (acc?.status !== 'ACTIVE') fail(t('Die Anmeldung bei {name} ist nicht fertig geworden. Starte sie neu.', { name: entry.name }));
 
   const email = await accountEmail(p.toolkit, p.account);
   let con = p.conId ? db.connectors.find((x) => x.id === p.conId)
     : email ? db.connectors.find((x) => isComposio(x) && x.catalogId === p.catalogId && x.account?.toLowerCase() === email) : undefined;
-  if (p.conId && !con) fail('Die Verbindung gibt es nicht mehr.');
-  if (p.conId && con?.account && email && con.account.toLowerCase() !== email) fail(`Du hast dich mit ${email} angemeldet, diese Verbindung gehört aber zu ${con.account}. Melde dich mit dem richtigen Konto an.`);
+  if (p.conId && !con) fail(t('Die Verbindung gibt es nicht mehr.'));
+  if (p.conId && con?.account && email && con.account.toLowerCase() !== email) fail(t('Du hast dich mit {email} angemeldet, diese Verbindung gehört aber zu {account}. Melde dich mit dem richtigen Konto an.', { email, account: con.account }));
 
   if (!con) {
     const taken = (n: string) => db.connectors.some((x) => x.name.toLowerCase() === n.toLowerCase());
@@ -175,7 +178,7 @@ export async function finishComposioLogin(q: Record<string, string>): Promise<Co
   // auth/url: eine alte Verbindung mit eigener App wird dabei zur Composio-Verbindung.
   Object.assign(con, { auth: 'composio', url: '', status: 'ready', error: undefined, connectedAt: Date.now(), ...(email ? { account: email } : {}) });
   upsert('connectors', con);
-  log('Du', `verbindet ${entry.name}${email ? ' ' + email : ''}`);
+  log('Du', t('verbindet {name}', { name: `${entry.name}${email ? ' ' + email : ''}` }));
   return con;
 }
 
@@ -194,7 +197,7 @@ export async function composioMcp(con: Connector): Promise<{ url: string; header
     job = (async () => {
       const acc = await api('GET', `/connected_accounts/${enc(account)}`);
       if (ENDED.has(String(acc?.status))) {
-        Object.assign(con, { status: 'login', error: `Der Zugriff auf ${entry?.name ?? con.name} ist abgelaufen oder wurde widerrufen. Bitte neu anmelden.` });
+        Object.assign(con, { status: 'login', error: t('Der Zugriff auf {name} ist abgelaufen oder wurde widerrufen. Bitte neu anmelden.', { name: entry?.name ?? con.name }) });
         upsert('connectors', con);
         return null;
       }
@@ -227,6 +230,9 @@ export async function disconnectComposio(conId: string, catalogId?: string): Pro
   saveSecrets(s);
   if (await drop(account)) return;
   const entry = catalogEntry(catalogId);
-  const where = entry?.google ? 'unter myaccount.google.com/permissions' : `in den Kontoeinstellungen von ${entry?.name ?? 'dem Dienst'}`;
-  return `Composio war nicht erreichbar, der Zugriff ist dort noch nicht entfernt. Du kannst ihn ${where} selbst entziehen.`;
+  return entry?.google
+    ? t('Composio war nicht erreichbar, der Zugriff ist dort noch nicht entfernt. Du kannst ihn unter myaccount.google.com/permissions selbst entziehen.')
+    : entry?.name
+      ? t('Composio war nicht erreichbar, der Zugriff ist dort noch nicht entfernt. Du kannst ihn in den Kontoeinstellungen von {name} selbst entziehen.', { name: entry.name })
+      : t('Composio war nicht erreichbar, der Zugriff ist dort noch nicht entfernt. Du kannst ihn in den Kontoeinstellungen des Dienstes selbst entziehen.');
 }

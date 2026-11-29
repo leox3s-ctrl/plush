@@ -19,7 +19,7 @@ struct QRScanSheet: View {
                     .ignoresSafeArea(edges: .bottom)
                     VStack {
                         Spacer()
-                        Text(wrong ? "Das ist kein QR-Code von Teamwerk." : "Am PC: Einstellungen → Handy verbinden")
+                        Text(wrong ? L("Das ist kein QR-Code von Teamwerk.", "That's not a Plush QR code.") : L("Am PC: Einstellungen → Handy verbinden", "On your computer: Settings → Connect phone"))
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(wrong ? Color.glut : Color.twText)
                             .padding(.horizontal, 16)
@@ -30,17 +30,17 @@ struct QRScanSheet: View {
                 } else {
                     VStack(spacing: 12) {
                         Image(systemName: "camera").font(.system(size: 30)).foregroundStyle(Color.twMuted)
-                        Text("Die Kamera ist hier nicht verfügbar.")
+                        Text(L("Die Kamera ist hier nicht verfügbar.", "The camera isn't available here."))
                             .font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.twText)
-                        Text("Öffne die Kamera-App und halte sie auf den QR-Code am PC. Teamwerk öffnet sich dann von selbst. Oder erlaube Teamwerk in den Einstellungen den Zugriff auf die Kamera.")
+                        Text(L("Öffne die Kamera-App und halte sie auf den QR-Code am PC. Teamwerk öffnet sich dann von selbst. Oder erlaube Teamwerk in den Einstellungen den Zugriff auf die Kamera.", "Open the Camera app and point it at the QR code on your computer. Plush then opens by itself. Or allow Plush to use the camera in Settings."))
                             .font(.system(size: 14)).foregroundStyle(Color.twMuted).multilineTextAlignment(.center)
                     }
                     .padding(32)
                 }
             }
-            .navigationTitle("QR-Code scannen")
+            .navigationTitle(L("QR-Code scannen", "Scan QR code"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Abbrechen", "Cancel")) { dismiss() } } }
             .toolbarBackground(Color.twBackground, for: .navigationBar)
         }
         .preferredColorScheme(.dark)

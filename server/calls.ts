@@ -17,6 +17,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { db, upsert, save, secrets, saveSecrets, quietNow, type Approval } from './store.ts';
 import { scoped, TENANT } from './tenant.ts';
+import { t, currentLang } from './i18n/index.ts';
 
 export type PhoneMode = 'immediate' | 'delay' | 'agent';
 export type PhoneSettings = { on: boolean; to: string; mode: PhoneMode; delayMin: number; maxPerHour: number; sid: string; from: string; base?: string };
@@ -24,7 +25,8 @@ export const PHONE_DEFAULT: PhoneSettings = { on: false, to: '', mode: 'delay', 
 
 const E164 = /^\+[1-9]\d{6,14}$/;
 const TTL = 15 * 60_000;
-const KIND: Record<Approval['kind'], string> = { tool: 'möchte ein Werkzeug benutzen', action: 'braucht dein Ja', question: 'hat eine Frage', hire: 'schlägt eine Einstellung vor' };
+/** Gesprochen nach dem Agentennamen. Eine Funktion, weil die Sprache erst beim Anruf feststeht. */
+const kindText = (k: Approval['kind']) => ({ tool: t('möchte ein Werkzeug benutzen'), action: t('braucht dein Ja'), question: t('hat eine Frage'), hire: t('schlägt eine Einstellung vor') })[k];
 
 export const phone = (): PhoneSettings => ({ ...PHONE_DEFAULT, ...db.settings.phone });
 /** Was noch fehlt, damit Teamwerk anrufen kann. Leer = bereit. */
@@ -33,10 +35,10 @@ export function phoneMissing(p = phone()): string[] {
   const miss: string[] = [];
   if (!p.sid) miss.push('Twilio Account SID');
   if (!s.twilioToken) miss.push('Twilio Auth Token');
-  if (!E164.test(p.from)) miss.push('Twilio-Nummer');
-  if (!E164.test(p.to)) miss.push('deine Handynummer');
+  if (!E164.test(p.from)) miss.push(t('Twilio-Nummer'));
+  if (!E164.test(p.to)) miss.push(t('deine Handynummer'));
   if (!s.phonePin) miss.push('PIN');
-  if (!p.base) miss.push('Server-Adresse (einmal in den Einstellungen speichern)');
+  if (!p.base) miss.push(t('Server-Adresse (einmal in den Einstellungen speichern)'));
   return miss;
 }
 const ready = () => phone().on && !phoneMissing().length;
@@ -52,15 +54,15 @@ export function savePhone(b: Record<string, unknown>, base: string): string | nu
   const cur = phone();
   const next: PhoneSettings = { ...cur, base };
   if (b.on !== undefined) next.on = !!b.on;
-  if (b.to !== undefined) { const t = String(b.to).replace(/[\s()/-]/g, '').replace(/^00/, '+').replace(/^0(?=[1-9])/, '+49'); if (t && !E164.test(t)) return 'Gib deine Handynummer mit Ländervorwahl an, z. B. +49 170 1234567.'; next.to = t; }
-  if (b.from !== undefined) { const t = String(b.from).replace(/[\s()/-]/g, ''); if (t && !E164.test(t)) return 'Die Twilio-Nummer muss mit + und Ländervorwahl beginnen, z. B. +49 30 1234567.'; next.from = t; }
-  if (b.sid !== undefined) { const t = String(b.sid).trim(); if (t && !/^AC[0-9a-f]{32}$/i.test(t)) return 'Die Account SID beginnt mit AC und hat 34 Zeichen. Du findest sie in der Twilio Console.'; next.sid = t; }
-  if (b.mode !== undefined) { if (!['immediate', 'delay', 'agent'].includes(String(b.mode))) return 'Unbekannte Einstellung für „Wann“.'; next.mode = b.mode as PhoneMode; }
+  if (b.to !== undefined) { const v = String(b.to).replace(/[\s()/-]/g, '').replace(/^00/, '+').replace(/^0(?=[1-9])/, '+49'); if (v && !E164.test(v)) return t('Gib deine Handynummer mit Ländervorwahl an, z. B. +49 170 1234567.'); next.to = v; }
+  if (b.from !== undefined) { const v = String(b.from).replace(/[\s()/-]/g, ''); if (v && !E164.test(v)) return t('Die Twilio-Nummer muss mit + und Ländervorwahl beginnen, z. B. +49 30 1234567.'); next.from = v; }
+  if (b.sid !== undefined) { const v = String(b.sid).trim(); if (v && !/^AC[0-9a-f]{32}$/i.test(v)) return t('Die Account SID beginnt mit AC und hat 34 Zeichen. Du findest sie in der Twilio Console.'); next.sid = v; }
+  if (b.mode !== undefined) { if (!['immediate', 'delay', 'agent'].includes(String(b.mode))) return t('Unbekannte Einstellung für „Wann“.'); next.mode = b.mode as PhoneMode; }
   if (b.delayMin !== undefined) next.delayMin = Math.min(240, Math.max(1, Math.round(Number(b.delayMin) || 10)));
   if (b.maxPerHour !== undefined) next.maxPerHour = Math.min(10, Math.max(1, Math.round(Number(b.maxPerHour) || 3)));
   const s = secrets();
-  if (typeof b.token === 'string' && b.token.trim()) { if (!/^[0-9a-f]{32}$/i.test(b.token.trim())) return 'Der Auth Token hat 32 Zeichen (0–9, a–f). Du findest ihn in der Twilio Console unter der Account SID.'; s.twilioToken = b.token.trim(); }
-  if (typeof b.pin === 'string' && b.pin.trim()) { if (!/^\d{4,8}$/.test(b.pin.trim())) return 'Der PIN hat 4 bis 8 Ziffern.'; s.phonePin = b.pin.trim(); }
+  if (typeof b.token === 'string' && b.token.trim()) { if (!/^[0-9a-f]{32}$/i.test(b.token.trim())) return t('Der Auth Token hat 32 Zeichen (0–9, a–f). Du findest ihn in der Twilio Console unter der Account SID.'); s.twilioToken = b.token.trim(); }
+  if (typeof b.pin === 'string' && b.pin.trim()) { if (!/^\d{4,8}$/.test(b.pin.trim())) return t('Der PIN hat 4 bis 8 Ziffern.'); s.phonePin = b.pin.trim(); }
   if (b.token !== undefined || b.pin !== undefined) saveSecrets(s);
   db.settings.phone = next;
   save();
@@ -78,8 +80,8 @@ async function place(c: Omit<Call, 'tries' | 'authed' | 'skip' | 'created'>): Pr
   sweep();
   const p = phone();
   const miss = phoneMissing(p);
-  if (miss.length) return `Anrufe sind noch nicht eingerichtet. Es fehlt: ${miss.join(', ')}.`;
-  if (placed.length >= p.maxPerHour) return `In der letzten Stunde gab es schon ${placed.length} Anrufe (Grenze ${p.maxPerHour}).`;
+  if (miss.length) return t('Anrufe sind noch nicht eingerichtet. Es fehlt: {missing}.', { missing: miss.join(', ') });
+  if (placed.length >= p.maxPerHour) return t('In der letzten Stunde gab es schon {n} Anrufe (Grenze {max}).', { n: placed.length, max: p.maxPerHour });
   const key = randomBytes(18).toString('base64url');
   calls.set(key, { ...c, tries: 0, authed: false, skip: new Set(), created: Date.now() });
   // Nur To, From und Url: Twilio-Testkonten lehnen weitere Angaben (Method, Timeout) ab. POST ist ohnehin Standard.
@@ -94,7 +96,7 @@ async function place(c: Omit<Call, 'tries' | 'authed' | 'skip' | 'created'>): Pr
       calls.delete(key);
       const j = (await r.json().catch(() => ({}))) as { message?: string; code?: number };
       console.warn(`[anruf] Twilio lehnt ab (${r.status}): ${j.message ?? ''}`);
-      return r.status === 401 ? 'Twilio lehnt die Zugangsdaten ab. Prüf Account SID und Auth Token.' : `Twilio hat den Anruf abgelehnt: ${j.message ?? r.status}`;
+      return r.status === 401 ? t('Twilio lehnt die Zugangsdaten ab. Prüf Account SID und Auth Token.') : t('Twilio hat den Anruf abgelehnt: {msg}', { msg: j.message ?? r.status });
     }
     placed.push(Date.now());
     const j = (await r.json().catch(() => ({}))) as { sid?: string };
@@ -103,14 +105,14 @@ async function place(c: Omit<Call, 'tries' | 'authed' | 'skip' | 'created'>): Pr
     return null;
   } catch (e) {
     calls.delete(key);
-    return `Twilio ist gerade nicht erreichbar: ${(e as Error).message}`;
+    return t('Twilio ist gerade nicht erreichbar: {msg}', { msg: (e as Error).message });
   }
 }
 
 const hookUrl = (key: string, step: string) => `${phone().base}/api/calls/${scoped(key)}/${step}`;
 
 /** Testanruf aus den Einstellungen (ohne Ruhezeit-Sperre, aber mit PIN). */
-export const testCall = () => place({ queue: [], message: { agentId: '', text: 'Das ist ein Testanruf von Teamwerk. Wenn du das hörst, funktioniert alles. Tschüss.' } });
+export const testCall = () => place({ queue: [], message: { agentId: '', text: t('Das ist ein Testanruf von Teamwerk. Wenn du das hörst, funktioniert alles. Tschüss.') } });
 
 /** Werkzeug call_me: ein Agent ruft dich an. Antwort ist der Text für den Agenten. */
 export async function agentCall(agentId: string, text: string): Promise<string> {
@@ -144,14 +146,17 @@ setInterval(() => void tick().catch((e) => console.error('[anruf]', e)), 30_000)
 
 /* ---------------- Rückrufe von Twilio (TwiML) ---------------- */
 const x = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const say = (t: string) => `<Say language="de-DE" voice="Polly.Vicki-Neural">${x(t)}</Say>`;
+/** Stimme passend zur Sprache des Teams (Rückrufe von Twilio haben keinen Browser, currentLang() liefert die Team-Sprache). */
+const say = (s: string) => (currentLang() === 'en'
+  ? `<Say language="en-US" voice="Polly.Joanna-Neural">${x(s)}</Say>`
+  : `<Say language="de-DE" voice="Polly.Vicki-Neural">${x(s)}</Say>`);
 const twiml = (inner: string) => `<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`;
 const gather = (key: string, step: string, inner: string, o: { digits?: number; finish?: string; timeout?: number } = {}) =>
   `<Gather input="dtmf" action="${x(hookUrl(key, step))}" method="POST" timeout="${o.timeout ?? 8}"${o.digits ? ` numDigits="${o.digits}"` : ''}${o.finish ? ` finishOnKey="${o.finish}"` : ''}>${inner}</Gather>`;
 const redirect = (key: string, step: string) => `<Redirect method="POST">${x(hookUrl(key, step))}</Redirect>`;
-const bye = (t: string) => say(t) + '<Hangup/>';
-const short = (t: string, n: number) => { const s = t.replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + ' …' : s; };
-const agentName = (id: string) => db.agents.find((a) => a.id === id)?.name ?? 'Ein Agent';
+const bye = (s: string) => say(s) + '<Hangup/>';
+const short = (v: string, n: number) => { const s = v.replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + ' …' : s; };
+const agentName = (id: string) => db.agents.find((a) => a.id === id)?.name ?? t('Ein Agent');
 
 /** Prüft X-Twilio-Signature: HMAC-SHA1 über die aufgerufene Adresse plus alle POST-Felder (sortiert, Name+Wert). */
 export function signatureOk(path: string, params: Record<string, string>, sig: string | undefined): boolean {
@@ -185,75 +190,77 @@ export async function callHook(rawKey: string, step: string, digits: string): Pr
   sweep();
   const key = TENANT && rawKey.startsWith(TENANT + '.') ? rawKey.slice(TENANT.length + 1) : rawKey;
   const c = calls.get(key);
-  if (!c) return twiml(bye('Dieser Anruf ist abgelaufen. Tschüss.'));
+  if (!c) return twiml(bye(t('Dieser Anruf ist abgelaufen. Tschüss.')));
   const pin = secrets().phonePin ?? '';
 
   if (step === 'start') {
-    const what = c.message ? (c.message.agentId ? `${agentName(c.message.agentId)} möchte dir etwas sagen.` : '') : c.queue.length === 1 ? 'Eine Sache wartet auf dich.' : `${c.queue.length} Sachen warten auf dich.`;
-    return twiml(gather(key, 'pin', say(`Hallo, hier ist Teamwerk. ${what} Bitte gib deinen PIN ein und drücke danach die Raute.`), { finish: '#', timeout: 12 }) + bye('Ich habe keinen PIN gehört. Tschüss.'));
+    const what = c.message ? (c.message.agentId ? t('{name} möchte dir etwas sagen.', { name: agentName(c.message.agentId) }) : '') : c.queue.length === 1 ? t('Eine Sache wartet auf dich.') : t('{n} Sachen warten auf dich.', { n: c.queue.length });
+    return twiml(gather(key, 'pin', say(t('Hallo, hier ist Teamwerk. {what} Bitte gib deinen PIN ein und drücke danach die Raute.', { what })), { finish: '#', timeout: 12 }) + bye(t('Ich habe keinen PIN gehört. Tschüss.')));
   }
   if (step === 'pin') {
     const ok = digits.length === pin.length && timingSafeEqual(Buffer.from(digits.padEnd(pin.length)), Buffer.from(pin));
     if (!ok) {
       c.tries++;
-      if (c.tries >= 3) { calls.delete(key); console.warn('[anruf] Dreimal falscher PIN, aufgelegt.'); return twiml(bye('Der PIN war dreimal falsch. Ich lege auf.')); }
-      return twiml(gather(key, 'pin', say('Das war nicht richtig. Bitte gib deinen PIN noch einmal ein, danach die Raute.'), { finish: '#', timeout: 12 }) + bye('Tschüss.'));
+      if (c.tries >= 3) { calls.delete(key); console.warn('[anruf] Dreimal falscher PIN, aufgelegt.'); return twiml(bye(t('Der PIN war dreimal falsch. Ich lege auf.'))); }
+      return twiml(gather(key, 'pin', say(t('Das war nicht richtig. Bitte gib deinen PIN noch einmal ein, danach die Raute.')), { finish: '#', timeout: 12 }) + bye(t('Tschüss.')));
     }
     c.authed = true;
     return twiml(redirect(key, 'menu'));
   }
-  if (!c.authed) return twiml(bye('Bitte zuerst den PIN eingeben. Tschüss.'));
+  if (!c.authed) return twiml(bye(t('Bitte zuerst den PIN eingeben. Tschüss.')));
 
   if (step === 'menu') {
     let intro = '';
     if (c.message && !c.heard) {
       c.heard = true;
-      if (!c.queue.length) return twiml(say(c.message.text) + gather(key, 'again', say('Drücke 1, um die Nachricht noch einmal zu hören.'), { digits: 1, timeout: 5 }) + bye('Tschüss.'));
-      intro = say(c.message.text) + say('Außerdem wartet etwas auf dich.');
+      if (!c.queue.length) return twiml(say(c.message.text) + gather(key, 'again', say(t('Drücke 1, um die Nachricht noch einmal zu hören.')), { digits: 1, timeout: 5 }) + bye(t('Tschüss.')));
+      intro = say(c.message.text) + say(t('Außerdem wartet etwas auf dich.'));
     }
     const ap = c.queue.map((id) => db.approvals.find((a) => a.id === id)).find((a) => a && a.status === 'open' && !c.skip.has(a.id));
-    if (!ap) { calls.delete(key); return twiml(intro + bye(c.queue.length ? 'Das war alles. Tschüss.' : 'Tschüss.')); }
+    if (!ap) { calls.delete(key); return twiml(intro + bye(c.queue.length ? t('Das war alles. Tschüss.') : t('Tschüss.'))); }
     c.current = ap.id;
     const who = agentName(ap.agentId);
     const title = short(ap.title, 160);
-    let text = `${who} ${KIND[ap.kind]}: ${title}${/[.!?…]$/.test(title) ? '' : '.'}`;
-    if (ap.channel) text += ` Über ${ap.channel}.`;
+    let text = `${who} ${kindText(ap.kind)}: ${title}${/[.!?…]$/.test(title) ? '' : '.'}`;
+    if (ap.channel) text += ' ' + t('Über {channel}.', { channel: ap.channel });
     const body = ap.draft || ap.detail;
     if (body && ap.kind !== 'tool') text += ` ${short(body, ap.draft ? 420 : 260)}`;
     let keys: string;
     if (ap.kind === 'question') {
       const opts = (ap.options ?? []).slice(0, 8);
-      if (!opts.length) { c.skip.add(ap.id); return twiml(intro + say(`${text} Diese Frage beantwortest du bitte in der App.`) + redirect(key, 'menu')); }
-      keys = opts.map((o, i) => `Drücke ${i + 1} für ${short(o, 60)}.`).join(' ') + ' Drücke 9 zum Überspringen, 0 für später in der App.';
+      if (!opts.length) { c.skip.add(ap.id); return twiml(intro + say(`${text} ${t('Diese Frage beantwortest du bitte in der App.')}`) + redirect(key, 'menu')); }
+      keys = opts.map((o, i) => t('Drücke {n} für {option}.', { n: i + 1, option: short(o, 60) })).join(' ') + ' ' + t('Drücke 9 zum Überspringen, 0 für später in der App.');
     } else if (ap.effect === 'destructive') {
-      keys = 'Weil dabei etwas gelöscht oder überschrieben wird, kannst du das nur in der App freigeben. Drücke 2 zum Ablehnen, 3 zum Wiederholen, 0 für später.';
+      keys = t('Weil dabei etwas gelöscht oder überschrieben wird, kannst du das nur in der App freigeben. Drücke 2 zum Ablehnen, 3 zum Wiederholen, 0 für später.');
     } else {
-      keys = `Drücke 1 für ${ap.kind === 'hire' ? 'Einstellen' : ap.verb || 'Freigeben'}, 2 zum Ablehnen, 3 zum Wiederholen, 0 für später in der App.`;
+      keys = ap.kind === 'hire' ? t('Drücke 1 zum Einstellen, 2 zum Ablehnen, 3 zum Wiederholen, 0 für später in der App.')
+        : ap.verb ? t('Drücke 1 für {verb}, 2 zum Ablehnen, 3 zum Wiederholen, 0 für später in der App.', { verb: ap.verb })
+          : t('Drücke 1 zum Freigeben, 2 zum Ablehnen, 3 zum Wiederholen, 0 für später in der App.');
     }
-    return twiml(intro + gather(key, 'decide', say(`${text} ${keys}`), { digits: 1, timeout: 10 }) + say('Ich habe nichts gehört.') + redirect(key, 'menu'));
+    return twiml(intro + gather(key, 'decide', say(`${text} ${keys}`), { digits: 1, timeout: 10 }) + say(t('Ich habe nichts gehört.')) + redirect(key, 'menu'));
   }
   if (step === 'again') {
     if (digits === '1' && c.message) { c.heard = false; return twiml(redirect(key, 'menu')); }
     calls.delete(key);
-    return twiml(bye('Tschüss.'));
+    return twiml(bye(t('Tschüss.')));
   }
   if (step === 'decide') {
     const ap = db.approvals.find((a) => a.id === c.current);
-    if (!ap || ap.status !== 'open') return twiml(say('Das wurde inzwischen schon entschieden.') + redirect(key, 'menu'));
+    if (!ap || ap.status !== 'open') return twiml(say(t('Das wurde inzwischen schon entschieden.')) + redirect(key, 'menu'));
     const { decide } = await import('./runtime.ts');
-    const by = 'Du (Telefon)';
-    if (digits === '0') { c.skip.add(ap.id); return twiml(say('Okay, das bleibt im Postfach.') + redirect(key, 'menu')); }
+    const by = 'Du (Telefon)'; // decidedBy bleibt deutsch, die Oberfläche übersetzt die Anzeige
+    if (digits === '0') { c.skip.add(ap.id); return twiml(say(t('Okay, das bleibt im Postfach.')) + redirect(key, 'menu')); }
     if (digits === '3') return twiml(redirect(key, 'menu'));
     if (ap.kind === 'question') {
       const opts = (ap.options ?? []).slice(0, 8);
       const n = Number(digits);
-      if (digits === '9') { decide(ap.id, 'deny', { by }); return twiml(say('Übersprungen.') + redirect(key, 'menu')); }
-      if (n >= 1 && n <= opts.length) { decide(ap.id, 'approve', { answer: opts[n - 1], by }); return twiml(say(`Geantwortet: ${short(opts[n - 1], 60)}.`) + redirect(key, 'menu')); }
+      if (digits === '9') { decide(ap.id, 'deny', { by }); return twiml(say(t('Übersprungen.')) + redirect(key, 'menu')); }
+      if (n >= 1 && n <= opts.length) { decide(ap.id, 'approve', { answer: opts[n - 1], by }); return twiml(say(t('Geantwortet: {answer}.', { answer: short(opts[n - 1], 60) })) + redirect(key, 'menu')); }
     } else {
-      if (digits === '2') { decide(ap.id, 'deny', { by }); return twiml(say('Abgelehnt.') + redirect(key, 'menu')); }
-      if (digits === '1' && ap.effect !== 'destructive') { decide(ap.id, 'approve', { by }); return twiml(say('Freigegeben.') + redirect(key, 'menu')); }
+      if (digits === '2') { decide(ap.id, 'deny', { by }); return twiml(say(t('Abgelehnt.')) + redirect(key, 'menu')); }
+      if (digits === '1' && ap.effect !== 'destructive') { decide(ap.id, 'approve', { by }); return twiml(say(t('Freigegeben.')) + redirect(key, 'menu')); }
     }
-    return twiml(say('Das habe ich nicht verstanden.') + redirect(key, 'menu'));
+    return twiml(say(t('Das habe ich nicht verstanden.')) + redirect(key, 'menu'));
   }
-  return twiml(bye('Tschüss.'));
+  return twiml(bye(t('Tschüss.')));
 }

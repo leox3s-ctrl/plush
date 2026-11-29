@@ -3,6 +3,7 @@ import { authHeaders } from './auth';
 import { call } from './api';
 import { Icon } from './ui';
 import { toast, typing } from './bus';
+import { t, locale } from './i18n';
 
 /* ---------------- Sprachnachrichten: aufnehmen im Composer, abspielen im Verlauf ---------------- */
 
@@ -24,7 +25,7 @@ const HOLD = 280, SWIPE = 110, LOCK = 70;
 const blobData = (b: Blob) => new Promise<string>((ok, fail) => {
   const r = new FileReader();
   r.onload = () => ok(String(r.result).split(',')[1] ?? '');
-  r.onerror = () => fail(new Error('Die Aufnahme ließ sich nicht lesen.'));
+  r.onerror = () => fail(new Error(t('Die Aufnahme ließ sich nicht lesen.')));
   r.readAsDataURL(b);
 });
 
@@ -64,7 +65,7 @@ export function useRecorder(agentId: string, onLimit: () => void, onRelease?: ()
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
     catch (e: any) {
-      toast(e?.name === 'NotFoundError' ? 'Kein Mikrofon gefunden.' : 'Kein Zugriff aufs Mikrofon. Erlaube es in den Einstellungen deines Browsers oder des Macs.');
+      toast(e?.name === 'NotFoundError' ? t('Kein Mikrofon gefunden.') : t('Kein Zugriff aufs Mikrofon. Erlaube es in den Einstellungen deines Browsers oder des Macs.'));
       return false;
     }
     finally { pending.current = false; setStarting(false); }
@@ -72,7 +73,7 @@ export function useRecorder(agentId: string, onLimit: () => void, onRelease?: ()
     if (!alive.current) { stop(); return false; }
     let mr: MediaRecorder;
     try { mr = new MediaRecorder(stream, MIME ? { mimeType: MIME } : undefined); }
-    catch { stop(); toast('Aufnehmen klappt in diesem Browser nicht.'); return false; }
+    catch { stop(); toast(t('Aufnehmen klappt in diesem Browser nicht.')); return false; }
     const r: Rec = { mr, stream, chunks: [], started: Date.now(), raf: 0, buf: new Uint8Array(512) };
     mr.ondataavailable = (e) => { if (e.data.size) r.chunks.push(e.data); };
     mr.start(250);
@@ -116,19 +117,19 @@ export function useRecorder(agentId: string, onLimit: () => void, onRelease?: ()
     if (!r || ph.current !== 'rec') return;
     const dur = Date.now() - r.started;
     setHold(null);
-    go('sending'); setNote('Wird verschriftet …');
+    go('sending'); setNote(t('Wird verschriftet …'));
     const blob = await new Promise<Blob>((ok) => {
       r.mr.onstop = () => ok(new Blob(r.chunks, { type: r.mr.mimeType || MIME || 'audio/webm' }));
       if (r.mr.state !== 'inactive') r.mr.stop(); else ok(new Blob(r.chunks));
     });
     close();
-    if (dur < 700) { toast('Zu kurz. Halte die Aufnahme etwas länger.'); fade(); return; }
+    if (dur < 700) { toast(t('Zu kurz. Halte die Aufnahme etwas länger.')); fade(); return; }
     try {
       const res = await call<Spoken>('POST', `/agents/${agentId}/voice`, { data: await blobData(blob), ms: dur, keep });
       // „Als Text“: Feld gleich zurückgeben, damit der Text dort landet und der Cursor dahinter steht.
-      if (!keep) go('idle'); else setNote('Wird gesendet …');
+      if (!keep) go('idle'); else setNote(t('Wird gesendet …'));
       await after?.(res);
-    } catch (e: any) { toast(e?.message ?? 'Die Sprachnachricht hat nicht geklappt.'); }
+    } catch (e: any) { toast(e?.message ?? t('Die Sprachnachricht hat nicht geklappt.')); }
     finally { go('idle'); setNote(''); }
   };
 
@@ -181,7 +182,7 @@ export function MicButton({ vr, className, size = 17 }: { vr: Recorder; classNam
     return () => b.removeEventListener('touchstart', f);
   }, []);
   return (
-    <button ref={el} className={`${className} mic-btn${vr.starting ? ' starting' : ''}`} title="Sprachnachricht aufnehmen" aria-label="Sprachnachricht aufnehmen"
+    <button ref={el} className={`${className} mic-btn${vr.starting ? ' starting' : ''}`} title={t('Sprachnachricht aufnehmen')} aria-label={t('Sprachnachricht aufnehmen')}
       disabled={vr.busy} onClick={() => void vr.start()}><Icon n="mic" size={size} /></button>
   );
 }
@@ -230,22 +231,22 @@ export function RecordBar({ vr, canSend, who, onCancel, onText, onSend }: { vr: 
   const left = Math.max(0, Math.round(LIMIT / 1000) - sec);
   const pull = hold === null ? 0 : Math.min(1, -hold / SWIPE);
   const style = { '--dx': `${hold ?? 0}px`, '--pull': pull.toFixed(2) } as CSSProperties;
-  const label = phase === 'sending' ? vr.note : hold !== null ? 'Sprachnachricht · loslassen zum Senden, nach links wischen zum Verwerfen' : 'Sprachnachricht wird aufgenommen';
+  const label = phase === 'sending' ? vr.note : hold !== null ? t('Sprachnachricht · loslassen zum Senden, nach links wischen zum Verwerfen') : t('Sprachnachricht wird aufgenommen');
   return (
     <div ref={root} className={`rec-bar ${phase}${hold !== null ? ' hold' : ''}`} style={style} role="status" aria-label={label}>
-      <button className="mini lg rec-trash" title="Verwerfen (Esc)" aria-label="Aufnahme verwerfen" disabled={phase !== 'rec'} onClick={onCancel}><Icon n="trash" size={16} /></button>
+      <button className="mini lg rec-trash" title={t('Verwerfen (Esc)')} aria-label={t('Aufnahme verwerfen')} disabled={phase !== 'rec'} onClick={onCancel}><Icon n="trash" size={16} /></button>
       <span className="rec-led" aria-hidden="true">{phase === 'sending' ? <i className="spin" /> : <i />}</span>
-      <time className={'rec-time' + (left <= 30 && phase === 'rec' ? ' warn' : '')} title={left <= 30 ? 'Nach 5 Minuten hört die Aufnahme von selbst auf' : undefined}>
-        {left <= 30 && phase === 'rec' ? `noch ${mmss(left * 1000)}` : mmss(sec * 1000)}
+      <time className={'rec-time' + (left <= 30 && phase === 'rec' ? ' warn' : '')} title={left <= 30 ? t('Nach 5 Minuten hört die Aufnahme von selbst auf') : undefined}>
+        {left <= 30 && phase === 'rec' ? t('noch {time}', { time: mmss(left * 1000) }) : mmss(sec * 1000)}
       </time>
       <span className="rec-wave" ref={wave} aria-hidden="true">{samples.current.map((_, i) => <i key={i} />)}</span>
       {phase === 'sending' ? <span className="rec-note">{vr.note}</span>
         : hold !== null ? <>
-          <span className="rec-hint"><Icon n="chevl" size={14} />Wischen zum Verwerfen</span>
+          <span className="rec-hint"><Icon n="chevl" size={14} />{t('Wischen zum Verwerfen')}</span>
           <span className="rec-holdmic" aria-hidden="true"><Icon n="mic" size={20} /></span>
         </> : <>
-          <button className="btn ghost small" title="Verschriften und ins Eingabefeld setzen, ohne zu senden" disabled={phase !== 'rec'} onClick={onText}>Als Text</button>
-          <button className="round relief rec-send" aria-label="Sprachnachricht senden" title={canSend ? 'Senden (Enter)' : `Erst wenn ${who} fertig ist`} disabled={!canSend || phase !== 'rec'} onClick={onSend}><Icon n="send" size={17} /></button>
+          <button className="btn ghost small" title={t('Verschriften und ins Eingabefeld setzen, ohne zu senden')} disabled={phase !== 'rec'} onClick={onText}>{t('Als Text')}</button>
+          <button className="round relief rec-send" aria-label={t('Sprachnachricht senden')} title={canSend ? t('Senden (Enter)') : t('Erst wenn {name} fertig ist', { name: who })} disabled={!canSend || phase !== 'rec'} onClick={onSend}><Icon n="send" size={17} /></button>
         </>}
     </div>
   );
@@ -265,7 +266,7 @@ function shape(seed: string, n: number) {
 const RATES = [1, 1.5, 2];
 const rateKey = 'tw-voice-rate';
 const savedRate = () => { const r = Number(localStorage.getItem(rateKey)); return RATES.includes(r) ? r : 1; };
-const rateLabel = (r: number) => `${String(r).replace('.', ',')}×`;
+const rateLabel = (r: number) => `${r.toLocaleString(locale)}×`;
 
 /**
  * Abspieler für eine Sprachnachricht. Lädt das Audio erst beim ersten Abspielen (mit Anmeldung).
@@ -314,19 +315,19 @@ export function VoiceNote({ agentId, path, ms }: { agentId: string; path: string
       if (VoiceNote.current !== a) VoiceNote.current?.pause();
       VoiceNote.current = a;
       await a.play();
-    } catch { setState('idle'); toast('Die Sprachnachricht ließ sich nicht abspielen.'); }
+    } catch { setState('idle'); toast(t('Die Sprachnachricht ließ sich nicht abspielen.')); }
   };
   const toggle = () => {
     if (state === 'loading') return;
     if (state === 'playing') { audio.current?.pause(); return; }
     void play();
   };
-  const seekTo = (t: number) => {
-    t = Math.max(0, Math.min(len, t));
-    setPos(t);
+  const seekTo = (at: number) => {
+    at = Math.max(0, Math.min(len, at));
+    setPos(at);
     const a = audio.current;
-    if (a) a.currentTime = t;
-    else if (state !== 'loading') void play(t);
+    if (a) a.currentTime = at;
+    else if (state !== 'loading') void play(at);
   };
   const frac = (x: number) => { const b = wave.current?.getBoundingClientRect(); return b && b.width ? Math.max(0, Math.min(1, (x - b.left) / b.width)) : 0; };
   const down = (e: ReactPointerEvent<HTMLSpanElement>) => {
@@ -357,19 +358,19 @@ export function VoiceNote({ agentId, path, ms }: { agentId: string; path: string
   const row = bars.map((h, i) => <i key={i} style={{ height: `${h * 100}%` }} />);
   return (
     <div className={`voice-note ${state}${drag ? ' drag' : ''}${started ? ' started' : ''}`}>
-      <button className="vn-play" aria-label={state === 'playing' ? 'Pause' : 'Sprachnachricht abspielen'} onClick={toggle}>
+      <button className="vn-play" aria-label={state === 'playing' ? t('Pause') : t('Sprachnachricht abspielen')} onClick={toggle}>
         {state === 'loading' ? <i className="spin" /> : <span className="vn-ic" key={state === 'playing' ? 'p' : 'r'}><Icon n={state === 'playing' ? 'pause' : 'play'} size={15} /></span>}
       </button>
       <span className="vn-wave" ref={wave} style={{ '--p': `${(done * 100).toFixed(2)}%` } as CSSProperties}
-        role="slider" tabIndex={0} aria-label="Stelle in der Sprachnachricht" aria-valuemin={0} aria-valuemax={Math.round(len)} aria-valuenow={Math.round(pos)}
-        aria-valuetext={`${mmss(pos * 1000)} von ${mmss(len * 1000)}`}
+        role="slider" tabIndex={0} aria-label={t('Stelle in der Sprachnachricht')} aria-valuemin={0} aria-valuemax={Math.round(len)} aria-valuenow={Math.round(pos)}
+        aria-valuetext={t('{pos} von {len}', { pos: mmss(pos * 1000), len: mmss(len * 1000) })}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { dragging.current = false; setDrag(false); }} onKeyDown={key}>
         <span className="vn-bars">{row}</span>
         <span className="vn-bars vn-fill" aria-hidden="true">{row}</span>
         <span className="vn-head" aria-hidden="true" />
       </span>
       <time className="vn-time">{mmss(shown * 1000)}</time>
-      {started && <button className="vn-rate" title="Abspielgeschwindigkeit" aria-label={`Geschwindigkeit ${rateLabel(rate)}, ändern`} onClick={cycle}>{rateLabel(rate)}</button>}
+      {started && <button className="vn-rate" title={t('Abspielgeschwindigkeit')} aria-label={t('Geschwindigkeit {rate}, ändern', { rate: rateLabel(rate) })} onClick={cycle}>{rateLabel(rate)}</button>}
     </div>
   );
 }

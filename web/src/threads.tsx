@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { call, ago, threadsOf, threadOf, type State, type AgentT, type ThreadT } from './api';
+import { call, ago, agoShort, threadsOf, threadOf, type State, type AgentT, type ThreadT } from './api';
 import { Icon } from './ui';
 import { go, act, toast } from './bus';
 import { softDelete, usePending } from './softdel';
+import { t, tn } from './i18n';
 
 /** A new conversation this browser asked for; its row unfolds gently when it shows up. */
 let expected: { agentId: string; at: number } | null = null;
@@ -58,14 +59,14 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
   const rename = (t: ThreadT, v: string) => { setEdit(null); if (v.trim() && v.trim() !== t.title) act(call('PATCH', `/threads/${t.id}`, { title: v.trim() })); };
   // Nebengespräche: ein Klick, weg, mit „Rückgängig“ im Hinweis. Das Hauptgespräch bleibt bestehen, nur der Verlauf wird geleert; das fragt einmal nach.
   const gone = usePending();
-  const del = (t: ThreadT) => {
-    if (!t.main) {
-      if (t.id === current) go('a/' + agent.id);
-      return softDelete(t.id, `/threads/${t.id}`, `„${t.title}“`);
+  const del = (th: ThreadT) => {
+    if (!th.main) {
+      if (th.id === current) go('a/' + agent.id);
+      return softDelete(th.id, `/threads/${th.id}`, t('„{title}“', { title: th.title }));
     }
-    if (sure !== t.id) return setSure(t.id);
+    if (sure !== th.id) return setSure(th.id);
     setSure(null);
-    act(call<{ cleared?: boolean }>('DELETE', `/threads/${t.id}`)).then((r) => { if (r) toast(`Verlauf von „${t.title}“ geleert.`); });
+    act(call<{ cleared?: boolean }>('DELETE', `/threads/${th.id}`)).then((r) => { if (r) toast(t('Verlauf von „{title}“ geleert.', { title: th.title })); });
   };
   // Newest or most recently active on top, the main conversation included: a new one lands at the very top.
   // Leere Nebengespräche bleiben unsichtbar, solange sie nicht offen sind; „Neues Gespräch“ nimmt dann so eins wieder auf, statt das nächste anzulegen.
@@ -81,33 +82,33 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
   const keep = (t: ThreadT, i: number) => i < LIMIT - 1 || t.id === current || busyIn === t.id || waitIn.has(t.id);
   const shown = all || mine.length <= LIMIT ? mine : mine.filter(keep);
   const hidden = mine.length - shown.length;
-  const item = (t: ThreadT) => {
-    const on = t.id === current;
-    const ms = of(t);
+  const item = (th: ThreadT) => {
+    const on = th.id === current;
+    const ms = of(th);
     const n = ms.length;
     const last = ms.at(-1)?.ts;
-    const state = busyIn === t.id ? ' live' : waitIn.has(t.id) ? ' wait' : '';
+    const state = busyIn === th.id ? ' live' : waitIn.has(th.id) ? ' wait' : '';
     return (
-      <div key={t.id} data-thr={t.id} className={'thr' + (on ? ' on' : '') + state +(fresh === t.id ? ' in' : '')} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setFresh(null); }} onMouseLeave={() => sure === t.id && setSure(null)}>
-        {edit === t.id ? (
-          <input autoFocus className="thr-edit" defaultValue={t.title} maxLength={80} aria-label="Gespräch umbenennen"
-            onBlur={(e) => rename(t, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { e.stopPropagation(); (e.target as HTMLInputElement).value = t.title; setEdit(null); } }} />
+      <div key={th.id} data-thr={th.id} className={'thr' + (on ? ' on' : '') + state +(fresh === th.id ? ' in' : '')} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setFresh(null); }} onMouseLeave={() => sure === th.id && setSure(null)}>
+        {edit === th.id ? (
+          <input autoFocus className="thr-edit" defaultValue={th.title} maxLength={80} aria-label={t('Gespräch umbenennen')}
+            onBlur={(e) => rename(th, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { e.stopPropagation(); (e.target as HTMLInputElement).value = th.title; setEdit(null); } }} />
         ) : (
-          <button className="thr-main" onClick={() => open(t)} onDoubleClick={() => setEdit(t.id)} aria-current={on ? 'page' : undefined} title={t.main ? 'Bekommt auch Übergaben von Kollegen · Doppelklick zum Umbenennen' : 'Doppelklick zum Umbenennen'}>
-            {t.routineId && <Icon n="clock" size={12} />}
-            {t.task && <span title={t.task.plan?.length ? `Aufgabe · ${t.task.plan.filter((p) => p.status === 'done' || p.status === 'skip').length}/${t.task.plan.length} erledigt` : 'Aufgabe'}><Icon n="target" size={12} /></span>}
-            <b>{t.title}</b>
-            {busyIn === t.id ? <em className="live">arbeitet</em> : waitIn.has(t.id) ? <em className="warn">wartet</em> : <small>{n && last ? ago(last).replace('vor ', '') : n ? '' : 'leer'}</small>}
+          <button className="thr-main" onClick={() => open(th)} onDoubleClick={() => setEdit(th.id)} aria-current={on ? 'page' : undefined} title={th.main ? t('Bekommt auch Übergaben von Kollegen · Doppelklick zum Umbenennen') : t('Doppelklick zum Umbenennen')}>
+            {th.routineId && <Icon n="clock" size={12} />}
+            {th.task && <span title={th.task.plan?.length ? t('Aufgabe · {done}/{total} erledigt', { done: th.task.plan.filter((p) => p.status === 'done' || p.status === 'skip').length, total: th.task.plan.length }) : t('Aufgabe')}><Icon n="target" size={12} /></span>}
+            <b>{th.title}</b>
+            {busyIn === th.id ? <em className="live">{t('arbeitet')}</em> : waitIn.has(th.id) ? <em className="warn">{t('wartet')}</em> : <small>{n && last ? agoShort(last) : n ? '' : t('leer')}</small>}
           </button>
         )}
-        {edit !== t.id && (
+        {edit !== th.id && (
           <span className="thr-act">
-            <button className="mini" title="Umbenennen" aria-label={`„${t.title}“ umbenennen`} onClick={() => setEdit(t.id)}><Icon n="edit" size={15} /></button>
-            {(!t.main || n > 0 || t.hasSession) && (
-              <button className={'mini' + (sure === t.id ? ' danger' : '')}
-                title={sure === t.id ? 'Noch einmal klicken: Verlauf leeren' : t.main ? 'Verlauf leeren (das Hauptgespräch bleibt, weil es Übergaben bekommt)' : 'Löschen (lässt sich kurz rückgängig machen)'}
-                aria-label={t.main ? `Verlauf von „${t.title}“ leeren` : `„${t.title}“ löschen`} onClick={() => del(t)}>
-                {sure === t.id ? <small>Leeren?</small> : <Icon n="trash" size={15} />}
+            <button className="mini" title={t('Umbenennen')} aria-label={t('„{title}“ umbenennen', { title: th.title })} onClick={() => setEdit(th.id)}><Icon n="edit" size={15} /></button>
+            {(!th.main || n > 0 || th.hasSession) && (
+              <button className={'mini' + (sure === th.id ? ' danger' : '')}
+                title={sure === th.id ? t('Noch einmal klicken: Verlauf leeren') : th.main ? t('Verlauf leeren (das Hauptgespräch bleibt, weil es Übergaben bekommt)') : t('Löschen (lässt sich kurz rückgängig machen)')}
+                aria-label={th.main ? t('Verlauf von „{title}“ leeren', { title: th.title }) : t('„{title}“ löschen', { title: th.title })} onClick={() => del(th)}>
+                {sure === th.id ? <small>{t('Leeren?')}</small> : <Icon n="trash" size={15} />}
               </button>
             )}
           </span>
@@ -116,17 +117,17 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
     );
   };
   return (
-    <div className={`ttree c-${agent.isChief ? 'chief' : agent.color}`} aria-label={`Gespräche mit ${agent.name}`} title="Jedes Gespräch hat sein eigenes Gedächtnis. Das Wissen teilen alle.">
+    <div className={`ttree c-${agent.isChief ? 'chief' : agent.color}`} aria-label={t('Gespräche mit {name}', { name: agent.name })} title={t('Jedes Gespräch hat sein eigenes Gedächtnis. Das Wissen teilen alle.')}>
       {/* Oben, damit das neue Gespräch direkt darunter auftaucht (die Liste ist nach neuestem sortiert). */}
       {/* Kopfzeile mit Knopf, damit „Neu“ nicht wie ein Gesprächsname aussieht. */}
-      <div className="thr-head"><span>Gespräche</span><button className="thr-new" onClick={create} aria-label={`Neues Gespräch mit ${agent.name}`}><Icon n="plus" size={12} /><span>Neu</span></button></div>
+      <div className="thr-head"><span>{t('Gespräche')}</span><button className="thr-new" onClick={create} aria-label={t('Neues Gespräch mit {name}', { name: agent.name })}><Icon n="plus" size={12} /><span>{t('Neu')}</span></button></div>
       {shown.map(item)}
       {mine.length > LIMIT && (
         <button className="thr-more" onClick={() => setAll(!all)} aria-expanded={all}>
-          {all ? 'Weniger zeigen' : `${hidden} ${hidden === 1 ? 'weiteres' : 'weitere'}`}
+          {all ? t('Weniger zeigen') : tn(hidden, '{n} weiteres', '{n} weitere')}
         </button>
       )}
-      {auto.length > 0 && <div className="thr-sub"><Icon n="clock" size={11} />Automationen</div>}
+      {auto.length > 0 && <div className="thr-sub"><Icon n="clock" size={11} />{t('Automationen')}</div>}
       {auto.map(item)}
     </div>
   );

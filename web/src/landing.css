@@ -83,6 +83,12 @@ body.lp-body { margin: 0; background: #080808; color: #fff; font: 500 15px/1.55 
 .lp .top-cta { margin-left: auto; display: flex; gap: 10px; align-items: center; }
 .lp .link-btn { font-size: 14px; color: var(--fg2); padding: 8px 10px; }
 .lp .link-btn:hover { color: #fff; }
+/* Sprachwahl DE · EN: leise, in der Kopfzeile vor den Knöpfen */
+.lp .lang { display: flex; align-items: center; font-size: 12px; letter-spacing: 0.04em; color: var(--dim); margin-right: 4px; }
+.lp .lang i { font-style: normal; padding: 0 1px; }
+.lp .lang button { padding: 6px 4px; color: var(--dim); transition: color 0.2s; }
+.lp .lang button:hover { color: var(--fg2); }
+.lp .lang button.on { color: var(--fg2); }
 
 /* ---------- Kopf ---------- */
 .lp .hero { position: relative; padding: 96px 0 40px; }

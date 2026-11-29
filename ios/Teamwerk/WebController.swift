@@ -105,8 +105,8 @@ final class WebController: NSObject {
         if e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled { return }
         if e.domain == "WebKitErrorDomain" && e.code == 102 { return }
         AppModel.shared.loadError = e.domain == NSURLErrorDomain && e.code == NSURLErrorNotConnectedToInternet
-            ? "Kein Internet. Neuer Versuch läuft …"
-            : "Der Server ist nicht erreichbar. Neuer Versuch läuft …"
+            ? L("Kein Internet. Neuer Versuch läuft …", "No internet. Retrying …")
+            : L("Der Server ist nicht erreichbar. Neuer Versuch läuft …", "Can't reach the server. Retrying …")
         retry?.cancel()
         retry = Task { [weak self] in
             try? await Task.sleep(for: .seconds(5))
@@ -239,7 +239,7 @@ extension WebController: WKUIDelegate {
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (Bool) -> Void) {
         let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-        a.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { _ in completionHandler(false) })
+        a.addAction(UIAlertAction(title: L("Abbrechen", "Cancel"), style: .cancel) { _ in completionHandler(false) })
         a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
         present(a) { completionHandler(false) }
     }
@@ -247,7 +247,7 @@ extension WebController: WKUIDelegate {
     func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (String?) -> Void) {
         let a = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
         a.addTextField { $0.text = defaultText }
-        a.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { _ in completionHandler(nil) })
+        a.addAction(UIAlertAction(title: L("Abbrechen", "Cancel"), style: .cancel) { _ in completionHandler(nil) })
         a.addAction(UIAlertAction(title: "OK", style: .default) { [weak a] _ in completionHandler(a?.textFields?.first?.text ?? "") })
         present(a) { completionHandler(nil) }
     }
@@ -270,10 +270,10 @@ private final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
     @MainActor
     func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping @MainActor (Any?, String?) -> Void) {
         guard let owner, message.frameInfo.isMainFrame, owner.isServer(message.frameInfo.securityOrigin) else {
-            return replyHandler(nil, "Diese Seite darf die App nicht steuern.")
+            return replyHandler(nil, L("Diese Seite darf die App nicht steuern.", "This page isn't allowed to control the app."))
         }
         guard let body = message.body as? [String: Any], let cmd = body["cmd"] as? String else {
-            return replyHandler(nil, "Ungültiger Aufruf.")
+            return replyHandler(nil, L("Ungültiger Aufruf.", "Invalid call."))
         }
         let args = body["args"] as? [String: Any] ?? [:]
         Task { @MainActor in

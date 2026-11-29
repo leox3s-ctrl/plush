@@ -3,6 +3,7 @@ import { authHeaders, withToken, onTokenRefresh, userIdNow } from './auth';
 import { readSnapshot, writeSnapshot, clearSnapshot } from './snapshot';
 import { hydrate, applyRemote } from './sync';
 import type { Look } from './look';
+import { t, locale } from './i18n';
 
 /** Widget data for a tool call (server/stepcard.ts). Older steps have none. */
 export type StepCard =
@@ -127,13 +128,13 @@ const checkAuth = async (r: Response) => {
   const j = await r.clone().json().catch(() => ({}));
   // 403 „forbidden“ heißt nur: deine Rolle darf das nicht. Das ist ein normaler Fehler, kein Rauswurf.
   if (j.code === 'forbidden') return;
-  const text = j.error || 'Kein Zugang.';
+  const text = j.error || t('Kein Zugang.');
   if (denied !== text) { denied = text; deniedCode = r.status === 401 ? 'auth' : 'not_allowed'; notify(); void clearSnapshot(); }
   throw new Error(denied!);
 };
 /** Netzwerkfehler (Server weg, offline) mit verständlichem Text statt „Failed to fetch“. */
 const net = async (url: string, init?: RequestInit) => {
-  try { return await fetch(url, init); } catch { throw new Error('Der Server ist gerade nicht erreichbar. Prüf deine Verbindung.'); }
+  try { return await fetch(url, init); } catch { throw new Error(t('Der Server ist gerade nicht erreichbar. Prüf deine Verbindung.')); }
 };
 
 /** Ein älterer Server (noch nicht neu gestartet) kennt Mitglieder noch nicht. Dann gilt: nur du, als Admin. */
@@ -216,7 +217,7 @@ export async function call<T = any>(method: string, url: string, body?: unknown)
   const r = await net('/api' + url, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(await authHeaders()) }, body: body ? JSON.stringify(body) : undefined });
   await checkAuth(r);
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || 'Das hat nicht geklappt.'), { data: j });
+  if (!r.ok) throw Object.assign(new Error(j.error || t('Das hat nicht geklappt.')), { data: j });
   return j;
 }
 
@@ -229,39 +230,42 @@ export async function callWithProgress<T = any>(url: string, body: unknown, onPr
     for (const [k, v] of Object.entries(headers)) x.setRequestHeader(k, v);
     x.upload.onprogress = (e) => { if (e.lengthComputable && e.total) onProgress(e.loaded / e.total); };
     x.onload = () => done(new Response(x.responseText || '{}', { status: x.status || 500, headers: { 'content-type': 'application/json' } }));
-    x.onerror = () => fail(new Error('Der Server ist gerade nicht erreichbar. Prüf deine Verbindung.'));
+    x.onerror = () => fail(new Error(t('Der Server ist gerade nicht erreichbar. Prüf deine Verbindung.')));
     x.onabort = () => fail(Object.assign(new Error(''), { name: 'AbortError' }));
     signal?.addEventListener('abort', () => x.abort(), { once: true });
     x.send(JSON.stringify(body));
   });
   await checkAuth(r);
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || 'Das hat nicht geklappt.'), { data: j });
+  if (!r.ok) throw Object.assign(new Error(j.error || t('Das hat nicht geklappt.')), { data: j });
   return j;
 }
 
-export const clock = (t: number) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-export function ago(t: number) {
-  const m = Math.round((Date.now() - t) / 60000);
-  if (m < 1) return 'gerade eben';
-  if (m < 60) return `vor ${m} Min.`;
-  if (m < 60 * 24) return `vor ${Math.min(23, Math.round(m / 60))} Std.`;
-  const d = new Date(t);
-  return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+export const clock = (ts: number) => new Date(ts).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+/** Wie lange her: „vor 5 Min.“. bare = ohne „vor“/„ago“ („5 Min.“), für enge Spalten. */
+export function ago(ts: number, bare = false) {
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return t('gerade eben');
+  if (m < 60) return bare ? t('{n} Min.', { n: m }) : t('vor {n} Min.', { n: m });
+  if (m < 60 * 24) { const h = Math.min(23, Math.round(m / 60)); return bare ? t('{n} Std.', { n: h }) : t('vor {n} Std.', { n: h }); }
+  const d = new Date(ts);
+  return d.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
 }
-export function when(t: number) {
-  const c = new Date(t), n = new Date();
+/** ago() ohne „vor“: statt ago(x).replace('vor ', ''), das auf Englisch nicht greift. */
+export const agoShort = (ts: number) => ago(ts, true);
+export function when(ts: number) {
+  const c = new Date(ts), n = new Date();
   const d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
   const dd = Math.round((new Date(c.getFullYear(), c.getMonth(), c.getDate()).getTime() - d0) / 864e5);
-  const z = clock(t);
-  return dd === 0 ? `heute ${z}` : dd === 1 ? `morgen ${z}` : dd === -1 ? `gestern ${z}` : `${c.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })} ${z}`;
+  const z = clock(ts);
+  return dd === 0 ? t('heute {time}', { time: z }) : dd === 1 ? t('morgen {time}', { time: z }) : dd === -1 ? t('gestern {time}', { time: z }) : `${c.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'numeric' })} ${z}`;
 }
 /** Dauer: erst auf ganze Sekunden runden (sonst „1 min 60 s“), ab einer Stunde in h und min. */
 export const dur = (ms: number) => {
   const s = Math.max(1, Math.round(ms / 1000));
   return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
 };
-export const DAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+export const DAYS = [t('Sonntag'), t('Montag'), t('Dienstag'), t('Mittwoch'), t('Donnerstag'), t('Freitag'), t('Samstag')];
 /** Hours between runs of an hourly routine (1 = every full hour). */
 export const everyOf = (r: { every?: number }) => Math.min(12, Math.max(1, Math.round(Number(r.every) || 1)));
 /** Mögliche letzte Starts einer hourly-Reihe: genau die Laufzeiten ab time im Abstand von every Stunden. */
@@ -272,7 +276,8 @@ export function lastStarts(time: string, every: number): string[] {
   return out;
 }
 export function cadence(r: RoutineT) {
-  return r.kind === 'webhook' ? 'Wenn eine App den Webhook aufruft' : r.kind === 'hourly' ? (everyOf(r) > 1 ? `Alle ${everyOf(r)} Stunden ${r.until ? `von ${r.time} bis ${r.until}` : `ab ${r.time}`}` : r.until ? `Jede volle Stunde von ${r.time} bis ${r.until}` : 'Jede volle Stunde') : r.kind === 'daily' ? `Täglich um ${r.time}` : r.kind === 'weekdays' ? `Werktags um ${r.time}` : r.kind === 'weekly' ? `Jeden ${DAYS[r.weekday % 7]} um ${r.time}` : `Am letzten Tag des Monats um ${r.time}`;
+  const v = { n: everyOf(r), time: r.time, until: r.until ?? '', day: DAYS[r.weekday % 7] };
+  return r.kind === 'webhook' ? t('Wenn eine App den Webhook aufruft') : r.kind === 'hourly' ? (everyOf(r) > 1 ? (r.until ? t('Alle {n} Stunden von {time} bis {until}', v) : t('Alle {n} Stunden ab {time}', v)) : r.until ? t('Jede volle Stunde von {time} bis {until}', v) : t('Jede volle Stunde')) : r.kind === 'daily' ? t('Täglich um {time}', v) : r.kind === 'weekdays' ? t('Werktags um {time}', v) : r.kind === 'weekly' ? t('Jeden {day} um {time}', v) : t('Am letzten Tag des Monats um {time}', v);
 }
 export type Status = 'running' | 'waiting' | 'idle';
 export function statusOf(s: State, agentId: string): Status {
@@ -298,6 +303,6 @@ export function openAsks(s: State): { a: ApprovalT; threadId: string; groupId?: 
 /** The agent's threads, main first, then most recently active. A main thread is shown even before the server has one. */
 export function threadsOf(s: State, agentId: string): ThreadT[] {
   const list = (s.threads ?? []).filter((t) => t.agentId === agentId && !t.groupId);
-  const main = list.find((t) => t.main) ?? { id: mainThreadId(agentId), agentId, title: 'Hauptgespräch', main: true, hasSession: false, createdAt: 0, updatedAt: 0 };
+  const main = list.find((t) => t.main) ?? { id: mainThreadId(agentId), agentId, title: t('Hauptgespräch'), main: true, hasSession: false, createdAt: 0, updatedAt: 0 };
   return [main, ...list.filter((t) => !t.main).sort((a, b) => b.updatedAt - a.updatedAt)];
 }

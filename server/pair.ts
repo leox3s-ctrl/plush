@@ -15,6 +15,7 @@
 import { randomBytes } from 'node:crypto';
 import { scoped, TENANT } from './tenant.ts';
 import { db, save } from './store.ts';
+import { t } from './i18n/index.ts';
 
 const BASE = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -39,7 +40,7 @@ export function issuePair(memberId: string, email: string) {
 }
 
 /** Gerätename aus dem User-Agent der einlösenden Seite. */
-const deviceName = (ua = '') => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android-Handy' : /Macintosh/.test(ua) ? 'Mac' : 'Gerät');
+const deviceName = (ua = '') => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? t('Android-Handy') : /Macintosh/.test(ua) ? 'Mac' : t('Gerät'));
 
 /** Verbundene Geräte eines Mitglieds, neueste zuerst (für die Seite „Handy verbinden“). */
 export const devicesOf = (memberId: string) => (db.devices ?? []).filter((d) => d.memberId === memberId).sort((a, b) => b.at - a.at).slice(0, 10).map(({ name, at }) => ({ name, at }));
@@ -49,7 +50,7 @@ export async function redeemPair(code: string, ua?: string): Promise<{ error: st
   sweep();
   const secret = TENANT && code.startsWith(TENANT + '.') ? code.slice(TENANT.length + 1) : code;
   const p = codes.get(secret);
-  if (!p) return { error: 'Der QR-Code ist abgelaufen oder wurde schon benutzt. Lass dir am PC einen neuen zeigen.' };
+  if (!p) return { error: t('Der QR-Code ist abgelaufen oder wurde schon benutzt. Lass dir am PC einen neuen zeigen.') };
   codes.delete(secret);
   // Merken, damit der PC sofort „verbunden“ zeigt; ein Gerät pro Name und Mitglied, das neueste zählt.
   const name = deviceName(ua);
@@ -64,10 +65,10 @@ export async function redeemPair(code: string, ua?: string): Promise<{ error: st
     });
     const j = (await r.json().catch(() => ({}))) as { hashed_token?: string; properties?: { hashed_token?: string } };
     const tokenHash = j.hashed_token ?? j.properties?.hashed_token;
-    if (!r.ok || !tokenHash) { console.warn(`QR-Anmeldung: Supabase hat keinen Token ausgestellt (${r.status}).`); return { error: 'Die Anmeldung fürs Handy hat nicht geklappt. Melde dich auf dem Handy mit deinem Passwort an.' }; }
+    if (!r.ok || !tokenHash) { console.warn(`QR-Anmeldung: Supabase hat keinen Token ausgestellt (${r.status}).`); return { error: t('Die Anmeldung fürs Handy hat nicht geklappt. Melde dich auf dem Handy mit deinem Passwort an.') }; }
     return { tokenHash, email: p.email };
   } catch (e) {
     console.warn('QR-Anmeldung:', (e as Error).message);
-    return { error: 'Die Anmeldung ist gerade nicht erreichbar. Melde dich auf dem Handy mit deinem Passwort an.' };
+    return { error: t('Die Anmeldung ist gerade nicht erreichbar. Melde dich auf dem Handy mit deinem Passwort an.') };
   }
 }

@@ -49,27 +49,27 @@ final class AppModel: ObservableObject {
     nonisolated static func normalize(_ input: String) throws -> URL {
         var t = input.trimmingCharacters(in: .whitespacesAndNewlines)
         while t.hasSuffix("/") { t.removeLast() }
-        guard !t.isEmpty else { throw AppError("Gib die Adresse deines Teamwerk-Servers ein.") }
+        guard !t.isEmpty else { throw AppError(L("Gib die Adresse deines Teamwerk-Servers ein.", "Enter the address of your Plush server.")) }
         let loopbackHosts = ["localhost", "127.0.0.1", "[::1]"]
         if !t.contains("://") {
             let host = t.split(separator: "/").first.map { String($0).split(separator: ":").first.map(String.init) ?? "" } ?? ""
             t = (loopbackHosts.contains(host.lowercased()) ? "http://" : "https://") + t
         }
         guard let c = URLComponents(string: t), let scheme = c.scheme?.lowercased(), let host = c.host, !host.isEmpty else {
-            throw AppError("Das ist keine gültige Adresse.")
+            throw AppError(L("Das ist keine gültige Adresse.", "That's not a valid address."))
         }
         let loopback = ["localhost", "127.0.0.1", "::1"].contains(host.lowercased())
         switch scheme {
         case "https": break
         case "http" where loopback: break
-        case "http": throw AppError("Bitte https:// verwenden. Ohne Verschlüsselung geht nur localhost.")
-        default: throw AppError("Die Adresse muss mit https:// beginnen.")
+        case "http": throw AppError(L("Bitte https:// verwenden. Ohne Verschlüsselung geht nur localhost.", "Please use https://. Without encryption, only localhost works."))
+        default: throw AppError(L("Die Adresse muss mit https:// beginnen.", "The address must start with https://."))
         }
         var o = URLComponents()
         o.scheme = scheme
         o.host = host
         o.port = c.port
-        guard let url = o.url else { throw AppError("Das ist keine gültige Adresse.") }
+        guard let url = o.url else { throw AppError(L("Das ist keine gültige Adresse.", "That's not a valid address.")) }
         return url
     }
 
@@ -79,11 +79,13 @@ final class AppModel: ObservableObject {
         req.cachePolicy = .reloadIgnoringLocalCacheData
         let data: Data, resp: URLResponse
         do { (data, resp) = try await URLSession.shared.data(for: req) }
-        catch { throw AppError("Der Server antwortet nicht. Läuft er, und stimmt die Adresse?") }
+        catch { throw AppError(L("Der Server antwortet nicht. Läuft er, und stimmt die Adresse?", "The server isn't responding. Is it running, and is the address right?")) }
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        guard code == 200 else { throw AppError("Der Server antwortet mit Fehler \(code).") }
-        guard String(decoding: data, as: UTF8.self).contains("<title>Teamwerk") else {
-            throw AppError("Unter dieser Adresse läuft kein Teamwerk.")
+        guard code == 200 else { throw AppError(L("Der Server antwortet mit Fehler \(code).", "The server responded with error \(code).")) }
+        // Seitentitel „Teamwerk …“ (auf Englisch ggf. „Plush …“).
+        let html = String(decoding: data, as: UTF8.self)
+        guard html.contains("<title>Teamwerk") || html.contains("<title>Plush") else {
+            throw AppError(L("Unter dieser Adresse läuft kein Teamwerk.", "There's no Plush running at this address."))
         }
     }
 
@@ -159,7 +161,7 @@ final class AppModel: ObservableObject {
 
     /// Aus der Kamera-App (Link) oder dem Scanner in der Einrichtung: Server übernehmen und mit dem Code anmelden.
     func pair(_ url: URL) {
-        guard let p = Self.pairLink(url.absoluteString) else { pairError = "Das ist kein QR-Code von Teamwerk."; return }
+        guard let p = Self.pairLink(url.absoluteString) else { pairError = L("Das ist kein QR-Code von Teamwerk.", "That's not a Plush QR code."); return }
         Task {
             do { try await connect(p.server, pair: p.code) }
             catch { pairError = error.localizedDescription }

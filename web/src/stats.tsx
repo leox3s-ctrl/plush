@@ -2,18 +2,19 @@ import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { type AgentT, type ApprovalT, type RunT, type State } from './api';
 import { Bot, Icon } from './ui';
 import { go } from './bus';
+import { t, tn, locale } from './i18n';
 
 /* Statistik: working hours of the team, read from the stored runs (the server keeps the last 400).
    Work time is the run's duration minus the time it sat waiting on an approval, so a run that waited
    three hours for a click does not count as three hours of work. */
 
 const H = 36e5, D = 864e5;
-const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-const WD_LONG = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+const WD = [t('Mo'), t('Di'), t('Mi'), t('Do'), t('Fr'), t('Sa'), t('So')];
+const WD_LONG = [t('Montag'), t('Dienstag'), t('Mittwoch'), t('Donnerstag'), t('Freitag'), t('Samstag'), t('Sonntag')];
 const RANGES = [
-  { id: '7d', label: '7 Tage', since: 'in den letzten 7 Tagen', ms: 7 * D },
-  { id: '30d', label: '30 Tage', since: 'in den letzten 30 Tagen', ms: 30 * D },
-  { id: 'all', label: 'Alles', since: '', ms: Infinity },
+  { id: '7d', label: t('7 Tage'), since: t('in den letzten 7 Tagen'), ms: 7 * D },
+  { id: '30d', label: t('30 Tage'), since: t('in den letzten 30 Tagen'), ms: 30 * D },
+  { id: 'all', label: t('Alles'), since: '', ms: Infinity },
 ] as const;
 type RangeId = (typeof RANGES)[number]['id'];
 
@@ -24,9 +25,11 @@ export function hrs(ms: number) {
   if (m < 1) return `${Math.max(1, Math.round(ms / 1000))} s`;
   if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60), r = m % 60;
-  return h >= 10 || !r ? `${h} Std` : `${h} Std ${r} min`;
+  return h >= 10 || !r ? t('{h} Std', { h }) : t('{h} Std {m} min', { h, m: r });
 }
-const pct = (x: number) => `${Math.round(x * 100)} %`;
+const pct = (x: number) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(x);
+/** „9–17 Uhr“ */
+const hours = (from: number, to: number) => t('{from}–{to} Uhr', { from, to });
 const dayKey = (t: number) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 const wdOf = (t: number) => (new Date(t).getDay() + 6) % 7; // Monday = 0
 /** "mcp__gmail__send_email" → "send email (gmail)"; built-in tools stay as they are. */
@@ -149,7 +152,7 @@ export function Stats({ s, now }: { s: State; now: number }) {
   if (!st.runs.length) return (
     <>
       <StatsHead range={range} pick={pick} oldest={oldest} capped={s.runs.length >= 400} />
-      <div className="blank"><b>Noch nichts zu zählen</b><p>{s.runs.length ? 'In diesem Zeitraum hat kein Agent gearbeitet.' : 'Sobald deine Agenten arbeiten, siehst du hier ihre Stunden.'}</p></div>
+      <div className="blank"><b>{t('Noch nichts zu zählen')}</b><p>{s.runs.length ? t('In diesem Zeitraum hat kein Agent gearbeitet.') : t('Sobald deine Agenten arbeiten, siehst du hier ihre Stunden.')}</p></div>
     </>
   );
 
@@ -169,16 +172,16 @@ export function Stats({ s, now }: { s: State; now: number }) {
         <div className="st-big">
           <b>{hrs(st.work)}</b>
           <span>
-            gearbeitet{R.since ? ` ${R.since}` : ''}
-            {delta != null && <em className={'st-badge ' + (delta >= 0 ? 'ok' : 'mute')}><Icon n="trend" size={12} />{delta > 9.99 ? '×' + (delta + 1).toFixed(0) : (delta >= 0 ? '+' : '−') + pct(Math.abs(delta))} zum Zeitraum davor</em>}
+            {t('gearbeitet')}{R.since ? ` ${R.since}` : ''}
+            {delta != null && <em className={'st-badge ' + (delta >= 0 ? 'ok' : 'mute')}><Icon n="trend" size={12} />{t('{change} zum Zeitraum davor', { change: delta > 9.99 ? '×' + (delta + 1).toFixed(0) : (delta >= 0 ? '+' : '−') + pct(Math.abs(delta)) })}</em>}
           </span>
         </div>
         <dl className="st-kv">
-          <div><span className="st-ico"><Icon n="clock" size={15} /></span><dt>Kernzeit</dt><dd>{st.core ? `${st.core[0]}–${st.core[1] || 24} Uhr` : '–'}</dd></div>
-          <div><span className="st-ico"><Icon n="target" size={15} /></span><dt>Erfolgsquote</dt><dd className={'t-' + qTone}>{q != null ? pct(q) : '–'}</dd></div>
-          <div title={`Rekord: ${st.best} ${st.best === 1 ? 'Tag' : 'Tage'}`}>
+          <div><span className="st-ico"><Icon n="clock" size={15} /></span><dt>{t('Kernzeit')}</dt><dd>{st.core ? hours(st.core[0], st.core[1] || 24) : '–'}</dd></div>
+          <div><span className="st-ico"><Icon n="target" size={15} /></span><dt>{t('Erfolgsquote')}</dt><dd className={'t-' + qTone}>{q != null ? pct(q) : '–'}</dd></div>
+          <div title={tn(st.best, 'Rekord: {n} Tag', 'Rekord: {n} Tage')}>
             <span className={'st-ico ' + (st.streak >= 3 ? 'hot' : '')}><Icon n="flame" size={15} /></span>
-            <dt>Serie{record && <em className="st-badge warn">Rekord</em>}</dt><dd>{st.streak} {st.streak === 1 ? 'Tag' : 'Tage'}</dd>
+            <dt>{t('Serie')}{record && <em className="st-badge warn">{t('Rekord')}</em>}</dt><dd>{tn(st.streak, '{n} Tag', '{n} Tage')}</dd>
           </div>
         </dl>
       </section>
@@ -197,10 +200,10 @@ function StatsHead({ range, pick, oldest, capped }: { range: RangeId; pick: (id:
   return (
     <div className="st-head">
       <p>
-        Arbeitszeit ohne die Wartezeit auf deine Freigaben.
-        {capped && oldest ? ` Basis: die letzten 400 Läufe, ab ${new Date(oldest).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}.` : ''}
+        {t('Arbeitszeit ohne die Wartezeit auf deine Freigaben.')}
+        {capped && oldest ? ' ' + t('Basis: die letzten 400 Läufe, ab {date}.', { date: new Date(oldest).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) }) : ''}
       </p>
-      <div className="seg" role="tablist" aria-label="Zeitraum der Statistik">
+      <div className="seg" role="tablist" aria-label={t('Zeitraum der Statistik')}>
         {RANGES.map((x) => <button key={x.id} role="tab" className={x.id === range ? 'on' : ''} aria-selected={x.id === range} onClick={() => pick(x.id)}>{x.label}</button>)}
       </div>
     </div>
@@ -223,11 +226,11 @@ function PunchCard({ st }: { st: St }) {
   const c = tip && st.grid[tip.wd][tip.h];
 
   return (
-    <section className="pc card" ref={host} onMouseLeave={() => setTip(null)} aria-label="Working Hours: Arbeitszeit nach Wochentag und Uhrzeit">
+    <section className="pc card" ref={host} onMouseLeave={() => setTip(null)} aria-label={t('Working Hours: Arbeitszeit nach Wochentag und Uhrzeit')}>
       <header className="st-sec-h">
-        <h2>Working Hours</h2>
-        {st.core && <em className="st-badge signal"><Icon n="clock" size={12} />Kernzeit {st.core[0]}–{st.core[1] || 24} Uhr</em>}
-        {st.peak && <em className="st-badge"><Icon n="zap" size={12} />Peak {WD[st.peak.wd]} {st.peak.h} Uhr</em>}
+        <h2>{t('Working Hours')}</h2>
+        {st.core && <em className="st-badge signal"><Icon n="clock" size={12} />{t('Kernzeit {hours}', { hours: hours(st.core[0], st.core[1] || 24) })}</em>}
+        {st.peak && <em className="st-badge"><Icon n="zap" size={12} />{t('Peak {day} {h} Uhr', { day: WD[st.peak.wd], h: st.peak.h })}</em>}
       </header>
       <div className="pc-grid">
         <span />
@@ -239,20 +242,20 @@ function PunchCard({ st }: { st: St }) {
               {row.map((cell, h) => cell.ms ? (
                 <button key={h} className={'pc-cell' + (tip?.wd === wd && tip.h === h ? ' hot' : '')} style={{ '--p': lvl(cell.ms) + '%' } as CSSProperties}
                   onMouseEnter={(e) => show(e, wd, h)} onFocus={(e) => show(e, wd, h)} onBlur={() => setTip(null)}
-                  aria-label={`${WD_LONG[wd]} ${h}–${h + 1} Uhr: ${hrs(cell.ms)}`} />
+                  aria-label={`${WD_LONG[wd]} ${hours(h, h + 1)}: ${hrs(cell.ms)}`} />
               ) : <i key={h} className="pc-cell off" />)}
             </div>
           </div>
         ))}
       </div>
       <div className="pc-foot">
-        <span><i className="pc-core-key" />Kernzeit: 80 % der Arbeit</span>
-        <span className="pc-legend" aria-hidden="true">weniger{[0, 25, 45, 65, 80].map((p) => <i key={p} className={p ? '' : 'off'} style={{ '--p': p + '%' } as CSSProperties} />)}mehr</span>
+        <span><i className="pc-core-key" />{t('Kernzeit: 80 % der Arbeit')}</span>
+        <span className="pc-legend" aria-hidden="true">{t('weniger')}{[0, 25, 45, 65, 80].map((p) => <i key={p} className={p ? '' : 'off'} style={{ '--p': p + '%' } as CSSProperties} />)}{t('mehr')}</span>
       </div>
       {tip && c && (
         <div className="tl-tip pc-tip" style={{ left: tip.x, top: tip.y + 8 }}>
-          <div className="tl-tip-h"><b>{WD_LONG[tip.wd]}s, {tip.h}–{tip.h + 1} Uhr</b></div>
-          <div className="tl-tip-m"><span>{hrs(c.ms)} gearbeitet</span><span>{c.runs.size} {c.runs.size === 1 ? 'Lauf' : 'Läufe'}</span></div>
+          <div className="tl-tip-h"><b>{t('{day}s, {hours}', { day: WD_LONG[tip.wd], hours: hours(tip.h, tip.h + 1) })}</b></div>
+          <div className="tl-tip-m"><span>{t('{time} gearbeitet', { time: hrs(c.ms) })}</span><span>{tn(c.runs.size, '{n} Lauf', '{n} Läufe')}</span></div>
         </div>
       )}
     </section>
@@ -262,11 +265,11 @@ function PunchCard({ st }: { st: St }) {
 /** Up to two little badges per agent, from its own numbers. */
 function badgesOf(g: AgentStat, rank: number, n: number) {
   const out: { label: string; icon: string; tone: string; hint: string }[] = [];
-  if (rank === 0 && n > 1) out.push({ label: 'Top', icon: 'trophy', tone: 'signal', hint: 'Die meisten Arbeitsstunden im Team' });
-  if (g.runs >= 3 && g.bad === 0) out.push({ label: 'Fehlerfrei', icon: 'check', tone: 'ok', hint: 'Kein Lauf mit Fehler' });
-  else if (g.runs >= 4 && g.bad / g.runs > 0.25) out.push({ label: 'Fehleranfällig', icon: 'x', tone: 'bad', hint: `${g.bad} von ${g.runs} Läufen mit Fehler` });
-  if (g.work > 0 && g.night / g.work > 0.25) out.push({ label: 'Nachteule', icon: 'moon', tone: 'violet', hint: 'Mehr als ein Viertel der Arbeit zwischen 22 und 7 Uhr' });
-  else if (g.work > 0 && g.early / g.work > 0.2) out.push({ label: 'Frühaufsteher', icon: 'sun', tone: 'warn', hint: 'Viel Arbeit zwischen 5 und 8 Uhr' });
+  if (rank === 0 && n > 1) out.push({ label: t('Top'), icon: 'trophy', tone: 'signal', hint: t('Die meisten Arbeitsstunden im Team') });
+  if (g.runs >= 3 && g.bad === 0) out.push({ label: t('Fehlerfrei'), icon: 'check', tone: 'ok', hint: t('Kein Lauf mit Fehler') });
+  else if (g.runs >= 4 && g.bad / g.runs > 0.25) out.push({ label: t('Fehleranfällig'), icon: 'x', tone: 'bad', hint: t('{bad} von {n} Läufen mit Fehler', { bad: g.bad, n: g.runs }) });
+  if (g.work > 0 && g.night / g.work > 0.25) out.push({ label: t('Nachteule'), icon: 'moon', tone: 'violet', hint: t('Mehr als ein Viertel der Arbeit zwischen 22 und 7 Uhr') });
+  else if (g.work > 0 && g.early / g.work > 0.2) out.push({ label: t('Frühaufsteher'), icon: 'sun', tone: 'warn', hint: t('Viel Arbeit zwischen 5 und 8 Uhr') });
   return out.slice(0, 2);
 }
 
@@ -274,8 +277,8 @@ function badgesOf(g: AgentStat, rank: number, n: number) {
 function Timesheet({ st }: { st: St }) {
   const top = st.agents[0]?.work ?? 0;
   return (
-    <section className="st-list" aria-label="Stundenzettel pro Agent">
-      <h2>Stundenzettel</h2>
+    <section className="st-list" aria-label={t('Stundenzettel pro Agent')}>
+      <h2>{t('Stundenzettel')}</h2>
       <ol>
         {st.agents.map((g, i) => {
           const q = g.ok + g.bad ? g.ok / (g.ok + g.bad) : null;
@@ -284,7 +287,7 @@ function Timesheet({ st }: { st: St }) {
               <button className="ts-row" onClick={() => g.a && go('a/' + g.a.id)} disabled={!g.a}>
                 {g.a ? <Bot color={g.a.color} seed={g.a.id} size={22} /> : <span className="tl-gone" />}
                 <span className="ts-main">
-                  <span className="ts-name"><b>{g.a?.name ?? 'Entfernt'}</b><small>{g.runs} {g.runs === 1 ? 'Lauf' : 'Läufe'}{q != null ? ` · ${pct(q)} ok` : ''}</small>
+                  <span className="ts-name"><b>{g.a?.name ?? t('Entfernt')}</b><small>{tn(g.runs, '{n} Lauf', '{n} Läufe')}{q != null ? ` · ${t('{pct} ok', { pct: pct(q) })}` : ''}</small>
                     {badgesOf(g, i, st.agents.length).map((b) => <em key={b.label} className={'st-badge ' + b.tone} title={b.hint}><Icon n={b.icon} size={11} />{b.label}</em>)}
                   </span>
                   <span className={'ts-bar c-' + (g.a?.color ?? 'slate')}><i style={{ width: top ? `${Math.max(2, (g.work / top) * 100)}%` : 0 }} /></span>
@@ -303,15 +306,15 @@ function Timesheet({ st }: { st: St }) {
 function Facts({ st }: { st: St }) {
   const night = st.work ? st.night / st.work : 0;
   const items: { k: string; v: string; icon: string; run?: RunT }[] = [];
-  if (st.longest && st.longest.ms > 0) items.push({ k: 'Längster Einsatz', v: hrs(st.longest.ms), icon: 'zap', run: st.longest.r });
-  if (st.busiestDay) items.push({ k: `Stärkster Tag (${new Date(st.busiestDay[0]).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })})`, v: hrs(st.busiestDay[1]), icon: 'cal' });
-  if (st.tools[0]) items.push({ k: 'Lieblingswerkzeug', v: st.tools[0][0], icon: 'wrench' });
-  items.push({ k: 'Nachtschicht (22–7 Uhr)', v: pct(night), icon: 'moon' });
-  if (st.waited > 6e4) items.push({ k: 'Auf deine Freigabe gewartet', v: hrs(st.waited), icon: 'hourglass' });
+  if (st.longest && st.longest.ms > 0) items.push({ k: t('Längster Einsatz'), v: hrs(st.longest.ms), icon: 'zap', run: st.longest.r });
+  if (st.busiestDay) items.push({ k: t('Stärkster Tag ({date})', { date: new Date(st.busiestDay[0]).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' }) }), v: hrs(st.busiestDay[1]), icon: 'cal' });
+  if (st.tools[0]) items.push({ k: t('Lieblingswerkzeug'), v: st.tools[0][0], icon: 'wrench' });
+  items.push({ k: t('Nachtschicht (22–7 Uhr)'), v: pct(night), icon: 'moon' });
+  if (st.waited > 6e4) items.push({ k: t('Auf deine Freigabe gewartet'), v: hrs(st.waited), icon: 'hourglass' });
 
   return (
-    <section className="st-list" aria-label="Fun Facts">
-      <h2>Fun Facts</h2>
+    <section className="st-list" aria-label={t('Fun Facts')}>
+      <h2>{t('Fun Facts')}</h2>
       <ul>
         {items.map((it) => {
           const body = <><span className="st-ico"><Icon n={it.icon} size={14} /></span><span className="fx-k">{it.k}</span><b title={it.v}>{it.v}</b></>;

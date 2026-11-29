@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { State } from './api';
 import type { Opt } from './select';
 import { saveSynced, onSynced } from './sync';
+import { t } from './i18n';
 
 /** Small shared helpers: navigation, toasts, error handling, "seen" markers for unread badges. */
 export const go = (r: string) => { location.hash = '#/' + r; };
@@ -15,13 +16,13 @@ export const act = <T,>(p: Promise<T>) => p.catch((e) => { toast(e.message); ret
 export const agentName = (s: State, id: string) => s.agents.find((a) => a.id === id)?.name ?? 'Agent';
 const custom = (s: State) => s.settings.provider === 'custom';
 /** Modelle, die gerade wählbar sind: beim eigenen Endpunkt dessen Modelle, sonst die Claude-Modelle. */
-export const modelsOf = (s: State) => custom(s) ? (s.settings.custom?.models ?? []).map((id) => ({ id, label: id, hint: 'eigener Endpunkt' })) : s.models;
+export const modelsOf = (s: State) => custom(s) ? (s.settings.custom?.models ?? []).map((id) => ({ id, label: id, hint: t('eigener Endpunkt') })) : s.models;
 /** Welches Modell wirklich läuft (wie modelFor auf dem Server), damit die Auswahl nichts Falsches anzeigt. */
 export const modelShown = (s: State, id?: string) => {
   const list = modelsOf(s), ok = (x?: string) => !!x && list.some((m) => m.id === x);
   return ok(id) ? id! : ok(s.settings.defaultModel) ? s.settings.defaultModel : list[0]?.id ?? s.settings.defaultModel;
 };
-export const modelOpts = (s: State, long = false): Opt[] => modelsOf(s).map((m) => ({ value: m.id, label: m.label, hint: long ? m.hint : undefined, group: custom(s) ? 'Eigener Endpunkt' : s.settings.provider === 'apikey' ? 'API-Key' : 'Claude-Abo' }));
+export const modelOpts = (s: State, long = false): Opt[] => modelsOf(s).map((m) => ({ value: m.id, label: m.label, hint: long ? m.hint : undefined, group: custom(s) ? t('Eigener Endpunkt') : s.settings.provider === 'apikey' ? t('API-Key') : t('Claude-Abo') }));
 export const typing = (e: KeyboardEvent) => { const t = e.target as HTMLElement | null; return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable || !!t.closest('.pal, .sel-menu, .suggest')); };
 export const calm = () => document.documentElement.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 

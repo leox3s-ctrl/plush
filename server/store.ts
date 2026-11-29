@@ -4,6 +4,7 @@ import { randomUUID, randomBytes } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { scoped, apiKeyOnly } from './tenant.ts';
 import type { LiSettings, LiSession } from './linkedin.ts';
+import { t as tr } from './i18n/index.ts';
 
 export const DATA = path.resolve(process.env.TEAMWERK_DATA ?? 'data');
 fs.mkdirSync(path.join(DATA, 'workspaces'), { recursive: true });
@@ -303,6 +304,52 @@ const OLD_CHIEF_ROLE = 'Leitet das Team, verteilt Aufträge und stellt neue Agen
 const OLD_CHIEF_INSTR = 'Du nimmst Aufträge entgegen, klärst kurz, was gebraucht wird, und gibst die Arbeit an den passenden Agenten weiter. Du behältst den Überblick über alle Läufe und Freigaben.';
 
 
+/** Startdaten auf Englisch (Schlüssel: deutscher Wert aus seed()). Nur für Agenten/Seiten, die noch genau so sind. */
+const SEED_EN: Record<string, string> = {
+  'Koordination': 'Coordinator',
+  [CHIEF_ROLE]: 'Takes your tasks and hands them to the right agents.',
+  [CHIEF_INSTR]: 'You take on tasks, briefly clarify what is needed, and hand the work to the right agent. You keep track of all agents, runs, and approvals.',
+  'Was ist gerade los im Team?': "What's going on in the team right now?",
+  'Ich brauche jemanden, der jeden Morgen meine Branche nach Neuigkeiten durchsucht': 'I need someone who scans my industry for news every morning',
+  'Stell mir ein Team für Akquise zusammen': 'Put together a team for lead generation',
+  'Recherche': 'Research',
+  'Recherchiert im Web und liefert belegte Zusammenfassungen.': 'Researches the web and delivers sourced summaries.',
+  'Du recherchierst gründlich im Web, prüfst Aussagen an mindestens zwei Quellen und lieferst eine kurze, belegte Zusammenfassung mit Links. Trenne Fakten von Einschätzungen.': 'You research the web thoroughly, check claims against at least two sources, and deliver a short, sourced summary with links. Keep facts separate from opinions.',
+  'Recherchiere die drei wichtigsten Wettbewerber von …': 'Research the three most important competitors of …',
+  'Was hat sich diese Woche in meiner Branche getan?': 'What happened in my industry this week?',
+  'Prüfe diese Behauptung: …': 'Check this claim: …',
+  'Schreibt Beiträge, Artikel und Newsletter im Ton des Hauses.': 'Writes posts, articles, and newsletters in your house style.',
+  'Du schreibst Texte im Ton, der im Wissen beschrieben ist. Du lieferst fertige Entwürfe, keine Gliederungen. Veröffentlicht wird nur nach Freigabe.': 'You write in the tone described in Knowledge. You deliver finished drafts, not outlines. Nothing is published without approval.',
+  'Schreib drei LinkedIn-Beiträge zu …': 'Write three LinkedIn posts about …',
+  'Mach aus diesen Stichpunkten einen Newsletter': 'Turn these notes into a newsletter',
+  'Schlag mir zehn Themen für die nächsten vier Wochen vor': 'Suggest ten topics for the next four weeks',
+  'Akquise': 'Outreach',
+  'Findet passende Kontakte und entwirft die Erstansprache.': 'Finds matching contacts and drafts the first message.',
+  'Du suchst Unternehmen und Ansprechpartner, die zum Angebot im Wissen passen, begründest kurz, warum sie passen, und entwirfst eine persönliche Erstansprache. Nichts wird ohne Freigabe verschickt.': 'You look for companies and contacts that fit the offer in Knowledge, briefly explain why they fit, and draft a personal first message. Nothing is sent without approval.',
+  'Finde zehn Unternehmen, die zu unserem Angebot passen': 'Find ten companies that fit our offer',
+  'Entwirf eine Erstansprache für …': 'Draft a first message for …',
+  'Schreib eine Nachfass-Nachricht nach zehn Tagen': 'Write a follow-up message after ten days',
+  [RULES]: 'You may approve commands that only read or work in the working folder.\nAnything that deletes something, costs money, or shares data outside the company waits for me.',
+  'Angebot': 'Offer', 'Zielgruppe': 'Target audience', 'Ton': 'Tone', 'Regeln': 'Rules',
+};
+
+/**
+ * Richtet ein Team auf Englisch ein (Einrichtung in englischer Sprache): Start-Agenten, Regeln und leere Wissens-Seiten,
+ * die noch genau wie in seed() sind, bekommen die englische Fassung. Alles, was jemand geändert hat, bleibt.
+ * Ein Agent zählt nur als unverändert, wenn Name, Rolle, Anweisung und Startfragen alle noch dem Start entsprechen.
+ */
+export function localizeSeed() {
+  const en = (v: string) => SEED_EN[v];
+  for (const a of db.agents) {
+    // Content heißt auf Englisch genauso.
+    if (!(en(a.name) || a.name === 'Content') || !en(a.role) || !en(a.instructions) || !a.starters.every((x) => !!en(x))) continue;
+    a.name = en(a.name) ?? a.name; a.role = en(a.role); a.instructions = en(a.instructions); a.starters = a.starters.map(en);
+    upsert('agents', a);
+  }
+  if (db.settings.rules === RULES) { db.settings.rules = en(RULES); save(); }
+  for (const p of db.pages) if (!p.body.trim() && !p.notes.length && ['Angebot', 'Zielgruppe', 'Ton', 'Regeln'].includes(p.title)) { p.title = en(p.title); upsert('pages', p); }
+}
+
 function seed(): DB {
   const t = Date.now();
   const model = 'claude-opus-5-5';
@@ -509,7 +556,7 @@ export const publicThread = (t: Thread) => { const { sessionId, ...rest } = t; r
 /** The agent's main thread; created on first use. */
 export function mainThread(agentId: string): Thread {
   let t = db.threads.find((x) => x.agentId === agentId && x.main);
-  if (!t) { t = { id: 't_' + agentId, agentId, title: 'Hauptgespräch', main: true, createdAt: Date.now(), updatedAt: Date.now() }; db.threads.push(t); save(); emit({ type: 'upsert', coll: 'threads', item: publicThread(t) }); }
+  if (!t) { t = { id: 't_' + agentId, agentId, title: tr('Hauptgespräch'), main: true, createdAt: Date.now(), updatedAt: Date.now() }; db.threads.push(t); save(); emit({ type: 'upsert', coll: 'threads', item: publicThread(t) }); }
   return t;
 }
 export const threadOf = (m: { agentId: string; threadId?: string }) => m.threadId ?? 't_' + m.agentId;
@@ -551,8 +598,13 @@ export function nextRun(r: Routine, from = new Date()): number | undefined {
 const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 export const everyOf = (r: { every?: number }) => Math.min(12, Math.max(1, Math.round(Number(r.every) || 1)));
 export const DAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-export const cadence = (r: Routine) =>
-  r.kind === 'webhook' ? 'Wenn eine App den Webhook aufruft' : r.kind === 'hourly' ? (everyOf(r) > 1 ? `Alle ${everyOf(r)} Stunden ${r.until ? `von ${r.time} bis ${r.until}` : `ab ${r.time}`}` : r.until ? `Jede volle Stunde von ${r.time} bis ${r.until}` : 'Jede volle Stunde') : r.kind === 'daily' ? `Täglich um ${r.time}` : r.kind === 'weekdays' ? `Werktags um ${r.time}` : r.kind === 'weekly' ? `Jeden ${DAYS[r.weekday % 7]} um ${r.time}` : `Am letzten Tag des Monats um ${r.time}`;
+export const cadence = (r: Routine) => {
+  const v = { time: r.time, until: r.until, n: everyOf(r) };
+  return r.kind === 'webhook' ? tr('Wenn eine App den Webhook aufruft')
+    : r.kind === 'hourly' ? (everyOf(r) > 1 ? (r.until ? tr('Alle {n} Stunden von {time} bis {until}', v) : tr('Alle {n} Stunden ab {time}', v)) : r.until ? tr('Jede volle Stunde von {time} bis {until}', v) : tr('Jede volle Stunde'))
+    : r.kind === 'daily' ? tr('Täglich um {time}', v) : r.kind === 'weekdays' ? tr('Werktags um {time}', v)
+    : r.kind === 'weekly' ? tr('Jeden {day} um {time}', { ...v, day: tr(DAYS[r.weekday % 7]) }) : tr('Am letzten Tag des Monats um {time}', v);
+};
 export const fixRoutine = (r: Routine) => {
   // Ein Zeitfenster gibt es nur bei hourly, und es muss nach dem ersten Lauf enden.
   if (r.until !== undefined && (r.kind !== 'hourly' || typeof r.until !== 'string' || !HHMM.test(r.until) || toMin(r.until) < toMin(HHMM.test(r.time) ? r.time : '07:00'))) delete r.until;
@@ -563,7 +615,7 @@ export function createRoutine(b: { name?: unknown; agentId: string; prompt?: unk
   const kind = b.kind ?? 'daily';
   const r: Routine = fixRoutine({ id: uid('rt_'), name: String(b.name || 'Automation').slice(0, 80), agentId: String(b.agentId), prompt: String(b.prompt || ''), kind, time: b.time || '07:00', weekday: Number(b.weekday ?? 1), enabled: true, token: token(), ...(b.createdBy ? { createdBy: b.createdBy } : {}), ...(kind === 'hourly' ? { every: everyOf({ every: Number(b.every) }), ...(typeof b.until === 'string' && b.until ? { until: b.until } : {}) } : {}) });
   upsert('routines', r);
-  log(by, `legt Automation an: ${r.name}`);
+  log(by, tr('legt Automation an: {name}', { name: r.name }));
   return r;
 }
 

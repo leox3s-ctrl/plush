@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { currentLang, locale } from './i18n/index.ts';
+import { t, currentLang, locale } from './i18n/index.ts';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
@@ -93,6 +93,7 @@ function childEnv() {
   return env;
 }
 
+/** Deutscher Text = Schlüssel fürs Wörterbuch; angezeigt wird errText(code). */
 const ERR: Record<string, string> = {
   authentication_failed: 'Die Anmeldung bei Claude ist fehlgeschlagen. Prüfe unter „Modelle“, ob dein Abo oder dein API-Key verbunden ist.',
   billing_error: 'Dein Konto hat kein Guthaben oder das Abo ist nicht aktiv.',
@@ -101,27 +102,30 @@ const ERR: Record<string, string> = {
   model_not_found: 'Dieses Modell ist für dein Konto nicht verfügbar. Wähle beim Agenten ein anderes.',
   account_on_hold: 'Dein Konto ist gesperrt. Prüfe es bei Anthropic.',
 };
+const errText = (code: string) => (ERR[code] ? t(ERR[code]) : String(code));
+/** Hängt an quick()-Prompts: Was der Mensch zu sehen bekommt (Titel, Gründe, Vorschläge), in seiner Sprache. */
+const quickLang = () => (currentLang() === 'en' ? '\n\nDie Oberfläche des Menschen ist auf Englisch: Schreib alle Texte, die ein Mensch liest, auf Englisch. JSON-Schlüssel und vorgegebene Werte (z. B. "freigeben") bleiben genau wie verlangt.' : '');
 
 /** One short call without tools, for drafting agents and for autopilot decisions. */
 export async function quick(prompt: string, system = 'Du bist ein präziser Assistent. Antworte genau im verlangten Format.'): Promise<string> {
   let out = '', err = '';
   for await (const m of query({
     prompt,
-    options: { systemPrompt: system, settingSources: [], tools: [], maxTurns: 1, model: modelFor(), env: childEnv(), persistSession: false, cwd: path.join(DATA, 'workspaces') },
+    options: { systemPrompt: system + quickLang(), settingSources: [], tools: [], maxTurns: 1, model: modelFor(), env: childEnv(), persistSession: false, cwd: path.join(DATA, 'workspaces') },
   }) as AsyncIterable<any>) {
-    if (m.type === 'assistant' && m.error) err = ERR[m.error] ?? String(m.error);
+    if (m.type === 'assistant' && m.error) err = errText(m.error);
     if (m.type === 'result') { if (m.subtype === 'success' && !m.is_error) out = m.result; else err ||= String(m.result ?? m.subtype); }
   }
-  if (!out) throw new Error(err || 'Keine Antwort erhalten.');
+  if (!out) throw new Error(err || t('Keine Antwort erhalten.'));
   return out;
 }
 export function parseJson(text: string): any {
-  const t = text.trim();
-  try { return JSON.parse(t); } catch {}
-  const m = t.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const s = text.trim();
+  try { return JSON.parse(s); } catch {}
+  const m = s.match(/```(?:json)?\s*([\s\S]*?)```/);
   if (m) { try { return JSON.parse(m[1]); } catch {} }
-  const a = t.indexOf('{'), b = t.lastIndexOf('}');
-  if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch {} }
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch {} }
   return null;
 }
 
@@ -167,12 +171,12 @@ export async function testProvider(): Promise<ProviderStatus> {
       options: { systemPrompt: 'Verbindungstest.', settingSources: [], tools: [], maxTurns: 1, model: modelFor(), env: childEnv(), persistSession: false, cwd: path.join(DATA, 'workspaces'), abortController: ac },
     }) as AsyncIterable<any>) {
       if (m.type === 'system' && m.subtype === 'init') { source = m.apiKeySource; model = m.model; }
-      if (m.type === 'assistant' && m.error) { code = m.error; error = ERR[m.error] ?? String(m.error); }
+      if (m.type === 'assistant' && m.error) { code = m.error; error = errText(m.error); }
       if (m.type === 'result') { ok = m.subtype === 'success' && !m.is_error; if (!ok) error ||= String(m.result ?? m.subtype); }
     }
-  } catch (e: any) { error = ac.signal.aborted ? `Keine Antwort innerhalb von ${TEST_TIMEOUT / 1000} Sekunden. Ist der Dienst erreichbar?` : String(e?.message ?? e); }
+  } catch (e: any) { error = ac.signal.aborted ? t('Keine Antwort innerhalb von {n} Sekunden. Ist der Dienst erreichbar?', { n: TEST_TIMEOUT / 1000 }) : String(e?.message ?? e); }
   finally { clearTimeout(timer); }
-  if (ac.signal.aborted && !ok) error = `Keine Antwort innerhalb von ${TEST_TIMEOUT / 1000} Sekunden. Ist der Dienst erreichbar?`;
+  if (ac.signal.aborted && !ok) error = t('Keine Antwort innerhalb von {n} Sekunden. Ist der Dienst erreichbar?', { n: TEST_TIMEOUT / 1000 });
   return noteStatus({ ok, source, model, error, code });
 }
 
@@ -260,9 +264,9 @@ Halte den Plan mit set_plan aktuell. Fehlt dir etwas, das du nicht selbst heraus
 export const REACTIONS = ['👍', '❤️', '🙏', '👌', '🎉', '🔥', '😁', '🤝', '🫡'];
 const REACT = /\[\[Reaktion:\s*([^\]]*)\]\]/g;
 /** Takes [[Reaktion: …]] out of an agent reply. Unknown emojis become 👍. */
-export function splitReaction(t: string): { text: string; reaction?: string } {
+export function splitReaction(raw: string): { text: string; reaction?: string } {
   let reaction: string | undefined;
-  const text = t.replace(REACT, (_, e: string) => {
+  const text = raw.replace(REACT, (_, e: string) => {
     const want = e.trim().replace(/\uFE0F/g, '');
     reaction ??= REACTIONS.find((r) => r.replace(/\uFE0F/g, '') === want) ?? '👍';
     return '';
@@ -272,7 +276,7 @@ export function splitReaction(t: string): { text: string; reaction?: string } {
 
 // ToolSearch lädt nur Beschreibungen von Werkzeugen nach, es tut selbst nichts.
 const SAFE = new Set(['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'ToolSearch']);
-const short = (s: unknown, n = 70) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
+const short = (s: unknown, n = 70) => { const v = String(s ?? '').replace(/\s+/g, ' ').trim(); return v.length > n ? v.slice(0, n) + '…' : v; };
 const bare = (name: string) => name.replace(/^mcp__team__/, '');
 /** mcp__<key>__<tool> → key and tool. The key itself may contain single underscores. */
 function splitMcp(name: string): { key: string; tool: string } | null {
@@ -286,66 +290,69 @@ type MailMap = Map<string, Connector>;
 function stepLabel(name: string, input: any, cons?: ConMap, mails?: MailMap): string {
   const n = bare(name);
   try {
-    if (n === 'WebSearch') return `Sucht im Web: ${short(input.query)}`;
-    if (n === 'WebFetch') return `Liest ${new URL(input.url).hostname}`;
-    if (n === 'Read') return `Liest ${path.basename(String(input.file_path ?? ''))}`;
-    if (n === 'Write' || n === 'Edit' || n === 'MultiEdit' || n === 'NotebookEdit') return `Schreibt ${path.basename(String(input.file_path ?? input.notebook_path ?? ''))}`;
-    if (n === 'Bash') return `Führt aus: ${short(input.command, 60)}`;
-    if (n === 'SandboxNetworkAccess') return `Befehl will ins Netz: ${short(input.host, 50)}`;
-    if (n === PC_SHELL) return `Führt auf seinem Rechner aus: ${short(input.command, 50)}`;
-    if (n === `mcp__${PC}__screenshot`) return 'Schaut auf seinen Bildschirm';
-    if (n === `mcp__${PC}__click`) return `Klickt bei ${input.x},${input.y}`;
-    if (n === `mcp__${PC}__type`) return `Tippt: ${short(input.text, 50)}`;
-    if (n === `mcp__${PC}__key`) return `Drückt ${short(input.keys, 40)}`;
-    if (n === `mcp__${PC}__scroll`) return 'Scrollt';
-    if (n === `mcp__${PC}__open_url`) return `Öffnet ${new URL(input.url).hostname} im Browser`;
-    if (n === `mcp__${PC}__zoom`) return 'Schaut sich einen Ausschnitt genauer an';
-    if (n === `mcp__${PC}__move`) return `Zeigt mit der Maus auf ${input.x},${input.y}`;
-    if (n === `mcp__${PC}__drag`) return `Zieht von ${input.x},${input.y} nach ${input.to_x},${input.to_y}`;
-    if (n === `mcp__${PC}__wait`) return `Wartet ${input.seconds} s`;
-    if (n === `mcp__${PC}__browser_read`) return 'Liest die Bedienelemente der Seite';
-    if (n === `mcp__${PC}__browser_text`) return 'Liest den Text der Seite';
-    if (n === `mcp__${PC}__browser_click`) return `Klickt auf Element ${input.ref}`;
-    if (n === `mcp__${PC}__browser_fill`) return `Füllt Feld ${input.ref} aus: ${short(input.text, 40)}`;
-    if (n === `mcp__${PC}__browser_check`) return `${input.checked ? 'Hakt' : 'Entfernt Haken bei'} Element ${input.ref}${input.checked ? ' an' : ''}`;
-    if (n === `mcp__${PC}__browser_back`) return 'Geht im Browser zurück';
-    if (n === 'Glob' || n === 'Grep') return 'Durchsucht Dateien';
-    if (n === 'hand_off') return `Übergibt an ${short(input.agent, 30)}`;
-    if (n === 'ask_human') return 'Fragt dich etwas';
-    if (n === 'set_plan') { const st: any[] = Array.isArray(input.steps) ? input.steps : []; const d = st.filter((x) => x?.status === 'done' || x?.status === 'skip').length; return d ? `Hakt im Plan ab (${d}/${st.length})` : `Plant den Weg (${st.length} Schritte)`; }
-    if (n === 'request_approval') return 'Bittet um Freigabe';
-    if (n === 'remember') return 'Notiert etwas als Wissen';
-    if (n === 'team_status') return 'Prüft den Stand im Team';
-    if (n === 'offer_connection') return `Bietet an: ${short(input.service, 40)} verbinden`;
-    if (n === 'create_routine') return `Legt Automation an: ${short(input.name, 40)}`;
-    if (n === 'list_routines') return 'Sieht die Automationen durch';
-    if (n === 'update_routine') return input.enabled === false ? `Pausiert Automation: ${short(input.routine, 40)}` : input.enabled === true ? `Schaltet Automation ein: ${short(input.routine, 40)}` : `Ändert Automation: ${short(input.routine, 40)}`;
-    if (n === 'run_routine') return `Startet Automation: ${short(input.routine, 40)}`;
-    if (n === 'delete_routine') return `Will Automation löschen: ${short(input.routine, 40)}`;
-    if (n === 'update_agent') return `Ändert ${short(input.agent, 30)}`;
-    if (n === 'stop_agent') return `Hält ${short(input.agent, 30)} an`;
-    if (n === 'send_telegram') return input.delayMinutes ? `Plant Telegram-Nachricht in ${input.delayMinutes} Min.` : 'Schreibt per Telegram';
-    if (n === 'hire_agent') return `Schlägt eine Einstellung vor: ${short(input.name, 30)}`;
-    if (n === 'send_telegram') return input.delayMinutes ? `Plant Telegram-Nachricht in ${input.delayMinutes} Min.` : 'Schreibt per Telegram';
-    if (n === 'hire_agent') return `Schlägt eine Einstellung vor: ${short(input.name, 30)}`;
+    if (n === 'WebSearch') return t('Sucht im Web: {q}', { q: short(input.query) });
+    if (n === 'WebFetch') return t('Liest {name}', { name: new URL(input.url).hostname });
+    if (n === 'Read') return t('Liest {name}', { name: path.basename(String(input.file_path ?? '')) });
+    if (n === 'Write' || n === 'Edit' || n === 'MultiEdit' || n === 'NotebookEdit') return t('Schreibt {name}', { name: path.basename(String(input.file_path ?? input.notebook_path ?? '')) });
+    if (n === 'Bash') return t('Führt aus: {cmd}', { cmd: short(input.command, 60) });
+    if (n === 'SandboxNetworkAccess') return t('Befehl will ins Netz: {host}', { host: short(input.host, 50) });
+    if (n === PC_SHELL) return t('Führt auf seinem Rechner aus: {cmd}', { cmd: short(input.command, 50) });
+    if (n === `mcp__${PC}__screenshot`) return t('Schaut auf seinen Bildschirm');
+    if (n === `mcp__${PC}__click`) return t('Klickt bei {x},{y}', { x: input.x, y: input.y });
+    if (n === `mcp__${PC}__type`) return t('Tippt: {text}', { text: short(input.text, 50) });
+    if (n === `mcp__${PC}__key`) return t('Drückt {keys}', { keys: short(input.keys, 40) });
+    if (n === `mcp__${PC}__scroll`) return t('Scrollt');
+    if (n === `mcp__${PC}__open_url`) return t('Öffnet {host} im Browser', { host: new URL(input.url).hostname });
+    if (n === `mcp__${PC}__zoom`) return t('Schaut sich einen Ausschnitt genauer an');
+    if (n === `mcp__${PC}__move`) return t('Zeigt mit der Maus auf {x},{y}', { x: input.x, y: input.y });
+    if (n === `mcp__${PC}__drag`) return t('Zieht von {x},{y} nach {tx},{ty}', { x: input.x, y: input.y, tx: input.to_x, ty: input.to_y });
+    if (n === `mcp__${PC}__wait`) return t('Wartet {n} s', { n: input.seconds });
+    if (n === `mcp__${PC}__browser_read`) return t('Liest die Bedienelemente der Seite');
+    if (n === `mcp__${PC}__browser_text`) return t('Liest den Text der Seite');
+    if (n === `mcp__${PC}__browser_click`) return t('Klickt auf Element {ref}', { ref: input.ref });
+    if (n === `mcp__${PC}__browser_fill`) return t('Füllt Feld {ref} aus: {text}', { ref: input.ref, text: short(input.text, 40) });
+    if (n === `mcp__${PC}__browser_check`) return input.checked ? t('Hakt Element {ref} an', { ref: input.ref }) : t('Entfernt Haken bei Element {ref}', { ref: input.ref });
+    if (n === `mcp__${PC}__browser_back`) return t('Geht im Browser zurück');
+    if (n === 'Glob' || n === 'Grep') return t('Durchsucht Dateien');
+    if (n === 'hand_off') return t('Übergibt an {name}', { name: short(input.agent, 30) });
+    if (n === 'ask_human') return t('Fragt dich etwas');
+    if (n === 'set_plan') { const st: any[] = Array.isArray(input.steps) ? input.steps : []; const d = st.filter((x) => x?.status === 'done' || x?.status === 'skip').length; return d ? t('Hakt im Plan ab ({done}/{n})', { done: d, n: st.length }) : t('Plant den Weg ({n} Schritte)', { n: st.length }); }
+    if (n === 'request_approval') return t('Bittet um Freigabe');
+    if (n === 'remember') return t('Notiert etwas als Wissen');
+    if (n === 'team_status') return t('Prüft den Stand im Team');
+    if (n === 'offer_connection') return t('Bietet an: {service} verbinden', { service: short(input.service, 40) });
+    if (n === 'create_routine') return t('Legt Automation an: {name}', { name: short(input.name, 40) });
+    if (n === 'list_routines') return t('Sieht die Automationen durch');
+    if (n === 'update_routine') return input.enabled === false ? t('Pausiert Automation: {name}', { name: short(input.routine, 40) }) : input.enabled === true ? t('Schaltet Automation ein: {name}', { name: short(input.routine, 40) }) : t('Ändert Automation: {name}', { name: short(input.routine, 40) });
+    if (n === 'run_routine') return t('Startet Automation: {name}', { name: short(input.routine, 40) });
+    if (n === 'delete_routine') return t('Will Automation löschen: {name}', { name: short(input.routine, 40) });
+    if (n === 'update_agent') return t('Ändert {name}', { name: short(input.agent, 30) });
+    if (n === 'stop_agent') return t('Hält {name} an', { name: short(input.agent, 30) });
+    if (n === 'send_telegram') return input.delayMinutes ? t('Plant Telegram-Nachricht in {n} Min.', { n: input.delayMinutes }) : t('Schreibt per Telegram');
+    if (n === 'hire_agent') return t('Schlägt eine Einstellung vor: {name}', { name: short(input.name, 30) });
+    if (n === 'schedule_message') return t('Plant eine Nachricht');
+    if (n === 'scheduled_messages') return input.cancel ? t('Löscht eine geplante Nachricht') : t('Sieht geplante Nachrichten durch');
+    if (n === 'call_me') return t('Ruft dich an');
   } catch {}
   const m = splitMcp(n);
   if (m?.key === AGENT_MAIL_KEY && AGENT_MAIL_LABELS[m.tool]) return AGENT_MAIL_LABELS[m.tool](input);
   const mc = m && mails?.get(m.key);
-  if (m && mc) return `${mc.name}: ${MAIL_TOOLS[m.tool]?.label ?? humanize(m.tool)}`;
+  if (m && mc) return `${mc.name}: ${MAIL_TOOLS[m.tool] ? t(MAIL_TOOLS[m.tool].label) : humanize(m.tool)}`;
   if (m) return `${cons?.get(m.key)?.con.name ?? humanize(m.key)}: ${humanize(m.tool)}`;
   return n;
 }
 
+/** Titel eines neuen, noch unbenannten Gesprächs (server/index.ts legt es je nach Sprache so an). */
+const UNTITLED = new Set(['Neues Gespräch', 'New conversation']);
 function post(m: Partial<Message> & { agentId: string; from: Message['from']; text: string }) {
   const threadId = m.threadId ?? running.get(m.agentId)?.threadId ?? mainThread(m.agentId).id;
-  const t = db.threads.find((x) => x.id === threadId);
-  const msg: Message = { id: uid('m_'), ts: Date.now(), ...m, threadId, text: scrub(m.agentId, m.text), ...(t?.groupId ? { groupId: t.groupId } : {}) };
+  const th = db.threads.find((x) => x.id === threadId);
+  const msg: Message = { id: uid('m_'), ts: Date.now(), ...m, threadId, text: scrub(m.agentId, m.text), ...(th?.groupId ? { groupId: th.groupId } : {}) };
   upsert('messages', msg);
-  if (t) {
-    t.updatedAt = msg.ts;
-    if (m.from === 'user' && !t.main && !t.routineId && t.title === 'Neues Gespräch') t.title = short(m.text.replace(/\s+/g, ' '), 48);
-    upsert('threads', t);
+  if (th) {
+    th.updatedAt = msg.ts;
+    if (m.from === 'user' && !th.main && !th.routineId && UNTITLED.has(th.title)) th.title = short(m.text.replace(/\s+/g, ' '), 48);
+    upsert('threads', th);
   }
   return msg;
 }
@@ -357,11 +364,11 @@ function ask(agent: Agent, run: Run, a: Pick<Approval, 'kind' | 'title' | 'detai
   run.status = 'waiting'; upsert('runs', run);
   running.get(agent.id)?.attachments.push({ kind: 'approval', id: ap.id, text: ap.title });
   const route = routeOf(ap);
-  if (route !== 'allow') log(agent.name, (ap.kind === 'question' ? 'fragt: ' : 'braucht ein Ja: ') + ap.title);
+  if (route !== 'allow') log(agent.name, ap.kind === 'question' ? t('fragt: {title}', { title: ap.title }) : t('braucht ein Ja: {title}', { title: ap.title }));
   return new Promise((resolve) => {
     waiters.set(ap.id, resolve);
     // Freie Hand: decided at once, but kept as a record, so you can see later what went out without you.
-    if (route === 'allow') { decide(ap.id, 'approve', { by: FREE_HAND, reason: 'Freiraum „Freie Hand“' }); return; }
+    if (route === 'allow') { decide(ap.id, 'approve', { by: FREE_HAND, reason: t('Freiraum „Freie Hand“') }); return; }
     // Telegram only hears about it if the Prüfer left it open.
     if (route === 'review') void autopilot(ap).then(() => { if (ap.status === 'open') void notifyApproval(ap); });
     else void notifyApproval(ap);
@@ -393,10 +400,13 @@ export function decide(id: string, decision: 'approve' | 'deny', o: { answer?: s
   const run = db.runs.find((r) => r.id === ap.runId);
   // Parallel tool calls can leave several requests open in one run; it only runs again once none is left.
   if (run && run.status === 'waiting' && !db.approvals.some((x) => x.runId === run.id && x.status === 'open')) { run.status = 'running'; upsert('runs', run); }
-  const who = deciderName(ap.decidedBy);
-  const verb = ap.kind === 'question' ? (ap.status === 'answered' ? `${who} antwortet: ${o.answer ?? ''}` : `${who === 'Du' ? 'Du überspringst' : who + ' überspringt'} die Frage: ${ap.title}`) : `${decision === 'approve' ? 'Freigegeben' : 'Abgelehnt'} (${who}): ${ap.title}${o.answer ? ' · ' + o.answer : ''}`;
+  // 'Du', 'Prüfer' und 'Freie Hand' sind feste Kennungen (log() macht aus 'Du' den Namen); übersetzt wird nur die Anzeige.
+  const raw = deciderName(ap.decidedBy);
+  const who = raw === 'Du' ? t('Du') : raw === 'Prüfer' ? t('Prüfer') : raw === FREE_HAND ? t('Freie Hand') : raw;
+  // Bleibt deutsch: Die Oberfläche liest diese Systemzeile per Regex aus und übersetzt die Anzeige selbst.
+  const verb = ap.kind === 'question' ? (ap.status === 'answered' ? `${raw} antwortet: ${o.answer ?? ''}` : `${raw === 'Du' ? 'Du überspringst' : raw + ' überspringt'} die Frage: ${ap.title}`) : `${decision === 'approve' ? 'Freigegeben' : 'Abgelehnt'} (${raw}): ${ap.title}${o.answer ? ' · ' + o.answer : ''}`;
   if (agent) post({ agentId: agent.id, from: 'system', text: verb, runId: ap.runId });
-  log(who, (ap.kind === 'question' ? (ap.status === 'answered' ? 'beantwortet: ' : 'überspringt: ') : decision === 'approve' ? 'gibt frei: ' : 'lehnt ab: ') + ap.title);
+  log(raw === 'Du' ? 'Du' : who, ap.kind === 'question' ? (ap.status === 'answered' ? t('beantwortet: {title}', { title: ap.title }) : t('überspringt: {title}', { title: ap.title })) : decision === 'approve' ? t('gibt frei: {title}', { title: ap.title }) : t('lehnt ab: {title}', { title: ap.title }));
   if (ap.kind === 'hire' && decision === 'approve' && ap.payload) createAgent(ap.payload);
   void notifyDecision(ap);
   waiters.get(id)?.(ap); waiters.delete(id);
@@ -437,6 +447,7 @@ export function shellSandbox(agentId: string) {
     credentials: { envVars: ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'].map((name) => ({ name, mode: 'deny' as const })) },
   };
 }
+/** Deutscher Text = Schlüssel; beim Anzeigen mit t() übersetzt. */
 const SANDBOX_MISSING = 'Die Shell-Sandbox läuft auf diesem Rechner nicht, deshalb führt dieser Agent keine Befehle aus. Unter Linux: sudo apt install bubblewrap socat. Oder nimm dem Agenten die Shell weg.';
 
 function insideWorkspace(agentId: string, file: unknown): boolean {
@@ -571,8 +582,8 @@ Antworte nur mit JSON: {"entscheidung":"freigeben"|"ablehnen"|"warten","antwort"
     if (ap.status !== 'open' || !r) return;
     const grund = String(r.grund ?? '').slice(0, 240);
     if (r.entscheidung === 'freigeben' && !may) {
-      ap.note = 'Prüfer: darf das nicht selbst freigeben. Wartet auf dich.'; upsert('approvals', ap);
-      log('Prüfer', 'darf nicht selbst freigeben, wartet auf dich: ' + ap.title);
+      ap.note = 'Prüfer: darf das nicht selbst freigeben. Wartet auf dich.'; // deutsch: Oberfläche wertet per Regex aus upsert('approvals', ap);
+      log(t('Prüfer'), t('darf nicht selbst freigeben, wartet auf dich: {title}', { title: ap.title }));
       return;
     }
     if (ap.kind === 'question') {
@@ -580,7 +591,7 @@ Antworte nur mit JSON: {"entscheidung":"freigeben"|"ablehnen"|"warten","antwort"
     } else if (r.entscheidung === 'freigeben') return void decide(ap.id, 'approve', { by: REVIEWER, reason: grund });
     else if (r.entscheidung === 'ablehnen') return void decide(ap.id, 'deny', { by: REVIEWER, reason: grund, answer: grund });
     ap.note = 'Prüfer: wartet auf dich. ' + grund; upsert('approvals', ap);
-    log('Prüfer', 'lässt liegen: ' + ap.title);
+    log(t('Prüfer'), t('lässt liegen: {title}', { title: ap.title }));
   } catch (e: any) {
     ap.note = 'Prüfer konnte nicht entscheiden: ' + short(e?.message ?? e, 120); upsert('approvals', ap);
   }
@@ -595,7 +606,7 @@ export function createAgent(p: Partial<Agent>): Agent {
   const box = db.settings.boxes.find((b) => b.toLowerCase() === want.toLowerCase()) ?? want;
   if (!db.settings.boxes.includes(box)) { db.settings.boxes.push(box); emit({ type: 'settings', item: { boxes: db.settings.boxes } }); }
   const a: Agent = {
-    id: uid('a_'), name: String(p.name || 'Neuer Agent').slice(0, 40), role: String(p.role || '').slice(0, 200),
+    id: uid('a_'), name: String(p.name || t('Neuer Agent')).slice(0, 40), role: String(p.role || '').slice(0, 200),
     instructions: String(p.instructions || p.role || ''), box, color, model: p.model || db.settings.defaultModel,
     tools: Array.isArray(p.tools) ? p.tools : ['web', 'files'],
     connectors: Array.isArray(p.connectors) ? p.connectors.filter((id) => db.connectors.some((c) => c.id === id)) : [], alwaysAllow: [],
@@ -603,8 +614,8 @@ export function createAgent(p: Partial<Agent>): Agent {
   };
   if (agentMailOn()) ensureMailName(a, false);
   upsert('agents', a);
-  post({ agentId: a.id, from: 'system', text: `${a.name} ist eingestellt. Auftrag: ${a.role}` });
-  log('Team', `stellt ein: ${a.name} (${a.box})`);
+  post({ agentId: a.id, from: 'system', text: t('{name} ist eingestellt. Auftrag: {role}', { name: a.name, role: a.role }) });
+  log('Team', t('stellt ein: {name} ({box})', { name: a.name, box: a.box }));
   return a;
 }
 
@@ -645,10 +656,11 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         if (depth >= 4) return text('Zu viele Übergaben hintereinander. Erledige den Schritt selbst oder frag den Menschen.');
         const busy = running.has(target.id);
         live()?.attachments.push({ kind: 'handoff', agentId: target.id, text: short(a.task, 140) });
-        log(agent.name, `übergibt an ${target.name}: ${short(a.task, 140)}`);
+        log(agent.name, t('übergibt an {name}: {task}', { name: target.name, task: short(a.task, 140) }));
         // Aus einer Aufgabe heraus: Das Ergebnis kommt automatisch in die Aufgabe zurück, der Kollege muss nichts zurückgeben.
-        const back = taskThread ? `\n\n[Teil der Aufgabe „${short(taskThread.task!.goal, 120)}“ von ${agent.name}. Dein Ergebnis geht automatisch an ${agent.name} zurück; übergib es nicht selbst zurück.]` : '';
-        startRun(target.id, a.task + back, { trigger: 'handoff', by: `Übergabe von ${agent.name}`, depth: depth + 1, parentRunId: run.id, ...(taskThread ? { reportTo: taskThread.id } : {}) });
+        // Steht auch in der Blase beim Kollegen, deshalb in der Sprache des Menschen.
+        const back = taskThread ? '\n\n' + t('[Teil der Aufgabe „{goal}“ von {name}. Dein Ergebnis geht automatisch an {name} zurück; übergib es nicht selbst zurück.]', { goal: short(taskThread.task!.goal, 120), name: agent.name }) : '';
+        startRun(target.id, a.task + back, { trigger: 'handoff', by: `Übergabe von ${agent.name}` /* deutsch: Oberfläche wertet m.by aus */, depth: depth + 1, parentRunId: run.id, ...(taskThread ? { reportTo: taskThread.id } : {}) });
         return text(busy ? `Übergeben an ${target.name}. ${target.name} arbeitet gerade noch an etwas anderem und fängt danach an.` : `Übergeben an ${target.name}. Die Arbeit läuft dort eigenständig weiter.`);
       }),
     tool('remember', 'Hält etwas Dauerhaftes über den Betrieb als Wissens-Notiz fest. Der Mensch entscheidet, ob es übernommen wird. Korrigierst du etwas, das schon auf der Seite steht, gib in replaces den alten Satz wörtlich an; note ist dann der neue Satz, der ihn ersetzt.',
@@ -660,13 +672,13 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         const n = a.page.toLowerCase();
         // Gibt es keine passende Seite, entsteht sie (leer, mit der Notiz als Vorschlag), statt dass die Notiz auf einer fremden Seite landet.
         const p = db.pages.find((x) => x.title.toLowerCase() === n) ?? db.pages.find((x) => n.includes(x.title.toLowerCase()))
-          ?? { id: uid('p_'), title: a.page.trim().slice(0, 80) || 'Notizen', body: '', updatedAt: Date.now(), notes: [] };
+          ?? { id: uid('p_'), title: a.page.trim().slice(0, 80) || t('Notizen'), body: '', updatedAt: Date.now(), notes: [] };
         const old = a.replaces?.trim();
         const found = !!old && !old.includes('\n') && p.body.includes(old);
         p.notes.push({ id: uid('n_'), by: agent.name, text: a.note.trim(), ts: Date.now(), ...(found ? { replaces: old } : a.section?.trim() ? { section: a.section.trim().replace(/^#+\s*/, '').slice(0, 60) } : {}) });
         upsert('pages', p);
         live()?.attachments.push({ kind: 'memory', pageId: p.id, text: p.title, note: short(scrub(agent.id, a.note), 400) });
-        log(agent.name, `notiert als Wissen (${p.title}): ${short(a.note, 120)}`);
+        log(agent.name, t('notiert als Wissen ({page}): {note}', { page: p.title, note: short(a.note, 120) }));
         if (old && !found) return text(`Notiert auf der Seite „${p.title}“, als Ergänzung: Die Stelle „${short(old, 80)}“ steht so nicht (in einer Zeile) auf der Seite.`);
         return text(found ? `Korrektur auf der Seite „${p.title}“ vorgeschlagen. Der Mensch sieht sie an der Stelle im Text.` : `Notiert auf der Seite „${p.title}“.`);
       }),
@@ -712,16 +724,16 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
           who: z.string().optional().describe('Nur wenn ein Kollege den Schritt übernimmt: sein Name'),
         })).describe('Alle Schritte, 1 bis 12') },
       async (a) => {
-        const t = db.threads.find((x) => x.id === taskThread.id);
-        if (!t?.task) return text('Diese Aufgabe gibt es nicht mehr.');
+        const th = db.threads.find((x) => x.id === taskThread.id);
+        if (!th?.task) return text('Diese Aufgabe gibt es nicht mehr.');
         const steps = a.steps.slice(0, 12).map((x) => ({ text: x.text.replace(/\s+/g, ' ').trim().slice(0, 140), status: x.status, ...(x.who?.trim() ? { who: x.who.trim().replace(/^@/, '').slice(0, 40) } : {}) })).filter((x) => x.text);
         if (!steps.length) return text('Der Plan ist leer. Gib mindestens einen Schritt an.');
-        const first = !t.task.plan?.length;
-        t.task = { ...t.task, plan: steps };
-        t.updatedAt = Date.now();
-        upsert('threads', t);
+        const first = !th.task.plan?.length;
+        th.task = { ...th.task, plan: steps };
+        th.updatedAt = Date.now();
+        upsert('threads', th);
         const done = steps.filter((x) => x.status === 'done' || x.status === 'skip').length;
-        if (first) log(agent.name, `plant ${steps.length} Schritte: ${short(t.task.goal, 80)}`);
+        if (first) log(agent.name, t('plant {n} Schritte: {goal}', { n: steps.length, goal: short(th.task.goal, 80) }));
         return text(`Plan gespeichert (${done}/${steps.length} erledigt).`);
       }) as any,
   );
@@ -753,7 +765,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
     tool('hire_agent', 'Schlägt vor, einen neuen Agenten einzustellen. Der Mensch bestätigt die Einstellung.',
       { name: z.string().describe('Kurzer Name der Stelle, ein bis zwei Wörter'), role: z.string().describe('Ein Satz, was der Agent tut'), instructions: z.string().describe('Arbeitsanweisung in Du-Form, drei bis fünf Sätze') },
       async (a) => {
-        const ap = await ask(agent, run, { kind: 'hire', title: `${a.name} einstellen?`, detail: `${a.role}\n\n${a.instructions}`, payload: { name: a.name, role: a.role, instructions: a.instructions } }, signal);
+        const ap = await ask(agent, run, { kind: 'hire', title: t('{name} einstellen?', { name: a.name }), detail: `${a.role}\n\n${a.instructions}`, payload: { name: a.name, role: a.role, instructions: a.instructions } }, signal);
         return text(ap.status === 'approved' ? `${a.name} ist eingestellt und kann ab sofort Aufgaben per hand_off bekommen.` : 'Die Einstellung wurde nicht bestätigt.');
       }) as any,
   );
@@ -827,7 +839,8 @@ function flushScheduledChat() {
     if (!db.agents.some((a) => a.id === m.agentId)) continue;
     const threadId = db.threads.some((t) => t.id === m.threadId) ? m.threadId : mainThread(m.agentId).id;
     if (m.wake) {
-      startRun(m.agentId, `[Erinnerung, die du dir selbst gesetzt hast]\n${m.text}\n\nTu jetzt, was du dir vorgenommen hast, und schreib dem Menschen das Ergebnis hier im Chat.`, { trigger: 'chat', by: 'Erinnerung', threadId, queue: true });
+      // Steht als Blase im Chat, deshalb in der Sprache des Menschen.
+      startRun(m.agentId, `${t('[Erinnerung, die du dir selbst gesetzt hast]')}\n${m.text}\n\n${t('Tu jetzt, was du dir vorgenommen hast, und schreib dem Menschen das Ergebnis hier im Chat.')}`, { trigger: 'chat', by: 'Erinnerung' /* m.by bleibt deutsch */, threadId, queue: true });
     } else {
       post({ agentId: m.agentId, from: 'agent', text: m.text, threadId, reminder: true });
     }
@@ -893,7 +906,8 @@ function routineTools(agent: Agent, run: Run, signal: AbortSignal, text: ToolTex
           who = findAgent(a.agent);
           if (!who) return text(`Kein eindeutiger Agent „${a.agent}“. Vorhanden: ${db.agents.map((x) => x.name).join(', ')}`);
         }
-        const before = `${r.name} · ${cadence(r)}${r.enabled ? '' : ' · pausiert'}`;
+        const paused = () => (r.enabled ? '' : ' · ' + t('pausiert'));
+        const before = `${r.name} · ${cadence(r)}${paused()}`;
         if (a.name?.trim()) r.name = a.name.trim().slice(0, 80);
         if (a.prompt !== undefined) r.prompt = a.prompt.trim();
         if (a.enabled !== undefined) r.enabled = a.enabled;
@@ -902,8 +916,8 @@ function routineTools(agent: Agent, run: Run, signal: AbortSignal, text: ToolTex
         else { delete r.every; delete r.until; }
         if (who) r.agentId = who.id;
         upsert('routines', fixRoutine(r));
-        const after = `${r.name} · ${cadence(r)}${r.enabled ? '' : ' · pausiert'}`;
-        log(agent.name, `ändert Automation: ${before} → ${after}`);
+        const after = `${r.name} · ${cadence(r)}${paused()}`;
+        log(agent.name, t('ändert Automation: {before} → {after}', { before, after }));
         live()?.attachments.push(routineCard(r));
         const next = r.enabled && r.nextAt ? ` Nächster Lauf: ${dateDe(r.nextAt)}.` : r.enabled ? '' : ' Sie ist pausiert und läuft erst wieder, wenn sie eingeschaltet wird.';
         return text(`Automation geändert: ${after}${r.agentId !== agent.id ? ` (führt ${nameOf(r.agentId)} aus)` : ''}.${next}`);
@@ -922,12 +936,12 @@ function routineTools(agent: Agent, run: Run, signal: AbortSignal, text: ToolTex
       async (a) => {
         const r = pick(a.routine);
         if (typeof r === 'string') return text(r);
-        const ap = await ask(agent, run, { kind: 'action', title: `Automation „${r.name}“ löschen?`, detail: a.reason ?? '', verb: 'Löschen', channel: 'Teamwerk · Automationen',
-          draft: `**${r.name}** · ${cadence(r)}${r.enabled ? '' : ' · pausiert'} · führt ${nameOf(r.agentId)} aus\n\n${r.prompt.slice(0, 3000)}` }, signal);
+        const ap = await ask(agent, run, { kind: 'action', title: t('Automation „{name}“ löschen?', { name: r.name }), detail: a.reason ?? '', verb: t('Löschen'), channel: t('Teamwerk · Automationen'),
+          draft: `**${r.name}** · ${cadence(r)}${r.enabled ? '' : ' · ' + t('pausiert')} · ${t('führt {name} aus', { name: nameOf(r.agentId) })}\n\n${r.prompt.slice(0, 3000)}` }, signal);
         if (ap.status !== 'approved') return text(`Nicht gelöscht.${ap.answer ? ' Hinweis: ' + ap.answer : ''}`);
         if (!db.routines.some((x) => x.id === r.id)) return text(`„${r.name}“ gibt es schon nicht mehr.`);
         remove('routines', r.id);
-        log(agent.name, `löscht Automation: ${r.name}`);
+        log(agent.name, t('löscht Automation: {name}', { name: r.name }));
         live()?.attachments.push(routineCard(r));
         return text(`Automation „${r.name}“ gelöscht.`);
       }),
@@ -954,18 +968,18 @@ function chiefTools(agent: Agent, text: ToolText) {
           const custom = db.settings.provider === 'custom' ? db.settings.custom.models : [];
           const id = MODELS.find((m) => m.id === w || m.label.toLowerCase() === w || m.label.toLowerCase().split(' ')[0] === w)?.id ?? custom.find((m) => m.toLowerCase() === w);
           if (!id) return text(`Unbekanntes Modell „${a.model}“. Möglich: ${[...MODELS.map((m) => m.label), ...custom].join(', ')}`);
-          target.model = id; changed.push(`Modell ${MODELS.find((m) => m.id === id)?.label ?? id}`);
+          target.model = id; changed.push(t('Modell {model}', { model: MODELS.find((m) => m.id === id)?.label ?? id }));
         }
         if (a.name?.trim()) {
           const nn = a.name.trim().slice(0, 40);
           if (db.agents.some((x) => x.id !== target.id && x.name.toLowerCase() === nn.toLowerCase())) return text(`Den Namen „${nn}“ hat schon ein anderer Agent.`);
-          changed.push(`Name „${nn}“`); target.name = nn;
+          changed.push(t('Name „{name}“', { name: nn })); target.name = nn;
         }
-        if (a.role?.trim()) { target.role = a.role.trim().slice(0, 200); changed.push('Aufgabe'); }
-        if (a.instructions?.trim()) { target.instructions = a.instructions.trim(); changed.push('Arbeitsanweisung'); }
+        if (a.role?.trim()) { target.role = a.role.trim().slice(0, 200); changed.push(t('Aufgabe')); }
+        if (a.instructions?.trim()) { target.instructions = a.instructions.trim(); changed.push(t('Arbeitsanweisung')); }
         if (!changed.length) return text('Nichts zu ändern. Gib mindestens ein Feld an.');
         upsert('agents', target);
-        log(agent.name, `ändert ${target.name}: ${changed.join(', ')}`);
+        log(agent.name, t('ändert {name}: {what}', { name: target.name, what: changed.join(', ') }));
         return text(`${target.name} geändert: ${changed.join(', ')}. Gilt ab dem nächsten Auftrag.`);
       }),
     tool('stop_agent', 'Hält die laufende Arbeit eines Agenten an und verwirft Aufträge, die bei ihm noch warten (wie „Anhalten“).',
@@ -975,7 +989,7 @@ function chiefTools(agent: Agent, text: ToolText) {
         if (!target) return text(`Kein eindeutiger Agent „${a.agent}“. Vorhanden: ${others()}`);
         if (!isBusy(target.id)) return text(`${target.name} arbeitet gerade an nichts.`);
         const dropped = stopRun(target.id);
-        log(agent.name, `hält ${target.name} an`);
+        log(agent.name, t('hält {name} an', { name: target.name }));
         return text(`${target.name} ist angehalten.${dropped ? ` ${dropped} wartende Aufträge verworfen.` : ''}`);
       }),
   ];
@@ -1006,7 +1020,7 @@ export function startRun(agentId: string, prompt: string, o: { trigger: Run['tri
     upsert('runs', run);
     // A group turn's prompt is Teamwerk talking to the agent; the group shows the conversation itself.
     if (o.trigger !== 'group') post({ agentId, threadId: thread.id, from: o.trigger === 'chat' ? 'user' : 'handoff', by: o.by, text: prompt, runId: run.id, ...(attachments.length ? { attachments } : {}), ...(o.reply ? { reply: { ...o.reply, text: short(o.reply.text, 280) } } : {}) });
-    if (o.trigger === 'chat') log(o.by ?? 'Du', `Auftrag an ${agent.name}: ${short(prompt, 120)}`);
+    if (o.trigger === 'chat') log(o.by ?? 'Du', t('Auftrag an {name}: {text}', { name: agent.name, text: short(prompt, 120) }));
     void exec(agent, run, `${stamp()}\n${full}`, o.depth ?? 0, thread);
     return run;
   };
@@ -1031,7 +1045,7 @@ export function instruct(agentId: string, text: string, by?: string): boolean {
   const ok = l.inject(`[Nachricht vom Menschen, während du arbeitest. Er sieht dir dabei auf deinem Bildschirm zu. Berücksichtige sie ab deinem nächsten Schritt.]\n${text}`);
   if (!ok) return false;
   post({ agentId, threadId: l.threadId, from: 'user', by, text, runId: l.runId });
-  log(by ?? 'Du', `Anweisung an ${db.agents.find((a) => a.id === agentId)?.name ?? 'Agent'} während der Arbeit: ${short(text, 120)}`);
+  log(by ?? 'Du', t('Anweisung an {name} während der Arbeit: {text}', { name: db.agents.find((a) => a.id === agentId)?.name ?? 'Agent', text: short(text, 120) }));
   return true;
 }
 
@@ -1040,7 +1054,7 @@ export function stopRun(agentId: string, keepQueue = false): number {
   const dropped = queues.get(agentId)?.length ?? 0;
   queues.delete(agentId);
   running.get(agentId)?.abort.abort();
-  if (dropped) log(db.agents.find((a) => a.id === agentId)?.name ?? 'Agent', `${dropped} wartende${dropped === 1 ? 'r Auftrag' : ' Aufträge'} verworfen`);
+  if (dropped) log(db.agents.find((a) => a.id === agentId)?.name ?? 'Agent', dropped === 1 ? t('1 wartender Auftrag verworfen') : t('{n} wartende Aufträge verworfen', { n: dropped }));
   return dropped;
 }
 
@@ -1078,7 +1092,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       threadId: thread.id,
       resolve: (rel) => (insideWorkspace(agent.id, rel) ? realish(path.resolve(workspaceOf(agent.id), rel)) : null),
       approveSend: async (a) => {
-        const ap = await ask(agent, run, { kind: 'action', title: a.title, detail: a.detail, verb: 'Senden', channel: a.channel, draft: a.draft.slice(0, 20000) }, abort.signal);
+        const ap = await ask(agent, run, { kind: 'action', title: a.title, detail: a.detail, verb: t('Senden'), channel: a.channel, draft: a.draft.slice(0, 20000) }, abort.signal);
         return { ok: ap.status === 'approved', note: ap.answer };
       },
     });
@@ -1095,7 +1109,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         resolve: (rel) => (insideWorkspace(agent.id, rel) ? realish(path.resolve(workspaceOf(agent.id), rel)) : null),
         onFile: (rel) => { if (!live.attachments.some((x) => x.kind === 'file' && x.path === rel)) live.attachments.push({ kind: 'file', name: path.posix.basename(rel), path: rel }); },
         approveSend: async (a) => {
-          const ap = await ask(agent, run, { kind: 'action', title: a.title, detail: a.detail, verb: 'Senden', channel: a.channel, draft: a.draft.slice(0, 20000) }, abort.signal);
+          const ap = await ask(agent, run, { kind: 'action', title: a.title, detail: a.detail, verb: t('Senden'), channel: a.channel, draft: a.draft.slice(0, 20000) }, abort.signal);
           return { ok: ap.status === 'approved', note: ap.answer };
         },
       });
@@ -1169,7 +1183,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       // Connector tools: name and description from the server, so the card says what the call does (and whether it only reads).
       const c = m ? cons.get(m.key) : undefined;
       const conId = mc?.id ?? c?.con.id;
-      const info = mc ? { title: MAIL_TOOLS[m!.tool]?.label ?? humanize(m!.tool), description: '', readOnly: MAIL_TOOLS[m!.tool]?.effect === 'read', destructive: false }
+      const info = mc ? { title: MAIL_TOOLS[m!.tool] ? t(MAIL_TOOLS[m!.tool].label) : humanize(m!.tool), description: '', readOnly: MAIL_TOOLS[m!.tool]?.effect === 'read', destructive: false }
         : m && c ? await toolInfo(c.con, c.headers, m.tool) : undefined;
       const effect = info?.readOnly ? 'read' as const : info?.destructive ? 'destructive' as const : undefined;
       // „Immer erlauben“ for a whole connection, stored per agent (not per tool, so a new chat using another tool of it doesn't ask again).
@@ -1231,13 +1245,13 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       if (m.type === 'system' && m.subtype === 'compact_boundary') {
         const meta = m.compact_metadata ?? {};
         console.log(`[kontext] ${agent.name}: Verlauf zusammengefasst (${meta.trigger ?? '?'}, ${meta.pre_tokens ?? '?'} → ${meta.post_tokens ?? '?'} Tokens)`);
-        post({ agentId: agent.id, threadId: thread.id, from: 'system', text: 'Älterer Verlauf zusammengefasst, damit jede Nachricht schlank bleibt. Das Wichtigste bleibt im Gedächtnis.', runId: run.id });
+        post({ agentId: agent.id, threadId: thread.id, from: 'system', text: t('Älterer Verlauf zusammengefasst, damit jede Nachricht schlank bleibt. Das Wichtigste bleibt im Gedächtnis.'), runId: run.id });
       } else if (m.type === 'stream_event' && !m.parent_tool_use_id) {
         const ev = m.event;
         if (ev.type === 'message_start' && live.text) { live.text += '\n\n'; }
         if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { live.text += ev.delta.text; push(); }
       } else if (m.type === 'assistant' && !m.parent_tool_use_id) {
-        if (m.error) { err = ERR[m.error] ?? `Fehler: ${m.error}`; noteRun(false, m.error, err); }
+        if (m.error) { err = ERR[m.error] ? t(ERR[m.error]) : t('Fehler: {msg}', { msg: m.error }); noteRun(false, m.error, err); }
         const u = m.message?.usage;
         if (u) thread.ctx = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0);
         for (const b of m.message?.content ?? []) if (b.type === 'tool_use' && b.name !== 'ToolSearch') {
@@ -1270,18 +1284,18 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         if (m.session_id) thread.sessionId = m.session_id;
         // Grundlast messen, solange die Sitzung offen ist (lokale Schätzung, kein API-Aufruf).
         const base = await Promise.race([q.getContextUsage({ detail: 'summary' }).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
-        if (base) thread.ctxBase = baseOf(base, (key) => (key === 'team' ? 'Teamwerk-Werkzeuge' : key === PC ? 'Eigener Rechner' : key === AGENT_MAIL_KEY ? 'Eigene E-Mail' : mails.get(key)?.name ?? cons.get(key)?.con.name ?? key), (key) => key === 'team' || key === PC);
+        if (base) thread.ctxBase = baseOf(base, (key) => (key === 'team' ? t('Teamwerk-Werkzeuge') : key === PC ? t('Eigener Rechner') : key === AGENT_MAIL_KEY ? t('Eigene E-Mail') : mails.get(key)?.name ?? cons.get(key)?.con.name ?? key), (key) => key === 'team' || key === PC);
         close();
         // A later turn (an instruction that came in as the answer was being written) has the whole context and answers in full.
         if (m.subtype === 'success' && !m.is_error) { final = m.result || final; noteRun(true); }
-        else err ||= m.subtype === 'error_max_turns' ? 'Der Lauf wurde nach zu vielen Schritten beendet.' : short(m.result ?? (m.errors ?? []).join(' ') ?? m.subtype, 300) || 'Der Lauf ist fehlgeschlagen.';
+        else err ||= m.subtype === 'error_max_turns' ? t('Der Lauf wurde nach zu vielen Schritten beendet.') : short(m.result ?? (m.errors ?? []).join(' ') ?? m.subtype, 300) || t('Der Lauf ist fehlgeschlagen.');
       }
     }
   } catch (e: any) {
     if (!abort.signal.aborted) err ||= short(e?.message ?? e, 300);
   } finally { close(); }
   if (pending) clearTimeout(pending);
-  if (err && !final && builtin.includes('Bash') && /sandbox/i.test(err) && /unavailable|not available|bubblewrap|bwrap|socat|dependenc|unsupported/i.test(err)) err = SANDBOX_MISSING;
+  if (err && !final && builtin.includes('Bash') && /sandbox/i.test(err) && /unavailable|not available|bubblewrap|bwrap|socat|dependenc|unsupported/i.test(err)) err = t(SANDBOX_MISSING);
   const stopped = abort.signal.aborted;
   if (err && thread.sessionId && !final && /conversation|session/i.test(err)) { thread.sessionId = undefined; thread.ctx = undefined; }
   // [[Reaktion: 👍]] instead of an empty "Okay": the emoji goes onto the message that started the run.
@@ -1300,14 +1314,14 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   const alive = db.agents.find((a) => a.id === agent.id);
   if (alive && (text || live.attachments.length)) post({ agentId: agent.id, threadId: thread.id, from: 'agent', text, runId: run.id, steps: run.steps, attachments: live.attachments });
   // In a group the round says it was stopped, once for everyone.
-  if (alive && stopped && !thread.groupId) post({ agentId: agent.id, threadId: thread.id, from: 'system', text: 'Angehalten.', runId: run.id });
+  if (alive && stopped && !thread.groupId) post({ agentId: agent.id, threadId: thread.id, from: 'system', text: t('Angehalten.'), runId: run.id });
   else if (alive && err && !final) post({ agentId: agent.id, threadId: thread.id, from: 'system', text: err, runId: run.id, error: true });
   upsert('runs', run);
   if (alive) upsert('agents', alive);
   if (db.threads.includes(thread)) upsert('threads', thread);
   emit({ type: 'delta', agentId: agent.id, text: null });
   if (alive) void chatRunEnded({ agent, run, thread, text, reaction: asked ? reaction : undefined, attachments: live.attachments, error: err && !final ? err : undefined, stopped });
-  log(agent.name, run.status === 'done' ? `fertig: ${run.title}` : run.status === 'stopped' ? `angehalten: ${run.title}` : `Fehler: ${short(err, 120)}`);
+  log(agent.name, run.status === 'done' ? t('fertig: {title}', { title: run.title }) : run.status === 'stopped' ? t('angehalten: {title}', { title: run.title }) : t('Fehler: {msg}', { msg: short(err, 120) }));
   save();
   if (thread.groupId) { try { groupHooks.ended?.({ thread, run, text, done: groupDone }); } catch (e) { console.error('Gruppenchat:', e); } }
   if (run.reportTo && alive) reportBack(agent, run, text, err && !final ? err : undefined, stopped);
@@ -1333,21 +1347,23 @@ function baseOf(u: any, label: (serverKey: string) => string, loaded: (serverKey
 const MAX_ROUNDS = 12;
 /** Ein Kollege ist mit seinem Teil einer Aufgabe fertig: Sein Ergebnis geht in das Aufgaben-Gespräch zurück, und der Besitzer macht mit dem Plan weiter. */
 function reportBack(from: Agent, run: Run, text: string, err: string | undefined, stopped: boolean) {
-  const t = db.threads.find((x) => x.id === run.reportTo && x.task);
-  const owner = t && db.agents.find((a) => a.id === t.agentId);
-  if (!t || !owner || owner.id === from.id) return;
-  const rounds = (t.task!.rounds ?? 0) + 1;
-  t.task = { ...t.task!, rounds };
-  upsert('threads', t);
-  const body = stopped ? `${from.name} wurde angehalten, bevor der Teil fertig war.${text ? `\n\nBis dahin:\n${text}` : ''}`
-    : err ? `${from.name} konnte den Teil nicht abschließen: ${err}`
-    : text || `${from.name} ist fertig, hat aber keinen Text zurückgegeben. Dateien liegen in ${from.name}s Arbeitsordner.`;
+  const th = db.threads.find((x) => x.id === run.reportTo && x.task);
+  const owner = th && db.agents.find((a) => a.id === th.agentId);
+  if (!th || !owner || owner.id === from.id) return;
+  const rounds = (th.task!.rounds ?? 0) + 1;
+  th.task = { ...th.task!, rounds };
+  upsert('threads', th);
+  // Steht als Blase im Aufgaben-Gespräch, deshalb in der Sprache des Menschen.
+  const body = stopped ? `${t('{name} wurde angehalten, bevor der Teil fertig war.', { name: from.name })}${text ? `\n\n${t('Bis dahin:')}\n${text}` : ''}`
+    : err ? t('{name} konnte den Teil nicht abschließen: {err}', { name: from.name, err })
+    : text || t('{name} ist fertig, hat aber keinen Text zurückgegeben. Dateien liegen in {name}s Arbeitsordner.', { name: from.name });
+  const by = `Übergabe von ${from.name}`; // deutsch: Oberfläche wertet m.by aus
   if (rounds > MAX_ROUNDS) {
-    post({ agentId: owner.id, threadId: t.id, from: 'handoff', by: `Übergabe von ${from.name}`, text: body });
-    post({ agentId: owner.id, threadId: t.id, from: 'system', text: `Schon ${MAX_ROUNDS} Rückmeldungen in dieser Aufgabe. ${owner.name} macht erst weiter, wenn du schreibst.` });
+    post({ agentId: owner.id, threadId: th.id, from: 'handoff', by, text: body });
+    post({ agentId: owner.id, threadId: th.id, from: 'system', text: t('Schon {n} Rückmeldungen in dieser Aufgabe. {name} macht erst weiter, wenn du schreibst.', { n: MAX_ROUNDS, name: owner.name }) });
     return;
   }
-  startRun(owner.id, body, { trigger: 'handoff', by: `Übergabe von ${from.name}`, threadId: t.id, queue: true, context: `[Ergebnis von ${from.name} zu einem Schritt deiner Aufgabe. Hake ihn mit set_plan ab und mach mit dem Plan weiter. Ist alles fertig, liefere das Endergebnis.]` });
+  startRun(owner.id, body, { trigger: 'handoff', by, threadId: th.id, queue: true, context: `[Ergebnis von ${from.name} zu einem Schritt deiner Aufgabe. Hake ihn mit set_plan ab und mach mit dem Plan weiter. Ist alles fertig, liefere das Endergebnis.]` });
 }
 
 /** Runs and approvals that were open when the server stopped cannot continue. */

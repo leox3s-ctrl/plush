@@ -6,9 +6,9 @@ import UIKit
 enum AppIcons {
     /// id → Name im Asset-Katalog (nil = Haupt-Icon)
     static let all: [(id: String, label: String, asset: String?)] = [
-        ("werkstueck", "Plüsch", nil), // id bleibt, damit gespeicherte Auswahl gilt
-        ("hell", "Hell", "AppIcon-Hell"),
-        ("glut", "Glut", "AppIcon-Glut"),
+        ("werkstueck", L("Plüsch", "Plush"), nil), // id bleibt, damit gespeicherte Auswahl gilt
+        ("hell", L("Hell", "Light"), "AppIcon-Hell"),
+        ("glut", L("Glut", "Ember"), "AppIcon-Glut"),
         ("team", "Team", "AppIcon-Team"),
     ]
 
@@ -18,8 +18,8 @@ enum AppIcons {
     }
 
     static func set(_ id: String) async throws {
-        guard let icon = all.first(where: { $0.id == id }) else { throw AppError("Dieses Symbol gibt es nicht.") }
-        guard UIApplication.shared.supportsAlternateIcons else { throw AppError("Dieses Gerät kann das App-Symbol nicht wechseln.") }
+        guard let icon = all.first(where: { $0.id == id }) else { throw AppError(L("Dieses Symbol gibt es nicht.", "This icon doesn't exist.")) }
+        guard UIApplication.shared.supportsAlternateIcons else { throw AppError(L("Dieses Gerät kann das App-Symbol nicht wechseln.", "This device can't change the app icon.")) }
         guard UIApplication.shared.alternateIconName != icon.asset else { return }
         try await UIApplication.shared.setAlternateIconName(icon.asset)
     }

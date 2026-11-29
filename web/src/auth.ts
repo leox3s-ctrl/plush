@@ -1,4 +1,4 @@
-import { lang } from './i18n';
+import { lang, t } from './i18n';
 import { createClient, type AuthError, type EmailOtpType, type Session } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
 import { clearSnapshot } from './snapshot';
@@ -74,8 +74,10 @@ const MSG: Record<string, string> = {
   refresh_token_not_found: 'Deine Sitzung ist abgelaufen. Melde dich neu an.',
   refresh_token_already_used: 'Deine Sitzung ist abgelaufen. Melde dich neu an.',
 };
+/** Übersetzter Text zu einem Supabase-Fehlercode (undefined, wenn unbekannt). */
+const msgOf = (code: string) => (MSG[code] ? t(MSG[code]) : undefined);
 export const authMessage = (e: AuthError | Error | null | undefined) =>
-  !e ? '' : MSG[(e as AuthError).code ?? ''] ?? (/fetch|network/i.test(e.message) ? 'Die Anmeldung ist gerade nicht erreichbar. Prüf deine Verbindung.' : e.message);
+  !e ? '' : msgOf((e as AuthError).code ?? '') ?? (/fetch|network/i.test(e.message) ? t('Die Anmeldung ist gerade nicht erreichbar. Prüf deine Verbindung.') : e.message);
 
 /** Liest Rückkehr-Links aus den Mails aus und räumt die Adresse danach auf. */
 async function consumeUrl() {
@@ -93,7 +95,7 @@ async function consumeUrl() {
   if (err) {
     clean();
     const desc = q.get('error_description') ?? hq.get('error_description');
-    set({ notice: { kind: 'err', text: MSG[err] ?? desc ?? 'Der Link hat nicht funktioniert. Fordere einen neuen an.' } });
+    set({ notice: { kind: 'err', text: msgOf(err) ?? desc ?? t('Der Link hat nicht funktioniert. Fordere einen neuen an.') } });
     return;
   }
   const { error } = tokenHash && type
@@ -102,11 +104,11 @@ async function consumeUrl() {
   clean();
   if (error) {
     // Bei der Bestätigung ist die Adresse serverseitig meist schon bestätigt, nur die Sitzung fehlt (anderer Browser).
-    set({ notice: { kind: 'err', text: recovery ? authMessage(error) : 'Falls deine E-Mail bestätigt wurde, kannst du dich jetzt anmelden. Sonst fordere einen neuen Link an.' } });
+    set({ notice: { kind: 'err', text: recovery ? authMessage(error) : t('Falls deine E-Mail bestätigt wurde, kannst du dich jetzt anmelden. Sonst fordere einen neuen Link an.') } });
     return;
   }
   if (recovery) set({ mode: 'recovery' });
-  else if (code || tokenHash) set({ notice: { kind: 'ok', text: 'E-Mail bestätigt. Willkommen bei Teamwerk.' } });
+  else if (code || tokenHash) set({ notice: { kind: 'ok', text: t('E-Mail bestätigt. Willkommen bei Teamwerk.') } });
 }
 
 /** Kam die Seite aus der iPhone-App nach dem QR-Code am PC (?pair=)? Code einlösen und damit anmelden (server/pair.ts). */
@@ -116,10 +118,10 @@ async function consumePair() {
   history.replaceState(null, '', location.pathname + (location.hash.startsWith('#/') ? location.hash : ''));
   const r = await fetch(`/api/pair/${encodeURIComponent(code)}`, { method: 'POST' });
   const j = (await r.json().catch(() => ({}))) as { error?: string; tokenHash?: string };
-  if (!r.ok) { set({ notice: { kind: 'err', text: j.error ?? 'Der QR-Code hat nicht funktioniert. Lass dir am PC einen neuen zeigen.' } }); return; }
+  if (!r.ok) { set({ notice: { kind: 'err', text: j.error ?? t('Der QR-Code hat nicht funktioniert. Lass dir am PC einen neuen zeigen.') } }); return; }
   if (!j.tokenHash) return; // Ohne Service-Role-Key bringt der Code nur die Adresse mit.
   const { error } = await sb!.auth.verifyOtp({ token_hash: j.tokenHash, type: 'magiclink' });
-  set({ notice: error ? { kind: 'err', text: authMessage(error) } : { kind: 'ok', text: 'Mit dem PC verbunden. Du bist angemeldet.' } });
+  set({ notice: error ? { kind: 'err', text: authMessage(error) } : { kind: 'ok', text: t('Mit dem PC verbunden. Du bist angemeldet.') } });
 }
 
 export async function initAuth() {

@@ -1,0 +1,5 @@
+/* Deutscher App-Name und Berechtigungstexte (Englisch: en.lproj). */
+"CFBundleDisplayName" = "Teamwerk";
+"CFBundleName" = "Teamwerk";
+"NSMicrophoneUsageDescription" = "Für Sprachnachrichten an deine Agenten.";
+"NSCameraUsageDescription" = "Zum Scannen des QR-Codes am PC und für Fotos, die du deinen Agenten schickst.";

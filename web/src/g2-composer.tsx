@@ -9,6 +9,7 @@ import { agentModeOpts, modeOf, modeLabel, setAgentMode } from './freiraum';
 import { actionGroups, filterGroups, flat, ActionList, setActiveComposer, vw, type ComposerHook, type Act } from './g2-actions';
 import { agentPath } from './threads';
 import { lookOf, modelName, clockS } from './shell';
+import { t, tn, locale } from './i18n';
 
 /* Das Eingabefeld als Zentrale (breite Ansicht): @ für Agenten, / für Aktionen, Büroklammer für Dateien und Dienste,
    Chips für Empfänger, Freiraum und Modell. Arbeitet der Agent, läuft ein feiner Rand ums Feld; wartet eine Freigabe,
@@ -37,7 +38,7 @@ export type G2ComposerProps = {
 
 type Pop = { kind: 'at' | 'slash' | 'clip'; q: string; start: number };
 type Menu = 'to' | 'mode' | 'model' | null;
-const STL: Record<string, string> = { running: 'arbeitet', waiting: 'braucht dich', error: 'blockiert', done: 'fertig', idle: 'bereit' };
+const STL: Record<string, string> = { running: t('arbeitet'), waiting: t('braucht dich'), error: t('blockiert'), done: t('fertig'), idle: t('bereit') };
 
 function useTick(on: boolean) {
   const [n, setN] = useState(Date.now());
@@ -104,7 +105,7 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
 
   /* ---------- Sprachnachricht ---------- */
   // Zwei Bilder warten: das Feld kommt erst zurück, wenn die Aufnahmeleiste weg ist.
-  const intoField = (t: string) => { setText((x) => (x ? x.replace(/\s*$/, ' ') : '') + t); requestAnimationFrame(() => requestAnimationFrame(() => ta.current?.focus())); };
+  const intoField = (txt: string) => { setText((x) => (x ? x.replace(/\s*$/, ' ') : '') + txt); requestAnimationFrame(() => requestAnimationFrame(() => ta.current?.focus())); };
   const voiceDone = (sendIt: boolean) => vr.finish(sendIt, async (v) => {
     if (!sendIt || !v.path) return intoField(v.text);
     const ok = await onSend(v.text, att.files.map((f) => f.path), { path: v.path, ms: v.ms });
@@ -114,34 +115,34 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
 
   /* ---------- Senden ---------- */
   const closeAll = () => { setPop(null); setMenu(null); };
-  const send = async (t = text) => {
-    const body = t.trim();
+  const send = async (txt = text) => {
+    const body = txt.trim();
     // Wartet hier eine Anfrage: leer + Enter gibt frei; Text ist bei Fragen die Antwort, sonst ein Änderungswunsch.
     if (ask) {
       if (!body) { if (ask.kind !== 'question') void decideApproval(ask, 'approve'); else ta.current?.focus(); return; }
       const r = await decideApproval(ask, ask.kind === 'question' ? 'approve' : 'deny', body);
-      if (r) { setText(''); toast(ask.kind === 'question' ? `Antwort an ${agent.name} geschickt.` : `${agent.name} bekommt deinen Hinweis und macht es anders.`); }
+      if (r) { setText(''); toast(ask.kind === 'question' ? t('Antwort an {name} geschickt.', { name: agent.name }) : t('{name} bekommt deinen Hinweis und macht es anders.', { name: agent.name })); }
       return;
     }
     if (!body) return;
     if (home && tags.length > 1) { onGroup?.(tags, body); return; }
-    if (att.loading || vr.busy) { toast(vr.busy ? 'Die Sprachnachricht wird noch verschriftet.' : 'Warte kurz, die Datei lädt noch hoch.'); return; }
+    if (att.loading || vr.busy) { toast(vr.busy ? t('Die Sprachnachricht wird noch verschriftet.') : t('Warte kurz, die Datei lädt noch hoch.')); return; }
     // Arbeitet der Agent in diesem Chat: nachsteuern statt warten. Die Anweisung geht in den laufenden Auftrag.
     if (busyHere) {
-      if (att.files.length) { toast('Dateien gehen erst mit dem nächsten Auftrag mit. Schick sie, sobald er fertig ist.'); return; }
+      if (att.files.length) { toast(t('Dateien gehen erst mit dem nächsten Auftrag mit. Schick sie, sobald er fertig ist.')); return; }
       // Eine vorbereitete Antwort geht als Zitat mit, damit der Agent weiß, worauf sich das bezieht.
-      const r = await act(call<{ how?: string }>('POST', `/agents/${agent.id}/instruct`, { text: reply ? `Zu ${reply.who === 'Du' ? 'meiner Nachricht' : 'deiner Nachricht'}: „${reply.text}“\n\n${body}` : body }));
-      if (r) { setText(''); clearReply?.(); toast(r.how === 'live' ? `${agent.name} liest es beim nächsten Schritt.` : `Kommt dran, sobald ${agent.name} fertig ist.`); }
+      const r = await act(call<{ how?: string }>('POST', `/agents/${agent.id}/instruct`, { text: reply ? `${reply.who === 'Du' ? t('Zu meiner Nachricht: „{text}“', { text: reply.text }) : t('Zu deiner Nachricht: „{text}“', { text: reply.text })}\n\n${body}` : body }));
+      if (r) { setText(''); clearReply?.(); toast(r.how === 'live' ? t('{name} liest es beim nächsten Schritt.', { name: agent.name }) : t('Kommt dran, sobald {name} fertig ist.', { name: agent.name })); }
       return;
     }
-    if (busy) { toast(elsewhere ? `${agent.name} arbeitet gerade in „${elsewhere}“. Schick den Auftrag, sobald das fertig ist.` : `${agent.name} arbeitet gerade. Schick den Auftrag, sobald das fertig ist.`); return; }
+    if (busy) { toast(elsewhere ? t('{name} arbeitet gerade in „{chat}“. Schick den Auftrag, sobald das fertig ist.', { name: agent.name, chat: elsewhere }) : t('{name} arbeitet gerade. Schick den Auftrag, sobald das fertig ist.', { name: agent.name })); return; }
     const ok = await onSend(body, att.files.map((f) => f.path));
     if (ok) { setText(''); att.clearSent(); closeAll(); if (home) setTags([]); }
   };
-  const stop = () => act(call<{ dropped: number }>('POST', `/agents/${agent.id}/stop`)).then((r) => { if (r) toast(r.dropped ? `Angehalten. ${r.dropped} ${r.dropped === 1 ? 'wartender Auftrag' : 'wartende Aufträge'} verworfen.` : `${agent.name} ist angehalten.`); });
+  const stop = () => act(call<{ dropped: number }>('POST', `/agents/${agent.id}/stop`)).then((r) => { if (r) toast(r.dropped ? tn(r.dropped, 'Angehalten. {n} wartender Auftrag verworfen.', 'Angehalten. {n} wartende Aufträge verworfen.') : t('{name} ist angehalten.', { name: agent.name })); });
 
   /* ---------- Schnittstellen nach außen ---------- */
-  if (api) (api as { current: ComposerApi | null }).current = { fill: (t) => { setText(t); ta.current?.focus(); }, send: (t) => void send(t), upload: att.upload, drag: setDrag, focus: () => ta.current?.focus() };
+  if (api) (api as { current: ComposerApi | null }).current = { fill: (x) => { setText(x); ta.current?.focus(); }, send: (x) => void send(x), upload: att.upload, drag: setDrag, focus: () => ta.current?.focus() };
   const hook = useRef<ComposerHook | null>(null);
   useEffect(() => {
     const h: ComposerHook = { agent, fill: (t) => { setText(t); requestAnimationFrame(() => { const e = ta.current; if (e) { e.focus(); e.setSelectionRange(t.length, t.length); } }); }, voice: () => void vr.start(), pick: () => picker.current?.click() };
@@ -189,12 +190,12 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   const atItems: Act[] = !pop || pop.kind !== 'at' ? [] : [
     ...s.agents.filter((a) => (home || a.id !== agent.id) && (!pop.q || a.name.toLowerCase().includes(pop.q.toLowerCase()) || a.role.toLowerCase().includes(pop.q.toLowerCase()))).map((a): Act => {
       const look = lookOf(s, a);
-      return { id: a.id, agent: a, label: a.name, sub: a.isChief ? 'Koordination · verteilt Aufträge' : a.role, badge: STL[look], tone: look === 'waiting' ? 'acc' : look === 'error' ? 'bad' : undefined, run: () => pickAgent(a) };
+      return { id: a.id, agent: a, label: a.name, sub: a.isChief ? t('Koordination · verteilt Aufträge') : a.role, badge: STL[look], tone: look === 'waiting' ? 'acc' : look === 'error' ? 'bad' : undefined, run: () => pickAgent(a) };
     }),
-    ...(home ? (s.groups ?? []).filter((g) => !pop.q || g.title.toLowerCase().includes(pop.q.toLowerCase())).map((g): Act => ({ id: 'g:' + g.id, icon: 'chat', label: g.title, sub: 'Gruppenchat öffnen', run: () => go('g/' + g.id) })) : []),
-    ...(!pop.q ? [{ id: 'hire', icon: 'plus', label: 'Agent einstellen', sub: 'Vorlage oder eigene Stelle', run: () => go('hire') }] : []),
+    ...(home ? (s.groups ?? []).filter((g) => !pop.q || g.title.toLowerCase().includes(pop.q.toLowerCase())).map((g): Act => ({ id: 'g:' + g.id, icon: 'chat', label: g.title, sub: t('Gruppenchat öffnen'), run: () => go('g/' + g.id) })) : []),
+    ...(!pop.q ? [{ id: 'hire', icon: 'plus', label: t('Agent einstellen'), sub: t('Vorlage oder eigene Stelle'), run: () => go('hire') }] : []),
   ];
-  const atGroups = atItems.length ? [{ title: home ? 'Agenten · wer soll ran? Mehrere = Gruppenchat' : 'Kollegen dazuholen', items: atItems }] : [];
+  const atGroups = atItems.length ? [{ title: home ? t('Agenten · wer soll ran? Mehrere = Gruppenchat') : t('Kollegen dazuholen'), items: atItems }] : [];
   const slashGroups = pop?.kind === 'slash' ? filterGroups(actionGroups(s, { agent: home ? undefined : agent }), pop.q) : [];
   const groups = pop?.kind === 'at' ? atGroups : slashGroups;
   const items = flat(groups);
@@ -213,15 +214,15 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   // iPhone: kurzer Platzhalter, der Rest steht in den Fenstern zu @ und /.
   const slim = useNarrow();
   const tagged = tags.map((id) => s.agents.find((a) => a.id === id)).filter((a): a is AgentT => !!a);
-  const placeholder = ask ? (ask.kind === 'question' ? (ask.options?.length ? 'Oder eigene Antwort schreiben …' : `Antwort an ${agent.name} …`) : `Oder sag ${agent.name}, was anders sein soll …`)
-    : working ? `${agent.name} arbeitet. Du kannst trotzdem schreiben und nachsteuern …`
-      : slim ? (home ? 'Schreib deinem Team …' : `Antwort an ${agent.name} …`)
-        : home ? 'Schreib deinem Team … @ für Agenten, / für Aktionen' : `Antwort an ${agent.name} … @ holt Kollegen dazu, / für Aktionen`;
+  const placeholder = ask ? (ask.kind === 'question' ? (ask.options?.length ? t('Oder eigene Antwort schreiben …') : t('Antwort an {name} …', { name: agent.name })) : t('Oder sag {name}, was anders sein soll …', { name: agent.name }))
+    : working ? t('{name} arbeitet. Du kannst trotzdem schreiben und nachsteuern …', { name: agent.name })
+      : slim ? (home ? t('Schreib deinem Team …') : t('Antwort an {name} …', { name: agent.name }))
+        : home ? t('Schreib deinem Team … @ für Agenten, / für Aktionen') : t('Antwort an {name} … @ holt Kollegen dazu, / für Aktionen', { name: agent.name });
   const steps = run?.steps ?? [];
   const nav = asks.length > 1 ? (
-    <span className="g2-asknav"><span className="faint">· {Math.min(askI, asks.length - 1) + 1} von {asks.length} offen</span>
-      <button className="g2-ib sm" title="Vorige" aria-label="Vorige Anfrage" onClick={() => setAskI((askI - 1 + asks.length) % asks.length)}><Icon n="chev" size={14} /></button>
-      <button className="g2-ib sm flip" title="Nächste" aria-label="Nächste Anfrage" onClick={() => setAskI((askI + 1) % asks.length)}><Icon n="chev" size={14} /></button>
+    <span className="g2-asknav"><span className="faint">· {t('{i} von {n} offen', { i: Math.min(askI, asks.length - 1) + 1, n: asks.length })}</span>
+      <button className="g2-ib sm" title={t('Vorige')} aria-label={t('Vorige Anfrage')} onClick={() => setAskI((askI - 1 + asks.length) % asks.length)}><Icon n="chev" size={14} /></button>
+      <button className="g2-ib sm flip" title={t('Nächste')} aria-label={t('Nächste Anfrage')} onClick={() => setAskI((askI + 1) % asks.length)}><Icon n="chev" size={14} /></button>
     </span>) : null;
   const look = lookOf(s, agent);
   const others = s.agents.filter((a) => a.id !== agent.id && statusOf(s, a.id) === 'running');
@@ -244,23 +245,23 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
           <div className="g2-livepanel">
             <div className="g2-lp-head">
               <Bot color={agent.color} seed={agent.id} size={28} status="running" />
-              <div className="grow"><b>{agent.name} · {run!.title}</b><small>läuft seit {clockS(now - run!.startedAt)} · Freiraum „{modeLabel(modeOf(s, agent))}“ · {modelName(s, agent.model)}</small></div>
-              {agent.tools.includes('computer') && <button className="g2-btn" onClick={() => go(`a/${agent.id}/screen`)}><Icon n="laptop" size={14} />Bildschirm</button>}
-              <button className="g2-btn" onClick={() => void stop()}><Icon n="stop" size={14} />Anhalten</button>
+              <div className="grow"><b>{agent.name} · {run!.title}</b><small>{t('läuft seit {time}', { time: clockS(now - run!.startedAt) })} · {t('Freiraum „{mode}“', { mode: modeLabel(modeOf(s, agent)) })} · {modelName(s, agent.model)}</small></div>
+              {agent.tools.includes('computer') && <button className="g2-btn" onClick={() => go(`a/${agent.id}/screen`)}><Icon n="laptop" size={14} />{t('Bildschirm')}</button>}
+              <button className="g2-btn" onClick={() => void stop()}><Icon n="stop" size={14} />{t('Anhalten')}</button>
             </div>
             <ul className="g2-lp-steps">
               {steps.slice(-6).map((x, i, arr) => {
                 const cur = i === arr.length - 1;
                 return <li key={x.ts + x.label} className={cur ? 'now' : 'done'}><span className="st">{cur ? <i className="g2-spin" /> : <Icon n={x.ok === false ? 'x' : 'check'} size={13} />}</span><span className="grow">{x.label}</span><time>{clockS(x.ts - run!.startedAt)}</time></li>;
               })}
-              {!steps.length && <li className="now"><span className="st"><i className="g2-spin" /></span><span className="grow">Fängt an …</span></li>}
+              {!steps.length && <li className="now"><span className="st"><i className="g2-spin" /></span><span className="grow">{t('Fängt an …')}</span></li>}
             </ul>
             <div className="g2-lp-foot">
-              {(others.length > 0 || nextRoutine) && <span>Im Hintergrund außerdem:</span>}
-              {others.slice(0, 3).map((a) => <button key={a.id} className="bg" onClick={() => go(agentPath(s, a.id))}><Bot color={a.color} seed={a.id} size={16} status="running" />{a.name} arbeitet</button>)}
-              {nextRoutine && <button className="bg" onClick={() => vw('automationen')}><Icon n="clock" size={13} />„{nextRoutine.name}“ {new Date(nextRoutine.nextAt!).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</button>}
+              {(others.length > 0 || nextRoutine) && <span>{t('Im Hintergrund außerdem:')}</span>}
+              {others.slice(0, 3).map((a) => <button key={a.id} className="bg" onClick={() => go(agentPath(s, a.id))}><Bot color={a.color} seed={a.id} size={16} status="running" />{t('{name} arbeitet', { name: a.name })}</button>)}
+              {nextRoutine && <button className="bg" onClick={() => vw('automationen')}><Icon n="clock" size={13} />{t('„{name}“', { name: nextRoutine.name })} {new Date(nextRoutine.nextAt!).toLocaleString(locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</button>}
               <span className="grow" />
-              <button className="g2-btn ghost" onClick={() => vw('laeufe/' + run!.id)}>Lauf ansehen <Icon n="arrow" size={13} /></button>
+              <button className="g2-btn ghost" onClick={() => vw('laeufe/' + run!.id)}>{t('Lauf ansehen')} <Icon n="arrow" size={13} /></button>
             </div>
           </div>
         )}
@@ -270,26 +271,26 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); }}
           onDrop={(e) => { setDrag(false); if (e.dataTransfer.files.length) { e.preventDefault(); att.upload(e.dataTransfer.files); } }}>
           <Trace host={box} on={working} />
-          {drag && <div className="g2-drop" aria-hidden="true"><Icon n="file" size={18} /><b>Loslassen zum Anhängen</b><span>bis zu {MAX_FILES} Dateien, je 10 MB</span></div>}
+          {drag && <div className="g2-drop" aria-hidden="true"><Icon n="file" size={18} /><b>{t('Loslassen zum Anhängen')}</b><span>{t('bis zu {n} Dateien, je 10 MB', { n: MAX_FILES })}</span></div>}
           {working && (
             <button className={'g2-live' + (live ? ' open' : '')} onClick={() => setLive(!live)} aria-expanded={live}>
               <i className="g2-spin" /><Bot color={agent.color} seed={agent.id} size={16} status="running" /><b>{agent.name}</b>
-              <span className="g2-live-t">{steps.at(-1)?.label ?? 'fängt an …'}</span>
-              <span className="faint">· {steps.length} {steps.length === 1 ? 'Schritt' : 'Schritte'} · {clockS(now - run!.startedAt)}</span>
-              <span className="grow" /><span className="faint">Details</span><Icon n="chev" size={13} />
+              <span className="g2-live-t">{steps.at(-1)?.label ?? t('fängt an …')}</span>
+              <span className="faint">· {tn(steps.length, '{n} Schritt', '{n} Schritte')} · {clockS(now - run!.startedAt)}</span>
+              <span className="grow" /><span className="faint">{t('Details')}</span><Icon n="chev" size={13} />
             </button>
           )}
           {ask && <div className="g2-askbox"><ApprovalCard key={ask.id} s={s} a={ask} inline active nav={nav} onEdit={() => ta.current?.focus()} /></div>}
           {reply && !ask && clearReply && <ReplyBar r={reply} onClose={clearReply} />}
           {(tagged.length > 0 || att.items.length > 0) && (
             <div className="g2-tags">
-              {tagged.map((a) => <span key={a.id} className="g2-tag"><Bot color={a.color} seed={a.id} size={18} />@{a.name}<button aria-label={`${a.name} entfernen`} onClick={() => { const l = tags.filter((x) => x !== a.id); setTags(l); onTarget?.(l[0] ?? null); }}><Icon n="x" size={12} /></button></span>)}
-              {tagged.length > 1 && <span className="g2-tagnote">Mehrere Agenten · startet einen Gruppenchat mit Rollen</span>}
+              {tagged.map((a) => <span key={a.id} className="g2-tag"><Bot color={a.color} seed={a.id} size={18} />@{a.name}<button aria-label={t('{name} entfernen', { name: a.name })} onClick={() => { const l = tags.filter((x) => x !== a.id); setTags(l); onTarget?.(l[0] ?? null); }}><Icon n="x" size={12} /></button></span>)}
+              {tagged.length > 1 && <span className="g2-tagnote">{t('Mehrere Agenten · startet einen Gruppenchat mit Rollen')}</span>}
               {att.items.map((f) => <UpChip key={f.key} f={f} onRemove={() => att.drop(f)} />)}
             </div>
           )}
           {vr.show ? <RecordBar vr={vr} canSend={!busy} who={agent.name} onCancel={vr.cancel} onText={() => void voiceDone(false)} onSend={() => void voiceDone(true)} /> : <>
-            <textarea ref={ta} rows={1} value={text} placeholder={placeholder} aria-label={home ? 'Nachricht an dein Team' : `Nachricht an ${agent.name}`}
+            <textarea ref={ta} rows={1} value={text} placeholder={placeholder} aria-label={home ? t('Nachricht an dein Team') : t('Nachricht an {name}', { name: agent.name })}
               onChange={(e) => { setText(e.target.value); scan(e.target.value, e.target.selectionStart ?? e.target.value.length); }}
               onPaste={(e) => { const d = e.clipboardData; if (!d.files.length || (d.types.includes('text/html') && d.getData('text/plain').trim())) return; e.preventDefault(); att.upload(d.files); }}
               onKeyDown={(e) => {
@@ -303,55 +304,55 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
               }} />
             <div className="g2-bar">
               <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) att.upload(e.target.files); e.target.value = ''; }} />
-              <button className={'g2-ib' + (pop?.kind === 'clip' ? ' on' : '')} title="Dateien und Dienste" aria-label="Dateien und Dienste" onClick={() => { setMenu(null); setPop(pop?.kind === 'clip' ? null : { kind: 'clip', q: '', start: 0 }); }}><Icon n="clip" size={17} /></button>
+              <button className={'g2-ib' + (pop?.kind === 'clip' ? ' on' : '')} title={t('Dateien und Dienste')} aria-label={t('Dateien und Dienste')} onClick={() => { setMenu(null); setPop(pop?.kind === 'clip' ? null : { kind: 'clip', q: '', start: 0 }); }}><Icon n="clip" size={17} /></button>
               <span className="g2-chipwrap">
-                {chip('to', tagged.length > 1 ? <><span className="g2-stack">{tagged.map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={16} />)}</span><span className="g2-chip-t">Neuer Gruppenchat</span></> : <><Bot color={agent.color} seed={agent.id} size={16} /><span className="g2-chip-t">{home && !slim ? `An ${agent.name}` : agent.name}</span></>, home ? 'Wer bekommt die Nachricht (@)' : 'Zu einem anderen Agenten wechseln')}
-                {menuBox('to', home ? 'Geht an' : 'Chat wechseln', s.agents.map((a) => mi(a.id, a.name, a.isChief ? 'Koordination' : a.role, a.id === agent.id, () => { if (home) { setTags([a.id]); onTarget?.(a.id); } else go(agentPath(s, a.id)); }, <Bot color={a.color} seed={a.id} size={20} />)))}
+                {chip('to', tagged.length > 1 ? <><span className="g2-stack">{tagged.map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={16} />)}</span><span className="g2-chip-t">{t('Neuer Gruppenchat')}</span></> : <><Bot color={agent.color} seed={agent.id} size={16} /><span className="g2-chip-t">{home && !slim ? t('An {name}', { name: agent.name }) : agent.name}</span></>, home ? t('Wer bekommt die Nachricht (@)') : t('Zu einem anderen Agenten wechseln'))}
+                {menuBox('to', home ? t('Geht an') : t('Chat wechseln'), s.agents.map((a) => mi(a.id, a.name, a.isChief ? t('Koordination') : a.role, a.id === agent.id, () => { if (home) { setTags([a.id]); onTarget?.(a.id); } else go(agentPath(s, a.id)); }, <Bot color={a.color} seed={a.id} size={20} />)))}
               </span>
               <span className="g2-chipwrap g2-modewrap">
-                {chip('mode', <><Icon n="shield" size={14} /><span className="g2-chip-t">{modeLabel(modeOf(s, agent))}</span></>, admin ? `Freiraum von ${agent.name}` : 'Freiraum · das ändert ein Admin', !admin)}
-                {menuBox('mode', `Freiraum von ${agent.name}`, <>{agentModeOpts(s).map((o) => mi(o.value || 'team', o.label, o.hint, o.value === curMode, () => void setAgentMode(agent, o.value)))}<div className="g2-msep" /><button className="g2-mi" onClick={() => { setMenu(null); vw('freiraum'); }}>Standard für das Team und Regeln für den Prüfer …</button></>)}
+                {chip('mode', <><Icon n="shield" size={14} /><span className="g2-chip-t">{modeLabel(modeOf(s, agent))}</span></>, admin ? t('Freiraum von {name}', { name: agent.name }) : t('Freiraum · das ändert ein Admin'), !admin)}
+                {menuBox('mode', t('Freiraum von {name}', { name: agent.name }), <>{agentModeOpts(s).map((o) => mi(o.value || 'team', o.label, o.hint, o.value === curMode, () => void setAgentMode(agent, o.value)))}<div className="g2-msep" /><button className="g2-mi" onClick={() => { setMenu(null); vw('freiraum'); }}>{t('Standard für das Team und Regeln für den Prüfer …')}</button></>)}
               </span>
               <span className="grow" />
               <span className="g2-chipwrap g2-modelchip">
-                {chip('model', <>{modelName(s, agent.model)}</>, `Modell von ${agent.name}`)}
-                {menuBox('model', `Modell von ${agent.name}`, <>{modelOpts(s, true).map((o) => mi(o.value, o.label, o.hint, o.value === modelShown(s, agent.model), () => void act(call('PATCH', `/agents/${agent.id}`, { model: o.value }))))}<div className="g2-msep" /><button className="g2-mi" onClick={() => { setMenu(null); vw('modelle'); }}>Anbieter und Schlüssel …</button></>, true)}
+                {chip('model', <>{modelName(s, agent.model)}</>, t('Modell von {name}', { name: agent.name }))}
+                {menuBox('model', t('Modell von {name}', { name: agent.name }), <>{modelOpts(s, true).map((o) => mi(o.value, o.label, o.hint, o.value === modelShown(s, agent.model), () => void act(call('PATCH', `/agents/${agent.id}`, { model: o.value }))))}<div className="g2-msep" /><button className="g2-mi" onClick={() => { setMenu(null); vw('modelle'); }}>{t('Anbieter und Schlüssel …')}</button></>, true)}
               </span>
               {canRecord && <MicButton vr={vr} className="g2-ib" />}
               {busyHere && !text.trim() && !ask
-                ? <button className="g2-send stop" title="Anhalten" aria-label="Anhalten" onClick={() => void stop()}><Icon n="stop" size={15} /></button>
-                : <button className={'g2-send' + (text.trim() || (ask && ask.kind !== 'question') ? ' on' : '')} title={ask && !text.trim() ? 'Freigeben (Enter)' : 'Abschicken (Enter)'} aria-label="Abschicken" disabled={att.loading > 0 || vr.busy} onClick={() => void send()}><Icon n={ask && !text.trim() ? 'check' : 'send'} size={16} /></button>}
+                ? <button className="g2-send stop" title={t('Anhalten')} aria-label={t('Anhalten')} onClick={() => void stop()}><Icon n="stop" size={15} /></button>
+                : <button className={'g2-send' + (text.trim() || (ask && ask.kind !== 'question') ? ' on' : '')} title={ask && !text.trim() ? t('Freigeben (Enter)') : t('Abschicken (Enter)')} aria-label={t('Abschicken')} disabled={att.loading > 0 || vr.busy} onClick={() => void send()}><Icon n={ask && !text.trim() ? 'check' : 'send'} size={16} /></button>}
             </div>
           </>}
         </div>
 
         {pop && (pop.kind === 'clip' ? (
           <div className={'g2-pop' + (home ? ' below' : '')}>
-            <button className="g2-opt" onClick={() => { setPop(null); picker.current?.click(); }}><span className="g2-oic"><Icon n="file" size={15} /></span><span className="tx"><b>Datei hochladen</b><small>Oder ins Feld ziehen · PDF, Bilder, Tabellen · bis 10 MB</small></span></button>
-            <div className="g2-ph"><span>Dienste, die {agent.name} nutzen darf</span><span>{agent.connectors.length} von {conns.length}</span></div>
+            <button className="g2-opt" onClick={() => { setPop(null); picker.current?.click(); }}><span className="g2-oic"><Icon n="file" size={15} /></span><span className="tx"><b>{t('Datei hochladen')}</b><small>{t('Oder ins Feld ziehen · PDF, Bilder, Tabellen · bis 10 MB')}</small></span></button>
+            <div className="g2-ph"><span>{t('Dienste, die {name} nutzen darf', { name: agent.name })}</span><span>{t('{n} von {total}', { n: agent.connectors.length, total: conns.length })}</span></div>
             {conns.map((c) => {
               const login = (c.status ?? 'ready') !== 'ready';
               const on = agent.connectors.includes(c.id);
               return (
-                <button key={c.id} className="g2-opt" disabled={!login && !admin} title={!admin ? 'Das ändert ein Admin.' : undefined} onClick={() => (login ? vw('verbindungen') : void toggleConn(c.id))}>
+                <button key={c.id} className="g2-opt" disabled={!login && !admin} title={!admin ? t('Das ändert ein Admin.') : undefined} onClick={() => (login ? vw('verbindungen') : void toggleConn(c.id))}>
                   <span className="g2-oic"><Icon n="plug" size={15} /></span>
-                  <span className="tx"><b>{c.name}</b><small>{login ? 'Braucht eine Anmeldung' : c.account || 'verbunden'}</small></span>
-                  {login ? <span className="g2-rt acc">Anmelden</span> : <span className={'g2-check' + (on ? ' on' : '')}>{on && <Icon n="check" size={12} />}</span>}
+                  <span className="tx"><b>{c.name}</b><small>{login ? t('Braucht eine Anmeldung') : c.account || t('verbunden')}</small></span>
+                  {login ? <span className="g2-rt acc">{t('Anmelden')}</span> : <span className={'g2-check' + (on ? ' on' : '')}>{on && <Icon n="check" size={12} />}</span>}
                 </button>
               );
             })}
-            {!conns.length && <div className="g2-ph"><span>Noch keine Dienste verbunden.</span></div>}
-            <div className="g2-pfoot"><button onClick={() => { setPop(null); vw('verbindungen'); }}><Icon n="plus" size={13} />Dienst verbinden · rund 170 verfügbar</button><button onClick={() => { setPop(null); vw('tresor'); }}><Icon n="lock" size={13} />Login aus dem Tresor freigeben</button></div>
+            {!conns.length && <div className="g2-ph"><span>{t('Noch keine Dienste verbunden.')}</span></div>}
+            <div className="g2-pfoot"><button onClick={() => { setPop(null); vw('verbindungen'); }}><Icon n="plus" size={13} />{t('Dienst verbinden · rund 170 verfügbar')}</button><button onClick={() => { setPop(null); vw('tresor'); }}><Icon n="lock" size={13} />{t('Login aus dem Tresor freigeben')}</button></div>
           </div>
         ) : groups.length > 0 && (
           <div className={'g2-pop' + (home ? ' below' : '')}>
             <ActionList groups={groups} idx={Math.min(idx, items.length - 1)} setIdx={setIdx} pick={runAct}
-              foot={<div className="g2-pfoot"><span>↑↓ wählen</span><span>Enter übernehmen</span><span>Esc schließen</span>{pop.kind === 'slash' && <span>⌘K öffnet diese Liste überall</span>}</div>} />
+              foot={<div className="g2-pfoot"><span>{t('↑↓ wählen')}</span><span>{t('Enter übernehmen')}</span><span>{t('Esc schließen')}</span>{pop.kind === 'slash' && <span>{t('⌘K öffnet diese Liste überall')}</span>}</div>} />
           </div>
         ))}
       </div>
-      {home && <div className="g2-hint"><b>@</b> Agenten · <b>/</b> Aktionen · Büroklammer für Dateien und Dienste · <b>⌘K</b> öffnet alles</div>}
-      {!home && look === 'error' && !working && !ask && <div className="g2-hint bad">Der letzte Lauf von {agent.name} ist mit einem Fehler beendet. Details in <button onClick={() => vw('laeufe')}>Läufe</button>.</div>}
+      {home && <div className="g2-hint"><b>@</b> {t('Agenten')} · <b>/</b> {t('Aktionen')} · {t('Büroklammer für Dateien und Dienste')} · <b>⌘K</b> {t('öffnet alles')}</div>}
+      {!home && look === 'error' && !working && !ask && <div className="g2-hint bad">{t('Der letzte Lauf von {name} ist mit einem Fehler beendet. Details in {runs}.', { name: agent.name }).split('{runs}').map((p, i) => (i ? <span key={i}><button onClick={() => vw('laeufe')}>{t('Läufe')}</button>{p}</span> : p))}</div>}
     </div>
   );
 }

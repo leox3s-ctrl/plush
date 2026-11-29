@@ -2,7 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { openAsks, threadsOf, type State } from './api';
 import { go } from './bus';
 import { saveSynced, onSynced, flushSynced } from './sync';
-import { lang, type Lang } from './i18n';
+import { lang, t, type Lang } from './i18n';
 
 /** Personal preferences of this browser. Team-wide settings live on the server. */
 export type Theme = 'system' | 'light' | 'dark';
@@ -13,8 +13,8 @@ export type Prefs = {
   name: string; /** Profilbild ohne Anmeldung (data:-URL); mit Anmeldung liegt es am Mitglied. */ avatar?: string; desktop: boolean; sound: boolean; confetti: boolean; sleepy: boolean; favicon: boolean;
 };
 export const ACCENTS: { id: string; label: string; hex: string }[] = [
-  { id: 'ember', label: 'Glut', hex: '#ff6a3d' }, { id: 'amber', label: 'Bernstein', hex: '#f5b13d' }, { id: 'mint', label: 'Minze', hex: '#3fcf95' },
-  { id: 'sky', label: 'Himmel', hex: '#4b9cf0' }, { id: 'violet', label: 'Violett', hex: '#9277f7' }, { id: 'rose', label: 'Rose', hex: '#f0628f' },
+  { id: 'ember', label: t('Glut'), hex: '#ff6a3d' }, { id: 'amber', label: t('Bernstein'), hex: '#f5b13d' }, { id: 'mint', label: t('Minze'), hex: '#3fcf95' },
+  { id: 'sky', label: t('Himmel'), hex: '#4b9cf0' }, { id: 'violet', label: t('Violett'), hex: '#9277f7' }, { id: 'rose', label: t('Rose'), hex: '#f0628f' },
 ];
 const DEF: Prefs = { theme: 'system', accent: 'ember', density: 'cozy', motion: 'auto', textSize: 'm', name: '', desktop: false, sound: false, confetti: true, sleepy: true, favicon: true };
 
@@ -174,7 +174,7 @@ export function useAlerts(s: State | null, count: number) {
     if (!s) return;
     if (!known.current) { known.current = { ap: new Set(s.approvals.map((a) => a.id)), runs: new Map(s.runs.map((r) => [r.id, r.status])) }; return; }
     const k = known.current;
-    const name = (id: string) => s.agents.find((a) => a.id === id)?.name ?? 'Ein Agent';
+    const name = (id: string) => s.agents.find((a) => a.id === id)?.name ?? t('Ein Agent');
     let ring = false;
     for (const a of s.approvals) {
       if (k.ap.has(a.id)) continue;
@@ -183,14 +183,14 @@ export function useAlerts(s: State | null, count: number) {
       ring = true;
       // Klick auf die Mitteilung öffnet die Anfrage im Postfach.
       const to = 'arbeit/postfach/' + a.id;
-      desktop(`${name(a.agentId)} ${a.kind === 'question' ? 'hat eine Frage' : 'braucht dein Ja'}`, a.title, to, a.id);
+      desktop(a.kind === 'question' ? t('{name} hat eine Frage', { name: name(a.agentId) }) : t('{name} braucht dein Ja', { name: name(a.agentId) }), a.title, to, a.id);
     }
     for (const r of s.runs) {
       const before = k.runs.get(r.id);
       k.runs.set(r.id, r.status);
       if (!before || before === r.status || (before !== 'running' && before !== 'waiting')) continue;
-      if (r.status === 'done') desktop(`${name(r.agentId)} ist fertig`, r.title, 'a/' + r.agentId, r.id);
-      else if (r.status === 'error') desktop(`${name(r.agentId)}: Fehler`, r.error || r.title, 'runs/' + r.id, r.id);
+      if (r.status === 'done') desktop(t('{name} ist fertig', { name: name(r.agentId) }), r.title, 'a/' + r.agentId, r.id);
+      else if (r.status === 'error') desktop(t('{name}: Fehler', { name: name(r.agentId) }), r.error || r.title, 'runs/' + r.id, r.id);
     }
     if (ring && prefs.sound) chime();
   }, [s]);

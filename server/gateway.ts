@@ -25,6 +25,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { mailOwners, mailTargets } from './mailroute.ts';
+import { t, withLang, langFromHeader, type Lang } from './i18n/index.ts';
 
 const SUPA = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
 const SECRET = process.env.SUPABASE_JWT_SECRET?.trim();
@@ -188,7 +189,7 @@ const MAX_MAIL_BODY = 1_000_000;
 async function inboundMail(req: http.IncomingMessage, res: http.ServerResponse) {
   const chunks: Buffer[] = [];
   let size = 0;
-  for await (const c of req) { size += c.length; if (size > MAX_MAIL_BODY) return sendJson(res, 413, 'Zu groß.'); chunks.push(c as Buffer); }
+  for await (const c of req) { size += c.length; if (size > MAX_MAIL_BODY) return sendJson(res, 413, tr(req, 'Zu groß.')); chunks.push(c as Buffer); }
   const body = Buffer.concat(chunks);
   const targets = mailTargets(body.toString('utf8'), mailOwners([...procs.values()]));
   // Jedes Team prüft die Signatur selbst. Schlägt eins fehl, antwortet das Gateway mit dessen Status, dann schickt Resend es
@@ -230,11 +231,20 @@ async function route(req: http.IncomingMessage): Promise<Target> {
   try {
     return { proc: procs.get(await teamFor(email))!, email };
   } catch (e) {
-    if (e instanceof Full) return { status: 503, error: 'Gerade sind alle Plätze für neue Teams belegt. Versuch es später noch einmal.' };
+    if (e instanceof Full) return { status: 503, error: tr(req, 'Gerade sind alle Plätze für neue Teams belegt. Versuch es später noch einmal.') };
     fail('Team nicht gefunden:', (e as Error).message);
-    return { status: 502, error: 'Dein Team konnte nicht geöffnet werden. Versuch es in ein paar Sekunden noch einmal.' };
+    return { status: 502, error: tr(req, 'Dein Team konnte nicht geöffnet werden. Versuch es in ein paar Sekunden noch einmal.') };
   }
 }
+
+/** Sprache ohne Anfrage-Kontext eines Team-Prozesses: Kopf x-tw-lang (setzt die Oberfläche), sonst Accept-Language, sonst Deutsch. */
+function langOf(req: http.IncomingMessage): Lang {
+  const h = langFromHeader(String(req.headers['x-tw-lang'] ?? '').trim().toLowerCase());
+  if (h) return h;
+  const first = String(req.headers['accept-language'] ?? '').split(',')[0].trim().toLowerCase();
+  return !first || first === '*' || first.startsWith('de') ? 'de' : 'en';
+}
+const tr = (req: http.IncomingMessage, de: string) => withLang(langOf(req), () => t(de));
 
 const sendJson = (res: http.ServerResponse, status: number, error: string) => {
   if (res.headersSent) return res.destroy();
@@ -247,45 +257,45 @@ const sendJson = (res: http.ServerResponse, status: number, error: string) => {
 async function mcpToken(req: http.IncomingMessage, res: http.ServerResponse) {
   const chunks: Buffer[] = [];
   let size = 0;
-  for await (const c of req) { size += c.length; if (size > 64_000) return sendJson(res, 413, 'Zu groß.'); chunks.push(c as Buffer); }
+  for await (const c of req) { size += c.length; if (size > 64_000) return sendJson(res, 413, tr(req, 'Zu groß.')); chunks.push(c as Buffer); }
   const body = Buffer.concat(chunks);
   const text = body.toString('utf8');
   let f: Record<string, unknown> = {};
   try { f = String(req.headers['content-type'] ?? '').includes('json') ? JSON.parse(text) : Object.fromEntries(new URLSearchParams(text)); } catch {}
   const p = procs.get(byPrefix(String(f.code ?? f.refresh_token ?? '')))!;
-  try { await start(p); } catch { return sendJson(res, 503, 'Team startet gerade.'); }
+  try { await start(p); } catch { return sendJson(res, 503, tr(req, 'Team startet gerade.')); }
   const up = http.request({ host: '127.0.0.1', port: p.port, method: 'POST', path: req.url, headers: { ...req.headers, 'content-length': String(body.length) } }, (r) => {
     res.writeHead(r.statusCode ?? 502, r.headers);
     r.pipe(res);
   });
-  up.on('error', () => sendJson(res, 502, 'Team nicht erreichbar.'));
+  up.on('error', () => sendJson(res, 502, tr(req, 'Team nicht erreichbar.')));
   up.end(body);
 }
 
 // ---------- Weiterleitung ----------
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/mail/inbound') return void inboundMail(req, res).catch(() => sendJson(res, 502, 'Fehler beim Weiterreichen.'));
-  if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/mcp/token') return void mcpToken(req, res).catch(() => sendJson(res, 502, 'Fehler beim Weiterreichen.'));
-  const t = await route(req);
-  if ('error' in t) { req.resume(); return sendJson(res, t.status, t.error); }
-  try { await start(t.proc); } catch { req.resume(); return sendJson(res, 503, 'Dein Team startet gerade. Versuch es in ein paar Sekunden noch einmal.'); }
-  const up = http.request({ host: '127.0.0.1', port: t.proc.port, method: req.method, path: req.url, headers: req.headers }, (r) => {
+  if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/mail/inbound') return void inboundMail(req, res).catch(() => sendJson(res, 502, tr(req, 'Fehler beim Weiterreichen.')));
+  if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/mcp/token') return void mcpToken(req, res).catch(() => sendJson(res, 502, tr(req, 'Fehler beim Weiterreichen.')));
+  const tg = await route(req);
+  if ('error' in tg) { req.resume(); return sendJson(res, tg.status, tg.error); }
+  try { await start(tg.proc); } catch { req.resume(); return sendJson(res, 503, tr(req, 'Dein Team startet gerade. Versuch es in ein paar Sekunden noch einmal.')); }
+  const up = http.request({ host: '127.0.0.1', port: tg.proc.port, method: req.method, path: req.url, headers: req.headers }, (r) => {
     // Abgewiesen (z. B. aus einem Team entfernt): beim nächsten Mal neu nachsehen.
-    if (r.statusCode === 403 && t.email) known.delete(t.email);
+    if (r.statusCode === 403 && tg.email) known.delete(tg.email);
     res.writeHead(r.statusCode ?? 502, r.headers);
     r.pipe(res);
   });
-  up.on('error', () => sendJson(res, 502, 'Dein Team startet gerade neu. Versuch es in ein paar Sekunden noch einmal.'));
+  up.on('error', () => sendJson(res, 502, tr(req, 'Dein Team startet gerade neu. Versuch es in ein paar Sekunden noch einmal.')));
   res.on('close', () => up.destroy());
   req.pipe(up);
 });
 
 server.on('upgrade', async (req, socket, head) => {
   socket.on('error', () => socket.destroy());
-  const t = await route(req);
-  if ('error' in t) return socket.destroy();
-  try { await start(t.proc); } catch { return socket.destroy(); }
-  const up = net.connect(t.proc.port, '127.0.0.1', () => {
+  const tg = await route(req);
+  if ('error' in tg) return socket.destroy();
+  try { await start(tg.proc); } catch { return socket.destroy(); }
+  const up = net.connect(tg.proc.port, '127.0.0.1', () => {
     let raw = `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n`;
     for (let i = 0; i < req.rawHeaders.length; i += 2) raw += `${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}\r\n`;
     up.write(raw + '\r\n');

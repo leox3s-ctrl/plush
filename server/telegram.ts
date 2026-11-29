@@ -10,6 +10,7 @@ import { db, save, emit, upsert, log, uid, mainThread, type Approval, type Agent
 import { tg, tgDownload, TgError, explain, esc, cut, botToken } from './notify.ts';
 import { startRun, stopRun, decide, isBusy, workspaceOf } from './runtime.ts';
 import { saveVoice, MAX_VOICE_MS } from './voice.ts';
+import { t, locale, currentLang } from './i18n/index.ts';
 
 const cfg = () => db.settings.telegramChat ?? { on: false, links: [] };
 const linkOf = (chatId: string) => cfg().links.find((l) => l.chatId === chatId);
@@ -21,10 +22,10 @@ const codes = new Map<string, number>(); // code → expiresAt
 let bot: { token: string; username: string } | null = null;
 
 async function botName(): Promise<string> {
-  const t = botToken();
-  if (bot?.token === t) return bot.username;
+  const tok = botToken();
+  if (bot?.token === tok) return bot.username;
   const me = await tg('getMe', {});
-  bot = { token: t, username: String(me.username ?? '') };
+  bot = { token: tok, username: String(me.username ?? '') };
   return bot.username;
 }
 
@@ -33,7 +34,7 @@ const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from(randomBytes(8), (b) => CODE_ABC[b % 32]).join('');
 
 export async function createLink(): Promise<{ code: string; bot: string; expiresAt: number } | { error: string }> {
-  if (!botToken()) return { error: 'Trag zuerst den Bot-Token ein.' };
+  if (!botToken()) return { error: t('Trag zuerst den Bot-Token ein.') };
   let name: string;
   try { name = await botName(); } catch (e) { return { error: explain(e) }; }
   const now = Date.now();
@@ -47,13 +48,13 @@ export async function createLink(): Promise<{ code: string; bot: string; expires
 
 export function setLinkAgent(chatId: string, agentId: string): TgLink | string {
   const l = linkOf(chatId);
-  if (!l) return 'Diese Verbindung gibt es nicht mehr.';
+  if (!l) return t('Diese Verbindung gibt es nicht mehr.');
   const a = db.agents.find((x) => x.id === agentId);
-  if (!a) return 'Diesen Agenten gibt es nicht.';
+  if (!a) return t('Diesen Agenten gibt es nicht.');
   if (l.agentId === a.id) return l; // schon so: keine zweite Nachricht in den Chat
   l.agentId = a.id;
   pushSettings();
-  void say(chatId, `Ab jetzt antwortet dir hier <b>${esc(a.name)}</b>.`);
+  void say(chatId, t('Ab jetzt antwortet dir hier {name}.', { name: `<b>${esc(a.name)}</b>` }));
   return l;
 }
 
@@ -63,8 +64,8 @@ export function unlink(chatId: string): boolean {
   db.settings.telegramChat.links = cfg().links.filter((x) => x !== l);
   pushSettings();
   stopTyping(chatId);
-  log('Du', `trennt die Telegram-Verbindung zu ${l.name}`);
-  void say(chatId, 'Die Verbindung zu Teamwerk wurde getrennt. Nachrichten hier kommen nicht mehr an.');
+  log('Du', t('trennt die Telegram-Verbindung zu {name}', { name: l.name }));
+  void say(chatId, t('Die Verbindung zu Teamwerk wurde getrennt. Nachrichten hier kommen nicht mehr an.'));
   return true;
 }
 
@@ -78,7 +79,7 @@ export function forgetAgentInTelegram(agentId: string) {
   if (!hit.length) return;
   for (const l of hit) {
     l.agentId = next?.id ?? '';
-    if (next && cfg().on) void say(l.chatId, `Ab jetzt antwortet dir hier <b>${esc(next.name)}</b>.`);
+    if (next && cfg().on) void say(l.chatId, t('Ab jetzt antwortet dir hier {name}.', { name: `<b>${esc(next.name)}</b>` }));
   }
   pushSettings();
 }
@@ -90,7 +91,7 @@ function inline(line: string): string {
   return line.split(/`([^`\n]+)`/).map((part, i) => {
     if (i % 2) return `<code>${esc(part)}</code>`;
     return esc(part)
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, u) => `<a href="${u.replace(/"/g, '&quot;')}">${t}</a>`)
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, u) => `<a href="${u.replace(/"/g, '&quot;')}">${label}</a>`)
       .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
       .replace(/__(.+?)__/g, '<b>$1</b>')
       .replace(/~~(.+?)~~/g, '<s>$1</s>')
@@ -130,7 +131,7 @@ function chunks(md: string, max = 3500): string[] {
 type Keyboard = { replies?: string[]; inline?: { text: string; data: string }[][] };
 function markup(k?: Keyboard) {
   if (k?.inline?.length) return { inline_keyboard: k.inline.map((r) => r.map((b) => ({ text: b.text, callback_data: b.data }))) };
-  if (k?.replies?.length) return { keyboard: k.replies.map((t) => [{ text: t }]), one_time_keyboard: true, resize_keyboard: true };
+  if (k?.replies?.length) return { keyboard: k.replies.map((r) => [{ text: r }]), one_time_keyboard: true, resize_keyboard: true };
   return { remove_keyboard: true };
 }
 
@@ -181,8 +182,8 @@ function startTyping(chatId: string) {
   typing.set(chatId, { timer, until });
 }
 function stopTyping(chatId: string) {
-  const t = typing.get(chatId);
-  if (t) { clearInterval(t.timer); typing.delete(chatId); }
+  const ty = typing.get(chatId);
+  if (ty) { clearInterval(ty.timer); typing.delete(chatId); }
 }
 
 // ---- files ----
@@ -241,14 +242,14 @@ function saveUpload(agentId: string, name: string, buf: Buffer): string {
     try { fs.writeFileSync(path.join(dir, cand), buf, { flag: 'wx' }); return `uploads/${cand}`; }
     catch (e: any) { if (e?.code !== 'EEXIST') throw e; }
   }
-  throw new Error('Zu viele Dateien mit diesem Namen.');
+  throw new Error(t('Zu viele Dateien mit diesem Namen.'));
 }
 
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
 /** What the message carries, if it is a file we accept. Voice messages are handled before (receiveVoice). */
 function fileOf(msg: any): { id: string; name: string; size?: number } | { refuse: string } | null {
-  if (msg.video_note) return { refuse: 'Videonachrichten kann ich nicht ansehen. Schick mir lieber eine Sprachnachricht, schreib mir oder schick eine Datei.' };
-  if (msg.sticker) return { refuse: 'Sticker verstehe ich nicht. Schreib mir einfach.' };
+  if (msg.video_note) return { refuse: t('Videonachrichten kann ich nicht ansehen. Schick mir lieber eine Sprachnachricht, schreib mir oder schick eine Datei.') };
+  if (msg.sticker) return { refuse: t('Sticker verstehe ich nicht. Schreib mir einfach.') };
   if (msg.document) return { id: msg.document.file_id, name: msg.document.file_name || `datei-${stamp()}`, size: msg.document.file_size };
   if (Array.isArray(msg.photo) && msg.photo.length) { const p = msg.photo[msg.photo.length - 1]; return { id: p.file_id, name: `foto-${stamp()}.jpg`, size: p.file_size }; }
   if (msg.audio) return { id: msg.audio.file_id, name: msg.audio.file_name || `audio-${stamp()}.mp3`, size: msg.audio.file_size };
@@ -267,9 +268,9 @@ function threadFor(l: TgLink, agent: Agent, fresh = false): Thread {
   if (mine[0] && !fresh) return mine[0];
   mainThread(agent.id);
   const now = Date.now();
-  const t: Thread = { id: uid('t_'), agentId: agent.id, title: `Telegram · ${l.name}`.slice(0, 80), tgChat: l.chatId, createdAt: now, updatedAt: now };
-  upsert('threads', t);
-  return t;
+  const th: Thread = { id: uid('t_'), agentId: agent.id, title: `Telegram · ${l.name}`.slice(0, 80), tgChat: l.chatId, createdAt: now, updatedAt: now };
+  upsert('threads', th);
+  return th;
 }
 
 /** The Telegram chat a run belongs to: its own conversation, or that of the run that handed the work over. */
@@ -281,26 +282,30 @@ export function chatOfRun(runId?: string, depth = 0): string | undefined {
   return run.parentRunId ? chatOfRun(run.parentRunId, depth + 1) : undefined;
 }
 
-const HELP = (agent?: Agent) => `Du schreibst mit ${agent ? `<b>${esc(agent.name)}</b>` : 'deinem Team'} aus „${esc(db.settings.workspace)}“. Schreib einfach los oder schick eine Sprachnachricht. Dateien und Fotos kannst du mitschicken.
+/** Befehle heißen je nach Team-Sprache anders (/neu oder /new); verstanden werden immer beide. */
+const cmdNew = () => (currentLang() === 'en' ? 'new' : 'neu');
+const cmdHelp = () => (currentLang() === 'en' ? 'help' : 'hilfe');
+const HELP = (agent?: Agent) => `${t('Du schreibst mit {who} aus „{team}“. Schreib einfach los oder schick eine Sprachnachricht. Dateien und Fotos kannst du mitschicken.', { who: agent ? `<b>${esc(agent.name)}</b>` : t('deinem Team'), team: esc(db.settings.workspace) })}
 
-/agent: mit einem anderen Agenten schreiben
-/neu: neues Gespräch beginnen
-/stop: laufende Arbeit anhalten
-/hilfe: diese Übersicht`;
+/agent: ${t('mit einem anderen Agenten schreiben')}
+/${cmdNew()}: ${t('neues Gespräch beginnen')}
+/stop: ${t('laufende Arbeit anhalten')}
+/${cmdHelp()}: ${t('diese Übersicht')}`;
 
-const COMMANDS = [
-  { command: 'agent', description: 'Mit einem anderen Agenten schreiben' },
-  { command: 'neu', description: 'Neues Gespräch beginnen' },
-  { command: 'stop', description: 'Laufende Arbeit anhalten' },
-  { command: 'hilfe', description: 'Was der Bot kann' },
+const commands = () => [
+  { command: 'agent', description: t('Mit einem anderen Agenten schreiben') },
+  { command: cmdNew(), description: t('Neues Gespräch beginnen') },
+  { command: 'stop', description: t('Laufende Arbeit anhalten') },
+  { command: cmdHelp(), description: t('Was der Bot kann') },
 ];
 let commandsFor = '';
-/** Shows the command menu in Telegram. Once per bot token, best effort. */
+/** Shows the command menu in Telegram. Once per bot token and language, best effort. */
 export function ensureCommands() {
-  const t = botToken();
-  if (!t || commandsFor === t || !cfg().on) return;
-  commandsFor = t;
-  void tg('setMyCommands', { commands: COMMANDS, scope: { type: 'all_private_chats' } }).catch(() => { commandsFor = ''; });
+  const tok = botToken();
+  const key = `${tok}|${currentLang()}`;
+  if (!tok || commandsFor === key || !cfg().on) return;
+  commandsFor = key;
+  void tg('setMyCommands', { commands: commands(), scope: { type: 'all_private_chats' } }).catch(() => { commandsFor = ''; });
 }
 
 // ---- receiving ----
@@ -311,7 +316,7 @@ async function pair(msg: any, code: string) {
   const exp = codes.get(code);
   if (!exp || exp < Date.now()) {
     codes.delete(code);
-    return say(chatId, 'Dieser Code ist abgelaufen, falsch oder wurde schon benutzt. Erzeug in Teamwerk unter „Verbindungen → Telegram“ mit „Person verbinden“ einen neuen.');
+    return say(chatId, t('Dieser Code ist abgelaufen, falsch oder wurde schon benutzt. Erzeug in Teamwerk unter „Verbindungen → Telegram“ mit „Person verbinden“ einen neuen.'));
   }
   codes.delete(code);
   const name = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ').trim() || String(msg.from?.username ?? 'Telegram');
@@ -321,10 +326,10 @@ async function pair(msg: any, code: string) {
   db.settings.telegramChat.links = [...cfg().links.filter((x) => x.chatId !== chatId), l];
   pushSettings();
   turnedAway.delete(chatId);
-  log('Telegram', `${l.name} ist per Telegram verbunden`);
+  log('Telegram', t('{name} ist per Telegram verbunden', { name: l.name }));
   ensureCommands();
-  const off = cfg().on ? '' : '\n\nDer Chat über Telegram ist in Teamwerk gerade ausgeschaltet. Sobald er an ist, kannst du hier schreiben.';
-  return say(chatId, `✓ Verbunden.\n\n${HELP(agent)}${off}`);
+  const off = cfg().on ? '' : '\n\n' + t('Der Chat über Telegram ist in Teamwerk gerade ausgeschaltet. Sobald er an ist, kannst du hier schreiben.');
+  return say(chatId, `✓ ${t('Verbunden.')}\n\n${HELP(agent)}${off}`);
 }
 
 /** All open questions that agents in this chat (or agents they handed work to) are waiting on, oldest first. */
@@ -342,34 +347,34 @@ export async function onTgMessage(msg: any): Promise<void> {
     if (!cfg().on || turnedAway.has(chatId)) return;
     turnedAway.add(chatId);
     console.warn('[telegram] Nachricht von nicht verbundenem Chat ignoriert:', chatId);
-    return void (await say(chatId, 'Dieser Bot gehört zu einem privaten Teamwerk. Um hier zu schreiben, schick „/start CODE“ mit dem Code aus Teamwerk (Verbindungen → Telegram → Person verbinden).'));
+    return void (await say(chatId, t('Dieser Bot gehört zu einem privaten Teamwerk. Um hier zu schreiben, schick „/start CODE“ mit dem Code aus Teamwerk (Verbindungen → Telegram → Person verbinden).')));
   }
-  if (!cfg().on) return void (await say(chatId, 'Der Chat über Telegram ist in Teamwerk gerade ausgeschaltet.'));
+  if (!cfg().on) return void (await say(chatId, t('Der Chat über Telegram ist in Teamwerk gerade ausgeschaltet.')));
   l.lastAt = Date.now(); save();
   const agent = agentOf(l);
-  if (!agent) return void (await say(chatId, 'In diesem Team gibt es keinen Agenten.'));
+  if (!agent) return void (await say(chatId, t('In diesem Team gibt es keinen Agenten.')));
 
   if (msg.voice) return void (await receiveVoice(msg, l, agent));
   const file = fileOf(msg);
   if (file && 'refuse' in file) return void (await say(chatId, file.refuse));
   if (file) return void (await receiveFile(msg, l, agent, file));
-  if (!text) return void (await say(chatId, 'Diese Art Nachricht verstehe ich nicht. Schreib mir oder schick eine Datei.'));
+  if (!text) return void (await say(chatId, t('Diese Art Nachricht verstehe ich nicht. Schreib mir oder schick eine Datei.')));
 
   const cmd = /^\/([a-zA-Zäöü]+)(?:@\w+)?\b/.exec(text)?.[1]?.toLowerCase();
   if (cmd) {
     if (cmd === 'agent' || cmd === 'agenten') {
       const rows = db.agents.map((a) => [{ text: (a.id === agent.id ? '✓ ' : '') + a.name, data: `ag:${a.id}` }]);
-      return void (await say(chatId, 'Mit wem möchtest du schreiben?', { inline: rows }));
+      return void (await say(chatId, t('Mit wem möchtest du schreiben?'), { inline: rows }));
     }
-    if (cmd === 'neu') {
+    if (cmd === 'neu' || cmd === 'new') {
       threadFor(l, agent, true);
-      return void (await say(chatId, `Neues Gespräch mit <b>${esc(agent.name)}</b>. Worum geht's?`));
+      return void (await say(chatId, t('Neues Gespräch mit {name}. Worum geht\'s?', { name: `<b>${esc(agent.name)}</b>` })));
     }
     if (cmd === 'stop') {
       const mine = db.runs.find((r) => r.agentId === agent.id && (r.status === 'running' || r.status === 'waiting') && chatOfRun(r.id) === chatId);
-      if (!mine) return void (await say(chatId, `${esc(agent.name)} arbeitet gerade nicht an etwas aus diesem Chat.`));
+      if (!mine) return void (await say(chatId, t('{name} arbeitet gerade nicht an etwas aus diesem Chat.', { name: esc(agent.name) })));
       stopRun(agent.id);
-      log(l.name, `hält ${agent.name} per Telegram an`);
+      log(l.name, t('hält {name} per Telegram an', { name: agent.name }));
       return;
     }
     return void (await say(chatId, HELP(agent)));
@@ -382,9 +387,9 @@ export async function onTgMessage(msg: any): Promise<void> {
 async function order(l: TgLink, agent: Agent, body: string, files: string[] = [], msgId?: number, voice?: { path: string; ms: number }) {
   const chatId = l.chatId;
   const q = openQuestions(chatId)[0];
-  const answer = files.length ? `${body}\n\nDateien in deinem Arbeitsordner: ${files.join(', ')}`.trim() : body;
+  const answer = files.length ? `${body}\n\n${t('Dateien in deinem Arbeitsordner: {files}', { files: files.join(', ') })}`.trim() : body;
   if (q && decide(q.id, 'approve', { answer, by: l.name })) {
-    log('Telegram', `${l.name} antwortet per Telegram: ${q.title}`);
+    log('Telegram', t('{name} antwortet per Telegram: {title}', { name: l.name, title: q.title }));
     startTyping(chatId);
     return;
   }
@@ -392,14 +397,14 @@ async function order(l: TgLink, agent: Agent, body: string, files: string[] = []
   const busy = isBusy(agent.id);
   startRun(agent.id, body, { trigger: 'chat', by: `Telegram · ${l.name}`, threadId: thread.id, queue: true, files, tgMsg: msgId, voice });
   // Queued: a ✍ on the message instead of a "Notiert." message.
-  if (busy && !(await react(chatId, msgId, '✍'))) await say(chatId, `Notiert. ${esc(agent.name)} arbeitet gerade noch an etwas anderem und macht danach damit weiter.`);
+  if (busy && !(await react(chatId, msgId, '✍'))) await say(chatId, t('Notiert. {name} arbeitet gerade noch an etwas anderem und macht danach damit weiter.', { name: esc(agent.name) }));
   startTyping(chatId);
 }
 
 /** Downloads a file from the chat into the agent's uploads folder and hands it over with the caption. */
 async function receiveFile(msg: any, l: TgLink, agent: Agent, f: { id: string; name: string; size?: number }) {
   const chatId = l.chatId;
-  if (f.size && f.size > RECEIVE_MAX) return void (await say(chatId, `„${esc(f.name)}“ ist größer als 20 MB. So große Dateien kann ein Telegram-Bot nicht laden. Leg sie in Teamwerk ab.`));
+  if (f.size && f.size > RECEIVE_MAX) return void (await say(chatId, t('„{name}“ ist größer als 20 MB. So große Dateien kann ein Telegram-Bot nicht laden. Leg sie in Teamwerk ab.', { name: esc(f.name) })));
   let rel: string;
   try {
     void tg('sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => {});
@@ -409,17 +414,17 @@ async function receiveFile(msg: any, l: TgLink, agent: Agent, f: { id: string; n
   } catch (e) {
     console.error('[telegram] Datei konnte nicht geladen werden:', e instanceof Error ? e.message : e);
     const big = (e instanceof TgError && (e.code === 413 || /too big/i.test(e.description)));
-    return void (await say(chatId, big ? `„${esc(f.name)}“ ist größer als 20 MB. Leg sie in Teamwerk ab.` : `„${esc(f.name)}“ konnte ich nicht laden. Versuch es noch einmal.`));
+    return void (await say(chatId, big ? t('„{name}“ ist größer als 20 MB. Leg sie in Teamwerk ab.', { name: esc(f.name) }) : t('„{name}“ konnte ich nicht laden. Versuch es noch einmal.', { name: esc(f.name) })));
   }
-  log('Telegram', `${l.name} schickt ${agent.name} per Telegram: ${rel}`);
+  log('Telegram', t('{name} schickt {agent} per Telegram: {file}', { name: l.name, agent: agent.name, file: rel }));
   const caption = cut(String(msg.caption ?? '').trim(), 4000);
   const group = msg.media_group_id ? String(msg.media_group_id) : '';
-  if (!group) return void (await order(l, agent, caption || 'Schau dir die angehängte Datei an.', [rel], msg.message_id));
+  if (!group) return void (await order(l, agent, caption || t('Schau dir die angehängte Datei an.'), [rel], msg.message_id));
   // Album: wait briefly for the other parts, then one order with all of them.
   const a = albums.get(group);
   if (a) { a.files.push(rel); if (caption && !a.caption) a.caption = caption; clearTimeout(a.timer); }
   const cur = a ?? { files: [rel], caption, msgId: msg.message_id, timer: undefined as any };
-  cur.timer = setTimeout(() => { albums.delete(group); void order(l, agent, cur.caption || `Schau dir die ${cur.files.length} angehängten Dateien an.`, cur.files.slice(0, 10), cur.msgId); }, 1500);
+  cur.timer = setTimeout(() => { albums.delete(group); void order(l, agent, cur.caption || t('Schau dir die {n} angehängten Dateien an.', { n: cur.files.length }), cur.files.slice(0, 10), cur.msgId); }, 1500);
   albums.set(group, cur);
   startTyping(chatId);
 }
@@ -429,8 +434,8 @@ async function receiveVoice(msg: any, l: TgLink, agent: Agent) {
   const chatId = l.chatId;
   const v = msg.voice;
   const sec = Number(v.duration) || 0;
-  if (sec * 1000 > MAX_VOICE_MS) return void (await say(chatId, `Sprachnachrichten bis ${MAX_VOICE_MS / 60000} Minuten kann ich verschriften. Diese ist länger, teil sie bitte auf.`));
-  if (v.file_size && v.file_size > RECEIVE_MAX) return void (await say(chatId, 'Diese Sprachnachricht ist zu groß.'));
+  if (sec * 1000 > MAX_VOICE_MS) return void (await say(chatId, t('Sprachnachrichten bis {n} Minuten kann ich verschriften. Diese ist länger, teil sie bitte auf.', { n: MAX_VOICE_MS / 60000 })));
+  if (v.file_size && v.file_size > RECEIVE_MAX) return void (await say(chatId, t('Diese Sprachnachricht ist zu groß.')));
   // Verschriften kann auf dem VPS einige Sekunden dauern; so lange zeigt der Chat „schreibt …“.
   startTyping(chatId);
   let buf: Buffer;
@@ -440,12 +445,12 @@ async function receiveVoice(msg: any, l: TgLink, agent: Agent) {
   } catch (e) {
     console.error('[telegram] Sprachnachricht konnte nicht geladen werden:', e instanceof Error ? e.message : e);
     stopTyping(chatId);
-    return void (await say(chatId, 'Die Sprachnachricht konnte ich nicht laden. Versuch es noch einmal.'));
+    return void (await say(chatId, t('Die Sprachnachricht konnte ich nicht laden. Versuch es noch einmal.')));
   }
   let got: { path?: string; text: string };
   try { got = await saveVoice(workspaceOf(agent.id), buf); }
   catch (e) { stopTyping(chatId); return void (await say(chatId, esc(e instanceof Error ? e.message : String(e)))); }
-  log('Telegram', `${l.name} schickt ${agent.name} per Telegram eine Sprachnachricht`);
+  log('Telegram', t('{name} schickt {agent} per Telegram eine Sprachnachricht', { name: l.name, agent: agent.name }));
   await order(l, agent, cut(got.text, 8000), [], msg.message_id, got.path ? { path: got.path, ms: Math.round(sec * 1000) } : undefined);
 }
 
@@ -455,14 +460,14 @@ export async function onTgCallback(cq: any): Promise<boolean> {
   if (!m) return false;
   const chatId = String(cq.message?.chat?.id ?? '');
   const answer = (text: string) => tg('answerCallbackQuery', { callback_query_id: cq.id, text }).catch(() => {});
-  if (cq.message?.chat?.type !== 'private' || String(cq.from?.id ?? '') !== chatId || !linkOf(chatId) || !cfg().on) { await answer('Nicht erlaubt.'); return true; }
+  if (cq.message?.chat?.type !== 'private' || String(cq.from?.id ?? '') !== chatId || !linkOf(chatId) || !cfg().on) { await answer(t('Nicht erlaubt.')); return true; }
   const r = setLinkAgent(chatId, m[1]);
-  await answer(typeof r === 'string' ? r : 'Gewechselt');
+  await answer(typeof r === 'string' ? r : t('Gewechselt'));
   return true;
 }
 
 // ---- agents write first (send_telegram) ----
-const fmt = (t: number) => new Date(t).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmt = (ts: number) => new Date(ts).toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 /** Names of the people agents can write to; empty when the chat is off. */
 export const telegramPeople = () => (cfg().on ? cfg().links.map((l) => l.name) : []);
 
@@ -487,11 +492,11 @@ export async function agentSend(agent: Agent, runId: string, a: { text: string; 
     const at = Date.now() + Math.round(delay * 60000);
     db.settings.telegramChat.scheduled.push({ id: uid('tm_'), chatId: l.chatId, agentId: agent.id, text, at });
     pushSettings();
-    log(agent.name, `plant eine Telegram-Nachricht an ${l.name} für ${fmt(at)}`);
+    log(agent.name, t('plant eine Telegram-Nachricht an {name} für {when}', { name: l.name, when: fmt(at) }));
     return `Geplant: Die Nachricht geht ${fmt(at)} per Telegram an ${l.name}.`;
   }
   await sayMarkdown(l.chatId, text, `<b>${esc(agent.name)}</b>\n`);
-  log(agent.name, `schreibt per Telegram an ${l.name}`);
+  log(agent.name, t('schreibt per Telegram an {name}', { name: l.name }));
   return `Per Telegram an ${l.name} gesendet.`;
 }
 
@@ -509,9 +514,9 @@ async function flushScheduled() {
       pushSettings();
       const l = linkOf(m.chatId);
       if (!l) continue; // unlinked meanwhile: dropped
-      const name = db.agents.find((x) => x.id === m.agentId)?.name ?? 'Teamwerk';
+      const name = db.agents.find((x) => x.id === m.agentId)?.name ?? t('Teamwerk');
       await sayMarkdown(l.chatId, m.text, `<b>${esc(name)}</b>\n`);
-      log(name, `Telegram-Nachricht an ${l.name} gesendet (geplant)`);
+      log(name, t('Telegram-Nachricht an {name} gesendet (geplant)', { name: l.name }));
     }
   } finally { flushing = false; }
 }
@@ -532,13 +537,13 @@ export function chatApproval(ap: Approval): boolean {
   if (ap.kind !== 'question' && approvalsHere) { stopTyping(chatId); return false; } // the approval message with buttons comes anyway
   if (announced.has(ap.id)) return ap.kind === 'question';
   announced.add(ap.id);
-  const agent = db.agents.find((a) => a.id === ap.agentId)?.name ?? 'Ein Agent';
+  const agent = db.agents.find((a) => a.id === ap.agentId)?.name ?? t('Ein Agent');
   if (ap.kind === 'question') {
     const detail = String(ap.detail ?? '').trim();
-    void say(chatId, `<b>${esc(agent)}</b> fragt: ${esc(cut(ap.title, 600))}${detail ? `\n\n<i>${esc(cut(detail, 600))}</i>` : ''}\n\nAntworte einfach hier.`, { replies: ap.options?.slice(0, 4) });
+    void say(chatId, `${t('{name} fragt:', { name: `<b>${esc(agent)}</b>` })} ${esc(cut(ap.title, 600))}${detail ? `\n\n<i>${esc(cut(detail, 600))}</i>` : ''}\n\n${t('Antworte einfach hier.')}`, { replies: ap.options?.slice(0, 4) });
     return true;
   }
-  void say(chatId, `⏸ <b>${esc(agent)}</b> wartet auf eine Freigabe: ${esc(cut(ap.title, 300))}\n\nEntscheide in Teamwerk in der Inbox, dann geht es hier weiter.`);
+  void say(chatId, `⏸ ${t('{name} wartet auf eine Freigabe:', { name: `<b>${esc(agent)}</b>` })} ${esc(cut(ap.title, 300))}\n\n${t('Entscheide in Teamwerk in der Inbox, dann geht es hier weiter.')}`);
   return false;
 }
 
@@ -566,10 +571,10 @@ export async function chatRunEnded(e: { agent: Agent; run: Run; thread: Thread; 
     // Files the agent wrote follow as documents; what can't go (too big, too many) is named.
     if (files.length) {
       const left = await sendFiles(chatId, e.agent.id, files);
-      if (left.length) await say(chatId, `📎 ${left.length < files.length ? 'Nicht per Telegram verschickt, liegt in Teamwerk' : 'In Teamwerk abgelegt'}: ${esc(left.slice(0, 8).join(', '))}${left.length > 8 ? ' …' : ''}`, { replies });
-      else if (replies?.length) await say(chatId, 'Wie geht es weiter?', { replies });
+      if (left.length) await say(chatId, `📎 ${left.length < files.length ? t('Nicht per Telegram verschickt, liegt in Teamwerk') : t('In Teamwerk abgelegt')}: ${esc(left.slice(0, 8).join(', '))}${left.length > 8 ? ' …' : ''}`, { replies });
+      else if (replies?.length) await say(chatId, t('Wie geht es weiter?'), { replies });
     }
-    if (e.stopped) await say(chatId, 'Angehalten.');
+    if (e.stopped) await say(chatId, t('Angehalten.'));
     else if (e.error && !e.text.trim()) await say(chatId, `⚠️ ${esc(e.error)}`);
     stopTyping(chatId);
   } catch (err) {

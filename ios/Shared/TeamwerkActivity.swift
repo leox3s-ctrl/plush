@@ -3,6 +3,17 @@ import ActivityKit
 import AppIntents
 import SwiftUI
 
+// MARK: - Sprache
+
+/// Deutsch, wenn die erste bevorzugte Sprache des Geräts Deutsch ist, sonst Englisch (wie die Web-Oberfläche).
+let twGerman: Bool = (Locale.preferredLanguages.first ?? "de").lowercased().hasPrefix("de")
+
+/// Sichtbarer Text in der Systemsprache: L("Deutsch", "English").
+func L(_ de: String, _ en: String) -> String { twGerman ? de : en }
+
+/// Name der App: auf Englisch „Plush“.
+let twAppName = L("Teamwerk", "Plush")
+
 struct TeamwerkAttributes: ActivityAttributes {
     /// Älteste offene Freigabe oder Frage.
     struct Top: Codable, Hashable {

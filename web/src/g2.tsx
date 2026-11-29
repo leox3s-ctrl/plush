@@ -11,6 +11,7 @@ import { GroupView, GroupSheet, Stack, groupUnread, seenKey } from './groups';
 import { Face, useMe } from './members';
 import { lookOf, shortRole, type Look } from './shell';
 import { softDelete, usePending } from './softdel';
+import { t, tn, locale } from './i18n';
 import { VW, ARBEIT, actionGroups, filterGroups, flat, ActionList, toggleTheme, isLight, vw, type Act } from './g2-actions';
 
 // noVNC lädt erst, wenn jemand den Rechner eines Agenten öffnet.
@@ -19,7 +20,7 @@ const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })
 /* Hülle der breiten Ansicht (Entwurf G2 · „Eingabefeld als Zentrale“): links nur Chats, oben eine schlanke Kopfzeile,
    alles andere über das Eingabefeld (@, /, Büroklammer), ⌘K, ein Gesicht (Details rechts) oder die Verwaltung. */
 
-const STL: Record<Look, string> = { running: 'arbeitet', waiting: 'braucht dich', error: 'blockiert', done: 'fertig', idle: 'bereit' };
+const STL: Record<Look, string> = { running: t('arbeitet'), waiting: t('braucht dich'), error: t('blockiert'), done: t('fertig'), idle: t('bereit') };
 /** Punkt am Gesicht: arbeitet, braucht dich, blockiert. */
 const dotOf = (l: Look) => (l === 'running' ? 'running' : l === 'waiting' ? 'waiting' : l === 'error' ? 'error' : undefined);
 function Av({ a, look, size = 22 }: { a: AgentT; look?: Look; size?: number }) {
@@ -30,7 +31,7 @@ function Av({ a, look, size = 22 }: { a: AgentT; look?: Look; size?: number }) {
 export function ThemeBtn() {
   usePrefs();
   const light = isLight();
-  return <button className="g2-ib" onClick={toggleTheme} title={light ? 'Dunkel' : 'Hell'} aria-label={light ? 'Dunkle Darstellung' : 'Helle Darstellung'}><Icon n={light ? 'moon' : 'sun'} size={17} /></button>;
+  return <button className="g2-ib" onClick={toggleTheme} title={light ? t('Dunkel') : t('Hell')} aria-label={light ? t('Dunkle Darstellung') : t('Helle Darstellung')}><Icon n={light ? 'moon' : 'sun'} size={17} /></button>;
 }
 
 /* ---------------- Seitenleiste ---------------- */
@@ -60,7 +61,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
   const groups = [...(s.groups ?? [])].sort((a, b) => b.updatedAt - a.updatedAt);
   // Gruppen, die dieser Browser noch nie gesehen hat, gelten als gelesen (sonst wäre alles alte „neu“).
   useEffect(() => { for (const g of s.groups ?? []) if (seenNow()[seenKey(g)] === undefined) markSeen(seenKey(g), Math.max(0, ...s.messages.filter((m) => m.groupId === g.id).map((m) => m.ts))); }, [s.groups?.length]);
-  const role = s.members.length ? (s.me.role === 'admin' ? 'Admin' : 'Mitglied') : '';
+  const role = s.members.length ? (s.me.role === 'admin' ? t('Admin') : t('Mitglied')) : '';
 
   const agentRow = (a: AgentT) => {
     const look = lookOf(s, a);
@@ -69,11 +70,11 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
     const mine = asks.filter((x) => x.a.agentId === a.id && !x.groupId);
     // Wartet eine Anfrage, führt der Klick in das Gespräch, in dem sie steht.
     const to = mine.length ? ((s.threads ?? []).find((t) => t.id === mine[0].threadId)?.main || mine[0].threadId === 't_' + a.id ? 'a/' + a.id : `a/${a.id}/${mine[0].threadId}`) : agentPath(s, a.id);
-    const right = mine.length ? <span className="g2-badge" title="Braucht dein Ja oder eine Antwort">{mine.length}</span>
-      : look === 'running' ? <span className="g2-meta">arbeitet</span>
-        : look === 'error' ? <span className="g2-meta bad">blockiert</span>
+    const right = mine.length ? <span className="g2-badge" title={t('Braucht dein Ja oder eine Antwort')}>{mine.length}</span>
+      : look === 'running' ? <span className="g2-meta">{t('arbeitet')}</span>
+        : look === 'error' ? <span className="g2-meta bad">{t('blockiert')}</span>
           : unread ? <span className="g2-n">{unread}</span> : null;
-    const label = mine.length ? `${a.name}, ${mine.length} ${mine.length === 1 ? 'wartet' : 'warten'} auf dich` : unread ? `${a.name}, ${unread} neu` : `${a.name}, ${STL[look]}`;
+    const label = mine.length ? tn(mine.length, '{name}, {n} wartet auf dich', '{name}, {n} warten auf dich', { name: a.name }) : unread ? t('{name}, {n} neu', { name: a.name, n: unread }) : `${a.name}, ${STL[look]}`;
     return (
       <Fragment key={a.id}>
         <div className="g2-rowwrap">
@@ -83,13 +84,13 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
             {a.pinned && !right && <Icon n="pin" size={12} />}
             {right}
           </button>
-          <button className={'g2-more' + (more === a.id ? ' on' : '')} title="Anheften, Details, neues Gespräch, löschen" aria-label={`Mehr zu ${a.name}`} aria-haspopup="menu" onClick={() => setMore(more === a.id ? null : a.id)}><Icon n="dots" size={15} /></button>
+          <button className={'g2-more' + (more === a.id ? ' on' : '')} title={t('Anheften, Details, neues Gespräch, löschen')} aria-label={t('Mehr zu {name}', { name: a.name })} aria-haspopup="menu" onClick={() => setMore(more === a.id ? null : a.id)}><Icon n="dots" size={15} /></button>
           {more === a.id && (
             <RowMenu close={() => setMore(null)}>
-              <button className="g2-mi" onClick={() => void newThread(a.id)}><Icon n="plus" size={15} />Neues Gespräch</button>
-              <button className="g2-mi" onClick={() => go(`a/${a.id}/setup`)}><Icon n="user" size={15} />Details und Einstellungen</button>
-              {!a.isChief && <button className="g2-mi" onClick={() => act(call('PATCH', `/agents/${a.id}`, { pinned: !a.pinned }))}><Icon n="pin" size={15} />{a.pinned ? 'Lösen' : 'Anheften'}</button>}
-              {!a.isChief && admin && <><div className="g2-msep" /><button className="g2-mi bad" onClick={() => { if (here) go(chief ? 'a/' + chief.id : 'home'); softDelete(a.id, `/agents/${a.id}`, `„${a.name}“`); }}><Icon n="trash" size={15} />Entlassen</button></>}
+              <button className="g2-mi" onClick={() => void newThread(a.id)}><Icon n="plus" size={15} />{t('Neues Gespräch')}</button>
+              <button className="g2-mi" onClick={() => go(`a/${a.id}/setup`)}><Icon n="user" size={15} />{t('Details und Einstellungen')}</button>
+              {!a.isChief && <button className="g2-mi" onClick={() => act(call('PATCH', `/agents/${a.id}`, { pinned: !a.pinned }))}><Icon n="pin" size={15} />{a.pinned ? t('Lösen') : t('Anheften')}</button>}
+              {!a.isChief && admin && <><div className="g2-msep" /><button className="g2-mi bad" onClick={() => { if (here) go(chief ? 'a/' + chief.id : 'home'); softDelete(a.id, `/agents/${a.id}`, t('„{name}“', { name: a.name })); }}><Icon n="trash" size={15} />{t('Entlassen')}</button></>}
             </RowMenu>
           )}
         </div>
@@ -102,7 +103,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
     const here = route === 'g' && arg === g.id;
     const unread = here ? 0 : groupUnread(s, seen, g);
     const n = asks.filter((x) => x.groupId === g.id).length;
-    const right = n ? <span className="g2-badge">{n}</span> : g.live?.speaker ? <span className="g2-meta">läuft</span> : unread ? <span className="g2-n">{unread}</span> : null;
+    const right = n ? <span className="g2-badge">{n}</span> : g.live?.speaker ? <span className="g2-meta">{t('läuft')}</span> : unread ? <span className="g2-n">{unread}</span> : null;
     return (
       <div key={g.id} className="g2-rowwrap">
         <button className={'g2-chat' + (here ? ' on' : '') + (n || unread ? ' unread' : '')} aria-current={here ? 'page' : undefined} onClick={() => go('g/' + g.id)}>
@@ -114,32 +115,32 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
   return (
     <aside className={'g2-side' + (collapsed ? ' col' : '')} aria-label="Chats">
       <div className="g2-side-top">
-        <button className={'g2-brand' + (teamMenu ? ' on' : '')} onClick={onTeamMenu} aria-haspopup="menu" aria-expanded={teamMenu} title="Teamwerk: Einstellungen, Mitglieder, Verbindungen …"><span className="g2-mark" aria-hidden="true" /><span className="hide-col">Teamwerk</span><Icon n="chev" size={13} /></button>
+        <button className={'g2-brand' + (teamMenu ? ' on' : '')} onClick={onTeamMenu} aria-haspopup="menu" aria-expanded={teamMenu} title={t('Teamwerk: Einstellungen, Mitglieder, Verbindungen …')}><span className="g2-mark" aria-hidden="true" /><span className="hide-col">{t('Teamwerk')}</span><Icon n="chev" size={13} /></button>
         <span className="grow hide-col" />
-        <button className="g2-ib" onClick={toggle} title={collapsed ? 'Seitenleiste ausklappen (⌘\\)' : 'Seitenleiste einklappen (⌘\\)'} aria-label={collapsed ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'}><Icon n="panel" size={17} /></button>
+        <button className="g2-ib" onClick={toggle} title={collapsed ? t('Seitenleiste ausklappen (⌘\\)') : t('Seitenleiste einklappen (⌘\\)')} aria-label={collapsed ? t('Seitenleiste ausklappen') : t('Seitenleiste einklappen')}><Icon n="panel" size={17} /></button>
       </div>
-      <button className={'g2-srow' + (route === 'home' ? ' on' : '')} onClick={() => { go('home'); requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.g2-composer textarea')?.focus()); }} title="Neuer Chat"><Icon n="edit" size={17} /><span className="hide-col">Neuer Chat</span></button>
-      <button className="g2-srow" onClick={onSearch} title="Chats durchsuchen (⌘K)"><Icon n="search" size={17} /><span className="hide-col">Chats durchsuchen</span><kbd className="hide-col">⌘K</kbd></button>
+      <button className={'g2-srow' + (route === 'home' ? ' on' : '')} onClick={() => { go('home'); requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.g2-composer textarea')?.focus()); }} title={t('Neuer Chat')}><Icon n="edit" size={17} /><span className="hide-col">{t('Neuer Chat')}</span></button>
+      <button className="g2-srow" onClick={onSearch} title={t('Chats durchsuchen (⌘K)')}><Icon n="search" size={17} /><span className="hide-col">{t('Chats durchsuchen')}</span><kbd className="hide-col">⌘K</kbd></button>
       {/* Arbeit: was täglich anfällt, als eigene Seiten rechts. */}
-      <nav className="g2-work" aria-label="Arbeit">
+      <nav className="g2-work" aria-label={t('Arbeit')}>
         {ARBEIT.map(([id, ic, label]) => {
           const on = route === 'arbeit' && arg === id;
           const n = id === 'postfach' ? asks.length : id === 'aufgaben' ? running : 0;
           return (
             <button key={id} className={'g2-srow' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} onClick={() => vw(id)} title={label}>
               <Icon n={ic} size={17} /><span className="hide-col">{label}</span>
-              {n > 0 && (id === 'postfach' ? <span className="g2-badge" title="Neu im Postfach: offene Freigaben und Fragen">{n}</span> : <span className="g2-meta hide-col">{n} {n === 1 ? 'läuft' : 'laufen'}</span>)}
+              {n > 0 && (id === 'postfach' ? <span className="g2-badge" title={t('Neu im Postfach: offene Freigaben und Fragen')}>{n}</span> : <span className="g2-meta hide-col">{tn(n, '{n} läuft', '{n} laufen')}</span>)}
             </button>
           );
         })}
       </nav>
       <nav className="g2-chats">
         {agents.map(agentRow)}
-        {groups.length > 0 && <div className="g2-day">Gruppenchats</div>}
+        {groups.length > 0 && <div className="g2-day">{t('Gruppenchats')}</div>}
         {groups.map(groupRow)}
       </nav>
       <div className="g2-side-foot">
-        <button className={'g2-me' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title={collapsed ? 'Profil, Einstellungen, Abmelden' : 'Profil, Darstellung, Abmelden'}>
+        <button className={'g2-me' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title={collapsed ? t('Profil, Einstellungen, Abmelden') : t('Profil, Darstellung, Abmelden')}>
           <Face m={me} size={28} />
           <span className="hide-col grow"><b>{me.name}</b><small>{[s.settings.workspace, role].filter(Boolean).join(' · ')}</small></span>
           <Icon n="dots" size={15} />
@@ -150,8 +151,8 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
 }
 
 /* ---------------- Startseite ---------------- */
-const hello = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? 'Guten Morgen' : h >= 11 && h < 18 ? 'Guten Tag' : 'Guten Abend'; };
-const IDEAS: [string, string][] = [['cal', 'Plan die Woche mit dem Team und sag mir, wer was übernimmt'], ['globe', 'Recherchier die Preise unserer drei wichtigsten Wettbewerber'], ['doc', 'Entwirf einen kurzen Newsletter für diesen Monat']];
+const hello = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? t('Guten Morgen') : h >= 11 && h < 18 ? t('Guten Tag') : t('Guten Abend'); };
+const IDEAS: [string, string][] = [['cal', t('Plan die Woche mit dem Team und sag mir, wer was übernimmt')], ['globe', t('Recherchier die Preise unserer drei wichtigsten Wettbewerber')], ['doc', t('Entwirf einen kurzen Newsletter für diesen Monat')]];
 
 /** Eine Zeile Teamstatus: wer wartet, wer arbeitet, wer blockiert ist. Jedes Stück führt in den Chat. */
 function TeamLine({ s }: { s: State }) {
@@ -164,16 +165,16 @@ function TeamLine({ s }: { s: State }) {
     const a = s.agents.find((y) => y.id === x.a.agentId);
     if (!a) continue;
     const to = x.groupId ? 'g/' + x.groupId : (s.threads ?? []).find((t) => t.id === x.threadId)?.main || x.threadId === 't_' + a.id ? 'a/' + a.id : `a/${a.id}/${x.threadId}`;
-    parts.push([a.id, x.a.kind === 'question' ? `${a.name} hat eine Frage` : `${a.name} wartet auf dein Ja`, to]);
+    parts.push([a.id, x.a.kind === 'question' ? t('{name} hat eine Frage', { name: a.name }) : t('{name} wartet auf dein Ja', { name: a.name }), to]);
   }
   for (const a of s.agents) {
     if (seen.has(a.id)) continue;
     const l = lookOf(s, a);
-    if (l === 'running') parts.push([a.id, `${a.name} arbeitet`, agentPath(s, a.id)]);
-    else if (l === 'error') parts.push([a.id, `${a.name} ist blockiert`, agentPath(s, a.id)]);
+    if (l === 'running') parts.push([a.id, t('{name} arbeitet', { name: a.name }), agentPath(s, a.id)]);
+    else if (l === 'error') parts.push([a.id, t('{name} ist blockiert', { name: a.name }), agentPath(s, a.id)]);
   }
   const next = s.routines.filter((r) => r.enabled && r.nextAt && r.nextAt > Date.now()).sort((x, y) => x.nextAt! - y.nextAt!)[0];
-  if (!parts.length) return <p className="g2-greet-sub">{s.agents.length > 1 ? 'Alle sind bereit.' : 'Dein Team ist bereit.'}{next && <> Nächste Automation: <button onClick={() => vw('automationen')}>„{next.name}“ {new Date(next.nextAt!).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</button></>}</p>;
+  if (!parts.length) return <p className="g2-greet-sub">{s.agents.length > 1 ? t('Alle sind bereit.') : t('Dein Team ist bereit.')}{next && <> {t('Nächste Automation:')} <button onClick={() => vw('automationen')}>{t('„{name}“', { name: next.name })} {new Date(next.nextAt!).toLocaleString(locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</button></>}</p>;
   const shown = parts.slice(0, 3);
   return (
     <p className="g2-greet-sub">
@@ -191,8 +192,8 @@ export function G2Home({ s }: { s: State }) {
   const [panel, setPanel] = useState(false);
   const [group, setGroup] = useState<{ agents: string[]; topic: string } | null>(null);
   const api = useRef<ComposerApi | null>(null);
-  const first = me.name && me.name !== 'Du' ? me.name.split(/\s+/)[0] : '';
-  if (!target) return <div className="g2-view"><div className="g2-col-main"><div className="g2-empty"><h1>{hello()}{first ? `, ${first}` : ''}.</h1><p className="g2-greet-sub">Noch kein Agent da. <button onClick={() => go('hire')}>Agent einstellen</button></p></div></div></div>;
+  const first = me.name && me.name !== 'Du' && me.name !== t('Du') ? me.name.split(/\s+/)[0] : '';
+  if (!target) return <div className="g2-view"><div className="g2-col-main"><div className="g2-empty"><h1>{hello()}{first ? `, ${first}` : ''}.</h1><p className="g2-greet-sub">{t('Noch kein Agent da.')} <button onClick={() => go('hire')}>{t('Agent einstellen')}</button></p></div></div></div>;
   /* Ein neuer Chat: neues Gespräch beim Empfänger anlegen, Nachricht hinein, dann dorthin. */
   const send = async (text: string, files: string[], voice?: Voice) => {
     const t = await act(call<ThreadT>('POST', `/agents/${target.id}/threads`, {}));
@@ -207,12 +208,12 @@ export function G2Home({ s }: { s: State }) {
     <div className="g2-view">
       <div className="g2-col-main">
         <header className="g2-top">
-          <button className={'g2-who' + (panel ? ' on' : '')} onClick={() => setPanel(!panel)} title={`Details zu ${target.name}`}>
+          <button className={'g2-who' + (panel ? ' on' : '')} onClick={() => setPanel(!panel)} title={t('Details zu {name}', { name: target.name })}>
             <Av a={target} look={lookOf(s, target)} size={30} />
-            <span className="g2-who-t"><b>Neuer Chat</b> <small>· geht an {target.name}</small></span>
+            <span className="g2-who-t"><b>{t('Neuer Chat')}</b> <small>· {t('geht an {name}', { name: target.name })}</small></span>
           </button>
           <span className="grow" />
-          <button className={'g2-ib' + (panel ? ' on' : '')} onClick={() => setPanel(!panel)} title="Agenten-Details" aria-label="Agenten-Details"><Icon n="panelr" size={17} /></button>
+          <button className={'g2-ib' + (panel ? ' on' : '')} onClick={() => setPanel(!panel)} title={t('Agenten-Details')} aria-label={t('Agenten-Details')}><Icon n="panelr" size={17} /></button>
           <ThemeBtn />
         </header>
         <section className="g2-stage start">
@@ -239,7 +240,7 @@ function TeamStage({ s }: { s: State }) {
   const team = s.agents.map((a) => ({ a, l: lookOf(s, a) })).sort((x, y) => rank(x.l) - rank(y.l) || Number(!x.a.isChief) - Number(!y.a.isChief)).slice(0, 7);
   if (team.length < 2) return null;
   return (
-    <div className="g2-team" aria-label="Dein Team">
+    <div className="g2-team" aria-label={t('Dein Team')}>
       {team.map(({ a, l }) => (
         <button key={a.id} className="g2-team-m" onClick={() => go(agentPath(s, a.id))} title={`${a.name}, ${STL[l]}`}>
           <Bot color={a.color} seed={a.id} size={team.length > 5 ? 54 : 64} status={l === 'running' || l === 'waiting' ? l : 'idle'} />
@@ -268,15 +269,15 @@ export function G2AgentView({ s, agent, rest }: { s: State; agent: AgentT; rest:
     <div className="g2-view">
       <div className="g2-col-main">
         <header className="g2-top">
-          <button className={'g2-who' + (panel ? ' on' : '')} onClick={togglePanel} title={`Details zu ${agent.name}`} aria-expanded={panel}>
+          <button className={'g2-who' + (panel ? ' on' : '')} onClick={togglePanel} title={t('Details zu {name}', { name: agent.name })} aria-expanded={panel}>
             <Av a={agent} look={look} size={30} />
-            <span className="g2-who-t"><b>{agent.name}</b> <small>· {th.main ? (agent.isChief ? 'Hauptgespräch' : shortRole(agent)) : th.title} · {STL[look]}</small></span>
+            <span className="g2-who-t"><b>{agent.name}</b> <small>· {th.main ? (agent.isChief ? t('Hauptgespräch') : shortRole(agent)) : th.title} · {STL[look]}</small></span>
             <Icon n="chev" size={13} />
           </button>
           <span className="grow" />
-          {screen && <button className="g2-btn ghost" onClick={() => go(base)}><Icon n="chat" size={14} />Zurück zum Chat</button>}
-          {agent.tools.includes('computer') && !screen && <button className="g2-ib" onClick={() => go(`a/${agent.id}/screen`)} title={`Rechner von ${agent.name}`} aria-label={`Rechner von ${agent.name}`}><Icon n="laptop" size={17} /></button>}
-          <button className={'g2-ib' + (panel ? ' on' : '')} onClick={togglePanel} title="Agenten-Details" aria-label="Agenten-Details"><Icon n="panelr" size={17} /></button>
+          {screen && <button className="g2-btn ghost" onClick={() => go(base)}><Icon n="chat" size={14} />{t('Zurück zum Chat')}</button>}
+          {agent.tools.includes('computer') && !screen && <button className="g2-ib" onClick={() => go(`a/${agent.id}/screen`)} title={t('Rechner von {name}', { name: agent.name })} aria-label={t('Rechner von {name}', { name: agent.name })}><Icon n="laptop" size={17} /></button>}
+          <button className={'g2-ib' + (panel ? ' on' : '')} onClick={togglePanel} title={t('Agenten-Details')} aria-label={t('Agenten-Details')}><Icon n="panelr" size={17} /></button>
           <ThemeBtn />
         </header>
         {screen ? <div className="g2-screen"><Suspense fallback={null}><Screen s={s} agent={agent} /></Suspense></div>
@@ -296,13 +297,13 @@ export function G2GroupView({ s, g }: { s: State; g: GroupT }) {
     <div className="g2-view">
       <div className="g2-col-main">
         <header className="g2-top">
-          <button className="g2-who" onClick={() => setEdit(true)} title="Gruppenchat bearbeiten">
+          <button className="g2-who" onClick={() => setEdit(true)} title={t('Gruppenchat bearbeiten')}>
             <span className="g2-av"><Stack s={s} g={g} size={20} speaker={g.live?.speaker} /></span>
-            <span className="g2-who-t"><b>{g.title}</b> <small>· Gruppenchat, {n} Agenten{sp ? ` · ${sp.name} schreibt` : g.live ? ' · Runde läuft' : ''}</small></span>
+            <span className="g2-who-t"><b>{g.title}</b> <small>· {tn(n, 'Gruppenchat, {n} Agent', 'Gruppenchat, {n} Agenten')}{sp ? ' · ' + t('{name} schreibt', { name: sp.name }) : g.live ? ' · ' + t('Runde läuft') : ''}</small></span>
             <Icon n="chev" size={13} />
           </button>
           <span className="grow" />
-          <button className="g2-ib" onClick={() => setEdit(true)} title="Mitglieder, Rollen und Thema" aria-label="Gruppenchat bearbeiten"><Icon n="gear" size={17} /></button>
+          <button className="g2-ib" onClick={() => setEdit(true)} title={t('Mitglieder, Rollen und Thema')} aria-label={t('Gruppenchat bearbeiten')}><Icon n="gear" size={17} /></button>
           <ThemeBtn />
         </header>
         <div className="g2-chatbox g2-group"><GroupView s={s} g={g} key={g.id} /></div>
@@ -321,9 +322,9 @@ export function CommandPalette({ s, agent, close }: { s: State; agent?: AgentT; 
   const pick = (x?: Act) => { if (!x) return; close(); x.run(); };
   return (
     <div className="g2-veil" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="g2-palette" role="dialog" aria-modal="true" aria-label="Chats und Aktionen">
+      <div className="g2-palette" role="dialog" aria-modal="true" aria-label={t('Chats und Aktionen')}>
         <div className="g2-pal-in"><Icon n="search" size={17} />
-          <input autoFocus value={q} placeholder="Chat oder Aktion suchen …" aria-label="Chat oder Aktion suchen" onChange={(e) => { setQ(e.target.value); setI(0); }}
+          <input autoFocus value={q} placeholder={t('Chat oder Aktion suchen …')} aria-label={t('Chat oder Aktion suchen')} onChange={(e) => { setQ(e.target.value); setI(0); }}
             onKeyDown={(e) => {
               const n = items.length;
               if (e.key === 'Escape') { e.preventDefault(); close(); return; }
@@ -333,7 +334,7 @@ export function CommandPalette({ s, agent, close }: { s: State; agent?: AgentT; 
           <kbd>Esc</kbd>
         </div>
         <div className="g2-pal-list"><ActionList groups={groups} idx={Math.min(i, items.length - 1)} setIdx={setI} pick={pick} /></div>
-        <div className="g2-pfoot"><span>↑↓ wählen</span><span>Enter öffnen</span><span>Im Eingabefeld zeigt „/“ dieselben Aktionen</span></div>
+        <div className="g2-pfoot"><span>{t('↑↓ wählen')}</span><span>{t('Enter öffnen')}</span><span>{t('Im Eingabefeld zeigt „/“ dieselben Aktionen')}</span></div>
       </div>
     </div>
   );
@@ -369,9 +370,9 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
   useEffect(() => { body.current?.scrollTo(0, 0); }, [sec]);
   return (
     <div className="g2-veil vw" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="g2-vw" role="dialog" aria-modal="true" aria-label="Einstellungen">
-        <nav className="g2-vw-nav" aria-label="Bereiche">
-          <div className="g2-vw-title">Einstellungen</div>
+      <div className="g2-vw" role="dialog" aria-modal="true" aria-label={t('Einstellungen')}>
+        <nav className="g2-vw-nav" aria-label={t('Bereiche')}>
+          <div className="g2-vw-title">{t('Einstellungen')}</div>
           {VW.map((g) => (
             <Fragment key={g.g}>
               <div className="g2-vw-g">{g.g}</div>
@@ -379,7 +380,7 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
                 <button key={id} className={sec === id ? 'on' : ''} aria-current={sec === id ? 'page' : undefined} onClick={() => vw(id)}>
                   <Icon n={ic} size={15} /><span>{label}</span>
                   {id === 'freigaben' && open > 0 && <span className="g2-rt">{open}</span>}
-                  {id === 'verbindungen' && conWarn && <i className="g2-warn" title="Eine Verbindung braucht eine Anmeldung" />}
+                  {id === 'verbindungen' && conWarn && <i className="g2-warn" title={t('Eine Verbindung braucht eine Anmeldung')} />}
                 </button>
               ))}
             </Fragment>
@@ -389,7 +390,7 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
           {render(sec, arg)}
         </div>
         {/* Eigene Spalte, damit das X nie über dem scrollenden Inhalt liegt. */}
-        <div className="g2-vw-xcol"><button className="g2-ib" onClick={close} title="Schließen (Esc)" aria-label="Einstellungen schließen"><Icon n="x" size={17} /></button></div>
+        <div className="g2-vw-xcol"><button className="g2-ib" onClick={close} title={t('Schließen (Esc)')} aria-label={t('Einstellungen schließen')}><Icon n="x" size={17} /></button></div>
       </div>
     </div>
   );

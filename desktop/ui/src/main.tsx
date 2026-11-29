@@ -15,9 +15,14 @@ type Status = Config & { online: boolean | null };
 type ServerInfo = { url: string; auth: boolean };
 type View = 'connecting' | 'setup' | 'settings' | 'offline';
 
+/** Sprache wie das System (die Seite läuft lokal, ohne Einstellungen der App). */
+const DE = /^de\b/i.test(navigator.language || 'de');
+const L = (de: string, en: string) => (DE ? de : en);
+document.documentElement.lang = DE ? 'de' : 'en';
+
 const T = (window as unknown as { __TAURI__?: { core: { invoke: <R>(cmd: string, args?: Record<string, unknown>) => Promise<R> } } }).__TAURI__;
 const invoke = <R = void,>(cmd: string, args?: Record<string, unknown>) =>
-  T ? T.core.invoke<R>(cmd, args) : Promise.reject(new Error('Diese Seite läuft nur in der Teamwerk-App.'));
+  T ? T.core.invoke<R>(cmd, args) : Promise.reject(new Error(L('Diese Seite läuft nur in der Teamwerk-App.', 'This page only runs in the Plush app.')));
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const q = new URLSearchParams(location.search);
@@ -27,7 +32,7 @@ function Shell({ title, sub, children }: { title: string; sub?: ReactNode; child
   return (
     <main className="auth">
       <div className="auth-card">
-        <div className="auth-brand"><span className="g2-mark dk-mark" aria-hidden="true" /><span>Teamwerk</span></div>
+        <div className="auth-brand"><span className="g2-mark dk-mark" aria-hidden="true" /><span>{L('Teamwerk', 'Plush')}</span></div>
         <div className="auth-head"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
         {children}
       </div>
@@ -62,10 +67,10 @@ function NoteLine({ note }: { note: Note }) {
 }
 
 function StatusPill({ st }: { st: Status }) {
-  if (!st.server) return <span className="pill">nicht verbunden</span>;
-  if (st.online === true) return <span className="pill idle">verbunden</span>;
-  if (st.online === false) return <span className="pill waiting">nicht erreichbar</span>;
-  return <span className="pill running">verbindet</span>;
+  if (!st.server) return <span className="pill">{L('nicht verbunden', 'not connected')}</span>;
+  if (st.online === true) return <span className="pill idle">{L('verbunden', 'connected')}</span>;
+  if (st.online === false) return <span className="pill waiting">{L('nicht erreichbar', 'unreachable')}</span>;
+  return <span className="pill running">{L('verbindet', 'connecting')}</span>;
 }
 
 /** Verbindungen: aktueller Server mit Trennen, gespeicherte zum Wechseln, neuen hinzufügen. */
@@ -78,10 +83,10 @@ function Connections({ st, load, setup }: { st: Status; load: () => void; setup:
   const go = async (u: string) => {
     if (busy) return;
     setBusy(u);
-    setNote({ kind: 'busy', text: `Prüfe ${hostOf(u)} …` });
+    setNote({ kind: 'busy', text: L(`Prüfe ${hostOf(u)} …`, `Checking ${hostOf(u)} …`) });
     try {
       const info = await invoke<ServerInfo>('connect_server', { url: u });
-      setNote({ kind: 'ok', text: `Verbunden mit ${hostOf(info.url)}${info.auth ? ', Anmeldung ist an' : ''}.` });
+      setNote({ kind: 'ok', text: L(`Verbunden mit ${hostOf(info.url)}${info.auth ? ', Anmeldung ist an' : ''}.`, `Connected to ${hostOf(info.url)}${info.auth ? ', sign-in is on' : ''}.`) });
       setUrl('');
     } catch (e) { setNote({ kind: 'err', text: errText(e) }); }
     setBusy(null);
@@ -95,32 +100,32 @@ function Connections({ st, load, setup }: { st: Status; load: () => void; setup:
     <div className="dk-conns">
       {!setup && (
         <section className="dk-sec">
-          <h2>Verbindung</h2>
+          <h2>{L('Verbindung', 'Connection')}</h2>
           <div className="dk-srv current">
             <StatusPill st={st} />
-            <code className="grow" title={st.server ?? ''}>{st.server ? hostOf(st.server) : 'Kein Server aktiv'}</code>
-            {st.server && <button type="button" className="btn ghost small" onClick={off}>Trennen</button>}
+            <code className="grow" title={st.server ?? ''}>{st.server ? hostOf(st.server) : L('Kein Server aktiv', 'No active server')}</code>
+            {st.server && <button type="button" className="btn ghost small" onClick={off}>{L('Trennen', 'Disconnect')}</button>}
           </div>
         </section>
       )}
       {others.length > 0 && (
         <section className="dk-sec">
-          <h2>{setup ? 'Zuletzt verbunden' : 'Gespeicherte Server'}</h2>
+          <h2>{setup ? L('Zuletzt verbunden', 'Recently connected') : L('Gespeicherte Server', 'Saved servers')}</h2>
           {others.map((u) => (
             <div key={u} className="dk-srv">
               <code className="grow" title={u}>{hostOf(u)}</code>
-              <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => void go(u)}>{busy === u ? 'Verbinde …' : 'Verbinden'}</button>
-              <button type="button" className="mini danger" title="Aus der Liste entfernen" aria-label={`${hostOf(u)} entfernen`} onClick={() => void forget(u)}><Icon n="x" size={14} /></button>
+              <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => void go(u)}>{busy === u ? L('Verbinde …', 'Connecting …') : L('Verbinden', 'Connect')}</button>
+              <button type="button" className="mini danger" title={L('Aus der Liste entfernen', 'Remove from list')} aria-label={L(`${hostOf(u)} entfernen`, `Remove ${hostOf(u)}`)} onClick={() => void forget(u)}><Icon n="x" size={14} /></button>
             </div>
           ))}
         </section>
       )}
       <form className="dk-sec" onSubmit={add}>
-        <h2>{setup ? (others.length ? 'Oder neuer Server' : 'Server-Adresse') : 'Server hinzufügen'}</h2>
+        <h2>{setup ? (others.length ? L('Oder neuer Server', 'Or a new server') : L('Server-Adresse', 'Server address')) : L('Server hinzufügen', 'Add server')}</h2>
         <div className="dk-add">
-          <input value={url} onChange={(e) => { setUrl(e.target.value); if (note?.kind !== 'busy') setNote(null); }} aria-label="Server-Adresse"
-            placeholder="https://teamwerk.deine-firma.de" autoFocus={setup && !others.length} spellCheck={false} autoCapitalize="off" autoCorrect="off" />
-          <button className="btn" disabled={!!busy || !url.trim()}>{busy === url.trim() ? 'Verbinde …' : 'Verbinden'}</button>
+          <input value={url} onChange={(e) => { setUrl(e.target.value); if (note?.kind !== 'busy') setNote(null); }} aria-label={L('Server-Adresse', 'Server address')}
+            placeholder={L("https://teamwerk.deine-firma.de", "https://plush.your-company.com")} autoFocus={setup && !others.length} spellCheck={false} autoCapitalize="off" autoCorrect="off" />
+          <button className="btn" disabled={!!busy || !url.trim()}>{busy === url.trim() ? L('Verbinde …', 'Connecting …') : L('Verbinden', 'Connect')}</button>
         </div>
       </form>
       <NoteLine note={note} />
@@ -134,8 +139,8 @@ function Prefs({ st, load }: { st: Status; load: () => void }) {
   return (
     <section className="dk-sec">
       <h2>App</h2>
-      <Switch on={st.autostart} set={(v) => set({ autostart: v })} title="Beim Anmelden am Mac starten" hint="Freigaben kommen auch ohne offenes Fenster an" />
-      <Switch on={st.keepInTray} set={(v) => set({ keepInTray: v })} title="In der Menüleiste bleiben" hint="Fenster schließen versteckt es nur" />
+      <Switch on={st.autostart} set={(v) => set({ autostart: v })} title={L('Beim Anmelden am Mac starten', 'Open at login')} hint={L('Freigaben kommen auch ohne offenes Fenster an', 'Approvals arrive even with no window open')} />
+      <Switch on={st.keepInTray} set={(v) => set({ keepInTray: v })} title={L('In der Menüleiste bleiben', 'Stay in the menu bar')} hint={L('Fenster schließen versteckt es nur', 'Closing the window only hides it')} />
     </section>
   );
 }
@@ -143,12 +148,12 @@ function Prefs({ st, load }: { st: Status; load: () => void }) {
 function Setup({ settings }: { settings: boolean }) {
   const { st, load, err } = useStatus();
   return (
-    <Shell title={settings ? 'Einstellungen' : 'Mit deinem Team verbinden'}
-      sub={settings ? 'Für diese App auf diesem Mac. Alles andere stellst du in Teamwerk selbst ein.' : 'Deine Agenten laufen auf dem Server, auch wenn dieser Mac aus ist. Die App ist dein Fenster dorthin.'}>
-      {!st ? (err ? <NoteLine note={{ kind: 'err', text: err }} /> : <div className="dk-check"><i className="g2-spin" aria-hidden="true" />Lädt …</div>) : <>
+    <Shell title={settings ? L('Einstellungen', 'Settings') : L('Mit deinem Team verbinden', 'Connect to your team')}
+      sub={settings ? L('Für diese App auf diesem Mac. Alles andere stellst du in Teamwerk selbst ein.', 'For this app on this Mac. Everything else you set up in Plush itself.') : L('Deine Agenten laufen auf dem Server, auch wenn dieser Mac aus ist. Die App ist dein Fenster dorthin.', 'Your agents run on the server, even when this Mac is off. The app is your window to them.')}>
+      {!st ? (err ? <NoteLine note={{ kind: 'err', text: err }} /> : <div className="dk-check"><i className="g2-spin" aria-hidden="true" />{L('Lädt …', 'Loading …')}</div>) : <>
         <Connections st={st} load={load} setup={!settings} />
         {settings && <Prefs st={st} load={load} />}
-        {settings && <button type="button" className="btn ghost auth-wide" onClick={() => void invoke('close_settings')}>Fertig</button>}
+        {settings && <button type="button" className="btn ghost auth-wide" onClick={() => void invoke('close_settings')}>{L('Fertig', 'Done')}</button>}
       </>}
     </Shell>
   );
@@ -156,7 +161,7 @@ function Setup({ settings }: { settings: boolean }) {
 
 function Offline({ toSetup }: { toSetup: () => void }) {
   const server = q.get('server') ?? '';
-  const reason = q.get('reason') ?? 'Server nicht erreichbar.';
+  const reason = q.get('reason') ?? L('Server nicht erreichbar.', 'Server unreachable.');
   const [left, setLeft] = useState(8);
   const [trying, setTrying] = useState(false);
   const retry = () => { setTrying(true); void invoke('retry_connect'); };
@@ -166,11 +171,11 @@ function Offline({ toSetup }: { toSetup: () => void }) {
     return () => clearInterval(t);
   }, [trying]);
   return (
-    <Shell title="Server nicht erreichbar" sub={<>Deine Agenten laufen dort weiter. Sobald der Server antwortet, geht es hier weiter.</>}>
+    <Shell title={L('Server nicht erreichbar', 'Server unreachable')} sub={L('Deine Agenten laufen dort weiter. Sobald der Server antwortet, geht es hier weiter.', 'Your agents keep running there. As soon as the server responds, you can pick up here.')}>
       <div className="auth-note err" role="alert"><Icon n="cloud" size={15} /><span>{reason}</span></div>
       <p className="dk-server">{server}</p>
-      <div className="dk-check">{trying ? <><i className="g2-spin" aria-hidden="true" />Verbinde …</> : `Neuer Versuch in ${left} s`}</div>
-      <div className="dk-row"><button className="btn ghost" onClick={toSetup}>Adresse ändern</button><button className="btn" onClick={retry} disabled={trying}>Jetzt versuchen</button></div>
+      <div className="dk-check">{trying ? <><i className="g2-spin" aria-hidden="true" />{L('Verbinde …', 'Connecting …')}</> : L(`Neuer Versuch in ${left} s`, `Retrying in ${left} s`)}</div>
+      <div className="dk-row"><button className="btn ghost" onClick={toSetup}>{L('Adresse ändern', 'Change address')}</button><button className="btn" onClick={retry} disabled={trying}>{L('Jetzt versuchen', 'Try now')}</button></div>
     </Shell>
   );
 }
@@ -179,7 +184,7 @@ function Root() {
   const [view, setView] = useState<View>(startView);
   if (view === 'setup' || view === 'settings') return <Setup settings={view === 'settings'} />;
   if (view === 'offline') return <Offline toSetup={() => setView('setup')} />;
-  return <main className="auth"><div className="dk-wait"><i className="g2-spin dk-spin" aria-hidden="true" /><p>Verbinde mit deinem Teamwerk …</p></div></main>;
+  return <main className="auth"><div className="dk-wait"><i className="g2-spin dk-spin" aria-hidden="true" /><p>{L('Verbinde mit deinem Teamwerk …', 'Connecting to your Plush …')}</p></div></main>;
 }
 
 createRoot(document.getElementById('root')!).render(<Root />);

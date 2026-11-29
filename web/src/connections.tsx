@@ -5,9 +5,10 @@ import { act, go, toast } from './bus';
 import { TelegramCard } from './telegram';
 import { MailForm } from './mailbox';
 import { LinkedInPanel } from './linkedin';
+import { t, tn } from './i18n';
 import './connections.css';
 
-const AUD = [['all', 'Alle'], ['business', 'Unternehmen'], ['creator', 'Creator'], ['life', 'Alltag']] as const;
+const AUD = [['all', t('Alle')], ['business', t('Unternehmen')], ['creator', t('Creator')], ['life', t('Alltag')]] as const;
 /** Each area gets one colour and one icon, so the catalog reads as sections instead of a rainbow. */
 const AREA: Record<string, [string, string]> = {
   'Büro & Kalender': ['sky', 'inbox'], 'Nachrichten': ['mint', 'chat'], 'Kunden & Vertrieb': ['teal', 'user'], 'Recruiting': ['mint', 'user'], 'Finanzen & Verträge': ['amber', 'tag'],
@@ -15,13 +16,15 @@ const AREA: Record<string, [string, string]> = {
   'Design & Video': ['violet', 'spark'], 'Website & Shop': ['teal', 'globe'], 'Meetings': ['sky', 'mic'],
   'Automatisierung': ['ember', 'shuffle'], 'Reisen & Alltag': ['teal', 'sun'], 'Gesundheit & Sport': ['lime', 'clock'],
 };
-export const area = (cat?: string) => AREA[cat ?? ''] ?? ['slate', 'plug'];
+/* Der Server liefert die Bereiche je nach Sprache deutsch oder englisch: beide Schreibweisen finden. */
+const AREA_ANY: Record<string, [string, string]> = { ...AREA, ...Object.fromEntries(Object.entries(AREA).map(([k, v]) => [t(k), v])) };
+export const area = (cat?: string) => AREA_ANY[cat ?? ''] ?? ['slate', 'plug'];
 const initials = (n: string) => n.replace(/[^A-Za-zÄÖÜäöü0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || n.slice(0, 2);
 /** The service's own app icon (web/public/logos, fetched once and stored locally): PNG, else SVG (Composio logos), else initials. */
 const LOGO_EXT = ['png', 'svg'];
 export function Glyph({ name, tone, logo }: { name: string; tone: string; logo?: string }) {
   const [tries, setTries] = useState(0);
-  if (logo && tries < LOGO_EXT.length) return <span className="cx-glyph logo" aria-hidden="true"><img key={tries} src={`/logos/${logo}.${LOGO_EXT[tries]}`} alt="" loading="lazy" decoding="async" onError={() => setTries((t) => t + 1)} /></span>;
+  if (logo && tries < LOGO_EXT.length) return <span className="cx-glyph logo" aria-hidden="true"><img key={tries} src={`/logos/${logo}.${LOGO_EXT[tries]}`} alt="" loading="lazy" decoding="async" onError={() => setTries((n) => n + 1)} /></span>;
   return <span className={`cx-glyph c-${tone}`} aria-hidden="true">{initials(name)}</span>;
 }
 const ready = (c: ConnectorT) => (c.status ?? 'ready') === 'ready';
@@ -39,7 +42,7 @@ export function signIn(s: State, c: ConnectorT) {
   go('connections/' + c.id);
 }
 /** Google tiles while the server has no Google client: same wording as GOOGLE_SOON in server/google.ts. */
-const SOON = 'Die Anmeldung mit Google ist hier noch nicht freigeschaltet. Bis dahin klappt Gmail über „E-Mail-Postfach“ mit einem App-Passwort.';
+const SOON = t('Die Anmeldung mit Google ist hier noch nicht freigeschaltet. Bis dahin klappt Gmail über „E-Mail-Postfach“ mit einem App-Passwort.');
 
 /** Opens the service's login in a popup. The popup is opened synchronously so blockers let it through. */
 export async function popup(getUrl: () => Promise<{ url: string }>) {
@@ -99,7 +102,7 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
   const [setup, setSetup] = useState<CatalogT | null>(null);
   const showSetup = (e: CatalogT) => { setSetup(e); setTimeout(() => document.getElementById('cx-setup')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); };
   useEffect(() => {
-    const f = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.type === 'teamwerk-oauth' && e.data.ok) toast('Verbunden. Gib die Verbindung jetzt einem Agenten frei.'); };
+    const f = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.type === 'teamwerk-oauth' && e.data.ok) toast(t('Verbunden. Gib die Verbindung jetzt einem Agenten frei.')); };
     addEventListener('message', f); return () => removeEventListener('message', f);
   }, []);
 
@@ -129,7 +132,7 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
   const pick = async (e: CatalogT) => {
     if (e.auth === 'mailbox') { setMailNew(e); setTimeout(() => document.getElementById('cx-mailnew')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); return; }
     // Every other tile can end in the shared tw-oauth popup: while one login is open, a second must not take it over.
-    if (adding) return void toast(adding === e.id ? `${e.name} wird gerade verbunden.` : 'Schließ zuerst die laufende Anmeldung ab.');
+    if (adding) return void toast(adding === e.id ? t('{name} wird gerade verbunden.', { name: e.name }) : t('Schließ zuerst die laufende Anmeldung ab.'));
     // Gmail per Google-Login: straight to Google; the connection appears once the login worked.
     if (e.auth === 'google' || e.auth === 'composio') return popup(() => call<{ url: string }>('POST', '/connectors', { catalogId: e.id }));
     // Own app or access data: open the form here first; the connection only appears once it is set up.
@@ -142,13 +145,13 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
       if (con.status === 'login') {
         const r = await firstLogin(con, pre);
         if (r === 'ok') setOpen(con.id);
-        else if (r === 'app') { toast(`${e.name} erlaubt keine automatische Anmeldung. Trag deine eigene App ein.`); showSetup({ ...e, auth: 'app' }); }
+        else if (r === 'app') { toast(t('{name} erlaubt keine automatische Anmeldung. Trag deine eigene App ein.', { name: e.name })); showSetup({ ...e, auth: 'app' }); }
         return;
       }
       pre?.close();
       setOpen(con.id);
       if (con.status === 'setup') scrollTo({ top: 0, behavior: 'smooth' });
-      else toast(`${e.name} ist verbunden.`);
+      else toast(t('{name} ist verbunden.', { name: e.name }));
     } finally { setAdding(null); }
   };
   /** Setup form sent: create the connection with its app or access data in one go, then log in if needed. */
@@ -156,22 +159,22 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
     setSetup(null);
     if (con.status === 'login') { const r = await firstLogin(con); if (r === 'ok') setOpen(con.id); return; }
     setOpen(con.id);
-    toast(`${con.name} ist eingerichtet. Gib die Verbindung jetzt einem Agenten frei.`);
+    toast(t('{name} ist eingerichtet. Gib die Verbindung jetzt einem Agenten frei.', { name: con.name }));
     scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
     <div className="page cx">
       <header className="title">
-        <div className="grow"><h1>Verbindungen</h1><p>Deine Agenten arbeiten direkt in deinen Tools.</p></div>
-        <label className="cx-search"><Icon n="search" size={15} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Dienst suchen" aria-label="Dienst suchen" /></label>
+        <div className="grow"><h1>{t('Verbindungen')}</h1><p>{t('Deine Agenten arbeiten direkt in deinen Tools.')}</p></div>
+        <label className="cx-search"><Icon n="search" size={15} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Dienst suchen')} aria-label={t('Dienst suchen')} /></label>
       </header>
 
       {connected.length > 0 && (
         <section className="cx-block">
           <div className="cx-sh">
-            <h2>Verbunden<small>{connected.length}</small></h2>
-            <span className={'cx-sh-note ' + (waiting ? 'warn' : 'ok')}>{waiting ? `${waiting} ${waiting === 1 ? 'braucht' : 'brauchen'} noch Einrichtung` : 'alle bereit'}</span>
+            <h2>{t('Verbunden')}<small>{connected.length}</small></h2>
+            <span className={'cx-sh-note ' + (waiting ? 'warn' : 'ok')}>{waiting ? tn(waiting, '{n} braucht noch Einrichtung', '{n} brauchen noch Einrichtung') : t('alle bereit')}</span>
           </div>
           <div className="card cx-mine">
             {connected.map((c) => <Row key={c.id} s={s} c={c} open={open === c.id} toggle={() => setOpen(open === c.id ? null : c.id)} />)}
@@ -181,29 +184,29 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
 
       <section className="cx-block">
         <div className="cx-sh">
-          <h2>Hinzufügen<small>{list.length}</small></h2>
-          <div className="cx-seg" role="radiogroup" aria-label="Für wen">
+          <h2>{t('Hinzufügen')}<small>{list.length}</small></h2>
+          <div className="cx-seg" role="radiogroup" aria-label={t('Für wen')}>
             {AUD.map(([id, label]) => <button key={id} role="radio" aria-checked={aud === id} className={aud === id ? 'on' : ''} onClick={() => setAud(id)}>{label}</button>)}
           </div>
         </div>
 
         {mailNew && (
           <section className="cx-group" id="cx-mailnew">
-            <h3 className="cx-gh"><span className="cx-ghic c-sky"><Icon n="inbox" size={13} /></span>E-Mail-Postfach verbinden</h3>
+            <h3 className="cx-gh"><span className="cx-ghic c-sky"><Icon n="inbox" size={13} /></span>{t('E-Mail-Postfach verbinden')}</h3>
             <MailForm key={mailNew.id} entry={mailNew} done={(con) => { setMailNew(null); setOpen(con.id); scrollTo({ top: 0, behavior: 'smooth' }); }} cancel={() => setMailNew(null)} />
           </section>
         )}
 
         {setup && (
           <section className="cx-group" id="cx-setup">
-            <h3 className="cx-gh"><span className={`cx-ghic c-${area(setup.cat)[0]}`}><Icon n={area(setup.cat)[1]} size={13} /></span>{setup.name} einrichten</h3>
+            <h3 className="cx-gh"><span className={`cx-ghic c-${area(setup.cat)[0]}`}><Icon n={area(setup.cat)[1]} size={13} /></span>{t('{name} einrichten', { name: setup.name })}</h3>
             <Setup key={setup.id + setup.auth} entry={setup} done={created} cancel={() => setSetup(null)} />
           </section>
         )}
 
         {tg && (
           <section className="cx-group">
-            <h3 className="cx-gh"><span className="cx-ghic c-sky"><Icon n="chat" size={13} /></span>Chat-Kanäle</h3>
+            <h3 className="cx-gh"><span className="cx-ghic c-sky"><Icon n="chat" size={13} /></span>{t('Chat-Kanäle')}</h3>
             <TelegramCard s={s} />
           </section>
         )}
@@ -212,20 +215,20 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
           const [tone, icon] = area(cat);
           return (
             <section key={cat} className="cx-group">
-              <h3 className="cx-gh"><span className={`cx-ghic c-${tone}`}><Icon n={icon} size={13} /></span>{cat}<small>{items.length}</small></h3>
+              <h3 className="cx-gh"><span className={`cx-ghic c-${tone}`}><Icon n={icon} size={13} /></span>{t(cat)}<small>{items.length}</small></h3>
               <div className="cx-grid">
                 {items.map((e, i) => (
                   e.soon ? (
                     <div key={e.id} className={`cx-tile c-${tone} soon`} style={{ '--i': Math.min(i, 8) } as any} aria-disabled="true" title={`${e.does}\n${SOON}`}>
                       <Glyph name={e.name} tone={tone} logo={e.logo ?? e.id} />
                       <span className="cx-tt"><b>{e.name}</b><small>{e.short}</small></span>
-                      <span className="cx-soon">Bald verfügbar</span>
+                      <span className="cx-soon">{t('Bald verfügbar')}</span>
                     </div>
                   ) : (
                   <button key={e.id} className={`cx-tile c-${tone}`} style={{ '--i': Math.min(i, 8) } as any} onClick={() => pick(e)} aria-busy={adding === e.id || undefined}
-                    title={e.does + (e.auth === 'app' ? '\nBraucht eine eigene OAuth-App.' : e.auth === 'fields' ? '\nBraucht Zugangsdaten aus dem Entwicklerportal.' : e.auth === 'cookie' ? '\nAnmeldung mit deinem LinkedIn-Konto (E-Mail-Code).' : '')}>
+                    title={e.does + (e.auth === 'app' ? '\n' + t('Braucht eine eigene OAuth-App.') : e.auth === 'fields' ? '\n' + t('Braucht Zugangsdaten aus dem Entwicklerportal.') : e.auth === 'cookie' ? '\n' + t('Anmeldung mit deinem LinkedIn-Konto (E-Mail-Code).') : '')}>
                     <Glyph name={e.name} tone={tone} logo={e.logo ?? e.id} />
-                    <span className="cx-tt"><b>{e.name}{(e.auth === 'app' || e.auth === 'fields') && <i className="cx-key" aria-label="braucht eigene App"><Icon n="key" size={11} /></i>}</b><small>{e.short}</small></span>
+                    <span className="cx-tt"><b>{e.name}{(e.auth === 'app' || e.auth === 'fields') && <i className="cx-key" aria-label={t('braucht eigene App')}><Icon n="key" size={11} /></i>}</b><small>{e.short}</small></span>
                     <span className="cx-go"><Icon n="plus" size={14} /></span>
                   </button>
                   )
@@ -234,13 +237,13 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
             </section>
           );
         })}
-        {!groups.length && !(n && tg) && <p className="mut cx-none">{n ? `${connected.length ? 'Im Katalog nichts weiter gefunden.' : 'Nichts gefunden.'} Probier Zapier oder trag unten eine eigene Adresse ein.` : 'Alles aus dieser Auswahl ist schon verbunden.'}</p>}
+        {!groups.length && !(n && tg) && <p className="mut cx-none">{n ? `${connected.length ? t('Im Katalog nichts weiter gefunden.') : t('Nichts gefunden.')} ${t('Probier Zapier oder trag unten eine eigene Adresse ein.')}` : t('Alles aus dieser Auswahl ist schon verbunden.')}</p>}
       </section>
 
       <section className="cx-group">
-        <h2 className="cx-gh"><span className="cx-ghic c-slate"><Icon n="term" size={13} /></span>Eigene</h2>
+        <h2 className="cx-gh"><span className="cx-ghic c-slate"><Icon n="term" size={13} /></span>{t('Eigene')}</h2>
         {custom ? <Custom done={(con) => { setCustom(false); setOpen(con.id); scrollTo({ top: 0, behavior: 'smooth' }); }} cancel={() => setCustom(false)} />
-          : <button className="cx-tile cx-own" onClick={() => setCustom(true)}><span className="cx-glyph c-slate"><Icon n="plus" size={15} /></span><span className="cx-tt"><b>MCP-Adresse eintragen</b><small>Jeder Server, mit Token oder Anmeldung</small></span></button>}
+          : <button className="cx-tile cx-own" onClick={() => setCustom(true)}><span className="cx-glyph c-slate"><Icon n="plus" size={15} /></span><span className="cx-tt"><b>{t('MCP-Adresse eintragen')}</b><small>{t('Jeder Server, mit Token oder Anmeldung')}</small></span></button>}
       </section>
     </div>
   );
@@ -260,28 +263,28 @@ function Setup({ entry, done, cancel }: { entry: CatalogT; done: (c: ConnectorT)
   };
   return (
     <form className="cx-app" onSubmit={submit}>
-      <p>{entry.note ?? (entry.auth === 'app' ? 'Dieser Dienst verlangt eine eigene OAuth-App.' : entry.does)}</p>
+      <p>{entry.note ?? (entry.auth === 'app' ? t('Dieser Dienst verlangt eine eigene OAuth-App.') : entry.does)}</p>
       {entry.auth === 'fields' && entry.fields ? (
         <>
-          {entry.setup && <div className="cx-redirect"><a href={entry.setup} target="_blank" rel="noreferrer">Entwicklerportal öffnen ↗</a></div>}
+          {entry.setup && <div className="cx-redirect"><a href={entry.setup} target="_blank" rel="noreferrer">{t('Entwicklerportal öffnen ↗')}</a></div>}
           <div className="cx-fields">
-            {entry.fields.map((f) => <input key={f.key} name={f.key} type={f.secret ? 'password' : 'text'} autoComplete="off" required={!f.optional} placeholder={f.label + (f.optional ? ' (optional)' : '')} aria-label={f.label} />)}
+            {entry.fields.map((f) => <input key={f.key} name={f.key} type={f.secret ? 'password' : 'text'} autoComplete="off" required={!f.optional} placeholder={f.label + (f.optional ? ' ' + t('(optional)') : '')} aria-label={f.label} />)}
           </div>
         </>
       ) : (
         <>
           <div className="cx-redirect">
             <code>{redirect}</code>
-            <button type="button" className="mini" title="Weiterleitungsadresse kopieren" aria-label="Weiterleitungsadresse kopieren" onClick={() => navigator.clipboard.writeText(redirect).then(() => toast('Adresse kopiert.'))}><Icon n="copy" size={14} /></button>
-            {entry.setup && <a href={entry.setup} target="_blank" rel="noreferrer">App anlegen ↗</a>}
+            <button type="button" className="mini" title={t('Weiterleitungsadresse kopieren')} aria-label={t('Weiterleitungsadresse kopieren')} onClick={() => navigator.clipboard.writeText(redirect).then(() => toast(t('Adresse kopiert.')))}><Icon n="copy" size={14} /></button>
+            {entry.setup && <a href={entry.setup} target="_blank" rel="noreferrer">{t('App anlegen ↗')}</a>}
           </div>
           <div className="cx-pair">
-            <input name="clientId" required autoComplete="off" placeholder="Client-ID" aria-label="Client-ID" />
-            <input name="clientSecret" type="password" autoComplete="off" placeholder="Client-Secret" aria-label="Client-Secret" />
+            <input name="clientId" required autoComplete="off" placeholder={t('Client-ID')} aria-label={t('Client-ID')} />
+            <input name="clientSecret" type="password" autoComplete="off" placeholder={t('Client-Secret')} aria-label={t('Client-Secret')} />
           </div>
         </>
       )}
-      <div className="actions"><button className="btn small" disabled={busy}>{entry.auth === 'fields' ? 'Einrichten' : 'Anmelden'}</button><button type="button" className="btn ghost small" onClick={cancel}>Abbrechen</button></div>
+      <div className="actions"><button className="btn small" disabled={busy}>{entry.auth === 'fields' ? t('Einrichten') : t('Anmelden')}</button><button type="button" className="btn ghost small" onClick={cancel}>{t('Abbrechen')}</button></div>
     </form>
   );
 }
@@ -301,12 +304,12 @@ function Custom({ done, cancel }: { done: (c: ConnectorT) => void; cancel: () =>
   };
   return (
     <form className="card form cx-form" onSubmit={submit}>
-      <label>Name<input name="name" placeholder="z. B. CRM" required autoFocus /></label>
-      <label>Adresse<input name="url" placeholder="https://…/mcp" required /></label>
-      <label>Token<input name="token" type="password" autoComplete="off" placeholder="optional" /></label>
-      <label title="Die meisten Server erwarten den Token als „Authorization: Bearer …“. Manche wollen einen eigenen Header, Composio zum Beispiel x-api-key.">Header für den Token<input name="header" autoComplete="off" spellCheck={false} placeholder="Authorization: Bearer" /></label>
-      <label className="wide cx-check"><input type="checkbox" name="mode" value="oauth" />Ohne Token per OAuth anmelden</label>
-      <div className="wide actions"><button className="btn small" disabled={busy}>{busy ? 'Lege an…' : 'Anlegen'}</button><button type="button" className="btn ghost small" onClick={cancel}>Abbrechen</button></div>
+      <label>{t('Name')}<input name="name" placeholder={t('z. B. CRM')} required autoFocus /></label>
+      <label>{t('Adresse')}<input name="url" placeholder="https://…/mcp" required /></label>
+      <label>{t('Token')}<input name="token" type="password" autoComplete="off" placeholder={t('optional')} /></label>
+      <label title={t('Die meisten Server erwarten den Token als „Authorization: Bearer …“. Manche wollen einen eigenen Header, Composio zum Beispiel x-api-key.')}>{t('Header für den Token')}<input name="header" autoComplete="off" spellCheck={false} placeholder="Authorization: Bearer" /></label>
+      <label className="wide cx-check"><input type="checkbox" name="mode" value="oauth" />{t('Ohne Token per OAuth anmelden')}</label>
+      <div className="wide actions"><button className="btn small" disabled={busy}>{busy ? t('Lege an…') : t('Anlegen')}</button><button type="button" className="btn ghost small" onClick={cancel}>{t('Abbrechen')}</button></div>
     </form>
   );
 }
@@ -331,7 +334,7 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
   const gmail = mailbox && c.mail?.oauth === 'google';
   const [mailEdit, setMailEdit] = useState(false);
   const [testing, setTesting] = useState(false);
-  const test = async () => { setTesting(true); const r = await act(call('POST', `/connectors/${c.id}/test`)); setTesting(false); if (r) toast('Zugang funktioniert.'); };
+  const test = async () => { setTesting(true); const r = await act(call('POST', `/connectors/${c.id}/test`)); setTesting(false); if (r) toast(t('Zugang funktioniert.')); };
   const ok = ready(c);
   const setAgent = (id: string, on: boolean) => {
     const a = s.agents.find((x) => x.id === id)!;
@@ -350,7 +353,7 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
     act(call('PATCH', `/connectors/${c.id}`, { fields })).then((r) => {
       if (!r) return;
       form.querySelectorAll<HTMLInputElement>('input[type=password]').forEach((i) => { i.value = ''; });
-      toast(`${c.name} ist eingerichtet. Gib die Verbindung jetzt einem Agenten frei.`);
+      toast(t('{name} ist eingerichtet. Gib die Verbindung jetzt einem Agenten frei.', { name: c.name }));
     });
   };
   const [removing, setRemoving] = useState(false);
@@ -359,9 +362,9 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
     setRemoving(true);
     const r = await act(call<{ warning?: string }>('DELETE', `/connectors/${c.id}`));
     setRemoving(false); setSure(false);
-    if (r) toast(r.warning ?? `${c.name} ist entfernt.`);
+    if (r) toast(r.warning ?? t('{name} ist entfernt.', { name: c.name }));
   };
-  const saveTok = (e: FormEvent) => { e.preventDefault(); if (tok.trim()) act(call('PATCH', `/connectors/${c.id}`, { token: tok, ...(c.catalogId ? {} : { header: hdr }) })).then((r) => r && (setTok(''), setTokOpen(false), toast('Token gespeichert.'))); };
+  const saveTok = (e: FormEvent) => { e.preventDefault(); if (tok.trim()) act(call('PATCH', `/connectors/${c.id}`, { token: tok, ...(c.catalogId ? {} : { header: hdr }) })).then((r) => r && (setTok(''), setTokOpen(false), toast(t('Token gespeichert.')))); };
 
   return (
     <div id={'cx-' + c.id} className={'cx-row' + (open ? ' open' : '')}>
@@ -370,12 +373,12 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
         <button className="grow cx-name" onClick={toggle} aria-expanded={open}>
           <b>{c.name}</b>
           {users.length
-            ? <span className="cx-crew">{users.slice(0, 5).map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={18} />)}<small>{users.length === 1 ? users[0].name : `${users.length} Agenten`}</small></span>
-            : <small className="faint">für keinen Agenten frei</small>}
+            ? <span className="cx-crew">{users.slice(0, 5).map((a) => <Bot key={a.id} color={a.color} seed={a.id} size={18} />)}<small>{users.length === 1 ? users[0].name : t('{n} Agenten', { n: users.length })}</small></span>
+            : <small className="faint">{t('für keinen Agenten frei')}</small>}
         </button>
-        <span className={'cx-light ' + (ok ? 'ok' : 'warn')}><i />{ok ? 'bereit' : li ? (c.status === 'login' ? 'angehalten' : 'nicht angemeldet') : mailbox && !gmail ? 'Zugang prüfen' : c.status === 'app' && !composio ? 'App fehlt' : c.status === 'setup' ? 'Einrichtung fehlt' : 'Anmeldung nötig'}</span>
-        {(c.status === 'login' || (composio && !ok)) && !li && (!mailbox || gmail) && <button className="btn small" onClick={() => login(c)}>Anmelden</button>}
-        <button className="mini cx-chev" title="Details" aria-label={`${c.name} Details`} onClick={toggle}><Icon n="chev" size={15} /></button>
+        <span className={'cx-light ' + (ok ? 'ok' : 'warn')}><i />{ok ? t('bereit') : li ? (c.status === 'login' ? t('angehalten') : t('nicht angemeldet')) : mailbox && !gmail ? t('Zugang prüfen') : c.status === 'app' && !composio ? t('App fehlt') : c.status === 'setup' ? t('Einrichtung fehlt') : t('Anmeldung nötig')}</span>
+        {(c.status === 'login' || (composio && !ok)) && !li && (!mailbox || gmail) && <button className="btn small" onClick={() => login(c)}>{t('Anmelden')}</button>}
+        <button className="mini cx-chev" title={t('Details')} aria-label={t('{name} Details', { name: c.name })} onClick={toggle}><Icon n="chev" size={15} /></button>
       </div>
       {open && (
         <div className="cx-more">
@@ -388,27 +391,27 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
 
           {c.auth === 'app' && !composio && (
             <form className="cx-app" onSubmit={saveApp}>
-              <p>{entry?.note ?? 'Dieser Dienst verlangt eine eigene OAuth-App.'}</p>
+              <p>{entry?.note ?? t('Dieser Dienst verlangt eine eigene OAuth-App.')}</p>
               <div className="cx-redirect">
                 <code>{redirect}</code>
-                <button type="button" className="mini" title="Weiterleitungsadresse kopieren" aria-label="Weiterleitungsadresse kopieren" onClick={() => navigator.clipboard.writeText(redirect).then(() => toast('Adresse kopiert.'))}><Icon n="copy" size={14} /></button>
-                {entry?.setup && <a href={entry.setup} target="_blank" rel="noreferrer">App anlegen ↗</a>}
+                <button type="button" className="mini" title={t('Weiterleitungsadresse kopieren')} aria-label={t('Weiterleitungsadresse kopieren')} onClick={() => navigator.clipboard.writeText(redirect).then(() => toast(t('Adresse kopiert.')))}><Icon n="copy" size={14} /></button>
+                {entry?.setup && <a href={entry.setup} target="_blank" rel="noreferrer">{t('App anlegen ↗')}</a>}
               </div>
               <div className="cx-pair">
-                <input name="clientId" required autoComplete="off" placeholder="Client-ID" aria-label="Client-ID" />
-                <input name="clientSecret" type="password" autoComplete="off" placeholder="Client-Secret" aria-label="Client-Secret" />
-                <button className="btn small">Anmelden</button>
+                <input name="clientId" required autoComplete="off" placeholder={t('Client-ID')} aria-label={t('Client-ID')} />
+                <input name="clientSecret" type="password" autoComplete="off" placeholder={t('Client-Secret')} aria-label={t('Client-Secret')} />
+                <button className="btn small">{t('Anmelden')}</button>
               </div>
             </form>
           )}
           {c.auth === 'fields' && entry?.fields && (
             <form className="cx-app" onSubmit={saveFields}>
-              <p>{entry.note}{entry.setup && <> <a href={entry.setup} target="_blank" rel="noreferrer">Meta-App öffnen ↗</a></>}</p>
+              <p>{entry.note}{entry.setup && <> <a href={entry.setup} target="_blank" rel="noreferrer">{t('Meta-App öffnen ↗')}</a></>}</p>
               <div className="cx-fields">
                 {entry.fields.map((f) => f.secret
-                  ? <input key={f.key} name={f.key} type="password" autoComplete="off" required={!c.hasToken && !f.optional} placeholder={c.hasToken ? `${f.label} · gespeichert` : f.label} aria-label={f.label} />
-                  : <input key={f.key} name={f.key} autoComplete="off" required={!f.optional} defaultValue={c.config?.[f.key] ?? ''} placeholder={f.label + (f.optional ? ' (optional, für Vorlagen)' : '')} aria-label={f.label} />)}
-                <button className="btn small">{ok ? 'Speichern' : 'Einrichten'}</button>
+                  ? <input key={f.key} name={f.key} type="password" autoComplete="off" required={!c.hasToken && !f.optional} placeholder={c.hasToken ? t('{label} · gespeichert', { label: f.label }) : f.label} aria-label={f.label} />
+                  : <input key={f.key} name={f.key} autoComplete="off" required={!f.optional} defaultValue={c.config?.[f.key] ?? ''} placeholder={f.label + (f.optional ? ' ' + t('(optional, für Vorlagen)') : '')} aria-label={f.label} />)}
+                <button className="btn small">{ok ? t('Speichern') : t('Einrichten')}</button>
               </div>
             </form>
           )}
@@ -419,20 +422,20 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
 
           {tokOpen && (
             <form className="keyrow flat" onSubmit={saveTok}>
-              <input type="password" autoComplete="off" autoFocus value={tok} onChange={(e) => setTok(e.target.value)} placeholder="Token oder API-Key" aria-label="Token" />
-              {!c.catalogId && <input className="cx-hdr" autoComplete="off" spellCheck={false} value={hdr} onChange={(e) => setHdr(e.target.value)} placeholder="Authorization: Bearer" aria-label="Header für den Token" title="Leer lassen für Authorization: Bearer. Composio braucht x-api-key." />}
-              <button className="btn small ghost" disabled={!tok.trim()}>Speichern</button>
-              <button type="button" className="btn small ghost" onClick={() => { setTokOpen(false); setTok(''); }}>Abbrechen</button>
+              <input type="password" autoComplete="off" autoFocus value={tok} onChange={(e) => setTok(e.target.value)} placeholder={t('Token oder API-Key')} aria-label={t('Token')} />
+              {!c.catalogId && <input className="cx-hdr" autoComplete="off" spellCheck={false} value={hdr} onChange={(e) => setHdr(e.target.value)} placeholder="Authorization: Bearer" aria-label={t('Header für den Token')} title={t('Leer lassen für Authorization: Bearer. Composio braucht x-api-key.')} />}
+              <button className="btn small ghost" disabled={!tok.trim()}>{t('Speichern')}</button>
+              <button type="button" className="btn small ghost" onClick={() => { setTokOpen(false); setTok(''); }}>{t('Abbrechen')}</button>
             </form>
           )}
           <div className="cx-foot">
-            <code className="grow">{gmail ? `${c.mail?.user} · Google-Login · sendet nach deinem Ja` : mailbox ? `${c.mail?.user} · ${c.mail?.host}${c.mail?.smtpHost ? ` · sendet über ${c.mail.smtpHost}` : ' · nur lesen und Entwürfe'}` : li ? 'eingebaut · deine LinkedIn-Sitzung, ohne Drittanbieter' : native ? 'eingebaut · offizielle API' : composio ? `${c.account ?? entry?.name ?? c.name} · Anmeldung über Composio` : c.url + (c.tokenHeader ? ` · Token als ${c.tokenHeader}` : '')}</code>
-            {mailbox && <button className="btn ghost small" disabled={testing} onClick={test}>{testing ? 'Prüfe…' : 'Testen'}</button>}
-            {mailbox && !gmail && !mailEdit && <button className="btn ghost small" onClick={() => setMailEdit(true)}><Icon n="key" size={13} />Zugang ändern</button>}
-            {!tokOpen && !native && !mailbox && !composio && <button className="btn ghost small" onClick={() => setTokOpen(true)}><Icon n="key" size={13} />{c.hasToken ? 'Neuer Token' : 'Token statt Login'}</button>}
-            {ok && canLogin && !c.hasToken && <button className="btn ghost small" onClick={() => login(c)}>Neu anmelden</button>}
+            <code className="grow">{gmail ? t('{user} · Google-Login · sendet nach deinem Ja', { user: c.mail?.user }) : mailbox ? `${c.mail?.user} · ${c.mail?.host}${c.mail?.smtpHost ? ' · ' + t('sendet über {host}', { host: c.mail.smtpHost }) : ' · ' + t('nur lesen und Entwürfe')}` : li ? t('eingebaut · deine LinkedIn-Sitzung, ohne Drittanbieter') : native ? t('eingebaut · offizielle API') : composio ? t('{name} · Anmeldung über Composio', { name: c.account ?? entry?.name ?? c.name }) : c.url + (c.tokenHeader ? ' · ' + t('Token als {header}', { header: c.tokenHeader }) : '')}</code>
+            {mailbox && <button className="btn ghost small" disabled={testing} onClick={test}>{testing ? t('Prüfe…') : t('Testen')}</button>}
+            {mailbox && !gmail && !mailEdit && <button className="btn ghost small" onClick={() => setMailEdit(true)}><Icon n="key" size={13} />{t('Zugang ändern')}</button>}
+            {!tokOpen && !native && !mailbox && !composio && <button className="btn ghost small" onClick={() => setTokOpen(true)}><Icon n="key" size={13} />{c.hasToken ? t('Neuer Token') : t('Token statt Login')}</button>}
+            {ok && canLogin && !c.hasToken && <button className="btn ghost small" onClick={() => login(c)}>{t('Neu anmelden')}</button>}
             <button className={'btn small ' + (sure ? 'danger' : 'ghost')} disabled={removing} onBlur={() => setSure(false)} onClick={remove}>
-              <Icon n="trash" size={13} />{removing ? 'Entferne…' : sure ? 'Wirklich?' : 'Entfernen'}
+              <Icon n="trash" size={13} />{removing ? t('Entferne…') : sure ? t('Wirklich?') : t('Entfernen')}
             </button>
           </div>
         </div>

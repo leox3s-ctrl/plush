@@ -18,29 +18,30 @@ import { lookOf, nowOf, shortRole, type Look } from './shell';
 import { chatOf } from './postfach';
 import { usePending, softDelete } from './softdel';
 import { ARBEIT } from './g2-actions';
+import { t, tn, locale } from './i18n';
 import './g2-mobile.css';
 
 const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })));
 
-const STL: Record<Look, string> = { running: 'arbeitet', waiting: 'wartet auf dich', error: 'blockiert', done: 'fertig', idle: 'bereit' };
+const STL: Record<Look, string> = { running: t('arbeitet'), waiting: t('wartet auf dich'), error: t('blockiert'), done: t('fertig'), idle: t('bereit') };
 const dotOf = (l: Look) => (l === 'running' ? 'running' : l === 'waiting' ? 'waiting' : l === 'error' ? 'error' : undefined);
 function Av({ a, look, size }: { a: AgentT; look?: Look; size: number }) {
   return <span className="g2-av" data-st={look ? dotOf(look) : undefined}><Bot color={a.color} seed={a.id} size={size} status={look === 'running' || look === 'waiting' ? look : 'idle'} /></span>;
 }
-const hello = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? 'Guten Morgen' : h >= 11 && h < 18 ? 'Guten Tag' : 'Guten Abend'; };
-const short = (t: string) => plain(t).replace(/\[\[Antworten:[^\]]*\]\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
+const hello = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? t('Guten Morgen') : h >= 11 && h < 18 ? t('Guten Tag') : t('Guten Abend'); };
+const short = (x: string) => plain(x).replace(/\[\[Antworten:[^\]]*\]\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
 /** Uhrzeit heute, sonst Wochentag oder Datum, wie in Nachrichten-Apps. */
 function when(ts: number) {
   const d = new Date(ts), now = new Date();
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  if (now.getTime() - ts < 6 * 864e5) return d.toLocaleDateString('de-DE', { weekday: 'short' });
-  return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  if (now.getTime() - ts < 6 * 864e5) return d.toLocaleDateString(locale, { weekday: 'short' });
+  return d.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 }
 function dayOf(ts: number) {
   const d = new Date(ts); d.setHours(0, 0, 0, 0);
-  const t = new Date(); t.setHours(0, 0, 0, 0);
-  const n = Math.round((t.getTime() - d.getTime()) / 864e5);
-  return n <= 0 ? 'Heute' : n === 1 ? 'Gestern' : n < 7 ? 'Diese Woche' : 'Früher';
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const n = Math.round((today.getTime() - d.getTime()) / 864e5);
+  return n <= 0 ? t('Heute') : n === 1 ? t('Gestern') : n < 7 ? t('Diese Woche') : t('Früher');
 }
 
 /* ---------------- Reiter unten ---------------- */
@@ -48,16 +49,16 @@ export type MTab = 'chats' | 'postfach' | 'team';
 export function MTabs({ s, tab }: { s: State; tab: MTab }) {
   const n = openAsks(s).length;
   const item = (id: MTab, to: string, ic: string, label: string, badge?: number) => (
-    <button key={id} className={'m-tab' + (tab === id ? ' on' : '')} aria-current={tab === id ? 'page' : undefined} onClick={() => go(to)} aria-label={badge ? `${label}, ${badge} offen` : label}>
+    <button key={id} className={'m-tab' + (tab === id ? ' on' : '')} aria-current={tab === id ? 'page' : undefined} onClick={() => go(to)} aria-label={badge ? t('{label}, {n} offen', { label, n: badge }) : label}>
       <span className="m-tab-ic"><Icon n={ic} size={23} />{badge ? <em className="m-tab-n">{badge}</em> : null}</span>
       <span>{label}</span>
     </button>
   );
   return (
-    <nav className="m-tabs" aria-label="Bereiche">
-      {item('chats', 'chats', 'chat', 'Chats')}
-      {item('postfach', 'arbeit/postfach', 'inbox', 'Postfach', n)}
-      {item('team', 'team', 'team', 'Team')}
+    <nav className="m-tabs" aria-label={t('Bereiche')}>
+      {item('chats', 'chats', 'chat', t('Chats'))}
+      {item('postfach', 'arbeit/postfach', 'inbox', t('Postfach'), n)}
+      {item('team', 'team', 'team', t('Team'))}
     </nav>
   );
 }
@@ -68,7 +69,7 @@ function MHead({ s, onMenu, menu, title, sub, right }: { s: State; onMenu: () =>
   return (
     <header className="m-head">
       <div className="m-head-bar">
-        <button className={'m-me brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} aria-label="Profil und Einstellungen"><Face m={me} size={34} /></button>
+        <button className={'m-me brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} aria-label={t('Profil und Einstellungen')}><Face m={me} size={34} /></button>
         <span className="grow" />
         {right}
       </div>
@@ -97,10 +98,10 @@ function chatRows(s: State, seen: Record<string, number>, gone: (id: string) => 
     const askThread = mine.length ? threads.find((t) => t.id === mine[0].threadId) : undefined;
     const to = askThread ? (askThread.main ? 'a/' + a.id : `a/${a.id}/${askThread.id}`) : agentPath(s, a.id);
     const running = look === 'running';
-    const text = last ? (last.from === 'user' ? 'Du: ' : '') + short(last.text) : shortRole(a) || a.role;
+    const text = last ? (last.from === 'user' ? t('Du') + ': ' : '') + short(last.text) : shortRole(a) || a.role;
     rows.push({
       key: a.id, to, title: a.name,
-      preview: running ? nowOf(s, a, look) : mine.length ? (mine[0].a.kind === 'question' ? 'Hat eine Frage an dich' : `Wartet auf dein Ja · ${mine[0].a.title}`)
+      preview: running ? nowOf(s, a, look) : mine.length ? (mine[0].a.kind === 'question' ? t('Hat eine Frage an dich') : `${t('Wartet auf dein Ja')} · ${mine[0].a.title}`)
         : lastThread && !lastThread.main ? `${lastThread.title}: ${text}` : text,
       ts: Math.max(last?.ts ?? 0, mine[0]?.a.ts ?? 0) || a.createdAt,
       av: <Av a={a} look={look} size={52} />,
@@ -110,10 +111,10 @@ function chatRows(s: State, seen: Record<string, number>, gone: (id: string) => 
   for (const g of s.groups ?? []) {
     const last = [...s.messages].reverse().find((m) => m.groupId === g.id && (m.from === 'agent' || m.from === 'user'));
     const sp = g.live?.speaker ? s.agents.find((a) => a.id === g.live!.speaker) : undefined;
-    const who = last && (last.from === 'user' ? 'Du' : s.agents.find((a) => a.id === last.agentId)?.name ?? 'Agent');
+    const who = last && (last.from === 'user' ? t('Du') : s.agents.find((a) => a.id === last.agentId)?.name ?? t('Agent'));
     rows.push({
       key: g.id, to: 'g/' + g.id, title: g.title,
-      preview: sp ? `${sp.name} schreibt …` : last ? `${who}: ${short(last.text)}` : 'Gruppenchat',
+      preview: sp ? t('{name} schreibt …', { name: sp.name }) : last ? `${who}: ${short(last.text)}` : t('Gruppenchat'),
       ts: Math.max(last?.ts ?? 0, g.updatedAt), av: <span className="m-stack"><Stack s={s} g={g} size={26} speaker={g.live?.speaker} /></span>,
       asks: asks.filter((x) => x.groupId === g.id).length, unread: groupUnread(s, seen, g), live: !!sp, acts: [],
     });
@@ -133,27 +134,27 @@ export function MHome({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
   const target = s.agents.find((a) => a.id === to) ?? chief;
   const asks = openAsks(s);
   const working = s.agents.filter((a) => !gone(a.id) && lookOf(s, a) === 'running');
-  const first = me.name && me.name !== 'Du' ? me.name.split(/\s+/)[0] : '';
+  const first = me.name && me.name !== 'Du' && me.name !== t('Du') ? me.name.split(/\s+/)[0] : '';
   const admin = s.me?.role !== 'member';
   const rows = chatRows(s, seen, gone, admin);
   const needle = q?.trim().toLowerCase();
   const shown = needle ? rows.filter((r) => (r.title + ' ' + r.preview).toLowerCase().includes(needle)) : rows;
   const days: [string, Row[]][] = [];
-  for (const r of shown) { const d = needle ? 'Treffer' : dayOf(r.ts); const last = days[days.length - 1]; if (last && last[0] === d) last[1].push(r); else days.push([d, [r]]); }
+  for (const r of shown) { const d = needle ? t('Treffer') : dayOf(r.ts); const last = days[days.length - 1]; if (last && last[0] === d) last[1].push(r); else days.push([d, [r]]); }
 
   // Begrüßung sagt in einem Satz, was los ist.
   const bits: string[] = [];
-  if (working.length) bits.push(working.length === 1 ? `${working[0].name} arbeitet` : `${working.length} Agenten arbeiten`);
-  if (asks.length) bits.push(asks.length === 1 ? 'eine Sache wartet auf dich' : `${asks.length === 2 ? 'zwei' : asks.length === 3 ? 'drei' : asks.length} Sachen warten auf dich`);
+  if (working.length) bits.push(working.length === 1 ? t('{name} arbeitet', { name: working[0].name }) : t('{n} Agenten arbeiten', { n: working.length }));
+  if (asks.length) bits.push(asks.length === 1 ? t('eine Sache wartet auf dich') : t('{n} Sachen warten auf dich', { n: asks.length === 2 ? t('zwei') : asks.length === 3 ? t('drei') : asks.length }));
   const joined = bits.join(', ');
-  const sub = bits.length ? joined[0].toUpperCase() + joined.slice(1) + '.' : s.agents.length > 1 ? 'Alle sind bereit.' : 'Dein Team ist bereit.';
+  const sub = bits.length ? joined[0].toUpperCase() + joined.slice(1) + '.' : s.agents.length > 1 ? t('Alle sind bereit.') : t('Dein Team ist bereit.');
 
   const send = async (text: string, files: string[], voice?: Voice) => {
     if (!target) return undefined;
-    const t = await act(call<ThreadT>('POST', `/agents/${target.id}/threads`, {}));
-    if (!t) return undefined;
-    const r = await act(call('POST', `/agents/${target.id}/message`, { text, threadId: t.id, ...(files.length ? { files } : {}), ...(voice ? { voice } : {}) }));
-    if (r !== undefined) go(`a/${target.id}/${t.id}`);
+    const th = await act(call<ThreadT>('POST', `/agents/${target.id}/threads`, {}));
+    if (!th) return undefined;
+    const r = await act(call('POST', `/agents/${target.id}/message`, { text, threadId: th.id, ...(files.length ? { files } : {}), ...(voice ? { voice } : {}) }));
+    if (r !== undefined) go(`a/${target.id}/${th.id}`);
     return r;
   };
 
@@ -162,31 +163,31 @@ export function MHome({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
       <div className="m-scroll">
         <MHead s={s} menu={menu} onMenu={onMenu} title={`${hello()}${first ? `, ${first}` : ''}.`} sub={sub}
           right={<>
-            <button className="m-ib" onClick={() => setQ(q === null ? '' : null)} aria-label="Chats durchsuchen" aria-pressed={q !== null}><Icon n="search" size={20} /></button>
-            <button className="m-ib" onClick={() => api.current?.fill('')} aria-label="Neuer Chat"><Icon n="edit" size={20} /></button>
+            <button className="m-ib" onClick={() => setQ(q === null ? '' : null)} aria-label={t('Chats durchsuchen')} aria-pressed={q !== null}><Icon n="search" size={20} /></button>
+            <button className="m-ib" onClick={() => api.current?.fill('')} aria-label={t('Neuer Chat')}><Icon n="edit" size={20} /></button>
           </>} />
         {q !== null && (
           <label className="m-search">
             <Icon n="search" size={16} />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chats durchsuchen" aria-label="Chats durchsuchen" enterKeyHint="search" />
-            <button onClick={() => setQ(null)} aria-label="Suche schließen"><Icon n="x" size={14} /></button>
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Chats durchsuchen')} aria-label={t('Chats durchsuchen')} enterKeyHint="search" />
+            <button onClick={() => setQ(null)} aria-label={t('Suche schließen')}><Icon n="x" size={14} /></button>
           </label>
         )}
 
         {!needle && asks.length > 0 && (
-          <section className="m-wait" aria-label="Wartet auf dich">
-            <div className="m-wait-h"><i aria-hidden="true" /><b>Wartet auf dich</b><span className="grow" /><button onClick={() => go('arbeit/postfach')}>Postfach</button></div>
+          <section className="m-wait" aria-label={t('Wartet auf dich')}>
+            <div className="m-wait-h"><i aria-hidden="true" /><b>{t('Wartet auf dich')}</b><span className="grow" /><button onClick={() => go('arbeit/postfach')}>{t('Postfach')}</button></div>
             {asks.slice(0, 3).map((x) => {
               const a = s.agents.find((y) => y.id === x.a.agentId);
               return (
                 <button key={x.a.id} className="m-wait-row" onClick={() => go(chatOf(s, x.a))}>
                   {a ? <Bot color={a.color} seed={a.id} size={32} /> : <span className="m-dot" />}
-                  <span className="m-wait-t"><b>{x.a.title}</b><small>{a?.name ?? 'Agent'} · {x.a.kind === 'question' ? 'Frage' : 'Freigabe'}</small></span>
+                  <span className="m-wait-t"><b>{x.a.title}</b><small>{a?.name ?? t('Agent')} · {x.a.kind === 'question' ? t('Frage') : t('Freigabe')}</small></span>
                   <Icon n="chev" size={14} />
                 </button>
               );
             })}
-            {asks.length > 3 && <button className="m-wait-more" onClick={() => go('arbeit/postfach')}>{asks.length - 3} weitere im Postfach</button>}
+            {asks.length > 3 && <button className="m-wait-more" onClick={() => go('arbeit/postfach')}>{t('{n} weitere im Postfach', { n: asks.length - 3 })}</button>}
           </section>
         )}
 
@@ -212,7 +213,7 @@ export function MHome({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
               ))}
             </Fragment>
           ))}
-          {!shown.length && <p className="m-empty">{needle ? `Nichts gefunden für „${q}“.` : 'Noch keine Chats.'}</p>}
+          {!shown.length && <p className="m-empty">{needle ? t('Nichts gefunden für „{q}“.', { q }) : t('Noch keine Chats.')}</p>}
         </div>
       </div>
       {target && (
@@ -238,44 +239,44 @@ export function MTeam({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
   const running = s.runs.filter((r) => !r.parentRunId && r.status === 'running').length;
   const today = s.runs.filter((r) => r.startedAt > Date.now() - 864e5).length;
   const meta: Record<string, string> = {
-    aufgaben: running ? `${running} ${running === 1 ? 'läuft' : 'laufen'}` : '',
-    laeufe: today ? `heute ${today}` : '',
-    automationen: s.routines.some((r) => r.enabled) ? `${s.routines.filter((r) => r.enabled).length} aktiv` : '',
-    wissen: s.pages?.length ? `${s.pages.length} ${s.pages.length === 1 ? 'Seite' : 'Seiten'}` : '',
+    aufgaben: running ? tn(running, '{n} läuft', '{n} laufen') : '',
+    laeufe: today ? t('heute {n}', { n: today }) : '',
+    automationen: s.routines.some((r) => r.enabled) ? t('{n} aktiv', { n: s.routines.filter((r) => r.enabled).length }) : '',
+    wissen: s.pages?.length ? tn(s.pages.length, '{n} Seite', '{n} Seiten') : '',
   };
-  const parts = [`${agents.length} ${agents.length === 1 ? 'Agent' : 'Agenten'}`];
-  if (nWork) parts.push(nWork === 1 ? 'einer arbeitet' : `${nWork} arbeiten`);
-  if (nWait) parts.push(nWait === 1 ? 'einer wartet' : `${nWait} warten`);
+  const parts = [tn(agents.length, '{n} Agent', '{n} Agenten')];
+  if (nWork) parts.push(nWork === 1 ? t('einer arbeitet') : t('{n} arbeiten', { n: nWork }));
+  if (nWait) parts.push(nWait === 1 ? t('einer wartet') : t('{n} warten', { n: nWait }));
   return (
     <div className="m-screen">
       <div className="m-scroll">
-        <MHead s={s} menu={menu} onMenu={onMenu} title="Team" sub={parts.join(' · ')}
-          right={<button className="m-ib" onClick={() => go('hire')} aria-label="Agent einstellen"><Icon n="plus" size={21} /></button>} />
+        <MHead s={s} menu={menu} onMenu={onMenu} title={t('Team')} sub={parts.join(' · ')}
+          right={<button className="m-ib" onClick={() => go('hire')} aria-label={t('Agent einstellen')}><Icon n="plus" size={21} /></button>} />
         <div className="m-group">
           {agents.map((a, i) => {
             const l = looks[i];
             return (
               <SwipeRow key={a.id} acts={agentActs(a, admin)}><button className="m-grow" onClick={() => go(agentPath(s, a.id))}>
                 <Av a={a} look={l} size={46} />
-                <span className="m-grow-t"><b>{a.name}</b><small className={l === 'running' ? 'live' : l === 'waiting' ? 'warn' : l === 'error' ? 'bad' : ''}>{l === 'idle' ? (a.isChief ? 'bereit, verteilt deine Aufträge' : shortRole(a) ? `bereit · ${shortRole(a)}` : 'bereit') : nowOf(s, a, l)}</small></span>
+                <span className="m-grow-t"><b>{a.name}</b><small className={l === 'running' ? 'live' : l === 'waiting' ? 'warn' : l === 'error' ? 'bad' : ''}>{l === 'idle' ? (a.isChief ? t('bereit, verteilt deine Aufträge') : shortRole(a) ? `${t('bereit')} · ${shortRole(a)}` : t('bereit')) : nowOf(s, a, l)}</small></span>
                 <Icon n="chev" size={14} />
               </button></SwipeRow>
             );
           })}
         </div>
         {groups.length > 0 && <>
-          <div className="m-gh">Gruppenchats</div>
+          <div className="m-gh">{t('Gruppenchats')}</div>
           <div className="m-group">
             {groups.map((g) => (
               <button key={g.id} className="m-grow" onClick={() => go('g/' + g.id)}>
                 <span className="m-stack"><Stack s={s} g={g} size={22} speaker={g.live?.speaker} /></span>
-                <span className="m-grow-t"><b>{g.title}</b><small>{g.members.length} Agenten{g.live ? ' · Runde läuft' : ''}</small></span>
+                <span className="m-grow-t"><b>{g.title}</b><small>{tn(g.members.length, '{n} Agent', '{n} Agenten')}{g.live ? ' · ' + t('Runde läuft') : ''}</small></span>
                 <Icon n="chev" size={14} />
               </button>
             ))}
           </div>
         </>}
-        <div className="m-gh">Arbeit</div>
+        <div className="m-gh">{t('Arbeit')}</div>
         <div className="m-group">
           {ARBEIT.filter(([id]) => id !== 'postfach').map(([id, ic, label]) => (
             <button key={id} className="m-grow plain" onClick={() => go('arbeit/' + id)}>
@@ -287,7 +288,7 @@ export function MTeam({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
           ))}
         </div>
         <div className="m-group m-group-solo">
-          <button className="m-grow plain acc" onClick={() => go('g/new')}><span className="m-grow-ic"><Icon n="chat" size={19} /></span><span className="m-grow-t"><b>Gruppenchat starten</b></span></button>
+          <button className="m-grow plain acc" onClick={() => go('g/new')}><span className="m-grow-ic"><Icon n="chat" size={19} /></span><span className="m-grow-t"><b>{t('Gruppenchat starten')}</b></span></button>
         </div>
       </div>
     </div>
@@ -295,7 +296,7 @@ export function MTeam({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
 }
 
 /* ---------------- Chat mit einem Agenten ---------------- */
-function Back({ to = 'chats', label = 'Zurück' }: { to?: string; label?: string }) {
+function Back({ to = 'chats', label = t('Zurück') }: { to?: string; label?: string }) {
   return <button className="m-back" onClick={() => go(to)} aria-label={label}><Icon n="chevl" size={22} /></button>;
 }
 
@@ -319,29 +320,29 @@ export function MAgentView({ s, agent, rest }: { s: State; agent: AgentT; rest: 
   return (
     <div className="m-screen m-chat">
       <header className="m-bar">
-        <Back label="Zurück zu den Chats" />
-        <button className="m-who" onClick={togglePanel} aria-label={`Details zu ${agent.name}`} aria-expanded={panel}>
+        <Back label={t('Zurück zu den Chats')} />
+        <button className="m-who" onClick={togglePanel} aria-label={t('Details zu {name}', { name: agent.name })} aria-expanded={panel}>
           <Av a={agent} look={look} size={40} />
           <span className="m-who-t"><b>{agent.name}</b><small className={look === 'waiting' ? 'warn' : ''}>{th.main ? '' : th.title + ' · '}{STL[look]}</small></span>
         </button>
-        {agent.tools.includes('computer') && <button className="m-ib" onClick={() => go(screen ? base : `a/${agent.id}/screen`)} aria-label={screen ? 'Zurück zum Chat' : `Rechner von ${agent.name}`}><Icon n={screen ? 'chat' : 'laptop'} size={19} /></button>}
-        <button className="m-ib" onClick={() => setConvos(true)} aria-haspopup="dialog" aria-label={`Gespräche mit ${agent.name}, neues Gespräch`}><Icon n="edit" size={19} /></button>
+        {agent.tools.includes('computer') && <button className="m-ib" onClick={() => go(screen ? base : `a/${agent.id}/screen`)} aria-label={screen ? t('Zurück zum Chat') : t('Rechner von {name}', { name: agent.name })}><Icon n={screen ? 'chat' : 'laptop'} size={19} /></button>}
+        <button className="m-ib" onClick={() => setConvos(true)} aria-haspopup="dialog" aria-label={t('Gespräche mit {name}, neues Gespräch', { name: agent.name })}><Icon n="edit" size={19} /></button>
       </header>
       {screen ? <div className="g2-screen m-fill"><Suspense fallback={null}><Screen s={s} agent={agent} /></Suspense></div>
         : <div className={`g2-chatbox m-fill c-${agent.isChief ? 'chief' : agent.color}`}><Chat s={s} agent={agent} threadId={th.id} key={th.id} g2={(c) => <G2Composer s={s} agent={agent} mode="chat" {...c} />} /></div>}
       {convos && (
         <div className="convo-veil" onClick={(e) => e.target === e.currentTarget && setConvos(false)}>
-          <div className="convo-sheet" role="dialog" aria-modal="true" aria-label={`Gespräche mit ${agent.name}`} ref={convoRef} tabIndex={-1}>
+          <div className="convo-sheet" role="dialog" aria-modal="true" aria-label={t('Gespräche mit {name}', { name: agent.name })} ref={convoRef} tabIndex={-1}>
             <i className="convo-grip" aria-hidden="true" />
-            <button className="btn convo-new" onClick={() => { setConvos(false); void newThread(agent.id); }}><Icon n="plus" size={15} />Neues Gespräch</button>
+            <button className="btn convo-new" onClick={() => { setConvos(false); void newThread(agent.id); }}><Icon n="plus" size={15} />{t('Neues Gespräch')}</button>
             <ThreadTree s={s} agent={agent} current={th.id} />
           </div>
         </div>
       )}
       {panel && (
         <div className="m-sheet-veil" onClick={(e) => e.target === e.currentTarget && togglePanel()}>
-          <div className="m-sheet" role="dialog" aria-modal="true" aria-label={`Details zu ${agent.name}`} ref={panelRef} tabIndex={-1}>
-            <div className="m-sheet-top"><i className="m-grip" aria-hidden="true" /><button className="m-done" onClick={togglePanel}>Fertig</button></div>
+          <div className="m-sheet" role="dialog" aria-modal="true" aria-label={t('Details zu {name}', { name: agent.name })} ref={panelRef} tabIndex={-1}>
+            <div className="m-sheet-top"><i className="m-grip" aria-hidden="true" /><button className="m-done" onClick={togglePanel}>{t('Fertig')}</button></div>
             <div className="m-sheet-body g2-drawer"><AgentPanel s={s} agent={agent} close={togglePanel} key={agent.id} /></div>
           </div>
         </div>
@@ -382,12 +383,12 @@ export function MGroupView({ s, g }: { s: State; g: GroupT }) {
   return (
     <div className="m-screen m-chat">
       <header className="m-bar">
-        <Back label="Zurück zu den Chats" />
-        <button className="m-who" onClick={() => setEdit(true)} aria-label="Gruppenchat bearbeiten">
+        <Back label={t('Zurück zu den Chats')} />
+        <button className="m-who" onClick={() => setEdit(true)} aria-label={t('Gruppenchat bearbeiten')}>
           <span className="m-stack"><Stack s={s} g={g} size={22} speaker={g.live?.speaker} /></span>
-          <span className="m-who-t"><b>{g.title}</b><small>{sp ? `${sp.name} schreibt` : g.live ? 'Runde läuft' : `${n} Agenten`}</small></span>
+          <span className="m-who-t"><b>{g.title}</b><small>{sp ? t('{name} schreibt', { name: sp.name }) : g.live ? t('Runde läuft') : tn(n, '{n} Agent', '{n} Agenten')}</small></span>
         </button>
-        <button className="m-ib" onClick={() => setEdit(true)} aria-label="Mitglieder, Rollen und Thema"><Icon n="gear" size={19} /></button>
+        <button className="m-ib" onClick={() => setEdit(true)} aria-label={t('Mitglieder, Rollen und Thema')}><Icon n="gear" size={19} /></button>
       </header>
       <div className="g2-chatbox g2-group m-fill"><GroupView s={s} g={g} key={g.id} /></div>
       {edit && <GroupSheet s={s} g={g} close={() => setEdit(false)} />}
@@ -402,7 +403,7 @@ export function MPage({ s, tab, back, menu, onMenu, children }: { s: State; tab?
   return (
     <div className={'m-screen m-page' + (tab ? ' has-tab' : '')}>
       <div className="m-scroll">
-        {tab ? <button className={'m-me m-float brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} aria-label="Profil und Einstellungen"><Face m={me} size={34} /></button>
+        {tab ? <button className={'m-me m-float brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} aria-label={t('Profil und Einstellungen')}><Face m={me} size={34} /></button>
           : <span className="m-float"><Back to={back} /></span>}
         {children}
       </div>
@@ -644,7 +645,7 @@ export function SwipeRow({ acts, children }: { acts: SwipeAct[]; children: React
 export function agentActs(a: AgentT, admin: boolean): SwipeAct[] {
   if (a.isChief || !admin) return [];
   return [
-    { label: a.pinned ? 'Lösen' : 'Anheften', icon: 'pin', run: () => void act(call('PATCH', `/agents/${a.id}`, { pinned: !a.pinned })) },
-    { label: 'Entlassen', icon: 'trash', tone: 'bad', run: () => softDelete(a.id, `/agents/${a.id}`, `„${a.name}“`) },
+    { label: a.pinned ? t('Lösen') : t('Anheften'), icon: 'pin', run: () => void act(call('PATCH', `/agents/${a.id}`, { pinned: !a.pinned })) },
+    { label: t('Entlassen'), icon: 'trash', tone: 'bad', run: () => softDelete(a.id, `/agents/${a.id}`, t('„{name}“', { name: a.name })) },
   ];
 }

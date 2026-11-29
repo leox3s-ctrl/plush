@@ -19,6 +19,7 @@ import { tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { DATA } from './store.ts';
 import { TENANT } from './tenant.ts';
+import { t } from './i18n/index.ts';
 
 const IMAGE = process.env.TEAMWERK_COMPUTER_IMAGE || 'teamwerk-computer';
 const IDLE_MIN = Number(process.env.TEAMWERK_COMPUTER_IDLE_MIN) || 10;
@@ -56,7 +57,7 @@ function docker(args: string[], o: { stdin?: string | Buffer; timeoutMs?: number
     p.on('error', (e: any) => {
       if (done) return; done = true; if (timer) clearTimeout(timer);
       o.signal?.removeEventListener('abort', onAbort);
-      reject(new Error(e?.code === 'ENOENT' ? 'Docker ist auf diesem Rechner nicht installiert.' : String(e?.message ?? e)));
+      reject(new Error(e?.code === 'ENOENT' ? t('Docker ist auf diesem Rechner nicht installiert.') : String(e?.message ?? e)));
     });
     p.on('close', (code) => {
       if (done) return; done = true; if (timer) clearTimeout(timer);
@@ -95,8 +96,8 @@ async function ensureNetwork() {
   if ((await docker(['network', 'inspect', NETWORK])).code === 0) return;
   // Containers on this network can't talk to each other (icc off); each agent only reaches the internet.
   const r = await docker(['network', 'create', '--driver', 'bridge', '-o', 'com.docker.network.bridge.enable_icc=false', NETWORK]);
-  if (r.code !== 0 && /Cannot connect to the Docker daemon|docker daemon/i.test(r.stderr)) throw new Error('Docker läuft gerade nicht.');
-  if (r.code !== 0 && !/already exists/.test(r.stderr)) throw new Error('Docker-Netz für die Agenten-Rechner ließ sich nicht anlegen: ' + r.stderr.trim());
+  if (r.code !== 0 && /Cannot connect to the Docker daemon|docker daemon/i.test(r.stderr)) throw new Error(t('Docker läuft gerade nicht.'));
+  if (r.code !== 0 && !/already exists/.test(r.stderr)) throw new Error(t('Docker-Netz für die Agenten-Rechner ließ sich nicht anlegen: {err}', { err: r.stderr.trim() }));
 }
 
 async function state(agentId: string): Promise<'none' | 'stopped' | 'running'> {
@@ -124,7 +125,7 @@ export function ensure(agentId: string, workspace: string): Promise<void> {
     if (s === 'running') return;
     if (s === 'stopped') {
       const r = await docker(['start', name]);
-      if (r.code !== 0) throw new Error('Der Rechner des Agenten ließ sich nicht starten: ' + r.stderr.trim());
+      if (r.code !== 0) throw new Error(t('Der Rechner des Agenten ließ sich nicht starten: {err}', { err: r.stderr.trim() }));
     } else {
       await ensureNetwork();
       fs.mkdirSync(workspace, { recursive: true });
@@ -139,14 +140,14 @@ export function ensure(agentId: string, workspace: string): Promise<void> {
         '-p', '127.0.0.1::6080',
         IMAGE]);
       if (r.code !== 0) {
-        if (/Unable to find image|pull access denied|No such image/i.test(r.stderr)) throw new Error(`Das Image „${IMAGE}“ fehlt. Bauen mit: docker build -t ${IMAGE} computer/`);
-        if (/Cannot connect to the Docker daemon|docker daemon/i.test(r.stderr)) throw new Error('Docker läuft gerade nicht.');
-        throw new Error('Der Rechner des Agenten ließ sich nicht anlegen: ' + r.stderr.trim());
+        if (/Unable to find image|pull access denied|No such image/i.test(r.stderr)) throw new Error(t('Das Image „{image}“ fehlt. Bauen mit: docker build -t {image} computer/', { image: IMAGE }));
+        if (/Cannot connect to the Docker daemon|docker daemon/i.test(r.stderr)) throw new Error(t('Docker läuft gerade nicht.'));
+        throw new Error(t('Der Rechner des Agenten ließ sich nicht anlegen: {err}', { err: r.stderr.trim() }));
       }
     }
     // Ask the X server itself; a socket file left over from the last run would pass a file check too early.
     const up = await docker(['exec', '-e', 'DISPLAY=:99', name, 'bash', '-c', 'for _ in $(seq 1 100); do xdotool getdisplaygeometry >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1'], { timeoutMs: 20_000 });
-    if (up.code !== 0) throw new Error('Der Bildschirm des Rechners ist nicht hochgefahren.');
+    if (up.code !== 0) throw new Error(t('Der Bildschirm des Rechners ist nicht hochgefahren.'));
     startReaper();
   })().finally(() => starting.delete(agentId));
   starting.set(agentId, p);

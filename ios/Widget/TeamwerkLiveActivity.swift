@@ -39,9 +39,9 @@ private func link(_ s: TWState) -> URL {
 
 private func summary(_ s: TWState) -> String {
     var parts: [String] = []
-    if s.open > 0 { parts.append(s.open == 1 ? "1 Freigabe wartet" : "\(s.open) Freigaben warten") }
-    if !s.working.isEmpty { parts.append(s.working.count == 1 ? "1 arbeitet" : "\(s.working.count) arbeiten") }
-    return parts.isEmpty ? "Alles erledigt" : parts.joined(separator: " · ")
+    if s.open > 0 { parts.append(s.open == 1 ? L("1 Freigabe wartet", "1 approval waiting") : L("\(s.open) Freigaben warten", "\(s.open) approvals waiting")) }
+    if !s.working.isEmpty { parts.append(s.working.count == 1 ? L("1 arbeitet", "1 working") : L("\(s.working.count) arbeiten", "\(s.working.count) working")) }
+    return parts.isEmpty ? L("Alles erledigt", "All done") : parts.joined(separator: " · ")
 }
 
 struct TeamwerkLiveActivity: Widget {
@@ -148,13 +148,13 @@ struct Headline: View {
             if let t = s.top {
                 Text("\(Text(t.agent).bold()) \(t.kind)")
             } else if s.sending != nil {
-                Text("Antwort wird gesendet …")
+                Text(L("Antwort wird gesendet …", "Sending reply …"))
             } else if s.working.count == 1, let w = s.working.first {
-                Text("\(Text(w.name).bold()) arbeitet")
+                twGerman ? Text("\(Text(w.name).bold()) arbeitet") : Text("\(Text(w.name).bold()) is working")
             } else if !s.working.isEmpty {
-                Text("\(s.working.count) Agenten arbeiten")
+                Text(L("\(s.working.count) Agenten arbeiten", "\(s.working.count) agents working"))
             } else {
-                Text("Alles erledigt")
+                Text(L("Alles erledigt", "All done"))
             }
         }
         .font(.system(size: 14))
@@ -187,7 +187,7 @@ struct Detail: View {
                 }
             }
             if stale || !s.online {
-                (Text(s.online ? "Stand " : "Getrennt · Stand ") + Text(s.updatedAt, style: .time))
+                (Text(s.online ? L("Stand ", "As of ") : L("Getrennt · Stand ", "Offline · as of ")) + Text(s.updatedAt, style: .time))
                     .font(.system(size: 11))
                     .foregroundStyle(Color.twMuted.opacity(0.8))
             }
@@ -220,13 +220,13 @@ struct Decide: View {
     var body: some View {
         HStack(spacing: 8) {
             if let verb = top.approve {
-                Button(intent: DecideIntent(approvalId: top.id, decision: "deny")) { DecideLabel(text: "Ablehnen", primary: false) }
+                Button(intent: DecideIntent(approvalId: top.id, decision: "deny")) { DecideLabel(text: L("Ablehnen", "Deny"), primary: false) }
                     .buttonStyle(.plain)
                 Button(intent: DecideIntent(approvalId: top.id, decision: "approve")) { DecideLabel(text: verb) }
                     .buttonStyle(.plain)
             } else {
                 Link(destination: URL(string: "teamwerk://inbox")!) {
-                    DecideLabel(text: top.question ? "In der App antworten" : "Erst ansehen", icon: top.question ? "text.bubble" : "eye", primary: false)
+                    DecideLabel(text: top.question ? L("In der App antworten", "Answer in the app") : L("Erst ansehen", "Review first"), icon: top.question ? "text.bubble" : "eye", primary: false)
                 }
             }
         }
@@ -271,7 +271,7 @@ struct LockScreenView: View {
                 ForEach(s.working.prefix(3), id: \.id) { w in WorkerRow(w: w) }
             }
             if stale || !s.online {
-                (Text(s.online ? "Stand " : "Getrennt · Stand ") + Text(s.updatedAt, style: .time))
+                (Text(s.online ? L("Stand ", "As of ") : L("Getrennt · Stand ", "Offline · as of ")) + Text(s.updatedAt, style: .time))
                     .font(.system(size: 11))
                     .foregroundStyle(Color.twMuted.opacity(0.8))
             }

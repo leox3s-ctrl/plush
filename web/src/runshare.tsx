@@ -3,6 +3,7 @@ import { call, type State, type RunT } from './api';
 import { Bot, Icon, Sheet } from './ui';
 import { go, act, toast } from './bus';
 import './runshare.css';
+import { t } from './i18n';
 
 /** Einen gespeicherten Lauf an einen Agenten geben: er bekommt Auftrag, Schritte und Ergebnis als Kontext in sein Hauptgespräch. */
 export function ShareRun({ s, r, close }: { s: State; r: RunT; close: () => void }) {
@@ -20,28 +21,28 @@ export function ShareRun({ s, r, close }: { s: State; r: RunT; close: () => void
     act(call<{ ok: boolean; how: 'started' | 'queued' }>('POST', `/runs/${r.id}/share`, { agentId: target.id, note: note.trim() || undefined })).then((res) => {
       setBusy(false);
       if (!res) return;
-      toast(res.how === 'queued' ? `${target.name} arbeitet gerade und schaut sich den Lauf danach an.` : `An ${target.name} gegeben.`);
+      toast(res.how === 'queued' ? t('{name} arbeitet gerade und schaut sich den Lauf danach an.', { name: target.name }) : t('An {name} gegeben.', { name: target.name }));
       close();
       go('a/' + target.id);
     });
   };
   return (
-    <Sheet title="Lauf an Agent geben" close={close}>
+    <Sheet title={t('Lauf an Agent geben')} close={close}>
       <form className="rs" onSubmit={submit}>
-        <p className="mut small">„{r.title}“ geht mit Auftrag, Schritten und Ergebnis als Kontext ins Hauptgespräch.</p>
-        <div className="rs-who" role="radiogroup" aria-label="An wen">
+        <p className="mut small">{t('„{title}“ geht mit Auftrag, Schritten und Ergebnis als Kontext ins Hauptgespräch.', { title: r.title })}</p>
+        <div className="rs-who" role="radiogroup" aria-label={t('An wen')}>
           {agents.map((a) => (
             <button type="button" key={a.id} role="radio" aria-checked={a.id === to} className={'rs-opt' + (a.id === to ? ' on' : '')} onClick={() => setTo(a.id)}>
-              <Bot color={a.color} seed={a.id} size={22} /><span className="rs-name"><b>{a.name}</b>{a.id === r.agentId ? <small>hat ihn gemacht</small> : null}</span>
+              <Bot color={a.color} seed={a.id} size={22} /><span className="rs-name"><b>{a.name}</b>{a.id === r.agentId ? <small>{t('hat ihn gemacht')}</small> : null}</span>
               {a.id === to ? <Icon n="check" size={14} /> : null}
             </button>
           ))}
         </div>
-        <label className="rs-note"><span>Was soll {target?.name ?? 'der Agent'} damit tun? <small>optional</small></span>
-          <textarea rows={3} value={note} maxLength={2000} placeholder="z. B. Merk dir die Quellen für die nächste Recherche."
+        <label className="rs-note"><span>{target ? t('Was soll {name} damit tun?', { name: target.name }) : t('Was soll der Agent damit tun?')} <small>{t('optional')}</small></span>
+          <textarea rows={3} value={note} maxLength={2000} placeholder={t('z. B. Merk dir die Quellen für die nächste Recherche.')}
             onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(e); }} />
         </label>
-        <div className="actions"><button className="btn" disabled={!target || busy}>{busy ? <i className="spin" /> : <Icon n="send" size={14} />}An {target?.name ?? 'Agent'} geben</button><button type="button" className="btn ghost" onClick={close}>Abbrechen</button></div>
+        <div className="actions"><button className="btn" disabled={!target || busy}>{busy ? <i className="spin" /> : <Icon n="send" size={14} />}{t('An {name} geben', { name: target?.name ?? t('Agent') })}</button><button type="button" className="btn ghost" onClick={close}>{t('Abbrechen')}</button></div>
       </form>
     </Sheet>
   );
@@ -51,6 +52,6 @@ export function ShareRun({ s, r, close }: { s: State; r: RunT; close: () => void
 export function SharedRunCard({ s, runId, title, agentId }: { s: State; runId: string; title: string; agentId: string }) {
   const by = s.agents.find((a) => a.id === agentId);
   const gone = !s.runs.some((x) => x.id === runId);
-  const body = <>{by ? <Bot color={by.color} seed={by.id} size={20} /> : <span className="rs-ic"><Icon n="runs" size={13} /></span>}<span className="rs-t"><small>Lauf{by ? ` von ${by.name}` : ''}</small><b>{title}</b></span>{gone ? null : <Icon n="chev" size={13} />}</>;
-  return gone ? <div className="rs-card gone" title="Dieser Lauf ist nicht mehr gespeichert.">{body}</div> : <a className="rs-card" href={'#/runs/' + runId}>{body}</a>;
+  const body = <>{by ? <Bot color={by.color} seed={by.id} size={20} /> : <span className="rs-ic"><Icon n="runs" size={13} /></span>}<span className="rs-t"><small>{by ? t('Lauf von {name}', { name: by.name }) : t('Lauf')}</small><b>{title}</b></span>{gone ? null : <Icon n="chev" size={13} />}</>;
+  return gone ? <div className="rs-card gone" title={t('Dieser Lauf ist nicht mehr gespeichert.')}>{body}</div> : <a className="rs-card" href={'#/runs/' + runId}>{body}</a>;
 }

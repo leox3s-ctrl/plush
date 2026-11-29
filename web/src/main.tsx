@@ -17,6 +17,7 @@ import './aurora.css';
 import './g2.css';
 import './pluesch.css';
 import './sparkle';
+import { t } from './i18n';
 
 /** Fängt Renderfehler ab, damit statt eines schwarzen Bildschirms wenigstens eine Meldung kommt. */
 class Crash extends Component<{ children: ReactNode }, { err: Error | null }> {
@@ -27,9 +28,9 @@ class Crash extends Component<{ children: ReactNode }, { err: Error | null }> {
     if (!this.state.err) return this.props.children;
     return (
       <div className="boot">
-        <p>Hier ist etwas schiefgegangen. Läuft der Server mit dem neuesten Stand? Sonst neu starten.</p>
+        <p>{t('Hier ist etwas schiefgegangen. Läuft der Server mit dem neuesten Stand? Sonst neu starten.')}</p>
         <p className="faint small mono">{this.state.err.message}</p>
-        <button className="btn small" onClick={() => location.reload()}>Neu laden</button>
+        <button className="btn small" onClick={() => location.reload()}>{t('Neu laden')}</button>
       </div>
     );
   }

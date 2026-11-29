@@ -9,6 +9,7 @@ import { db, upsert, secrets, saveSecrets, log, type Connector, type OAuthGrant 
 import { catalogEntry } from './catalog.ts';
 import { googleClient } from './google.ts';
 import { scoped } from './tenant.ts';
+import { t as tr } from './i18n/index.ts';
 
 const UA = { 'user-agent': 'Teamwerk' };
 const TIMEOUT = 15000;
@@ -40,7 +41,7 @@ export async function discover(mcpUrl: string) {
     });
     hinted = r.headers.get('www-authenticate')?.match(/resource_metadata="([^"]+)"/)?.[1] ?? '';
     await r.body?.cancel().catch(() => {});
-  } catch { throw new Error('Der Dienst antwortet nicht. Stimmt die Adresse?'); }
+  } catch { throw new Error(tr('Der Dienst antwortet nicht. Stimmt die Adresse?')); }
   const path = u.pathname.replace(/\/$/, '');
   let prm: Meta | null = null;
   for (const c of [hinted, `${u.origin}/.well-known/oauth-protected-resource${path}`, `${u.origin}/.well-known/oauth-protected-resource`]) if (c && (prm = await getJson(c))) break;
@@ -49,7 +50,7 @@ export async function discover(mcpUrl: string) {
   const ap = a.pathname.replace(/\/$/, '');
   let as: Meta | null = null;
   for (const c of [`${a.origin}/.well-known/oauth-authorization-server${ap}`, `${a.origin}/.well-known/openid-configuration${ap}`, ap ? `${a.origin}${ap}/.well-known/openid-configuration` : '']) if (c && (as = await getJson(c))) break;
-  if (!as?.authorization_endpoint || !as?.token_endpoint) throw new Error('Dieser Dienst bietet keine Anmeldung per OAuth an. Trag stattdessen einen Token ein.');
+  if (!as?.authorization_endpoint || !as?.token_endpoint) throw new Error(tr('Dieser Dienst bietet keine Anmeldung per OAuth an. Trag stattdessen einen Token ein.'));
   return { resource: String(prm?.resource ?? mcpUrl), scopes: (prm?.scopes_supported ?? []) as string[], issuer, as };
 }
 
@@ -65,7 +66,7 @@ async function register(as: Meta, redirectUri: string): Promise<Pick<OAuthGrant,
       if (j.client_id) return { clientId: j.client_id, clientSecret: j.client_secret, authMethod: j.token_endpoint_auth_method ?? method };
     } catch {}
   }
-  throw new Error('Teamwerk konnte sich bei diesem Dienst nicht als App registrieren.');
+  throw new Error(tr('Teamwerk konnte sich bei diesem Dienst nicht als App registrieren.'));
 }
 
 /** Öffentliche Adresse von Teamwerks Client-Metadaten. Nur über https und nicht lokal, denn der Dienst lädt das Dokument selbst. */
@@ -93,7 +94,7 @@ async function tokenRequest(endpoint: string, form: URLSearchParams, headers: Re
   const text = await r.text();
   let j: any = {};
   try { j = JSON.parse(text); } catch { j = Object.fromEntries(new URLSearchParams(text)); }
-  if (!r.ok || !j.access_token) throw Object.assign(new Error(j.error_description || j.error || `Anmeldung abgelehnt (${r.status}).`), { status: r.status });
+  if (!r.ok || !j.access_token) throw Object.assign(new Error(j.error_description || j.error || tr('Anmeldung abgelehnt ({status}).', { status: r.status })), { status: r.status });
   return j as { access_token: string; refresh_token?: string; expires_in?: number | string; scope?: string };
 }
 
@@ -125,7 +126,7 @@ export async function startLogin(con: Connector, origin: string): Promise<string
     else if (reg instanceof Error) throw reg;
     else {
       mark(con, { status: 'app', auth: 'app' });
-      throw new Error('Dieser Dienst erlaubt keine Selbstregistrierung. Leg dort eine App an und trag Client-ID und Secret ein.');
+      throw new Error(tr('Dieser Dienst erlaubt keine Selbstregistrierung. Leg dort eine App an und trag Client-ID und Secret ein.'));
     }
   }
   if (!g.authMethod && g.clientSecret) {
@@ -134,7 +135,7 @@ export async function startLogin(con: Connector, origin: string): Promise<string
   }
   Object.assign(g, { redirectUri, issuer: d.issuer, tokenEndpoint: d.as.token_endpoint });
   // Read again after the network calls: anything saved meanwhile (other tokens) must survive.
-  if (!db.connectors.some((c) => c.id === con.id)) throw new Error('Die Verbindung gibt es nicht mehr.');
+  if (!db.connectors.some((c) => c.id === con.id)) throw new Error(tr('Die Verbindung gibt es nicht mehr.'));
   const s = secrets();
   s.connectorOAuth = { ...(s.connectorOAuth ?? {}), [con.id]: g };
   saveSecrets(s);
@@ -158,10 +159,10 @@ export async function startLogin(con: Connector, origin: string): Promise<string
 /** Exchanges the code from the callback for tokens. */
 export async function finishLogin(state: string, code: string): Promise<Connector> {
   const p = pending.get(state);
-  if (!p) throw new Error('Diese Anmeldung ist abgelaufen oder unbekannt. Starte sie neu.');
+  if (!p) throw new Error(tr('Diese Anmeldung ist abgelaufen oder unbekannt. Starte sie neu.'));
   pending.delete(state);
   const con = db.connectors.find((c) => c.id === p.connectorId);
-  if (!con) throw new Error('Die Verbindung gibt es nicht mehr.');
+  if (!con) throw new Error(tr('Die Verbindung gibt es nicht mehr.'));
   const form = new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: p.redirectUri });
   if (p.pkce) form.set('code_verifier', p.verifier);
   if (p.resource) form.set('resource', p.resource);
@@ -173,7 +174,7 @@ export async function finishLogin(state: string, code: string): Promise<Connecto
     s.connectorOAuth = { ...(s.connectorOAuth ?? {}), [con.id]: g };
     saveSecrets(s);
     mark(con, { status: 'ready', connectedAt: Date.now(), error: undefined, auth: con.auth === 'app' ? 'app' : 'oauth' });
-    log('Du', `verbindet ${con.name}`);
+    log('Du', tr('verbindet {name}', { name: con.name }));
     return con;
   } catch (e: any) {
     mark(con, { status: 'login', error: String(e.message ?? e).slice(0, 200) });
@@ -200,7 +201,7 @@ async function refresh(con: Connector): Promise<string | null> {
     return t.access_token;
   } catch (e: any) {
     // Only a refusal by the service ends the login. Timeouts, network errors, 408/429 and 5xx are temporary: try again next run.
-    if (e?.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) mark(con, { status: 'login', error: 'Anmeldung abgelaufen. Bitte neu anmelden.' });
+    if (e?.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) mark(con, { status: 'login', error: tr('Anmeldung abgelaufen. Bitte neu anmelden.') });
     return null;
   }
 }
@@ -211,8 +212,8 @@ const RESERVED = new Set(['host', 'content-type', 'content-length', 'accept', 'c
 export function parseTokenHeader(v: unknown): { name?: string } | string {
   const n = String(v ?? '').trim().replace(/:$/, '');
   if (!n || n.toLowerCase() === 'authorization') return {};
-  if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(n)) return 'Der Header-Name darf nur Buchstaben, Ziffern und Bindestriche enthalten, z. B. x-api-key.';
-  if (RESERVED.has(n.toLowerCase())) return `Den Header „${n}“ setzt Teamwerk selbst. Nimm einen anderen.`;
+  if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(n)) return tr('Der Header-Name darf nur Buchstaben, Ziffern und Bindestriche enthalten, z. B. x-api-key.');
+  if (RESERVED.has(n.toLowerCase())) return tr('Den Header „{name}“ setzt Teamwerk selbst. Nimm einen anderen.', { name: n });
   return { name: n };
 }
 
