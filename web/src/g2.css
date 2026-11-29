@@ -11,7 +11,7 @@
 :root.g2:not([data-theme='light']) {
   --g-bg: #0f0f10; --g-side: #0b0b0c; --g-surf: #18181a; --g-surf2: #212124; --g-surf3: #2a2a2e;
   --g-hover: rgba(255, 255, 255, 0.055); --g-line: rgba(255, 255, 255, 0.08); --g-line2: rgba(255, 255, 255, 0.14);
-  --g-text: #ececed; --g-text2: #cfcfd3; --g-mut: #9b9ba1; --g-faint: #606066;
+  --g-text: #ececed; --g-text2: #cfcfd3; --g-mut: #9b9ba1; --g-faint: #85858c; /* faint: 5,2:1 auf --g-bg, 4,4:1 auf --g-surf2 (vorher 3,1:1) */
   --g-acc: #e6a26c; --g-acc-soft: rgba(230, 162, 108, 0.13); --g-acc-ink: #1b120a; --g-bad: #de7b70;
   --g-shadow: 0 14px 44px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
@@ -19,8 +19,8 @@
 :root.g2[data-theme='light'] {
   --g-bg: #fbfbfa; --g-side: #f3f3f1; --g-surf: #ffffff; --g-surf2: #f0f0ee; --g-surf3: #e6e6e3;
   --g-hover: rgba(0, 0, 0, 0.045); --g-line: rgba(0, 0, 0, 0.09); --g-line2: rgba(0, 0, 0, 0.16);
-  --g-text: #1c1c1d; --g-text2: #3a3a3d; --g-mut: #6a6a70; --g-faint: #a3a3a8;
-  --g-acc: #c66f34; --g-acc-soft: rgba(198, 111, 52, 0.11); --g-acc-ink: #ffffff; --g-bad: #c4473b;
+  --g-text: #1c1c1d; --g-text2: #3a3a3d; --g-mut: #6a6a70; --g-faint: #707076; /* 4,75:1 auf --g-bg (vorher 2,4:1) */
+  --g-acc: #a85a26; --g-acc-soft: rgba(168, 90, 38, 0.11); --g-acc-ink: #ffffff; /* Weiß darauf 5,05:1 (vorher 3,7:1) */ --g-bad: #c4473b;
   --g-shadow: 0 14px 40px rgba(0, 0, 0, 0.12);
   color-scheme: light;
 }

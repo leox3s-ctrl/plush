@@ -4,7 +4,7 @@
  * Chats (Start), Postfach, Team. Profil und Einstellungen liegen hinter dem Bild oben links.
  * Chat, Eingabefeld (mit @, /, Büroklammer, Freigabe im Feld) und Agent-Details sind dieselben Bausteine wie breit.
  */
-import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { call, openAsks, threadsOf, type State, type AgentT, type GroupT, type ThreadT } from './api';
 import { Bot, Icon } from './ui';
 import { go, act, useSeen, unreadOf } from './bus';
@@ -311,6 +311,10 @@ export function MAgentView({ s, agent, rest }: { s: State; agent: AgentT; rest: 
   useEffect(() => { setConvos(false); rememberThread(agent.id, th.id); }, [th.id]);
   const base = `a/${agent.id}${th.main ? '' : '/' + th.id}`;
   const togglePanel = () => go(panel ? base : th.main ? `a/${agent.id}/setup` : `${base}/setup`);
+  const convoRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModal(convoRef, convos, () => setConvos(false));
+  useModal(panelRef, panel, togglePanel);
   const look = lookOf(s, agent);
   return (
     <div className="m-screen m-chat">
@@ -327,7 +331,7 @@ export function MAgentView({ s, agent, rest }: { s: State; agent: AgentT; rest: 
         : <div className={`g2-chatbox m-fill c-${agent.isChief ? 'chief' : agent.color}`}><Chat s={s} agent={agent} threadId={th.id} key={th.id} g2={(c) => <G2Composer s={s} agent={agent} mode="chat" {...c} />} /></div>}
       {convos && (
         <div className="convo-veil" onClick={(e) => e.target === e.currentTarget && setConvos(false)}>
-          <div className="convo-sheet" role="dialog" aria-modal="true" aria-label={`Gespräche mit ${agent.name}`}>
+          <div className="convo-sheet" role="dialog" aria-modal="true" aria-label={`Gespräche mit ${agent.name}`} ref={convoRef} tabIndex={-1}>
             <i className="convo-grip" aria-hidden="true" />
             <button className="btn convo-new" onClick={() => { setConvos(false); void newThread(agent.id); }}><Icon n="plus" size={15} />Neues Gespräch</button>
             <ThreadTree s={s} agent={agent} current={th.id} />
@@ -336,7 +340,7 @@ export function MAgentView({ s, agent, rest }: { s: State; agent: AgentT; rest: 
       )}
       {panel && (
         <div className="m-sheet-veil" onClick={(e) => e.target === e.currentTarget && togglePanel()}>
-          <div className="m-sheet" role="dialog" aria-modal="true" aria-label={`Details zu ${agent.name}`}>
+          <div className="m-sheet" role="dialog" aria-modal="true" aria-label={`Details zu ${agent.name}`} ref={panelRef} tabIndex={-1}>
             <div className="m-sheet-top"><i className="m-grip" aria-hidden="true" /><button className="m-done" onClick={togglePanel}>Fertig</button></div>
             <div className="m-sheet-body g2-drawer"><AgentPanel s={s} agent={agent} close={togglePanel} key={agent.id} /></div>
           </div>
@@ -344,6 +348,30 @@ export function MAgentView({ s, agent, rest }: { s: State; agent: AgentT; rest: 
       )}
     </div>
   );
+}
+
+/**
+ * Blatt als echtes Modal: Fokus hinein, alles dahinter inert (auch für VoiceOver nicht erreichbar),
+ * Escape schließt, danach Fokus zurück auf den Auslöser.
+ */
+function useModal(ref: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    const el = ref.current;
+    if (!open || !el) return;
+    const back = document.activeElement as HTMLElement | null;
+    const off: Element[] = [];
+    for (let n: Element | null = el.parentElement ?? el; n && n !== document.body; n = n.parentElement) {
+      for (const sib of Array.from(n.parentElement?.children ?? [])) {
+        if (sib !== n && !sib.hasAttribute('inert') && sib.tagName !== 'SCRIPT') { sib.setAttribute('inert', ''); off.push(sib); }
+      }
+    }
+    el.focus({ preventScroll: true });
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
+    addEventListener('keydown', key);
+    return () => { removeEventListener('keydown', key); off.forEach((x) => x.removeAttribute('inert')); back?.focus?.({ preventScroll: true }); };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /* ---------------- Gruppenchat ---------------- */

@@ -209,8 +209,8 @@ function Calm({ s, cleared, boxRef }: { s: State; cleared: boolean; boxRef: Reac
       </b>
       <p>{cleared ? 'Dein Team arbeitet weiter.' : 'Braucht ein Agent dein Ja oder eine Antwort, landet es hier und ploppt unten rechts auf.'}</p>
       <button className="ib-auto" onClick={() => go('verwaltung/freiraum')}>
-        <span className={'dot' + (mode === 'auto' || mode === 'full' ? ' ok' : '')} />Freiraum: {modeLabel(mode)}
-        <span className="faint">· {mode === 'full' ? 'dein Team arbeitet ohne Rückfrage' : mode === 'auto' ? 'der Prüfer entscheidet nach deinen Regeln' : 'jeder Schritt nach außen landet hier'}</span>
+        <span className={'dot' + (mode === 'auto' || mode === 'full' ? ' ok' : '')} /><span>Freiraum: {modeLabel(mode)}</span>
+        <span className="faint"><span className="ib-sep">· </span>{mode === 'full' ? 'dein Team arbeitet ohne Rückfrage' : mode === 'auto' ? 'der Prüfer entscheidet nach deinen Regeln' : 'jeder Schritt nach außen landet hier'}</span>
         <Icon n="chev" size={12} />
       </button>
     </div>

@@ -245,3 +245,12 @@
    umlaufende Ränder). Sie bleiben sichtbar, pulsieren aber nicht mehr; das Telefon hat dann Luft für Scrollen und Streaming. */
 .g2m .msgs[data-state] { animation: none; }
 .g2m .pchip.warn, .g2m .approval.active { animation: none; }
+
+/* Freiraum-Hinweis im leeren Postfach: Als Pille brach er auf dem iPhone zweizeilig um. Schmal deshalb eine
+   Karte mit zwei geordneten Zeilen (Stufe oben, Erklärung darunter), Pfeil rechts. */
+.g2m .ib-auto { display: grid; grid-template-columns: auto 1fr auto; column-gap: 8px; row-gap: 2px; align-items: center; width: 100%; padding: 10px 12px; border-radius: 12px; text-align: left; }
+.g2m .ib-auto .dot { grid-row: 1; }
+.g2m .ib-auto .faint { grid-column: 2; grid-row: 2; }
+.g2m .ib-auto .ic { grid-column: 3; grid-row: 1 / span 2; }
+.g2m .ib-auto .ib-sep { display: none; }
+.m-sheet:focus, .convo-sheet:focus { outline: none; }
