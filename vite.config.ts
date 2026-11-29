@@ -18,8 +18,8 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    // Seiten: die öffentliche Startseite (index.html, unter /), die App (app.html, unter /app) und der Entwurf der neuen Startseite (neu.html).
-    rollupOptions: { input: { index: page('web/index.html'), app: page('web/app.html'), neu: page('web/neu.html') } },
+    // Zwei Seiten: die öffentliche Startseite (index.html, unter /) und die App (app.html, unter /app).
+    rollupOptions: { input: { index: page('web/index.html'), app: page('web/app.html') } },
   },
   // ws: the live view of an agent's computer is a WebSocket under /api.
   server: { proxy: { '/api': { target: `http://127.0.0.1:${process.env.API_PORT ?? 4321}`, ws: true } } },
