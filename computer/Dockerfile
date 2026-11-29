@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       python3 python3-pip python3-venv nodejs npm \
   && rm -rf /var/lib/apt/lists/*
 
-# Läuft mit der Benutzer-ID des Plüsch-Servers (docker run --user), damit der eingehängte Arbeitsordner beschreibbar bleibt.
+# Läuft mit der Benutzer-ID des Plush-Servers (docker run --user), damit der eingehängte Arbeitsordner beschreibbar bleibt.
 # HOME ist deshalb für jede ID beschreibbar, und start.sh trägt die ID in /etc/passwd ein. Das schreibbare passwd
 # bringt keine Rechte: Der Container läuft ohne Capabilities und mit no-new-privileges, setuid wirkt also nicht.
 RUN mkdir -p /home/agent/work && chmod 1777 /home/agent /home/agent/work && chmod 666 /etc/passwd

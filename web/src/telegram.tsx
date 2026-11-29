@@ -24,7 +24,7 @@ export function TelegramCard({ s }: { s: State }) {
   const chat = st.telegramChat ?? { on: false, links: [] };
   const has = !!st.hasTelegramToken;
   const live = has && chat.on;
-  /** Ein anderes Plüsch (oder Programm) fragt denselben Bot ab und bekommt die Nachrichten. */
+  /** Ein anderes Plush (oder Programm) fragt denselben Bot ab und bekommt die Nachrichten. */
   const clash = live && !!st.telegramConflict;
   const [open, setOpen] = useState(false);
   const [tok, setTok] = useState('');
@@ -46,7 +46,7 @@ export function TelegramCard({ s }: { s: State }) {
   };
   const toggle = () => act(call<{ telegramChat?: { on: boolean } }>('PATCH', '/settings', { telegramChat: { on: !chat.on } })).then((r) => {
     // An older server ignores the field and answers without it.
-    if (r && r.telegramChat?.on !== !chat.on) toast(t('Der Server kennt den Telegram-Chat noch nicht. Starte Plüsch neu.'));
+    if (r && r.telegramChat?.on !== !chat.on) toast(t('Der Server kennt den Telegram-Chat noch nicht. Starte Plush neu.'));
   });
   const makeLink = () => { setBusy(true); act(call<Invite>('POST', '/telegram/link')).then((r) => r && setInvite(r)).finally(() => setBusy(false)); };
 
@@ -70,7 +70,7 @@ export function TelegramCard({ s }: { s: State }) {
         {clash && (
           <p className="hint tg-clash" role="alert">
             <b>{t('Ein anderes Programm benutzt diesen Bot.')}</b> {t('Telegram gibt jede Nachricht nur einem davon, „Starten“ und Antworten landen dann womöglich dort statt hier.')}
-            {' '}{rich(t('Meist ist es ein zweites Plüsch mit demselben Bot-Token, etwa lokal auf deinem Rechner. Stopp es oder gib ihm einen eigenen Bot (bei {bf} mit {nb}).'), BOTFATHER)}
+            {' '}{rich(t('Meist ist es ein zweites Plush mit demselben Bot-Token, etwa lokal auf deinem Rechner. Stopp es oder gib ihm einen eigenen Bot (bei {bf} mit {nb}).'), BOTFATHER)}
             {st.telegramConflict ? <small className="faint"> {t('Erkannt {when}', { when: ago(st.telegramConflict) })}</small> : null}
           </p>
         )}

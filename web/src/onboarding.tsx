@@ -45,7 +45,7 @@ export function useSetupNeeded(s: State | null) {
 /** Einrichtung noch einmal durchgehen (⌘K › Einrichtung). Admins bekommen wieder die Team-Einrichtung; die bisherigen Angaben bleiben vorausgefüllt. */
 export const restartSetup = (s: State) => setOb({ setup: undefined, seen: undefined, hidden: undefined, done: undefined, scope: s.me.role !== 'member' ? 'team' : 'me', step: 'business' });
 
-const UNNAMED = ['Mein Team', 'Plüsch', 'Teamwerk'];
+const UNNAMED = ['Mein Team', 'Plush', 'Plüsch', 'Teamwerk'];
 /* Seitentitel im Wissen: in der jeweiligen Sprache angelegt, gefunden wird auch die deutsche Fassung. */
 const ABOUT = t('Über uns');
 const isAbout = (title: string) => title === ABOUT || title === 'Über uns';
@@ -95,7 +95,7 @@ export function Setup({ s }: { s: State }) {
   return (
     <div className="su">
       <header className="su-top">
-        <div className="su-brand"><Bot color={getPrefs().accent} shape="nut" size={28} /><span>{t('Plüsch')}</span></div>
+        <div className="su-brand"><Bot color={getPrefs().accent} shape="nut" size={28} /><span>{t('Plush')}</span></div>
         {cur !== 'finish' && (
           <ol className="su-steps" aria-label={t('Schritt {n} von {m}', { n: i + 1, m: steps.length })}>
             {steps.map((x, k) => (
@@ -290,9 +290,9 @@ function ProviderStep({ s, next, back }: { s: State; next: () => void; back: () 
 
   return (
     <form className="su-card" onSubmit={connect}>
-      <Head kicker={t('Damit deine Agenten denken können')} title={t('Verbinde deinen KI-Anbieter')} sub={p.apiKeyOnly ? t('Plüsch arbeitet mit Claude. Dein Team läuft mit deinem eigenen API-Key von Anthropic, abgerechnet pro Nutzung. Die Vorschläge im nächsten Schritt brauchen ihn schon.') : t('Plüsch arbeitet mit Claude. Nutze dein Abo oder einen API-Key. Die Vorschläge im nächsten Schritt brauchen das schon.')} />
+      <Head kicker={t('Damit deine Agenten denken können')} title={t('Verbinde deinen KI-Anbieter')} sub={p.apiKeyOnly ? t('Plush arbeitet mit Claude. Dein Team läuft mit deinem eigenen API-Key von Anthropic, abgerechnet pro Nutzung. Die Vorschläge im nächsten Schritt brauchen ihn schon.') : t('Plush arbeitet mit Claude. Nutze dein Abo oder einen API-Key. Die Vorschläge im nächsten Schritt brauchen das schon.')} />
       {!p.apiKeyOnly && card('abo', 'laptop', t('Claude-Abo'), t('Pro oder Max, ohne Zusatzkosten pro Auftrag.'), <>
-        <div className="cx-seg ob-seg" role="radiogroup" aria-label={t('Wo läuft Plüsch?')}>
+        <div className="cx-seg ob-seg" role="radiogroup" aria-label={t('Wo läuft Plush?')}>
           <button type="button" role="radio" aria-checked={where === 'local'} className={where === 'local' ? 'on' : ''} onClick={() => { setWhere('local'); setTest(null); }}>{t('Auf diesem Rechner')}</button>
           <button type="button" role="radio" aria-checked={where === 'server'} className={where === 'server' ? 'on' : ''} onClick={() => { setWhere('server'); setTest(null); }}>{t('Auf einem Server')}</button>
         </div>
@@ -647,7 +647,7 @@ function FinishStep({ s, scope, admin }: { s: State; scope: Scope; admin: boolea
         </section>
       )}
       <Foot>
-        <button className="btn shine" disabled={!end} onClick={() => finish(chiefRoute(sRef.current))}>{end ? t('Zu Plüsch') : <><i className="spin" />{t('Richtet ein …')}</>}<Icon n="arrow" size={14} /></button>
+        <button className="btn shine" disabled={!end} onClick={() => finish(chiefRoute(sRef.current))}>{end ? t('Zu Plush') : <><i className="spin" />{t('Richtet ein …')}</>}<Icon n="arrow" size={14} /></button>
       </Foot>
     </div>
   );
@@ -668,7 +668,7 @@ function buildJobs(s: State, scope: Scope, admin: boolean, o: ObState, onAgent: 
     const body = [
       `- **${t('Firma')}:** ${biz.company}`, biz.industry && `- **${t('Branche')}:** ${t(biz.industry)}`, biz.size && `- **${t('Größe')}:** ${t(biz.size)}`, biz.website && `- **${t('Website')}:** ${biz.website}`,
       '', biz.about, '',
-      biz.focus.length ? `**${t('Wobei Plüsch helfen soll')}:** ${biz.focus.map((x) => t(x)).join(', ')}` : '',
+      biz.focus.length ? `**${t('Wobei Plush helfen soll')}:** ${biz.focus.map((x) => t(x)).join(', ')}` : '',
       biz.tools.length ? `**${t('Tools')}:** ${toolNames(s, biz.tools).join(', ')}` : '',
     ].join('\n').replace(/\n{3,}/g, '\n\n').trim();
     const fill = Object.entries(plan?.pages ?? {}).filter(([title]) => { const p = s.pages.find((x) => x.title === title); return !p || !p.body.trim(); });

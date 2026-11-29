@@ -1,6 +1,6 @@
 #!/bin/bash
 # Startet den Bildschirm (Xvfb), ein schlankes Fenstersystem und VNC/noVNC für die spätere Live-Ansicht.
-# VNC hört nur im Container (localhost); nach außen geht nur noVNC auf 6080, und das bindet Plüsch an 127.0.0.1.
+# VNC hört nur im Container (localhost); nach außen geht nur noVNC auf 6080, und das bindet Plush an 127.0.0.1.
 
 # Der Container läuft mit der Benutzer-ID des Servers; ohne Eintrag in /etc/passwd stolpern whoami, git und pip.
 whoami >/dev/null 2>&1 || echo "agent:x:$(id -u):$(id -g):Agent:$HOME:/bin/bash" >> /etc/passwd

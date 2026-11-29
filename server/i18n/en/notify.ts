@@ -2,7 +2,7 @@ import type { Dict } from "../../../web/src/i18n/core.ts";
 
 /** Englisch für server/notify.ts. Schlüssel = deutscher Text genau wie im Code. */
 const en: Dict = {
-  'Telegram ist auf diesem lokalen Plüsch aus, damit es dem Live-Server nicht in die Quere kommt. Zum Testen mit TEAMWERK_TELEGRAM=1 starten, am besten mit einem eigenen Test-Bot.': 'Telegram is off on this local Plush so it doesn\'t get in the way of the live server. To test, start with TEAMWERK_TELEGRAM=1, ideally with a separate test bot.',
+  'Telegram ist auf diesem lokalen Plush aus, damit es dem Live-Server nicht in die Quere kommt. Zum Testen mit TEAMWERK_TELEGRAM=1 starten, am besten mit einem eigenen Test-Bot.': 'Telegram is off on this local Plush so it doesn\'t get in the way of the live server. To test, start with TEAMWERK_TELEGRAM=1, ideally with a separate test bot.',
   'Der Bot-Token stimmt nicht.': 'The bot token is wrong.',
   'Chat nicht gefunden. Schreib deinem Bot zuerst eine Nachricht.': 'Chat not found. Send your bot a message first.',
   'Du hast den Bot in Telegram blockiert. Entsperr ihn und versuch es noch einmal.': 'You blocked the bot in Telegram. Unblock it and try again.',
@@ -17,8 +17,8 @@ const en: Dict = {
   'Ein Agent': 'An agent',
   'braucht dich': 'needs you',
   'Wohin:': 'Where:',
-  'Tipp auf eine Antwort oder antworte in Plüsch.': 'Tap an answer or reply in Plush.',
-  'Antworte in Plüsch.': 'Reply in Plush.',
+  'Tipp auf eine Antwort oder antworte in Plush.': 'Tap an answer or reply in Plush.',
+  'Antworte in Plush.': 'Reply in Plush.',
   'Prüfer': 'Reviewer',
   'Du': 'You',
   'Freigegeben ({who})': 'Approved ({who})',
@@ -31,7 +31,7 @@ const en: Dict = {
   'Ablehnen': "Decline",
   'Trag zuerst den Bot-Token ein.': 'Enter the bot token first.',
   'Trag zuerst die Chat-ID ein.': 'Enter the chat ID first.',
-  'Plüsch ist verbunden. Hier kommen ab jetzt Freigaben an.': 'Plush is connected. Approvals will show up here from now on.',
+  'Plush ist verbunden. Hier kommen ab jetzt Freigaben an.': 'Plush is connected. Approvals will show up here from now on.',
   'Nicht erlaubt.': 'Not allowed.',
   'Antwort per Telegram: {title} · {answer}': 'Answer via Telegram: {title} · {answer}',
   'Beantwortet': 'Answered',

@@ -20,7 +20,7 @@ const en: Dict = {
   'Regeln gespeichert.': 'Rules saved.',
   'Für das ganze Team': 'For the whole team',
   'Freiraum des Teams': 'Team Autonomy',
-  'Die eigenen Daten von Plüsch (Schlüssel, Datenbank, andere Arbeitsordner) sind für Agenten in jedem Modus gesperrt.': "Plush's own data (keys, database, other work folders) is locked for agents in every mode.",
+  'Die eigenen Daten von Plush (Schlüssel, Datenbank, andere Arbeitsordner) sind für Agenten in jedem Modus gesperrt.': "Plush's own data (keys, database, other work folders) is locked for agents in every mode.",
   'Pro Agent': 'Per agent',
   'Ohne eigene Wahl gilt der Freiraum des Teams.': 'Without its own setting, the team Autonomy applies.',
   'Noch keine Agenten im Team.': 'No agents in the team yet.',

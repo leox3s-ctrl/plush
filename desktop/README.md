@@ -1,12 +1,12 @@
-# Plüsch für den Mac
+# Plush für den Mac
 
-Dünner Client (Tauri 2) für einen laufenden Plüsch-Server. Die Agenten bleiben auf dem Server, die App ist nur das Fenster dorthin.
+Dünner Client (Tauri 2) für einen laufenden Plush-Server. Die Agenten bleiben auf dem Server, die App ist nur das Fenster dorthin.
 
 - **Hauptfenster:** lädt `<server>/app`, also die normale Web-App mit ihrer Anmeldung.
 - **Menüleiste:** Klick aufs Symbol (oder ⌥⌘T) öffnet `<server>/app/tray` (`web/src/tray.tsx`): wer gerade arbeitet, die neueste offene Freigabe als echte Karte, schneller Auftrag an die Teamleitung. Das Fenster bleibt versteckt offen, hält die Live-Verbindung, setzt die Zahl offener Freigaben neben das Symbol und aufs Dock-Symbol und schickt bei neuen Anfragen eine Mitteilung.
 - **Eigene Seiten** (`ui/`): Einrichtung, Einstellungen (Rechtsklick aufs Symbol), „Server nicht erreichbar“ mit automatischem neuen Versuch.
-- **Mitteilungen mit Knöpfen:** Freigaben haben direkt in der Mitteilung ihr Verb (etwa „Senden“) und „Ablehnen“, Fragen ihre Antwortvorschläge und ein Antwortfeld. Die Antwort schickt das Menüleisten-Fenster mit seiner Anmeldung an den Server, die App kennt keine Zugangsdaten. Löscht oder überschreibt eine Freigabe etwas, gibt es dort nur „Ablehnen“: Freigeben erst nach dem Ansehen. Wird eine Freigabe anderswo erledigt, verschwindet ihre Mitteilung. Die Knöpfe gibt es nur in der gebauten App (`src-tauri/src/mac_notify.rs`), im Entwicklungsmodus kommen Mitteilungen ohne Knöpfe. Bei Bannern erscheinen sie beim Darüberfahren. Sollen sie stehen bleiben: Systemeinstellungen → Mitteilungen → Plüsch → Stil „Hinweise“.
-- **Verbindungen** (in Plüsch unter Einstellungen → Desktop-App, ohne Server über Menü Plüsch → Einstellungen ⌘,): Status (verbunden, verbindet, nicht erreichbar), Trennen, gespeicherte Server zum Wechseln oder Entfernen, neuen Server hinzufügen. Der verbundene Server steht außerdem im Fenstertitel, im Tooltip und im Menüleisten-Fenster unter dem Workspace-Namen.
+- **Mitteilungen mit Knöpfen:** Freigaben haben direkt in der Mitteilung ihr Verb (etwa „Senden“) und „Ablehnen“, Fragen ihre Antwortvorschläge und ein Antwortfeld. Die Antwort schickt das Menüleisten-Fenster mit seiner Anmeldung an den Server, die App kennt keine Zugangsdaten. Löscht oder überschreibt eine Freigabe etwas, gibt es dort nur „Ablehnen“: Freigeben erst nach dem Ansehen. Wird eine Freigabe anderswo erledigt, verschwindet ihre Mitteilung. Die Knöpfe gibt es nur in der gebauten App (`src-tauri/src/mac_notify.rs`), im Entwicklungsmodus kommen Mitteilungen ohne Knöpfe. Bei Bannern erscheinen sie beim Darüberfahren. Sollen sie stehen bleiben: Systemeinstellungen → Mitteilungen → Plush → Stil „Hinweise“.
+- **Verbindungen** (in Plush unter Einstellungen → Desktop-App, ohne Server über Menü Plush → Einstellungen ⌘,): Status (verbunden, verbindet, nicht erreichbar), Trennen, gespeicherte Server zum Wechseln oder Entfernen, neuen Server hinzufügen. Der verbundene Server steht außerdem im Fenstertitel, im Tooltip und im Menüleisten-Fenster unter dem Workspace-Namen.
 - Schließen versteckt das Fenster (abschaltbar). Autostart beim Anmelden am Mac (abschaltbar, nur in der gebauten App).
 - Links nach außen und die Google-Anmeldung gehen im Standardbrowser auf. Das klappt, weil der Server die Tokens selbst speichert.
 
@@ -14,22 +14,22 @@ Gespeichert wird nur `~/Library/Application Support/app.teamwerk.desktop/config.
 
 ## Sicherheit
 
-Die Server-Seite darf nur im Menüleisten-Fenster und nur für die eingetragene Adresse Befehle der App aufrufen (Zahl setzen, Mitteilung, Fenster öffnen/schließen). Das Hauptfenster darf nur, was der Bereich „Desktop-App“ in den Einstellungen braucht: Status und Serverliste lesen, Server wechseln oder entfernen, trennen, die zwei Schalter (`MAIN_PERMISSIONS`). Eine Server-Seite kann die App damit nur zu einem anderen Plüsch-Server schicken, nicht zu beliebigen Seiten. Siehe `TRAY_PERMISSIONS` in `src-tauri/src/lib.rs` und `src-tauri/build.rs`. Andere Adressen öffnet die App nicht in ihren Fenstern.
+Die Server-Seite darf nur im Menüleisten-Fenster und nur für die eingetragene Adresse Befehle der App aufrufen (Zahl setzen, Mitteilung, Fenster öffnen/schließen). Das Hauptfenster darf nur, was der Bereich „Desktop-App“ in den Einstellungen braucht: Status und Serverliste lesen, Server wechseln oder entfernen, trennen, die zwei Schalter (`MAIN_PERMISSIONS`). Eine Server-Seite kann die App damit nur zu einem anderen Plush-Server schicken, nicht zu beliebigen Seiten. Siehe `TRAY_PERMISSIONS` in `src-tauri/src/lib.rs` und `src-tauri/build.rs`. Andere Adressen öffnet die App nicht in ihren Fenstern.
 
 ## Bauen
 
-Voraussetzungen: Rust (rustup), Xcode Command Line Tools, `npm install` im Ordner darüber (Plüsch) und hier.
+Voraussetzungen: Rust (rustup), Xcode Command Line Tools, `npm install` im Ordner darüber (Plush) und hier.
 
 ```bash
 npm install
 npm run dev      # Entwicklung, eigene Seiten mit Hot Reload
-npm run build    # Plüsch.app und .dmg unter src-tauri/target/release/bundle/
+npm run build    # Plush.app und .dmg unter src-tauri/target/release/bundle/
 npm run icons    # Icons neu zeichnen (scripts/make-icons.py)
 ```
 
 Der Server muss den Stand mit `web/src/tray.tsx` haben (`/app/tray`). Sonst zeigt das Menüleisten-Fenster die ganze App.
 
-Läuft Plüsch schon, öffnet ein zweiter Start mit `--tray` das Menüleisten-Fenster und mit `--settings` die Einstellungen (etwa aus Kurzbefehlen oder Raycast: `/Applications/Plüsch.app/Contents/MacOS/teamwerk-desktop --settings`).
+Läuft Plush schon, öffnet ein zweiter Start mit `--tray` das Menüleisten-Fenster und mit `--settings` die Einstellungen (etwa aus Kurzbefehlen oder Raycast: `/Applications/Plush.app/Contents/MacOS/teamwerk-desktop --settings`).
 
 ## Weitergeben
 

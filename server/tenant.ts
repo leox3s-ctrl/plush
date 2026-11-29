@@ -1,5 +1,5 @@
 /**
- * Mehrere Teams auf einem Server: Jedes Team ist ein eigener Plüsch-Prozess mit eigenem Datenordner,
+ * Mehrere Teams auf einem Server: Jedes Team ist ein eigener Plush-Prozess mit eigenem Datenordner,
  * das Gateway (server/gateway.ts) leitet jede Anfrage an den richtigen weiter.
  *
  * TEAMWERK_TENANT ist die Kennung des Teams. Leer = das Haupt-Team (wie bisher, ein Team pro Server).

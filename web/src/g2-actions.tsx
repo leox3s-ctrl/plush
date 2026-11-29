@@ -13,13 +13,13 @@ import { t } from './i18n';
    Dazu die Bereiche der Verwaltung, damit Menü, Liste und Fenster dieselben Namen benutzen. */
 
 /** Bereiche des Einstellungen-Fensters (Adresse weiter #/verwaltung/…), in der Reihenfolge der Unterleiste.
-    Was schon im Plüsch-Menü oben links steht (Mitglieder, Verbindungen, Tresor, Tastenkürzel), fehlt hier absichtlich. */
+    Was schon im Plush-Menü oben links steht (Mitglieder, Verbindungen, Tresor, Tastenkürzel), fehlt hier absichtlich. */
 export const VW: { g: string; items: [string, string, string][] }[] = [
   { g: t('Team'), items: [['allgemein', 'board', t('Allgemein')], ['agenten', 'smile', t('Agenten')], ['gruppen', 'chat', t('Gruppenchats')], ['modelle', 'cpu', t('Modelle')]] },
   { g: t('Regeln'), items: [['freiraum', 'shield', t('Freiraum')], ['benachrichtigungen', 'bell', t('Benachrichtigungen')], ['daten', 'runs', t('Daten & Nutzung')]] },
   { g: t('Für mich'), items: [['profil', 'user', t('Profil')], ['darstellung', 'sun', t('Darstellung')], ...(inDesktop || inIOS ? [['desktop', 'cloud', inIOS ? t('iPhone-App') : t('Mac-App')] as [string, string, string]] : []), ...(!inIOS ? [['handy', 'phone', t('Handy verbinden')] as [string, string, string]] : []), ['claude', 'link', t('Claude verbinden')]] },
 ];
-/** Bereiche, die nur übers Plüsch-Menü erreichbar sind, aber trotzdem im Verwaltungsfenster aufgehen. */
+/** Bereiche, die nur übers Plush-Menü erreichbar sind, aber trotzdem im Verwaltungsfenster aufgehen. */
 const VW_MENU = ['mitglieder', 'verbindungen', 'tresor'];
 /** Die Arbeit liegt in der Seitenleiste und öffnet als eigene Seite (#/arbeit/<bereich>), nicht im Verwaltungsfenster. */
 export const ARBEIT: [string, string, string][] = [['postfach', 'soft-postfach', t('Postfach')], ['aufgaben', 'soft-aufgaben', t('Aufgaben')], ['laeufe', 'soft-laeufe', t('Läufe & Statistik')], ['automationen', 'soft-automationen', t('Automationen')], ['wissen', 'soft-wissen', t('Wissen')]];
@@ -114,7 +114,7 @@ export function actionGroups(s: State, o: { agent?: AgentT; chats?: boolean } = 
     { id: 'tresor', icon: 'lock', label: t('Tresor'), sub: t('Logins und Schlüssel für Agenten'), run: () => vw('tresor') },
     { id: 'modelle', icon: 'cpu', label: t('Modelle'), sub: t('Abo, Token, API-Key oder eigener Endpunkt'), run: () => vw('modelle') },
     { id: 'freiraum', icon: 'shield', label: t('Freiraum'), sub: t('Wie viel Agenten ohne dich dürfen'), run: () => vw('freiraum') },
-    { id: 'mitglieder', icon: 'user', label: t('Mitglieder einladen'), sub: t('Menschen in dein Plüsch holen'), run: () => vw('mitglieder') },
+    { id: 'mitglieder', icon: 'user', label: t('Mitglieder einladen'), sub: t('Menschen in dein Plush holen'), run: () => vw('mitglieder') },
     { id: 'benachrichtigungen', icon: 'bell', label: t('Benachrichtigungen'), sub: t('Browser, Telegram, Ruhezeiten'), run: () => vw('benachrichtigungen') },
     { id: 'allgemein', icon: 'gear', label: t('Einstellungen'), sub: t('Profil, Darstellung, Daten und Nutzung'), kbd: '⌘,', run: () => vw('allgemein') },
     { id: 'keys', icon: 'term', label: t('Tastenkürzel'), run: openKeys },

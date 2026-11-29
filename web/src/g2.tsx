@@ -117,7 +117,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
   return (
     <aside className={'g2-side' + (collapsed ? ' col' : '')} aria-label="Chats">
       <div className="g2-side-top">
-        <button className={'g2-brand' + (teamMenu ? ' on' : '')} onClick={onTeamMenu} aria-haspopup="menu" aria-expanded={teamMenu} title={t('Plüsch: Einstellungen, Mitglieder, Verbindungen …')}><span className="g2-mark" aria-hidden="true" /><span className="hide-col">{t('Plüsch')}</span><Icon n="chev" size={13} /></button>
+        <button className={'g2-brand' + (teamMenu ? ' on' : '')} onClick={onTeamMenu} aria-haspopup="menu" aria-expanded={teamMenu} title={t('Plush: Einstellungen, Mitglieder, Verbindungen …')}><span className="g2-mark" aria-hidden="true" /><span className="hide-col">{t('Plush')}</span><Icon n="chev" size={13} /></button>
         <span className="grow hide-col" />
         <button className="g2-ib" onClick={toggle} title={collapsed ? t('Seitenleiste ausklappen (⌘\\)') : t('Seitenleiste einklappen (⌘\\)')} aria-label={collapsed ? t('Seitenleiste ausklappen') : t('Seitenleiste einklappen')}><Icon n="panel" size={17} /></button>
       </div>

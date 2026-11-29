@@ -1,4 +1,4 @@
-/* Plüsch · G2 „Eingabefeld als Zentrale“ (breite Ansicht). Werte aus mockups/g2-eingabe.html.
+/* Plush · G2 „Eingabefeld als Zentrale“ (breite Ansicht). Werte aus mockups/g2-eingabe.html.
    Dunkel ist Standard, hell nur als ausdrückliche Wahl (data-theme='light'). Eine Akzentfarbe, feste Abstände,
    wenig Rahmen, keine Verläufe, kein Glas, kein Leuchten. Die Farben stehen auf <html class="g2">, damit auch
    Dialoge und eingebettete ältere Seiten sie übernehmen (ihre Variablen werden hier umgelegt). */
@@ -193,7 +193,7 @@
 /* Profilmenü (WorkspaceMenu) über dem Profil unten links */
 .app.g2 .wsm { top: auto; bottom: 64px; left: 10px; transform-origin: bottom left; background: var(--g-surf); border-color: var(--g-line); box-shadow: var(--g-shadow); max-height: calc(100vh - 90px); }
 .app.g2.g2-col .wsm { left: 64px; bottom: 12px; }
-/* Plüsch-Menü klappt oben unter dem Logo auf */
+/* Plush-Menü klappt oben unter dem Logo auf */
 .app.g2 .wsm.wsm-only-team { top: 54px; bottom: auto; transform-origin: top left; max-height: calc(100vh - 66px); }
 .g2-brand { padding: 4px 8px 4px 4px; margin-left: -4px; border-radius: 9px; }
 .g2-brand:hover, .g2-brand.on { background: var(--g-hover); }

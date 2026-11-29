@@ -2,7 +2,7 @@
  * Der eigene Rechner eines Agenten: ein Docker-Container mit Bildschirm, Browser und Shell (Image aus computer/).
  *
  * Nur die Werkzeuge laufen im Container. Modell-Schleife, Schlüssel, Freiraum und Tresor bleiben auf dem Host,
- * deshalb kommt kein Claude-Login und kein Plüsch-Geheimnis in den Container. Eingehängt ist nur der eigene
+ * deshalb kommt kein Claude-Login und kein Plush-Geheimnis in den Container. Eingehängt ist nur der eigene
  * Arbeitsordner (data/workspaces/<id> → /home/agent/work), also dieselben Dateien wie für die Datei-Werkzeuge.
  *
  * Ein Container startet beim ersten Werkzeugaufruf und hält nach TEAMWERK_COMPUTER_IDLE_MIN Minuten ohne Aufruf an.

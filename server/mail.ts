@@ -89,7 +89,7 @@ export function mailError(e: any): string {
     return t('Anmeldung abgelehnt: Benutzername oder Passwort stimmt nicht. Viele Anbieter (Gmail, iCloud, Yahoo, oft auch GMX und Web.de) verlangen ein App-Passwort oder dass IMAP in den Einstellungen eingeschaltet ist.');
   if (/ENOTFOUND|EAI_AGAIN/.test(msg)) return t('Server nicht gefunden. Prüf den Servernamen.');
   if (/ECONNREFUSED/.test(msg)) return t('Der Server lehnt die Verbindung ab. Prüf den Port (IMAP meist 993, SMTP 465 oder 587).');
-  if (/certificate|self.signed|CERT_|DEPTH_ZERO|UNABLE_TO_VERIFY/i.test(msg)) return t('Das TLS-Zertifikat des Servers ist ungültig. Plüsch verbindet sich nur verschlüsselt mit gültigem Zertifikat.');
+  if (/certificate|self.signed|CERT_|DEPTH_ZERO|UNABLE_TO_VERIFY/i.test(msg)) return t('Das TLS-Zertifikat des Servers ist ungültig. Plush verbindet sich nur verschlüsselt mit gültigem Zertifikat.');
   if (/STARTTLS/i.test(msg)) return t('Der Server bietet auf diesem Port keine Verschlüsselung an. Nimm Port 993 (IMAP) bzw. 465 (SMTP).');
   if (/ETIMEDOUT|ETIMEOUT|timeout|timed out/i.test(msg)) return t('Keine Antwort vom Server (Zeitüberschreitung). Prüf Servername und Port.');
   return short(e?.responseText || e?.response || e?.message || String(e), 200) || t('Unbekannter Fehler.');

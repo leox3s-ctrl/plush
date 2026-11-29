@@ -1,5 +1,5 @@
 /**
- * Claude mit Plüsch verbinden (server/mcp.ts).
+ * Claude mit Plush verbinden (server/mcp.ts).
  * - ClaudeConsent: die Seite /oauth/authorize. Claude schickt dich hierher, du bist angemeldet und erlaubst den Zugriff.
  * - ClaudeSection: Einstellungen → Claude verbinden. Adresse zum Einfügen in Claude und die verbundenen Zugänge.
  */
@@ -46,14 +46,14 @@ export function ClaudeConsent() {
   return (
     <main className="auth">
       <div className="auth-card claude-consent">
-        <div className="auth-brand"><Bot color="ember" shape="nut" size={40} /><span>{t('Plüsch')}</span></div>
+        <div className="auth-brand"><Bot color="ember" shape="nut" size={40} /><span>{t('Plush')}</span></div>
         {!client || !p.client_id ? (
           <div className="auth-head"><h1>{t('Dieser Link ist unvollständig')}</h1><p>{t('Starte die Verbindung noch einmal in Claude.')}</p></div>
         ) : (
           <>
             <div className="auth-head">
-              <h1>{t('{name} mit Plüsch verbinden?', { name: client.name })}</h1>
-              <p>{email ? rich(t('{name} handelt dann als <b>{email}</b>, mit deinen Rechten.', { name: client.name, email })) : t('{name} bekommt Zugriff auf dieses Plüsch.', { name: client.name })}</p>
+              <h1>{t('{name} mit Plush verbinden?', { name: client.name })}</h1>
+              <p>{email ? rich(t('{name} handelt dann als <b>{email}</b>, mit deinen Rechten.', { name: client.name, email })) : t('{name} bekommt Zugriff auf dieses Plush.', { name: client.name })}</p>
             </div>
             <div className="claude-can">
               <span className="claude-can-h">{t('{name} darf dann', { name: client.name })}</span>
@@ -104,8 +104,8 @@ export function ClaudeSection() {
         <b>{t('In Claude (Web, Mac, iPhone)')}</b>
         <ol>
           <li>{rich(t('Einstellungen → Konnektoren → <b>Eigenen Konnektor hinzufügen</b>.'))}</li>
-          <li>{rich(t('Name „Plüsch“, die Adresse oben einfügen, hinzufügen und auf <b>Verbinden</b> tippen.'))}</li>
-          <li>{t('Hier anmelden und den Zugriff erlauben. Danach kannst du in jedem Chat sagen: „Frag in Plüsch …“.')}</li>
+          <li>{rich(t('Name „Plush“, die Adresse oben einfügen, hinzufügen und auf <b>Verbinden</b> tippen.'))}</li>
+          <li>{t('Hier anmelden und den Zugriff erlauben. Danach kannst du in jedem Chat sagen: „Frag in Plush …“.')}</li>
         </ol>
       </div>
       <div className="claude-block">

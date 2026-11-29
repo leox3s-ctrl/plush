@@ -1,6 +1,6 @@
 /**
  * Chat über Telegram: linked people write to the bot, an agent answers in the same chat.
- * Only private chats that were paired with a one-time code („/start CODE“) from Plüsch may write; everyone else is turned away.
+ * Only private chats that were paired with a one-time code („/start CODE“) from Plush may write; everyone else is turned away.
  * Shares the bot and the long polling with the approval notifications (notify.ts), so no webhook and no open port.
  */
 import fs from 'node:fs';
@@ -65,7 +65,7 @@ export function unlink(chatId: string): boolean {
   pushSettings();
   stopTyping(chatId);
   log('Du', t('trennt die Telegram-Verbindung zu {name}', { name: l.name }));
-  void say(chatId, t('Die Verbindung zu Plüsch wurde getrennt. Nachrichten hier kommen nicht mehr an.'));
+  void say(chatId, t('Die Verbindung zu Plush wurde getrennt. Nachrichten hier kommen nicht mehr an.'));
   return true;
 }
 
@@ -316,7 +316,7 @@ async function pair(msg: any, code: string) {
   const exp = codes.get(code);
   if (!exp || exp < Date.now()) {
     codes.delete(code);
-    return say(chatId, t('Dieser Code ist abgelaufen, falsch oder wurde schon benutzt. Erzeug in Plüsch unter „Verbindungen → Telegram“ mit „Person verbinden“ einen neuen.'));
+    return say(chatId, t('Dieser Code ist abgelaufen, falsch oder wurde schon benutzt. Erzeug in Plush unter „Verbindungen → Telegram“ mit „Person verbinden“ einen neuen.'));
   }
   codes.delete(code);
   const name = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ').trim() || String(msg.from?.username ?? 'Telegram');
@@ -328,7 +328,7 @@ async function pair(msg: any, code: string) {
   turnedAway.delete(chatId);
   log('Telegram', t('{name} ist per Telegram verbunden', { name: l.name }));
   ensureCommands();
-  const off = cfg().on ? '' : '\n\n' + t('Der Chat über Telegram ist in Plüsch gerade ausgeschaltet. Sobald er an ist, kannst du hier schreiben.');
+  const off = cfg().on ? '' : '\n\n' + t('Der Chat über Telegram ist in Plush gerade ausgeschaltet. Sobald er an ist, kannst du hier schreiben.');
   return say(chatId, `✓ ${t('Verbunden.')}\n\n${HELP(agent)}${off}`);
 }
 
@@ -347,9 +347,9 @@ export async function onTgMessage(msg: any): Promise<void> {
     if (!cfg().on || turnedAway.has(chatId)) return;
     turnedAway.add(chatId);
     console.warn('[telegram] Nachricht von nicht verbundenem Chat ignoriert:', chatId);
-    return void (await say(chatId, t('Dieser Bot gehört zu einem privaten Plüsch. Um hier zu schreiben, schick „/start CODE“ mit dem Code aus Plüsch (Verbindungen → Telegram → Person verbinden).')));
+    return void (await say(chatId, t('Dieser Bot gehört zu einem privaten Plush. Um hier zu schreiben, schick „/start CODE“ mit dem Code aus Plush (Verbindungen → Telegram → Person verbinden).')));
   }
-  if (!cfg().on) return void (await say(chatId, t('Der Chat über Telegram ist in Plüsch gerade ausgeschaltet.')));
+  if (!cfg().on) return void (await say(chatId, t('Der Chat über Telegram ist in Plush gerade ausgeschaltet.')));
   l.lastAt = Date.now(); save();
   const agent = agentOf(l);
   if (!agent) return void (await say(chatId, t('In diesem Team gibt es keinen Agenten.')));
@@ -404,7 +404,7 @@ async function order(l: TgLink, agent: Agent, body: string, files: string[] = []
 /** Downloads a file from the chat into the agent's uploads folder and hands it over with the caption. */
 async function receiveFile(msg: any, l: TgLink, agent: Agent, f: { id: string; name: string; size?: number }) {
   const chatId = l.chatId;
-  if (f.size && f.size > RECEIVE_MAX) return void (await say(chatId, t('„{name}“ ist größer als 20 MB. So große Dateien kann ein Telegram-Bot nicht laden. Leg sie in Plüsch ab.', { name: esc(f.name) })));
+  if (f.size && f.size > RECEIVE_MAX) return void (await say(chatId, t('„{name}“ ist größer als 20 MB. So große Dateien kann ein Telegram-Bot nicht laden. Leg sie in Plush ab.', { name: esc(f.name) })));
   let rel: string;
   try {
     void tg('sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => {});
@@ -414,7 +414,7 @@ async function receiveFile(msg: any, l: TgLink, agent: Agent, f: { id: string; n
   } catch (e) {
     console.error('[telegram] Datei konnte nicht geladen werden:', e instanceof Error ? e.message : e);
     const big = (e instanceof TgError && (e.code === 413 || /too big/i.test(e.description)));
-    return void (await say(chatId, big ? t('„{name}“ ist größer als 20 MB. Leg sie in Plüsch ab.', { name: esc(f.name) }) : t('„{name}“ konnte ich nicht laden. Versuch es noch einmal.', { name: esc(f.name) })));
+    return void (await say(chatId, big ? t('„{name}“ ist größer als 20 MB. Leg sie in Plush ab.', { name: esc(f.name) }) : t('„{name}“ konnte ich nicht laden. Versuch es noch einmal.', { name: esc(f.name) })));
   }
   log('Telegram', t('{name} schickt {agent} per Telegram: {file}', { name: l.name, agent: agent.name, file: rel }));
   const caption = cut(String(msg.caption ?? '').trim(), 4000);
@@ -477,7 +477,7 @@ export const telegramPeople = () => (cfg().on ? cfg().links.map((l) => l.name) :
  * Returns the text for the agent.
  */
 export async function agentSend(agent: Agent, runId: string, a: { text: string; to?: string; delayMinutes?: number }): Promise<string> {
-  if (!cfg().on) return 'Der Chat über Telegram ist in Plüsch ausgeschaltet.';
+  if (!cfg().on) return 'Der Chat über Telegram ist in Plush ausgeschaltet.';
   const links = cfg().links;
   const n = a.to?.trim().toLowerCase().replace(/^@/, '');
   let l: TgLink | undefined;
@@ -514,7 +514,7 @@ async function flushScheduled() {
       pushSettings();
       const l = linkOf(m.chatId);
       if (!l) continue; // unlinked meanwhile: dropped
-      const name = db.agents.find((x) => x.id === m.agentId)?.name ?? t('Plüsch');
+      const name = db.agents.find((x) => x.id === m.agentId)?.name ?? t('Plush');
       await sayMarkdown(l.chatId, m.text, `<b>${esc(name)}</b>\n`);
       log(name, t('Telegram-Nachricht an {name} gesendet (geplant)', { name: l.name }));
     }
@@ -543,7 +543,7 @@ export function chatApproval(ap: Approval): boolean {
     void say(chatId, `${t('{name} fragt:', { name: `<b>${esc(agent)}</b>` })} ${esc(cut(ap.title, 600))}${detail ? `\n\n<i>${esc(cut(detail, 600))}</i>` : ''}\n\n${t('Antworte einfach hier.')}`, { replies: ap.options?.slice(0, 4) });
     return true;
   }
-  void say(chatId, `⏸ ${t('{name} wartet auf eine Freigabe:', { name: `<b>${esc(agent)}</b>` })} ${esc(cut(ap.title, 300))}\n\n${t('Entscheide in Plüsch in der Inbox, dann geht es hier weiter.')}`);
+  void say(chatId, `⏸ ${t('{name} wartet auf eine Freigabe:', { name: `<b>${esc(agent)}</b>` })} ${esc(cut(ap.title, 300))}\n\n${t('Entscheide in Plush in der Inbox, dann geht es hier weiter.')}`);
   return false;
 }
 
@@ -571,7 +571,7 @@ export async function chatRunEnded(e: { agent: Agent; run: Run; thread: Thread; 
     // Files the agent wrote follow as documents; what can't go (too big, too many) is named.
     if (files.length) {
       const left = await sendFiles(chatId, e.agent.id, files);
-      if (left.length) await say(chatId, `📎 ${left.length < files.length ? t('Nicht per Telegram verschickt, liegt in Plüsch') : t('In Plüsch abgelegt')}: ${esc(left.slice(0, 8).join(', '))}${left.length > 8 ? ' …' : ''}`, { replies });
+      if (left.length) await say(chatId, `📎 ${left.length < files.length ? t('Nicht per Telegram verschickt, liegt in Plush') : t('In Plush abgelegt')}: ${esc(left.slice(0, 8).join(', '))}${left.length > 8 ? ' …' : ''}`, { replies });
       else if (replies?.length) await say(chatId, t('Wie geht es weiter?'), { replies });
     }
     if (e.stopped) await say(chatId, t('Angehalten.'));

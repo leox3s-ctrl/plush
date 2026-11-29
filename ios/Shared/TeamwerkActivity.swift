@@ -12,7 +12,7 @@ let twGerman: Bool = (Locale.preferredLanguages.first ?? "de").lowercased().hasP
 func L(_ de: String, _ en: String) -> String { twGerman ? de : en }
 
 /// Name der App: auf Englisch „Plush“.
-let twAppName = L("Plüsch", "Plush")
+let twAppName = L("Plush", "Plush")
 
 struct TeamwerkAttributes: ActivityAttributes {
     /// Älteste offene Freigabe oder Frage.
@@ -133,7 +133,7 @@ private struct TwButtonBody: View {
     }
 }
 
-/// Zeichen von Plüsch wie .g2-mark: helles Quadrat mit rundem Loch und einem Punkt in der Akzentfarbe.
+/// Zeichen von Plush wie .g2-mark: helles Quadrat mit rundem Loch und einem Punkt in der Akzentfarbe.
 struct TwMark: View {
     var body: some View {
         GeometryReader { g in

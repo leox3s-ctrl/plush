@@ -35,6 +35,6 @@ const en: Dict = {
   'Prüfen und speichern': 'Check and save',
   'Verbinden': 'Connect',
   'Abbrechen': 'Cancel',
-  'Das Passwort liegt nur auf dem Plüsch-Server. Agenten sehen es nie.': 'The password is stored only on the Plush server. Agents never see it.',
+  'Das Passwort liegt nur auf dem Plush-Server. Agenten sehen es nie.': 'The password is stored only on the Plush server. Agents never see it.',
 };
 export default en;

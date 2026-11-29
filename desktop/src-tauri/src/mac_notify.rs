@@ -69,7 +69,7 @@ define_class!(
     unsafe impl NSObjectProtocol for Delegate {}
 
     unsafe impl UNUserNotificationCenterDelegate for Delegate {
-        /// Auch zeigen, wenn Plüsch gerade vorn ist.
+        /// Auch zeigen, wenn Plush gerade vorn ist.
         #[unsafe(method(userNotificationCenter:willPresentNotification:withCompletionHandler:))]
         fn will_present(
             &self,
@@ -96,7 +96,7 @@ define_class!(
     }
 );
 
-/// Beim Start: Delegate setzen (auch für Klicks, die Plüsch erst starten) und um Erlaubnis bitten.
+/// Beim Start: Delegate setzen (auch für Klicks, die Plush erst starten) und um Erlaubnis bitten.
 pub fn init(app: &AppHandle) {
     if !available() {
         return;

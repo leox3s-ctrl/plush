@@ -52,7 +52,7 @@ export function TrayRoot() {
     addEventListener('focus', f); return () => removeEventListener('focus', f);
   }, [signedIn]);
 
-  if (authEnabled && !a.ready) return <Shell><section className="tr-msg"><i className="g2-spin" aria-hidden="true" /><span>{t('Plüsch startet …')}</span></section></Shell>;
+  if (authEnabled && !a.ready) return <Shell><section className="tr-msg"><i className="g2-spin" aria-hidden="true" /><span>{t('Plush startet …')}</span></section></Shell>;
   if (!signedIn) return (
     <Shell>
       <section className="tr-msg">
@@ -124,10 +124,10 @@ function Tray() {
       </section>
 
       <section className="tr-foot">
-        <button className="g2-btn" onClick={() => openMain()}>{t('Plüsch öffnen')}</button>
+        <button className="g2-btn" onClick={() => openMain()}>{t('Plush öffnen')}</button>
         <span className="grow" />
         <button className="g2-ib" title={t('Einstellungen der App')} aria-label={t('Einstellungen der App')} onClick={() => void desk('open_settings')}><Icon n="gear" size={16} /></button>
-        <button className="g2-ib" title={t('Plüsch beenden')} aria-label={t('Plüsch beenden')} onClick={() => void desk('quit')}><Icon n="x" size={16} /></button>
+        <button className="g2-ib" title={t('Plush beenden')} aria-label={t('Plush beenden')} onClick={() => void desk('quit')}><Icon n="x" size={16} /></button>
       </section>
     </Shell>
   );

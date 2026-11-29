@@ -2,7 +2,7 @@ import type { Dict } from "../../../web/src/i18n/core.ts";
 
 /** Englisch für server/google.ts. Schlüssel = deutscher Text genau wie im Code. */
 const en: Dict = {
-  'Anmeldung über Google, kein Passwort. Die Zugriffe laufen über den Dienst Composio (USA); Plüsch speichert keine Google-Zugangsdaten.': 'Sign in with Google, no password. Access runs through Composio (USA); Plush doesn\'t store any Google credentials.',
+  'Anmeldung über Google, kein Passwort. Die Zugriffe laufen über den Dienst Composio (USA); Plush speichert keine Google-Zugangsdaten.': 'Sign in with Google, no password. Access runs through Composio (USA); Plush doesn\'t store any Google credentials.',
   'Die Anmeldung mit Google ist hier noch nicht freigeschaltet. Bis dahin klappt Gmail über „E-Mail-Postfach“ mit einem App-Passwort.': 'Sign-in with Google isn\'t enabled here yet. Until then, Gmail works through "Email mailbox" with an app password.',
   'Google lehnt ab ({status}).': 'Google refused ({status}).',
   'Diese Verbindung meldet sich nicht über Google an.': 'This connection doesn\'t sign in through Google.',
@@ -19,6 +19,6 @@ const en: Dict = {
   'Der Google-Zugriff ist abgelaufen oder wurde widerrufen. Bitte neu anmelden.': 'Google access has expired or was revoked. Please sign in again.',
   'Google lehnt die Erneuerung des Zugriffs ab: {msg}': 'Google refuses to renew access: {msg}',
   'Google ist gerade nicht erreichbar. Versuch es gleich noch einmal.': 'Google can\'t be reached right now. Try again in a moment.',
-  'Google war nicht erreichbar, der Zugriff ist dort noch nicht widerrufen. Entferne Plüsch unter myaccount.google.com/permissions.': 'Google couldn\'t be reached, so access hasn\'t been revoked there yet. Remove the app\'s access at myaccount.google.com/permissions.',
+  'Google war nicht erreichbar, der Zugriff ist dort noch nicht widerrufen. Entferne Plush unter myaccount.google.com/permissions.': 'Google couldn\'t be reached, so access hasn\'t been revoked there yet. Remove the app\'s access at myaccount.google.com/permissions.',
 };
 export default en;

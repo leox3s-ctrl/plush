@@ -2,7 +2,7 @@ import type { Dict } from "../core";
 
 /** Englisch für web/src/tray.tsx. Schlüssel = deutscher Text genau wie im Code. */
 const en: Dict = {
-  'Plüsch startet …': 'Plush is starting …',
+  'Plush startet …': 'Plush is starting …',
   'Noch nicht angemeldet': 'Not signed in yet',
   'Melde dich einmal im Hauptfenster an, dann siehst du hier, was dein Team tut.': 'Sign in once in the main window, then you’ll see here what your team is doing.',
   'Hauptfenster öffnen': 'Open main window',
@@ -24,9 +24,9 @@ const en: Dict = {
   'Heute {n} Lauf.': '{n} run today.',
   'Heute {n} Läufe.': '{n} runs today.',
   'öffnet das hier von überall': 'opens this from anywhere',
-  'Plüsch öffnen': 'Open Plush',
+  'Plush öffnen': 'Open Plush',
   'Einstellungen der App': 'App settings',
-  'Plüsch beenden': 'Quit Plush',
+  'Plush beenden': 'Quit Plush',
   'Ist bei {name}.': 'Sent to {name}.',
   'Auftrag an {name} …': 'Task for {name} …',
   'Auftrag an dein Team …': 'Task for your team …',

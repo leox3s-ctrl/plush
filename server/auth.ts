@@ -65,7 +65,7 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
     return c.json({ error: t('Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.') }, 401);
   }
   const m = email ? memberFor(email, meta) : undefined;
-  if (!m) return c.json({ error: t('Für {who} ist Plüsch nicht freigeschaltet. Bitte jemanden mit Admin-Rechten in deinem Team, dich unter „Mitglieder“ einzuladen.', { who: email || t('dieses Konto') }), code: 'not_allowed' }, 403);
+  if (!m) return c.json({ error: t('Für {who} ist Plush nicht freigeschaltet. Bitte jemanden mit Admin-Rechten in deinem Team, dich unter „Mitglieder“ einzuladen.', { who: email || t('dieses Konto') }), code: 'not_allowed' }, 403);
   return actorStore.run(m, () => next());
 };
 

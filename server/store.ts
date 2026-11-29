@@ -213,7 +213,7 @@ export type Provider = 'subscription' | 'token' | 'apikey' | 'custom';
 export const PROVIDERS: Provider[] = ['subscription', 'token', 'apikey', 'custom'];
 /** auth: wie der Schlüssel mitgeht. x-api-key (ANTHROPIC_API_KEY) oder Authorization: Bearer (ANTHROPIC_AUTH_TOKEN). */
 export type CustomEndpoint = { baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer' };
-/** A private Telegram chat that was linked with a one-time link from Plüsch. agentId: who answers there. */
+/** A private Telegram chat that was linked with a one-time link from Plush. agentId: who answers there. */
 export type TgLink = { chatId: string; name: string; username?: string; agentId: string; linkedAt: number; lastAt?: number };
 /** A Telegram message an agent wants sent later (send_telegram with delay). Survives restarts. */
 export type TgScheduled = { id: string; chatId: string; agentId: string; text: string; at: number };
@@ -359,7 +359,7 @@ function seed(): DB {
   });
   return {
     settings: {
-      workspace: 'Plüsch', provider: 'subscription', defaultModel: model,
+      workspace: 'Plush', provider: 'subscription', defaultModel: model,
       custom: { baseUrl: '', models: [], auth: 'x-api-key' },
       mode: 'edits', rules: RULES,
       boxes: ['Vertrieb', 'Marketing', 'Backoffice'],
@@ -434,8 +434,8 @@ function migrate(d: DB): DB {
   if (typeof st.rules !== 'string') st.rules = String(st.autopilot?.rules ?? RULES);
   delete st.autopilot;
   for (const a of d.agents) if (a.mode !== undefined && !isMode(a.mode)) delete a.mode;
-  // 29.11.2026: App heißt jetzt Plüsch. Der alte Standardname des Teams zieht mit um.
-  if (d.settings.workspace === 'Teamwerk') d.settings.workspace = 'Plüsch';
+  // 29.11.2026: App heißt jetzt Plush. Der alte Standardname des Teams zieht mit um.
+  if (d.settings.workspace === 'Teamwerk' || d.settings.workspace === 'Plüsch') d.settings.workspace = 'Plush';
   if (!PROVIDERS.includes(d.settings.provider)) d.settings.provider = 'subscription';
   const cu: any = d.settings.custom ?? {};
   d.settings.custom = { baseUrl: typeof cu.baseUrl === 'string' ? cu.baseUrl : '', models: Array.isArray(cu.models) ? cu.models.filter((m: unknown) => typeof m === 'string' && m) : [],
@@ -466,7 +466,7 @@ function load(): DB {
   // Unlesbare Datei nicht beim nächsten Speichern mit einem leeren Team überschreiben: zur Seite legen.
   const keep = `${FILE}.kaputt-${Date.now()}`;
   try { fs.renameSync(FILE, keep); } catch {}
-  console.error(`[store] ${FILE} war nicht lesbar und liegt jetzt unter ${keep}. Plüsch startet mit einem neuen Team.`);
+  console.error(`[store] ${FILE} war nicht lesbar und liegt jetzt unter ${keep}. Plush startet mit einem neuen Team.`);
   return seed();
 }
 export const db: DB = load();

@@ -23,7 +23,7 @@ const en: Dict = {
   'Die Anmeldung ist gerade nicht erreichbar. Prüf deine Verbindung.': 'Sign-in can’t be reached right now. Check your connection.',
   'Der Link hat nicht funktioniert. Fordere einen neuen an.': 'The link didn’t work. Request a new one.',
   'Falls deine E-Mail bestätigt wurde, kannst du dich jetzt anmelden. Sonst fordere einen neuen Link an.': 'If your email was confirmed, you can sign in now. Otherwise, request a new link.',
-  'E-Mail bestätigt. Willkommen bei Plüsch.': 'Email confirmed. Welcome to Plush.',
+  'E-Mail bestätigt. Willkommen bei Plush.': 'Email confirmed. Welcome to Plush.',
   'Der QR-Code hat nicht funktioniert. Lass dir am PC einen neuen zeigen.': 'The QR code didn’t work. Show a new one on your computer.',
   'Mit dem PC verbunden. Du bist angemeldet.': 'Connected to your computer. You’re signed in.',
 };

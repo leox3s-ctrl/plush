@@ -89,7 +89,7 @@ const en: Dict = {
   'ändert Automation: {before} → {after}': 'changes automation: {before} → {after}',
   'Automation „{name}“ löschen?': 'Delete automation "{name}"?',
   'Löschen': 'Delete',
-  'Plüsch · Automationen': 'Plush · Automations',
+  'Plush · Automationen': 'Plush · Automations',
   'führt {name} aus': 'run by {name}',
   'löscht Automation: {name}': 'deletes automation: {name}',
   'Modell {model}': 'model {model}',
@@ -106,7 +106,7 @@ const en: Dict = {
   // Läufe
   'Älterer Verlauf zusammengefasst, damit jede Nachricht schlank bleibt. Das Wichtigste bleibt im Gedächtnis.': 'Older history summarized to keep every message lean. The important parts are remembered.',
   'Fehler: {msg}': 'Error: {msg}',
-  'Plüsch-Werkzeuge': 'Plush tools',
+  'Plush-Werkzeuge': 'Plush tools',
   'Eigener Rechner': 'Own computer',
   'Eigene E-Mail': 'Own email',
   'Der Lauf wurde nach zu vielen Schritten beendet.': 'The run was ended after too many steps.',

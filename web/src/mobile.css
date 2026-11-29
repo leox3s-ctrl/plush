@@ -1,4 +1,4 @@
-/* Plüsch auf dem iPhone (und jedem schmalen Fenster). Wird als letztes Stylesheet geladen (main.tsx),
+/* Plush auf dem iPhone (und jedem schmalen Fenster). Wird als letztes Stylesheet geladen (main.tsx),
    damit spätere Desktop-Regeln aus glut.css & Co. die Handy-Ansicht nicht mehr überschreiben.
    Ziel: alles passt in die Breite, nichts muss seitlich gewischt werden, es fühlt sich wie eine App an. */
 
@@ -88,7 +88,7 @@
   .ib-log-head .seg button { justify-content: center; padding-inline: 4px; font-size: 13px; }
   .ib-log-head .seg em { display: none; }
 
-  /* ---------- Profil- und Plüsch-Menü: fast volle Breite, alles darin passt ---------- */
+  /* ---------- Profil- und Plush-Menü: fast volle Breite, alles darin passt ---------- */
   .wsm { left: 10px; right: 10px; width: auto; max-height: calc(100dvh - 80px); overscroll-behavior: contain; }
   .wsm-look { flex-wrap: wrap; gap: 10px; }
   .wsm-look .seg { flex: 1 1 auto; }

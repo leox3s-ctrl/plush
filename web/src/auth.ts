@@ -108,7 +108,7 @@ async function consumeUrl() {
     return;
   }
   if (recovery) set({ mode: 'recovery' });
-  else if (code || tokenHash) set({ notice: { kind: 'ok', text: t('E-Mail bestätigt. Willkommen bei Plüsch.') } });
+  else if (code || tokenHash) set({ notice: { kind: 'ok', text: t('E-Mail bestätigt. Willkommen bei Plush.') } });
 }
 
 /** Kam die Seite aus der iPhone-App nach dem QR-Code am PC (?pair=)? Code einlösen und damit anmelden (server/pair.ts). */

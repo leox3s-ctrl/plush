@@ -22,7 +22,7 @@ struct SetupView: View {
                         .tracking(-1)
                         .foregroundStyle(Color.twText)
                         .padding(.bottom, 10)
-                    Text(L("Verbinde die App mit deinem Plüsch-Server. Deine Agenten arbeiten dort weiter, die App ist dein Fenster dorthin.", "Connect the app to your Plush server. Your agents keep working there, the app is your window to it."))
+                    Text(L("Verbinde die App mit deinem Plush-Server. Deine Agenten arbeiten dort weiter, die App ist dein Fenster dorthin.", "Connect the app to your Plush server. Your agents keep working there, the app is your window to it."))
                         .font(.system(size: 15, weight: .medium))
                         .tracking(-0.2)
                         .lineSpacing(2)
@@ -40,7 +40,7 @@ struct SetupView: View {
                     }
                     .buttonStyle(TwButtonStyle())
                     .disabled(busy != nil)
-                    Text(L("Am PC in Plüsch: Einstellungen → Handy verbinden", "On your computer in Plush: Settings → Connect phone"))
+                    Text(L("Am PC in Plush: Einstellungen → Handy verbinden", "On your computer in Plush: Settings → Connect phone"))
                         .font(.system(size: 13))
                         .foregroundStyle(Color.twMuted)
                         .padding(.top, 8)

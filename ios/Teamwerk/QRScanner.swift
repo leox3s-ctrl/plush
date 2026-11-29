@@ -1,7 +1,7 @@
 import SwiftUI
 import VisionKit
 
-/// QR-Code am PC scannen (Einstellungen → Handy verbinden). Erkennt nur Plüsch-Links (teamwerk://connect?…)
+/// QR-Code am PC scannen (Einstellungen → Handy verbinden). Erkennt nur Plush-Links (teamwerk://connect?…)
 /// und meldet den ersten zurück. Ohne Kamera (Simulator, keine Erlaubnis) steht ein Hinweis auf die Kamera-App da.
 struct QRScanSheet: View {
     var onCode: (String) -> Void
@@ -19,7 +19,7 @@ struct QRScanSheet: View {
                     .ignoresSafeArea(edges: .bottom)
                     VStack {
                         Spacer()
-                        Text(wrong ? L("Das ist kein QR-Code von Plüsch.", "That's not a Plush QR code.") : L("Am PC: Einstellungen → Handy verbinden", "On your computer: Settings → Connect phone"))
+                        Text(wrong ? L("Das ist kein QR-Code von Plush.", "That's not a Plush QR code.") : L("Am PC: Einstellungen → Handy verbinden", "On your computer: Settings → Connect phone"))
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(wrong ? Color.glut : Color.twText)
                             .padding(.horizontal, 16)
@@ -32,7 +32,7 @@ struct QRScanSheet: View {
                         Image(systemName: "camera").font(.system(size: 30)).foregroundStyle(Color.twMuted)
                         Text(L("Die Kamera ist hier nicht verfügbar.", "The camera isn't available here."))
                             .font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.twText)
-                        Text(L("Öffne die Kamera-App und halte sie auf den QR-Code am PC. Plüsch öffnet sich dann von selbst. Oder erlaube Plüsch in den Einstellungen den Zugriff auf die Kamera.", "Open the Camera app and point it at the QR code on your computer. Plush then opens by itself. Or allow Plush to use the camera in Settings."))
+                        Text(L("Öffne die Kamera-App und halte sie auf den QR-Code am PC. Plush öffnet sich dann von selbst. Oder erlaube Plush in den Einstellungen den Zugriff auf die Kamera.", "Open the Camera app and point it at the QR code on your computer. Plush then opens by itself. Or allow Plush to use the camera in Settings."))
                             .font(.system(size: 14)).foregroundStyle(Color.twMuted).multilineTextAlignment(.center)
                     }
                     .padding(32)

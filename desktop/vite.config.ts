@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 
-// Eigene Seiten der Desktop-App. Sie benutzen CSS und Bausteine aus ../web/src, damit alles aussieht wie Plüsch.
+// Eigene Seiten der Desktop-App. Sie benutzen CSS und Bausteine aus ../web/src, damit alles aussieht wie Plush.
 // react, Schriften und das Vite-Plugin kommen aus ../node_modules (ein Ordner höher).
 const teamwerk = fileURLToPath(new URL('..', import.meta.url));
 

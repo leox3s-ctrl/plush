@@ -216,7 +216,7 @@ api.post('/agents/:id/message', async (c) => {
   // Antwort auf eine Nachricht aus demselben Agenten-Chat; ist sie inzwischen weg, geht der Auftrag ohne Zitat raus.
   const orig = typeof replyTo === 'string' ? db.messages.find((m) => m.id === replyTo && m.agentId === id) : undefined;
   const agentName = db.agents.find((a) => a.id === id)?.name ?? 'Agent';
-  const reply = orig && orig.text.trim() ? { id: orig.id, who: orig.from === 'user' ? (orig.by ?? actor()?.name ?? 'Du') : orig.from === 'agent' ? agentName : (orig.by ?? 'Plüsch'), text: orig.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '').replace(/\n?[ \t]*\[\[[^\]]*\]\]\s*$/, '').trim().slice(0, 1500) } : undefined;
+  const reply = orig && orig.text.trim() ? { id: orig.id, who: orig.from === 'user' ? (orig.by ?? actor()?.name ?? 'Du') : orig.from === 'agent' ? agentName : (orig.by ?? 'Plush'), text: orig.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '').replace(/\n?[ \t]*\[\[[^\]]*\]\]\s*$/, '').trim().slice(0, 1500) } : undefined;
   if (!String(text ?? '').trim()) return c.json({ error: tr('Der Auftrag ist leer.') }, 400);
   let spoken: { path: string; ms: number } | undefined;
   if (voice !== undefined) {
@@ -614,7 +614,7 @@ api.delete('/members/:id', (c) => {
   return c.json({ ok: true });
 });
 
-/** Konto löschen: du trittst aus diesem Plüsch aus. Agenten, Chats und Wissen bleiben beim Team. */
+/** Konto löschen: du trittst aus diesem Plush aus. Agenten, Chats und Wissen bleiben beim Team. */
 api.delete('/me', async (c) => {
   const m = actor();
   if (!authOn || !m) return c.json({ error: tr('Ohne Anmeldung gibt es kein Konto zum Löschen.') }, 400);
@@ -622,7 +622,7 @@ api.delete('/me', async (c) => {
   if (String(b.confirm ?? '').trim().toLowerCase() !== m.email) return c.json({ error: tr('Tipp zur Bestätigung deine E-Mail-Adresse ein.') }, 400);
   if (isFixed(m.email)) return c.json({ error: tr('{email} steht in TEAMWERK_ALLOWED_EMAILS. Löschen geht nur dort.', { email: m.email }) }, 400);
   if (m.role === 'admin' && !db.members.some((x) => x.id !== m.id && x.role === 'admin')) {
-    return c.json({ error: db.members.some((x) => x.id !== m.id) ? tr('Du bist die letzte Person mit Admin-Rechten. Mach zuerst jemand anderen unter „Mitglieder“ zum Admin.') : tr('Du bist die einzige Person in diesem Plüsch. Ohne dich käme niemand mehr hinein.') }, 400);
+    return c.json({ error: db.members.some((x) => x.id !== m.id) ? tr('Du bist die letzte Person mit Admin-Rechten. Mach zuerst jemand anderen unter „Mitglieder“ zum Admin.') : tr('Du bist die einzige Person in diesem Plush. Ohne dich käme niemand mehr hinein.') }, 400);
   }
   remove('members', m.id);
   if (db.personal[m.id]) { delete db.personal[m.id]; save(); }
@@ -1012,7 +1012,7 @@ api.post('/connectors/:id/login', async (c) => {
   try { return c.json({ url: await startLogin(con, origin) }); }
   catch (e: any) { return c.json({ error: String(e.message ?? e), status: con.status }, 400); }
 });
-/** Client-Metadaten von Plüsch für Dienste ohne Selbstregistrierung (z. B. Vercel). Öffentlich, der Dienst lädt sie selbst. */
+/** Client-Metadaten von Plush für Dienste ohne Selbstregistrierung (z. B. Vercel). Öffentlich, der Dienst lädt sie selbst. */
 api.get('/oauth/client-metadata', (c) => c.json(clientMetadata(originOf(c.req.url, (n) => c.req.header(n))), 200, { 'cache-control': 'public, max-age=300' }));
 /** The service sends the browser back here after the login. */
 api.get('/oauth/callback', async (c) => {
@@ -1028,7 +1028,7 @@ api.get('/oauth/callback', async (c) => {
     catch (e: any) { msg = String(e.message ?? e); }
   }
   const esc = (t: string) => t.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-  return c.html(`<!doctype html><meta charset="utf-8"><title>${tr('Plüsch')}</title><body style="font:15px system-ui;background:#121110;color:#f2efea;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center;max-width:420px"><p style="font-size:17px">${ok ? '✓ ' : ''}${esc(msg || tr('Anmeldung abgebrochen.'))}</p><p style="color:#a39d95">${tr('Du kannst dieses Fenster schließen.')}</p></div><script>try{window.opener&&window.opener.postMessage({type:'teamwerk-oauth',ok:${ok}},location.origin)}catch(e){}setTimeout(()=>{window.close();if(!window.closed)location.href='/app#/connections'},${ok ? 900 : 4000})</script>`);
+  return c.html(`<!doctype html><meta charset="utf-8"><title>${tr('Plush')}</title><body style="font:15px system-ui;background:#121110;color:#f2efea;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center;max-width:420px"><p style="font-size:17px">${ok ? '✓ ' : ''}${esc(msg || tr('Anmeldung abgebrochen.'))}</p><p style="color:#a39d95">${tr('Du kannst dieses Fenster schließen.')}</p></div><script>try{window.opener&&window.opener.postMessage({type:'teamwerk-oauth',ok:${ok}},location.origin)}catch(e){}setTimeout(()=>{window.close();if(!window.closed)location.href='/app#/connections'},${ok ? 900 : 4000})</script>`);
 });
 api.delete('/connectors/:id', async (c) => {
   const id = c.req.param('id');
@@ -1041,7 +1041,7 @@ api.delete('/connectors/:id', async (c) => {
   else if (isComposio(con)) warning = await disconnectComposio(id, con?.catalogId);
   else if (catalogEntry(con?.catalogId)?.google) {
     const rt = secrets().connectorOAuth?.[id]?.refreshToken;
-    if (rt && !(await revokeGoogle(rt))) warning = tr('Google war nicht erreichbar, der Zugriff ist dort noch nicht widerrufen. Entferne Plüsch unter myaccount.google.com/permissions.');
+    if (rt && !(await revokeGoogle(rt))) warning = tr('Google war nicht erreichbar, der Zugriff ist dort noch nicht widerrufen. Entferne Plush unter myaccount.google.com/permissions.');
   }
   forget(id);
   forgetSession(id);
@@ -1186,7 +1186,7 @@ app.use('/api/*', async (c, next) => {
 });
 app.route('/api', api);
 // Unbekannte Schnittstelle: JSON statt der App-Seite, sonst scheitert die Oberfläche am Parsen.
-app.all('/api/*', (c) => c.json({ error: tr('Diese Schnittstelle gibt es nicht. Lade die Seite neu, vielleicht ist Plüsch inzwischen aktualisiert.') }, 404));
+app.all('/api/*', (c) => c.json({ error: tr('Diese Schnittstelle gibt es nicht. Lade die Seite neu, vielleicht ist Plush inzwischen aktualisiert.') }, 404));
 const dist = path.resolve('web/dist');
 /* HTML must never be cached, otherwise a browser keeps loading the old hashed CSS/JS after a rebuild. */
 /* Dateien unter /assets/ tragen einen Hash im Namen und ändern sich nie: Browser und iPhone-App dürfen sie ohne Nachfrage behalten.
@@ -1212,7 +1212,7 @@ setInterval(() => {
 const port = Number(process.env.PORT ?? 4321);
 const hostname = process.env.HOST ?? '127.0.0.1';
 assertSafeBind(hostname);
-const server = serve({ fetch: app.fetch, port, hostname }, () => console.log(`Plüsch läuft auf http://${hostname}:${port}`));
+const server = serve({ fetch: app.fetch, port, hostname }, () => console.log(`Plush läuft auf http://${hostname}:${port}`));
 // Live view of an agent's computer: WebSocket proxy to noVNC in its container (server/vnc.ts).
 server.on('upgrade', (req, socket, head) => { if (!handleUpgrade(req, socket, head)) socket.destroy(); });
 startAutobuild();

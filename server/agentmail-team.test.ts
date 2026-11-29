@@ -34,7 +34,7 @@ const am = await import('./agentmail.ts');
 const { mailOwners, mailTargets } = await import('./mailroute.ts');
 const { db } = store;
 
-beforeEach(() => { delete db.settings.mailTeam; db.settings.workspace = 'Plüsch'; for (const a of db.agents) delete a.mailName; });
+beforeEach(() => { delete db.settings.mailTeam; db.settings.workspace = 'Plush'; for (const a of db.agents) delete a.mailName; });
 
 test('Kürzel: erst mit Firmennamen, Umlaute umgeschrieben, nie doppelt mit anderen Teams', () => {
   assert.equal(am.agentMailSuffix(), '', 'ohne Firmennamen noch keine Adressen');

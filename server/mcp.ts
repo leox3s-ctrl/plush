@@ -1,5 +1,5 @@
 /**
- * Claude mit Plüsch verbinden: ein MCP-Server unter /api/mcp (Streamable HTTP, zustandslos, Antworten als JSON).
+ * Claude mit Plush verbinden: ein MCP-Server unter /api/mcp (Streamable HTTP, zustandslos, Antworten als JSON).
  *
  * Anmeldung per OAuth 2.1 wie von der MCP-Spezifikation verlangt, damit claude.ai, die Claude-App und Claude Code
  * ihn als eigenen Konnektor einbinden können:
@@ -135,7 +135,7 @@ const WAIT_MAX = 110;
 const TOOLS: Tool[] = [
   {
     name: 'list_agents', title: 'Agenten auflisten', readOnly: true,
-    description: 'Alle Agenten in Plüsch mit Name, Rolle, ID und ob sie gerade arbeiten.',
+    description: 'Alle Agenten in Plush mit Name, Rolle, ID und ob sie gerade arbeiten.',
     inputSchema: { type: 'object', properties: {} },
     run: () => db.agents.length
       ? db.agents.map((a) => `- ${a.name} (${a.id})${a.isChief ? ' · Koordination' : ''}: ${a.role || 'ohne Rolle'} · ${isBusy(a.id) ? 'arbeitet gerade' : 'frei'}`).join('\n')
@@ -143,7 +143,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'send_message', title: 'Agenten etwas sagen',
-    description: 'Schickt einem Agenten eine Nachricht oder einen Auftrag, wie im Chat von Plüsch. Er arbeitet damit selbstständig (mit seinen Verbindungen und Werkzeugen). Standardmäßig wartet das Werkzeug auf die Antwort. Arbeitet der Agent gerade, kommt die Nachricht danach dran. Was er nur mit Freigabe tun darf, landet im Postfach (list_inbox).',
+    description: 'Schickt einem Agenten eine Nachricht oder einen Auftrag, wie im Chat von Plush. Er arbeitet damit selbstständig (mit seinen Verbindungen und Werkzeugen). Standardmäßig wartet das Werkzeug auf die Antwort. Arbeitet der Agent gerade, kommt die Nachricht danach dran. Was er nur mit Freigabe tun darf, landet im Postfach (list_inbox).',
     inputSchema: { type: 'object', properties: {
       agent: { type: 'string', description: 'Name oder ID des Agenten' },
       text: { type: 'string', description: 'Die Nachricht' },
@@ -167,7 +167,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'start_task', title: 'Aufgabe starten',
-    description: 'Gibt Plüsch eine größere Aufgabe mit klarem Endergebnis. Sie bekommt ein eigenes Gespräch; der Agent plant selbst und kann an andere Agenten übergeben. Ohne Agent übernimmt die Koordination. Wartet nicht auf das Ergebnis: Stand mit get_run oder read_conversation.',
+    description: 'Gibt Plush eine größere Aufgabe mit klarem Endergebnis. Sie bekommt ein eigenes Gespräch; der Agent plant selbst und kann an andere Agenten übergeben. Ohne Agent übernimmt die Koordination. Wartet nicht auf das Ergebnis: Stand mit get_run oder read_conversation.',
     inputSchema: { type: 'object', properties: {
       goal: { type: 'string', description: 'Was am Ende rauskommen soll' },
       agent: { type: 'string', description: 'Optional: Name oder ID des Agenten' },
@@ -227,13 +227,13 @@ const TOOLS: Tool[] = [
       const n = Math.max(1, Math.min(100, Number(a.limit ?? 20) || 20));
       const msgs = db.messages.filter((m) => m.agentId === agent.id && !m.groupId && threadOf(m) === t.id).slice(-n);
       if (!msgs.length) return `Noch keine Nachrichten in „${t.title}“.`;
-      const who = (m: (typeof msgs)[number]) => (m.from === 'agent' ? agent.name : m.from === 'user' ? (m.by ?? 'Mensch') : m.from === 'handoff' ? 'Übergabe' : 'Plüsch');
+      const who = (m: (typeof msgs)[number]) => (m.from === 'agent' ? agent.name : m.from === 'user' ? (m.by ?? 'Mensch') : m.from === 'handoff' ? 'Übergabe' : 'Plush');
       return [`${agent.name} · ${t.title} (${t.id})`, ...msgs.map((m) => `\n[${when(m.ts)}] ${who(m)}${m.runId ? ` (Lauf ${m.runId})` : ''}:\n${short(m.text, 6000)}`)].join('\n');
     },
   },
   {
     name: 'list_inbox', title: 'Postfach ansehen', readOnly: true,
-    description: 'Offene Freigaben und Fragen der Agenten (das Postfach in Plüsch).',
+    description: 'Offene Freigaben und Fragen der Agenten (das Postfach in Plush).',
     inputSchema: { type: 'object', properties: {} },
     run: () => {
       const open = db.approvals.filter((a) => a.status === 'open');
@@ -262,7 +262,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'list_knowledge', title: 'Wissen auflisten', readOnly: true,
-    description: 'Seiten im Wissen von Plüsch (gemeinsames Gedächtnis der Agenten).',
+    description: 'Seiten im Wissen von Plush (gemeinsames Gedächtnis der Agenten).',
     inputSchema: { type: 'object', properties: {} },
     run: () => db.pages.length ? db.pages.map((p) => `- [${p.id}] ${p.title} · ${p.body.length} Zeichen · geändert ${when(p.updatedAt)}`).join('\n') : 'Das Wissen ist leer.',
   },
@@ -305,7 +305,7 @@ function findPage(ref: unknown): Page {
   return p;
 }
 
-const INSTRUCTIONS = `Plüsch ist ein Team aus KI-Agenten, die für den Menschen arbeiten (mit eigenen Verbindungen wie Mail, Kalender, LinkedIn und einem eigenen Rechner).
+const INSTRUCTIONS = `Plush ist ein Team aus KI-Agenten, die für den Menschen arbeiten (mit eigenen Verbindungen wie Mail, Kalender, LinkedIn und einem eigenen Rechner).
 Du handelst hier im Namen des angemeldeten Menschen. Typischer Ablauf: list_agents, dann send_message an den passenden Agenten (wartet auf die Antwort) oder start_task für größere Aufgaben.
 Freigaben und Fragen der Agenten stehen im Postfach (list_inbox). Gib Aktionen mit Außenwirkung (Mails, Nachrichten, Käufe) nur frei, wenn der Mensch das ausdrücklich will.`;
 
@@ -324,7 +324,7 @@ async function handle(msg: Rpc): Promise<object | null> {
       return ok(msg.id, {
         protocolVersion: PROTOCOLS.includes(want) ? want : PROTOCOLS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'teamwerk', title: 'Plüsch', version: '1.0.0' },
+        serverInfo: { name: 'teamwerk', title: 'Plush', version: '1.0.0' },
         instructions: INSTRUCTIONS,
       });
     }
@@ -341,7 +341,7 @@ async function handle(msg: Rpc): Promise<object | null> {
         return ok(msg.id, { content: [{ type: 'text', text }] });
       } catch (e) {
         if (!(e instanceof UserError)) console.error(`[mcp] ${t.name}:`, e);
-        return ok(msg.id, { content: [{ type: 'text', text: e instanceof UserError ? e.message : tr('Da ist in Plüsch etwas schiefgelaufen.') }], isError: true });
+        return ok(msg.id, { content: [{ type: 'text', text: e instanceof UserError ? e.message : tr('Da ist in Plush etwas schiefgelaufen.') }], isError: true });
       }
     }
     case 'resources/list': return ok(msg.id, { resources: [] });
@@ -359,7 +359,7 @@ const oauthErr = (c: Context, error: string, description: string, status: 400 | 
 export function mountMcp(app: Hono, api: Hono) {
   const resourceMeta = (c: Context) => c.json({
     resource: `${origin(c)}/api/mcp`, authorization_servers: [origin(c)], scopes_supported: [SCOPE],
-    bearer_methods_supported: ['header'], resource_name: 'Plüsch',
+    bearer_methods_supported: ['header'], resource_name: 'Plush',
   }, 200, { 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' });
   const serverMeta = (c: Context) => {
     const o = origin(c);
@@ -381,7 +381,7 @@ export function mountMcp(app: Hono, api: Hono) {
     const uris = Array.isArray(b?.redirect_uris) ? b.redirect_uris.map(String) : [];
     if (!uris.length) return c.json({ error: 'invalid_redirect_uri', error_description: 'redirect_uris fehlt.' }, 400, noStore);
     const bad = uris.find((u: string) => !allowedRedirect(u));
-    if (bad) return c.json({ error: 'invalid_redirect_uri', error_description: `Rückweg nicht erlaubt: ${bad}. Plüsch verbindet sich nur mit Claude und Programmen auf dem eigenen Rechner.` }, 400, noStore);
+    if (bad) return c.json({ error: 'invalid_redirect_uri', error_description: `Rückweg nicht erlaubt: ${bad}. Plush verbindet sich nur mit Claude und Programmen auf dem eigenen Rechner.` }, 400, noStore);
     const name = String(b?.client_name ?? '').slice(0, 60);
     return c.json({
       client_id: 'tw-' + Buffer.from(JSON.stringify({ n: name })).toString('base64url'), client_id_issued_at: Math.floor(Date.now() / 1000),
@@ -394,7 +394,7 @@ export function mountMcp(app: Hono, api: Hono) {
     const b = await c.req.json().catch(() => ({}));
     const redirectUri = String(b.redirect_uri ?? '');
     const clientId = String(b.client_id ?? '');
-    if (!clientId || !allowedRedirect(redirectUri)) return c.json({ error: tr('Dieser Zugriff kommt nicht von Claude. Plüsch verbindet sich nur mit Claude und Programmen auf deinem eigenen Rechner.') }, 400);
+    if (!clientId || !allowedRedirect(redirectUri)) return c.json({ error: tr('Dieser Zugriff kommt nicht von Claude. Plush verbindet sich nur mit Claude und Programmen auf deinem eigenen Rechner.') }, 400);
     if (b.response_type !== 'code') return c.json({ error: tr('Nicht unterstützt (response_type).') }, 400);
     if (b.code_challenge_method !== 'S256' || !/^[A-Za-z0-9_-]{43,128}$/.test(String(b.code_challenge ?? ''))) return c.json({ error: tr('Die Anfrage von Claude ist unvollständig (PKCE fehlt). Versuch es dort noch einmal.') }, 400);
     let name = '';
@@ -441,7 +441,7 @@ export function mountMcp(app: Hono, api: Hono) {
     if (f('grant_type') === 'refresh_token') {
       const h = hash(f('refresh_token'));
       const g = grants().find((x) => sameHash(x.refresh, h));
-      if (!g || g.refreshExp < Date.now()) return oauthErr(c, 'invalid_grant', 'Die Verbindung ist abgelaufen oder wurde getrennt. Verbinde Plüsch in Claude neu.');
+      if (!g || g.refreshExp < Date.now()) return oauthErr(c, 'invalid_grant', 'Die Verbindung ist abgelaufen oder wurde getrennt. Verbinde Plush in Claude neu.');
       if (authOn && !db.members.some((m) => m.id === g.memberId)) return oauthErr(c, 'invalid_grant', 'Das Konto gibt es in diesem Team nicht mehr.');
       return issue(g);
     }

@@ -72,7 +72,7 @@ export function PairSection() {
     <div className="card pair">
       <div className="pair-ok">
         <span className="pair-ok-ic"><Icon n="check" size={26} /></span>
-        <div><b>{t('Dein {device} ist verbunden.', { device: done.name })}</b><p className="mut">{p?.login ? t('Die App ist jetzt mit diesem Plüsch verbunden und angemeldet.') : t('Die App ist jetzt mit diesem Plüsch verbunden.')} {t('Mitteilungen und Dynamic Island kommen über die App.')}</p></div>
+        <div><b>{t('Dein {device} ist verbunden.', { device: done.name })}</b><p className="mut">{p?.login ? t('Die App ist jetzt mit diesem Plush verbunden und angemeldet.') : t('Die App ist jetzt mit diesem Plush verbunden.')} {t('Mitteilungen und Dynamic Island kommen über die App.')}</p></div>
       </div>
       {list}
       <div className="pair-foot"><span className="grow" /><button className="g2-btn" onClick={fetchCode}><Icon n="plus" size={14} />{t('Weiteres Gerät verbinden')}</button></div>
@@ -83,13 +83,13 @@ export function PairSection() {
       <div className="pair-row">
         <div className="pair-box">{p ? <QR text={link} /> : <div className="pair-ph">{err ? <Icon n="x" size={22} /> : <i className="g2-spin" />}</div>}</div>
         <ol className="pair-steps">
-          <li>{rich(t('Plüsch-App auf dem iPhone öffnen und <b>QR-Code am PC scannen</b> tippen. Oder einfach die Kamera-App auf den Code halten.'))}</li>
+          <li>{rich(t('Plush-App auf dem iPhone öffnen und <b>QR-Code am PC scannen</b> tippen. Oder einfach die Kamera-App auf den Code halten.'))}</li>
           <li>{p?.login ? t('Die App übernimmt die Adresse und meldet dich mit deinem Konto an. Ein Passwort brauchst du nicht.') : t('Die App übernimmt die Adresse dieses Servers. Anmelden musst du dich danach auf dem Handy noch selbst.')}</li>
           <li>{t('Fertig. Mitteilungen und Dynamic Island kommen über die App.')}</li>
         </ol>
       </div>
       {err && <p className="pair-note bad">{err}</p>}
-      {local && <p className="pair-note">{t('Dieser Server läuft unter {host}. Das Handy erreicht ihn so nicht: Öffne Plüsch am PC über die richtige Adresse (z. B. die deines Servers) und zeig den Code dort.', { host: location.host })}</p>}
+      {local && <p className="pair-note">{t('Dieser Server läuft unter {host}. Das Handy erreicht ihn so nicht: Öffne Plush am PC über die richtige Adresse (z. B. die deines Servers) und zeig den Code dort.', { host: location.host })}</p>}
       <div className="pair-foot">
         <span className="mut small">{p ? t('Gilt noch {time} Minuten, nur einmal. Zeig ihn niemandem, der nicht in dein Konto soll.', { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` }) : t('Code wird geholt …')}</span>
         <button className="g2-btn" onClick={fetchCode}><Icon n="refresh" size={14} />{t('Neuer Code')}</button>

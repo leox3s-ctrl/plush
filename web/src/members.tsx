@@ -92,12 +92,12 @@ export function Members({ s }: { s: State }) {
   return (
     <div className="page rt-page mem-page">
       <header className="title">
-        <div className="grow"><h1>{t('Mitglieder')}</h1><p>{t('Menschen, die mit diesem Plüsch arbeiten, und was sie dürfen.')}</p></div>
+        <div className="grow"><h1>{t('Mitglieder')}</h1><p>{t('Menschen, die mit diesem Plush arbeiten, und was sie dürfen.')}</p></div>
         {admin && list.length > 0 && <button className="btn shine" onClick={() => invite()}><Icon n="plus" size={15} />{t('Jemanden einladen')}</button>}
       </header>
 
       {!s.authOn && (
-        <div className="mem-off"><Icon n="lock" size={15} /><span><b>{t('Die Anmeldung ist aus.')}</b> {t('Plüsch läuft nur auf diesem Rechner, ohne Login. Die Liste greift, sobald')} <code>SUPABASE_URL</code> {t('gesetzt ist.')}</span></div>
+        <div className="mem-off"><Icon n="lock" size={15} /><span><b>{t('Die Anmeldung ist aus.')}</b> {t('Plush läuft nur auf diesem Rechner, ohne Login. Die Liste greift, sobald')} <code>SUPABASE_URL</code> {t('gesetzt ist.')}</span></div>
       )}
       {!admin && <AdminOnly s={s} what="Einladungen und Rollen" />}
 
@@ -230,7 +230,7 @@ function InviteSheet({ s, f, setF }: { s: State; f: Form; setF: (f: Form | null)
         <label>{t('Name (optional)')}<input value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder={t('Wie das Team die Person sieht')} maxLength={40} /></label>
         <div className="field"><span>{t('Rolle')}</span><Select label={t('Rolle')} value={f.role} options={(['member', 'admin'] as RoleT[]).map((r) => ({ value: r, label: ROLE[r].label }))} onChange={(v) => set({ role: v as RoleT })} /></div>
         <p className="wide mut small">{taken ? t('Diese Adresse ist schon im Team.') : ROLE[f.role].does}</p>
-        <p className="wide faint small">{t('Plüsch verschickt keine Mail. Nach dem Einladen liegt der Link in deiner Zwischenablage. Wer sich damit mit genau dieser Adresse registriert und sie bestätigt, ist drin.')}</p>
+        <p className="wide faint small">{t('Plush verschickt keine Mail. Nach dem Einladen liegt der Link in deiner Zwischenablage. Wer sich damit mit genau dieser Adresse registriert und sie bestätigt, ist drin.')}</p>
         <div className="wide actions"><button className="btn" disabled={busy || !emailOk(f.email) || taken}>{t('Einladen')}</button><button type="button" className="btn ghost" onClick={() => setF(null)}>{t('Abbrechen')}</button></div>
       </form>
     </Sheet>

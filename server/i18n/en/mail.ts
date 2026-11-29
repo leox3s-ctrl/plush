@@ -13,7 +13,7 @@ const en: Dict = {
   'Anmeldung abgelehnt: Benutzername oder Passwort stimmt nicht. Viele Anbieter (Gmail, iCloud, Yahoo, oft auch GMX und Web.de) verlangen ein App-Passwort oder dass IMAP in den Einstellungen eingeschaltet ist.': 'Sign-in refused: the username or password is wrong. Many providers (Gmail, iCloud, Yahoo, Outlook) require an app password or IMAP to be turned on in their settings.',
   'Server nicht gefunden. Prüf den Servernamen.': 'Server not found. Check the server name.',
   'Der Server lehnt die Verbindung ab. Prüf den Port (IMAP meist 993, SMTP 465 oder 587).': 'The server refuses the connection. Check the port (IMAP usually 993, SMTP 465 or 587).',
-  'Das TLS-Zertifikat des Servers ist ungültig. Plüsch verbindet sich nur verschlüsselt mit gültigem Zertifikat.': 'The server\'s TLS certificate is invalid. Plush only connects encrypted, with a valid certificate.',
+  'Das TLS-Zertifikat des Servers ist ungültig. Plush verbindet sich nur verschlüsselt mit gültigem Zertifikat.': 'The server\'s TLS certificate is invalid. Plush only connects encrypted, with a valid certificate.',
   'Der Server bietet auf diesem Port keine Verschlüsselung an. Nimm Port 993 (IMAP) bzw. 465 (SMTP).': 'The server doesn\'t offer encryption on this port. Use port 993 (IMAP) or 465 (SMTP).',
   'Keine Antwort vom Server (Zeitüberschreitung). Prüf Servername und Port.': 'No response from the server (timeout). Check the server name and port.',
   'Unbekannter Fehler.': 'Unknown error.',

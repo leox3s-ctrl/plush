@@ -34,7 +34,7 @@ targets:
     info:
       path: Teamwerk/Info.plist
       properties:
-        CFBundleDisplayName: Plüsch
+        CFBundleDisplayName: Plush
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen:
@@ -70,7 +70,7 @@ targets:
     info:
       path: Widget/Info.plist
       properties:
-        CFBundleDisplayName: Plüsch
+        CFBundleDisplayName: Plush
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:

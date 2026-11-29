@@ -5,7 +5,7 @@
  * - Das Passwort geht nur an linkedin.com (dort im Browser-Verfahren mit LinkedIns Schlüssel verschlüsselt) und wird
  *   nirgends gespeichert. Übrig bleibt nur das Sitzungs-Cookie, das dann wie ein eingefügtes behandelt wird.
  * - Zwischen Passwort und Code liegt der Zwischenstand nur im Speicher (10 Minuten), nie auf der Platte.
- * - Captchas oder unbekannte Sicherheitsseiten löst Plüsch nicht: Dann bricht die Anmeldung ab und der Weg über
+ * - Captchas oder unbekannte Sicherheitsseiten löst Plush nicht: Dann bricht die Anmeldung ab und der Weg über
  *   das Cookie aus dem eigenen Browser bleibt.
  *
  * Ablauf (LinkedIns Web-Anmeldung, Stand Nov 2026; nachvollzogen anhand der Beschreibung im Projekt mautrix-linkedin):
@@ -39,7 +39,7 @@ const ERR_DE = {
   code: 'Der Code stimmt nicht oder ist abgelaufen. Prüf die E-Mail von LinkedIn und gib den neuesten Code ein.',
   rate: 'LinkedIn meldet zu viele Anmeldeversuche. Warte eine Weile, bevor du es noch einmal versuchst.',
   blocked: 'LinkedIn lässt die Anmeldung von diesem Server aus nicht zu. Melde dich im Browser an und füg stattdessen das Cookie ein.',
-  captcha: 'LinkedIn verlangt eine Sicherheitsprüfung (z. B. ein Captcha), die Plüsch nicht selbst löst. Melde dich im Browser bei LinkedIn an und füg stattdessen das li_at-Cookie ein.',
+  captcha: 'LinkedIn verlangt eine Sicherheitsprüfung (z. B. ein Captcha), die Plush nicht selbst löst. Melde dich im Browser bei LinkedIn an und füg stattdessen das li_at-Cookie ein.',
   changed: 'Die Anmeldeseite von LinkedIn sieht anders aus als erwartet. Nimm vorerst den Weg über das Cookie.',
   expired: 'Die Anmeldung hat zu lange gedauert. Fang noch einmal mit E-Mail und Passwort an.',
   app: 'Die Bestätigung in der LinkedIn-App ist noch nicht angekommen. Tipp in der App auf „Ja, ich bin es“ und versuch es dann noch einmal.',

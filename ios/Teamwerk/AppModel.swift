@@ -49,7 +49,7 @@ final class AppModel: ObservableObject {
     nonisolated static func normalize(_ input: String) throws -> URL {
         var t = input.trimmingCharacters(in: .whitespacesAndNewlines)
         while t.hasSuffix("/") { t.removeLast() }
-        guard !t.isEmpty else { throw AppError(L("Gib die Adresse deines Plüsch-Servers ein.", "Enter the address of your Plush server.")) }
+        guard !t.isEmpty else { throw AppError(L("Gib die Adresse deines Plush-Servers ein.", "Enter the address of your Plush server.")) }
         let loopbackHosts = ["localhost", "127.0.0.1", "[::1]"]
         if !t.contains("://") {
             let host = t.split(separator: "/").first.map { String($0).split(separator: ":").first.map(String.init) ?? "" } ?? ""
@@ -73,7 +73,7 @@ final class AppModel: ObservableObject {
         return url
     }
 
-    /// Läuft unter der Adresse ein Plüsch? Wie probe() in der Mac-App.
+    /// Läuft unter der Adresse ein Plush? Wie probe() in der Mac-App.
     nonisolated static func probe(_ base: URL) async throws {
         var req = URLRequest(url: base.appendingPathComponent("app"), timeoutInterval: 8)
         req.cachePolicy = .reloadIgnoringLocalCacheData
@@ -82,10 +82,10 @@ final class AppModel: ObservableObject {
         catch { throw AppError(L("Der Server antwortet nicht. Läuft er, und stimmt die Adresse?", "The server isn't responding. Is it running, and is the address right?")) }
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else { throw AppError(L("Der Server antwortet mit Fehler \(code).", "The server responded with error \(code).")) }
-        // Seitentitel „Plüsch …“ (auf Englisch ggf. „Plush …“).
+        // Seitentitel „Plush …“ (auf Englisch ggf. „Plush …“).
         let html = String(decoding: data, as: UTF8.self)
-        guard html.contains("<title>Plüsch") || html.contains("<title>Teamwerk") || html.contains("<title>Plush") else {
-            throw AppError(L("Unter dieser Adresse läuft kein Plüsch.", "There's no Plush running at this address."))
+        guard html.contains("<title>Plush") || html.contains("<title>Teamwerk") else {
+            throw AppError(L("Unter dieser Adresse läuft kein Plush.", "There's no Plush running at this address."))
         }
     }
 
@@ -151,7 +151,7 @@ final class AppModel: ObservableObject {
 
     // MARK: QR-Code vom PC
 
-    /// Ist das ein Plüsch-QR-Code? teamwerk://connect?server=<Adresse>&code=<Einmal-Code>
+    /// Ist das ein Plush-QR-Code? teamwerk://connect?server=<Adresse>&code=<Einmal-Code>
     nonisolated static func pairLink(_ text: String) -> (server: String, code: String?)? {
         guard let c = URLComponents(string: text.trimmingCharacters(in: .whitespacesAndNewlines)), c.scheme == "teamwerk", c.host == "connect",
               let server = c.queryItems?.first(where: { $0.name == "server" })?.value, !server.isEmpty else { return nil }
@@ -161,7 +161,7 @@ final class AppModel: ObservableObject {
 
     /// Aus der Kamera-App (Link) oder dem Scanner in der Einrichtung: Server übernehmen und mit dem Code anmelden.
     func pair(_ url: URL) {
-        guard let p = Self.pairLink(url.absoluteString) else { pairError = L("Das ist kein QR-Code von Plüsch.", "That's not a Plush QR code."); return }
+        guard let p = Self.pairLink(url.absoluteString) else { pairError = L("Das ist kein QR-Code von Plush.", "That's not a Plush QR code."); return }
         Task {
             do { try await connect(p.server, pair: p.code) }
             catch { pairError = error.localizedDescription }

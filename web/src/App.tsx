@@ -141,7 +141,7 @@ export function App() {
   const [msg, setMsg] = useState<ToastT | null>(null);
   const [keys, setKeys] = useState(false);
   const [wsm, setWsm] = useState(false);
-  const [tm, setTm] = useState(false); // breit: Plüsch-Menü oben am Logo
+  const [tm, setTm] = useState(false); // breit: Plush-Menü oben am Logo
   // Breit: Seitenleiste einklappbar (⌘\\), pro Browser gemerkt.
   const [sideOn, setSideOnRaw] = useStoredFlag('tw-g2-side', true);
   const sideRef = useRef(sideOn); sideRef.current = sideOn;
@@ -180,17 +180,17 @@ export function App() {
   const swipe = useSwipeBack(narrow && !swipeTab && !hiring && !grouping && !!s, backOf(route, arg, sub, prevRoute.current), route + '/' + (arg ?? ''));
   /* Wer sich neu registriert hat, richtet zuerst ein (onboarding.tsx): eigener Bildschirm vor der App. */
   const setup = useSetupNeeded(s);
-  // Ohne Adresse öffnet Plüsch den Chat mit der Koordination.
+  // Ohne Adresse öffnet Plush den Chat mit der Koordination.
   useEffect(() => { if (s && (!location.hash || location.hash === '#/')) location.replace(matchMedia(NARROW).matches ? '#/chats' : '#/home'); }, [!!s]);
   // Unbekannte Adressen (auch die frühere Werkstatt, #/werkstatt) und gelöschte Agenten oder Gruppen führen zu den Chats.
   const lost = !!s && !bare && !hiring && !grouping && (!KNOWN.has(route) || (route === 'a' && !agent) || (route === 'g' && !s.groups?.some((g) => g.id === arg)) || (route === 'arbeit' && !ARBEIT_IDS.has(arg ?? '')) || (managing && !VW_IDS.has(arg0 ?? '')));
   useEffect(() => { if (lost) location.replace(managing ? '#/verwaltung/agenten' : route === 'arbeit' ? '#/arbeit/postfach' : '#/chats'); }, [lost]);
   // Die Chatliste gibt es nur schmal; im breiten Fenster führt #/chats zur Koordination (z. B. nach dem Drehen eines Tablets).
   useEffect(() => { if (s && !narrow && route === 'chats') location.replace('#/home'); }, [narrow, route, !!s]);
-  if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? t('Der Server ist gerade nicht erreichbar. Plüsch verbindet sich automatisch neu.') : t('Plüsch startet …')}</p></div>;
+  if (!s) return <div className="boot"><Bot color="ember" shape="nut" status="running" size={52} /><p>{offline ? t('Der Server ist gerade nicht erreichbar. Plush verbindet sich automatisch neu.') : t('Plush startet …')}</p></div>;
   const toastEl = msg && <div className="toast" role="status" key={msg.id}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>{t('Rückgängig')}</button>}</div>;
-  if (setup) { document.title = t('Plüsch einrichten'); return <><Setup s={s} />{toastEl}</>; }
-  document.title = newCount ? t('({n}) Plüsch', { n: newCount }) : t('Plüsch');
+  if (setup) { document.title = t('Plush einrichten'); return <><Setup s={s} />{toastEl}</>; }
+  document.title = newCount ? t('({n}) Plush', { n: newCount }) : t('Plush');
   let view: ReactNode;
   // Schmal ist die Chatliste die Startseite, auch unter #/home (z. B. nach dem Verkleinern des Fensters).
   const home = narrow && (route === 'chats' || route === 'home');
@@ -350,9 +350,9 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
   const me = useMe(s);
   return (
     <aside className="side">
-      {/* Ein Kopf: dein Profilbild öffnet das Menü mit Profil und Plüsch, die Suche direkt darunter. */}
+      {/* Ein Kopf: dein Profilbild öffnet das Menü mit Profil und Plush, die Suche direkt darunter. */}
       <div className="side-top">
-        <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title={t('Profil und Plüsch')}><span className="brand-mark"><Face m={me} size={28} /></span><b className="grow">{s.settings.workspace}</b>{connWarn && !menu ? <i className="dot warn" title={t('Eine Verbindung braucht eine Anmeldung')} /> : null}<Icon n="chev" size={14} /></button>
+        <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title={t('Profil und Plush')}><span className="brand-mark"><Face m={me} size={28} /></span><b className="grow">{s.settings.workspace}</b>{connWarn && !menu ? <i className="dot warn" title={t('Eine Verbindung braucht eine Anmeldung')} /> : null}<Icon n="chev" size={14} /></button>
         <button className="nav search" onClick={onSearch}><Icon n="search" /><span>{t('Suchen …')}</span><kbd>⌘K</kbd></button>
         {/* Direktzugriff oben: drei kleine Kacheln unter der Suche. */}
         <nav className="side-tiles" aria-label={t('Direktzugriff')}>
@@ -424,7 +424,7 @@ function Palette({ s, close }: { s: State; close: () => void }) {
     { to: 'settings', label: t('Einstellungen'), sub: t('Team, Modelle, Darstellung, Benachrichtigungen, Ruhezeiten') },
     { to: 'vault', label: t('Tresor'), sub: t('Passwörter, Logins und Schlüssel für Agenten') },
     { to: 'connections', label: t('Verbindungen'), sub: t('Gmail, Kalender und weitere Dienste anbinden') },
-    { to: 'mitglieder', label: t('Mitglieder'), sub: t('Menschen in dein Plüsch einladen') },
+    { to: 'mitglieder', label: t('Mitglieder'), sub: t('Menschen in dein Plush einladen') },
   ] as { to: string; label: string; sub: string; bot?: AgentT }[];
   const hits = all.filter((x) => !q || (x.label + ' ' + x.sub).toLowerCase().includes(q.toLowerCase())).slice(0, 9);
   const pick = (x?: { to: string }) => { if (!x) return; close(); if (x.to === 'start') restartSetup(s); else if (x.to === 'task') openTask(); else go(x.to); };
@@ -1105,11 +1105,11 @@ function Provider({ s }: { s: State }) {
         act: bad.auth ? t('Schlüssel prüfen') : t('Adresse prüfen'), run: () => focus(bad.auth ? ckeyRef : curlRef) }
     : !bad.auth ? null
     : p.provider === 'subscription' ? { title: t('Claude Code ist auf diesem Rechner nicht angemeldet.'),
-        text: t('„Dieser Rechner“ ist der, auf dem Plüsch läuft. Auf einem Server ist dafür das Abo-Token da: Es nutzt dein Abo, ohne dass Claude Code dort angemeldet sein muss.'),
+        text: t('„Dieser Rechner“ ist der, auf dem Plush läuft. Auf einem Server ist dafür das Abo-Token da: Es nutzt dein Abo, ohne dass Claude Code dort angemeldet sein muss.'),
         steps: [<>{t('Auf deinem Mac im Terminal ausführen:')} <code>claude setup-token</code></>, <>{t('Den Token bei „Abo-Token für einen Server“ einfügen.')}</>],
         act: t('Zum Abo-Token wechseln'), run: () => { setPick(null); void set({ provider: 'token' }).then(() => focus(tokRef)); } }
     : p.provider === 'token' ? { title: p.hasToken ? t('Der Abo-Token wird nicht angenommen.') : t('Es ist noch kein Abo-Token gespeichert.'),
-        text: p.hasToken ? t('Wahrscheinlich ist er abgelaufen oder wurde widerrufen. Ein neuer Token gilt wieder rund ein Jahr.') : t('Ohne Token versucht Plüsch die Anmeldung des Rechners, und die fehlt hier.'),
+        text: p.hasToken ? t('Wahrscheinlich ist er abgelaufen oder wurde widerrufen. Ein neuer Token gilt wieder rund ein Jahr.') : t('Ohne Token versucht Plush die Anmeldung des Rechners, und die fehlt hier.'),
         steps: [<>{t('Auf deinem Mac im Terminal ausführen:')} <code>claude setup-token</code></>, <>{t('Den neuen Token unten einfügen und speichern.')}</>],
         act: t('Neuen Token eintragen'), run: () => focus(tokRef) }
     : { title: p.hasApiKey ? t('Der API-Key wird nicht angenommen.') : t('Es ist noch kein API-Key gespeichert.'),

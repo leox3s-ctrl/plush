@@ -1,4 +1,4 @@
-/* Plüsch · Glut. Fast schwarz, Inter eng gesetzt, dunkle Buttons mit warmer Lichtkante.
+/* Plush · Glut. Fast schwarz, Inter eng gesetzt, dunkle Buttons mit warmer Lichtkante.
    Licht hat eine Bedeutung: Orange (--warn) = wartet auf dich, Weiß (--signal) = arbeitet gerade.
    Liegt über styles.css und den Seiten-Styles (Import in main.tsx nach App). Hell bleibt als ausdrückliche
    Wahl in den Einstellungen im alten Look; „System“ zeigt Glut auch bei hellem Betriebssystem. */

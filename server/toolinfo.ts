@@ -14,7 +14,7 @@ const TIMEOUT = 4000;
 const RETRY = 2 * 60_000;
 const cache = new Map<string, Cached>();
 const loading = new Map<string, Promise<Map<string, ToolInfo> | null>>();
-const UA = { 'user-agent': 'Plusch' };
+const UA = { 'user-agent': 'Plush' };
 const clean = (s: unknown, n: number) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
 
 /** "list_available_accounts_or_orgs" / "listAccounts" → "List available accounts or orgs" */
@@ -45,7 +45,7 @@ async function rpc(url: string, headers: Record<string, string>, body: object): 
 
 async function load(con: Connector, headers: Record<string, string>): Promise<Map<string, ToolInfo> | null> {
   try {
-    const init = await rpc(con.url, headers, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Plüsch', version: '1' } } });
+    const init = await rpc(con.url, headers, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Plush', version: '1' } } });
     const h = { ...headers, ...(init.session ? { 'mcp-session-id': init.session } : {}), 'mcp-protocol-version': String(init.json?.result?.protocolVersion ?? '2025-06-18') };
     await rpc(con.url, h, { jsonrpc: '2.0', method: 'notifications/initialized' }).catch(() => {});
     const tools = new Map<string, ToolInfo>();

@@ -1,4 +1,4 @@
-/* Plüsch · Dashboard. Warm graphite, one signal colour that means "working right now".
+/* Plush · Dashboard. Warm graphite, one signal colour that means "working right now".
    Dark is the default; light follows the OS or the toggle (data-theme on <html>). */
 :root {
   --bg: #121110; --frame: #0a0908; --side: transparent; --card: #1a1918; --card2: #211f1d; --card3: #2a2825; --field: #141312;
@@ -961,7 +961,7 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 .prof-edit { position: absolute; right: -4px; bottom: -4px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--card); color: var(--fg2); box-shadow: 0 0 0 1px var(--line2), var(--shadow-pop); transition: transform 0.15s var(--ease); }
 .prof-face:hover .prof-edit { transform: scale(1.08); }
 .prof-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-/* Menü oben links: Abschnitte Profil und Plüsch */
+/* Menü oben links: Abschnitte Profil und Plush */
 .wsm-sec { padding: 8px 10px 2px; font: 500 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
 .wsm-sec-team { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
 .wsm .wsm-me { border-top: 0; padding-top: 0; }
