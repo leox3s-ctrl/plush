@@ -1,6 +1,6 @@
 """Rendert die Plüsch-Figuren als echtes 3D-Fell (Blender Cycles, Haar-Kurven).
 
-Aufruf:  blender -b -P scripts/render-fell.py -- [--out scripts/fell-roh] [--size 384] [--samples 128] [--fur fluffy]
+Aufruf:  blender -b -P scripts/render-fell.py -- [--out scripts/fell-roh] [--size 384] [--samples 128] [--fur fluffy] [--ganz]
         danach: python scripts/faerbe-fell.py (färbt die Graustufen-Renders pro Agentenfarbe ein)
 
 Ergebnis: scripts/fell-roh/grau-<fell>.png, transparent, 40×40-Rahmen der SVG-Figur
@@ -18,6 +18,7 @@ OUT = arg('--out', 'scripts/fell-roh')
 SIZE = int(arg('--size', '384'))
 SAMPLES = int(arg('--samples', '96'))
 ONLY_FUR = arg('--fur', None)
+GANZ = '--ganz' in argv  # ganze Kugel statt unten angeschnitten: Rahmen 52 breit, viewBox-x -6..46, y 4.5..56.5 (Mitte = Kopfmitte cy 30.5)
 
 
 # Fellarten: Länge, Dichte (Strähnen auf der Vorderseite), Büschel, Hängen, Wellen, Dicke
@@ -67,9 +68,9 @@ def reset():
     return s
 
 def camera(s):
-    cd = bpy.data.cameras.new('cam'); cd.type = 'ORTHO'; cd.ortho_scale = 4.0
+    cd = bpy.data.cameras.new('cam'); cd.type = 'ORTHO'; cd.ortho_scale = 5.2 if GANZ else 4.0
     cam = bpy.data.objects.new('cam', cd); s.collection.objects.link(cam)
-    cam.location = (0, -10, 0); cam.rotation_euler = (math.radians(90), 0, 0)
+    cam.location = (0, -10, CZ if GANZ else 0); cam.rotation_euler = (math.radians(90), 0, 0)
     s.camera = cam
 
 def light(s, name, kind, loc, energy, size, color=(1, 1, 1)):
@@ -104,7 +105,7 @@ def surface_points(n, rng, front_only=True):
         keep = rng.random(len(v)) < w / w.max()
         if front_only:
             keep &= (g[:, 1] < 0.55)        # Rückseite sieht man nicht
-            keep &= (p[:, 2] + CZ > -2.6)   # unter dem Bildrand nichts
+            if not GANZ: keep &= (p[:, 2] + CZ > -2.6)   # unter dem Bildrand nichts
         pts.append(p[keep]); nrm.append(g[keep]); need -= int(keep.sum())
     p = np.concatenate(pts)[:n]; g = np.concatenate(nrm)[:n]
     p[:, 0] += CX; p[:, 2] += CZ
@@ -209,7 +210,7 @@ def main():
         skin(s, sk)
         make_fur(s, kind, hair, np.random.default_rng(7))
         set_grey(ramp, skp)
-        s.render.filepath = os.path.abspath(os.path.join(OUT, f'grau-{kind}.png'))
+        s.render.filepath = os.path.abspath(os.path.join(OUT, f'grau-{kind}{"-ganz" if GANZ else ""}.png'))
         bpy.ops.render.render(write_still=True)
         print('fertig', kind)
 

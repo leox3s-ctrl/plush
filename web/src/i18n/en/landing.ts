@@ -307,7 +307,6 @@ const en: Dict = {
   'So kommt der erste Agent in deinen Betrieb': 'How the first agent joins your business',
   'Stand': 'Status',
   'Stufen 1 bis 3': 'Levels 1 to 3',
-  'Verbindet sich mit Gmail, Google Kalender, Notion, Slack, Pipedrive, Qonto, Stripe, LinkedIn und rund 170 weiteren Diensten.': 'Connects to Gmail, Google Calendar, Notion, Slack, Pipedrive, Qonto, Stripe, LinkedIn, and around 170 other services.',
   'Von': 'From',
   'Was': 'What',
   'Was der Agent bisher getan hat': 'What the agent has done so far',
@@ -452,7 +451,6 @@ const en: Dict = {
   'Schreib deinem Team …  @ für Agenten, / für Aktionen': 'Write to your team …  @ for agents, / for actions',
   '{a} gehen von {b} nach {c} ({d})': '{a} go from {b} to {c} ({d})',
   'Chats': 'Chats',
-  'Rund 170 Dienste lassen sich verbinden.': 'Connects to around 170 services.',
   // Startseite für alle statt nur Firmen, Alltags-Demo, Anrufe, Beta-Preis (30.11.)
   '10 € einmalig (Beta-Preis)': '€10 once (beta price)',
   'Abgelehnt, der Agent merkt sich das': 'Declined, the agent remembers that',

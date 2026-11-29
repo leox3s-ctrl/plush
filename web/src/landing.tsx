@@ -52,25 +52,6 @@ const FAQ = [
 function Mark({ size = 22 }: { size?: number }) {
   return <img className="mark" src="/app-icon.png" width={size} height={size} alt="" aria-hidden="true" draggable={false} style={{ borderRadius: Math.round(size * 0.24) }} />;
 }
-/* ---------- Durchlaufendes Band mit den Logos der Dienste (public/logos, dieselben Bilder wie unter „Verbindungen“) ----------
-   Die Liste steht zweimal hintereinander und wandert um genau eine Länge: nahtlos. Zeiger darauf oder ruhige Bewegung: steht. */
-const LOGOS: [string, string][] = [['gmail.png', 'Gmail'], ['gcal.png', 'Google Kalender'], ['notion.png', 'Notion'], ['slack.png', 'Slack'], ['pipedrive.png', 'Pipedrive'], ['qonto.png', 'Qonto'],
-  ['stripe.png', 'Stripe'], ['linkedin.png', 'LinkedIn'], ['gdrive.png', 'Google Drive'], ['outlook.svg', 'Outlook'], ['teams.svg', 'Microsoft Teams'], ['hubspot.svg', 'HubSpot'], ['whatsapp.png', 'WhatsApp'],
-  ['trello.png', 'Trello'], ['asana.png', 'Asana'], ['jira.svg', 'Jira'], ['github.svg', 'GitHub'], ['figma.svg', 'Figma'], ['airtable.png', 'Airtable'], ['calendly.png', 'Calendly'], ['dropbox.svg', 'Dropbox'],
-  ['zoom.png', 'Zoom'], ['salesforce.svg', 'Salesforce'], ['paypal.png', 'PayPal'], ['canva.png', 'Canva'], ['mailchimp.svg', 'Mailchimp']];
-function LogoBand() {
-  return (
-    <div className="works">
-      <div className="logo-band" role="img" aria-label={t('Verbindet sich mit Gmail, Google Kalender, Notion, Slack, Pipedrive, Qonto, Stripe, LinkedIn und rund 170 weiteren Diensten.')}>
-        <div className="logo-run" aria-hidden="true">
-          {[...LOGOS, ...LOGOS].map(([f, name], i) => <span className="logo-tile" key={i} title={name}><img src={`/logos/${f}`} alt="" width={34} height={34} loading="lazy" draggable={false} /></span>)}
-        </div>
-      </div>
-      <p>{t('Rund 170 Dienste lassen sich verbinden.')}</p>
-    </div>
-  );
-}
-
 /* ---------- Schwebende Logos um den Warum-Satz: wie in der Schwerelosigkeit ----------
    Jede Kachel hat Platz (x/y in % des Abschnitts), Größe, Tiefe (klein = weiter weg = leicht unscharf) und eigene Dauer,
    damit sich nichts im Gleichtakt bewegt. Die Mitte bleibt für den Satz frei. */
@@ -313,13 +294,14 @@ function Auth({ view, setView, close }: { view: View; setView: (v: View) => void
 
 const EY = 22.5, EL = 15.4, ER = 24.6;
 type Mood = 'idle' | 'happy' | 'sad' | 'busy';
-function Peek({ color, side, mood = 'idle', look, ducked }: { color: string; side?: boolean; mood?: Mood; look?: string; ducked?: boolean }) {
+function Peek({ color, side, mood = 'idle', look, ducked, whole }: { color: string; side?: boolean; mood?: Mood; look?: string; ducked?: boolean; whole?: boolean }) {
+  // whole: ganze Kugel (render-fell.py --ganz, größerer Rahmen); die viewBox rückt das Gesicht an dieselbe Stelle
   return (
-    <div className={side ? 'peek peek-side' : 'peek peek-top'} data-mood={mood} data-ducked={ducked ? '' : undefined} data-look={look} aria-hidden="true">
+    <div className={(side ? 'peek peek-side' : 'peek peek-top') + (whole ? ' peek-whole' : '')} data-mood={mood} data-ducked={ducked ? '' : undefined} data-look={look} aria-hidden="true">
       <div className="peek-fig">
         <div className="peek-body">
-          <img className="peek-fur" src={`/fell/${color}-fluffy.webp`} alt="" width={256} height={256} draggable={false} loading={side ? 'lazy' : undefined} />
-          <svg className="peek-face" viewBox="0 0 40 40">
+          <img className="peek-fur" src={`/fell/${color}-fluffy${whole ? '-ganz' : ''}.webp`} alt="" width={256} height={256} draggable={false} loading={side ? 'lazy' : undefined} />
+          <svg className="peek-face" viewBox={whole ? '-6 4.5 52 52' : '0 0 40 40'}>
             <g className="gaze">
               <g className="eyes-open"><ellipse cx={EL} cy={EY} rx="2.5" ry="3.7" /><ellipse cx={ER} cy={EY} rx="2.5" ry="3.7" /></g>
               <path className="eyes-happy" d={`M${EL - 2.7} ${EY + 1} q2.7 -3.4 5.4 0 M${ER - 2.7} ${EY + 1} q2.7 -3.4 5.4 0`} />
@@ -748,7 +730,6 @@ function Landing() {
               </div>
               <AskDemo />
             </div>
-            <LogoBand />
           </div>
         </section>
 
@@ -768,8 +749,8 @@ function Landing() {
             <FloatingLogos />
             <p className="kicker">{t('Warum Plush')}</p>
             <h2 id="h-why">{t('Kein Werkzeugkasten.')}<br /><em>{t('Ein Team, das du einarbeitest.')}</em></h2>
-            {/* Plüsch schaut unten aus der Kante des Abschnitts hoch, Augen folgen dem Zeiger */}
-            <div className="why-peek"><Peek color="rose" look="0,-1.2" /></div>
+            {/* Plüsch steht ganz über der Kante des Abschnitts, Augen folgen dem Zeiger */}
+            <div className="why-peek"><Peek color="rose" look="0,-1.2" whole /></div>
           </div>
         </section>
 

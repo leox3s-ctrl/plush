@@ -89,11 +89,6 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .hero h1 { font-size: clamp(42px, 6.2vw, 72px); line-height: 1.03; letter-spacing: -0.025em; }
 .lede { margin: 24px auto 0 !important; max-width: 56ch; font-size: clamp(16px, 2vw, 18px); color: var(--ink-2); }
 .cta { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 32px; }
-.works { margin: 40px auto 0; text-align: center; font-size: 14px; color: var(--muted); max-width: 860px; }
-.works p { margin-top: 6px !important; }
-.logo-band { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
-.logo-run { display: flex; gap: 18px; width: max-content; padding: 8px 0 16px; animation: nw-logos 56s linear infinite; }
-.logo-band:hover .logo-run { animation-play-state: paused; }
 /* Leicht gewölbte, leicht glänzende Kachel: oben heller als unten, feine Lichtkante oben, dunkle Kante unten, weicher Schatten;
    darüber ein Glanz, der in der oberen Hälfte ausläuft. */
 .logo-tile { position: relative; flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px;
@@ -103,18 +98,11 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 /* Zeiger auf einer Kachel: nur sie bleibt scharf und hebt sich leicht, die anderen werden unscharf und blasser */
 .logo-tile { transition: filter 200ms var(--ease-out), opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
 @media (hover: hover) {
-  .logo-run:has(.logo-tile:hover) .logo-tile:not(:hover) { filter: blur(3px); opacity: 0.55; }
   .logo-tile:hover { transform: translateY(-2px) scale(1.08); }
 }
 @media (prefers-reduced-motion: reduce) { .logo-tile { transition: none; } .logo-tile:hover { transform: none; } }
 .logo-tile img { width: 34px; height: 34px; object-fit: contain; display: block; border-radius: 6px; }
-@media (max-width: 560px) { .logo-run { gap: 14px; } .logo-tile { width: 54px; height: 54px; border-radius: 15px; } .logo-tile img { width: 28px; height: 28px; } }
-/* Zwei gleiche Hälften mit je einem Abstand danach: -50 % minus halber Abstand = genau eine Länge (Abstand 18 px, schmal 14 px) */
-@keyframes nw-logos { to { transform: translateX(calc(-50% - 9px)); } }
-@media (max-width: 560px) { .logo-run { animation-name: nw-logos-s; } }
-@keyframes nw-logos-s { to { transform: translateX(calc(-50% - 7px)); } }
-@media (prefers-reduced-motion: reduce) { .logo-run { animation: none; } }
-:root[data-motion='calm'] .logo-run { animation: none; }
+@media (max-width: 560px) { .logo-tile { width: 54px; height: 54px; border-radius: 15px; } .logo-tile img { width: 28px; height: 28px; } }
 
 .facts { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; margin: 26px 0 0; padding: 0; font-size: 14px; color: var(--ink-2); }
 .facts li { position: relative; padding-left: 20px; }
@@ -132,7 +120,6 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
   .hero .ask { padding: 22px 24px 18px; }
     .hero .mail-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hero .mail-meta span { width: 50px; }
-  .hero .works { margin-top: 48px; }
 }
 
 /* Bühne: Agent hinter der Karte, Pfoten auf der Kante, Karte dazwischen */
@@ -253,8 +240,9 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 /* ---------- 2 · Warum: nur ein Satz, groß; ein Plüsch schaut unten aus der Kante hoch ---------- */
 .why-one .frame { padding-bottom: 0; text-align: center; }
 .why-one h2 { font-size: clamp(40px, 6.4vw, 88px); line-height: 1.02; letter-spacing: -0.03em; }
-.why-peek { --s: clamp(220px, 24vw, 320px); position: relative; height: calc(var(--s) * 0.66); margin-top: 24px; overflow: hidden; }
-.why-peek .peek { left: 50%; top: auto; bottom: calc(var(--s) * -0.34); transform: translateX(-50%); }
+.why-peek { --s: clamp(220px, 24vw, 320px); position: relative; height: var(--s); margin-top: 24px; overflow: hidden; }
+.why-peek .peek { left: 50%; top: auto; bottom: 0; transform: translateX(-50%); }
+.peek-whole .peek-fur { -webkit-mask-image: none; mask-image: none; } /* ganze Kugel: keine harte Seitenkante, die man verstecken müsste */
 
 /* ---------- 7 · Preise ---------- */
 .price-head { display: flex; align-items: end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 36px; }
