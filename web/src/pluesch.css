@@ -14,15 +14,13 @@
 .bot.plush.face-slate { --p: #8d96a3; --p-hi: #d9dee5; --p-lo: #4a525e; }
 
 /* Aufbau: Kachel (rund, schneidet ab) > .part (Hover/Arbeiten) > .pl-in (Auftauchen) > .pl-fig (Atmen) > Fell-SVG + Augen-SVG.
-   Fell und Augen liegen auf eigenen Ebenen (will-change), damit Blinzeln und Blick den Fell-Filter nicht neu rechnen lassen. */
+   Fell und Augen liegen auf eigenen Ebenen (will-change), damit Blinzeln und Blick nur die Augen neu zeichnen. Das Fell ist ein fertiges Bild (web/public/fell). */
 .bot.plush svg { overflow: visible; }
 .bot.plush .pl-tile { position: absolute; inset: 0; border-radius: 29%; overflow: hidden; background: var(--tile); transition: transform 0.18s var(--ease); }
 .bot.plush :is(.part, .pl-in, .pl-fig) { position: absolute; inset: 0; display: block; transform-origin: 50% 100%; }
 .bot.plush :is(.pl-fur, .pl-eyes, .pl-extra, .pl-ring) { position: absolute; inset: 0; }
 .bot.plush :is(.pl-fur, .pl-eyes, .pl-extra) { will-change: transform; }
-.bot.plush .fur { filter: url(#tw-fur); }
-.bot.plush .fur-smooth { filter: url(#tw-fur-smooth); }
-.bot.plush .fur-shaggy { filter: url(#tw-fur-shaggy); }
+.bot.plush img.pl-fur { width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; }
 /* Kachel: dunkel, aber mit einem Schein in der Fellfarbe hinter dem Kopf, damit sich der flauschige Umriss abhebt */
 .bot.plush .pl-tile { background: radial-gradient(120% 90% at 50% 38%, color-mix(in srgb, var(--p) 30%, var(--tile)) 0%, var(--tile) 72%); }
 

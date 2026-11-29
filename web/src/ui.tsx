@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Status } from './api';
 import { gazeRef, tempo } from './lebendig';
 import { useLook } from './api';
@@ -18,29 +18,11 @@ export const shapeOf = (seed: string) => { let h = 7; for (const c of seed) h = 
 
 /** Plüsch-Gesicht: ein Fellknäuel in kräftiger Farbe, das eine dunkle Kachel füllt und unten
  *  angeschnitten ist. Gesicht nur zwei weiße Ovale, kein Mund, keine Ohren. Erkennbar an der Farbe.
- *  Das Fell kommt aus einem einzigen SVG-Filter (#tw-fur), der einmal pro Seite eingehängt wird.
+ *  Das Fell ist ein in Blender gerendertes Bild (echte Haare), Augen & Co. liegen als SVG darüber.
  *  Augen blinzeln in Ruhe, schauen beim Arbeiten umher; ein Rahmen pulsiert, wenn er dich braucht. */
-let furReady = false;
-function ensureFur() {
-  if (furReady || typeof document === 'undefined') return;
-  furReady = true;
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden');
-  // Einheiten folgen der viewBox der Figur (40×40), dadurch passt der Filter zu jeder Größe.
-  // Drei Fellarten: flauschig (Standard), kurz, zottelig. Unterschied: Körnung und wie weit die Haare ausfransen.
-  const fur = (id: string, freq: number, scale: number, grain: number) => `<filter id="${id}" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
-    <feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="3" seed="7" result="n"/>
-    <feDisplacementMap in="SourceGraphic" in2="n" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="d"/>
-    <feTurbulence type="fractalNoise" baseFrequency="${grain}" numOctaves="2" seed="11" result="g"/>
-    <feColorMatrix in="g" type="matrix" values="0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1" result="gg"/>
-    <feComposite in="d" in2="gg" operator="arithmetic" k1="1.15" k2="0.42" k3="0" k4="0" result="t"/>
-    <feComposite in="t" in2="d" operator="in"/>
-  </filter>`;
-  svg.innerHTML = fur('tw-fur', 0.8, 3.6, 1.6) + fur('tw-fur-smooth', 1.1, 1.5, 2.2) + fur('tw-fur-shaggy', 0.5, 6.2, 1.2);
-  document.body.appendChild(svg);
-}
+const FUR_COLORS = new Set(['sun', 'amber', 'ember', 'clay', 'rose', 'violet', 'sky', 'teal', 'mint', 'lime', 'slate']);
+/** Gerendertes 3D-Fell (scripts/render-fell.py + faerbe-fell.py): ein Bild pro Farbe und Fellart unter /fell. */
+const furSrc = (color: string, fur: string) => `/fell/${FUR_COLORS.has(color) ? color : 'slate'}-${fur}.webp`;
 
 /** Augen in fünf Arten. Alle sitzen auf derselben Linie, damit Brille und Blick zu jeder passen. */
 const EY = 22.5, EL = 15.2, ER = 24.8;
@@ -78,9 +60,7 @@ function Extra({ kind }: { kind: string }) {
  *  Der Kopf liegt mit seinem flauschigen Umriss ganz in der Kachel, statt oben abgeschnitten zu sein. */
 export function Bot({ color, status = 'idle', size = 36, seed, look, shape: _shape }: { color: string; status?: Status; size?: number; seed?: string; look?: Look; shape?: Shape }) {
   const chief = seed === CHIEF_ID;
-  const id = 'b' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const el = useRef<HTMLElement | null>(null);
-  useLayoutEffect(ensureFur, []);
   useEffect(() => () => gazeRef(null, el), []);
   const stored = useLook(look ? undefined : seed);
   const l = fullLook(look ?? stored);
@@ -93,10 +73,7 @@ export function Bot({ color, status = 'idle', size = 36, seed, look, shape: _sha
         <span className="part">
           <span className="pl-in">
             <span className="pl-fig">
-              <svg className="pl-fur" viewBox="0 0 40 40">
-                <defs><radialGradient id={id + 'f'} cx=".42" cy=".2" r=".72"><stop offset="0" style={{ stopColor: 'var(--p-hi)' }} /><stop offset=".45" style={{ stopColor: 'var(--p)' }} /><stop offset="1" style={{ stopColor: 'var(--p-lo)' }} /></radialGradient></defs>
-                <ellipse className={`fur fur-${l.fur}`} cx="20" cy="30.5" rx="21" ry="19.5" fill={`url(#${id}f)`} />
-              </svg>
+              <img className="pl-fur" src={furSrc(chief ? 'sun' : color, l.fur)} alt="" draggable={false} decoding="async" />
               <svg className="pl-eyes" viewBox="0 0 40 40">
                 <g className="gaze"><g className="glance">
                   {l.cheeks && <g className="cheeks"><ellipse cx="10.6" cy="27.2" rx="2.7" ry="1.7" /><ellipse cx="29.4" cy="27.2" rx="2.7" ry="1.7" /></g>}
