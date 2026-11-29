@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/eb-garamond';
@@ -570,6 +570,107 @@ function TrustLive() {
   );
 }
 
+/* ---------- Funktionen: Karten mit kleiner Szene aus der App, die in Schleife läuft ----------
+   Hintergrund = stark verschwommenes Plüsch-Fell in einer Agentenfarbe. Die Szenen sind reines CSS (Keyframes mit
+   gemeinsamem 9-s-Takt) und laufen nur, solange die Karte zu sehen ist (.play). Bei reduzierter Bewegung zeigen sie
+   ihr Endbild. Daten sind ausgedacht. */
+
+const furBg = (c: string) => ({ ['--art' as string]: `url(/fell/${c}-fluffy.webp)` });
+const MiniFur = ({ c }: { c: string }) => <span className="mini-fur" style={{ backgroundImage: `url(/fell/${c}-fluffy.webp)` }} aria-hidden="true" />;
+
+function Feat({ wide, color, title, soon, text, children }: { wide?: boolean; color: string; title: string; soon?: boolean; text: string; children: ReactNode }) {
+  return (
+    <article className={`feat ${wide ? 'wide' : ''}`}>
+      <div className="feat-art" style={furBg(color)} aria-hidden="true"><div className="scene">{children}</div></div>
+      <h3>{title}{soon && <span className="soon">{t('bald')}</span>}</h3>
+      <p>{text}</p>
+    </article>
+  );
+}
+
+function Features() {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const cards = [...(box.current?.querySelectorAll<HTMLElement>('.feat') ?? [])];
+    if (still() || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('play', e.isIntersecting)), { threshold: 0.3 });
+    cards.forEach((c) => io.observe(c));
+    return () => io.disconnect();
+  }, []);
+  const words = t('Schick Brandt bitte das Angebot von letzter Woche nochmal, mit fünf Prozent Rabatt.').split(' ');
+  return (
+    <div className="feats" ref={box}>
+      <Feat wide color="sky" title={t('Eigener Rechner pro Agent')} text={t('Jeder Agent arbeitet auf einem eigenen, abgeschotteten Rechner mit Browser und Büroprogrammen. Du schaust live zu und greifst ein, wenn nötig.')}>
+        <div className="sc-pc">
+          <div className="pc-stage">
+          <Peek color="amber" look="-0.6,1.3" />
+          <div className="win">
+            <div className="win-bar"><i /><i /><i /><span>{t('Rechner von Agent Vertrieb')}</span><b className="live-dot">{t('live')}</b></div>
+            <div className="win-body">
+              <p className="win-h">{t('Kontakt bearbeiten')}</p>
+              {[[t('Firma'), 'Werkstatt Brandt'], [t('Ansprechpartnerin'), 'Hanna Brandt'], [t('Status'), t('Angebot gesendet')]].map(([l, v], k) => (
+                <div className={`fld f${k}`} key={l}><span>{l}</span><span className="val"><span>{v}</span></span></div>
+              ))}
+              <span className="save">{t('Speichern')}</span>
+            </div>
+            <svg className="cursor" viewBox="0 0 16 20"><path d="M1 1l13 10-6 .8 3.6 6.4-2.4 1.2-3.5-6.5L1 16.5z" /></svg>
+            <span className="toast">✓ {t('Im CRM gespeichert')}</span>
+          </div>
+          </div>
+          <div className="watch"><span className="eye-ico" />{t('Du schaust zu')}<span className="grab">{t('Eingreifen')}</span></div>
+        </div>
+      </Feat>
+
+      <Feat color="mint" title={t('Sprachnachrichten')} text={t('Aufträge einfach einsprechen. Die Spracherkennung läuft auf deinem eigenen Server, die Aufnahme verlässt ihn nicht.')}>
+        <div className="sc-voice">
+          <div className="pill-rec"><span className="mic" /><span className="wave">{Array.from({ length: 14 }, (_, k) => <i key={k} style={{ ['--k' as string]: k }} />)}</span><span className="sec">0:06</span></div>
+          <p className="said">{words.map((w, k) => <span key={k} style={{ ['--k' as string]: k }}>{w} </span>)}</p>
+        </div>
+      </Feat>
+
+      <Feat color="clay" soon title={t('Korrekturen werden zu Regeln')} text={t('Änderst du einen Entwurf, fragt Teamwerk, ob das künftig immer so sein soll. Die Regel landet sichtbar im Wissen des Agenten.')}>
+        <div className="sc-rule">
+          <div className="draft"><p className="d-k">{t('Entwurf')}</p><p><del>{t('Sehr geehrte Frau Berger,')}</del> <ins>{t('Hallo Frau Berger,')}</ins></p><p className="d-rest">{t('anbei wie besprochen unser Angebot …')}</p></div>
+          <div className="ask-rule"><span>{t('Bei Bestandskunden künftig immer so?')}</span><b>{t('Als Regel merken')}</b></div>
+          <div className="saved">✓ {t('Regel gespeichert')}</div>
+        </div>
+      </Feat>
+
+      <Feat color="amber" title={t('Team statt Einzelkämpfer')} text={t('Agenten übergeben Aufgaben untereinander und beraten sich in Gruppenchats. Ein Chief behält den Überblick und meldet sich bei dir.')}>
+        <div className="sc-team">
+          <p className="msg m0"><MiniFur c="teal" /><span><b>{t('Vertrieb')}</b>{t('Brandt hat angenommen. Legst du die Rechnung an?')}</span></p>
+          <p className="msg m1"><MiniFur c="amber" /><span><b>{t('Buchhaltung')}</b>{t('Rechnung R-118 ist angelegt.')}</span></p>
+          <p className="msg m2"><MiniFur c="sun" /><span><b>{t('Chief')}</b>{t('Ich sag dir Bescheid, sobald sie bezahlt ist.')}</span></p>
+        </div>
+      </Feat>
+
+      <Feat color="rose" title={t('Eigene Mailadresse')} text={t('Kollegen ohne Login geben Aufträge per Mail oder setzen den Agenten in CC. Die Antwort kommt per Mail, nach außen nur mit Freigabe.')}>
+        <div className="sc-mail">
+          <div className="note-in"><span className="ni-ico" /><div><b>Jonas Keller</b><small>{t('CC: Agent Vertrieb')}</small><p>{t('Kannst du bei Brandt wegen des Angebots nachfassen?')}</p></div></div>
+          <div className="reply"><MiniFur c="teal" /><p>{t('Mach ich. Der Entwurf liegt dir zur Freigabe vor.')}</p></div>
+        </div>
+      </Feat>
+
+      <Feat wide color="teal" soon title={t('Trockenlauf')} text={t('Bevor ein Ablauf scharf geschaltet wird, spielt er die letzte Woche durch, ohne etwas zu senden. Du siehst jede Aktion, die er gemacht hätte.')}>
+        <div className="sc-dry">
+          <div className="dry-head"><span>{t('Trockenlauf · letzte Woche')}</span><b>{t('nichts gesendet')}</b></div>
+          {[[t('Mo 09:12'), t('Angebot an Werkstatt Brandt')], [t('Mo 14:30'), t('Erinnerung an Hofmann & Söhne')], [t('Di 08:05'), t('Eingangsbestätigung an Lena Vogt')], [t('Mi 10:48'), t('Nachfassen bei Werkstatt Brandt')]].map(([d, a], k) => (
+            <div className={`dry-row r${k}`} key={k}><span className="when">{d}</span><span className="what">{a}</span><span className="stamp">{t('nicht gesendet')}</span></div>
+          ))}
+        </div>
+      </Feat>
+
+      <Feat wide color="lime" soon title={t('Wochenzeugnis in Euro')} text={t('„17 Stunden erledigt, entspricht etwa 640 € Sachbearbeitung, Modellkosten 23 €.“ Damit überzeugst du auch deine Geschäftsführung.')}>
+        <div className="sc-week">
+          <div className="wk-num"><span className="count" /><small>{t('Std. erledigt')}</small></div>
+          <div className="wk-bars">{[3, 5, 2.5, 4, 2.5].map((h, k) => <i key={k} style={{ ['--h' as string]: h, ['--k' as string]: k }}><em>{[t('Mo'), t('Di'), t('Mi'), t('Do'), t('Fr')][k]}</em></i>)}</div>
+          <div className="wk-eur"><b>≈ 640 €</b><span>{t('Sachbearbeitung')}</span><span className="cost">{t('Modellkosten 23 €')}</span></div>
+        </div>
+      </Feat>
+    </div>
+  );
+}
+
 /* ---------- Seite ---------- */
 
 function Landing() {
@@ -611,7 +712,7 @@ function Landing() {
         <div className="top-in">
           <a href="#" className="home" aria-label={t('Teamwerk, nach oben')}><Brand /></a>
           <nav aria-label={t('Seiten')}>
-            <a href="#ablaeufe">{t('Abläufe')}</a><a href="#freiraum">{t('Freiraum')}</a><a href="#daten">{t('Datenschutz')}</a>
+            <a href="#funktionen">{t('Funktionen')}</a><a href="#ablaeufe">{t('Abläufe')}</a><a href="#freiraum">{t('Freiraum')}</a><a href="#daten">{t('Datenschutz')}</a>
             <a href="#preise">{t('Preise')}</a><a href="#faq">{t('FAQ')}</a>
           </nav>
           <div className="top-cta">
@@ -638,6 +739,17 @@ function Landing() {
             </div>
             <AskDemo />
             <p className="works">{t('Verbindet sich mit Gmail, Google Kalender, Notion, Slack, Pipedrive, Qonto, Stripe, LinkedIn und rund 170 weiteren Diensten.')}</p>
+          </div>
+        </section>
+
+        <section className="band" id="funktionen" aria-labelledby="h-feat">
+          <div className="frame feat-sec">
+            <div className="sec-head">
+              <p className="kicker">{t('Funktionen')}</p>
+              <h2 id="h-feat">{t('Was deine Agenten können')}</h2>
+            </div>
+            <Features />
+            <p className="note">{t('Alle Szenen mit ausgedachten Daten. Mit „bald“ markierte Funktionen sind in Arbeit.')}</p>
           </div>
         </section>
 
