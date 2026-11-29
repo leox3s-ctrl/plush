@@ -312,6 +312,12 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .price .note { margin-inline: auto; text-align: center; }
 .price-stage { position: relative; }
 .price-stage .plan { position: relative; z-index: 1; height: 100%; }
+/* Plüsch-Hülle: Fellwurst in der Farbe des Plüschs darüber, genau im Format der Karte gerendert (scripts/render-fell-rahmen.py,
+   Bild 45 px pro Seite größer als die Karte). Kleine Abweichungen in der Kartengröße fängt das Strecken auf. */
+.price-stage { margin: 24px 0; }
+.price-stage::before { content: ''; position: absolute; z-index: 2; pointer-events: none; inset: -45px;
+  background: url('/fell/rose-fluffy-rahmen-breit.webp') center / 100% 100% no-repeat; }
+@media (max-width: 640px) { .price-stage { margin: 24px 16px; } .price-stage::before { background-image: url('/fell/rose-fluffy-rahmen-hoch.webp'); } }
 .plans.one .plan { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 0; }
 .plan-main { display: flex; flex-direction: column; padding: 28px 28px 24px; }
 .plan-main .btn { margin-top: auto; }
