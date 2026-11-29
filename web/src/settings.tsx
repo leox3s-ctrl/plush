@@ -11,7 +11,7 @@ import { usePrefs, setPrefs, setLang, ACCENTS, chime, confetti, askDesktop, type
 import { lang, LANGS, t, tn, locale, type Lang } from './i18n';
 import { authEnabled, setMode as setAuthMode, signOut, useAuth, withToken } from './auth';
 import { LicenseCard } from './license';
-import { UpdateCard } from './update';
+import { UpdateCard, useUpdateDot } from './update';
 import { AdminOnly, Face, canAdmin, useMe, saveMe, squareImage } from './members';
 
 const money = (c: number) => lang === 'en' ? `$${c < 0.1 ? c.toFixed(3) : c.toFixed(2)}` : `${c < 0.1 ? c.toFixed(3) : c.toFixed(2)} $`.replace('.', ',');
@@ -118,6 +118,7 @@ export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void;
   const p = usePrefs();
   const box = useMenu(close, part === 'team' ? '.g2-brand' : '.brand, .g2-me');
   const me = useMe(s);
+  const upd = useUpdateDot(s);
   const account = useAuth().session?.user.email || me.email;
   const role = s.members.length ? (s.me.role === 'admin' ? t('Admin') : t('Mitglied')) : '';
   const today = s.runs.filter((r) => r.startedAt > Date.now() - 864e5);
@@ -168,7 +169,7 @@ export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void;
       </div>}
       <div className="wsm-group">
         {/* Breit: alles Weitere liegt in einem Fenster, den Einstellungen (früher „Verwaltung“). */}
-        {item('gear', t('Einstellungen'), () => to(slim ? 'settings' : 'settings/team'), slim ? undefined : <small>{t('Agenten, Modelle, Regeln …')}</small>)}
+        {item('gear', t('Einstellungen'), () => to(slim ? 'settings' : 'settings/team'), upd ? <><small>{t('Update da')}</small><i className="dot upd" title={t('Neue Plush-Version verfügbar')} /></> : slim ? undefined : <small>{t('Agenten, Modelle, Regeln …')}</small>)}
         {item('user', t('Mitglieder'), () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
         {item('plug', t('Verbindungen'), () => to('connections'), <>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title={t('Eine Verbindung braucht eine Anmeldung')} /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</>)}
         {item('clock', t('Automationen'), () => to('routines'), s.routines.some((r) => r.enabled) ? <small>{t('{n} aktiv', { n: s.routines.filter((r) => r.enabled).length })}</small> : undefined)}

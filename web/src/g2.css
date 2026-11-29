@@ -604,3 +604,7 @@
 .upd-card .upd-card-note.err { color: var(--danger, #c0392b); }
 .upd-card .upd-card-cmd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: var(--g-mut, var(--mut)); }
 .upd-card .upd-card-cmd code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 7px; border-radius: 6px; background: var(--g-surf3, rgba(127,127,127,.14)); user-select: all; }
+/* Neue Plush-Version: Punkt am Plush-Menü oben links (update.tsx useUpdateDot). */
+.g2-upd { width: 7px; height: 7px; border-radius: 50%; background: var(--g-acc); flex: none; margin-left: -4px; }
+.g2-side.col .g2-upd { display: none; }
+.dot.upd { background: var(--g-acc); }

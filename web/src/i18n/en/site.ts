@@ -117,8 +117,8 @@ const en: Dict = {
   'Installiert: {cur} · Neu: {new}{date}': 'Installed: {cur} · New: {new}{date}',
   'Version {cur}': 'Version {cur}',
   'Nach Updates suchen': 'Check for updates',
-  'Plush sucht alle 6 Stunden selbst nach Updates. Beim Aktualisieren startet es kurz neu, deine Daten bleiben erhalten.': 'Plush checks for updates every 6 hours by itself. Updating restarts it briefly; your data stays.',
-  'Plush sucht alle 6 Stunden selbst nach Updates. Aktualisiert wird auf dem Server mit {cmd}.': 'Plush checks for updates every 6 hours by itself. Update on the server with {cmd}.',
+  'Plush sucht jede Stunde selbst nach Updates. Beim Aktualisieren startet es kurz neu, deine Daten bleiben erhalten.': 'Plush checks for updates every hour by itself. Updating restarts it briefly; your data stays.',
+  'Plush sucht jede Stunde selbst nach Updates. Aktualisiert wird auf dem Server mit {cmd}.': 'Plush checks for updates every hour by itself. Update on the server with {cmd}.',
   // landing.tsx
   'Läuft auf deinem eigenen Server': 'Runs on your own server',
   'Mit deinem Claude-Abo oder API-Key': 'With your Claude plan or API key',

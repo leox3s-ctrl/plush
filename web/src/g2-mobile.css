@@ -256,3 +256,6 @@
 .m-sheet:focus, .convo-sheet:focus { outline: none; }
 
 .m-ib.warn { color: var(--warn, #f0a23b); }
+/* Neue Plush-Version: Punkt am Profilbild (update.tsx useUpdateDot). */
+.m-me { position: relative; }
+.m-upd { position: absolute; top: 0; right: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--g-acc); box-shadow: 0 0 0 2px var(--g-bg, #000); }

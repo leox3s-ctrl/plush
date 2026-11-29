@@ -2,7 +2,7 @@
  * Selbst gehostet: Gibt es auf ghcr.io ein neueres Image? (Hinweis „Neue Version verfügbar“ für Admins.)
  *
  * Das Image trägt seine Version als PLUSH_VERSION (Commit, gesetzt von .github/workflows/images.yml) und als
- * Label org.opencontainers.image.revision. Hier wird alle 6 Stunden das Label von :latest gelesen (ohne Anmeldung,
+ * Label org.opencontainers.image.revision. Hier wird jede Stunde das Label von :latest gelesen (ohne Anmeldung,
  * die Pakete sind öffentlich). Unterscheidet es sich, gibt es ein Update. Es geht nichts über den Kunden nach außen
  * außer dieser Abfrage bei ghcr.io. Ohne Image-Version (lokal, gemeinsamer Server) ist alles aus.
  */
@@ -65,7 +65,7 @@ export async function checkUpdate() {
 export function startUpdateCheck() {
   if (!ON) return;
   setTimeout(() => void checkUpdate(), 30_000);
-  setInterval(() => void checkUpdate(), 6 * 3600_000).unref();
+  setInterval(() => void checkUpdate(), 3600_000).unref();
 }
 
 // ---------- Update per Klick ----------

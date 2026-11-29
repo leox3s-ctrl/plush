@@ -12,6 +12,7 @@ import { GroupView, GroupSheet, Stack, groupUnread, seenKey } from './groups';
 import { Face, useMe } from './members';
 import { lookOf, shortRole, type Look } from './shell';
 import { softDelete, usePending } from './softdel';
+import { useUpdateDot } from './update';
 import { t, tn, locale } from './i18n';
 import { VW, ARBEIT, actionGroups, filterGroups, flat, ActionList, toggleTheme, isLight, vw, type Act } from './g2-actions';
 
@@ -53,6 +54,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
   const gone = usePending();
   const me = useMe(s);
   const [more, setMore] = useState<string | null>(null);
+  const upd = useUpdateDot(s);
   const asks = openAsks(s);
   const running = s.runs.filter((r) => !r.parentRunId && r.status === 'running').length;
   const admin = s.me?.role !== 'member';
@@ -116,7 +118,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
   return (
     <aside className={'g2-side' + (collapsed ? ' col' : '')} aria-label="Chats">
       <div className="g2-side-top">
-        <button className={'g2-brand' + (teamMenu ? ' on' : '')} onClick={onTeamMenu} aria-haspopup="menu" aria-expanded={teamMenu} title={t('Plush: Einstellungen, Mitglieder, Verbindungen …')}><span className="g2-mark" aria-hidden="true" /><span className="hide-col">{t('Plush')}</span><Icon n="chev" size={13} /></button>
+        <button className={'g2-brand' + (teamMenu ? ' on' : '')} onClick={onTeamMenu} aria-haspopup="menu" aria-expanded={teamMenu} title={t('Plush: Einstellungen, Mitglieder, Verbindungen …')}><span className="g2-mark" aria-hidden="true" /><span className="hide-col">{t('Plush')}</span>{upd && <i className="g2-upd" title={t('Neue Plush-Version verfügbar')} aria-label={t('Neue Plush-Version verfügbar')} />}<Icon n="chev" size={13} /></button>
         <span className="grow hide-col" />
         <button className="g2-ib" onClick={toggle} title={collapsed ? t('Seitenleiste ausklappen (⌘\\)') : t('Seitenleiste einklappen (⌘\\)')} aria-label={collapsed ? t('Seitenleiste ausklappen') : t('Seitenleiste einklappen')}><Icon n="panel" size={17} /></button>
       </div>
@@ -375,6 +377,7 @@ export function G2Page({ children }: { children: ReactNode }) {
 export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: string; arg?: string; close: () => void; render: (sec: string, arg?: string) => ReactNode }) {
   const open = openAsks(s).length;
   const conWarn = s.connectors.some((c) => (c.status ?? 'ready') !== 'ready');
+  const upd = useUpdateDot(s);
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
       // Esc schließt zuerst Dialoge, die in einem Bereich offen sind.
@@ -400,6 +403,7 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
                   <Icon n={ic} size={15} /><span>{label}</span>
                   {id === 'freigaben' && open > 0 && <span className="g2-rt">{open}</span>}
                   {id === 'verbindungen' && conWarn && <i className="g2-warn" title={t('Eine Verbindung braucht eine Anmeldung')} />}
+                  {id === 'allgemein' && upd && <i className="g2-warn" title={t('Neue Plush-Version verfügbar')} />}
                 </button>
               ))}
             </Fragment>

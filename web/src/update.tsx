@@ -15,17 +15,28 @@ export type UpdateT = {
 const CMD = 'sudo plush update';
 const KEY = 'tw-update-dismissed';
 
+/* Ein Stand für alle: Leiste, Karte und die Punkte an Plush-Menü und Einstellungen fragen nicht jede für sich nach. */
+let shared: UpdateT | null = null;
+const subs = new Set<(u: UpdateT | null) => void>();
+let timer = 0;
+const publish = (u: UpdateT) => { shared = u; for (const f of subs) f(u); };
+const load = () => void call<UpdateT>('GET', '/update').then((r) => { if (typeof r?.available === 'boolean') publish(r); }, () => {});
+
 export function useUpdate(enabled: boolean): [UpdateT | null, (u: UpdateT) => void] {
-  const [u, setU] = useState<UpdateT | null>(null);
+  const [u, setU] = useState<UpdateT | null>(shared);
   useEffect(() => {
     if (!enabled) return;
-    let off = false;
-    const load = () => void call<UpdateT>('GET', '/update').then((r) => { if (!off && typeof r?.available === 'boolean') setU(r); }, () => {});
-    load();
-    const iv = setInterval(load, 3 * 3600_000);
-    return () => { off = true; clearInterval(iv); };
+    subs.add(setU);
+    if (!timer) { load(); timer = window.setInterval(load, 30 * 60_000); }
+    return () => { subs.delete(setU); if (!subs.size) { clearInterval(timer); timer = 0; } };
   }, [enabled]);
-  return [u, setU];
+  return [u, publish];
+}
+
+/** Gibt es eine Version, die man installieren kann? Für die Punkte am Plush-Menü und an „Einstellungen“. */
+export function useUpdateDot(s: State): boolean {
+  const [u] = useUpdate(!!s.settings.selfhost && canAdmin(s));
+  return !!u?.available;
 }
 
 /** Gemeinsamer Ablauf für Leiste und Einstellungen: Stand, Update anstoßen, während des Neustarts nachfragen. */
@@ -127,7 +138,7 @@ export function UpdateCard({ s }: { s: State }) {
       {showCmd && (
         <div className="upd-card-cmd"><span>{t('Auf dem Server ausführen:')}</span><code>{CMD}</code><button className="btn small ghost" onClick={copy}>{copied ? t('Kopiert') : t('Kopieren')}</button></div>
       )}
-      {!running && !showCmd && <p className="upd-card-note">{u.canRun ? t('Plush sucht alle 6 Stunden selbst nach Updates. Beim Aktualisieren startet es kurz neu, deine Daten bleiben erhalten.') : t('Plush sucht alle 6 Stunden selbst nach Updates. Aktualisiert wird auf dem Server mit {cmd}.', { cmd: CMD })}</p>}
+      {!running && !showCmd && <p className="upd-card-note">{u.canRun ? t('Plush sucht jede Stunde selbst nach Updates. Beim Aktualisieren startet es kurz neu, deine Daten bleiben erhalten.') : t('Plush sucht jede Stunde selbst nach Updates. Aktualisiert wird auf dem Server mit {cmd}.', { cmd: CMD })}</p>}
     </section>
   );
 }

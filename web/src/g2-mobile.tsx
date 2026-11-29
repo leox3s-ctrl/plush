@@ -4,6 +4,7 @@
  * Chats (Start), Postfach, Team. Profil und Einstellungen liegen hinter dem Bild oben links.
  * Chat, Eingabefeld (mit @, /, Büroklammer, Freigabe im Feld) und Agent-Details sind dieselben Bausteine wie breit.
  */
+import { useUpdateDot } from './update';
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { call, openAsks, threadsOf, type State, type AgentT, type GroupT, type ThreadT } from './api';
 import { Bot, Icon } from './ui';
@@ -67,10 +68,11 @@ export function MTabs({ s, tab }: { s: State; tab: MTab }) {
 /** Kopf der Reiter-Seiten: dein Bild (Profil, Einstellungen) links, Knöpfe rechts, großer Titel darunter. */
 function MHead({ s, onMenu, menu, title, sub, right }: { s: State; onMenu: () => void; menu: boolean; title: string; sub?: ReactNode; right?: ReactNode }) {
   const me = useMe(s);
+  const upd = useUpdateDot(s);
   return (
     <header className="m-head">
       <div className="m-head-bar">
-        <button className={'m-me brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} aria-label={t('Profil und Einstellungen')}><Face m={me} size={34} /></button>
+        <button className={'m-me brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} aria-label={t('Profil und Einstellungen')}><Face m={me} size={34} />{upd && <i className="m-upd" aria-label={t('Neue Plush-Version verfügbar')} />}</button>
         <span className="grow" />
         {right}
       </div>
@@ -401,10 +403,11 @@ export function MGroupView({ s, g }: { s: State; g: GroupT }) {
 /** Bettet eine bestehende Seite ein. Mit Reiter (Postfach) ohne Zurück, sonst mit Zurück-Pfeil oben links. */
 export function MPage({ s, tab, back, menu, onMenu, children }: { s: State; tab?: MTab; back?: string; menu: boolean; onMenu: () => void; children: ReactNode }) {
   const me = useMe(s);
+  const upd = useUpdateDot(s);
   return (
     <div className={'m-screen m-page' + (tab ? ' has-tab' : '')}>
       <div className="m-scroll">
-        {tab ? <button className={'m-me m-float brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} aria-label={t('Profil und Einstellungen')}><Face m={me} size={34} /></button>
+        {tab ? <button className={'m-me m-float brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} aria-label={t('Profil und Einstellungen')}><Face m={me} size={34} />{upd && <i className="m-upd" aria-label={t('Neue Plush-Version verfügbar')} />}</button>
           : <span className="m-float"><Back to={back} /></span>}
         {children}
       </div>
