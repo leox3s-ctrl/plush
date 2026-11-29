@@ -202,7 +202,9 @@ async function upstreamMessage(r: Response, ep?: Endpoint, model?: string) {
   const t = await r.text().catch(() => '');
   console.error(`[llm] ${ep?.name ?? '?'} ${model ?? ''}: HTTP ${r.status} ${t.replace(/\s+/g, ' ').slice(0, 300)}`);
   // Cloudflare „error code: 1010“: der Anbieter lässt dieses Programm nicht zu. Nicht umgehen, klar sagen.
-  if (r.status === 403 && /error code: 1010/.test(t)) return `${ep?.name ?? 'Der Anbieter'} lässt Anfragen von Plush nicht zu (Cloudflare 1010). Das liegt beim Anbieter, nicht an deinem Schlüssel.`;
+  // OpenCode: kostenlose Modelle nur in der OpenCode-App oder mit OpenCode Go. Wiederholen hilft nicht.
+  if (/FreeUsageLimitError/.test(t)) return `${ep?.name ?? 'Der Anbieter'}: Die kostenlosen Modelle gibt es für andere Programme wie Plush nur mit OpenCode Go (opencode.ai/go). Nimm ein anderes Modell oder schließ Go ab. [no-retry]`;
+  if (r.status === 403 && /error code: 1010/.test(t)) return `${ep?.name ?? 'Der Anbieter'} lässt Anfragen von Plush nicht zu (Cloudflare 1010). Das liegt beim Anbieter, nicht an deinem Schlüssel. [no-retry]`;
   try { const j = JSON.parse(t); return String(j?.error?.message ?? j?.message ?? j?.error ?? t).slice(0, 500); } catch { return t.slice(0, 500) || `HTTP ${r.status}`; }
 }
 
@@ -218,7 +220,7 @@ async function handle(ep: Endpoint, body: any, incoming: Headers): Promise<Respo
     // Spricht schon Claude: unverändert weiter, nur mit dem echten Schlüssel.
     const r = await fetch(`${base}/messages`, { method: 'POST', body: JSON.stringify(body),
       headers: { ...UA, 'content-type': 'application/json', 'anthropic-version': incoming.get('anthropic-version') ?? '2023-06-01', ...(key ? { 'x-api-key': key } : {}), ...auth } });
-    if (!r.ok) return claudeError(r.status, await upstreamMessage(r, ep, model));
+    if (!r.ok) { const msg = await upstreamMessage(r, ep, model); return /\[no-retry\]$/.test(msg) ? claudeError(400, msg.replace(/ \[no-retry\]$/, '')) : claudeError(r.status, msg); }
     return new Response(r.body, { status: r.status, headers: { 'content-type': r.headers.get('content-type') ?? 'application/json' } });
   }
 
@@ -227,8 +229,8 @@ async function handle(ep: Endpoint, body: any, incoming: Headers): Promise<Respo
   const r = await fetch(`${base}/${responses ? 'responses' : 'chat/completions'}`, { method: 'POST', body: JSON.stringify(req), headers: { ...UA, 'content-type': 'application/json', ...auth } });
   if (!r.ok) {
     const msg = await upstreamMessage(r, ep, model);
-    // 1010 ist keine Anmeldesache: als Fehler ohne Wiederholung melden statt „Schlüssel falsch“.
-    return claudeError(/1010/.test(msg) ? 400 : r.status, msg);
+    // Sperren des Anbieters (1010, Free-Limit) sind endgültig: als Fehler ohne Wiederholung melden.
+    return /\[no-retry\]$/.test(msg) ? claudeError(400, msg.replace(/ \[no-retry\]$/, '')) : claudeError(r.status, msg);
   }
   if (!body.stream) {
     const j = await r.json();
