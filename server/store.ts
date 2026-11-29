@@ -4,7 +4,7 @@ import { randomUUID, randomBytes } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { scoped, apiKeyOnly } from './tenant.ts';
 import type { LiSettings, LiSession } from './linkedin.ts';
-import { t as tr } from './i18n/index.ts';
+import { t as tr, currentLang } from './i18n/index.ts';
 
 export const DATA = path.resolve(process.env.TEAMWERK_DATA ?? 'data');
 fs.mkdirSync(path.join(DATA, 'workspaces'), { recursive: true });
@@ -551,7 +551,9 @@ export function log(who: string, what: string) {
   const e = { id: uid('l_'), ts: Date.now(), who, what: what.length > 220 ? what.slice(0, 220) + '…' : what };
   db.log.push(e); save(); emit({ type: 'upsert', coll: 'log', item: e });
 }
-export const publicAgent = (a: Agent) => { const { sessionId, ...rest } = a; return { ...rest, hasSession: db.threads.some((t) => t.agentId === a.id && !!t.sessionId) }; };
+/** Startfragen aus seed(), die nie geändert wurden, auf Englisch zeigen (gespeichert bleiben sie, wie sie sind). */
+const starterView = (xs: string[]) => (currentLang() === 'en' ? xs.map((x) => SEED_EN[x] ?? x) : xs);
+export const publicAgent = (a: Agent) => { const { sessionId, ...rest } = a; return { ...rest, starters: starterView(a.starters), hasSession: db.threads.some((t) => t.agentId === a.id && !!t.sessionId) }; };
 export const publicThread = (t: Thread) => { const { sessionId, ...rest } = t; return { ...rest, hasSession: !!sessionId }; };
 /** The agent's main thread; created on first use. */
 export function mainThread(agentId: string): Thread {

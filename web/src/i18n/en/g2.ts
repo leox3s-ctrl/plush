@@ -2,6 +2,8 @@ import type { Dict } from "../core";
 
 /** Englisch für web/src/g2.tsx. Schlüssel = deutscher Text genau wie im Code. */
 const en: Dict = {
+  'Als Nächstes': 'Up next',
+  'Nächste Automation: {name}': 'Next automation: {name}',
   'arbeitet': 'working',
   'braucht dich': 'needs you',
   'blockiert': 'blocked',

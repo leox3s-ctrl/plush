@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { call, openAsks, threadsOf, type State, type AgentT, type GroupT, type ThreadT } from './api';
+import { call, openAsks, when, threadsOf, type State, type AgentT, type GroupT, type ThreadT } from './api';
 import { Bot, Icon } from './ui';
 import { go, act, useSeen, unreadOf, markSeen, seenNow } from './bus';
 import { notesOf } from './postfach';
@@ -175,7 +175,20 @@ function TeamLine({ s }: { s: State }) {
     else if (l === 'error') parts.push([a.id, t('{name} ist blockiert', { name: a.name }), agentPath(s, a.id)]);
   }
   const next = s.routines.filter((r) => r.enabled && r.nextAt && r.nextAt > Date.now()).sort((x, y) => x.nextAt! - y.nextAt!)[0];
-  if (!parts.length) return <p className="g2-greet-sub">{s.agents.length > 1 ? t('Alle sind bereit.') : t('Dein Team ist bereit.')}{next && <> {t('Nächste Automation:')} <button onClick={() => vw('automationen')}>{t('„{name}“', { name: next.name })} {new Date(next.nextAt!).toLocaleString(locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</button></>}</p>;
+  if (!parts.length) return (
+    <>
+      <p className="g2-greet-sub">{s.agents.length > 1 ? t('Alle sind bereit.') : t('Dein Team ist bereit.')}</p>
+      {next && (
+        <button className="g2-next" onClick={() => vw('automationen')} title={t('Nächste Automation: {name}', { name: next.name })}>
+          <Icon n="clock" size={13} />
+          <span className="g2-next-k">{t('Als Nächstes')}</span>
+          <span className="g2-next-n">{next.name}</span>
+          <time>{when(next.nextAt!)}</time>
+          <Icon n="chev" size={12} />
+        </button>
+      )}
+    </>
+  );
   const shown = parts.slice(0, 3);
   return (
     <p className="g2-greet-sub">

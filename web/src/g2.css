@@ -197,6 +197,17 @@
 .g2-greet-sub { color: var(--g-mut); margin-top: var(--s2); font-size: 14px; }
 .g2-greet-sub button { color: var(--g-text); text-decoration: underline; text-decoration-color: var(--g-line2); text-underline-offset: 3px; }
 .g2-greet-sub button:hover { text-decoration-color: var(--g-text); }
+/* Nächste Automation: leise Kapsel unter dem Status statt unterstrichenem Text mit Anführungszeichen. */
+.g2-next { display: inline-flex; align-items: center; gap: 8px; max-width: min(560px, 100%); margin-top: var(--s3); padding: 6px 10px 6px 12px;
+  border: 1px solid var(--g-line); border-radius: 999px; color: var(--g-mut); font-size: 13px; line-height: 1.2; transition: background .15s, border-color .15s, color .15s; }
+.g2-next:hover { background: var(--g-hover); border-color: var(--g-line2); color: var(--g-text); }
+.g2-next .ic { flex: none; color: var(--g-faint); }
+.g2-next-k { flex: none; color: var(--g-faint); }
+.g2-next-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--g-text2); font-weight: 500; }
+.g2-next time { flex: none; font-size: inherit; color: inherit; font-variant-numeric: tabular-nums; }
+.g2-next time::before { content: '·'; margin-right: 8px; color: var(--g-faint); }
+.g2-next > .ic:last-child { opacity: 0; margin-left: -4px; transition: opacity .15s, transform .15s; }
+.g2-next:hover > .ic:last-child { opacity: 1; transform: translateX(2px); }
 .g2-sugs { display: flex; flex-direction: column; gap: 2px; width: min(760px, 100%); margin: var(--s2) auto var(--s6); }
 .g2-sug { display: flex; align-items: center; gap: var(--s3); text-align: left; padding: 10px 12px; border-radius: 12px; color: var(--g-mut); font-size: 14px; }
 .g2-sug .ic { color: var(--g-faint); }
