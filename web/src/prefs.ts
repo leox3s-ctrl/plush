@@ -1,12 +1,14 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { openAsks, threadsOf, type State } from './api';
 import { go } from './bus';
-import { saveSynced, onSynced } from './sync';
+import { saveSynced, onSynced, flushSynced } from './sync';
+import { lang, type Lang } from './i18n';
 
 /** Personal preferences of this browser. Team-wide settings live on the server. */
 export type Theme = 'system' | 'light' | 'dark';
 export type TextSize = 's' | 'm' | 'l' | 'xl';
 export type Prefs = {
+  /** Sprache der Oberfläche. Fehlt = Browsersprache (web/src/i18n). */ lang?: Lang;
   theme: Theme; accent: string; density: 'cozy' | 'compact'; motion: 'auto' | 'calm'; /** Schriftgröße der Chat-Nachrichten. */ textSize: TextSize;
   name: string; /** Profilbild ohne Anmeldung (data:-URL); mit Anmeldung liegt es am Mitglied. */ avatar?: string; desktop: boolean; sound: boolean; confetti: boolean; sleepy: boolean; favicon: boolean;
 };
@@ -44,11 +46,20 @@ const themeCache = () => { try { prefs.theme === 'system' ? localStorage.removeI
 const localDesktop = () => { try { const v = localStorage.getItem('tw-desktop'); return v === null ? null : v === '1'; } catch { return null; } };
 onSynced('tw-prefs', (v) => {
   const p = v && typeof v === 'object' ? (v as Partial<Prefs>) : {};
+  // Anderes Gerät hat die Sprache gewechselt: neu laden, die Texte stehen beim Laden fest.
+  if (p.lang && p.lang !== lang) { location.reload(); return; }
   prefs = { ...DEF, ...p, desktop: localDesktop() ?? prefs.desktop };
   themeCache();
   apply();
   subs.forEach((f) => f());
 });
+/** Sprache wechseln: speichern (folgt auf alle Geräte) und neu laden. */
+export function setLang(l: Lang) {
+  if (l === lang) return;
+  setPrefs({ lang: l });
+  // Neu laden erst, wenn der Wert sicher beim Server ist, sonst holt die neue Seite den alten Stand.
+  void flushSynced().finally(() => location.reload());
+}
 export const nextTheme = (t: Theme): Theme => (t === 'system' ? 'dark' : t === 'dark' ? 'light' : 'system');
 
 const night = () => { const h = new Date().getHours(); return h >= 22 || h < 6; };

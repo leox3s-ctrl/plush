@@ -187,6 +187,8 @@ export type Connector = {
 export type MailSettings = { host: string; port: number; user: string; smtpHost?: string; smtpPort?: number; from?: string; oauth?: 'google' };
 export type Settings = {
   workspace: string; provider: Provider; defaultModel: string;
+  /** Sprache des Teams für alles ohne Browser dahinter (server/i18n). Fehlt = Deutsch. */
+  lang?: 'de' | 'en';
   /** Kürzel in den Mail-Adressen der Agenten eines weiteren Teams (server/agentmail.ts), einmal vergeben. */
   mailTeam?: string;
   /** Eigener Endpunkt (provider 'custom'): Anthropic-kompatible Schnittstelle, z. B. LiteLLM oder ein Anbieter mit /v1/messages.

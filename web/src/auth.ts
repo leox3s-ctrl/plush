@@ -1,3 +1,4 @@
+import { lang } from './i18n';
 import { createClient, type AuthError, type EmailOtpType, type Session } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
 import { clearSnapshot } from './snapshot';
@@ -32,9 +33,10 @@ export const tokenNow = () => st.session?.access_token;
 export const userIdNow = () => st.session?.user?.id ?? '';
 /** Frisches Token für fetch; Supabase erneuert es bei Bedarf. */
 export async function authHeaders(): Promise<Record<string, string>> {
-  if (!sb) return {};
+  const l = { 'x-tw-lang': lang };
+  if (!sb) return l;
   const { data } = await sb.auth.getSession();
-  return data.session ? { authorization: `Bearer ${data.session.access_token}` } : {};
+  return data.session ? { ...l, authorization: `Bearer ${data.session.access_token}` } : l;
 }
 /** Hängt ?access_token= an (nur GET, für EventSource und Downloads). */
 export const withToken = (url: string) => {

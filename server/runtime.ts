@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { currentLang, locale } from './i18n/index.ts';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
@@ -188,7 +189,7 @@ function systemPrompt(agent: Agent): string {
   const pages = db.pages.filter((p) => p.body.trim()).map((p) => `## ${p.title}\n${p.body.trim().slice(0, 4000)}`).join('\n\n');
   const team = rosterFor(agent);
   const staff = db.agents.some((a) => !a.isChief);
-  const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ });
+  const today = new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ });
   let s = `Du bist „${agent.name}“, ein KI-Agent im Team „${db.settings.workspace}“. ${agent.role}
 
 DEIN AUFTRAG
@@ -202,7 +203,7 @@ ${team}
 
 SO ARBEITEST DU
 - Du arbeitest selbstständig und lieferst das fertige Ergebnis, nicht eine Anleitung. Antworte in der Sprache des Auftrags, knapp und ohne Floskeln.
-- Bevor du etwas tust, das nach außen geht (senden, veröffentlichen, buchen), Geld kostet oder etwas löscht, holst du mit dem Werkzeug request_approval ein Ja ein und handelst erst danach.
+${currentLang() === 'en' ? '- Die Oberfläche des Menschen ist auf Englisch. Antworte auf Englisch, außer der Auftrag ist auf Deutsch. Die Steuerzeilen ([[Antworten: …]], [[Reaktion: …]], [[Fertig]]) bleiben genau so, nur die Optionen darin schreibst du auf Englisch.\n' : ''}- Bevor du etwas tust, das nach außen geht (senden, veröffentlichen, buchen), Geld kostet oder etwas löscht, holst du mit dem Werkzeug request_approval ein Ja ein und handelst erst danach.
 - Fehlt dir eine Angabe, die du nicht selbst herausfinden kannst, fragst du mit ask_human und wartest auf die Antwort. Rate nicht.
 - Ist ein Kollege für den nächsten Schritt zuständig, übergibst du mit hand_off an ihn (mit Namen) und gibst alles mit, was er braucht. Gib nichts an den zurück, der es dir gerade übergeben hat, außer mit deinem fertigen Ergebnis.
 - Lernst du etwas Dauerhaftes über den Betrieb, das alle wissen sollten, hältst du es mit remember fest.

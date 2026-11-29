@@ -32,12 +32,22 @@ import { startPasswordLogin, submitLoginCode, confirmAppLogin, cancelLogin, Logi
 import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, warnGoogleMissing, GOOGLE_SOON, revoke as revokeGoogle } from './google.ts';
 import { apiKeyOnly } from './tenant.ts';
 import { mountMcp } from './mcp.ts';
+import { withLang, langFromHeader, setTeamLangSource } from './i18n/index.ts';
 
 recover();
 adoptGoogleClient((id) => !!catalogEntry(id)?.google);
 warnGoogleMissing();
 const app = new Hono();
 const api = new Hono();
+/* Sprache der Anfrage (x-tw-lang aus web/src/auth.ts). Die zuletzt benutzte wird zur Sprache des Teams für
+   alles ohne Browser dahinter: Telegram, Mails, Zeitpläne, Vorschläge der Agenten. */
+setTeamLangSource(() => db.settings.lang);
+app.use('*', async (c, next) => {
+  const l = langFromHeader(c.req.header('x-tw-lang'));
+  if (!l) return next();
+  if (c.req.path.startsWith('/api/') && db.settings.lang !== l) { db.settings.lang = l; save(); }
+  return withLang(l, next);
+});
 /* Unlesbarer Body oder ein Fehler im Handler: eine deutsche Meldung im gewohnten Format statt „Internal Server Error“. */
 app.onError((err, c) => {
   if (err instanceof HTTPException) return err.getResponse();

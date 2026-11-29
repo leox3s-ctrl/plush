@@ -55,6 +55,9 @@ addEventListener('pagehide', () => { void flush(true); });
 // Mobil (iOS/Safari) kommt pagehide nicht zuverlässig; Wegwechseln in den Hintergrund schon.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void flush(true); });
 
+/** Sofort hochschicken, was noch wartet (z. B. vor einem Neuladen). */
+export const flushSynced = () => flush();
+
 /** Lokal speichern und (gebündelt) auf den Server schicken. */
 export function saveSynced(key: SyncKey, v: unknown) {
   writeLocal(key, v);

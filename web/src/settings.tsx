@@ -7,7 +7,8 @@ import { deskTry, inDesktop, inIOS } from './desktop';
 import './desktopset.css';
 import { Bot, Icon, Sheet } from './ui';
 import { go, toast, act, typing } from './bus';
-import { usePrefs, setPrefs, ACCENTS, chime, confetti, askDesktop, type Theme } from './prefs';
+import { usePrefs, setPrefs, setLang, ACCENTS, chime, confetti, askDesktop, type Theme } from './prefs';
+import { lang, LANGS, type Lang } from './i18n';
 import { authEnabled, setMode as setAuthMode, signOut, useAuth, withToken } from './auth';
 import { AdminOnly, Face, canAdmin, useMe, saveMe, squareImage } from './members';
 
@@ -483,6 +484,7 @@ function LookSection() {
   return (
     <section className="card">
       <h3>Aussehen</h3>
+      <Row title="Sprache" sub="Language"><Seg label="Sprache" value={lang} options={LANGS.map((l) => [l.id, l.label] as [Lang, string])} onChange={setLang} /></Row>
       <Row title="Design" sub="Folgt sonst dem Betriebssystem."><Seg label="Design" value={p.theme} options={THEMES.map(([t, ic, l]) => [t, l, ic])} onChange={(theme) => setPrefs({ theme })} /></Row>
       <Row title="Akzentfarbe" sub="Für Fokus, Links und alles, was gerade arbeitet.">
         <div className="dots big">{ACCENTS.map((a) => (
