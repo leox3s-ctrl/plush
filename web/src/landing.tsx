@@ -50,25 +50,16 @@ const MAP: [string, string, string, string, 'de' | 'us', string][] = [
   [t('Teamwerk-Instanz'), t('CRM-Abgleich'), t('Verbindungsdienst'), t('für Drittanbieter'), 'us', t('USA')],
 ];
 
-type Plan = { name: string; for: string; m?: number; y?: number; price?: string; per?: string; setup: string; items: string[]; cta: string; hot?: boolean; ghost?: boolean };
-const PLANS: Plan[] = [
-  { name: t('Pilot'), for: t('Ein Ablauf im Trockenlauf mit deinen echten Daten.'), price: t('0 €'), per: t('für 14 Tage'), setup: t('Ohne Kreditkarte, endet automatisch'), ghost: true, cta: t('Pilot anfragen'),
-    items: [t('1 fertiger Ablauf'), t('Trockenlauf, nichts wird gesendet'), t('Auswertung in Euro am Ende'), t('Persönliche Einrichtung')] },
-  { name: 'Start', /* nicht übersetzen: "Start" heißt in der App "start" (Verb) */ for: t('Für Betriebe, die mit einer Abteilung anfangen.'), m: 390, y: 330, setup: t('+ Einrichtung einmalig 990 €'), cta: t('Start wählen'),
-    items: [t('Bis 3 Agenten'), t('1 eingerichteter Ablauf'), t('Eigene Instanz in Deutschland'), t('Modellkosten bis 50 € inklusive'), t('Support per Mail')] },
-  { name: t('Betrieb'), for: t('Für mehrere Abteilungen mit eigenen Agenten.'), m: 890, y: 760, setup: t('+ Einrichtung einmalig 1.900 €'), hot: true, cta: t('Betrieb wählen'),
-    items: [t('Bis 10 Agenten'), t('3 eingerichtete Abläufe'), t('Eigener Rechner pro Agent'), t('Modellkosten bis 150 € inklusive'), t('Feste Ansprechpartnerin'), t('AVV, Protokoll, Datenkarte')] },
-  { name: t('Enterprise'), for: t('Für eigene Server, besondere Auflagen und große Teams.'), price: t('Auf Anfrage'), setup: '', ghost: true, cta: t('Gespräch anfragen'),
-    items: [t('Unbegrenzt viele Agenten'), t('Self-Hosting oder eigene Cloud'), t('Eigener API-Key möglich'), t('SSO und Rollen'), t('SLA mit Reaktionszeit')] },
-];
+/** Ein Preis: die Lizenz pro Team, einmalig über Stripe (server/license.ts). Betrag und Testzeit wie dort voreingestellt. */
+const LICENSE_ITEMS = [t('Eigenes Team mit eigenen Daten'), t('Alle Funktionen ohne Aufpreis'), t('Kein Abo, keine Verlängerung'), t('Läuft mit deinem eigenen API-Key'), t('Sichere Zahlung über Stripe')];
 
 const FAQ = [
   [t('Was passiert, wenn ein Agent einen Fehler macht?'), t('Alles, was nach außen geht oder etwas verändert, braucht anfangs deine Freigabe. Jede Aktion steht im Protokoll. Macht ein Agent einen Fehler, fällt er in der Probezeit eine Stufe zurück.')],
   [t('Brauchen wir dafür technisches Wissen?'), t('Nein. Wir richten den ersten Ablauf mit dir ein und verbinden eure Werkzeuge. Danach gibst du Aufträge im Chat oder per Sprachnachricht.')],
   [t('Wo liegen unsere Daten?'), t('Auf einer eigenen Instanz in einem deutschen Rechenzentrum. Die KI-Modelle laufen über eine EU-Region. Wo ein Dienst außerhalb der EU nötig ist, zeigt die Datenkarte das offen an.')],
   [t('Ersetzt Teamwerk Mitarbeiter?'), t('Teamwerk übernimmt Routine, die heute Stunden frisst, damit dein Team mehr Zeit für Kunden und Entscheidungen hat. Entschieden wird weiter von Menschen.')],
-  [t('Können wir einen eigenen API-Key nutzen?'), t('Ja, im Enterprise-Tarif. In den anderen Tarifen ist ein Kontingent an Modellkosten bereits enthalten.')],
-  [t('Wie schnell können wir kündigen?'), t('Monatlich. Bei jährlicher Zahlung zum Ende der Laufzeit. Deine Daten bekommst du vollständig als Export.')],
+  [t('Können wir einen eigenen API-Key nutzen?'), t('Ja, das ist der Normalfall: Dein Team läuft mit deinem eigenen API-Key, die Modellkosten rechnest du direkt mit dem Anbieter ab.')],
+  [t('Was kostet Teamwerk?'), t('Du testest 14 Tage kostenlos. Danach kaufst du einmalig die Lizenz für 10 €. Es gibt kein Abo, also auch nichts zu kündigen. Deine Daten bekommst du vollständig als Export.')],
 ];
 
 
@@ -567,7 +558,6 @@ function Features() {
 
 function Landing() {
   usePeeks();
-  const [yearly, setYearly] = useState(false);
   const [view, setView] = useState<View | null>(null);
   const [signedIn, setSignedIn] = useState(false);
   const [endHappy, setEndHappy] = useState(false);
@@ -595,7 +585,6 @@ function Landing() {
   }
   function close() { setView(null); history.replaceState(null, '', location.pathname + location.search); }
   const cta = (v: 'login' | 'register') => ({ type: 'button' as const, onClick: () => open(v) });
-  const eur = (n: number) => n.toLocaleString(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
   return (
     <>
@@ -695,26 +684,19 @@ function Landing() {
             <div className="price-head">
               <div>
                 <p className="kicker">{t('Preise')}</p>
-                <h2 id="h-price">{t('Erst ausprobieren, dann monatlich')}</h2>
-              </div>
-              <div className="bill" role="group" aria-label={t('Abrechnung')}>
-                <button type="button" aria-pressed={!yearly} onClick={() => setYearly(false)}>{t('Monatlich')}</button>
-                <button type="button" aria-pressed={yearly} onClick={() => setYearly(true)}>{t('Jährlich')} <span>−15 %</span></button>
+                <h2 id="h-price">{t('Erst ausprobieren, dann einmal zahlen')}</h2>
               </div>
             </div>
-            <div className="plans">
-              {PLANS.map((p) => (
-                <article className={`plan ${p.hot ? 'hot' : ''}`} key={p.name}>
-                  {p.hot && <p className="hot-tag">{t('Empfohlen ab zwei Abteilungen')}</p>}
-                  <h3>{p.name}</h3><p className="for">{p.for}</p>
-                  <p className="amt">{p.m ? <><b>{eur(yearly ? p.y! : p.m)}</b> <span>{yearly ? t('pro Monat, jährlich bezahlt') : t('pro Monat')}</span></> : <>{p.price} {p.per && <span>{p.per}</span>}</>}</p>
-                  <p className="setup">{p.setup || ' '}</p>
-                  <ul>{p.items.map((it) => <li key={it}>{it}</li>)}</ul>
-                  <button className={`btn wide ${p.hot ? 'dark' : 'light'}`} {...cta('register')}>{p.cta}</button>
-                </article>
-              ))}
+            <div className="plans one">
+              <article className="plan hot">
+                <h3>{t('Lizenz')}</h3><p className="for">{t('Ein Preis für dein ganzes Team.')}</p>
+                <p className="amt"><b>{t('10 €')}</b> <span>{t('einmalig')}</span></p>
+                <p className="setup">{t('14 Tage kostenlos testen, ohne Kreditkarte')}</p>
+                <ul>{LICENSE_ITEMS.map((it) => <li key={it}>{it}</li>)}</ul>
+                <button className="btn wide dark" {...cta('register')}>{t('Kostenlos testen')}</button>
+              </article>
             </div>
-            <p className="note">{t('Preise zzgl. MwSt. Monatlich kündbar, bei jährlicher Zahlung zum Ende der Laufzeit.')}</p>
+            <p className="note">{t('Die Lizenz kaufst du in der App, einmalig pro Team. Die Kosten für die KI-Modelle zahlst du direkt bei deinem Anbieter.')}</p>
           </div>
         </section>
 
@@ -744,7 +726,7 @@ function Landing() {
 
       <footer className="foot">
         <div className="foot-in">
-          <span className="foot-brand">{t('teamwerk')} · © {new Date().getFullYear()} · {t('Preise vorläufig')}</span>
+          <span className="foot-brand">{t('teamwerk')} · © {new Date().getFullYear()}</span>
           <nav aria-label={t('Fußzeile')}>
             <a href="#funktionen">{t('Funktionen')}</a><a href="#daten">{t('Datenschutz')}</a><a href="#preise">{t('Preise')}</a>
             {signedIn ? <a href={APP}>{t('Zur App')}</a> : <button type="button" className="foot-link" onClick={() => open('login')}>{t('Anmelden')}</button>}

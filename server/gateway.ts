@@ -15,6 +15,9 @@
  *   Empfängeradresse gehört (aus den Datenbanken der Teams gelesen, server/agentmail.ts). Alles andere
  *   (Startseite, Oberfläche) geht an das Haupt-Team.
  *
+ * Lizenz (server/license.ts): Mit STRIPE_SECRET_KEY braucht jedes weitere Team nach der Testzeit eine gekaufte Lizenz.
+ * Ohne sie beantwortet das Gateway alles für dieses Team mit 402 und hält den Prozess an. /api/license* beantwortet es selbst.
+ *
  * Das Haupt-Team ist die bisherige Installation: gleicher Datenordner (TEAMWERK_DATA), nichts zieht um.
  */
 import http from 'node:http';
@@ -26,6 +29,7 @@ import { randomBytes } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { mailOwners, mailTargets } from './mailroute.ts';
 import { t, withLang, langFromHeader, type Lang } from './i18n/index.ts';
+import { licenseOn, isLicensed, infoOf, createCheckout, checkSession, validSession, PRICE_CENTS, TRIAL_DAYS, type License } from './license.ts';
 
 const SUPA = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
 const SECRET = process.env.SUPABASE_JWT_SECRET?.trim();
@@ -42,7 +46,7 @@ const OPEN = process.env.TEAMWERK_OPEN_SIGNUP !== '0';
 const FIRST_PORT = Number(process.env.TEAMWERK_TEAM_PORT ?? PORT + 100);
 const TSX = path.resolve('node_modules/.bin/tsx');
 
-type Team = { id: string; owner: string; port: number; createdAt: number };
+type Team = { id: string; owner: string; port: number; createdAt: number; license?: License; pending?: string };
 type Proc = { id: string; port: number; data: string; child?: ChildProcess; ready?: Promise<void>; fails: number };
 
 const log = (...a: unknown[]) => console.log('[gateway]', ...a);
@@ -59,6 +63,10 @@ const saveRegistry = () => {
   fs.renameSync(tmp, REGISTRY);
 };
 const validId = (id: string) => /^[a-z0-9]{4,32}$/.test(id);
+const teamOf = (id: string) => (id ? teams.find((x) => x.id === id) : undefined);
+/** Haupt-Team immer; weitere Teams in der Testzeit oder mit gekaufter Lizenz (server/license.ts). */
+const licensed = (id: string) => isLicensed(teamOf(id));
+class Locked extends Error {}
 
 // ---------- Prozesse ----------
 const main: Proc = { id: '', port: FIRST_PORT, data: MAIN_DATA, fails: 0 };
@@ -69,6 +77,7 @@ let stopping = false;
 /** Umgebung eines Team-Prozesses. Weitere Teams erben keine Schlüssel und kein Abo des Betreibers. */
 function envFor(p: Proc): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(p.port), HOST: '127.0.0.1', TEAMWERK_DATA: p.data };
+  for (const k of Object.keys(env)) if (k.startsWith('STRIPE_') || k.startsWith('TEAMWERK_LICENSE_')) delete env[k];
   delete env.TEAMWERK_TEAMS_DIR; delete env.TEAMWERK_MAX_TEAMS; delete env.TEAMWERK_OPEN_SIGNUP; delete env.TEAMWERK_TEAM_PORT;
   // Agenten-Mail: alle Teams teilen sich die Resend-Domain; Kürzel und Doppel prüfen sie über die anderen Datenbanken.
   env.TEAMWERK_MAIN_DATA = MAIN_DATA; env.AGENT_MAIL_TEAMS_DIR = TEAMS_DIR;
@@ -92,6 +101,7 @@ function waitForPort(port: number, ms = 60_000): Promise<void> {
 }
 
 function start(p: Proc): Promise<void> {
+  if (!licensed(p.id)) return Promise.reject(new Locked());
   if (p.ready) return p.ready;
   if (p.id) fs.mkdirSync(p.data, { recursive: true, mode: 0o700 });
   const tag = p.id ? `[team ${p.id}]` : '[haupt]';
@@ -106,6 +116,7 @@ function start(p: Proc): Promise<void> {
   child.on('exit', (code, sig) => {
     p.child = undefined; p.ready = undefined;
     if (stopping) return;
+    if (!licensed(p.id)) return log(`${tag} angehalten: Testzeit vorbei, keine Lizenz`);
     // Läuft er länger als eine Minute, war es kein Startfehler: Zähler zurück.
     p.fails = Date.now() - started > 60_000 ? 1 : p.fails + 1;
     const wait = Math.min(60_000, 1000 * 2 ** Math.min(p.fails, 6));
@@ -191,7 +202,8 @@ async function inboundMail(req: http.IncomingMessage, res: http.ServerResponse) 
   let size = 0;
   for await (const c of req) { size += c.length; if (size > MAX_MAIL_BODY) return sendJson(res, 413, tr(req, 'Zu groß.')); chunks.push(c as Buffer); }
   const body = Buffer.concat(chunks);
-  const targets = mailTargets(body.toString('utf8'), mailOwners([...procs.values()]));
+  const targets = mailTargets(body.toString('utf8'), mailOwners([...procs.values()])).filter(licensed);
+  if (!targets.length) { res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); return void res.end('{}'); }
   // Jedes Team prüft die Signatur selbst. Schlägt eins fehl, antwortet das Gateway mit dessen Status, dann schickt Resend es
   // noch einmal; Teams, die es schon haben, erkennen die Wiederholung an der email_id.
   const results = await Promise.all(targets.map(async (id) => {
@@ -263,6 +275,7 @@ async function mcpToken(req: http.IncomingMessage, res: http.ServerResponse) {
   let f: Record<string, unknown> = {};
   try { f = String(req.headers['content-type'] ?? '').includes('json') ? JSON.parse(text) : Object.fromEntries(new URLSearchParams(text)); } catch {}
   const p = procs.get(byPrefix(String(f.code ?? f.refresh_token ?? '')))!;
+  if (!licensed(p.id)) return sendLocked(req, res, p.id);
   try { await start(p); } catch { return sendJson(res, 503, tr(req, 'Team startet gerade.')); }
   const up = http.request({ host: '127.0.0.1', port: p.port, method: 'POST', path: req.url, headers: { ...req.headers, 'content-length': String(body.length) } }, (r) => {
     res.writeHead(r.statusCode ?? 502, r.headers);
@@ -272,12 +285,107 @@ async function mcpToken(req: http.IncomingMessage, res: http.ServerResponse) {
   up.end(body);
 }
 
+// ---------- Lizenz ----------
+const LOCKED_TEXT = 'Die Testzeit ist vorbei. Mit einer Lizenz geht es sofort weiter.';
+function sendLocked(req: http.IncomingMessage, res: http.ServerResponse, id: string) {
+  procs.get(id)?.child?.kill('SIGTERM'); // läuft er noch (Testzeit eben abgelaufen): anhalten
+  if (res.headersSent) return res.destroy();
+  res.writeHead(402, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(JSON.stringify({ error: tr(req, LOCKED_TEXT), code: 'license', license: infoOf(teamOf(id)) }));
+}
+const sendData = (res: http.ServerResponse, status: number, data: unknown) => {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(data));
+};
+/** Lizenz eintragen und das Team (wieder) starten. Mehrfach aufrufen schadet nicht. */
+function activate(id: string, lic: License) {
+  const team = teamOf(id);
+  if (!team) return false;
+  if (!team.license) { team.license = lic; log(`Lizenz für Team ${id} gekauft`); }
+  delete team.pending;
+  saveRegistry();
+  const p = procs.get(id);
+  if (p) { p.fails = 0; void start(p).catch(() => {}); }
+  return true;
+}
+const lastCheck = new Map<string, number>();
+/** Offener Kauf: bei Stripe nachsehen (höchstens alle 4 s je Team), falls die Rückleitung nie ankam. */
+async function settlePending(team: Team) {
+  if (team.license || !team.pending || Date.now() - (lastCheck.get(team.id) ?? 0) < 4000) return;
+  lastCheck.set(team.id, Date.now());
+  try {
+    const r = await checkSession(team.pending);
+    if (r.state === 'paid' && r.team === team.id) activate(team.id, r.license);
+    else if (r.state === 'expired') { delete team.pending; saveRegistry(); }
+  } catch (e) { fail('Stripe:', (e as Error).message); }
+}
+const originOf = (req: http.IncomingMessage) => {
+  const proto = String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim() || 'http';
+  return `${proto === 'https' ? 'https' : 'http'}://${String(req.headers['x-forwarded-host'] ?? req.headers.host ?? `${HOST}:${PORT}`).split(',')[0].trim()}`;
+};
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+function donePage(req: http.IncomingMessage, res: http.ServerResponse, ok: boolean) {
+  const [title, text, back] = withLang(langOf(req), () => ok
+    ? [t('Danke, deine Lizenz ist aktiv.'), t('Du kannst dieses Fenster schließen und in Teamwerk weitermachen.'), t('Zu Teamwerk')]
+    : [t('Die Zahlung ist noch nicht bestätigt.'), t('Sobald Stripe sie bestätigt, wird deine Lizenz von selbst aktiv. Du kannst dieses Fenster schließen.'), t('Zu Teamwerk')]);
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(`<!doctype html><html lang="${langOf(req)}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
+<style>html{color-scheme:dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f0f10;color:#ededee;font:16px/1.5 system-ui,-apple-system,sans-serif}main{max-width:380px;padding:32px 24px;text-align:center}h1{font-size:22px;margin:0 0 8px;letter-spacing:-.02em}p{margin:0 0 24px;color:#a3a3a8}a{display:inline-block;padding:10px 18px;border-radius:10px;background:#ededee;color:#0f0f10;text-decoration:none;font-weight:600}</style>
+<main><h1>${esc(title)}</h1><p>${esc(text)}</p><a href="/app">${esc(back)}</a></main></html>`);
+}
+
+/** /api/license (Stand), /api/license/checkout (Kauf starten), /api/license/done (Rückweg von Stripe, ohne Anmeldung). */
+async function licenseApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL) {
+  req.resume();
+  const p = url.pathname;
+  if (p === '/api/license/done' && req.method === 'GET') {
+    const sid = url.searchParams.get('session_id') ?? '';
+    let ok = false;
+    // Welches Team bezahlt hat, sagt Stripe selbst (Metadaten des Kaufs), nicht der Aufrufer.
+    if (licenseOn && validSession(sid)) try { const r = await checkSession(sid); ok = r.state === 'paid' && activate(r.team, r.license); } catch (e) { fail('Stripe:', (e as Error).message); }
+    return donePage(req, res, ok);
+  }
+  const h = req.headers.authorization;
+  const email = h?.startsWith('Bearer ') ? await emailOf(h.slice(7)) : null;
+  if (!email) return sendJson(res, 401, tr(req, 'Bitte melde dich an.'));
+  let id = '';
+  try { id = await teamFor(email); } catch { return sendJson(res, 503, tr(req, 'Dein Team konnte nicht geöffnet werden. Versuch es in ein paar Sekunden noch einmal.')); }
+  const team = teamOf(id);
+  if (p === '/api/license' && req.method === 'GET') {
+    if (team && licenseOn) await settlePending(team);
+    return sendData(res, 200, infoOf(team));
+  }
+  if (p === '/api/license/checkout' && req.method === 'POST') {
+    if (!licenseOn || !team) return sendJson(res, 400, tr(req, 'Dieses Team braucht keine Lizenz.'));
+    if (team.license) return sendData(res, 200, { ...infoOf(team), url: null });
+    try {
+      const lang = langOf(req);
+      const s = await createCheckout({ team: team.id, email, origin: originOf(req), lang, name: withLang(lang, () => t('Teamwerk-Lizenz')) });
+      team.pending = s.id; saveRegistry();
+      return sendData(res, 200, { url: s.url });
+    } catch (e) {
+      fail('Stripe:', (e as Error).message);
+      return sendJson(res, 502, tr(req, 'Die Bezahlseite ließ sich gerade nicht öffnen. Versuch es gleich noch einmal.'));
+    }
+  }
+  return sendJson(res, 404, tr(req, 'Nicht gefunden.'));
+}
+
+/** Teams anhalten, deren Testzeit abgelaufen ist: keine Automationen, keine Agenten-Rechner. */
+function sweepLicenses() {
+  for (const p of procs.values()) if (p.id && p.child && !licensed(p.id)) p.child.kill('SIGTERM');
+}
+if (licenseOn) setInterval(sweepLicenses, 5 * 60_000).unref();
+
 // ---------- Weiterleitung ----------
 const server = http.createServer(async (req, res) => {
+  const lp = (req.url ?? '').split('?')[0];
+  if (lp === '/api/license' || lp.startsWith('/api/license/')) return void licenseApi(req, res, new URL(req.url ?? '/', 'http://gateway')).catch(() => sendJson(res, 502, tr(req, 'Fehler beim Weiterreichen.')));
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/mail/inbound') return void inboundMail(req, res).catch(() => sendJson(res, 502, tr(req, 'Fehler beim Weiterreichen.')));
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/mcp/token') return void mcpToken(req, res).catch(() => sendJson(res, 502, tr(req, 'Fehler beim Weiterreichen.')));
   const tg = await route(req);
   if ('error' in tg) { req.resume(); return sendJson(res, tg.status, tg.error); }
+  if (!licensed(tg.proc.id)) { req.resume(); return sendLocked(req, res, tg.proc.id); }
   try { await start(tg.proc); } catch { req.resume(); return sendJson(res, 503, tr(req, 'Dein Team startet gerade. Versuch es in ein paar Sekunden noch einmal.')); }
   const up = http.request({ host: '127.0.0.1', port: tg.proc.port, method: req.method, path: req.url, headers: req.headers }, (r) => {
     // Abgewiesen (z. B. aus einem Team entfernt): beim nächsten Mal neu nachsehen.
@@ -307,7 +415,8 @@ server.on('upgrade', async (req, socket, head) => {
 });
 
 // Alle Teams laufen dauerhaft: Automationen, Telegram und LinkedIn-Abfragen brauchen den Prozess auch ohne offenen Browser.
-for (const p of procs.values()) void start(p).catch((e) => fail(`${p.id || 'Haupt-Team'} startet nicht:`, e.message));
+for (const p of procs.values()) void start(p).catch((e) => { if (!(e instanceof Locked)) fail(`${p.id || 'Haupt-Team'} startet nicht:`, e.message); });
+log(licenseOn ? `Lizenz an: ${(PRICE_CENTS / 100).toFixed(2)} € einmalig je Team, ${TRIAL_DAYS} Tage Testzeit` : 'Lizenz aus (kein STRIPE_SECRET_KEY): alle Teams laufen ohne Kauf.');
 if (!SUPA) log('Ohne SUPABASE_URL gibt es keine Anmeldung, alles geht an das Haupt-Team.');
 server.listen(PORT, HOST, () => log(`läuft auf http://${HOST}:${PORT} · Haupt-Team auf ${FIRST_PORT} · ${teams.length} weitere Teams · neue Konten ${OPEN ? `bekommen ein eigenes Team (höchstens ${MAX})` : 'brauchen eine Einladung'}`));
 

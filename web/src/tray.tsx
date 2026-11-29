@@ -4,7 +4,7 @@
  * Anmeldung teilt es mit dem Hauptfenster (gleiche Adresse, gleicher Speicher).
  */
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { boot, call, currentStep, useDenied, useLiveText, useOffline, useStore, type State } from './api';
+import { boot, call, currentStep, useDenied, useLicenseLock, useLiveText, useOffline, useStore, type State } from './api';
 import { authEnabled, useAuth } from './auth';
 import { setToastSink } from './bus';
 import { ApprovalCard } from './chat';
@@ -42,6 +42,7 @@ function Shell({ children }: { children: ReactNode }) {
 export function TrayRoot() {
   const a = useAuth();
   const denied = useDenied();
+  const lock = useLicenseLock();
   const signedIn = !authEnabled || !!a.session;
   useEffect(() => { if (signedIn) boot(); }, [signedIn]);
   // Die Anmeldung passiert im Hauptfenster. Danach liegt die Sitzung im gemeinsamen Speicher: beim nächsten Öffnen neu laden.
@@ -63,6 +64,7 @@ export function TrayRoot() {
     </Shell>
   );
   if (denied) return <Shell><section className="tr-msg"><span className="g2-mark tr-mark" aria-hidden="true" /><b>{t('Kein Zugang')}</b><span>{denied}</span><button className="g2-btn" onClick={() => openMain()}>{t('Hauptfenster öffnen')}</button></section></Shell>;
+  if (lock) return <Shell><section className="tr-msg"><span className="g2-mark tr-mark" aria-hidden="true" /><b>{t('Deine Testzeit ist vorbei')}</b><span>{t('Kauf die Lizenz im Hauptfenster, dann geht es hier sofort weiter.')}</span><button className="g2-btn" onClick={() => openMain()}>{t('Hauptfenster öffnen')}</button></section></Shell>;
   return <Tray />;
 }
 

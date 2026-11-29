@@ -45,6 +45,8 @@ export type GroupMemberT = { agentId: string; role: string; brief: string };
 export type GroupT = { id: string; title: string; topic: string; members: GroupMemberT[]; rounds: number; createdAt: number; updatedAt: number; live?: { speaker?: string; queue: string[] } };
 export type RoleT = 'admin' | 'member';
 export type MemberT = { id: string; email: string; name: string; role: RoleT; invitedAt: number; invitedBy?: string; joinedAt?: number; lastSeenAt?: number; avatar?: string };
+/** Lizenz des Teams (server/license.ts, beantwortet vom Gateway). */
+export type LicenseT = { on: boolean; exempt: boolean; licensed: boolean; paid: boolean; paidAt?: number; trialEnds?: number; price: number; currency: 'eur' };
 export type MeT = { id: string; email: string; name: string; role: RoleT; avatar?: string };
 export type State = {
   settings: SettingsT; models: { id: string; label: string; hint: string }[]; agents: AgentT[]; messages: MessageT[]; runs: RunT[];
@@ -123,7 +125,16 @@ let denied: string | null = null;
 let deniedCode: 'not_allowed' | 'auth' | null = null;
 export const useDenied = () => useSyncExternalStore(subscribe, () => denied);
 export const useDeniedCode = () => useSyncExternalStore(subscribe, () => deniedCode);
+/** Testzeit vorbei und keine Lizenz (402 vom Gateway): Stand für die Sperrseite, sonst null. */
+let lock: LicenseT | null = null;
+export const useLicenseLock = () => useSyncExternalStore(subscribe, () => lock);
 const checkAuth = async (r: Response) => {
+  if (r.status === 402) {
+    const j = await r.clone().json().catch(() => ({}));
+    if (j.code !== 'license') return;
+    if (!lock) { lock = j.license ?? { on: true, exempt: false, licensed: false, paid: false, price: 10, currency: 'eur' }; notify(); }
+    throw new Error(j.error || t('Kein Zugang.'));
+  }
   if (r.status !== 401 && r.status !== 403) return;
   const j = await r.clone().json().catch(() => ({}));
   // 403 „forbidden“ heißt nur: deine Rolle darf das nicht. Das ist ein normaler Fehler, kein Rauswurf.

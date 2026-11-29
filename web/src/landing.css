@@ -272,7 +272,9 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .plan.hot { border-color: var(--ink); box-shadow: 0 18px 40px -20px rgba(30, 24, 16, 0.25); }
 .hot-tag { align-self: flex-start; margin-bottom: 12px !important; padding: 2px 8px; border-radius: var(--r-sm); background: var(--brand-soft); color: var(--brand-ink); font-size: 12px; font-weight: 500; }
 .price .note { margin-top: 18px !important; }
-@media (max-width: 1080px) { .plans { grid-template-columns: 1fr 1fr; } }
+.plans.one { grid-template-columns: minmax(0, 420px); }
+.plans.one .for { min-height: 0; }
+@media (max-width: 1080px) { .plans:not(.one) { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .plans { grid-template-columns: 1fr; } }
 
 /* ---------- 8 · FAQ: schmale Spalte ---------- */

@@ -1,0 +1,50 @@
+import { useEffect, useState } from 'react';
+import { call, type LicenseT } from './api';
+import { act } from './bus';
+import { t, locale } from './i18n';
+
+/** „10 €“ bzw. „€10“, Cent nur wenn nötig. */
+export const priceText = (l: Pick<LicenseT, 'price'>) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: l.price % 1 ? 2 : 0 }).format(l.price);
+const day = (ts: number) => new Date(ts).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
+
+/**
+ * Öffnet die Bezahlseite von Stripe. Im Browser im selben Fenster; die Mac- und die iPhone-App öffnen fremde
+ * Adressen von selbst im Browser und bleiben stehen, deshalb fragt die Sperrseite danach regelmäßig nach (useLicense).
+ */
+export async function buyLicense() {
+  const r = await call<{ url: string | null }>('POST', '/license/checkout');
+  if (r.url) location.href = r.url; else location.reload();
+}
+
+/** Stand der Lizenz vom Gateway. null: noch nicht geladen oder Server ohne Lizenzsystem. poll: alle 4 s neu, solange sichtbar. */
+export function useLicense(poll = false): LicenseT | null {
+  const [lic, setLic] = useState<LicenseT | null>(null);
+  useEffect(() => {
+    let off = false;
+    const load = () => { if (!document.hidden) void call<LicenseT>('GET', '/license').then((l) => { if (!off && typeof l?.licensed === 'boolean') setLic(l); }, () => {}); };
+    load();
+    if (!poll) return () => { off = true; };
+    const iv = setInterval(load, 4000);
+    document.addEventListener('visibilitychange', load);
+    return () => { off = true; clearInterval(iv); document.removeEventListener('visibilitychange', load); };
+  }, [poll]);
+  return lic;
+}
+
+/** Karte in Einstellungen → Allgemein. Das Haupt-Team und Server ohne Lizenzsystem sehen nichts. */
+export function LicenseCard() {
+  const lic = useLicense();
+  const [busy, setBusy] = useState(false);
+  if (!lic || !lic.on || lic.exempt) return null;
+  const buy = () => { setBusy(true); void act(buyLicense()).finally(() => setBusy(false)); };
+  return (
+    <section className="card">
+      <h3>{t('Lizenz')}</h3>
+      <div className="prow"><div className="prow-main static">
+        {lic.paid
+          ? <><span className="grow"><b>{t('Lizenz aktiv')}</b><small>{t('Gekauft am {day}. Gilt dauerhaft für dieses Team.', { day: day(lic.paidAt ?? Date.now()) })}</small></span><span className="pill">{t('Aktiv')}</span></>
+          : <><span className="grow"><b>{t('Testzeit bis {day}', { day: day(lic.trialEnds ?? Date.now()) })}</b><small>{t('Danach brauchst du die Lizenz: einmalig {price}, kein Abo.', { price: priceText(lic) })}</small></span><button className="btn small" disabled={busy} onClick={buy}>{t('Lizenz kaufen')}</button></>}
+      </div></div>
+    </section>
+  );
+}

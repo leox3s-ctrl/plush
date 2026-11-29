@@ -10,6 +10,7 @@ import { go, toast, act, typing } from './bus';
 import { usePrefs, setPrefs, setLang, ACCENTS, chime, confetti, askDesktop, type Theme } from './prefs';
 import { lang, LANGS, t, tn, locale, type Lang } from './i18n';
 import { authEnabled, setMode as setAuthMode, signOut, useAuth, withToken } from './auth';
+import { LicenseCard } from './license';
 import { AdminOnly, Face, canAdmin, useMe, saveMe, squareImage } from './members';
 
 const money = (c: number) => lang === 'en' ? `$${c < 0.1 ? c.toFixed(3) : c.toFixed(2)}` : `${c < 0.1 ? c.toFixed(3) : c.toFixed(2)} $`.replace('.', ',');
@@ -469,6 +470,7 @@ function TeamSection({ s }: { s: State }) {
     if (v !== s.settings.workspace) act(call('PATCH', '/settings', { workspace: v })).then((r) => r && toast(t('Gespeichert.')));
   };
   return (
+    <>
     <section className="card">
       <h3>{t('Allgemein')}</h3>
       <AdminOnly s={s} what="den Namen" />
@@ -476,6 +478,8 @@ function TeamSection({ s }: { s: State }) {
         <label>{t('Firma oder Projekt')}<input key={s.settings.workspace} defaultValue={s.settings.workspace} placeholder={t('z. B. Beispiel GmbH')} maxLength={60} disabled={!admin} onBlur={(e) => saveWorkspace(e.target)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
       </div>
     </section>
+    <LicenseCard />
+    </>
   );
 }
 

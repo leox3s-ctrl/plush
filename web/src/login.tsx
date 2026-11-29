@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { authEnabled, authMessage, redirectTo, sb, setMode, setNotice, signOut, useAuth, type Notice } from './auth';
-import { boot, useDenied, useDeniedCode } from './api';
+import { boot, useDenied, useDeniedCode, useLicenseLock, type LicenseT } from './api';
+import { buyLicense, priceText, useLicense } from './license';
 import { toast } from './bus';
 import { Bot, Icon } from './ui';
 import { setLang } from './prefs';
@@ -19,6 +20,7 @@ let hadSession = false, lostSession = false;
 export function AuthGate({ children }: { children: ReactNode }) {
   const a = useAuth();
   const denied = useDenied();
+  const lock = useLicenseLock();
   const signedIn = !!a.session;
   useEffect(() => {
     // Wer nach verlorener Sitzung neu anmeldet (evtl. mit anderem Konto), bekommt eine frische Seite:
@@ -41,6 +43,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (signedIn && (a.mode === 'recovery' || a.mode === 'change')) return <NewPassword mode={a.mode} />;
   if (!signedIn) return <AuthScreens notice={a.notice} />;
   if (denied) return <Denied text={denied} email={a.session?.user.email} />;
+  if (lock) return <LicenseWall lock={lock} email={a.session?.user.email} />;
   return <>{children}</>;
 }
 
@@ -249,6 +252,24 @@ function NewPassword({ mode }: { mode: 'recovery' | 'change' }) {
         <small className="auth-hint">{t('Mindestens {n} Zeichen.', { n: MIN })}</small>
         <button className="btn auth-wide" disabled={busy || !pw || !pw2}>{busy ? t('Wird gespeichert …') : t('Passwort speichern')}</button>
       </form>
+    </Shell>
+  );
+}
+
+/** Testzeit vorbei: Lizenz kaufen. Fragt regelmäßig nach, damit die Seite nach dem Kauf (auch im Browser neben der App) von selbst aufgeht. */
+function LicenseWall({ lock, email }: { lock: LicenseT; email?: string }) {
+  const now = useLicense(true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => { if (now?.licensed) location.reload(); }, [now?.licensed]);
+  const price = priceText(now ?? lock);
+  const buy = () => { setBusy(true); setErr(''); buyLicense().catch((e: Error) => setErr(e.message)).finally(() => setBusy(false)); };
+  return (
+    <Shell title={t('Deine Testzeit ist vorbei')} sub={t('Mit der Lizenz geht es sofort weiter: einmalig {price}, kein Abo. Dein Team und deine Daten sind noch da.', { price })} foot={email ? <>{t('Angemeldet als {email}', { email })}</> : undefined}>
+      {err && <Note n={{ kind: 'err', text: err }} />}
+      <button className="btn auth-wide" disabled={busy} onClick={buy}>{t('Lizenz für {price} kaufen', { price })}</button>
+      <p className="auth-hint">{t('Bezahlt wird über Stripe. Danach schaltet sich Teamwerk von selbst frei.')}</p>
+      <button className="btn ghost auth-wide" onClick={() => void signOut()}>{t('Abmelden')}</button>
     </Shell>
   );
 }
