@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für Plush per Klick bei Hetzner: web/src/hetzner.tsx und der Abschnitt in /installieren. */
+/** Englisch für Plush per Klick bei Hetzner: web/src/hetzner.tsx und der Abschnitt in /install. */
 const en: Dict = {
   'Öffne die Adresse, leg das erste Konto an (es wird Admin) und verbinde deine KI. Heb die Adresse und deinen Lizenzschlüssel gut auf: Mit dem Schlüssel setzt du dein Passwort zurück, falls du es vergisst.': 'Open the address, create the first account (it becomes admin) and connect your AI. Keep the address and your license key safe: the key lets you reset your password if you forget it.',
   'Per Klick bei Hetzner, ohne Terminal': 'One click on Hetzner, no terminal',

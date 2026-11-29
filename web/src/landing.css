@@ -618,7 +618,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 @media (prefers-reduced-motion: reduce) { .float-drift { animation: none; } }
 :root[data-motion='calm'] .float-drift { animation: none; }
 
-/* ---------- Selbst hosten: /lizenz, /installieren, „Verbinden“ (site.tsx) ---------- */
+/* ---------- Selbst hosten: /license, /install, „Verbinden“ (site.tsx) ---------- */
 .band.doc { border-top: 0; }
 .doc-in { max-width: 820px; padding-top: 64px; }
 .doc-in h1 { font-size: clamp(36px, 5vw, 56px); line-height: 1.05; }
@@ -707,7 +707,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .lic-link:hover .pl-happy { opacity: 1; }
 .lic-link:hover .pl-cheeks ellipse { opacity: 0.55; }
 
-/* ---------- /lizenz: einladender, mit schwebender Lizenzkarte ---------- */
+/* ---------- /license: einladender, mit schwebender Lizenzkarte ---------- */
 .doc-in.lic-in { max-width: 1040px; }
 .lic-hero { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 48px; align-items: center; }
 .lic-copy h1 em { color: var(--brand-ink); }
@@ -831,7 +831,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .linkish { border: 0; background: none; padding: 0; color: var(--muted); text-decoration: underline; font: inherit; cursor: pointer; }
 .linkish:hover { color: var(--ink); }
 
-/* ---------- /installieren (install-page.tsx): Terminal, Wege, Zeitstrahl, Extras ---------- */
+/* ---------- /install (install-page.tsx): Terminal, Wege, Zeitstrahl, Extras ---------- */
 .ip .frame.ip-sec { padding-top: 72px; padding-bottom: 72px; }
 .ip .sec-head { margin-bottom: 32px; }
 .ip-hero { border-top: 0; }
@@ -1098,7 +1098,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 @media (prefers-reduced-motion: reduce) { .hz-run *, .hz-run *::before, .hz-run *::after { animation: none !important; transition: none !important; } }
 .hz-run .cta { justify-content: flex-start; margin-top: 4px; }
 
-/* Anleitungen (guides.tsx): /anleitungen und /anleitungen/<slug>. Farbflächen tint-* teilt es mit dem Blog. */
+/* Anleitungen (guides.tsx): /guides und /guides/<slug>. Farbflächen tint-* teilt es mit dem Blog. */
 .tint-sky    { --tint: #e5eef8; --tint-ink: #2b5a8a; }
 .tint-lime   { --tint: #edf3dc; --tint-ink: #4d6a12; }
 .tint-violet { --tint: #eee9f8; --tint-ink: #5b3f9a; }
@@ -1150,3 +1150,105 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .gd-more .gd-ic svg { width: 18px; height: 18px; }
 .ip-guide-link { margin-top: 14px !important; font-size: 14.5px; }
 .ip-guide-link a { color: var(--brand-ink); font-weight: 500; }
+
+/* /install: Karten zu den Anleitungen (wie .ip-extra, aber Link mit Pfeil) */
+.ip-guide { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: inherit; text-decoration: none; }
+.ip-guide .plushie { transition: transform 250ms var(--ease-out); }
+.ip-go { color: var(--muted); font-size: 17px; transition: translate 200ms var(--ease-out), color 200ms; }
+@media (hover: hover) { .ip-guide:hover { border-color: #d6d2cb; box-shadow: 0 10px 26px -20px rgba(0,0,0,.35); } .ip-guide:hover .plushie { transform: rotate(-8deg) translateY(-2px); } .ip-guide:hover .ip-go { translate: 4px 0; color: var(--ink); } }
+
+/* ---------- Anleitungen: Bewegung ---------- */
+.gd [data-reveal] { opacity: 0; translate: 0 14px; transition: opacity 600ms var(--ease-out) var(--d, 0ms), translate 600ms var(--ease-out) var(--d, 0ms); }
+.gd [data-reveal].in { opacity: 1; translate: 0 0; }
+.gd-step .gd-num { background: var(--bg); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); transition: background 400ms var(--ease-out) 250ms, color 400ms var(--ease-out) 250ms, scale 400ms var(--ease-out) 250ms; }
+.gd-step.in .gd-num { background: var(--ink); color: #fff; }
+.gd-step:not(:last-child)::before { transform-origin: top; scale: 1 0; transition: scale 900ms var(--ease-out) 350ms; }
+.gd-step.in::before { scale: 1 1; }
+@media (prefers-reduced-motion: reduce) { .gd [data-reveal], .gd-step .gd-num, .gd-step::before { transition: none !important; } }
+
+/* Szene oben in jeder Anleitung */
+.gd-cover { aspect-ratio: 16 / 8; margin-top: 30px; border-radius: 16px; }
+@media (max-width: 640px) { .gd-cover { aspect-ratio: 5 / 4; } }
+.gd-cover-note { position: absolute; right: 12px; bottom: 10px; font-size: 11.5px; color: color-mix(in srgb, var(--tint-ink) 70%, transparent); }
+.gs { position: relative; width: 100%; height: 100%; display: grid; place-items: center; align-content: center; gap: 12px; padding: 24px; font-size: 14px; }
+.gs-card { background: #fff; border: 1px solid rgba(0,0,0,.07); border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 12px 32px -12px rgba(0,0,0,.14); }
+.gs .on, .gs-say.on, .gs-done.on { opacity: 1 !important; translate: 0 0 !important; }
+.gs-say, .gs-keys, .gs-done, .gs-row.new, .gs-draft, .gs-msg, .gs-tool, .gs-answer { opacity: 0; translate: 0 8px; transition: opacity 450ms var(--ease-out), translate 450ms var(--ease-out); }
+.press { animation: gs-press 420ms var(--ease-out); background: var(--ink) !important; color: #fff !important; border-color: var(--ink) !important; }
+@keyframes gs-press { 40% { scale: .92; } 100% { scale: 1; } }
+.gs svg[width="13"] { vertical-align: -2px; margin-right: 5px; }
+
+/* Anruf */
+.gs-call { display: flex; align-items: center; gap: 14px; padding: 14px 20px 14px 14px; min-width: 250px; }
+.gs-call b { display: block; font-size: 15px; } .gs-call small { color: var(--muted); font-size: 12.5px; }
+.gs-ring { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #3fb27f; color: #fff; }
+.gs-ring span { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #3fb27f; opacity: 0; }
+.gs-ring.ringing span { animation: gs-ring 1.8s var(--ease-out) infinite; }
+.gs-ring.ringing span:nth-child(2) { animation-delay: .6s; } .gs-ring.ringing span:nth-child(3) { animation-delay: 1.2s; }
+.gs-ring.ringing svg { animation: gs-wiggle 1.8s ease-in-out infinite; }
+@keyframes gs-ring { 0% { scale: 1; opacity: .6; } 100% { scale: 2.1; opacity: 0; } }
+@keyframes gs-wiggle { 0%, 40%, 100% { rotate: 0deg; } 10%, 30% { rotate: -12deg; } 20% { rotate: 12deg; } }
+.gs-say { max-width: 330px; margin: 0; text-align: center; font: italic 500 16px/1.35 var(--serif); color: var(--ink-2); }
+.gs-keys { display: flex; gap: 8px; }
+.gs-keys span { display: grid; place-items: center; width: 62px; height: 52px; border-radius: 12px; background: #fff; border: 1px solid rgba(0,0,0,.08); font-size: 11px; color: var(--muted); }
+.gs-keys b { font: 500 18px/1 var(--sans); color: var(--ink); }
+.gs-keys span.press b { color: #fff; } .gs-keys span.press { color: rgba(255,255,255,.75) !important; }
+.gs-done { margin: 0; font-size: 13.5px; font-weight: 500; color: #1f6a4a; }
+
+/* Mail */
+.gs-mail { grid-template-columns: auto; }
+.gs-inbox { width: min(340px, 100%); padding: 12px 14px 6px; }
+.gs-addr { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--tint-ink); }
+.gs-dotc { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.gs-row { display: grid; grid-template-columns: 8px 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.gs-row i { width: 7px; height: 7px; border-radius: 50%; background: #2b6fd6; } .gs-row i.read { background: transparent; }
+.gs-row span { color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .gs-row b { color: var(--ink); font-weight: 500; margin-right: 8px; }
+.gs-row small { color: var(--muted); font-size: 11.5px; }
+.gs-row.new { order: 0; }
+.gs-draft { width: min(340px, 100%); padding: 12px 14px; }
+.gs-meta { margin: 0; font-size: 12px; font-weight: 500; color: var(--tint-ink); }
+.gs-line { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); }
+.gs-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.gs-btn { height: 28px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 8px; border: 1px solid var(--line); font-size: 12.5px; color: var(--ink-2); background: #fff; }
+.gs-btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+/* Apps */
+.gs-apps { display: block; padding: 0; }
+.gs-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gs-lines line { stroke: color-mix(in srgb, var(--tint-ink) 45%, transparent); stroke-width: 1.4; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity 600ms var(--ease-out); }
+.gs-lines line.on { opacity: 1; }
+.gs-hub { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: flex; align-items: center; gap: 8px; padding: 9px 14px 9px 9px; border-radius: 14px; background: #fff; border: 1px solid rgba(0,0,0,.07); box-shadow: 0 14px 34px -14px rgba(0,0,0,.25); font-weight: 600; z-index: 1; }
+.gs-hub img { border-radius: 7px; }
+.gs-app { position: absolute; translate: -50% -50%; display: flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; background: #fff; border: 1px solid rgba(0,0,0,.07); font-size: 13px; color: var(--muted); opacity: .45; filter: grayscale(1); transition: opacity 400ms var(--ease-out) 400ms, filter 400ms var(--ease-out) 400ms, box-shadow 400ms 400ms; }
+.gs-app.on { opacity: 1 !important; filter: none; color: var(--ink); box-shadow: 0 8px 20px -12px rgba(0,0,0,.25); translate: -50% -50% !important; }
+.gs-app em { display: inline-grid; place-items: center; width: 0; overflow: hidden; color: #1f6a4a; transition: width 300ms var(--ease-out) 700ms; }
+.gs-app.on em { width: 15px; }
+.gs-app em svg { margin: 0 !important; }
+
+/* Telegram */
+.gs-chat { width: min(320px, 100%); display: grid; gap: 8px; padding: 12px; border-radius: 16px; background: rgba(255,255,255,.55); border: 1px solid rgba(0,0,0,.05); }
+.gs-chat-h { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.gs-chat-h small { font-weight: 400; color: var(--muted); }
+.gs-av { width: 24px; height: 24px; border-radius: 50%; background: url(/app-icon.png) center / cover; }
+.gs-msg { justify-self: start; max-width: 88%; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: #fff; font-size: 13px; color: var(--ink-2); box-shadow: 0 4px 14px -10px rgba(0,0,0,.3); }
+.gs-msg.me { justify-self: end; display: flex; align-items: center; gap: 8px; border-radius: 14px 4px 14px 14px; background: #5b3f9a; color: #fff; }
+.gs-msg.me small { font-size: 11px; opacity: .75; }
+.gs-play { width: 0; height: 0; border-left: 8px solid #fff; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.gs-wave { display: flex; align-items: center; gap: 2px; height: 26px; }
+.gs-wave i { width: 2.5px; border-radius: 2px; background: rgba(255,255,255,.85); }
+.gs-tgbtns { display: flex; gap: 6px; margin-top: 8px; }
+.gs-tgbtns span { flex: 1; text-align: center; padding: 6px 0; border-radius: 8px; background: var(--panel); font-size: 12.5px; color: var(--ink-2); border: 1px solid transparent; }
+
+/* Claude */
+.gs-input { display: flex; align-items: center; gap: 10px; width: min(380px, 100%); padding: 12px 12px 12px 16px; }
+.gs-type { flex: 1; overflow: hidden; white-space: nowrap; font-size: 13.5px; color: var(--ink); max-width: 0; opacity: 1 !important; translate: none !important; }
+.gs-type.on { max-width: 100%; transition: max-width 1300ms steps(28); }
+.gs-send { flex: none; width: 26px; height: 26px; border-radius: 8px; background: #c96442; }
+.gs-tool { display: flex; align-items: center; gap: 7px; margin: 0; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.7); font-size: 12px; color: var(--ink-2); }
+.gs-tool img { border-radius: 4px; }
+.gs-answer { width: min(380px, 100%); padding: 12px 16px; font-size: 13.5px; color: var(--ink-2); }
+.gs-answer p { margin: 0 0 6px; color: var(--ink); }
+.gs-answer ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+@media (max-width: 640px) { .gs { zoom: .88; } }
+@media (prefers-reduced-motion: reduce) { .gs *, .gs-type.on { animation: none !important; transition: none !important; } }
+:root[data-motion='calm'] .gs * { animation: none !important; transition: none !important; }

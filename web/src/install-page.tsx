@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { t } from './i18n';
 import { Cmd, INSTALL_CMD, INSTALL_CMD_MAC, Plushie } from './site';
+import { GUIDES, guideTitle } from './guides';
 import { HetznerSetup } from './hetzner';
 
-/* /installieren: Anleitung zum Selbst-Hosten. Oben ein Terminal, das die Installation vorspielt, und „Lass deine KI das machen“
+/* /install: Anleitung zum Selbst-Hosten. Oben ein Terminal, das die Installation vorspielt, und „Lass deine KI das machen“
    (kopiert einen fertigen Prompt). Darunter der Weg in drei Schritten, die Wahl Hetzner/Server/Mac, Extras als Karten, Hilfe.
    Abschnitte blenden beim Scrollen ein (data-reveal); bei reduzierter Bewegung steht alles sofort da. */
 
@@ -12,14 +13,14 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || doc
 /** Prompt für ChatGPT, Claude & Co.: genug Wissen, um durch die Installation zu führen, und klare Grenzen. */
 function aiPrompt() {
   return [
-    t('Hilf mir, Plush selbst zu hosten (Anleitung: https://useplush.com/installieren). Plush ist ein KI-Team, das auf meinem eigenen Server oder Mac läuft.'),
+    t('Hilf mir, Plush selbst zu hosten (Anleitung: https://useplush.com/install). Plush ist ein KI-Team, das auf meinem eigenen Server oder Mac läuft.'),
     '',
     t('Was du wissen musst:'),
     `- ${t('Server mit Ubuntu 24.04 oder Debian 12, mindestens 2 Kerne und 4 GB RAM:')} ${INSTALL_CMD}`,
     `- ${t('Mac mit Docker Desktop:')} ${INSTALL_CMD_MAC}`,
     `- ${t('Das Skript installiert Docker, fragt nach der Adresse (ohne eigene Domain gibt es eine <IP>.sslip.io-Adresse) und startet Plush mit HTTPS.')}`,
     `- ${t('Ohne Terminal geht es auch per Klick bei Hetzner direkt auf der Anleitungsseite, dafür reicht ein Hetzner-API-Token.')}`,
-    `- ${t('Danach im Browser: erstes Konto anlegen (wird Admin), Lizenzschlüssel eintragen (kaufen auf https://useplush.com/lizenz), Claude verbinden mit dem Token aus „claude setup-token“ auf meinem eigenen Rechner oder mit einem API-Key von console.anthropic.com.')}`,
+    `- ${t('Danach im Browser: erstes Konto anlegen (wird Admin), Lizenzschlüssel eintragen (kaufen auf https://useplush.com/license), Claude verbinden mit dem Token aus „claude setup-token“ auf meinem eigenen Rechner oder mit einem API-Key von console.anthropic.com.')}`,
     `- ${t('Bedienen auf dem Server: sudo plush update | logs | restart | passwort <E-Mail>. Einstellungen stehen in /opt/plush/.env.')}`,
     `- ${t('Optional: COMPOSIO_API_KEY für Apps, RESEND_API_KEY + AGENT_MAIL_DOMAIN + RESEND_WEBHOOK_SECRET für Agenten-Mail. Twilio für Anrufe wird in Plush selbst eingetragen.')}`,
     '',
@@ -109,6 +110,14 @@ const PATHS: { id: Path; title: string; sub: string; badge?: string; color: stri
   { id: 'mac', title: t('Auf dem Mac'), sub: t('Mit Docker Desktop. Läuft, solange der Mac an ist.'), color: 'rose' },
 ];
 
+const GUIDE_SUB: Record<string, string> = {
+  'phone-calls': t('Bei Freigaben klingelt dein Handy, über dein Twilio-Konto'),
+  'agent-email': t('Eigene Adresse pro Agent über dein Resend-Konto'),
+  'connect-apps': t('Gmail, Notion, Slack und rund 170 weitere über Composio'),
+  telegram: t('Aufträge und Freigaben per Telegram, mit eigenem Bot'),
+  'connect-claude': t('Plush aus claude.ai oder Claude Code steuern'),
+};
+
 function Extra({ id, color, title, text, children }: { id: string; color: string; title: string; text: string; children: ReactNode }) {
   return (
     <details className="ip-extra" id={id}>
@@ -158,7 +167,7 @@ export function InstallPage() {
         <Reveal className="sec-head"><p className="kicker">{t('So läuft’s')}</p><h2>{t('Drei Schritte, dann arbeitet dein Team')}</h2></Reveal>
         <ol className="ip-flow">
           {[
-            { c: 'amber', h: t('Lizenz holen'), p: t('Einmal 10 €, lebenslang. Der Schlüssel kommt sofort.'), a: <a href="/lizenz">{t('Zur Lizenz')}</a> },
+            { c: 'amber', h: t('Lizenz holen'), p: t('Einmal 10 €, lebenslang. Der Schlüssel kommt sofort.'), a: <a href="/license">{t('Zur Lizenz')}</a> },
             { c: 'sky', h: t('Installieren'), p: t('Per Klick bei Hetzner, mit einem Befehl auf deinem Server oder auf dem Mac.'), a: <a href="#wege">{t('Weg wählen')}</a> },
             { c: 'mint', h: t('Einrichten'), p: t('Konto anlegen, Schlüssel eintragen, Claude verbinden. Plush schlägt dir passende Agenten vor.'), a: <a href="#einrichten">{t('Was dich erwartet')}</a> },
           ].map((s, i) => (
@@ -239,33 +248,16 @@ export function InstallPage() {
 
       {/* ---------- Extras ---------- */}
       <section className="band"><div className="frame ip-sec">
-        <Reveal className="sec-head"><p className="kicker">{t('Optional')}</p><h2>{t('Mehr, wenn du willst')}</h2><p className="ip-sub">{t('Ausführlich, mit Telegram und Claude:')} <a href="/anleitungen">{t('alle Anleitungen')}</a></p></Reveal>
+        <Reveal className="sec-head"><p className="kicker">{t('Optional')}</p><h2>{t('Mehr, wenn du willst')}</h2><p className="ip-sub">{t('Jede Karte führt zu einer Anleitung Schritt für Schritt.')}</p></Reveal>
         <Reveal className="ip-extras">
-          <Extra id="apps" color="lime" title={t('Apps verbinden')} text={t('Gmail, Notion, Slack und rund 170 weitere über Composio')}>
-            <p>{t('Gmail, Google Kalender, Notion, Slack und rund 170 weitere Dienste verbindet Plush über Composio. Dafür brauchst du einen eigenen Key von composio.dev. Trag ihn auf dem Server ein und starte Plush neu:')}</p>
-            <Cmd>sudo nano /opt/plush/.env</Cmd>
-            <p>{t('Dort COMPOSIO_API_KEY= ausfüllen, speichern, dann:')}</p>
-            <Cmd>sudo plush restart</Cmd>
-            <p className="ip-guide-link"><a href="/anleitungen/apps-verbinden">{t('Ausführliche Anleitung')} →</a></p>
-          </Extra>
-          <Extra id="mail" color="sky" title={t('E-Mail für Agenten')} text={t('Eigene Adresse pro Agent über dein Resend-Konto')}>
-            <p>{t('Jeder Agent kann eine eigene Adresse bekommen, etwa lisa@agenten.firma.de, und darüber Mails empfangen und mit deiner Freigabe senden. Dafür brauchst du ein eigenes Konto bei resend.com und eine Domain oder Subdomain, deren DNS du ändern kannst.')}</p>
-            <ol className="doc-list">
-              <li>{t('In Resend die Domain hinzufügen, Senden und Empfangen einschalten und die angezeigten DNS-Einträge bei deinem Domain-Anbieter setzen.')}</li>
-              <li>{t('In Resend unter Webhooks einen Webhook für eingehende Mails (email.received) auf diese Adresse anlegen:')} <code>https://plush.firma.de/api/mail/inbound</code></li>
-              <li>{t('Einen API-Key anlegen und das Signing Secret des Webhooks kopieren.')}</li>
-              <li>{t('Alle drei Werte auf dem Server eintragen: RESEND_API_KEY, AGENT_MAIL_DOMAIN (die Domain aus Schritt 1) und RESEND_WEBHOOK_SECRET. Dann neu starten:')}</li>
-            </ol>
-            <Cmd>sudo nano /opt/plush/.env</Cmd>
-            <Cmd>sudo plush restart</Cmd>
-            <p className="note">{t('Fehlt einer der drei Werte, bleibt die Agenten-Mail einfach aus. Postfächer wie Gmail kannst du unabhängig davon über Apps verbinden.')}</p>
-            <p className="ip-guide-link"><a href="/anleitungen/agenten-mail">{t('Ausführliche Anleitung')} →</a></p>
-          </Extra>
-          <Extra id="anrufe" color="clay" title={t('Anrufe bei Freigaben')} text={t('Plush ruft dich an, über dein Twilio-Konto')}>
-            <p>{t('Plush kann dich anrufen, wenn eine Freigabe wartet. Dafür brauchst du ein eigenes Konto bei twilio.com. Account SID, Auth Token und Nummer trägst du direkt in Plush in den Einstellungen bei „Bei Freigaben anrufen“ ein, auf dem Server ist nichts zu tun.')}</p>
-            <p className="note">{t('Anrufe gehen nur, wenn Plush aus dem Internet erreichbar ist, also auf einem Server. Auf dem Mac (localhost) erreicht Twilio Plush nicht.')}</p>
-            <p className="ip-guide-link"><a href="/anleitungen/anrufe">{t('Ausführliche Anleitung')} →</a></p>
-          </Extra>
+          {/* Die Anleitungen selbst stehen unter /guides (guides.tsx); hier nur die Karten dorthin. */}
+          {GUIDES.map((g) => (
+            <a key={g.slug} className="ip-extra ip-guide" id={g.slug} href={`/guides/${g.slug}`}>
+              <Plushie color={g.color} size={40} wave={false} />
+              <span className="ip-extra-h"><b>{guideTitle(g)}</b><small>{GUIDE_SUB[g.slug]}</small></span>
+              <span className="ip-go" aria-hidden="true">→</span>
+            </a>
+          ))}
           <Extra id="apps-mobil" color="rose" title={t('Am Handy und am Mac')} text={t('Im Browser oder als App auf dem Home-Bildschirm')}>
             <p>{t('Plush läuft in jedem Browser. Auf dem iPhone kannst du es über „Teilen → Zum Home-Bildschirm“ wie eine App ablegen. Die Mac- und iPhone-App sind noch nicht öffentlich erhältlich.')}</p>
           </Extra>

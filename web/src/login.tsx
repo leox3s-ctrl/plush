@@ -354,7 +354,7 @@ function LicenseWall({ lock, email }: { lock: LicenseT; email?: string }) {
     );
     const back = old && <p className="auth-hint">{cur.lastVersion
       ? <>{t('Oder zurück auf deine bisherige Version, die unbefristet weiterläuft. Auf dem Server:')} <code>sudo plush version {cur.lastVersion.slice(0, 40)}</code></>
-      : t('Oder zurück auf deine bisherige Version, die unbefristet weiterläuft: auf dem Server mit sudo plush version <commit> (Anleitung auf useplush.com/installieren).')}</p>;
+      : t('Oder zurück auf deine bisherige Version, die unbefristet weiterläuft: auf dem Server mit sudo plush version <commit> (Anleitung auf useplush.com/install).')}</p>;
     return (
       <Shell title={old ? t('Update-Jahr abgelaufen') : t('Lizenzschlüssel eintragen')} sub={old
         ? t('Deine Lizenz enthält Updates bis {date}. Diese Version ist danach erschienen. Mit einem neuen Schlüssel ({price}) bekommst du ein weiteres Jahr Updates.', { date: until, price })

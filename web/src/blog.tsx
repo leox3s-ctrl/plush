@@ -13,7 +13,7 @@ type Post = { slug: string; date: string; color: string; scene: Scene; title: Te
 
 export const POSTS: Post[] = [
   {
-    slug: 'erst-fragen',
+    slug: 'ask-first',
     date: '2026-11-29',
     color: 'teal',
     scene: 'ask',
@@ -52,7 +52,7 @@ export const POSTS: Post[] = [
     },
   },
   {
-    slug: 'bei-dir-nicht-bei-uns',
+    slug: 'runs-on-your-server',
     date: '2026-11-27',
     color: 'sun',
     scene: 'server',
@@ -93,7 +93,7 @@ export const POSTS: Post[] = [
     },
   },
   {
-    slug: 'sprachnachrichten',
+    slug: 'voice-messages',
     date: '2026-11-25',
     color: 'rose',
     scene: 'voice',
@@ -316,7 +316,7 @@ function Article({ post }: { post: Post }) {
       <div className="blog-body"><Body lines={en ? post.body.en : post.body.de} /></div>
       <aside className="blog-end">
         <p>{en ? 'Want to try it?' : 'Lust, es auszuprobieren?'}</p>
-        <a className="btn dark" href="/installieren">{en ? 'Get started' : 'Loslegen'}</a>
+        <a className="btn dark" href="/install">{en ? 'Get started' : 'Loslegen'}</a>
       </aside>
       {next !== post && <p className="blog-next">{en ? 'Next' : 'Weiter'}: <a href={`/blog/${next.slug}`}>{pick(next.title)}</a></p>}
     </div></article>

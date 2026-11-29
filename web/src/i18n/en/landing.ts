@@ -3,6 +3,7 @@ import type { Dict } from "../core";
 /** Englisch für web/src/landing.tsx. Schlüssel = deutscher Text genau wie im Code. */
 const en: Dict = {
   'Anleitungen': 'Guides',
+  'Installieren': 'Install',
   'Auf einen Blick': 'At a glance',
   'Freigabe pro Aktion': 'Approval per action',
   '14 Tage kostenlos': '14 days free',

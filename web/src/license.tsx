@@ -13,7 +13,7 @@ export const date = (ts: number) => new Date(ts).toLocaleDateString(locale, { da
  * Adressen von selbst im Browser und bleiben stehen, deshalb fragt die Sperrseite danach regelmäßig nach (useLicense).
  */
 /** Kaufseite für selbst gehostete Server: Dort gibt es nach der Zahlung den Lizenzschlüssel. */
-export const BUY_URL = 'https://useplush.com/lizenz';
+export const BUY_URL = 'https://useplush.com/license';
 
 /** Lizenzschlüssel eintragen (selbst gehostet, nur Admins). */
 export const sendLicenseKey = (key: string) => call<LicenseT>('POST', '/license/key', { key });

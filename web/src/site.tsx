@@ -3,7 +3,7 @@ import { t, lang } from './i18n';
 import { legalReady } from './legal';
 import { KEY_HANDOFF } from './hetzner';
 
-/* Selbst hosten auf useplush.com: Lizenz kaufen (/lizenz), Anleitung (/installieren) und „Mit deinem Plush verbinden“.
+/* Selbst hosten auf useplush.com: Lizenz kaufen (/license), Anleitung (/install) und „Mit deinem Plush verbinden“.
    Plush läuft beim Kunden (Docker-Image, web/public/install.sh), diese Seiten verkaufen nur den Schlüssel und zeigen den Weg. */
 
 export const INSTALL_CMD = 'curl -fsSL https://useplush.com/install.sh | sudo bash';
@@ -66,7 +66,7 @@ export function Connect({ close, brand }: { close: () => void; brand: ReactNode 
         <button className="btn relief block lg" disabled={!addr.trim()}>{t('Verbinden')}</button>
       </form>
       {list.length > 0 && <div className="recent"><p>{t('Zuletzt verbunden')}</p>{list.map((o) => <button key={o} type="button" onClick={() => go(o)}>{o.replace(/^https?:\/\//, '')}</button>)}</div>}
-      <p className="alt">{t('Noch kein Plush?')} <a href="/installieren">{t('So installierst du es')}</a></p>
+      <p className="alt">{t('Noch kein Plush?')} <a href="/install">{t('So installierst du es')}</a></p>
     </div>
   );
 }
@@ -132,7 +132,7 @@ export function Confetti() {
   return done ? null : <canvas ref={ref} className="confetti" aria-hidden="true" />;
 }
 
-// ---------- /lizenz: kaufen und Schlüssel abholen ----------
+// ---------- /license: kaufen und Schlüssel abholen ----------
 
 type KeyState = { state: 'paid'; key: string; email?: string } | { state: 'open' | 'expired' } | { error: string };
 
@@ -157,7 +157,7 @@ export function LicensePage() {
   const buy = () => { setBusy(true); setErr(''); buyLicense().catch((e: Error) => { setErr(e.message); setBusy(false); }); };
   const save = (key: string) => {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([`${t('Plush-Lizenzschlüssel')}\n\n${key}\n\n${t('Eintragen: Plush öffnen → Lizenzschlüssel eintragen.')}\n${t('Anleitung: {url}', { url: 'https://useplush.com/installieren' })}\n`], { type: 'text/plain' }));
+    a.href = URL.createObjectURL(new Blob([`${t('Plush-Lizenzschlüssel')}\n\n${key}\n\n${t('Eintragen: Plush öffnen → Lizenzschlüssel eintragen.')}\n${t('Anleitung: {url}', { url: 'https://useplush.com/install' })}\n`], { type: 'text/plain' }));
     a.download = t('plush-lizenz.txt'); a.click();
   };
 
@@ -176,7 +176,7 @@ export function LicensePage() {
         </div>
         <p className="lede">{t('Er gilt unbefristet für eine Plush-Installation, Updates sind ein Jahr lang inklusive. Speicher ihn gut ab: Diese Seite ist der einzige Ort, an dem er steht.')}</p>
         <Cmd>{res.key}</Cmd>
-        <div className="cta"><button className="btn light" onClick={() => save(res.key)}>{t('Als Datei speichern')}</button><a className="btn dark" href="/installieren">{t('Weiter zur Installation')}</a></div>
+        <div className="cta"><button className="btn light" onClick={() => save(res.key)}>{t('Als Datei speichern')}</button><a className="btn dark" href="/install">{t('Weiter zur Installation')}</a></div>
         {res.email && <p className="note">{t('Gekauft mit {email}. Die Quittung kommt von Polar per Mail.', { email: res.email })}</p>}
       </>}
     </div></section>
@@ -192,10 +192,10 @@ export function LicensePage() {
           {err && <p className="note err-text">{err}</p>}
           <div className="cta lic-rise" style={{ '--i': 3 } as CSSProperties}>
             <button className="btn dark lic-buy" onClick={buy} disabled={busy}>{busy ? t('Einen Moment …') : <>{t('Lizenz für 10 € kaufen')} <span className="arrow">→</span></>}</button>
-            <a className="btn light" href="/installieren">{t('Erst die Anleitung lesen')}</a>
+            <a className="btn light" href="/install">{t('Erst die Anleitung lesen')}</a>
           </div>
           <p className="lic-safe lic-rise" style={{ '--i': 4 } as CSSProperties}>{t('Sicher bezahlt über Polar · Schlüssel sofort auf dieser Seite')}</p>
-          {legalReady && <p className="lic-safe lic-terms">{t('Mit dem Kauf gelten unsere')} <a href="/lizenzbedingungen">{t('Lizenzbedingungen')}</a>. {t('Verkäufer und Rechnungssteller ist Polar.')}</p>}
+          {legalReady && <p className="lic-safe lic-terms">{t('Mit dem Kauf gelten unsere')} <a href="/terms">{t('Lizenzbedingungen')}</a>. {t('Verkäufer und Rechnungssteller ist Polar.')}</p>}
         </div>
         <LicenseCard />
       </div>
@@ -259,4 +259,4 @@ function LicenseCard() {
   );
 }
 
-// /installieren steht in install-page.tsx.
+// /install steht in install-page.tsx.

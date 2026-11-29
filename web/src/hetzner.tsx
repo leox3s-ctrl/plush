@@ -9,7 +9,7 @@ import { t, lang } from './i18n';
 
 const API = 'https://api.hetzner.cloud/v1';
 const SAVED = 'plush-hetzner';
-export const KEY_HANDOFF = 'plush-key'; // /lizenz legt den frisch gekauften Schlüssel hier ab (sessionStorage)
+export const KEY_HANDOFF = 'plush-key'; // /license legt den frisch gekauften Schlüssel hier ab (sessionStorage)
 const KEY_RE = /^PLUSH1\.[A-Za-z0-9._~-]+$/;
 
 type Loc = { name: string; city: string; country: string };
@@ -242,7 +242,7 @@ function Progress({ s, rootPw, reset }: { s: Saved; rootPw: string; reset: () =>
       rootPw ? `${t('Root-Passwort (nur für die Hetzner-Konsole):')} ${rootPw}` : noPw,
       '', t('Erste Schritte: Adresse öffnen, erstes Konto anlegen (wird Admin), Lizenzschlüssel eintragen, Claude verbinden.'),
       t('Server verwalten oder löschen: https://console.hetzner.cloud'),
-      t('Anleitung: {url}', { url: 'https://useplush.com/installieren' }), '',
+      t('Anleitung: {url}', { url: 'https://useplush.com/install' }), '',
     ];
     const el = document.createElement('a');
     el.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/plain' }));

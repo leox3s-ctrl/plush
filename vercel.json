@@ -3,29 +3,101 @@
   "buildCommand": "vite build",
   "outputDirectory": "web/dist",
   "framework": null,
-  "rewrites": [
+  "redirects": [
     {
-      "source": "/lizenzbedingungen",
-      "destination": "/index.html"
+      "source": "/anleitungen/anrufe",
+      "destination": "/guides/phone-calls",
+      "permanent": true
     },
     {
-      "source": "/datenschutz",
-      "destination": "/index.html"
+      "source": "/anleitungen/agenten-mail",
+      "destination": "/guides/agent-email",
+      "permanent": true
     },
     {
-      "source": "/impressum",
-      "destination": "/index.html"
+      "source": "/anleitungen/apps-verbinden",
+      "destination": "/guides/connect-apps",
+      "permanent": true
     },
     {
-      "source": "/lizenz",
-      "destination": "/index.html"
+      "source": "/anleitungen/claude-verbinden",
+      "destination": "/guides/connect-claude",
+      "permanent": true
     },
     {
-      "source": "/anleitungen",
-      "destination": "/index.html"
+      "source": "/blog/erst-fragen",
+      "destination": "/blog/ask-first",
+      "permanent": true
+    },
+    {
+      "source": "/blog/bei-dir-nicht-bei-uns",
+      "destination": "/blog/runs-on-your-server",
+      "permanent": true
+    },
+    {
+      "source": "/blog/sprachnachrichten",
+      "destination": "/blog/voice-messages",
+      "permanent": true
     },
     {
       "source": "/anleitungen/:slug",
+      "destination": "/guides/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/lizenzbedingungen",
+      "destination": "/terms",
+      "permanent": true
+    },
+    {
+      "source": "/installieren",
+      "destination": "/install",
+      "permanent": true
+    },
+    {
+      "source": "/anleitungen",
+      "destination": "/guides",
+      "permanent": true
+    },
+    {
+      "source": "/impressum",
+      "destination": "/imprint",
+      "permanent": true
+    },
+    {
+      "source": "/datenschutz",
+      "destination": "/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/lizenz",
+      "destination": "/license",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/terms",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/imprint",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/license",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/guides",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/guides/:slug",
       "destination": "/index.html"
     },
     {
@@ -37,7 +109,7 @@
       "destination": "/index.html"
     },
     {
-      "source": "/installieren",
+      "source": "/install",
       "destination": "/index.html"
     },
     {

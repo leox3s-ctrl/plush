@@ -1,17 +1,18 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/install-page.tsx (/installieren). */
+/** Englisch für web/src/install-page.tsx (/install). */
 const en: Dict = {
-  'Ausführliche Anleitung': 'Step-by-step guide',
-  'Ausführlich, mit Telegram und Claude:': 'In detail, including Telegram and Claude:',
-  'alle Anleitungen': 'all guides',
-  'Hilf mir, Plush selbst zu hosten (Anleitung: https://useplush.com/installieren). Plush ist ein KI-Team, das auf meinem eigenen Server oder Mac läuft.': 'Help me self-host Plush (guide: https://useplush.com/installieren). Plush is an AI team that runs on my own server or Mac.',
+  'Bei Freigaben klingelt dein Handy, über dein Twilio-Konto': 'Your phone rings when an approval waits, through your Twilio account',
+  'Jede Karte führt zu einer Anleitung Schritt für Schritt.': 'Each card opens a step-by-step guide.',
+  'Aufträge und Freigaben per Telegram, mit eigenem Bot': 'Tasks and approvals on Telegram, with your own bot',
+  'Plush aus claude.ai oder Claude Code steuern': 'Control Plush from claude.ai or Claude Code',
+  'Hilf mir, Plush selbst zu hosten (Anleitung: https://useplush.com/install). Plush ist ein KI-Team, das auf meinem eigenen Server oder Mac läuft.': 'Help me self-host Plush (guide: https://useplush.com/install). Plush is an AI team that runs on my own server or Mac.',
   'Was du wissen musst:': 'What you need to know:',
   'Server mit Ubuntu 24.04 oder Debian 12, mindestens 2 Kerne und 4 GB RAM:': 'Server with Ubuntu 24.04 or Debian 12, at least 2 cores and 4 GB RAM:',
   'Mac mit Docker Desktop:': 'Mac with Docker Desktop:',
   'Das Skript installiert Docker, fragt nach der Adresse (ohne eigene Domain gibt es eine <IP>.sslip.io-Adresse) und startet Plush mit HTTPS.': 'The script installs Docker, asks for the address (without your own domain you get an <IP>.sslip.io address) and starts Plush with HTTPS.',
   'Ohne Terminal geht es auch per Klick bei Hetzner direkt auf der Anleitungsseite, dafür reicht ein Hetzner-API-Token.': 'Without a terminal, it also works with one click on Hetzner right on the guide page; a Hetzner API token is all it takes.',
-  'Danach im Browser: erstes Konto anlegen (wird Admin), Lizenzschlüssel eintragen (kaufen auf https://useplush.com/lizenz), Claude verbinden mit dem Token aus „claude setup-token“ auf meinem eigenen Rechner oder mit einem API-Key von console.anthropic.com.': 'Then in the browser: create the first account (becomes admin), enter the license key (buy at https://useplush.com/lizenz), connect Claude with the token from “claude setup-token” on my own computer or with an API key from console.anthropic.com.',
+  'Danach im Browser: erstes Konto anlegen (wird Admin), Lizenzschlüssel eintragen (kaufen auf https://useplush.com/license), Claude verbinden mit dem Token aus „claude setup-token“ auf meinem eigenen Rechner oder mit einem API-Key von console.anthropic.com.': 'Then in the browser: create the first account (becomes admin), enter the license key (buy at https://useplush.com/license), connect Claude with the token from “claude setup-token” on my own computer or with an API key from console.anthropic.com.',
   'Bedienen auf dem Server: sudo plush update | logs | restart | passwort <E-Mail>. Einstellungen stehen in /opt/plush/.env.': 'On the server: sudo plush update | logs | restart | passwort <email>. Settings live in /opt/plush/.env.',
   'Optional: COMPOSIO_API_KEY für Apps, RESEND_API_KEY + AGENT_MAIL_DOMAIN + RESEND_WEBHOOK_SECRET für Agenten-Mail. Twilio für Anrufe wird in Plush selbst eingetragen.': 'Optional: COMPOSIO_API_KEY for apps, RESEND_API_KEY + AGENT_MAIL_DOMAIN + RESEND_WEBHOOK_SECRET for agent email. Twilio for calls is entered in Plush itself.',
   'So gehst du vor:': 'How to proceed:',

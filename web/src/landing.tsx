@@ -14,8 +14,8 @@ import { Datenschutz, Impressum, Lizenzbedingungen, legalReady } from './legal';
 
 /* Öffentliche Startseite (seit 29.11. heller Stil mit Haarlinien und Kreuzen, EB Garamond + Geist, beide lokal):
    Freigabe-Karte mit Plüsch-Agent, Warum, Freiraum, Abläufe, Start, Datenschutz, Preise, FAQ.
-   Seit 29.11. hosten Kunden Plush selbst: „Loslegen“ führt zur Anleitung (/installieren), „Verbinden“ zum eigenen Server,
-   der Kauf läuft über /lizenz (site.tsx, api/license.ts). Die Supabase-Anmeldung (Auth) bleibt nur für alte Links. */
+   Seit 29.11. hosten Kunden Plush selbst: „Loslegen“ führt zur Anleitung (/install), „Verbinden“ zum eigenen Server,
+   der Kauf läuft über /license (site.tsx, api/license.ts). Die Supabase-Anmeldung (Auth) bleibt nur für alte Links. */
 
 const APP = '/app';
 const MIN = 8;
@@ -688,7 +688,7 @@ function Landing() {
     void sb?.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
     const h = location.hash;
     if (h === '#anmelden' || h === '#verbinden') connect();
-    if (h === '#registrieren') location.replace('/installieren');
+    if (h === '#registrieren') location.replace('/install');
   }, []);
 
   useEffect(() => {
@@ -717,19 +717,19 @@ function Landing() {
           <a href={page ? '/' : '#'} className="home" aria-label={t('Plush, nach oben')}><Brand /></a>
           <nav aria-label={t('Seiten')}>
             <a href="/#funktionen">{t('Funktionen')}</a>
-            <a href="/#preise">{t('Preise')}</a><a href="/installieren">{t('Anleitung')}</a><a href="/blog">Blog</a>
+            <a href="/#preise">{t('Preise')}</a><a href="/install">{t('Installieren')}</a><a href="/guides">{t('Anleitungen')}</a><a href="/blog">Blog</a>
           </nav>
           <div className="top-cta">
             <LangSwitch />
             {signedIn ? <a className="btn dark sm" href={APP}>{t('Zur App')}</a> : <>
               <button className="btn light sm" type="button" onClick={connect}>{t('Verbinden')}</button>
-              <a className="btn dark sm" href="/installieren">{t('Loslegen')}</a>
+              <a className="btn dark sm" href="/install">{t('Loslegen')}</a>
             </>}
           </div>
         </div>
       </header>
 
-      {page === '/blog' || page.startsWith('/blog/') ? <main id="inhalt"><BlogPage path={page} /></main> : page === '/anleitungen' || page.startsWith('/anleitungen/') ? <main id="inhalt"><GuidesPage path={page} /></main> : page === '/lizenz' || page === '/installieren' || page === '/impressum' || page === '/datenschutz' || page === '/lizenzbedingungen' ? <main id="inhalt">{page === '/lizenz' ? <LicensePage /> : page === '/installieren' ? <InstallPage /> : page === '/impressum' ? <Impressum /> : page === '/datenschutz' ? <Datenschutz /> : <Lizenzbedingungen />}</main> : <main id="inhalt">
+      {page === '/blog' || page.startsWith('/blog/') ? <main id="inhalt"><BlogPage path={page} /></main> : page === '/guides' || page.startsWith('/guides/') ? <main id="inhalt"><GuidesPage path={page} /></main> : page === '/license' || page === '/install' || page === '/imprint' || page === '/privacy' || page === '/terms' ? <main id="inhalt">{page === '/license' ? <LicensePage /> : page === '/install' ? <InstallPage /> : page === '/imprint' ? <Impressum /> : page === '/privacy' ? <Datenschutz /> : <Lizenzbedingungen />}</main> : <main id="inhalt">
         <section className="band hero" aria-labelledby="h-hero">
           <div className="frame">
             {/* Breit: Aussage links, Live-Demo rechts, beides im ersten Bildschirm. Schmal: untereinander. */}
@@ -739,7 +739,7 @@ function Landing() {
                 <h1 id="h-hero">{t('Routine, die liegen bleibt.')}<br /><em>{t('Erledigt, wenn du nickst.')}</em></h1>
                 <p className="lede">{t('Agenten, die Verträge im Blick behalten, Treffen planen und Anfragen beantworten, privat genauso wie im Job. Alles, was nach außen geht, braucht anfangs deine Freigabe, und Plush läuft auf deinem eigenen Server.')}</p>
                 <div className="cta">
-                  <a className="btn dark" href="/installieren">{t('Loslegen')}</a>
+                  <a className="btn dark" href="/install">{t('Loslegen')}</a>
                   <a className="btn light" href="#preise">{t('Preise ansehen')}</a>
                 </div>
                 <ul className="facts" aria-label={t('Auf einen Blick')}>
@@ -818,7 +818,7 @@ function Landing() {
               <div className="end-card">
                 <h2 id="h-end">{t('Fang mit einer Sache an,')}<br /><em>{t('die dich nervt.')}</em></h2>
                 <p>{t('Ein Agent, ein Ablauf: Kündigungen, Termine, Anfragen. Du gibst frei, und er lernt mit jeder Antwort dazu.')}</p>
-                <a className="btn" href="/installieren" onPointerEnter={() => setEndHappy(true)} onPointerLeave={() => setEndHappy(false)}
+                <a className="btn" href="/install" onPointerEnter={() => setEndHappy(true)} onPointerLeave={() => setEndHappy(false)}
                   onFocus={() => setEndHappy(true)} onBlur={() => setEndHappy(false)}>{t('Loslegen')}</a>
               </div>
             </div>
@@ -830,8 +830,8 @@ function Landing() {
         <div className="foot-in">
           <span className="foot-brand">{'plush'} · © {new Date().getFullYear()}</span>
           <nav aria-label={t('Fußzeile')}>
-            <a href="/#funktionen">{t('Funktionen')}</a><a href="/#preise">{t('Preise')}</a><a href="/installieren">{t('Anleitung')}</a><a href="/anleitungen">{t('Anleitungen')}</a><a href="/blog">Blog</a><a href="/lizenz">{t('Lizenz')}</a>
-            {legalReady && <><a href="/impressum">{t('Impressum')}</a><a href="/datenschutz">{t('Datenschutz')}</a><a href="/lizenzbedingungen">{t('Lizenzbedingungen')}</a></>}
+            <a href="/#funktionen">{t('Funktionen')}</a><a href="/#preise">{t('Preise')}</a><a href="/install">{t('Installieren')}</a><a href="/guides">{t('Anleitungen')}</a><a href="/blog">Blog</a><a href="/license">{t('Lizenz')}</a>
+            {legalReady && <><a href="/imprint">{t('Impressum')}</a><a href="/privacy">{t('Datenschutz')}</a><a href="/terms">{t('Lizenzbedingungen')}</a></>}
             {signedIn ? <a href={APP}>{t('Zur App')}</a> : <button type="button" className="foot-link" onClick={connect}>{t('Verbinden')}</button>}
           </nav>
         </div>

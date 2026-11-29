@@ -2,7 +2,7 @@
  * Lizenzverkauf auf useplush.com (Vercel-Funktionen): einmal 10 €, dafür ein Schlüssel für die eigene Installation.
  * Bezahlt wird über Polar (polar.sh). Polar ist Händler (Merchant of Record): Umsatzsteuer und Rechnung laufen dort.
  * Der Schlüssel ist PLUSH1.<daten>.<Ed25519-Signatur>; geprüft wird er offline in server/selfhost.ts.
- * POST /api/license {lang?}            → { url } der Polar-Bezahlseite, danach /lizenz?checkout_id=…
+ * POST /api/license {lang?}            → { url } der Polar-Bezahlseite, danach /license?checkout_id=…
  * GET  /api/license?checkout_id=<uuid> → { state, key, email }, sobald Polar den Kauf als bezahlt meldet.
  * Env bei Vercel: POLAR_ACCESS_TOKEN (Organization Access Token, checkouts:write), POLAR_PRODUCT_ID (Produkt mit 10 € einmalig),
  * PLUSH_LICENSE_PRIVATE_KEY (base64 PKCS8). Zum Testen optional POLAR_API_BASE=https://sandbox-api.polar.sh/v1.
@@ -48,7 +48,7 @@ export async function POST(req: Request) {
     if (!product) throw new Error('Der Verkauf ist noch nicht eingerichtet.');
     const s = await polar('POST', '/checkouts/', {
       products: [product],
-      success_url: `${origin}/lizenz?checkout_id={CHECKOUT_ID}`,
+      success_url: `${origin}/license?checkout_id={CHECKOUT_ID}`,
       metadata: { product: 'plush-selfhost' },
     });
     if (!s.url) throw new Error('Polar hat keine Bezahlseite geliefert.');

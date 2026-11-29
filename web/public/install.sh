@@ -6,7 +6,7 @@
 #
 # Optional vorher setzen: PLUSH_DOMAIN=plush.firma.de (sonst <IP>.sslip.io), PLUSH_LICENSE_KEY=PLUSH1.…
 # Danach: Adresse öffnen, erstes Konto anlegen (wird Admin), Lizenzschlüssel eintragen, Claude verbinden.
-# Anleitung: https://useplush.com/installieren
+# Anleitung: https://useplush.com/install
 set -euo pipefail
 
 IMAGE="${PLUSH_IMAGE:-ghcr.io/useplush/plush:latest}"
@@ -74,9 +74,9 @@ PLUSH_IMAGE=$IMAGE
 PLUSH_DATA=$DATA
 PLUSH_DOMAIN=${PLUSH_DOMAIN:-}
 PLUSH_LICENSE_KEY=${PLUSH_LICENSE_KEY:-}
-# Optional: eigener Composio-Key für ~170 Apps (Gmail, Notion, …), siehe https://useplush.com/installieren#apps
+# Optional: eigener Composio-Key für ~170 Apps (Gmail, Notion, …), siehe https://useplush.com/install#apps
 COMPOSIO_API_KEY=${COMPOSIO_API_KEY:-}
-# Optional: eigene Mailadresse für jeden Agenten über dein Resend-Konto, siehe https://useplush.com/installieren#mail
+# Optional: eigene Mailadresse für jeden Agenten über dein Resend-Konto, siehe https://useplush.com/install#mail
 # Alle drei ausfüllen, sonst bleibt die Agenten-Mail aus. Webhook in Resend: https://<deine Plush-Adresse>/api/mail/inbound
 RESEND_API_KEY=${RESEND_API_KEY:-}
 AGENT_MAIL_DOMAIN=${AGENT_MAIL_DOMAIN:-}
@@ -177,7 +177,7 @@ case "\${1:-}" in
     if [ -n "\$OLD" ] && [ "\${UNTIL:-0}" -gt 0 ] 2>/dev/null && [ "\${BUILT:-0}" -gt "\$UNTIL" ] 2>/dev/null; then
       docker tag "\$OLD" "\$PLUSH_IMAGE"
       echo "Die neue Version ist nach deinem Update-Jahr erschienen (Updates bis \$(date -d @\$UNTIL +%d.%m.%Y 2>/dev/null || date -r \$UNTIL +%d.%m.%Y))."
-      echo "Plush bleibt auf deiner Version und läuft weiter. Für neue Versionen: neuen Schlüssel auf https://useplush.com/lizenz kaufen und in Plush eintragen."
+      echo "Plush bleibt auf deiner Version und läuft weiter. Für neue Versionen: neuen Schlüssel auf https://useplush.com/license kaufen und in Plush eintragen."
       exit 0
     fi
     docker compose pull && docker pull "$COMPUTER_IMAGE" >/dev/null && docker compose up -d && docker image prune -f >/dev/null && echo "Plush ist aktuell." ;;
@@ -215,7 +215,7 @@ echo
 say "Fertig. Plush läuft unter $URL"
 cat <<TXT
   1. Adresse öffnen und das erste Konto anlegen (es wird Admin).
-  2. Lizenzschlüssel eintragen (kaufen: https://useplush.com/lizenz).
+  2. Lizenzschlüssel eintragen (kaufen: https://useplush.com/license).
   3. Claude verbinden: auf deinem Rechner "claude setup-token" ausführen und den Token einfügen.
 
   Mac- und iPhone-App: beim ersten Start diese Adresse eintragen ($URL).

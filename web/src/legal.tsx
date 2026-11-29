@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { lang } from './i18n';
 
-/* Rechtliche Seiten auf useplush.com: /impressum, /datenschutz, /lizenzbedingungen.
+/* Rechtliche Seiten auf useplush.com: /imprint, /privacy, /terms.
    Verkauft wird über Polar als Händler (Merchant of Record, api/license.ts): Polar ist Vertragspartner beim Kauf,
    stellt die Rechnung und führt die Umsatzsteuer ab. Wir regeln hier nur die Nutzung der Software.
    ENTWURF (29.11.): von Claude geschrieben, vor dem Livegang rechtlich prüfen lassen.
@@ -20,7 +20,7 @@ export const OPERATOR = {
 };
 /** Seiten verlinken, sobald Name und E-Mail stehen. */
 export const legalReady = !!(OPERATOR.name && OPERATOR.email);
-export const LEGAL_PAGES = ['/impressum', '/datenschutz', '/lizenzbedingungen'] as const;
+export const LEGAL_PAGES = ['/imprint', '/privacy', '/terms'] as const;
 
 const en = lang === 'en';
 const STAND = en ? '29 November 2026' : '29. November 2026';
@@ -57,7 +57,7 @@ function ImpressumDe() {
       <h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
       <Address />
       <h2>Verkauf</h2>
-      <p>Die Plush-Lizenz wird über Polar (polar.sh) verkauft. Polar ist dabei Händler (Merchant of Record): Polar ist dein Vertragspartner für den Kauf, wickelt die Zahlung ab, stellt die Rechnung aus und führt die Umsatzsteuer ab. Für die Nutzung der Software gelten unsere <a href="/lizenzbedingungen">Lizenzbedingungen</a>.</p>
+      <p>Die Plush-Lizenz wird über Polar (polar.sh) verkauft. Polar ist dabei Händler (Merchant of Record): Polar ist dein Vertragspartner für den Kauf, wickelt die Zahlung ab, stellt die Rechnung aus und führt die Umsatzsteuer ab. Für die Nutzung der Software gelten unsere <a href="/terms">Lizenzbedingungen</a>.</p>
       <h2>Verbraucherstreitbeilegung</h2>
       <p>Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>
     </Shell>
@@ -159,7 +159,7 @@ function ImpressumEn() {
       <h2>Responsible for content pursuant to § 18 (2) MStV</h2>
       <Address />
       <h2>Sales</h2>
-      <p>Plush licenses are sold through Polar (polar.sh). Polar acts as the merchant of record: Polar is your contractual partner for the purchase, processes the payment, issues the invoice and pays the VAT. Use of the software is governed by our <a href="/lizenzbedingungen">license terms</a>.</p>
+      <p>Plush licenses are sold through Polar (polar.sh). Polar acts as the merchant of record: Polar is your contractual partner for the purchase, processes the payment, issues the invoice and pays the VAT. Use of the software is governed by our <a href="/terms">license terms</a>.</p>
       <h2>Consumer dispute resolution</h2>
       <p>We are neither willing nor obliged to take part in dispute resolution proceedings before a consumer arbitration board.</p>
     </Shell>

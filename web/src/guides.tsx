@@ -1,9 +1,9 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject, type CSSProperties } from 'react';
 import { lang } from './i18n';
 import { Cmd } from './site';
 
-/* Ausführliche Anleitungen für die kniffligen Funktionen: /anleitungen und /anleitungen/<slug>. Seit 30.11.
-   Die Karten unter /installieren („Mehr, wenn du willst“) bleiben kurz und verlinken hierher.
+/* Ausführliche Anleitungen für die kniffligen Funktionen: /guides und /guides/<slug>. Seit 30.11.
+   Die Karten unter /install („Mehr, wenn du willst“) bleiben kurz und verlinken hierher.
    Alles hier ist aus dem Code abgelesen (server/calls.ts, agentmail.ts, composio.ts, telegram.tsx, claude.tsx, phone.tsx).
    Ändert sich dort ein Menüname, ein Feld oder eine Env-Variable, hier mitziehen. Deutsch und Englisch gemeinsam pflegen.
    Ton wie im Blog: einfach, direkt, ehrlich über Kosten und Grenzen. */
@@ -17,7 +17,7 @@ const RESTART = 'sudo plush restart';
 
 export const GUIDES: Entry[] = [
   {
-    slug: 'anrufe',
+    slug: 'phone-calls',
     color: 'clay',
     icon: 'phone',
     de: {
@@ -64,7 +64,7 @@ export const GUIDES: Entry[] = [
     },
   },
   {
-    slug: 'agenten-mail',
+    slug: 'agent-email',
     color: 'sky',
     icon: 'mail',
     de: {
@@ -111,7 +111,7 @@ export const GUIDES: Entry[] = [
     },
   },
   {
-    slug: 'apps-verbinden',
+    slug: 'connect-apps',
     color: 'lime',
     icon: 'plug',
     de: {
@@ -193,7 +193,7 @@ export const GUIDES: Entry[] = [
     },
   },
   {
-    slug: 'claude-verbinden',
+    slug: 'connect-claude',
     color: 'teal',
     icon: 'link',
     de: {
@@ -237,6 +237,8 @@ export const GUIDES: Entry[] = [
 
 const en = lang === 'en';
 const T = (e: Entry) => (en ? e.en : e.de);
+/** Für /install: Titel der Anleitung in der aktuellen Sprache. */
+export const guideTitle = (e: Entry) => T(e).title;
 
 /** Schlichte Linien-Icons, 24er Raster */
 const ICONS = {
@@ -252,6 +254,143 @@ const GIcon = ({ e }: { e: Entry }) => (
   </span>
 );
 
+/* ---------- Bewegung ----------
+   Szenen oben: eine kleine Geschichte in Schritten (useTimeline), läuft nur sichtbar und in Ruhe (1,5 s pro Schritt,
+   am Ende kurz stehen, dann von vorn). Schritte und Kästen blenden beim Scrollen ein (useReveal).
+   Reduzierte Bewegung (System oder Plush „ruhig“): alles steht sofort da, die Szene zeigt ihr letztes Bild. */
+
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'calm';
+
+function useTimeline(n: number, ref: RefObject<HTMLElement | null>, ms = 1500) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (calm()) { setStep(n); return; }
+    let vis = false, timer = 0, cur = 0;
+    const tick = () => { if (!vis) return; cur = cur >= n ? 0 : cur + 1; setStep(cur); timer = window.setTimeout(tick, cur === n ? ms * 2.6 : cur === 0 ? 700 : ms); };
+    const io = new IntersectionObserver(([e]) => { const was = vis; vis = e.isIntersecting; if (vis && !was) timer = window.setTimeout(tick, 600); if (!vis) clearTimeout(timer); }, { threshold: 0.35 });
+    if (ref.current) io.observe(ref.current);
+    return () => { io.disconnect(); clearTimeout(timer); };
+  }, [n, ms, ref]);
+  return step;
+}
+
+function useReveal(ref: RefObject<HTMLElement | null>, dep: unknown) {
+  useEffect(() => {
+    const els = ref.current?.querySelectorAll<HTMLElement>('[data-reveal]') ?? [];
+    if (calm() || !('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('in')); return; }
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' });
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, [ref, dep]);
+}
+
+const on = (s: number, i: number) => (s >= i ? ' on' : '');
+const Check = () => <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+
+/** Anruf: Handy klingelt, Ansage, Tastenfeld, die 1 wird gedrückt, freigegeben. */
+function ScenePhone({ s }: { s: number }) {
+  return (
+    <div className="gs gs-phone">
+      <div className="gs-card gs-call">
+        <div className={`gs-ring${s < 3 ? ' ringing' : ''}`}><span /><span /><span />
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">{ICONS.phone}</svg></div>
+        <div><b>Plush</b><small>{s < 3 ? (en ? 'Incoming call …' : 'Eingehender Anruf …') : (en ? 'Call · 0:24' : 'Anruf · 0:24')}</small></div>
+      </div>
+      <p className={`gs-say${on(s, 1)}`}>{en ? '“Lisa wants to send an email to FitPoint. Press 1 for yes.”' : '„Lisa möchte eine Mail an FitPoint senden. Drück die 1 für Ja.“'}</p>
+      <div className={`gs-keys${on(s, 2)}`}>
+        {[['1', en ? 'Yes' : 'Ja'], ['2', en ? 'No' : 'Nein'], ['3', en ? 'Repeat' : 'Nochmal']].map(([k, l]) => <span key={k} className={k === '1' && s >= 3 ? 'press' : ''}><b>{k}</b>{l}</span>)}
+      </div>
+      <p className={`gs-done${on(s, 4)}`}><Check />{en ? 'Approved, the email is out' : 'Freigegeben, die Mail ist raus'}</p>
+    </div>
+  );
+}
+
+/** Agenten-Mail: Postfach von Lisa, neue Mail kommt rein, Lisa schreibt einen Entwurf, Freigabe, gesendet. */
+function SceneMail({ s }: { s: number }) {
+  return (
+    <div className="gs gs-mail">
+      <div className="gs-card gs-inbox">
+        <p className="gs-addr"><span className="gs-dotc" />{en ? 'lisa@agents.yourcompany.com' : 'lisa@agenten.deinefirma.de'}</p>
+        <div className={`gs-row new${on(s, 1)}`}><i /><span><b>K. Weber</b>{en ? 'Quote for March?' : 'Angebot für März?'}</span><small>{en ? 'now' : 'jetzt'}</small></div>
+        <div className="gs-row"><i className="read" /><span><b>Lieferant Nord</b>{en ? 'Invoice 1024' : 'Rechnung 1024'}</span><small>{en ? 'Mon' : 'Mo'}</small></div>
+      </div>
+      <div className={`gs-card gs-draft${on(s, 2)}`}>
+        <p className="gs-meta">{en ? 'Lisa drafted a reply' : 'Lisa hat eine Antwort entworfen'}</p>
+        <p className="gs-line">{en ? 'Hi Ms Weber, happy to send you a quote for March …' : 'Hallo Frau Weber, gern schicke ich Ihnen ein Angebot für März …'}</p>
+        <div className="gs-btns"><span className="gs-btn">{en ? 'Edit' : 'Ändern'}</span><span className={`gs-btn dark${s >= 3 ? ' press' : ''}`}>{s >= 4 ? <><Check />{en ? 'Sent' : 'Gesendet'}</> : (en ? 'Approve' : 'Freigeben')}</span></div>
+      </div>
+    </div>
+  );
+}
+
+/** Apps: Plush in der Mitte, vier Dienste verbinden sich nacheinander. */
+function SceneApps({ s }: { s: number }) {
+  const apps: [string, string, number, number][] = [['Gmail', 'gmail', 18, 22], [en ? 'Calendar' : 'Kalender', 'googlecalendar', 82, 22], ['Notion', 'notion', 18, 78], ['Slack', 'slack', 82, 78]];
+  return (
+    <div className="gs gs-apps">
+      <svg className="gs-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {apps.map(([n, , x, y], i) => <line key={n} x1="50" y1="50" x2={x} y2={y} className={on(s, i + 1).trim()} />)}
+      </svg>
+      <span className="gs-hub"><img src="/app-icon.png" alt="" width={26} height={26} />Plush</span>
+      {apps.map(([n, logo, x, y], i) => (
+        <span key={n} className={`gs-app${on(s, i + 1)}`} style={{ left: `${x}%`, top: `${y}%` } as CSSProperties}>
+          <img src={`/logos/${logo}.png`} alt="" width={18} height={18} onError={(ev) => { (ev.currentTarget as HTMLImageElement).style.display = 'none'; }} />{n}
+          <em><Check /></em>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Telegram: Auftrag per Sprachnachricht, Bot antwortet mit Entwurf, Ja gedrückt, erledigt. */
+function SceneTelegram({ s }: { s: number }) {
+  const bars = [5, 9, 14, 8, 17, 22, 12, 19, 25, 15, 10, 20, 13, 7];
+  return (
+    <div className="gs gs-tg">
+      <div className="gs-chat">
+        <p className="gs-chat-h"><span className="gs-av" />Plush Bot<small>{en ? 'bot' : 'Bot'}</small></p>
+        <div className={`gs-msg me${on(s, 1)}`}><span className="gs-play" /><span className="gs-wave">{bars.map((h, i) => <i key={i} style={{ height: h }} />)}</span><small>0:04</small></div>
+        <div className={`gs-msg${on(s, 2)}`}>{en ? 'Cancellation for FitPoint is drafted. Send it?' : 'Kündigung an FitPoint ist fertig. Senden?'}
+          <div className="gs-tgbtns"><span className={s >= 3 ? 'press' : ''}>✓ {en ? 'Yes' : 'Ja'}</span><span>✕ {en ? 'No' : 'Nein'}</span></div>
+        </div>
+        <div className={`gs-msg${on(s, 4)}`}><Check />{en ? 'Sent. I’ll let you know when they confirm.' : 'Gesendet. Ich sag dir, wenn sie bestätigen.'}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Claude: Frage wird getippt, Claude fragt Plush, Antwort kommt. */
+function SceneClaude({ s }: { s: number }) {
+  const q = en ? 'Ask Plush which approvals are open' : 'Frag in Plush, welche Freigaben offen sind';
+  return (
+    <div className="gs gs-claude">
+      <div className="gs-card gs-input"><span className={`gs-type${on(s, 1)}`} style={{ '--n': q.length } as CSSProperties}>{q}</span><span className="gs-send" /></div>
+      <p className={`gs-tool${on(s, 2)}`}><img src="/app-icon.png" alt="" width={16} height={16} />{en ? 'Plush · checked approvals' : 'Plush · Freigaben abgefragt'}</p>
+      <div className={`gs-card gs-answer${on(s, 3)}`}>
+        <p>{en ? 'Two approvals are waiting:' : 'Zwei Freigaben warten:'}</p>
+        <ul><li>{en ? 'Lisa: reply to K. Weber' : 'Lisa: Antwort an K. Weber'}</li><li>{en ? 'Max: book dentist for Tuesday' : 'Max: Zahnarzt am Dienstag eintragen'}</li></ul>
+      </div>
+    </div>
+  );
+}
+
+const SCENES: Record<string, { C: (p: { s: number }) => ReactNode; n: number }> = {
+  'phone-calls': { C: ScenePhone, n: 4 }, 'agent-email': { C: SceneMail, n: 4 }, 'connect-apps': { C: SceneApps, n: 4 }, telegram: { C: SceneTelegram, n: 4 }, 'connect-claude': { C: SceneClaude, n: 3 },
+};
+
+function Cover({ e }: { e: Entry }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const sc = SCENES[e.slug];
+  const s = useTimeline(sc?.n ?? 0, ref);
+  if (!sc) return null;
+  return (
+    <div ref={ref} className={`bp-cover gd-cover tint-${e.color}`} aria-hidden="true">
+      <sc.C s={s} />
+      <span className="gd-cover-note">{en ? 'Example' : 'Beispiel'}</span>
+    </div>
+  );
+}
+
 function useMeta(title: string, desc: string) {
   useEffect(() => {
     document.title = title;
@@ -260,15 +399,17 @@ function useMeta(title: string, desc: string) {
 }
 
 function Index() {
+  const root = useRef<HTMLElement>(null);
+  useReveal(root, 'index');
   useMeta(en ? 'Guides · Plush' : 'Anleitungen · Plush', en ? 'Step-by-step guides for phone calls, agent email, apps, Telegram, and Claude.' : 'Schritt für Schritt: Anrufe, Agenten-Mail, Apps, Telegram und Claude einrichten.');
   return (
-    <section className="band doc"><div className="frame doc-in gd">
+    <section ref={root} className="band doc"><div className="frame doc-in gd">
       <p className="kicker">{en ? 'Guides' : 'Anleitungen'}</p>
       <h1>{en ? 'The trickier parts, step by step' : 'Die kniffligen Sachen, Schritt für Schritt'}</h1>
-      <p className="lede">{en ? <>Plush runs without any of this. These are extras that need an account somewhere else. Not installed yet? Start with the <a href="/installieren">installation guide</a>.</> : <>Plush läuft auch ohne all das. Hier geht es um Extras, für die du ein Konto bei einem anderen Dienst brauchst. Noch nicht installiert? Dann fang mit der <a href="/installieren">Installation</a> an.</>}</p>
+      <p className="lede">{en ? <>Plush runs without any of this. These are extras that need an account somewhere else. Not installed yet? Start with the <a href="/install">installation guide</a>.</> : <>Plush läuft auch ohne all das. Hier geht es um Extras, für die du ein Konto bei einem anderen Dienst brauchst. Noch nicht installiert? Dann fang mit der <a href="/install">Installation</a> an.</>}</p>
       <ul className="gd-list">
-        {GUIDES.map((e) => { const g = T(e); return (
-          <li key={e.slug}><a href={`/anleitungen/${e.slug}`}>
+        {GUIDES.map((e, i) => { const g = T(e); return (
+          <li key={e.slug} data-reveal style={{ '--d': `${i * 70}ms` } as CSSProperties}><a href={`/guides/${e.slug}`}>
             <GIcon e={e} />
             <span className="gd-li-text"><b>{g.title}</b><span>{g.teaser}</span><small>{g.time} · {g.cost.split(',')[0]}</small></span>
             <span className="gd-arrow" aria-hidden="true">→</span>
@@ -285,14 +426,17 @@ function Article({ e }: { e: Entry }) {
   const g = T(e);
   useMeta(`${g.title} · Plush`, g.teaser);
   const others = GUIDES.filter((x) => x !== e);
+  const root = useRef<HTMLElement>(null);
+  useReveal(root, e.slug);
   return (
-    <article className="band doc"><div className="frame doc-in gd gd-post">
-      <a className="blog-back" href="/anleitungen">← {en ? 'All guides' : 'Alle Anleitungen'}</a>
+    <article ref={root} className="band doc"><div className="frame doc-in gd gd-post">
+      <a className="blog-back" href="/guides">← {en ? 'All guides' : 'Alle Anleitungen'}</a>
       <div className="gd-head"><GIcon e={e} /><p className="kicker">{en ? 'Guide' : 'Anleitung'}</p></div>
       <h1>{g.title}</h1>
       <p className="lede">{g.teaser}</p>
+      <Cover e={e} />
 
-      <dl className="gd-facts">
+      <dl className="gd-facts" data-reveal>
         <div><dt>{en ? 'Time' : 'Dauer'}</dt><dd>{g.time}</dd></div>
         <div><dt>{en ? 'Cost' : 'Kosten'}</dt><dd>{g.cost}</dd></div>
         <div className="wide"><dt>{en ? 'You need' : 'Du brauchst'}</dt><dd><ul>{g.need.map((n) => <li key={n}>{n}</li>)}</ul></dd></div>
@@ -300,7 +444,7 @@ function Article({ e }: { e: Entry }) {
 
       <ol className="gd-steps">
         {g.steps.map((st, i) => (
-          <li key={st.h} className="gd-step">
+          <li key={st.h} className="gd-step" data-reveal>
             <span className="gd-num" aria-hidden="true">{i + 1}</span>
             <div>
               <h2>{st.h}</h2>
@@ -311,27 +455,27 @@ function Article({ e }: { e: Entry }) {
         ))}
       </ol>
 
-      <section className="gd-box ok">
+      <section className="gd-box ok" data-reveal>
         <h2>{en ? 'Try it' : 'Ausprobieren'}</h2>
         <p>{g.test}</p>
       </section>
-      <section className="gd-box">
+      <section className="gd-box" data-reveal>
         <h2>{en ? 'If something doesn’t work' : 'Wenn es hakt'}</h2>
         <ul>{g.trouble.map((x) => <li key={x}>{x}</li>)}</ul>
         <p className="note">{en ? 'Still stuck? Use “Need help?” at the bottom right.' : 'Kommst du nicht weiter? Schreib uns über „Hilfe nötig?“ unten rechts.'}</p>
       </section>
 
-      <nav className="gd-more" aria-label={en ? 'More guides' : 'Weitere Anleitungen'}>
+      <nav className="gd-more" data-reveal aria-label={en ? 'More guides' : 'Weitere Anleitungen'}>
         <p>{en ? 'More guides' : 'Weitere Anleitungen'}</p>
-        <div>{others.map((x) => <a key={x.slug} href={`/anleitungen/${x.slug}`}><GIcon e={x} />{T(x).title}</a>)}</div>
+        <div>{others.map((x) => <a key={x.slug} href={`/guides/${x.slug}`}><GIcon e={x} />{T(x).title}</a>)}</div>
       </nav>
     </div></article>
   );
 }
 
-/** /anleitungen oder /anleitungen/<slug>; unbekannter Slug zeigt die Übersicht. */
+/** /guides oder /guides/<slug>; unbekannter Slug zeigt die Übersicht. */
 export function GuidesPage({ path }: { path: string }): ReactNode {
-  const slug = path.replace(/^\/anleitungen\/?/, '');
+  const slug = path.replace(/^\/guides\/?/, '');
   const e = GUIDES.find((x) => x.slug === slug);
   return e ? <Article e={e} /> : <Index />;
 }
