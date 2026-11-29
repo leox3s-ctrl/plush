@@ -12,6 +12,7 @@ import './marks.css';
 import './upload.css';
 import { SharedRunCard } from './runshare';
 import { t, tn, locale } from './i18n';
+import { authHeaders } from './auth';
 import { ConnectCards } from './connect-card';
 import { ActionCards, Check, DecidedCard, LiveCards, LiveNow, Open, decidedApproval, fileNote, stepIcon } from './widgets';
 
@@ -258,7 +259,35 @@ function TeamBlock({ s, runs }: { s: State; runs: RunT[] }) {
 
 /* ---------------- files ---------------- */
 export type FileRef = { agentId: string; path: string; name: string };
-export function FileCard({ f, open, note }: { f: FileRef; open: (f: FileRef) => void; note?: string }) {
+export const isImage = (name: string) => /\.(png|jpe?g|gif|webp|svg)$/i.test(name);
+/** Loads an image from the agent's workspace as a blob URL (the raw endpoint needs the auth header, so no plain <img src>). */
+function useImage(f: FileRef, on = true): { url?: string; failed?: boolean } {
+  const [st, setSt] = useState<{ url?: string; failed?: boolean }>({});
+  useEffect(() => {
+    if (!on) return;
+    let url: string | undefined, dead = false;
+    (async () => {
+      const r = await fetch(`/api/agents/${f.agentId}/raw?path=${encodeURIComponent(f.path)}`, { headers: await authHeaders() });
+      if (!r.ok) throw new Error();
+      url = URL.createObjectURL(await r.blob());
+      if (dead) URL.revokeObjectURL(url); else setSt({ url });
+    })().catch(() => { if (!dead) setSt({ failed: true }); });
+    return () => { dead = true; if (url) URL.revokeObjectURL(url); };
+  }, [f.agentId, f.path, on]);
+  return st;
+}
+function ImageCard({ f, open }: { f: FileRef; open: (f: FileRef) => void }) {
+  const img = useImage(f);
+  if (img.failed) return <FileCard f={f} open={open} plain />;
+  return (
+    <button className="img-card" onClick={() => open(f)} title={f.name} aria-label={t('Bild ansehen: {name}', { name: f.name })}>
+      {img.url ? <img src={img.url} alt={f.name} draggable={false} /> : <span className="img-wait" />}
+      <span className="img-name">{f.name}</span>
+    </button>
+  );
+}
+export function FileCard({ f, open, note, plain }: { f: FileRef; open: (f: FileRef) => void; note?: string; plain?: boolean }) {
+  if (!plain && isImage(f.name)) return <ImageCard f={f} open={open} />;
   const ext = f.name.includes('.') ? f.name.split('.').pop()!.toUpperCase().slice(0, 4) : '';
   return (
     <button className="file-card" onClick={() => open(f)}>
@@ -268,7 +297,22 @@ export function FileCard({ f, open, note }: { f: FileRef; open: (f: FileRef) => 
     </button>
   );
 }
+function ImagePreview({ f, close }: { f: FileRef; close: () => void }) {
+  const img = useImage(f);
+  return (
+    <Sheet title={f.name} close={close} wide>
+      <div className="fp-img">
+        <div className="fp-bar"><code>{f.path}</code><span className="grow" />{img.url && <a className="btn ghost small" href={img.url} download={f.name}><Icon n="file" size={13} />{t('Sichern')}</a>}</div>
+        {img.failed ? <p className="hint">{t('Das Bild lässt sich nicht laden.')}</p> : img.url ? <img src={img.url} alt={f.name} /> : <p className="mut">{t('Lädt …')}</p>}
+      </div>
+    </Sheet>
+  );
+}
 export function FilePreview({ f, close }: { f: FileRef; close: () => void }) {
+  if (isImage(f.name)) return <ImagePreview f={f} close={close} />;
+  return <TextPreview f={f} close={close} />;
+}
+function TextPreview({ f, close }: { f: FileRef; close: () => void }) {
   const [d, setD] = useState<{ text?: string; binary?: boolean; size?: number; error?: string } | null>(null);
   useEffect(() => { call(`GET`, `/agents/${f.agentId}/file?path=${encodeURIComponent(f.path)}`).then(setD, (e) => setD({ error: e.message })); }, [f.agentId, f.path]);
   const md = /\.(md|markdown|txt)$/i.test(f.name);

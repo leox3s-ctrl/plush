@@ -542,13 +542,15 @@ api.post('/agents/:id/voice', bodyLimit({ maxSize: Math.ceil(MAX_UPLOAD * 4 / 3)
     return c.json({ ...v, ms });
   } catch (e: any) { return c.json({ error: String(e?.message ?? e) }, 422); }
 });
-/** Rohdaten einer Datei im Arbeitsordner, z. B. zum Abspielen einer Sprachnachricht. */
+/** Rohdaten einer Datei im Arbeitsordner: Sprachnachrichten zum Abspielen, Bilder zum Anzeigen. */
 api.get('/agents/:id/raw', (c) => {
   const f = wsFile(c.req.param('id'), c.req.query('path'));
   if (!f || !f.st.isFile()) return c.json({ error: tr('Datei nicht gefunden.') }, 404);
-  if (!/\.(mp3|m4a|ogg|wav|webm)$/i.test(f.rel)) return c.json({ error: tr('Nur Audio.') }, 400);
-  const type = { mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm' }[f.rel.split('.').pop()!.toLowerCase()]!;
-  return c.body(fs.readFileSync(f.abs), 200, { 'content-type': type, 'cache-control': 'private, max-age=86400' });
+  const type = ({ mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' } as Record<string, string>)[f.rel.split('.').pop()!.toLowerCase()];
+  if (!type) return c.json({ error: tr('Nur Audio und Bilder.') }, 400);
+  if (f.st.size > 20 * 1024 * 1024) return c.json({ error: tr('Die Datei ist zu groß.') }, 413);
+  // Raw files are shown, never run: an SVG with a script must not execute under our origin.
+  return c.body(fs.readFileSync(f.abs), 200, { 'content-type': type, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox" });
 });
 
 // ---- approvals ----

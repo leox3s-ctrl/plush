@@ -213,6 +213,7 @@ ${currentLang() === 'en' ? '- Die Oberfläche des Menschen ist auf Englisch. Ant
 - Lernst du etwas Dauerhaftes über den Betrieb, das alle wissen sollten, hältst du es mit remember fest.
 - Erfinde keine Fakten, Zahlen oder Quellen. Nenne Links, wenn du im Web recherchierst.
 - Dateien legst du in deinem Arbeitsordner ab und nennst den Dateinamen.
+- Bilder (Illustration, Logo, Icon, Diagramm, Grafik, Plakat) erstellst du selbst als SVG-Datei mit dem Werkzeug Write in deinem Arbeitsordner, z. B. bilder/logo.svg: sauber gezeichnet, mit viewBox, ohne Skripte und ohne externe Links. Die Oberfläche zeigt das Bild direkt im Chat. Fotorealistische Fotos kannst du nicht malen; sag das ehrlich und biete eine gezeichnete Fassung an. Bilder, die du anders erzeugst oder herunterlädst (PNG, JPG, WebP, GIF), erscheinen ebenfalls im Chat, sobald sie im Arbeitsordner liegen.
 - Fang jede Antwort mit dem Ergebnis an, in ein bis zwei Sätzen, mit konkreten Zahlen, wo es passt (z. B. „12 Firmen gefunden, 3 passen gut.“). Details danach.
 - Bei request_approval gibst du immer den vollständigen Entwurf in draft, wohin es geht in channel und ein kurzes Verb in verb mit.
 - Wenn du dem Menschen am Ende eine Entscheidung anbietest, schreib als allerletzte Zeile genau: [[Antworten: Option A | Option B]] (2–3 kurze Optionen, je höchstens 40 Zeichen). Die Oberfläche macht daraus Knöpfe. Sonst keine solche Zeile.
@@ -462,6 +463,25 @@ function insideWorkspace(agentId: string, file: unknown): boolean {
 function wsRel(agentId: string, file: string): string | null {
   if (!insideWorkspace(agentId, file)) return null;
   return path.relative(realish(path.resolve(workspaceOf(agentId))), realish(path.resolve(workspaceOf(agentId), file))).split(path.sep).join('/');
+}
+
+const IMAGE_RE = /\.(png|jpe?g|gif|webp|svg)$/i;
+/** Image files in the workspace changed since `since` (skips uploads/ and hidden or dependency folders). */
+function newImages(root: string, since: number, max: number): string[] {
+  const out: { rel: string; m: number }[] = [];
+  const walk = (dir: string, depth: number) => {
+    if (depth > 4) return;
+    let ents: fs.Dirent[] = [];
+    try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      if (e.name.startsWith('.') || e.name === 'node_modules' || (depth === 0 && e.name === 'uploads')) continue;
+      const abs = path.join(dir, e.name);
+      if (e.isDirectory()) walk(abs, depth + 1);
+      else if (e.isFile() && IMAGE_RE.test(e.name)) { try { const st = fs.statSync(abs); if (st.mtimeMs >= since - 1000 && st.size < 20 * 1024 * 1024) out.push({ rel: path.relative(root, abs).split(path.sep).join('/'), m: st.mtimeMs }); } catch {} }
+    }
+  };
+  walk(root, 0);
+  return out.sort((a, b) => b.m - a.m).slice(0, max).map((x) => x.rel);
 }
 
 /** Finds a teammate by name: exact match first, then a partial match, but only if it is unambiguous. */
@@ -1312,6 +1332,8 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   for (const ap of db.approvals.filter((x) => x.runId === run.id && x.status === 'open')) { ap.status = 'expired'; upsert('approvals', ap); void notifyDecision(ap); }
   // Removed while it ran: its threads are gone, so nothing is posted, and it must not come back through upsert.
   const alive = db.agents.find((a) => a.id === agent.id);
+  // Pictures made outside Write (a script, a download) also show up in the chat, newest first, at most 6.
+  if (alive) for (const rel of newImages(cwd, run.startedAt, 6)) if (!live.attachments.some((x) => x.kind === 'file' && x.path === rel)) live.attachments.push({ kind: 'file', name: path.posix.basename(rel), path: rel });
   if (alive && (text || live.attachments.length)) post({ agentId: agent.id, threadId: thread.id, from: 'agent', text, runId: run.id, steps: run.steps, attachments: live.attachments });
   // In a group the round says it was stopped, once for everyone.
   if (alive && stopped && !thread.groupId) post({ agentId: agent.id, threadId: thread.id, from: 'system', text: t('Angehalten.'), runId: run.id });

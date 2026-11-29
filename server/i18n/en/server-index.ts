@@ -57,6 +57,8 @@ const en: Dict = {
   'Die Aufnahme ist leer.': 'The recording is empty.',
   'Höchstens 5 Minuten pro Sprachnachricht.': 'At most 5 minutes per voice message.',
   'Nur Audio.': 'Audio only.',
+  'Nur Audio und Bilder.': 'Audio and images only.',
+  'Die Datei ist zu groß.': 'The file is too large.',
   'Diese Anfrage ist nicht mehr offen.': 'This request is no longer open.',
   'Admin': 'Admin',
   'Mitglied': 'Member',
