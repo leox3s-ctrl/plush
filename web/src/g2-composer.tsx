@@ -83,6 +83,9 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   const [pop, setPop] = useState<Pop | null>(null);
   const [idx, setIdx] = useState(0);
   const [menu, setMenu] = useState<Menu>(null);
+  /* Modell-Menü in zwei Stufen: erst der Anbieter, dann seine Modelle. null = Anbieter-Liste. */
+  const [mProv, setMProv] = useState<string | null>(null);
+  useEffect(() => { if (menu !== 'model') setMProv(null); }, [menu]);
   const [live, setLive] = useState(false);
   const [askI, setAskI] = useState(0);
   const [drag, setDrag] = useState(false);
@@ -332,11 +335,27 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
               <span className="grow" />
               <span className="g2-chipwrap g2-modelchip">
                 {chip('model', <>{modelName(s, agent.model)}</>, t('Modell von {name}', { name: agent.name }))}
-                {menuBox('model', t('Modell von {name}', { name: agent.name }), <>{modelOpts(s, true).map((o, i, all) => (
-                  <Fragment key={o.value}>
-                    {o.group && o.group !== all[i - 1]?.group && <div className={'g2-mgrp' + (i ? ' sep' : '')}>{o.groupLogo && <ProviderLogo id={o.groupLogo} size={14} />}<span>{o.group}</span></div>}
-                    {mi(o.value, o.label, o.hint, o.value === modelShown(s, agent.model), () => void act(call('PATCH', `/agents/${agent.id}`, { model: o.value })))}
-                  </Fragment>))}<div className="g2-msep" /><button className="g2-mi" onClick={() => { setMenu(null); vw('modelle'); }}>{t('Anbieter und Schlüssel …')}</button></>, true)}
+                {menuBox('model', t('Modell von {name}', { name: agent.name }), (() => {
+                  const opts = modelOpts(s, true), cur = modelShown(s, agent.model);
+                  const provs = [...new Map(opts.map((o) => [o.group ?? '', { name: o.group ?? '', logo: o.groupLogo, n: opts.filter((x) => x.group === o.group).length, on: opts.some((x) => x.group === o.group && x.value === cur) }])).values()];
+                  const pick = provs.length > 1 ? mProv : provs[0]?.name ?? null;
+                  const keys = <><div className="g2-msep" /><button className="g2-mi" onClick={() => { setMenu(null); vw('modelle'); }}>{t('Anbieter und Schlüssel …')}</button></>;
+                  if (pick === null) return <>
+                    {provs.map((p) => (
+                      <button key={p.name} className={'g2-mi' + (p.on ? ' sel' : '')} role="menuitem" aria-haspopup="menu" onClick={() => setMProv(p.name)}>
+                        {p.logo && <ProviderLogo id={p.logo} size={16} />}
+                        <span className="grow">{p.name}<small>{tn(p.n, '{n} Modell', '{n} Modelle')}</small></span>
+                        {p.on && <Icon n="check" size={14} />}<Icon n="chev" size={14} />
+                      </button>))}
+                    {keys}</>;
+                  const prov = provs.find((p) => p.name === pick);
+                  return <>
+                    {provs.length > 1
+                      ? <button className="g2-mback" onClick={() => setMProv(null)} aria-label={t('Zurück zu den Anbietern')}><Icon n="chevl" size={14} />{prov?.logo && <ProviderLogo id={prov.logo} size={14} />}<span>{pick}</span></button>
+                      : prov?.logo ? <div className="g2-mgrp"><ProviderLogo id={prov.logo} size={14} /><span>{pick}</span></div> : null}
+                    {opts.filter((o) => (o.group ?? '') === pick).map((o) => mi(o.value, o.label, o.hint, o.value === cur, () => void act(call('PATCH', `/agents/${agent.id}`, { model: o.value }))))}
+                    {keys}</>;
+                })(), true)}
               </span>
               {canRecord && <MicButton vr={vr} className="g2-ib" />}
               {busyHere && !text.trim() && !ask

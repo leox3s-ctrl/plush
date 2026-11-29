@@ -95,5 +95,8 @@ const en: Dict = {
   'öffnet alles': 'opens everything',
   'Der letzte Lauf von {name} ist mit einem Fehler beendet. Details in {runs}.': "{name}'s last run ended with an error. Details in {runs}.",
   'Läufe': 'Runs',
+  "{n} Modell": "{n} model",
+  "{n} Modelle": "{n} models",
+  "Zurück zu den Anbietern": "Back to providers",
 };
 export default en;
