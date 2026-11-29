@@ -21,6 +21,7 @@ import { agentMailOn, agentMailServer, agentMailPromptLine, agentMailChannel, en
 import { humanize, toolInfo, readableInput } from './toolinfo.ts';
 import { stepCard, finishCard, scrubCard } from './stepcard.ts';
 import { TENANT, apiKeyOnly } from './tenant.ts';
+import { LLM_TOKEN, proxyBase } from './llmproxy.ts';
 import { computerServer, computerPrompt, setBusyCheck, adoptRunning, isPcTool, PC, PC_SHELL, PC_SAFE } from './computer.ts';
 
 /** inject: hands a message from the human to the running query (between two steps); false once the run is winding down. */
@@ -69,9 +70,14 @@ function childEnv(model = modelFor()) {
     // und schickte dein Abo-Token an den fremden Endpunkt. Ohne Anbieter (Claude-Zugang aus, nichts verbunden) scheitert der Aufruf.
     const key = (ref && s.endpointKeys?.[ref.ep.id]?.replace(/\s+/g, '')) || 'teamwerk-no-key';
     delete env.CLAUDE_CODE_OAUTH_TOKEN; delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN; delete env.ANTHROPIC_BASE_URL;
-    if (ref) {
+    if (ref && ref.ep.api && ref.ep.api !== 'anthropic') {
+      // Andere Schnittstelle: über den Übersetzer in diesem Prozess. Der echte Schlüssel bleibt dort.
+      env.ANTHROPIC_BASE_URL = proxyBase(ref.ep.id); env.ANTHROPIC_API_KEY = LLM_TOKEN;
+    } else if (ref) {
       env.ANTHROPIC_BASE_URL = ref.ep.baseUrl;
       if (ref.ep.auth === 'bearer') { env.ANTHROPIC_AUTH_TOKEN = key; env.ANTHROPIC_API_KEY = ''; } else env.ANTHROPIC_API_KEY = key;
+    }
+    if (ref) {
       // Claude Code ruft für Nebenaufgaben (Titel, Zusammenfassungen) eigene Claude-Modelle auf; die gibt es dort nicht.
       for (const k of ['ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_SMALL_FAST_MODEL']) env[k] = ref.model;
     } else env.ANTHROPIC_API_KEY = key;

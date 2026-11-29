@@ -9,12 +9,17 @@ import minimax from './logos/minimax.svg?raw';
 import qwen from './logos/qwen.svg?raw';
 import ollama from './logos/ollama.svg?raw';
 import claude from './logos/claude.svg?raw';
+import openai from './logos/openai.svg?raw';
+import gemini from './logos/gemini.svg?raw';
+import groq from './logos/groq.svg?raw';
+import mistral from './logos/mistral.svg?raw';
+import xai from './logos/xai.svg?raw';
 
 /**
  * Logos der Anbieter (aus @lobehub/icons-static-svg, MIT). Liegen als Dateien im Projekt, nichts wird nachgeladen.
  * Einfarbige nutzen currentColor und passen sich hellem und dunklem Theme an.
  */
-const LOGOS: Record<string, string> = { openrouter, vercel, opencode, deepseek, zai, kimi, minimax, qwen, ollama, claude };
+const LOGOS: Record<string, string> = { openrouter, vercel, opencode, deepseek, zai, kimi, minimax, qwen, ollama, claude, openai, gemini, groq, mistral, xai, openaicustom: openai };
 
 export function ProviderLogo({ id, size = 20 }: { id: string; size?: number }) {
   const svg = LOGOS[id];

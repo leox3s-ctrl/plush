@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useStore, useOffline, call, ago, agoShort, clock, when, dur, cadence, everyOf, lastStarts, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, type EndpointT, threadsOf, openAsks } from './api';
-import { PRESETS, presetOf, type Preset } from './providers';
+import { PRESETS, presetOf, ownName, type Preset } from './providers';
 import { ProviderLogo } from './provider-logo';
 import { Bot, BotLink, Icon, Md, TEMPLATES, Sheet, Fold, markToken, matches, AppMark } from './ui';
 import { Chat } from './chat';
@@ -1006,22 +1006,36 @@ function RunView({ s, r }: { s: State; r: RunT }) {
 /* ---------------- provider ---------------- */
 /** Weitere Anbieter: verbundene Liste mit Prüfen/Bearbeiten/Entfernen, darunter der Katalog zum Hinzufügen. */
 function EndpointForm({ s, preset, ep, onDone, onCancel }: { s: State; preset: Preset; ep?: EndpointT; onDone: (e: EndpointT) => void; onCancel: () => void }) {
-  const [name, setName] = useState(ep?.name ?? (preset.id === 'custom' ? '' : preset.name));
+  const api = ep?.api ?? preset.api ?? 'anthropic';
+  const [name, setName] = useState(ep?.name ?? (ownName(preset) ? '' : preset.name));
   const [url, setUrl] = useState(ep?.baseUrl ?? preset.baseUrl);
   const [models, setModels] = useState((ep?.models ?? preset.models).join(', '));
   const [auth, setAuth] = useState<string>(ep?.auth ?? preset.auth);
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
+  /* Modelle des Anbieters zum Anklicken (OpenCode-Liste oder GET /models). */
+  const [avail, setAvail] = useState<{ id: string; name?: string; free?: boolean }[] | 'run' | null>(null);
+  const [filter, setFilter] = useState('');
   const tail = ep ? s.settings.endpointKeys?.[ep.id] : '';
+  const picked = models.split(/[\s,]+/).filter(Boolean);
+  const toggle = (id: string) => setModels((picked.includes(id) ? picked.filter((m) => m !== id) : [...picked, id]).join(', '));
+  const load = () => {
+    if (api === 'openai' && !url.trim()) return toast(t('Trag die Adresse des Anbieters ein.'));
+    setAvail('run');
+    call<{ models: { id: string; name?: string; free?: boolean }[] }>('POST', '/provider/models', { api, baseUrl: url, key, id: ep?.id })
+      .then((r) => setAvail(r.models), (er) => { setAvail(null); toast(er.message); });
+  };
+  useEffect(() => { if (api === 'opencode') load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!url.trim()) return toast(t('Trag die Adresse des Anbieters ein.'));
     setBusy(true);
-    const body = { name, baseUrl: url, models, auth, ...(key.trim() ? { key } : !ep && preset.noKey ? { key: 'ollama' } : {}), ...(ep ? {} : { preset: preset.id }) };
+    const body = { name, baseUrl: url, models, auth: api === 'anthropic' ? auth : 'bearer', api, ...(key.trim() ? { key } : !ep && preset.noKey ? { key: 'ollama' } : {}), ...(ep ? {} : { preset: preset.id }) };
     call<EndpointT>(ep ? 'PATCH' : 'POST', ep ? `/provider/endpoints/${ep.id}` : '/provider/endpoints', body)
       .then((r) => { setKey(''); onDone(r); }, (er) => toast(er.message))
       .finally(() => setBusy(false));
   };
+  const shownList = avail && avail !== 'run' ? avail.filter((m) => !filter || m.id.toLowerCase().includes(filter.toLowerCase()) || m.name?.toLowerCase().includes(filter.toLowerCase())) : [];
   return (
     <form className="form pv-custom pv-epform" onSubmit={save}>
       {preset.note && <p className="wide mut small">{t(preset.note)}</p>}
@@ -1029,10 +1043,30 @@ function EndpointForm({ s, preset, ep, onDone, onCancel }: { s: State; preset: P
       <label>{t('Schlüssel')}{preset.keyUrl && !ep && <a className="pv-keylink" href={preset.keyUrl} target="_blank" rel="noreferrer">{t('Schlüssel holen')} ↗</a>}
         <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} autoFocus={!!preset.baseUrl && !preset.noKey}
           placeholder={tail ? t('Gespeichert {tail} · neu einfügen', { tail }) : preset.noKey ? t('nicht nötig') : t('Schlüssel einfügen')} /></label>
-      <label className="wide">{t('Adresse')}<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://llm.example.com" inputMode="url" autoComplete="off" spellCheck={false} autoFocus={!preset.baseUrl} /></label>
-      <label className="wide">{t('Modelle')}<input value={models} onChange={(e) => setModels(e.target.value)} placeholder={t('z. B. deepseek-chat, glm-4.6')} autoComplete="off" spellCheck={false} /></label>
-      <div className="field"><span>{t('Senden als')}</span><Select label={t('Senden als')} value={auth} options={[{ value: 'x-api-key', label: 'x-api-key' }, { value: 'bearer', label: t('Bearer-Token') }]} onChange={setAuth} /></div>
-      <p className="wide mut small">{t('Modell-IDs mit Komma trennen. Bei jedem Agenten wählst du, welches Modell er nutzt. Alles, was ein Agent liest, geht an diesen Anbieter: Prüf vorher, wie er mit Daten umgeht.')}</p>
+      {api !== 'opencode' && <label className="wide">{t('Adresse')}<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={api === 'openai' ? 'https://api.example.com/v1' : 'https://llm.example.com'} inputMode="url" autoComplete="off" spellCheck={false} autoFocus={!preset.baseUrl} /></label>}
+      <label className="wide">{t('Modelle')}
+        <span className="pv-models-row">
+          <input value={models} onChange={(e) => setModels(e.target.value)} placeholder={t('z. B. deepseek-chat, glm-4.6')} autoComplete="off" spellCheck={false} />
+          {api !== 'anthropic' && <button type="button" className="btn ghost small" disabled={avail === 'run'} onClick={load}>{avail === 'run' ? <i className="spin" /> : null}{t('Modelle laden')}</button>}
+        </span>
+      </label>
+      {avail && avail !== 'run' && (
+        <div className="wide pv-avail">
+          {avail.length > 12 && <input className="pv-avail-q" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('Modelle durchsuchen')} aria-label={t('Modelle durchsuchen')} />}
+          <div className="pv-chips">
+            {shownList.slice(0, 80).map((m) => (
+              <button type="button" key={m.id} className={'pv-chip' + (picked.includes(m.id) ? ' on' : '')} aria-pressed={picked.includes(m.id)} title={m.name ?? m.id} onClick={() => toggle(m.id)}>
+                {picked.includes(m.id) && <Icon n="check" size={12} />}<span className="mono">{m.id}</span>{m.free && <em>{t('kostenlos')}</em>}
+              </button>
+            ))}
+            {!shownList.length && <span className="mut small">{t('Keine Modelle gefunden.')}</span>}
+          </div>
+        </div>
+      )}
+      {api === 'anthropic' && <div className="field"><span>{t('Senden als')}</span><Select label={t('Senden als')} value={auth} options={[{ value: 'x-api-key', label: 'x-api-key' }, { value: 'bearer', label: t('Bearer-Token') }]} onChange={setAuth} /></div>}
+      <p className="wide mut small">{api === 'anthropic'
+        ? t('Modell-IDs mit Komma trennen. Bei jedem Agenten wählst du, welches Modell er nutzt. Alles, was ein Agent liest, geht an diesen Anbieter: Prüf vorher, wie er mit Daten umgeht.')
+        : t('Plush übersetzt zwischen Claude Code und diesem Anbieter, deine Agenten behalten ihre Werkzeuge. Wie gut ein Modell mit Werkzeugen umgeht, ist sehr unterschiedlich. Alles, was ein Agent liest, geht an diesen Anbieter.')}</p>
       <div className="wide row"><button className="btn small" disabled={busy || !url.trim() || !models.trim()}>{busy ? <i className="spin" /> : null}{ep ? t('Speichern') : t('Hinzufügen und prüfen')}</button><button type="button" className="btn ghost small" onClick={onCancel}>{t('Abbrechen')}</button></div>
     </form>
   );
@@ -1145,7 +1179,7 @@ function Endpoints({ s }: { s: State }) {
         ? <div className="pv-adding"><b className="pv-adding-t"><ProviderLogo id="claude" size={20} />{t('{name} hinzufügen', { name: 'Claude' })}</b>
             <ClaudeForm s={s} mode={claudeMode} onCancel={() => setAdding(null)} onDone={() => { setAdding(null); toast(t('{name} ist verbunden. Wähle das Modell beim Agenten.', { name: 'Claude' })); test('claude'); }} /></div>
         : adding
-        ? <div className="pv-adding"><b className="pv-adding-t"><ProviderLogo id={adding.id} size={20} />{t('{name} hinzufügen', { name: adding.id === 'custom' ? t(adding.name) : adding.name })}</b>
+        ? <div className="pv-adding"><b className="pv-adding-t"><ProviderLogo id={adding.id} size={20} />{t('{name} hinzufügen', { name: ownName(adding) ? t(adding.name) : adding.name })}</b>
             <EndpointForm s={s} preset={adding} onCancel={() => setAdding(null)} onDone={(e) => { setAdding(null); toast(t('{name} ist verbunden. Wähle das Modell beim Agenten.', { name: e.name })); test(e.id); }} /></div>
         : <>
           {!any && <p className="mut small pv-eps-empty">{t('Claude, GPT, Gemini, DeepSeek, GLM, Kimi, lokale Modelle über Ollama und alles mit einer Claude-kompatiblen Schnittstelle. Deine Agenten behalten ihre Werkzeuge.')}</p>}
@@ -1159,7 +1193,7 @@ function Endpoints({ s }: { s: State }) {
             {presets.map((x) => (
               <button key={x.id} className="pv-cat-i" onClick={() => setAdding(x)}>
                 <ProviderLogo id={x.id} size={22} />
-                <span className="pv-cat-t"><b>{x.id === 'custom' ? t(x.name) : x.name}</b><small>{t(x.tag)}</small></span>
+                <span className="pv-cat-t"><b>{ownName(x) ? t(x.name) : x.name}</b><small>{t(x.tag)}</small></span>
               </button>
             ))}
           </div>

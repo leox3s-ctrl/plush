@@ -271,7 +271,13 @@ export type DB = {
   mcpGrants?: McpGrant[];
 };
 /** preset: Vorlage aus dem Katalog der Oberfläche (web/src/providers.ts), nur zur Anzeige. */
-export type Endpoint = { id: string; preset: string; name: string; baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer' };
+export type Endpoint = { id: string; preset: string; name: string; baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer';
+  /** Welche Schnittstelle: anthropic (direkt, Standard), openai (Chat Completions über server/llmproxy.ts) oder
+   *  opencode (pro Modell die passende Schnittstelle laut OpenCode-Modell-Liste, ebenfalls über den Übersetzer). */
+  api?: 'anthropic' | 'openai' | 'opencode';
+  /** Pro Modell: Schnittstelle und Adresse (OpenCode). Fehlt ein Modell, gilt die Voreinstellung der Schnittstelle. */
+  routes?: Record<string, EndpointRoute> };
+export type EndpointRoute = { api: 'messages' | 'chat' | 'responses'; base: string };
 export const modelRef = (ep: string, model: string) => `@${ep}:${model}`;
 /** „@id:modell“ → Anbieter und Modell. Modell-IDs dürfen selbst Doppelpunkte haben (Ollama: qwen3:8b). */
 export function parseRef(ref?: string): { ep: Endpoint; model: string } | null {
@@ -474,7 +480,11 @@ function migrate(d: DB): DB {
   }
   d.settings.endpoints = d.settings.endpoints.filter((e: any) => e && typeof e.id === 'string' && /^[a-z0-9]+$/.test(e.id) && typeof e.baseUrl === 'string')
     .map((e: any) => ({ id: e.id, preset: String(e.preset || 'custom'), name: String(e.name || e.id).slice(0, 60), baseUrl: e.baseUrl,
-      models: Array.isArray(e.models) ? e.models.filter((m: unknown) => typeof m === 'string' && m) : [], auth: e.auth === 'bearer' ? 'bearer' : 'x-api-key' }));
+      models: Array.isArray(e.models) ? e.models.filter((m: unknown) => typeof m === 'string' && m) : [], auth: e.auth === 'bearer' ? 'bearer' : 'x-api-key',
+      ...(e.api === 'openai' || e.api === 'opencode' ? { api: e.api } : {}),
+      ...(e.routes && typeof e.routes === 'object' ? { routes: Object.fromEntries(Object.entries(e.routes).filter(([, r]: any) => r && ['messages', 'chat', 'responses'].includes(r.api) && typeof r.base === 'string')) as Record<string, EndpointRoute> } : {}) }));
+  // Frühere OpenCode-Vorlage zeigte auf /zen (nur Claude-Schnittstelle); OpenCode läuft jetzt über den Übersetzer.
+  for (const e of d.settings.endpoints) if (e.preset === 'opencode' && !e.api) { e.api = 'opencode'; e.baseUrl = 'https://opencode.ai/zen/v1'; }
   // Teams: nur Namen, Leitung nur als Agenten-ID. Die Koordination steht über den Teams (früher Bereich „Zentrale“).
   if (!Array.isArray(d.settings.boxes)) d.settings.boxes = [];
   d.settings.boxes = [...new Set(d.settings.boxes.filter((b) => typeof b === 'string' && b.trim()))];

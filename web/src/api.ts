@@ -38,7 +38,7 @@ export const suggestKey = (name: string) =>
   name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'SS').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^[^A-Z]+|_+$/g, '').slice(0, 40);
 export type ProviderT = 'subscription' | 'token' | 'apikey' | 'custom';
 export type CustomT = { baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer' };
-export type EndpointT = { id: string; preset: string; name: string; baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer' };
+export type EndpointT = { id: string; preset: string; name: string; baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer'; api?: 'anthropic' | 'openai' | 'opencode' };
 export type SettingsT = { workspace: string; provider: ProviderT; apiKeyOnly?: boolean; /** Selbst gehostet (server/selfhost.ts) */ selfhost?: boolean; defaultModel: string; custom?: CustomT; endpoints?: EndpointT[]; endpointKeys?: Record<string, string>; mode: ModeT; rules: string; boxes: string[]; leads?: Record<string, string>; hasApiKey: boolean; apiKeyTail: string; hasToken: boolean; tokenTail: string; notify?: { telegram: boolean; chatId: string }; quiet?: { on: boolean; from: string; to: string }; hasTelegramToken?: boolean; telegramTokenTail?: string; telegramConflict?: number; telegramChat?: { on: boolean; links: TgLinkT[] }; agentMailDomain?: string; agentMailSuffix?: string };
 export type TgLinkT = { chatId: string; name: string; username?: string; agentId: string; linkedAt: number; lastAt?: number };
 export type LogT = { id: string; ts: number; who: string; what: string };

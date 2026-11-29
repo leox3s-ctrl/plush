@@ -32,6 +32,7 @@ import { agentMailOn, agentMailDomain, agentMailSuffix, teamSlug, ensureMailName
 import { startPasswordLogin, submitLoginCode, confirmAppLogin, cancelLogin, LoginError, type LoginStep } from './linkedin-login.ts';
 import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, warnGoogleMissing, GOOGLE_SOON, revoke as revokeGoogle } from './google.ts';
 import { apiKeyOnly } from './tenant.ts';
+import { mountLlmProxy, opencodeModels, openaiModels } from './llmproxy.ts';
 import { mountMcp } from './mcp.ts';
 import { withLang, langFromHeader, setTeamLangSource, t as tr, currentLang } from './i18n/index.ts';
 
@@ -895,10 +896,13 @@ const PRIVATE_HOST = /^(localhost|.*\.localhost|.*\.local|.*\.internal|0\.0\.0\.
 function endpointInput(b: any, cur?: Endpoint): Endpoint | string {
   const e: Endpoint = cur ? { ...cur, models: [...cur.models] } : { id: uid().slice(0, 8).toLowerCase().replace(/[^a-z0-9]/g, '') || 'ep', preset: 'custom', name: '', baseUrl: '', models: [], auth: 'x-api-key' };
   if (!cur && typeof b.preset === 'string') e.preset = b.preset.replace(/[^\w-]/g, '').slice(0, 30) || 'custom';
+  if (b.api !== undefined) { if (b.api === 'openai' || b.api === 'opencode') e.api = b.api; else delete e.api; }
   if (b.name !== undefined) e.name = String(b.name).trim().slice(0, 60);
   if (b.baseUrl !== undefined) {
     // Claude Code hängt /v1/messages selbst an; wer die volle Adresse einfügt, bekäme sie doppelt.
-    const u = String(b.baseUrl).trim().replace(/\/+$/, '').replace(/\/v1\/messages$/, '').replace(/\/v1$/, '');
+    // OpenAI-Schnittstellen behalten /v1, dort hängt der Übersetzer /chat/completions an.
+    const raw = String(b.baseUrl).trim().replace(/\/+$/, '');
+    const u = e.api === 'openai' || e.api === 'opencode' ? raw.replace(/\/(chat\/completions|responses|models)$/, '') : raw.replace(/\/v1\/messages$/, '').replace(/\/v1$/, '');
     let url: URL | null = null; try { url = new URL(u); } catch {}
     if (!url || !/^https?:$/.test(url.protocol)) return tr('Bitte gib die Adresse vollständig an, mit https:// am Anfang.');
     // Weitere Teams dürfen nicht an Dienste dieses Servers oder seines Netzes (Ollama, Datenbank …).
@@ -918,6 +922,27 @@ function endpointInput(b: any, cur?: Endpoint): Endpoint | string {
   if (!e.name) { try { e.name = new URL(e.baseUrl).host; } catch { e.name = e.baseUrl; } }
   return e;
 }
+/** OpenCode: Schnittstelle und Adresse jedes gewählten Modells aus der Modell-Liste merken. */
+async function fillRoutes(e: Endpoint): Promise<string | null> {
+  if (e.api !== 'opencode') { delete e.routes; return null; }
+  let list; try { list = await opencodeModels(); } catch (x: any) { return tr('Die Modell-Liste von OpenCode ist gerade nicht erreichbar.') + ' ' + String(x?.message ?? ''); }
+  const unknown = e.models.filter((m) => !list.some((x) => x.id === m));
+  if (unknown.length) return tr('Diese Modelle gibt es bei OpenCode nicht (oder nicht mit Werkzeugen): {list}', { list: unknown.join(', ') });
+  e.routes = Object.fromEntries(e.models.map((m) => [m, list.find((x) => x.id === m)!.route!]));
+  return null;
+}
+/** Modelle zum Auswählen: bei OpenCode aus dessen Liste, sonst GET /models der OpenAI-Schnittstelle. */
+api.post('/provider/models', async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  try {
+    if (b.api === 'opencode') return c.json({ models: (await opencodeModels()).map(({ id, name, free }) => ({ id, name, free })) });
+    if (b.api !== 'openai') return c.json({ error: tr('Für diese Schnittstelle kann Plush keine Modelle laden. Trag sie selbst ein.') }, 400);
+    let url: URL; try { url = new URL(String(b.baseUrl ?? '')); } catch { return c.json({ error: tr('Bitte gib die Adresse vollständig an, mit https:// am Anfang.') }, 400); }
+    if (apiKeyOnly && PRIVATE_HOST.test(url.hostname)) return c.json({ error: tr('Adressen im eigenen Netz (localhost, 192.168 …) gehen auf diesem Server nicht.') }, 400);
+    const key = String(b.key ?? '').trim() || (typeof b.id === 'string' ? secrets().endpointKeys?.[b.id] : undefined);
+    return c.json({ models: await openaiModels(url.toString().replace(/\/+$/, ''), key) });
+  } catch (x: any) { return c.json({ error: String(x?.message ?? x) }, 502); }
+});
 function setEndpointKey(id: string, key: unknown) {
   if (key === undefined) return;
   const s = secrets();
@@ -932,6 +957,8 @@ api.post('/provider/endpoints', async (c) => {
   if (list.length >= 20) return c.json({ error: tr('Höchstens 20 Anbieter.') }, 400);
   const e = endpointInput(b);
   if (typeof e === 'string') return c.json({ error: e }, 400);
+  const err = await fillRoutes(e);
+  if (err) return c.json({ error: err }, 400);
   list.push(e);
   setEndpointKey(e.id, b.key);
   pushSettings();
@@ -945,6 +972,8 @@ api.patch('/provider/endpoints/:id', async (c) => {
   if (!b || typeof b !== 'object') return c.json({ error: tr('Ungültige Anfrage.') }, 400);
   const e = endpointInput(b, list[i]);
   if (typeof e === 'string') return c.json({ error: e }, 400);
+  const err = await fillRoutes(e);
+  if (err) return c.json({ error: err }, 400);
   list[i] = e;
   setEndpointKey(e.id, b.key);
   pushSettings();
@@ -972,7 +1001,7 @@ api.post('/provider/endpoints/:id/test', async (c) => {
   if (!e) return c.json({ error: tr('Anbieter nicht gefunden.') }, 404);
   const m = c.req.query('model');
   const r = await testProvider(modelRef(e.id, m && e.models.includes(m) ? m : e.models[0]));
-  if (!r.ok && r.auth) r.error = tr('Der Anbieter nimmt den Schlüssel nicht an. Prüf den Schlüssel, „Senden als“ und ob Guthaben da ist.');
+  if (!r.ok && r.auth) r.error = e.api && e.api !== 'anthropic' ? tr('Der Anbieter nimmt den Schlüssel nicht an. Prüf den Schlüssel und ob Guthaben da ist.') : tr('Der Anbieter nimmt den Schlüssel nicht an. Prüf den Schlüssel, „Senden als“ und ob Guthaben da ist.');
   return c.json(r);
 });
 api.get('/provider/status', async (c) => c.json(await providerStatus(c.req.query('fresh') === '1')));
@@ -1246,6 +1275,8 @@ api.post('/vault', async (c) => { const r = createEntry(await c.req.json()); ret
 api.patch('/vault/:id', async (c) => { const r = updateEntry(c.req.param('id'), await c.req.json()); return typeof r === 'string' ? c.json({ error: r }, !db.vault.some((e) => e.id === c.req.param('id')) ? 404 : 400) : c.json(r); });
 api.delete('/vault/:id', (c) => (deleteEntry(c.req.param('id')) ? c.json({ ok: true }) : c.json({ error: tr('Nicht gefunden.') }, 404)));
 
+// Übersetzer für andere Modell-Schnittstellen (server/llmproxy.ts): eigener Schlüssel, nur von diesem Rechner.
+mountLlmProxy(app);
 // Claude verbinden (MCP + OAuth). Vor der Anmeldung eingehängt: /api/mcp prüft seine eigenen Tokens.
 mountMcp(app, api);
 app.use('/api/*', requireAuth);

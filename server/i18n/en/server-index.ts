@@ -158,5 +158,9 @@ const en: Dict = {
   "Anbieter nicht gefunden.": "Provider not found.",
   "Der Anbieter nimmt den Schlüssel nicht an. Prüf den Schlüssel, „Senden als“ und ob Guthaben da ist.": "The provider rejects the key. Check the key, “Send as” and whether there is credit.",
   "Claude ist nicht verbunden.": "Claude isn't connected.",
+  "Die Modell-Liste von OpenCode ist gerade nicht erreichbar.": "OpenCode's model list is unreachable right now.",
+  "Diese Modelle gibt es bei OpenCode nicht (oder nicht mit Werkzeugen): {list}": "OpenCode doesn't have these models (or not with tools): {list}",
+  "Für diese Schnittstelle kann Plush keine Modelle laden. Trag sie selbst ein.": "Plush can't load models for this API. Enter them yourself.",
+  "Der Anbieter nimmt den Schlüssel nicht an. Prüf den Schlüssel und ob Guthaben da ist.": "The provider rejects the key. Check the key and whether there is credit.",
 };
 export default en;

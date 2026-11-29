@@ -95,3 +95,15 @@
 .pv-mode:hover .radio { border-color: var(--fg2); }
 .pv-mode.on:hover .radio { border-color: var(--fg); }
 .pv-now-t b .pv-logo { align-self: center; }
+/* Modelle laden: Liste zum Anklicken */
+.pv-models-row { display: flex; gap: 8px; align-items: center; }
+.pv-models-row input { flex: 1; min-width: 0; }
+.pv-models-row .btn { flex: none; }
+.pv-avail { display: flex; flex-direction: column; gap: 8px; }
+.pv-avail-q { max-width: 280px; }
+.pv-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 210px; overflow: auto; padding: 2px; }
+.pv-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; font-size: 12px; background: var(--card2); box-shadow: inset 0 0 0 1px var(--line); color: var(--fg2); }
+.pv-chip:hover { box-shadow: inset 0 0 0 1px var(--fg2); }
+.pv-chip.on { background: var(--fg); color: var(--bg); box-shadow: none; }
+.pv-chip em { font-style: normal; font-size: 10.5px; color: var(--ok); }
+.pv-chip.on em { color: inherit; opacity: 0.75; }
