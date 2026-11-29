@@ -759,7 +759,7 @@ function Landing() {
             <div className="price-head">
               <div>
                 <p className="kicker">{t('Preise')}</p>
-                <h2 id="h-price">{t('Einmal zahlen, kein Abo')}</h2>
+                <h2 id="h-price">{t('Scheiß auf Abos. Einmal zahlen, fertig.')}</h2>
               </div>
             </div>
             <div className="plans one">

@@ -473,7 +473,7 @@ const en: Dict = {
   'Deine Sprachnachricht: „Die Jacke ist zu klein.“': 'Your voice message: “The jacket is too small.”',
   'Ein Agent, ein Ablauf: Kündigungen, Termine, Anfragen. Du gibst frei, und er lernt mit jeder Antwort dazu.': 'One agent, one workflow: cancellations, appointments, requests. You approve, and it learns from every answer.',
   'Ein Preis, egal ob für dich allein oder für ein ganzes Team.': 'One price, whether it’s just for you or for a whole team.',
-  'Einmal zahlen, kein Abo': 'Pay once, no subscription',
+  'Scheiß auf Abos. Einmal zahlen, fertig.': 'F*ck subscriptions. Just pay once.',
   'Erstattung: 89 € zurück auf dein Konto': 'Refund: €89 back to your account',
   'FAQ': 'FAQ',
   'Familie oder Kollegen geben Aufträge per Mail oder setzen den Agenten in CC, ganz ohne Login. Die Antwort kommt per Mail, nach außen nur mit Freigabe.': 'Family or coworkers send tasks by email or CC the agent, no login needed. The reply comes by email, and anything external only with approval.',
