@@ -14,7 +14,7 @@ permissions:
   packages: write
 concurrency:
   group: images
-  cancel-in-progress: true
+  cancel-in-progress: false # viele Pushes am Tag: sonst wird nie ein Image fertig
 jobs:
   build:
     runs-on: ubuntu-latest
