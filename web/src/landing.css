@@ -672,3 +672,113 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .help-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .help-err { margin: 0 0 12px !important; font-size: 13px; color: #b42318; }
 @media (max-width: 480px) { .auth.help .row2 { grid-template-columns: 1fr; gap: 0; } }
+
+/* ---------- Kleines Plüsch (site.tsx Plushie): atmet, blinzelt, rechte Pfote winkt ---------- */
+.plushie { position: relative; display: inline-block; flex: none; width: var(--size); height: var(--size); vertical-align: middle; }
+.pl-body { position: absolute; inset: 0; transform-origin: 50% 100%; animation: pl-bob 2.8s ease-in-out infinite; }
+.pl-body img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none;
+  -webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent 100%); mask-image: radial-gradient(closest-side, #000 82%, transparent 100%); }
+.pl-body svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pl-open ellipse { fill: #f6f2ea; }
+.pl-open { transform-box: fill-box; transform-origin: center; animation: pl-blink 4.6s infinite; }
+.pl-happy { fill: none; stroke: #f6f2ea; stroke-width: 1.6; stroke-linecap: round; opacity: 0; }
+.pl-cheeks ellipse { fill: #ff8fab; opacity: 0; transition: opacity 200ms; }
+.plushie[data-mood='happy'] .pl-open { opacity: 0; }
+.plushie[data-mood='happy'] .pl-happy { opacity: 1; }
+.plushie[data-mood='happy'] .pl-cheeks ellipse { opacity: 0.55; }
+.pl-paw { position: absolute; width: calc(var(--size) * 0.32); height: calc(var(--size) * 0.28); border-radius: 50% 50% 46% 46%;
+  background: var(--fur) 50% 42% / 900% no-repeat; filter: drop-shadow(0 1px 1.5px rgba(30, 24, 16, 0.28));
+  -webkit-mask-image: radial-gradient(closest-side, #000 76%, transparent 100%); mask-image: radial-gradient(closest-side, #000 76%, transparent 100%); }
+.pl-paw-l { left: -4%; bottom: 14%; }
+.pl-paw-r { right: -4%; bottom: 14%; }
+.plushie.waving .pl-paw-r { right: -16%; bottom: auto; top: 6%; transform-origin: 20% 100%; animation: pl-wave 1.6s ease-in-out infinite; }
+@keyframes pl-bob { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, 0.97) translateY(1%); } }
+@keyframes pl-blink { 0%, 92%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.1); } }
+@keyframes pl-wave { 0%, 55%, 100% { transform: rotate(0deg); } 10% { transform: rotate(-28deg); } 20% { transform: rotate(8deg); } 30% { transform: rotate(-28deg); } 40% { transform: rotate(8deg); } }
+@media (prefers-reduced-motion: reduce) { .pl-body, .pl-open, .plushie.waving .pl-paw-r { animation: none; } }
+:root[data-motion='calm'] :is(.pl-body, .pl-open, .pl-paw-r) { animation: none !important; }
+
+/* Anleitung: Lizenz-Link mit winkendem Plüsch dahinter; Zeiger drauf = freut sich und winkt schneller */
+.lic-link { display: inline-flex; align-items: center; gap: 8px; }
+.lic-link .plushie { margin: -10px 0 -8px 2px; transition: transform 250ms var(--ease-out); }
+.lic-link:hover .plushie { transform: translateY(-2px) rotate(-6deg); }
+.lic-link:hover .pl-paw-r { animation-duration: 0.8s; }
+.lic-link:hover .pl-open { opacity: 0; }
+.lic-link:hover .pl-happy { opacity: 1; }
+.lic-link:hover .pl-cheeks ellipse { opacity: 0.55; }
+
+/* ---------- /lizenz: einladender, mit schwebender Lizenzkarte ---------- */
+.doc-in.lic-in { max-width: 1040px; }
+.lic-hero { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 48px; align-items: center; }
+.lic-copy h1 em { color: var(--brand-ink); }
+.lic-buy .arrow { transition: transform 200ms var(--ease-out); }
+.lic-buy:hover .arrow { transform: translateX(3px); }
+.lic-buy { position: relative; overflow: hidden; }
+.lic-buy::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.28) 50%, transparent 65%); transform: translateX(-120%); animation: lic-sweep 4.5s ease-in-out 1.6s infinite; }
+.lic-safe { margin-top: 14px !important; font-size: 13px; color: var(--muted); }
+.lic-rise { animation: lic-rise 700ms var(--ease-out) both; animation-delay: calc(var(--i) * 90ms); }
+
+.lic-stage { perspective: 900px; display: grid; place-items: center; padding-top: 70px; }
+.lic-float { animation: lic-float 6s ease-in-out infinite; }
+.lic-card { --rx: 0deg; --ry: 0deg; --gx: 30%; position: relative; width: min(340px, 100%); padding: 22px 24px 20px; border-radius: 22px;
+  background: radial-gradient(140% 100% at 0% 0%, #fff 0%, #fdf6ef 55%, #f8e9db 100%); border: 1px solid #efdccb;
+  box-shadow: inset 0 1px 0 #fff, 0 2px 4px rgba(60, 30, 10, 0.06), 0 30px 60px -28px rgba(120, 60, 20, 0.45);
+  transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform 300ms var(--ease-out); transform-style: preserve-3d;
+  animation: lic-in 900ms cubic-bezier(0.2, 0.9, 0.25, 1.15) 200ms both; }
+.lic-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(60% 50% at var(--gx) 0%, rgba(252, 150, 76, 0.16), transparent 70%); }
+.lic-peeker { position: absolute; top: -66px; right: 34px; }
+.lic-peeker .pl-body { animation: pl-bob 2.8s ease-in-out infinite, lic-pop 700ms cubic-bezier(0.2, 0.9, 0.3, 1.4) 900ms both; }
+.lic-card-top { display: flex; align-items: center; justify-content: space-between; position: relative; z-index: 1; }
+.lic-mark { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 15px; }
+.lic-mark img { border-radius: 6px; }
+.lic-chip { padding: 2px 9px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink); font-size: 12px; font-weight: 500; }
+.lic-price { display: flex; align-items: baseline; gap: 4px; margin: 18px 0 14px; font-family: var(--serif, 'EB Garamond Variable', serif); }
+.lic-cur { font-size: 34px; color: var(--ink-2); }
+.lic-num { font-size: 84px; line-height: 0.9; letter-spacing: -0.04em; }
+.lic-once { margin-left: 8px; font-family: var(--sans); font-size: 14px; color: var(--muted); }
+.lic-rows { margin: 0; display: grid; gap: 0; }
+.lic-rows div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px dashed #ead6c4; font-size: 14px; }
+.lic-rows dt { color: var(--muted); }
+.lic-rows dd { margin: 0; color: var(--ink); font-weight: 500; text-align: right; }
+.lic-key { display: flex; gap: 8px; margin-top: 14px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.7); border: 1px solid #efdccb; font: 500 13px/1 ui-monospace, 'IBM Plex Mono', monospace; color: var(--ink-2); letter-spacing: 0.08em; }
+.lic-key span:first-child { color: var(--brand-ink); }
+.lic-shine { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; overflow: hidden; }
+.lic-shine::after { content: ''; position: absolute; top: -20%; bottom: -20%; width: 40%; background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.65), transparent); transform: translateX(-160%) skewX(-12deg); animation: lic-glint 5.5s ease-in-out 1.4s infinite; }
+
+.lic-perks { list-style: none; margin: 72px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.lic-perk { padding: 22px; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--card); transition: transform 250ms var(--ease-out), box-shadow 250ms var(--ease-out);
+  animation: lic-rise 700ms var(--ease-out) both; animation-delay: calc(500ms + var(--i) * 110ms); }
+.lic-perk:hover { transform: translateY(-3px); box-shadow: 0 16px 30px -18px rgba(30, 24, 16, 0.3); }
+.lic-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--brand-soft); color: var(--brand-ink); font-size: 19px; }
+.lic-perk h3 { margin: 14px 0 6px; font-size: 21px; }
+.lic-perk p { margin: 0; font-size: 14.5px; color: var(--ink-2); line-height: 1.55; }
+
+.lic-steps { margin-top: 64px; }
+.lic-steps h2 { font-size: clamp(26px, 3vw, 34px); }
+.lic-steps ol { list-style: none; counter-reset: s; margin: 22px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; position: relative; }
+.lic-steps ol::before { content: ''; position: absolute; left: 15px; right: 15px; top: 15px; height: 2px; background: linear-gradient(90deg, var(--brand) 0 var(--p, 100%), var(--line) 0); transform-origin: left; animation: lic-line 1.4s var(--ease-out) 900ms both; }
+.lic-steps li { counter-increment: s; position: relative; display: grid; gap: 4px; padding-top: 46px; animation: lic-rise 600ms var(--ease-out) both; animation-delay: calc(1000ms + var(--i) * 180ms); }
+.lic-steps li::before { content: counter(s); position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: #fff; font: 600 14px/1 var(--sans); box-shadow: 0 0 0 5px var(--bg); }
+.lic-steps b { font-weight: 600; }
+.lic-steps span { font-size: 14.5px; color: var(--ink-2); }
+
+@keyframes lic-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes lic-in { from { opacity: 0; transform: translateY(30px) rotate(-6deg) scale(0.94); } }
+@keyframes lic-pop { from { transform: translateY(70%) scale(0.6); opacity: 0; } }
+@keyframes lic-float { 0%, 100% { transform: translateY(0) rotate(-1.2deg); } 50% { transform: translateY(-12px) rotate(1.2deg); } }
+@keyframes lic-glint { 0%, 60% { transform: translateX(-160%) skewX(-12deg); } 85%, 100% { transform: translateX(360%) skewX(-12deg); } }
+@keyframes lic-sweep { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@keyframes lic-line { from { transform: scaleX(0); } }
+
+@media (max-width: 860px) {
+  .lic-hero { grid-template-columns: 1fr; gap: 12px; }
+  .lic-stage { padding-top: 80px; }
+  .lic-perks, .lic-steps ol { grid-template-columns: 1fr; }
+  .lic-steps ol::before { display: none; }
+  .lic-steps li { padding: 0 0 0 46px; min-height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lic-rise, .lic-perk, .lic-steps li, .lic-steps ol::before, .lic-card, .lic-float, .lic-peeker .pl-body, .lic-shine::after, .lic-buy::after { animation: none !important; }
+  .lic-card { transition: none; }
+}
