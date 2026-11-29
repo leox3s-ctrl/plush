@@ -71,7 +71,9 @@ export function notesOf(s: State, seen: Record<string, number>, keep: Record<str
   }
   return out.sort((x, y) => y.ts - x.ts);
 }
-const msgPreview = (m: MessageT) => m.text.replace(/[#*_>`|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
+/** [[Antworten: A | B]] am Ende macht der Chat zu Knöpfen; im Postfach weglassen. */
+const noMarker = (x: string) => x.replace(/\[\[Antworten:[^\]]*\]\]/g, '').trim();
+const msgPreview = (m: MessageT) => noMarker(m.text).replace(/[#*_>`|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
 
 /* ---------------- Seite ---------------- */
 type Tab = 'aktuell' | 'verlauf';
@@ -159,6 +161,7 @@ export function Postfach({ s, id }: { s: State; id?: string }) {
     setKeep((k) => { const c = { ...k }; delete c[n.agentId]; return c; });
     const rest = list.filter((x) => x.key !== n.key);
     const next = rest[Math.min(i, rest.length - 1)];
+    if (n.key !== selKey) return;
     if (next && !narrow) pick(next); else location.replace('#/' + PATH);
   };
   const allRead = () => { for (const n of notes) markSeen(n.agentId, n.ts); setKeep({}); if (selNote) location.replace('#/' + PATH); };
@@ -180,13 +183,20 @@ export function Postfach({ s, id }: { s: State; id?: string }) {
     if (x.kind === 'note') {
       const n = x.n, ag = s.agents.find((y) => y.id === n.agentId), last = n.msgs[n.msgs.length - 1];
       return (
-        <button key={x.key} className={'pf-row' + (n.unread ? ' unread' : '') + (on ? ' on' : '')} style={cssVars({ '--i': i++ })} onClick={click} aria-current={on ? 'true' : undefined}>
-          <span className="pf-av">{ag ? <Bot color={ag.color} seed={ag.id} size={30} /> : <Icon n="user" size={18} />}</span>
-          <span className="pf-txt">
-            <span className="pf-l1"><b>{ag?.name ?? t('Agent')}</b><span className="pf-kind">{n.msgs.length > 1 ? t('{n} Nachrichten', { n: n.msgs.length }) : t('Nachricht')}</span><time>{stamp(n.ts)}</time></span>
-            <span className="pf-l2 wrap">{msgPreview(last)}</span>
+        <div key={x.key} className="pf-rowwrap" style={cssVars({ '--i': i++ })}>
+          <button className={'pf-row' + (n.unread ? ' unread' : '') + (on ? ' on' : '')} onClick={click} aria-current={on ? 'true' : undefined}>
+            <span className="pf-av">{ag ? <Bot color={ag.color} seed={ag.id} size={30} /> : <Icon n="user" size={18} />}</span>
+            <span className="pf-txt">
+              <span className="pf-l1"><b>{ag?.name ?? t('Agent')}</b><span className="pf-kind">{n.msgs.length > 1 ? t('{n} Nachrichten', { n: n.msgs.length }) : t('Nachricht')}</span><time>{stamp(n.ts)}</time></span>
+              <span className="pf-l2 wrap">{msgPreview(last)}</span>
+            </span>
+          </button>
+          {/* Direkt an der Karte, ohne sie zu öffnen: Antworten im Chat oder abhaken. */}
+          <span className="pf-row-acts">
+            <button onClick={() => go(n.chat)} title={t('Antworten')} aria-label={t('Antworten')}><Icon n="chat" size={14} /></button>
+            <button onClick={() => done(n)} title={t('Erledigt')} aria-label={t('Erledigt')}><Icon n="check" size={14} /></button>
           </span>
-        </button>
+        </div>
       );
     }
     const a = x.a, ag = s.agents.find((y) => y.id === a.agentId);
@@ -255,7 +265,7 @@ function NoteLetter({ s, n, done }: { s: State; n: Note; done: () => void }) {
       {n.msgs.map((m) => (
         <div key={m.id} className="pf-msg">
           {n.msgs.length > 1 && <time>{clock(m.ts)}</time>}
-          <Md text={m.text} />
+          <Md text={noMarker(m.text)} />
         </div>
       ))}
       <div className="pf-note-acts">
