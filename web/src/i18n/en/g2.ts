@@ -84,5 +84,7 @@ const en: Dict = {
   'Schließen (Esc)': 'Close (Esc)',
   'Einstellungen schließen': 'Close Settings',
   'Neu im Postfach: offene Anfragen und ungelesene Nachrichten': 'New in your inbox: open requests and unread messages',
+  'Einsetzen': 'Use',
+  'In das Eingabefeld übernehmen': 'Put into the input field',
 };
 export default en;
