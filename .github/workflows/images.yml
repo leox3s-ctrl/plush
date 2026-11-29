@@ -1,8 +1,9 @@
 # Baut die Images zum Selbst-Hosten und legt sie auf ghcr.io ab (deploy/selfhost/README.md):
 #   ghcr.io/useplush/plush           die App (Dockerfile)
 #   ghcr.io/useplush/plush-computer  der Rechner der Agenten (computer/Dockerfile)
-# Einmalig nach dem ersten Lauf: beide Pakete auf GitHub unter Packages → Package settings auf „Public“ stellen,
-# sonst können Kunden sie nicht laden.
+# Das Repo liegt bei leox3s-ctrl (Vercel Hobby deployt keine privaten Org-Repos), die Images in der Org useplush.
+# Dafür braucht der Workflow das Secret GHCR_TOKEN: klassischer GitHub-Token mit write:packages (Konto leox3s-ctrl, Admin in useplush).
+# Die Pakete sind öffentlich (Org-Einstellung Packages → Public erlaubt).
 name: images
 on:
   push:
@@ -35,7 +36,7 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          password: ${{ secrets.GHCR_TOKEN }}
       # Erscheinungsdatum für das Update-Jahr der Lizenz: Commit-Zeit, damit ein Neubau desselben Stands nichts verschiebt.
       - id: built
         run: echo "at=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
