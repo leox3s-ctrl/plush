@@ -666,11 +666,11 @@ function Landing() {
   const [endHappy, setEndHappy] = useState(false);
 
   useEffect(() => {
-    if (!/^\/(blog|anleitungen)/.test(page)) document.title = `Plush · ${t('KI-Mitarbeiter für Alltag und Arbeit')}`; // Blog setzt Titel selbst
+    if (!/^\/(blog|guides)/.test(page)) document.title = `Plush · ${t('KI-Mitarbeiter für Alltag und Arbeit')}`; // Blog setzt Titel selbst
     void sb?.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
     const h = location.hash;
-    if (h === '#anmelden' || h === '#verbinden') connect();
-    if (h === '#registrieren') location.replace('/install');
+    if (h === '#login' || h === '#connect') connect();
+    if (h === '#signup') location.replace('/install');
   }, []);
 
   useEffect(() => {
@@ -685,21 +685,21 @@ function Landing() {
     // Ohne Supabase (lokal) gibt es keine Anmeldung: direkt in die App. Wer schon angemeldet ist, auch.
     if (!authEnabled || signedIn) return location.assign(APP);
     setView(v);
-    history.replaceState(null, '', v === 'login' ? '#anmelden' : '#registrieren');
+    history.replaceState(null, '', v === 'login' ? '#login' : '#signup');
   }
-  function connect() { setView('connect'); history.replaceState(null, '', '#verbinden'); }
+  function connect() { setView('connect'); history.replaceState(null, '', '#connect'); }
   function close() { setView(null); history.replaceState(null, '', location.pathname + location.search); }
   const cta = (v: 'login' | 'register') => ({ type: 'button' as const, onClick: () => open(v) });
 
   return (
     <>
-      <a className="skip" href="#inhalt">{t('Zum Inhalt springen')}</a>
+      <a className="skip" href="#content">{t('Zum Inhalt springen')}</a>
       <header className="top">
         <div className="top-in">
           <a href={page ? '/' : '#'} className="home" aria-label={t('Plush, nach oben')}><Brand /></a>
           <nav aria-label={t('Seiten')}>
-            <a href="/#funktionen">{t('Funktionen')}</a>
-            <a href="/#preise">{t('Preise')}</a><a href="/install">{t('Installieren')}</a><a href="/guides">{t('Anleitungen')}</a><a href="/blog">Blog</a>
+            <a href="/#features">{t('Funktionen')}</a>
+            <a href="/#pricing">{t('Preise')}</a><a href="/install">{t('Installieren')}</a><a href="/guides">{t('Anleitungen')}</a><a href="/blog">Blog</a>
           </nav>
           <div className="top-cta">
             <LangSwitch />
@@ -711,7 +711,7 @@ function Landing() {
         </div>
       </header>
 
-      {page === '/blog' || page.startsWith('/blog/') ? <main id="inhalt"><BlogPage path={page} /></main> : page === '/guides' || page.startsWith('/guides/') ? <main id="inhalt"><GuidesPage path={page} /></main> : page === '/license' || page === '/install' || page === '/imprint' || page === '/privacy' || page === '/terms' ? <main id="inhalt">{page === '/license' ? <LicensePage /> : page === '/install' ? <InstallPage /> : page === '/imprint' ? <Impressum /> : page === '/privacy' ? <Datenschutz /> : <Lizenzbedingungen />}</main> : <main id="inhalt">
+      {page === '/blog' || page.startsWith('/blog/') ? <main id="content"><BlogPage path={page} /></main> : page === '/guides' || page.startsWith('/guides/') ? <main id="content"><GuidesPage path={page} /></main> : page === '/license' || page === '/install' || page === '/imprint' || page === '/privacy' || page === '/terms' ? <main id="content">{page === '/license' ? <LicensePage /> : page === '/install' ? <InstallPage /> : page === '/imprint' ? <Impressum /> : page === '/privacy' ? <Datenschutz /> : <Lizenzbedingungen />}</main> : <main id="content">
         <section className="band hero" aria-labelledby="h-hero">
           <div className="frame">
             {/* Breit: Aussage links, Live-Demo rechts, beides im ersten Bildschirm. Schmal: untereinander. */}
@@ -722,7 +722,7 @@ function Landing() {
                 <p className="lede">{t('Agenten, die Verträge im Blick behalten, Treffen planen und Anfragen beantworten, privat genauso wie im Job. Alles, was nach außen geht, braucht anfangs deine Freigabe, und Plush läuft auf deinem eigenen Server.')}</p>
                 <div className="cta">
                   <a className="btn dark" href="/install">{t('Loslegen')}</a>
-                  <a className="btn light" href="#preise">{t('Preise ansehen')}</a>
+                  <a className="btn light" href="#pricing">{t('Preise ansehen')}</a>
                 </div>
                 <ul className="facts" aria-label={t('Auf einen Blick')}>
                   {FACTS.map((f) => <li key={f}>{f}</li>)}
@@ -733,7 +733,7 @@ function Landing() {
           </div>
         </section>
 
-        <section className="band" id="funktionen" aria-labelledby="h-feat">
+        <section className="band" id="features" aria-labelledby="h-feat">
           <div className="frame feat-sec">
             <div className="sec-head">
               <p className="kicker">{t('Funktionen')}</p>
@@ -744,7 +744,7 @@ function Landing() {
           </div>
         </section>
 
-        <section className="band why-one" id="warum" aria-labelledby="h-why">
+        <section className="band why-one" id="why" aria-labelledby="h-why">
           <div className="frame">
             <FloatingLogos />
             <p className="kicker">{t('Warum Plush')}</p>
@@ -754,7 +754,7 @@ function Landing() {
           </div>
         </section>
 
-        <section className="band" id="preise" aria-labelledby="h-price">
+        <section className="band" id="pricing" aria-labelledby="h-price">
           <div className="frame price">
             <div className="price-head">
               <div>
@@ -811,7 +811,7 @@ function Landing() {
         <div className="foot-in">
           <span className="foot-brand">{'plush'} · © {new Date().getFullYear()}</span>
           <nav aria-label={t('Fußzeile')}>
-            <a href="/#funktionen">{t('Funktionen')}</a><a href="/#preise">{t('Preise')}</a><a href="/install">{t('Installieren')}</a><a href="/guides">{t('Anleitungen')}</a><a href="/blog">Blog</a><a href="/license">{t('Lizenz')}</a>
+            <a href="/#features">{t('Funktionen')}</a><a href="/#pricing">{t('Preise')}</a><a href="/install">{t('Installieren')}</a><a href="/guides">{t('Anleitungen')}</a><a href="/blog">Blog</a><a href="/license">{t('Lizenz')}</a>
             {legalReady && <><a href="/imprint">{t('Impressum')}</a><a href="/privacy">{t('Datenschutz')}</a><a href="/terms">{t('Lizenzbedingungen')}</a></>}
             {signedIn ? <a href={APP}>{t('Zur App')}</a> : <button type="button" className="foot-link" onClick={connect}>{t('Verbinden')}</button>}
           </nav>
@@ -828,5 +828,21 @@ function Landing() {
     </>
   );
 }
+
+/** Seit 30.11. sind alle Anker englisch. Alte Links (Mails, Lesezeichen, install.sh) auf den neuen Anker umlenken. */
+const OLD_HASH: Record<string, string> = {
+  funktionen: 'features', preise: 'pricing', warum: 'why', inhalt: 'content', anmelden: 'login', verbinden: 'connect', registrieren: 'signup',
+  wege: 'paths', einrichten: 'setup', bedienen: 'updates', 'update-jahr': 'update-year', 'apps-mobil': 'phone-and-mac',
+};
+const OLD_GUIDE_HASH: Record<string, string> = { apps: 'connect-apps', mail: 'agent-email', anrufe: 'phone-calls' };
+(() => {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (/^\/install\/?$/.test(location.pathname) && OLD_GUIDE_HASH[h]) return location.replace('/guides/' + OLD_GUIDE_HASH[h]);
+  const n = OLD_HASH[h];
+  if (!n) return;
+  history.replaceState(null, '', location.pathname + location.search + '#' + n);
+  // Inhalt entsteht erst mit React: danach zum Anker scrollen.
+  setTimeout(() => document.getElementById(n)?.scrollIntoView(), 300);
+})();
 
 createRoot(document.getElementById('root')!).render(<Landing />);

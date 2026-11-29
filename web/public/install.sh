@@ -74,9 +74,9 @@ PLUSH_IMAGE=$IMAGE
 PLUSH_DATA=$DATA
 PLUSH_DOMAIN=${PLUSH_DOMAIN:-}
 PLUSH_LICENSE_KEY=${PLUSH_LICENSE_KEY:-}
-# Optional: eigener Composio-Key für ~170 Apps (Gmail, Notion, …), siehe https://useplush.com/install#apps
+# Optional: eigener Composio-Key für ~170 Apps (Gmail, Notion, …), siehe https://useplush.com/guides/connect-apps
 COMPOSIO_API_KEY=${COMPOSIO_API_KEY:-}
-# Optional: eigene Mailadresse für jeden Agenten über dein Resend-Konto, siehe https://useplush.com/install#mail
+# Optional: eigene Mailadresse für jeden Agenten über dein Resend-Konto, siehe https://useplush.com/guides/agent-email
 # Alle drei ausfüllen, sonst bleibt die Agenten-Mail aus. Webhook in Resend: https://<deine Plush-Adresse>/api/mail/inbound
 RESEND_API_KEY=${RESEND_API_KEY:-}
 AGENT_MAIL_DOMAIN=${AGENT_MAIL_DOMAIN:-}

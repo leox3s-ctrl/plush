@@ -140,7 +140,7 @@ export function InstallPage() {
     if (calm() || !('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('in')); return; }
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
     els.forEach((e) => io.observe(e));
-    // Alte Links (#mail, #apps, #anrufe, #update-jahr …): Karte aufklappen und hinscrollen.
+    // Link mit Anker (#paths, #update-year …; alte deutsche lenkt landing.tsx vorher um): Karte aufklappen und hinscrollen.
     const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
     if (target) { target.classList.add('in'); if (target instanceof HTMLDetailsElement) target.open = true; setTimeout(() => target.scrollIntoView({ block: 'start' }), 60); }
     return () => io.disconnect();
@@ -156,7 +156,7 @@ export function InstallPage() {
           <p className="lede ip-rise" style={{ '--i': 2 } as CSSProperties}>{t('Plush läuft bei dir, nicht bei uns: auf einem eigenen Server, der rund um die Uhr läuft, oder auf deinem Mac. Deine Daten und dein Claude-Abo bleiben dort.')}</p>
           <div className="cta ip-rise" style={{ '--i': 3 } as CSSProperties}>
             <AiButton big />
-            <a className="btn light" href="#wege">{t('Selbst Schritt für Schritt')}</a>
+            <a className="btn light" href="#paths">{t('Selbst Schritt für Schritt')}</a>
           </div>
         </div>
         <div className="ip-rise" style={{ '--i': 2 } as CSSProperties}><Terminal /></div>
@@ -168,8 +168,8 @@ export function InstallPage() {
         <ol className="ip-flow">
           {[
             { c: 'amber', h: t('Lizenz holen'), p: t('Einmal 10 €, lebenslang. Der Schlüssel kommt sofort.'), a: <a href="/license">{t('Zur Lizenz')}</a> },
-            { c: 'sky', h: t('Installieren'), p: t('Per Klick bei Hetzner, mit einem Befehl auf deinem Server oder auf dem Mac.'), a: <a href="#wege">{t('Weg wählen')}</a> },
-            { c: 'mint', h: t('Einrichten'), p: t('Konto anlegen, Schlüssel eintragen, Claude verbinden. Plush schlägt dir passende Agenten vor.'), a: <a href="#einrichten">{t('Was dich erwartet')}</a> },
+            { c: 'sky', h: t('Installieren'), p: t('Per Klick bei Hetzner, mit einem Befehl auf deinem Server oder auf dem Mac.'), a: <a href="#paths">{t('Weg wählen')}</a> },
+            { c: 'mint', h: t('Einrichten'), p: t('Konto anlegen, Schlüssel eintragen, Claude verbinden. Plush schlägt dir passende Agenten vor.'), a: <a href="#setup">{t('Was dich erwartet')}</a> },
           ].map((s, i) => (
             <li key={s.h}><Reveal delay={i * 120} className="ip-flow-card">
               <span className="ip-flow-n">{i + 1}</span>
@@ -185,7 +185,7 @@ export function InstallPage() {
       </div></section>
 
       {/* ---------- Wege ---------- */}
-      <section className="band" id="wege"><div className="frame ip-sec">
+      <section className="band" id="paths"><div className="frame ip-sec">
         <Reveal className="sec-head"><p className="kicker">{t('Installieren')}</p><h2>{t('Wo soll Plush laufen?')}</h2></Reveal>
         <Reveal className="ip-paths" >
           <div role="tablist" aria-label={t('Wo soll Plush laufen?')} className="ip-path-tabs">
@@ -223,7 +223,7 @@ export function InstallPage() {
       </div></section>
 
       {/* ---------- Einrichten + Claude ---------- */}
-      <section className="band" id="einrichten"><div className="frame ip-sec">
+      <section className="band" id="setup"><div className="frame ip-sec">
         <Reveal className="sec-head"><p className="kicker">{t('Einrichten')}</p><h2>{t('Die ersten fünf Minuten in Plush')}</h2></Reveal>
         <ol className="ip-timeline">
           {[
@@ -258,14 +258,14 @@ export function InstallPage() {
               <span className="ip-go" aria-hidden="true">→</span>
             </a>
           ))}
-          <Extra id="apps-mobil" color="rose" title={t('Am Handy und am Mac')} text={t('Im Browser oder als App auf dem Home-Bildschirm')}>
+          <Extra id="phone-and-mac" color="rose" title={t('Am Handy und am Mac')} text={t('Im Browser oder als App auf dem Home-Bildschirm')}>
             <p>{t('Plush läuft in jedem Browser. Auf dem iPhone kannst du es über „Teilen → Zum Home-Bildschirm“ wie eine App ablegen. Die Mac- und iPhone-App sind noch nicht öffentlich erhältlich.')}</p>
           </Extra>
         </Reveal>
       </div></section>
 
       {/* ---------- Updates und Hilfe ---------- */}
-      <section className="band" id="bedienen"><div className="frame ip-sec">
+      <section className="band" id="updates"><div className="frame ip-sec">
         <Reveal className="sec-head"><p className="kicker">{t('Updates und Hilfe')}</p><h2>{t('Ein Befehl für alles')}</h2></Reveal>
         <Reveal><p className="ip-sub">{t('Auf dem Server gibt es den Befehl plush (auf dem Mac: ~/plush/plush):')}</p></Reveal>
         <div className="ip-cmds">
@@ -279,7 +279,7 @@ export function InstallPage() {
         </div>
         <Reveal><p className="note ip-sub">{t('Gibt es eine neue Version, zeigt Plush Admins oben einen Hinweis. Dort reicht ein Klick auf „Jetzt aktualisieren“, der Befehl ist nur der Weg von Hand.')}</p></Reveal>
         <Reveal className="ip-faq">
-          <details id="update-jahr"><summary>{t('Update-Jahr')}</summary><p>{t('Im Kauf ist ein Jahr Updates enthalten, gerechnet ab dem Kauf. Danach läuft deine Version unbefristet weiter, nur neue Versionen gibt es nicht mehr. Plush bietet sie dann nicht mehr an, und sudo plush update bleibt auf deiner Version. Mit einem neuen Schlüssel gibt es ein weiteres Jahr.')}</p></details>
+          <details id="update-year"><summary>{t('Update-Jahr')}</summary><p>{t('Im Kauf ist ein Jahr Updates enthalten, gerechnet ab dem Kauf. Danach läuft deine Version unbefristet weiter, nur neue Versionen gibt es nicht mehr. Plush bietet sie dann nicht mehr an, und sudo plush update bleibt auf deiner Version. Mit einem neuen Schlüssel gibt es ein weiteres Jahr.')}</p></details>
           <details><summary>{t('Daten und Sicherung')}</summary><p>{t('Alles liegt auf deinem Server in /var/lib/plush. Eine Sicherung lädst du in Plush unter Einstellungen → Allgemein herunter. Zusätzlich lohnen sich die automatischen Backups deines Server-Anbieters.')}</p></details>
           <details><summary>{t('Sicherheit')}</summary><p>{t('Nach außen offen sind nur die Ports 80 und 443 für HTTPS. Plush selbst hört nur auf dem Server. Hinein kommt nur, wen ein Admin einlädt.')}</p></details>
           <details><summary>{t('Häufige Probleme')}</summary><ul className="doc-list">
