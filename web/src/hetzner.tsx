@@ -13,7 +13,7 @@ const KEY_RE = /^PLUSH1\.[A-Za-z0-9._~-]+$/;
 
 type Loc = { name: string; city: string; country: string };
 type Type = { name: string; cores: number; memory: number; disk: number; architecture: 'x86' | 'arm'; cpu_type: string; deprecated?: boolean | null; prices: { location: string; price_monthly: { gross: string } }[] };
-type Saved = { id: number; ip: string; host: string; at: number; type: string };
+type Saved = { id: number; ip: string; host: string; at: number; type: string; where?: string };
 
 class HzError extends Error { constructor(msg: string, public status = 0, public code = '') { super(msg); } }
 
@@ -105,16 +105,35 @@ export function HetznerSetup() {
       const fws = await hz<{ firewalls: { id: number }[] }>(tk, `/firewalls?name=${fwName}`);
       const fw = fws.firewalls[0]?.id ?? (await hz<{ firewall: { id: number } }>(tk, '/firewalls', { name: fwName, labels: { app: 'plush' }, rules })).firewall.id;
 
-      const body = (name: string) => ({
-        name, server_type: type, location: loc, image: 'ubuntu-24.04', ssh_keys: keys, user_data: userData(k),
+      const body = (name: string, ty: string, at: string) => ({
+        name, server_type: ty, location: at, image: 'ubuntu-24.04', ssh_keys: keys, user_data: userData(k),
         firewalls: [{ firewall: fw }], labels: { app: 'plush' }, public_net: { enable_ipv4: true, enable_ipv6: true },
       });
-      let res: { server: { id: number; public_net: { ipv4: { ip: string } } }; root_password: string | null };
-      try { res = await hz(tk, '/servers', body('plush')); }
-      catch (x) { if ((x as HzError).code !== 'uniqueness_error') throw x; res = await hz(tk, '/servers', body(`plush-${Math.random().toString(36).slice(2, 6)}`)); }
+      // Hetzner hat oft an einem Standort keinen Platz für eine Größe („error during placement“). Dann der Reihe nach:
+      // gewählte Größe an den anderen Standorten, danach ähnliche Größen (mind. so viel RAM, sonst mind. 4 GB), günstigste zuerst.
+      type Res = { server: { id: number; public_net: { ipv4: { ip: string } } }; root_password: string | null };
+      const want = types.find((ty) => ty.name === type)!;
+      const ok = (ty: Type) => ty.cores >= 2 && ty.memory >= 4 && !ty.deprecated && ty.cpu_type === 'shared';
+      const tries: [Type, string][] = [[want, loc]];
+      for (const l of locs || []) if (l.name !== loc && price(want, l.name)) tries.push([want, l.name]);
+      const others = types.filter((ty) => ok(ty) && ty.name !== type);
+      for (const tier of [others.filter((ty) => ty.memory >= want.memory), others.filter((ty) => ty.memory < want.memory)])
+        for (const [ty, l] of tier.flatMap((ty) => [loc, ...(locs || []).map((x) => x.name).filter((n) => n !== loc)].filter((n) => price(ty, n)).map((n) => [ty, n] as [Type, string]))
+          .sort((a, b) => Number(price(a[0], a[1])) - Number(price(b[0], b[1])))) tries.push([ty, l]);
+      let res: Res | null = null, used: [Type, string] = tries[0], name = 'plush';
+      for (const [ty, l] of tries.slice(0, 14)) {
+        try { res = await hz<Res>(tk, '/servers', body(name, ty.name, l)); used = [ty, l]; break; }
+        catch (x) {
+          const code = (x as HzError).code;
+          if (code === 'uniqueness_error') { name = `plush-${Math.random().toString(36).slice(2, 6)}`; try { res = await hz<Res>(tk, '/servers', body(name, ty.name, l)); used = [ty, l]; break; } catch (y) { if (!/placement|unavailable/.test((y as HzError).code)) throw y; continue; } }
+          if (!/placement|unavailable/.test(code)) throw x;
+        }
+      }
+      if (!res) throw new HzError(t('Hetzner hat gerade an keinem Standort Platz für eine passende Größe. Versuch es in ein paar Minuten noch einmal.'));
 
       const ip = res.server.public_net.ipv4.ip;
-      const s: Saved = { id: res.server.id, ip, host: hostFor(ip), at: Date.now(), type };
+      const where = (locs || []).find((x) => x.name === used[1])?.city || used[1];
+      const s: Saved = { id: res.server.id, ip, host: hostFor(ip), at: Date.now(), type: used[0].name, where: t('{city}, {cores} Kerne, {ram} GB, {price} im Monat', { city: where, cores: used[0].cores, ram: used[0].memory, price: eur(price(used[0], used[1])!) }) };
       localStorage.setItem(SAVED, JSON.stringify(s));
       try { sessionStorage.removeItem(KEY_HANDOFF); } catch { /* egal */ }
       setRootPw(res.root_password || '');
@@ -213,6 +232,7 @@ function Progress({ s, rootPw, reset }: { s: Saved; rootPw: string; reset: () =>
         <p>{t('Dein Plush läuft. Öffne die Adresse, leg das erste Konto an (es wird Admin) und verbinde Claude.')}</p>
         <div className="cta"><a className="btn dark" href={url} target="_blank" rel="noreferrer">{t('Plush öffnen')} <span className="arrow">→</span></a></div>
       </>}
+      {s.where && <p className="note">{t('Server:')} {s.where}</p>}
       <p className="note">{t('Adresse:')} <a href={url} target="_blank" rel="noreferrer">{s.host}</a> · {t('IP:')} {s.ip}</p>
       {rootPw && <p className="note">{t('Root-Passwort für die Hetzner-Konsole (wird nur jetzt angezeigt):')} <code>{rootPw}</code></p>}
       <p className="note"><button type="button" className="linkish" onClick={reset}>{t('Einen anderen Server einrichten')}</button></p>

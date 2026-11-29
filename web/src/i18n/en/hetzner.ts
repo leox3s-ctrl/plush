@@ -40,6 +40,9 @@ const en: Dict = {
   'Adresse:': 'Address:',
   'IP:': 'IP:',
   'Root-Passwort für die Hetzner-Konsole (wird nur jetzt angezeigt):': 'Root password for the Hetzner console (shown only now):',
+  'Hetzner hat gerade an keinem Standort Platz für eine passende Größe. Versuch es in ein paar Minuten noch einmal.': 'Hetzner has no room for a suitable size at any location right now. Try again in a few minutes.',
+  '{city}, {cores} Kerne, {ram} GB, {price} im Monat': '{city}, {cores} cores, {ram} GB, {price} a month',
+  'Server:': 'Server:',
   'Einen anderen Server einrichten': 'Set up a different server',
 };
 export default en;
