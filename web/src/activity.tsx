@@ -105,8 +105,36 @@ export function Activity({ s, view = 'live' }: { s: State; view?: 'live' | 'stat
       </div>
 
       {/* Läufe erst nach Klick auf einen Agenten in der Heatmap, sonst bleibt die Seite eine ruhige Übersicht. */}
-      {(only || !s.runs.length) && <RunList s={s} now={now} only={only} setOnly={setOnly} />}
+      {!s.runs.length && <RunList s={s} now={now} only={null} setOnly={setOnly} />}
+      {only && <RunWin s={s} now={now} id={only} close={() => setOnly(null)} />}
       </>}
+    </div>
+  );
+}
+
+/* Läufe eines Agenten als eigenes Fenster über der Seite; Esc oder Klick daneben schließt es. */
+function RunWin({ s, now, id, close }: { s: State; now: number; id: string; close: () => void }) {
+  const a = s.agents.find((x) => x.id === id);
+  const runs = s.runs.filter((r) => r.agentId === id || (id === '__gone' && !s.agents.some((x) => x.id === r.agentId)));
+  const act = runs.find(live);
+  const busy = runs.reduce((n, r) => n + ((r.endedAt ?? now) - r.startedAt), 0);
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    addEventListener('keydown', f, true); return () => removeEventListener('keydown', f, true);
+  }, [close]);
+  return (
+    <div className="g2-veil vw" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <div className="rw" role="dialog" aria-modal="true" aria-label={t('Läufe von {name}', { name: a?.name ?? t('Entfernt') })}>
+        <header className="rw-head">
+          {a ? <Bot color={a.color} seed={a.id} size={30} status={act ? (act.status === 'waiting' ? 'waiting' : 'running') : 'idle'} /> : <span className="tl-gone big" />}
+          <div className="grow">
+            <b>{a?.name ?? t('Entfernt')}</b>
+            <small>{tn(runs.length, '{n} Lauf', '{n} Läufe')}{runs.length ? ` · ${len(busy)}` : ''}</small>
+          </div>
+          <button className="g2-ib" onClick={close} title={t('Schließen (Esc)')} aria-label={t('Schließen')}><Icon n="x" size={17} /></button>
+        </header>
+        <div className="rw-body"><RunList s={s} now={now} only={id} setOnly={() => close()} bare /></div>
+      </div>
     </div>
   );
 }
@@ -228,7 +256,7 @@ function Heatmap({ s, now, R, only, setOnly }: { s: State; now: number; R: (type
       </div>
 
       <div className="hm-foot">
-        <span>{t('{size} pro Kästchen', { size: R.bucketLabel })}{!only && s.runs.length > 0 && <> · {t('Klick auf einen Agenten zeigt seine Läufe')}</>}</span>
+        <span>{t('{size} pro Kästchen', { size: R.bucketLabel })}{s.runs.length > 0 && <> · {t('Klick auf einen Agenten zeigt seine Läufe')}</>}</span>
         <span className="hm-legend" aria-hidden="true">{t('weniger')}{[0, 30, 55, 80, 100].map((p) => <i key={p} className={p ? '' : 'off'} style={{ '--p': p + '%' } as CSSProperties} />)}{t('mehr')}</span>
       </div>
 
@@ -263,7 +291,7 @@ function when(ts: number) {
   return dd === 0 ? clock(ts) : dd === 1 ? t('gestern {time}', { time: clock(ts) }) : `${d.toLocaleDateString(locale, { day: 'numeric', month: 'short' })} ${clock(ts)}`;
 }
 
-function RunList({ s, now, only, setOnly }: { s: State; now: number; only: string | null; setOnly: (id: string | null) => void }) {
+function RunList({ s, now, only, setOnly, bare }: { s: State; now: number; only: string | null; setOnly: (id: string | null) => void; bare?: boolean }) {
   const apikey = s.settings.provider === 'apikey';
   const known = (r: RunT) => s.agents.some((a) => a.id === r.agentId);
   const groups = [
@@ -309,7 +337,7 @@ function RunList({ s, now, only, setOnly }: { s: State; now: number; only: strin
   const onlyName = only && (s.agents.find((a) => a.id === only)?.name ?? t('Entfernt'));
   return (
     <div className="rl">
-      {only && <div className="rl-filter">{t('Nur')} <b>{onlyName}</b><button onClick={() => setOnly(null)} aria-label={t('Filter aufheben')}><Icon n="x" size={13} /></button></div>}
+      {only && !bare && <div className="rl-filter">{t('Nur')} <b>{onlyName}</b><button onClick={() => setOnly(null)} aria-label={t('Filter aufheben')}><Icon n="x" size={13} /></button></div>}
       {only && !shown.length && <p className="rl-none">{t('{name} hatte noch keinen Lauf.', { name: onlyName })}</p>}
       {shown.map((g) => {
         const o = isOpen(g.id);
@@ -319,7 +347,7 @@ function RunList({ s, now, only, setOnly }: { s: State; now: number; only: strin
         const busy = g.runs.reduce((n, r) => n + ((r.endedAt ?? now) - r.startedAt), 0);
         return (
           <section key={g.id} className={'rl-agent' + (o ? ' open' : '') + (nNew ? ' has-new' : '')}>
-            <button className="rl-head" onClick={() => toggle(g.id)} aria-expanded={o}>
+            {!bare && <button className="rl-head" onClick={() => toggle(g.id)} aria-expanded={o}>
               <span className="rl-chev"><Icon n="chev" size={14} /></span>
               {g.a ? <Bot color={g.a.color} seed={g.a.id} size={28} status={act ? (act.status === 'waiting' ? 'waiting' : 'running') : 'idle'} /> : <span className="tl-gone big" />}
               <span className="rl-head-main">
@@ -333,7 +361,7 @@ function RunList({ s, now, only, setOnly }: { s: State; now: number; only: strin
               {nNew > 0 ? <span className="rl-new" title={tn(nNew, '{n} neuer Lauf seit du zuletzt reingeschaut hast', '{n} neue Läufe seit du zuletzt reingeschaut hast')}><Icon n="bell" size={13} />{nNew}</span> : <span />}
               <span className="rl-n">{g.runs.length}<small> {g.runs.length === 1 ? t('Lauf') : t('Läufe')}</small></span>
               <span className="rl-n rl-busy" title={t('Laufzeit')}>{len(busy)}</span>
-            </button>
+            </button>}
             {o && (
               <div className="rl-rows">
                 {g.runs.slice(0, max).map((r) => {
