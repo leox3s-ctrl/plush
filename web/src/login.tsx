@@ -6,6 +6,7 @@ import { toast } from './bus';
 import { Icon, AppMark } from './ui';
 import { setLang } from './prefs';
 import { t, lang, LANGS } from './i18n';
+import { inDesktop, inIOS, deskTry } from './desktop';
 import './login.css';
 
 type View = 'login' | 'register' | 'forgot' | 'sent';
@@ -56,8 +57,20 @@ function Shell({ title, sub, children, foot }: { title: string; sub?: ReactNode;
         {children}
       </div>
       {foot && <div className="auth-foot">{foot}</div>}
+      <ServerLine />
       <LangSwitch />
     </main>
+  );
+}
+
+/** Mit welchem Server man sich gerade anmeldet. In der Mac- und iPhone-App lässt er sich hier wechseln (sonst erst nach dem Anmelden). */
+function ServerLine() {
+  const app = inDesktop || inIOS;
+  return (
+    <div className="auth-server">
+      <span>{t('Server')}: <b className="mono">{location.host}</b></span>
+      {app && <><i aria-hidden="true">·</i><button type="button" onClick={() => void deskTry('disconnect').catch((e) => toast(e.message))}>{t('Server wechseln')}</button></>}
+    </div>
   );
 }
 

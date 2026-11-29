@@ -44,3 +44,9 @@
 .auth-more summary { cursor: pointer; font-size: 12.5px; color: var(--dim); }
 .auth-more[open] summary { margin-bottom: 8px; }
 .auth-more .auth-hint { display: block; margin-top: 6px; }
+
+/* Welcher Server: unter der Anmeldung, in den Apps mit Wechsel */
+.auth-server { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 12.5px; color: var(--mut); }
+.auth-server b { color: var(--fg); font-weight: 500; }
+.auth-server i { font-style: normal; opacity: .6; }
+.auth-server button { padding: 4px 2px; color: var(--fg); background: none; border: 0; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

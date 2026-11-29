@@ -2,6 +2,8 @@ import type { Dict } from "../core";
 
 /** Englisch für web/src/login.tsx. Schlüssel = deutscher Text genau wie im Code. */
 const en: Dict = {
+  'Server': 'Server',
+  'Server wechseln': 'Change server',
   'Dieses Plush läuft auf eurem eigenen Server ({host}). Es verschickt keine Mails, deshalb geht das Zurücksetzen hier anders.': 'This Plush runs on your own server ({host}). It sends no emails, so resetting works differently here.',
   'Du hast Plush eingerichtet?': 'Did you set up Plush?',
   'Dann setzt du dein Passwort mit deinem Lizenzschlüssel neu. Er steht in der Mail zu deinem Kauf und beginnt mit PLUSH1.': 'Then reset your password with your license key. It is in your purchase email and starts with PLUSH1.',
