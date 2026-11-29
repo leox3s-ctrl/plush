@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { call, ago, agoShort, threadsOf, threadOf, type State, type AgentT, type ThreadT } from './api';
+import { call, ago, agoShort, cadence, threadsOf, threadOf, type State, type AgentT, type ThreadT } from './api';
 import { Icon } from './ui';
 import { go, act, toast } from './bus';
 import { softDelete, usePending } from './softdel';
@@ -34,8 +34,17 @@ export function agentPath(s: State, agentId: string) {
   return t && !t.main ? `a/${agentId}/${t.id}` : `a/${agentId}`;
 }
 
-/** Gespräche eines Agenten als Baum unter ihm in der Seitenleiste: Hauptgespräch, eigene Themen, eins je Automation. */
-export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; current: string }) {
+const focusField = () => setTimeout(() => document.querySelector<HTMLTextAreaElement>('.g2-composer textarea, .composer textarea')?.focus(), 60);
+/** „Neues Gespräch“: nimmt ein leeres Nebengespräch wieder auf, sonst legt es eins an; danach steht der Cursor im Eingabefeld. */
+export function startThread(s: State, agentId: string) {
+  const blank = threadsOf(s, agentId).find((t) => !t.main && !t.routineId && !t.hasSession && !s.messages.some((m) => m.agentId === agentId && threadOf(m) === t.id && m.from !== 'system'));
+  if (blank) { go(`a/${agentId}/${blank.id}`); focusField(); return; }
+  void newThread(agentId).then((t) => t && focusField());
+}
+
+/** Gespräche eines Agenten als Baum unter ihm in der Seitenleiste: Hauptgespräch, eigene Themen, eins je Automation.
+ *  `quiet`: ohne Kopfzeile (das „+“ sitzt dann in der Agent-Zeile) und Automationen nur nach einer feinen Linie. */
+export function ThreadTree({ s, agent, current, quiet }: { s: State; agent: AgentT; current: string; quiet?: boolean }) {
   const [edit, setEdit] = useState<string | null>(null);
   const [sure, setSure] = useState<string | null>(null);
   const threads = threadsOf(s, agent.id);
@@ -71,10 +80,8 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
   // Newest or most recently active on top, the main conversation included: a new one lands at the very top.
   // Leere Nebengespräche bleiben unsichtbar, solange sie nicht offen sind; „Neues Gespräch“ nimmt dann so eins wieder auf, statt das nächste anzulegen.
   const empty = (t: ThreadT) => !t.main && !t.routineId && !t.hasSession && of(t).length === 0;
-  const blank = threads.find(empty);
   // „Neu“ legt sofort ein Gespräch an und öffnet es; der Server benennt es nach der ersten Nachricht.
-  const focusField = () => setTimeout(() => document.querySelector<HTMLTextAreaElement>('.g2-composer textarea, .composer textarea')?.focus(), 60);
-  const create = () => { if (blank) { open(blank); focusField(); } else void newThread(agent.id).then((t) => t && focusField()); };
+  const create = () => startThread(s, agent.id);
   const mine = threads.filter((t) => !t.routineId && !gone(t.id) && (!empty(t) || t.id === current)).sort((a, b) => b.updatedAt - a.updatedAt);
   const auto = threads.filter((t) => t.routineId && !gone(t.id));
   // Lange Listen klappen ein: die neuesten, dazu immer das offene und alles, was gerade arbeitet oder wartet.
@@ -88,17 +95,19 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
     const n = ms.length;
     const last = ms.at(-1)?.ts;
     const state = busyIn === th.id ? ' live' : waitIn.has(th.id) ? ' wait' : '';
+    const rt = th.routineId ? s.routines.find((r) => r.id === th.routineId) : undefined;
+    const paused = !!rt && !rt.enabled;
     return (
-      <div key={th.id} data-thr={th.id} className={'thr' + (on ? ' on' : '') + state +(fresh === th.id ? ' in' : '')} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setFresh(null); }} onMouseLeave={() => sure === th.id && setSure(null)}>
+      <div key={th.id} data-thr={th.id} className={'thr' + (on ? ' on' : '') + (th.routineId ? ' auto' : '') + (paused ? ' paused' : '') + state +(fresh === th.id ? ' in' : '')} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setFresh(null); }} onMouseLeave={() => sure === th.id && setSure(null)}>
         {edit === th.id ? (
           <input autoFocus className="thr-edit" defaultValue={th.title} maxLength={80} aria-label={t('Gespräch umbenennen')}
             onBlur={(e) => rename(th, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { e.stopPropagation(); (e.target as HTMLInputElement).value = th.title; setEdit(null); } }} />
         ) : (
-          <button className="thr-main" onClick={() => open(th)} onDoubleClick={() => setEdit(th.id)} aria-current={on ? 'page' : undefined} title={th.main ? t('Bekommt auch Übergaben von Kollegen · Doppelklick zum Umbenennen') : t('Doppelklick zum Umbenennen')}>
+          <button className="thr-main" onClick={() => open(th)} onDoubleClick={() => setEdit(th.id)} aria-current={on ? 'page' : undefined} title={rt ? `${rt.name} · ${cadence(rt)}${paused ? ' · ' + t('pausiert') : ''}` : th.main ? t('Bekommt auch Übergaben von Kollegen · Doppelklick zum Umbenennen') : t('Doppelklick zum Umbenennen')}>
             {th.routineId && <Icon n="clock" size={12} />}
             {th.task && <span title={th.task.plan?.length ? t('Aufgabe · {done}/{total} erledigt', { done: th.task.plan.filter((p) => p.status === 'done' || p.status === 'skip').length, total: th.task.plan.length }) : t('Aufgabe')}><Icon n="target" size={12} /></span>}
             <b>{th.title}</b>
-            {busyIn === th.id ? <em className="live">{t('arbeitet')}</em> : waitIn.has(th.id) ? <em className="warn">{t('wartet')}</em> : <small>{n && last ? agoShort(last) : n ? '' : t('leer')}</small>}
+            {busyIn === th.id ? <em className="live">{t('arbeitet')}</em> : waitIn.has(th.id) ? <em className="warn">{t('wartet')}</em> : paused && quiet ? <small className="keep">{t('pausiert')}</small> : <small>{n && last ? agoShort(last) : n ? '' : t('leer')}</small>}
           </button>
         )}
         {edit !== th.id && (
@@ -117,17 +126,18 @@ export function ThreadTree({ s, agent, current }: { s: State; agent: AgentT; cur
     );
   };
   return (
-    <div className={`ttree c-${agent.isChief ? 'chief' : agent.color}`} aria-label={t('Gespräche mit {name}', { name: agent.name })} title={t('Jedes Gespräch hat sein eigenes Gedächtnis. Das Wissen teilen alle.')}>
+    <div className={(quiet ? 'quiet ' : '') + `ttree c-${agent.isChief ? 'chief' : agent.color}`} aria-label={t('Gespräche mit {name}', { name: agent.name })} title={t('Jedes Gespräch hat sein eigenes Gedächtnis. Das Wissen teilen alle.')}>
       {/* Oben, damit das neue Gespräch direkt darunter auftaucht (die Liste ist nach neuestem sortiert). */}
       {/* Kopfzeile mit Knopf, damit „Neu“ nicht wie ein Gesprächsname aussieht. */}
-      <div className="thr-head"><span>{t('Gespräche')}</span><button className="thr-new" onClick={create} aria-label={t('Neues Gespräch mit {name}', { name: agent.name })}><Icon n="plus" size={12} /><span>{t('Neu')}</span></button></div>
+      {!quiet && <div className="thr-head"><span>{t('Gespräche')}</span><button className="thr-new" onClick={create} aria-label={t('Neues Gespräch mit {name}', { name: agent.name })}><Icon n="plus" size={12} /><span>{t('Neu')}</span></button></div>}
       {shown.map(item)}
       {mine.length > LIMIT && (
         <button className="thr-more" onClick={() => setAll(!all)} aria-expanded={all}>
           {all ? t('Weniger zeigen') : tn(hidden, '{n} weiteres', '{n} weitere')}
         </button>
       )}
-      {auto.length > 0 && <div className="thr-sub"><Icon n="clock" size={11} />{t('Automationen')}</div>}
+      {auto.length > 0 && quiet && <div className="thr-sep" role="separator" />}
+      {auto.length > 0 && !quiet && <div className="thr-sub"><Icon n="clock" size={11} />{t('Automationen')}</div>}
       {auto.map(item)}
     </div>
   );

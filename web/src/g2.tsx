@@ -7,7 +7,7 @@ import { usePrefs } from './prefs';
 import { Chat, type ComposerApi, type Voice } from './chat';
 import { G2Composer } from './g2-composer';
 import { AgentPanel } from './agent-setup';
-import { ThreadTree, rememberThread, agentPath, newThread } from './threads';
+import { ThreadTree, rememberThread, agentPath, newThread, startThread } from './threads';
 import { GroupView, GroupSheet, Stack, groupUnread, seenKey } from './groups';
 import { Face, useMe } from './members';
 import { lookOf, shortRole, type Look } from './shell';
@@ -78,17 +78,18 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
     const label = mine.length ? tn(mine.length, '{name}, {n} wartet auf dich', '{name}, {n} warten auf dich', { name: a.name }) : unread ? t('{name}, {n} neu', { name: a.name, n: unread }) : `${a.name}, ${STL[look]}`;
     return (
       <Fragment key={a.id}>
-        <div className="g2-rowwrap">
+        <div className={'g2-rowwrap' + (here && !collapsed ? ' open' : '')}>
           <button className={'g2-chat' + (here ? ' on' : '') + (mine.length || unread ? ' unread' : '')} aria-current={here ? 'page' : undefined} aria-label={label} onClick={() => go(to)}>
             <Av a={a} look={look} size={34} />
             <span className="t">{a.name}</span>
             {a.pinned && !right && <Icon n="pin" size={12} />}
             {right}
           </button>
+          {here && !collapsed && <button className="g2-plus" title={t('Neues Gespräch')} aria-label={t('Neues Gespräch mit {name}', { name: a.name })} onClick={() => startThread(s, a.id)}><Icon n="plus" size={14} /></button>}
           <button className={'g2-more' + (more === a.id ? ' on' : '')} title={t('Anheften, Details, neues Gespräch, löschen')} aria-label={t('Mehr zu {name}', { name: a.name })} aria-haspopup="menu" onClick={() => setMore(more === a.id ? null : a.id)}><Icon n="dots" size={15} /></button>
           {more === a.id && (
             <RowMenu close={() => setMore(null)}>
-              <button className="g2-mi" onClick={() => void newThread(a.id)}><Icon n="plus" size={15} />{t('Neues Gespräch')}</button>
+              <button className="g2-mi" onClick={() => startThread(s, a.id)}><Icon n="plus" size={15} />{t('Neues Gespräch')}</button>
               <button className="g2-mi" onClick={() => go(`a/${a.id}/setup`)}><Icon n="user" size={15} />{t('Details und Einstellungen')}</button>
               {!a.isChief && <button className="g2-mi" onClick={() => act(call('PATCH', `/agents/${a.id}`, { pinned: !a.pinned }))}><Icon n="pin" size={15} />{a.pinned ? t('Lösen') : t('Anheften')}</button>}
               {!a.isChief && admin && <><div className="g2-msep" /><button className="g2-mi bad" onClick={() => { if (here) go(chief ? 'a/' + chief.id : 'home'); softDelete(a.id, `/agents/${a.id}`, t('„{name}“', { name: a.name })); }}><Icon n="trash" size={15} />{t('Entlassen')}</button></>}
@@ -96,7 +97,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
           )}
         </div>
         {/* Gespräche des offenen Agenten hängen als Baum darunter. */}
-        {here && !collapsed && <div className="g2-tree"><ThreadTree s={s} agent={a} current={threadsOf(s, a.id).find((t) => t.id === sub)?.id ?? threadsOf(s, a.id)[0].id} /></div>}
+        {here && !collapsed && <div className="g2-tree"><ThreadTree quiet s={s} agent={a} current={threadsOf(s, a.id).find((t) => t.id === sub)?.id ?? threadsOf(s, a.id)[0].id} /></div>}
       </Fragment>
     );
   };
