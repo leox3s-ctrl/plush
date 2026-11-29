@@ -142,7 +142,9 @@ export function InstallPage() {
     els.forEach((e) => io.observe(e));
     // Link mit Anker (#paths, #update-year …; alte deutsche lenkt landing.tsx vorher um): Karte aufklappen und hinscrollen.
     const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
-    if (target) { target.classList.add('in'); if (target instanceof HTMLDetailsElement) target.open = true; setTimeout(() => target.scrollIntoView({ block: 'start' }), 60); }
+    if (target) { target.classList.add('in'); if (target instanceof HTMLDetailsElement) target.open = true; // sofort statt weich: scroll-behavior: smooth bricht den Sprung beim Seitenwechsel sonst oft ab; nach Schriften nochmal nachziehen.
+      const jump = () => target.scrollIntoView({ block: 'start', behavior: 'instant' });
+      setTimeout(jump, 60); void document.fonts?.ready.then(() => setTimeout(jump, 60)); }
     return () => io.disconnect();
   }, []);
 
@@ -246,8 +248,8 @@ export function InstallPage() {
         </Reveal>
       </div></section>
 
-      {/* ---------- Extras ---------- */}
-      <section className="band"><div className="frame ip-sec">
+      {/* ---------- Extras ---------- (id="more": Ziel von „und noch viiiel mehr…“ auf der Startseite) */}
+      <section className="band" id="more"><div className="frame ip-sec">
         <Reveal className="sec-head"><p className="kicker">{t('Optional')}</p><h2>{t('Mehr, wenn du willst')}</h2><p className="ip-sub">{t('Jede Karte führt zu einer Anleitung Schritt für Schritt.')}</p></Reveal>
         <Reveal className="ip-extras">
           {/* Die Anleitungen selbst stehen unter /guides (guides.tsx); hier nur die Karten dorthin. */}

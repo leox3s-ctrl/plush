@@ -372,6 +372,7 @@ const en: Dict = {
   'erledigt': 'done',
   /* Funktions-Karten (29.11.) */
   'Alle Szenen mit ausgedachten Daten. Mit „bald“ markierte Funktionen sind in Arbeit.': 'All scenes use made-up data. Features marked “soon” are in progress.',
+  'und noch viiiel mehr…': 'and waaay more…',
   'Als Regel merken': 'Save as rule',
   'Angebot an Werkstatt Brandt': 'Quote to Brandt Workshop',
   'Angebot gesendet': 'Quote sent',

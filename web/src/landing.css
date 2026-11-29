@@ -351,6 +351,13 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .feat > p { margin: 8px 14px 0 !important; color: var(--ink-2); font-size: 15px; max-width: 58ch; }
 .soon { font: 500 12px/1.6 var(--sans); padding: 1px 7px; border-radius: var(--r-sm); background: var(--panel); color: var(--ink-2); border: 1px solid var(--line); }
 .feat-sec > .note { margin-top: 18px !important; }
+.nw .way-more { display: table; margin: 34px auto 0; padding: 4px 10px; font: 600 clamp(38px, 6vw, 58px)/1 'Caveat Variable', 'Caveat', cursive; color: var(--brand-ink); text-decoration: none; white-space: nowrap; transform: rotate(-3deg); transition: transform 0.25s cubic-bezier(.3,1.6,.5,1), color 0.2s; }
+.way-more span { display: inline-block; margin-left: 12px; font-size: 0.8em; transition: transform 0.25s cubic-bezier(.3,1.6,.5,1); }
+.nw .way-more:hover { transform: rotate(-1deg) scale(1.04); color: var(--ink); }
+.way-more:hover span { transform: translateX(6px); }
+.way-more:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { .nw .way-more, .way-more span { transition: none; } }
+@media (max-width: 620px) { .nw .way-more { font-size: 36px; margin-top: 26px; } .way-more span { margin-left: 8px; } }
 @media (max-width: 960px) { .feats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .feat, .feat:nth-child(n) { grid-column: span 1; } .feat:nth-child(1) { grid-column: span 2; } }
 @media (max-width: 620px) { .feats { grid-template-columns: minmax(0, 1fr); } .feat:nth-child(n) { grid-column: span 1; } }
 

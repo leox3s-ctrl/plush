@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode, type CSSPr
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/eb-garamond';
+import '@fontsource-variable/caveat';
 import './landing.css';
 import './analytics';
 import { authEnabled, authMessage, redirectTo, sb } from './auth';
@@ -741,6 +742,8 @@ function Landing() {
             </div>
             <Features />
             <p className="note">{t('Alle Szenen mit ausgedachten Daten. Mit „bald“ markierte Funktionen sind in Arbeit.')}</p>
+            {/* Verspielter Verweis auf die optionalen Extras der Installationsseite */}
+            <a className="way-more" href="/install#more">{t('und noch viiiel mehr…')}<span aria-hidden="true">→</span></a>
           </div>
         </section>
 
