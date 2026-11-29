@@ -174,10 +174,10 @@ export function Stats({ s, now }: { s: State; now: number }) {
           </span>
         </div>
         <dl className="st-kv">
-          <div><span className="st-ico c-sky"><Icon n="clock" size={15} /></span><dt>Kernzeit</dt><dd>{st.core ? `${st.core[0]}–${st.core[1] || 24} Uhr` : '–'}</dd></div>
-          <div><span className={'st-ico t-' + (qTone || 'mute')}><Icon n="target" size={15} /></span><dt>Erfolgsquote</dt><dd className={'t-' + qTone}>{q != null ? pct(q) : '–'}</dd></div>
+          <div><span className="st-ico"><Icon n="clock" size={15} /></span><dt>Kernzeit</dt><dd>{st.core ? `${st.core[0]}–${st.core[1] || 24} Uhr` : '–'}</dd></div>
+          <div><span className="st-ico"><Icon n="target" size={15} /></span><dt>Erfolgsquote</dt><dd className={'t-' + qTone}>{q != null ? pct(q) : '–'}</dd></div>
           <div title={`Rekord: ${st.best} ${st.best === 1 ? 'Tag' : 'Tage'}`}>
-            <span className={'st-ico ' + (st.streak >= 3 ? 'c-amber hot' : 't-mute')}><Icon n="flame" size={15} /></span>
+            <span className={'st-ico ' + (st.streak >= 3 ? 'hot' : '')}><Icon n="flame" size={15} /></span>
             <dt>Serie{record && <em className="st-badge warn">Rekord</em>}</dt><dd>{st.streak} {st.streak === 1 ? 'Tag' : 'Tage'}</dd>
           </div>
         </dl>
@@ -302,19 +302,19 @@ function Timesheet({ st }: { st: St }) {
 /* ---------- a few fun facts, as plain lines ---------- */
 function Facts({ st }: { st: St }) {
   const night = st.work ? st.night / st.work : 0;
-  const items: { k: string; v: string; icon: string; c: string; run?: RunT }[] = [];
-  if (st.longest && st.longest.ms > 0) items.push({ k: 'Längster Einsatz', v: hrs(st.longest.ms), icon: 'zap', c: 'c-sky', run: st.longest.r });
-  if (st.busiestDay) items.push({ k: `Stärkster Tag (${new Date(st.busiestDay[0]).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })})`, v: hrs(st.busiestDay[1]), icon: 'cal', c: 'c-mint' });
-  if (st.tools[0]) items.push({ k: 'Lieblingswerkzeug', v: st.tools[0][0], icon: 'wrench', c: 'c-teal' });
-  items.push({ k: 'Nachtschicht (22–7 Uhr)', v: pct(night), icon: 'moon', c: 'c-violet' });
-  if (st.waited > 6e4) items.push({ k: 'Auf deine Freigabe gewartet', v: hrs(st.waited), icon: 'hourglass', c: 'c-amber' });
+  const items: { k: string; v: string; icon: string; run?: RunT }[] = [];
+  if (st.longest && st.longest.ms > 0) items.push({ k: 'Längster Einsatz', v: hrs(st.longest.ms), icon: 'zap', run: st.longest.r });
+  if (st.busiestDay) items.push({ k: `Stärkster Tag (${new Date(st.busiestDay[0]).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })})`, v: hrs(st.busiestDay[1]), icon: 'cal' });
+  if (st.tools[0]) items.push({ k: 'Lieblingswerkzeug', v: st.tools[0][0], icon: 'wrench' });
+  items.push({ k: 'Nachtschicht (22–7 Uhr)', v: pct(night), icon: 'moon' });
+  if (st.waited > 6e4) items.push({ k: 'Auf deine Freigabe gewartet', v: hrs(st.waited), icon: 'hourglass' });
 
   return (
     <section className="st-list" aria-label="Fun Facts">
       <h2>Fun Facts</h2>
       <ul>
         {items.map((it) => {
-          const body = <><span className={'st-ico ' + it.c}><Icon n={it.icon} size={14} /></span><span className="fx-k">{it.k}</span><b title={it.v}>{it.v}</b></>;
+          const body = <><span className="st-ico"><Icon n={it.icon} size={14} /></span><span className="fx-k">{it.k}</span><b title={it.v}>{it.v}</b></>;
           return (
             <li key={it.k}>
               {it.run

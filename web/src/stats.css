@@ -93,10 +93,10 @@ button.pc-cell:focus-visible { outline: 2px solid var(--signal); outline-offset:
 .st-big em.st-badge { font-size: 11.5px; }
 .st-sec-h .st-badge { align-self: center; }
 
-.st-ico { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; flex: none;
-  background: color-mix(in srgb, var(--c, var(--fg)) 20%, transparent); color: var(--c, var(--fg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--fg)) 22%, transparent); }
-.st-ico.t-ok { --c: var(--ok); } .st-ico.t-warn { --c: var(--warn); } .st-ico.t-bad { --c: var(--bad); }
-.st-ico.t-mute { --c: var(--dim); }
+/* plain line icons: no tinted tiles, no rainbow. Colour stays in the numbers. */
+.st-ico { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; flex: none;
+  background: none; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); }
+.st-ico.hot { color: #fc964c; }
 .st-ico.hot .ic { animation: st-flicker 1.6s ease-in-out infinite; transform-origin: 50% 85%; }
 @keyframes st-flicker { 0%, 100% { transform: scale(1) rotate(-3deg); } 40% { transform: scale(0.92, 1.08) rotate(3deg); } 70% { transform: scale(1.05, 0.95); } }
 @media (prefers-reduced-motion: reduce) { .st-ico.hot .ic { animation: none; } }
