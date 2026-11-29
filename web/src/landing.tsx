@@ -76,12 +76,48 @@ const FLOAT: [string, number, number, number, number][] = [
   ['whatsapp.png', 91, 80, 1.0, 25], ['figma.svg', 73, 93, 0.66, 18], ['gdrive.png', 33, 30, 0.5, 29], ['trello.png', 67, 28, 0.52, 28],
 ];
 function FloatingLogos() {
+  const root = useRef<HTMLDivElement>(null);
+  // Mit dem Zeiger wegschieben: jede Kachel hat eine Masse (größer = schwerer), wird vom Zeiger weggedrückt,
+  // gleitet träge weiter und federt langsam an ihren Platz zurück. Das Treiben per CSS läuft darin weiter.
+  useEffect(() => {
+    const el = root.current;
+    if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'calm') return;
+    const tiles = [...el.querySelectorAll<HTMLElement>('.float-at')].map((at, i) => ({
+      at, push: at.querySelector<HTMLElement>('.float-push')!, m: 0.6 + FLOAT[i][3] * 1.4, x: 0, y: 0, vx: 0, vy: 0,
+    }));
+    let px = -1e4, py = -1e4, raf = 0, seen = false, last = 0;
+    const R = 150, KICK = 2.4, SPRING = 0.012, DAMP = 0.93, MAX = 260;
+    const onMove = (e: PointerEvent) => { px = e.clientX; py = e.clientY; };
+    const onLeave = () => { px = py = -1e4; };
+    const step = (now: number) => {
+      const dt = Math.min(2, last ? (now - last) / 16.7 : 1); last = now;
+      let moving = false;
+      for (const t of tiles) {
+        const r = t.at.getBoundingClientRect();
+        const cx = r.left + r.width / 2 + t.x, cy = r.top + r.height / 2 + t.y;
+        const dx = cx - px, dy = cy - py, d = Math.hypot(dx, dy);
+        let fx = -SPRING * t.x, fy = -SPRING * t.y;
+        if (d < R && d > 0.1) { const f = KICK * (1 - d / R) ** 2; fx += (dx / d) * f; fy += (dy / d) * f; }
+        t.vx = (t.vx + (fx / t.m) * dt) * DAMP ** dt; t.vy = (t.vy + (fy / t.m) * dt) * DAMP ** dt;
+        t.x = Math.max(-MAX, Math.min(MAX, t.x + t.vx * dt)); t.y = Math.max(-MAX, Math.min(MAX, t.y + t.vy * dt));
+        if (Math.abs(t.x) + Math.abs(t.y) > 0.3 || Math.abs(t.vx) + Math.abs(t.vy) > 0.02) moving = true; else { t.x = t.y = t.vx = t.vy = 0; }
+        t.push.style.transform = `translate(${t.x.toFixed(1)}px, ${t.y.toFixed(1)}px) rotate(${(t.vx * 2.2).toFixed(1)}deg)`;
+      }
+      raf = seen || moving ? requestAnimationFrame(step) : 0; if (!raf) last = 0;
+    };
+    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && !raf) raf = requestAnimationFrame(step); });
+    const sec = el.closest('section') ?? el;
+    io.observe(sec);
+    sec.addEventListener('pointermove', onMove as EventListener, { passive: true });
+    sec.addEventListener('pointerleave', onLeave);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); sec.removeEventListener('pointermove', onMove as EventListener); sec.removeEventListener('pointerleave', onLeave); };
+  }, []);
   return (
-    <div className="float-logos" aria-hidden="true">
+    <div className="float-logos" aria-hidden="true" ref={root}>
       {FLOAT.map(([f, x, y, s, d], i) => (
         <span key={f} className={'float-at' + (s < 0.7 ? ' far' : '') + (y > 30 && y < 70 ? ' mid' : '')}
           style={{ left: `${x}%`, top: `${y}%`, '--s': s, '--d': `${d}s`, '--delay': `${-i * 3.7}s`, '--r': `${(i % 2 ? 1 : -1) * (6 + (i * 5) % 11)}deg` } as CSSProperties}>
-          <span className="float-drift"><span className="logo-tile"><img src={`/logos/${f}`} alt="" width={34} height={34} draggable={false} /></span></span>
+          <span className="float-push"><span className="float-drift"><span className="logo-tile"><img src={`/logos/${f}`} alt="" width={34} height={34} draggable={false} /></span></span></span>
         </span>
       ))}
     </div>
