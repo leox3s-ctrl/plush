@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 import { issuePair, redeemPair, devicesOf } from './pair.ts';
 import { savePhone, phonePublic, testCall, hookAllowed, callHook } from './calls.ts';
 import { requireAuth, assertSafeBind, authOn, localAuth, isFixed, emailOk, nameFrom, deleteAuthUser } from './auth.ts';
-import { startUpdateCheck, updateInfo } from './update.ts';
+import { startUpdateCheck, updateState, startUpdate, checkUpdate } from './update.ts';
 import { SELFHOST, needsLicense, currentLicense, setLicenseKey, hasAccounts, accountExists, createAccount, checkPassword, setPassword, issueToken, tooMany, noteFail, MIN_PASSWORD } from './selfhost.ts';
 import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
@@ -1325,7 +1325,15 @@ if (SELFHOST) {
   const licenseInfo = () => { const l = currentLicense(); return { selfhost: true, on: true, exempt: false, licensed: !!l, paid: !!l, paidAt: l?.info.issuedAt || undefined, email: l?.info.email, price: 10, currency: 'eur' as const, admin: !authOn || isAdmin() }; };
   api.get('/license', (c) => c.json(licenseInfo()));
   /** Neue Version auf ghcr.io? (server/update.ts) Nur Admins sehen den Hinweis, beantwortet wird es allen. */
-  api.get('/update', (c) => c.json(updateInfo()));
+  api.get('/update', async (c) => c.json(await updateState()));
+  /** Update per Klick (nur Admins): neues Image laden, Plush ersetzt sich selbst (server/update.ts). */
+  api.post('/update', async (c) => {
+    if (authOn && !isAdmin()) return c.json({ error: tr('Aktualisieren dürfen nur Admins.'), code: 'forbidden' }, 403);
+    const r = await startUpdate();
+    return 'error' in r ? c.json({ error: tr(r.error) }, 400) : c.json(await updateState());
+  });
+  /** Jetzt prüfen statt auf die nächste Runde zu warten. */
+  api.post('/update/check', async (c) => { await checkUpdate(); return c.json(await updateState()); });
   startUpdateCheck();
   api.post('/license/key', async (c) => {
     if (authOn && !isAdmin()) return c.json({ error: tr('Den Lizenzschlüssel tragen nur Admins ein.'), code: 'forbidden' }, 403);

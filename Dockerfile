@@ -26,6 +26,8 @@ FROM node:24-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends bubblewrap socat ffmpeg git curl ca-certificates tini \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=docker:28-cli /usr/local/bin/docker /usr/local/bin/docker
+# Compose-Plugin: Update per Klick startet aus diesem Image einen Hilfs-Container mit docker compose (server/update.ts).
+COPY --from=docker:28-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 COPY --from=whisper /whisper-cli /opt/whisper/bin/whisper-cli
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules

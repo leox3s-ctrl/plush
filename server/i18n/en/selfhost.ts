@@ -12,6 +12,9 @@ const en: Dict = {
   'Dieser Lizenzschlüssel ist ungültig. Kopier ihn bitte vollständig von der Seite nach dem Kauf (er beginnt mit PLUSH1.).': 'This license key is invalid. Please copy it in full from the page after purchase (it starts with PLUSH1.).',
   'Für dieses Plush fehlt noch der Lizenzschlüssel.': 'This Plush still needs a license key.',
   'Plush ist noch nicht freigeschaltet. Mit der Lizenz geht es sofort los.': 'Plush isn’t unlocked yet. With the license you can start right away.',
+  'Aktualisieren dürfen nur Admins.': 'Only admins can update.',
+  'Update per Klick gibt es nur im Docker-Image.': 'One-click updates only work in the Docker image.',
+  'Plush wurde nicht mit install.sh installiert. Bitte auf dem Server aktualisieren: plush update': 'Plush wasn’t installed with install.sh. Please update on the server: plush update',
 };
 
 export default en;

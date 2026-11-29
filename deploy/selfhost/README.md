@@ -15,6 +15,7 @@ Die Anleitung für Kunden steht auf https://useplush.com/installieren (`web/src/
 | Eigene Konten, Lizenzprüfung | `server/selfhost.ts` (an mit `TEAMWERK_SELFHOST=1`, im Image voreingestellt) |
 | Lizenzverkauf (Polar → Schlüssel) | `api/license.ts` (Vercel-Funktion), Seite `/lizenz` |
 | Hinweis „Neue Version verfügbar“ | `server/update.ts` liest alle 6 h das Label `org.opencontainers.image.revision` von `:latest` auf ghcr.io und vergleicht es mit `PLUSH_VERSION`; Leiste für Admins in `web/src/update.tsx`. Abschalten: `PLUSH_UPDATE_CHECK=0` |
+| Update per Klick | `startUpdate()` in `server/update.ts`: findet den eigenen Container über die Compose-Labels (Projekt/Dienst `plush`, Ordner der Anlage), lädt das neue Image, startet daraus den Hilfs-Container `plush-updater` mit `docker compose up -d plush`. Geht nur bei Installation per install.sh |
 | Passwort zurücksetzen | `scripts/passwort.ts`, beim Kunden `plush passwort name@firma.de` |
 
 ## Wie es läuft
