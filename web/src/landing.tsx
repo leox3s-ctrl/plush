@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/eb-garamond';
 import './landing.css';
+import './analytics';
 import { authEnabled, authMessage, redirectTo, sb } from './auth';
 import { t, lang, locale, LANGS, type Lang } from './i18n';
 
