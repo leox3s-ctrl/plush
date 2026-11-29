@@ -41,7 +41,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip { position: absolute; left: 12px; top: -48px; z-index: 60; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: var(--r-md); text-decoration: none; }
 .skip:focus { top: 12px; }
-.kicker { font-size: 14px; font-weight: 500; color: var(--muted); margin-bottom: 14px !important; }
+.kicker { font-size: 14px; font-weight: 500; color: var(--brand-ink); margin-bottom: 14px !important; }
 .note { font-size: 14px; color: var(--muted); max-width: 65ch; }
 
 /* ---------- Knöpfe ---------- */
@@ -115,6 +115,26 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 @keyframes nw-logos-s { to { transform: translateX(calc(-50% - 7px)); } }
 @media (prefers-reduced-motion: reduce) { .logo-run { animation: none; } }
 :root[data-motion='calm'] .logo-run { animation: none; }
+
+.facts { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; margin: 26px 0 0; padding: 0; font-size: 14px; color: var(--ink-2); }
+.facts li { position: relative; padding-left: 20px; }
+.facts li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 8px; height: 4px; border-left: 1.5px solid var(--ok); border-bottom: 1.5px solid var(--ok); transform: rotate(-45deg); }
+/* Breit: links die Aussage, rechts die Demo. Der Plüsch schaut weiter oben über die Karte, deshalb unten bündig. */
+@media (min-width: 1200px) {
+  .hero .frame { max-width: 1300px; padding-top: 40px; padding-bottom: 56px; }
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 600px); gap: 48px; align-items: end; }
+  .hero-head { text-align: left; margin: 0; padding-bottom: 40px; }
+  .hero h1 { font-size: clamp(42px, 3.5vw, 52px); }
+  .hero .lede { margin-left: 0 !important; }
+  .hero .cta { justify-content: flex-start; }
+  .hero .facts { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 8px 22px; }
+  .hero .stage { --s: 150px; max-width: none; margin: calc(var(--s) * 0.55 + 16px) 0 0; }
+  .hero .ask { padding: 22px 24px 18px; }
+  .hero .ask-body { grid-template-columns: 1.2fr 1fr; gap: 16px; }
+  .hero .mail-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hero .mail-meta span { width: 50px; }
+  .hero .works { margin-top: 48px; }
+}
 
 /* Bühne: Agent hinter der Karte, Pfoten auf der Kante, Karte dazwischen */
 .stage { --s: clamp(150px, 20vw, 210px); position: relative; max-width: 760px; margin: calc(var(--s) * 0.55 + 24px) auto 0; }
@@ -239,15 +259,11 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 :root[data-motion='calm'] .paw { opacity: 1; transition: none; }
 :root[data-motion='calm'] :is(.peek-body, .paw, .ask-t, .mail, .ask-state, .trail li::before, .ok-btn) { animation: none !important; }
 
-/* ---------- 2 · Warum: asymmetrisch, Aussage links, Liste rechts ---------- */
-.why { display: grid; grid-template-columns: 5fr 7fr; gap: clamp(32px, 6vw, 96px); align-items: start; }
-.why-lead { position: sticky; top: 100px; }
-.why-list { margin: 0; }
-.why-list > div { padding: 22px 0; border-top: 1px solid var(--line); }
-.why-list > div:first-child { border-top: 0; padding-top: 4px; }
-.why-list dt { font: 500 22px/1.25 var(--serif); }
-.why-list dd { margin: 8px 0 0; color: var(--ink-2); max-width: 60ch; }
-@media (max-width: 860px) { .why { grid-template-columns: 1fr; } .why-lead { position: static; } }
+/* ---------- 2 · Warum: nur ein Satz, groß; ein Plüsch schaut unten aus der Kante hoch ---------- */
+.why-one .frame { padding-bottom: 0; text-align: center; }
+.why-one h2 { font-size: clamp(40px, 6.4vw, 88px); line-height: 1.02; letter-spacing: -0.03em; }
+.why-peek { --s: clamp(220px, 24vw, 320px); position: relative; height: calc(var(--s) * 0.66); margin-top: 24px; overflow: hidden; }
+.why-peek .peek { left: 50%; top: auto; bottom: calc(var(--s) * -0.34); transform: translateX(-50%); }
 
 /* ---------- 7 · Preise ---------- */
 .price-head { display: flex; align-items: end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 36px; }
@@ -269,20 +285,26 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .plan.hot { border-color: var(--ink); box-shadow: 0 18px 40px -20px rgba(30, 24, 16, 0.25); }
 .hot-tag { align-self: flex-start; margin-bottom: 12px !important; padding: 2px 8px; border-radius: var(--r-sm); background: var(--brand-soft); color: var(--brand-ink); font-size: 12px; font-weight: 500; }
 .price .note { margin-top: 18px !important; }
-.plans.one { grid-template-columns: minmax(0, 420px); justify-content: center; }
-/* Preis in der Mitte: Überschrift, Karte und Hinweis mittig; Plüsch schaut über die Karte */
-.price .price-head { justify-content: center; text-align: center; margin-bottom: calc(36px + 76px); }
+.plans.one { grid-template-columns: minmax(0, 760px); justify-content: center; }
+/* Preis in der Mitte: Überschrift, Karte und Hinweis mittig */
+.price .price-head { justify-content: center; text-align: center; margin-bottom: 40px; }
 .price .note { margin-inline: auto; text-align: center; }
-.price-stage { position: relative; --s: 118px; }
+.price-stage { position: relative; }
 .price-stage .plan { position: relative; z-index: 1; height: 100%; }
-.price-stage .peek-top { left: 74%; }
-/* Haken ticken nacheinander ein, sobald der Plüsch aufgetaucht ist (einmalig) */
-.price-stage .plan li { opacity: 0; transform: translateY(4px); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); transition-delay: calc(250ms + var(--i, 0) * 110ms); }
-.price-stage .plan li::before { transform: rotate(-45deg) scale(0); transition: transform 200ms var(--ease-out); transition-delay: calc(330ms + var(--i, 0) * 110ms); }
-.price-stage:has(.peek.seen) .plan li { opacity: 1; transform: none; }
-.price-stage:has(.peek.seen) .plan li::before { transform: rotate(-45deg) scale(1); }
-@media (prefers-reduced-motion: reduce) { .price-stage .plan li, .price-stage .plan li::before { transition: none; } }
-:root[data-motion='calm'] :is(.price-stage .plan li, .price-stage .plan li::before) { transition: none; }
+.plans.one .plan { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 0; }
+.plan-main { display: flex; flex-direction: column; padding: 28px 28px 24px; }
+.plan-main .btn { margin-top: auto; }
+.plans.one .amt { font-size: 48px; }
+.plan-main .setup { margin-bottom: 28px !important; }
+.plan-incl { padding: 28px 28px 24px; border-left: 1px solid var(--line); background: var(--bg); border-radius: 0 var(--r-lg) var(--r-lg) 0; }
+.incl-h { font-size: 13px; font-weight: 500; color: var(--muted); }
+.plans.one .plan ul { margin: 10px 0 0; padding: 0; border-top: 0; }
+.plans.one .plan li { padding: 7px 0 7px 22px; }
+.plans.one .plan li::before { top: 14px; }
+@media (max-width: 640px) {
+  .plans.one .plan { grid-template-columns: 1fr; }
+  .plan-incl { border-left: 0; border-top: 1px solid var(--line); border-radius: 0 0 var(--r-lg) var(--r-lg); }
+}
 .plans.one .for { min-height: 0; }
 @media (max-width: 1080px) { .plans:not(.one) { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .plans { grid-template-columns: 1fr; } }

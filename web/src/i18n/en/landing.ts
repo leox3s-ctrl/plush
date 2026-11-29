@@ -2,6 +2,11 @@ import type { Dict } from "../core";
 
 /** Englisch für web/src/landing.tsx. Schlüssel = deutscher Text genau wie im Code. */
 const en: Dict = {
+  'Auf einen Blick': 'At a glance',
+  'Freigabe pro Aktion': 'Approval per action',
+  '14 Tage kostenlos': '14 days free',
+  '10 € einmalig, kein Abo': '€10 once, no subscription',
+  'Drin ist': 'Included',
   'Google Kalender': 'Google Calendar',
   'Vertrauen, das wächst': 'Trust that grows',
   'Neue Agenten starten in der Probezeit. Plush zählt mit, was du freigibst, änderst oder ablehnst, und schlägt erst dann mehr Freiraum vor. Ein Fehler setzt die Stufe zurück.': 'New agents start on probation. Plush keeps track of what you approve, change, or reject, and only then suggests more autonomy. One mistake resets the level.',

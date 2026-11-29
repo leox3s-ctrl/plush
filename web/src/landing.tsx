@@ -23,12 +23,10 @@ const rich = (s: string) => s.split(/(<(?:b|em)>.*?<\/(?:b|em)>)/).map((p, i) =>
 
 /* ---------- Inhalte ---------- */
 
-const WHY = [
-  { t: t('Vertrauen, das wächst'), d: t('Neue Agenten starten in der Probezeit. Plush zählt mit, was du freigibst, änderst oder ablehnst, und schlägt erst dann mehr Freiraum vor. Ein Fehler setzt die Stufe zurück.') },
-  { t: t('Deine Daten bleiben bei dir'), d: t('Jede Firma bekommt eine eigene Instanz auf einem Server in der EU. Mit Datenkarte, AVV und Protokoll, damit deine Datenschutzbeauftragte nicht lange suchen muss.') },
-  { t: t('Fertige Abläufe statt leerer Werkbank'), d: t('Du musst keine Agenten bauen. Wir richten einen Ablauf ein, der in deinem Betrieb sofort Stunden spart, und testen ihn erst im Trockenlauf mit deinen echten Daten.') },
-];
 
+
+/** Harte Fakten unter dem Hero statt Kundenlogos (noch keine zahlenden Kunden, also nichts erfinden). */
+const FACTS = [t('Eigene Instanz in Deutschland'), t('Freigabe pro Aktion'), t('14 Tage kostenlos'), t('10 € einmalig, kein Abo')];
 
 /** Ein Preis: die Lizenz pro Team, einmalig über Stripe (server/license.ts). Betrag und Testzeit wie dort voreingestellt. */
 const LICENSE_ITEMS = [t('Eigenes Team mit eigenen Daten'), t('Alle Funktionen ohne Aufpreis'), t('Kein Abo, keine Verlängerung'), t('Läuft mit deinem eigenen API-Key'), t('Sichere Zahlung über Stripe')];
@@ -555,7 +553,6 @@ function Landing() {
   const [view, setView] = useState<View | null>(null);
   const [signedIn, setSignedIn] = useState(false);
   const [endHappy, setEndHappy] = useState(false);
-  const [priceHappy, setPriceHappy] = useState(false);
 
   useEffect(() => {
     void sb?.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
@@ -604,16 +601,22 @@ function Landing() {
       <main id="inhalt">
         <section className="band hero" aria-labelledby="h-hero">
           <div className="frame">
-            <div className="hero-head">
-              <p className="kicker">{t('KI-Mitarbeiter für den Mittelstand')}</p>
-              <h1 id="h-hero">{t('Routine, die liegen bleibt.')}<br /><em>{t('Erledigt, wenn du nickst.')}</em></h1>
-              <p className="lede">{t('Fertige Abläufe für Vertrieb, Buchhaltung und Personal. Alles, was nach außen geht, braucht anfangs deine Freigabe, und jede Firma bekommt eine eigene Instanz in Deutschland.')}</p>
-              <div className="cta">
-                <button className="btn dark" {...cta('register')}>{t('14 Tage Pilot starten')}</button>
-                <a className="btn light" href="#preise">{t('Preise ansehen')}</a>
+            {/* Breit: Aussage links, Live-Demo rechts, beides im ersten Bildschirm. Schmal: untereinander. */}
+            <div className="hero-grid">
+              <div className="hero-head">
+                <p className="kicker">{t('KI-Mitarbeiter für den Mittelstand')}</p>
+                <h1 id="h-hero">{t('Routine, die liegen bleibt.')}<br /><em>{t('Erledigt, wenn du nickst.')}</em></h1>
+                <p className="lede">{t('Fertige Abläufe für Vertrieb, Buchhaltung und Personal. Alles, was nach außen geht, braucht anfangs deine Freigabe, und jede Firma bekommt eine eigene Instanz in Deutschland.')}</p>
+                <div className="cta">
+                  <button className="btn dark" {...cta('register')}>{t('14 Tage Pilot starten')}</button>
+                  <a className="btn light" href="#preise">{t('Preise ansehen')}</a>
+                </div>
+                <ul className="facts" aria-label={t('Auf einen Blick')}>
+                  {FACTS.map((f) => <li key={f}>{f}</li>)}
+                </ul>
               </div>
+              <AskDemo />
             </div>
-            <AskDemo />
             <LogoBand />
           </div>
         </section>
@@ -629,15 +632,12 @@ function Landing() {
           </div>
         </section>
 
-        <section className="band panel" id="warum" aria-labelledby="h-why">
-          <div className="frame why">
-            <div className="why-lead">
-              <p className="kicker">{t('Warum Plush')}</p>
-              <h2 id="h-why">{t('Kein Werkzeugkasten.')}<br />{t('Ein Team, das du einarbeitest.')}</h2>
-            </div>
-            <dl className="why-list">
-              {WHY.map((w) => <div key={w.t}><dt>{w.t}</dt><dd>{w.d}</dd></div>)}
-            </dl>
+        <section className="band why-one" id="warum" aria-labelledby="h-why">
+          <div className="frame">
+            <p className="kicker">{t('Warum Plush')}</p>
+            <h2 id="h-why">{t('Kein Werkzeugkasten.')}<br /><em>{t('Ein Team, das du einarbeitest.')}</em></h2>
+            {/* Plüsch schaut unten aus der Kante des Abschnitts hoch, Augen folgen dem Zeiger */}
+            <div className="why-peek"><Peek color="rose" look="0,-1.2" /></div>
           </div>
         </section>
 
@@ -650,16 +650,18 @@ function Landing() {
               </div>
             </div>
             <div className="plans one">
-              {/* Plüsch schaut über die Karte und freut sich, wenn der Zeiger auf dem Knopf liegt; Haken ticken nacheinander ein */}
               <div className="price-stage">
-              <Peek color="teal" mood={priceHappy ? 'happy' : 'idle'} look="-0.4,1.3" />
               <article className="plan hot">
-                <h3>{t('Lizenz')}</h3><p className="for">{t('Ein Preis für dein ganzes Team.')}</p>
-                <p className="amt"><b>{t('10 €')}</b> <span>{t('einmalig')}</span></p>
-                <p className="setup">{t('14 Tage kostenlos testen, ohne Kreditkarte')}</p>
-                <ul>{LICENSE_ITEMS.map((it, i) => <li key={it} style={{ '--i': i } as CSSProperties}>{it}</li>)}</ul>
-                <button className="btn wide dark" {...cta('register')} onPointerEnter={() => setPriceHappy(true)} onPointerLeave={() => setPriceHappy(false)}
-                  onFocus={() => setPriceHappy(true)} onBlur={() => setPriceHappy(false)}>{t('Kostenlos testen')}</button>
+                <div className="plan-main">
+                  <h3>{t('Lizenz')}</h3><p className="for">{t('Ein Preis für dein ganzes Team.')}</p>
+                  <p className="amt"><b>{t('10 €')}</b> <span>{t('einmalig')}</span></p>
+                  <p className="setup">{t('14 Tage kostenlos testen, ohne Kreditkarte')}</p>
+                  <button className="btn wide dark" {...cta('register')}>{t('Kostenlos testen')}</button>
+                </div>
+                <div className="plan-incl">
+                  <p className="incl-h">{t('Drin ist')}</p>
+                  <ul>{LICENSE_ITEMS.map((it, i) => <li key={it} style={{ '--i': i } as CSSProperties}>{it}</li>)}</ul>
+                </div>
               </article>
               </div>
             </div>
