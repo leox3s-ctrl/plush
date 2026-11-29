@@ -48,6 +48,25 @@ const FAQ = [
 function Mark({ size = 22 }: { size?: number }) {
   return <img className="mark" src="/app-icon.png" width={size} height={size} alt="" aria-hidden="true" draggable={false} style={{ borderRadius: Math.round(size * 0.24) }} />;
 }
+/* ---------- Durchlaufendes Band mit den Logos der Dienste (public/logos, dieselben Bilder wie unter „Verbindungen“) ----------
+   Die Liste steht zweimal hintereinander und wandert um genau eine Länge: nahtlos. Zeiger darauf oder ruhige Bewegung: steht. */
+const LOGOS: [string, string][] = [['gmail.png', 'Gmail'], ['gcal.png', 'Google Kalender'], ['notion.png', 'Notion'], ['slack.png', 'Slack'], ['pipedrive.png', 'Pipedrive'], ['qonto.png', 'Qonto'],
+  ['stripe.png', 'Stripe'], ['linkedin.png', 'LinkedIn'], ['gdrive.png', 'Google Drive'], ['outlook.svg', 'Outlook'], ['teams.svg', 'Microsoft Teams'], ['hubspot.svg', 'HubSpot'], ['whatsapp.png', 'WhatsApp'],
+  ['trello.png', 'Trello'], ['asana.png', 'Asana'], ['jira.svg', 'Jira'], ['github.svg', 'GitHub'], ['figma.svg', 'Figma'], ['airtable.png', 'Airtable'], ['calendly.png', 'Calendly'], ['dropbox.svg', 'Dropbox'],
+  ['zoom.png', 'Zoom'], ['salesforce.svg', 'Salesforce'], ['paypal.png', 'PayPal'], ['canva.png', 'Canva'], ['mailchimp.svg', 'Mailchimp']];
+function LogoBand() {
+  return (
+    <div className="works">
+      <div className="logo-band" role="img" aria-label={t('Verbindet sich mit Gmail, Google Kalender, Notion, Slack, Pipedrive, Qonto, Stripe, LinkedIn und rund 170 weiteren Diensten.')}>
+        <div className="logo-run" aria-hidden="true">
+          {[...LOGOS, ...LOGOS].map(([f, name], i) => <span className="logo-tile" key={i} title={name}><img src={`/logos/${f}`} alt="" width={22} height={22} loading="lazy" draggable={false} /></span>)}
+        </div>
+      </div>
+      <p>{t('Rund 170 Dienste lassen sich verbinden.')}</p>
+    </div>
+  );
+}
+
 const Brand = () => <span className="brand"><Mark />{'plush'}</span>;
 
 /** Sprachwahl auf der Startseite. Ohne Anmeldung gibt es nichts zu synchronisieren: nur tw-prefs ergänzen und neu laden
@@ -595,7 +614,7 @@ function Landing() {
               </div>
             </div>
             <AskDemo />
-            <p className="works">{t('Verbindet sich mit Gmail, Google Kalender, Notion, Slack, Pipedrive, Qonto, Stripe, LinkedIn und rund 170 weiteren Diensten.')}</p>
+            <LogoBand />
           </div>
         </section>
 

@@ -445,5 +445,6 @@ const en: Dict = {
   'Schreib deinem Team …  @ für Agenten, / für Aktionen': 'Write to your team …  @ for agents, / for actions',
   '{a} gehen von {b} nach {c} ({d})': '{a} go from {b} to {c} ({d})',
   'Chats': 'Chats',
+  'Rund 170 Dienste lassen sich verbinden.': 'Connects to around 170 services.',
 };
 export default en;

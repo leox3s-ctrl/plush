@@ -89,7 +89,17 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .hero h1 { font-size: clamp(42px, 6.2vw, 72px); line-height: 1.03; letter-spacing: -0.025em; }
 .lede { margin: 24px auto 0 !important; max-width: 56ch; font-size: clamp(16px, 2vw, 18px); color: var(--ink-2); }
 .cta { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 32px; }
-.works { margin: 40px auto 0 !important; text-align: center; font-size: 14px; color: var(--muted); max-width: 62ch; }
+.works { margin: 40px auto 0; text-align: center; font-size: 14px; color: var(--muted); max-width: 720px; }
+.works p { margin-top: 14px !important; }
+.logo-band { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.logo-run { display: flex; gap: 14px; width: max-content; padding: 4px 0; animation: nw-logos 48s linear infinite; }
+.logo-band:hover .logo-run { animation-play-state: paused; }
+.logo-tile { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: 0; border-radius: var(--r-md); background: var(--card); border: 1px solid var(--line); }
+.logo-tile img { width: 22px; height: 22px; object-fit: contain; display: block; }
+/* Zwei gleiche Hälften mit je einem Abstand danach: -50 % minus halber Abstand = genau eine Länge */
+@keyframes nw-logos { to { transform: translateX(calc(-50% - 7px)); } }
+@media (prefers-reduced-motion: reduce) { .logo-run { animation: none; } }
+:root[data-motion='calm'] .logo-run { animation: none; }
 
 /* Bühne: Agent hinter der Karte, Pfoten auf der Kante, Karte dazwischen */
 .stage { --s: clamp(150px, 20vw, 210px); position: relative; max-width: 760px; margin: calc(var(--s) * 0.55 + 24px) auto 0; }
