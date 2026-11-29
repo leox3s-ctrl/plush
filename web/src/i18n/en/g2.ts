@@ -81,5 +81,6 @@ const en: Dict = {
   'Eine Verbindung braucht eine Anmeldung': 'A connection needs you to sign in',
   'Schließen (Esc)': 'Close (Esc)',
   'Einstellungen schließen': 'Close Settings',
+  'Neu im Postfach: offene Anfragen und ungelesene Nachrichten': 'New in your inbox: open requests and unread messages',
 };
 export default en;

@@ -147,7 +147,7 @@ export function TasksPage({ s }: { s: State }) {
     <div className="au-page">
       <Head h={t('Aufgaben')} p={`${tn(rows.length, '{n} Aufgabe', '{n} Aufgaben')} · ${tn(live, '{n} läuft', '{n} laufen')}`}>
         <ClearDone rows={rows} />
-        <button className="au-btn ghost" onClick={() => go('inbox')}><Icon n="inbox" size={14} />{t('Verlauf der Freigaben')}</button>
+        <button className="au-btn ghost" onClick={() => go('arbeit/postfach/verlauf')}><Icon n="inbox" size={14} />{t('Verlauf der Freigaben')}</button>
         <button className="au-btn primary" onClick={openTask}><Icon n="plus" size={14} />{t('Neue Aufgabe')}</button>
       </Head>
       {asks.length > 0 && (

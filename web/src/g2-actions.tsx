@@ -101,7 +101,7 @@ export function actionGroups(s: State, o: { agent?: AgentT; chats?: boolean } = 
     { id: 'setup', icon: 'shuffle', label: t('Einrichtung wiederholen'), sub: t('Business, Vorschläge und Einstellungen'), run: () => restartSetup(s) },
   ] });
   out.push({ title: t('Überblick'), items: [
-    { id: 'postfach', icon: 'inbox', label: t('Postfach'), sub: t('Freigaben und Fragen deiner Agenten, auch die erledigten'), badge: open ? t('{n} offen', { n: open }) : undefined, tone: open ? 'acc' : undefined, run: () => vw('postfach') },
+    { id: 'postfach', icon: 'inbox', label: t('Postfach'), sub: t('Neue Anfragen und Nachrichten deiner Agenten'), badge: open ? t('{n} offen', { n: open }) : undefined, tone: open ? 'acc' : undefined, run: () => vw('postfach') },
     { id: 'aufgaben', icon: 'task', label: t('Aufgaben'), sub: t('Was läuft, was fertig ist'), run: () => vw('aufgaben') },
     { id: 'aktivitaet', icon: 'pulse', label: t('Aktivität'), sub: t('Alles, was dein Team getan hat'), run: () => vw('aktivitaet') },
     { id: 'laeufe', icon: 'play', label: t('Läufe & Statistik'), sub: t('Kosten, Arbeitsstunden, Stundenzettel'), run: () => vw('laeufe') },

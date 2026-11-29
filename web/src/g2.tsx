@@ -2,6 +2,7 @@ import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode }
 import { call, openAsks, threadsOf, type State, type AgentT, type GroupT, type ThreadT } from './api';
 import { Bot, Icon } from './ui';
 import { go, act, useSeen, unreadOf, markSeen, seenNow } from './bus';
+import { notesOf } from './postfach';
 import { usePrefs } from './prefs';
 import { Chat, type ComposerApi, type Voice } from './chat';
 import { G2Composer } from './g2-composer';
@@ -125,11 +126,11 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
       <nav className="g2-work" aria-label={t('Arbeit')}>
         {ARBEIT.map(([id, ic, label]) => {
           const on = route === 'arbeit' && arg === id;
-          const n = id === 'postfach' ? asks.length : id === 'aufgaben' ? running : 0;
+          const n = id === 'postfach' ? asks.length + notesOf(s, seen).filter((x) => x.unread).length : id === 'aufgaben' ? running : 0;
           return (
             <button key={id} className={'g2-srow' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} onClick={() => vw(id)} title={label}>
               <Icon n={ic} size={17} /><span className="hide-col">{label}</span>
-              {n > 0 && (id === 'postfach' ? <span className="g2-badge" title={t('Neu im Postfach: offene Freigaben und Fragen')}>{n}</span> : <span className="g2-meta hide-col">{tn(n, '{n} läuft', '{n} laufen')}</span>)}
+              {n > 0 && (id === 'postfach' ? <span className="g2-badge" title={t('Neu im Postfach: offene Anfragen und ungelesene Nachrichten')}>{n}</span> : <span className="g2-meta hide-col">{tn(n, '{n} läuft', '{n} laufen')}</span>)}
             </button>
           );
         })}

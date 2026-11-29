@@ -80,5 +80,6 @@ const en: Dict = {
   'Tastenkürzel': 'Keyboard shortcuts',
   'Hell / Dunkel umschalten': 'Toggle light / dark',
   'Nichts gefunden.': 'Nothing found.',
+  'Neue Anfragen und Nachrichten deiner Agenten': 'New requests and messages from your agents',
 };
 export default en;

@@ -15,7 +15,7 @@ import { ThreadTree, rememberThread, agentPath, newThread } from './threads';
 import { GroupView, GroupSheet, Stack, groupUnread, plain } from './groups';
 import { Face, useMe } from './members';
 import { lookOf, nowOf, shortRole, type Look } from './shell';
-import { chatOf } from './postfach';
+import { chatOf, notesOf } from './postfach';
 import { usePending, softDelete } from './softdel';
 import { ARBEIT } from './g2-actions';
 import { t, tn, locale } from './i18n';
@@ -47,7 +47,8 @@ function dayOf(ts: number) {
 /* ---------------- Reiter unten ---------------- */
 export type MTab = 'chats' | 'postfach' | 'team';
 export function MTabs({ s, tab }: { s: State; tab: MTab }) {
-  const n = openAsks(s).length;
+  const seen = useSeen();
+  const n = openAsks(s).length + notesOf(s, seen).filter((x) => x.unread).length;
   const item = (id: MTab, to: string, ic: string, label: string, badge?: number) => (
     <button key={id} className={'m-tab' + (tab === id ? ' on' : '')} aria-current={tab === id ? 'page' : undefined} onClick={() => go(to)} aria-label={badge ? t('{label}, {n} offen', { label, n: badge }) : label}>
       <span className="m-tab-ic"><Icon n={ic} size={23} />{badge ? <em className="m-tab-n">{badge}</em> : null}</span>
