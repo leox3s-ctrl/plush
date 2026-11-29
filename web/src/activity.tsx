@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ago, clock, type AgentT, type RunT, type State } from './api';
-import { Bot, Icon } from './ui';
+import { Bot, Icon, SearchField, matches } from './ui';
 import { go } from './bus';
 import { saveSynced } from './sync';
 import { Stats, hrs } from './stats';
@@ -118,8 +118,10 @@ function RunWin({ s, now, id, close }: { s: State; now: number; id: string; clos
   const runs = s.runs.filter((r) => r.agentId === id || (id === '__gone' && !s.agents.some((x) => x.id === r.agentId)));
   const act = runs.find(live);
   const busy = runs.reduce((n, r) => n + ((r.endedAt ?? now) - r.startedAt), 0);
+  const [q, setQ] = useState('');
   useEffect(() => {
-    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    /* Steht etwas in der Suche, leert Esc erst die Suche und schließt das Fenster erst beim nächsten Mal. */
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { if ((e.target as HTMLInputElement | null)?.value) return; e.stopPropagation(); close(); } };
     addEventListener('keydown', f, true); return () => removeEventListener('keydown', f, true);
   }, [close]);
   return (
@@ -133,7 +135,8 @@ function RunWin({ s, now, id, close }: { s: State; now: number; id: string; clos
           </div>
           <button className="g2-ib" onClick={close} title={t('Schließen (Esc)')} aria-label={t('Schließen')}><Icon n="x" size={17} /></button>
         </header>
-        <div className="rw-body"><RunList s={s} now={now} only={id} setOnly={() => close()} bare /></div>
+        {runs.length > 0 && <div className="rw-search"><SearchField q={q} setQ={setQ} label={t('Läufe durchsuchen')} hint="/" /></div>}
+        <div className="rw-body"><RunList s={s} now={now} only={id} setOnly={() => close()} bare q={q} /></div>
       </div>
     </div>
   );
@@ -291,7 +294,9 @@ function when(ts: number) {
   return dd === 0 ? clock(ts) : dd === 1 ? t('gestern {time}', { time: clock(ts) }) : `${d.toLocaleDateString(locale, { day: 'numeric', month: 'short' })} ${clock(ts)}`;
 }
 
-function RunList({ s, now, only, setOnly, bare }: { s: State; now: number; only: string | null; setOnly: (id: string | null) => void; bare?: boolean }) {
+function RunList({ s, now, only, setOnly, bare, q = '' }: { s: State; now: number; only: string | null; setOnly: (id: string | null) => void; bare?: boolean; q?: string }) {
+  /* Suche über Titel, Fehler, Auslöser, Status und die Schritte eines Laufs. */
+  const hit = (r: RunT) => matches(q, r.title, r.error, TRIGGER[r.trigger], RUNST[r.status], ...r.steps.map((st) => st.label));
   const apikey = s.settings.provider === 'apikey';
   const known = (r: RunT) => s.agents.some((a) => a.id === r.agentId);
   const groups = [
@@ -339,7 +344,10 @@ function RunList({ s, now, only, setOnly, bare }: { s: State; now: number; only:
     <div className="rl">
       {only && !bare && <div className="rl-filter">{t('Nur')} <b>{onlyName}</b><button onClick={() => setOnly(null)} aria-label={t('Filter aufheben')}><Icon n="x" size={13} /></button></div>}
       {only && !shown.length && <p className="rl-none">{t('{name} hatte noch keinen Lauf.', { name: onlyName })}</p>}
+      {q.trim() && shown.length > 0 && !shown.some((g) => g.runs.some(hit)) && <p className="rl-none">{t('Kein Lauf passt zu „{q}“.', { q: q.trim() })}</p>}
       {shown.map((g) => {
+        const rows = q.trim() ? g.runs.filter(hit) : g.runs;
+        if (q.trim() && !rows.length) return null;
         const o = isOpen(g.id);
         const max = lim[g.id] ?? 60;
         const nNew = fresh(g).length;
@@ -364,7 +372,7 @@ function RunList({ s, now, only, setOnly, bare }: { s: State; now: number; only:
             </button>}
             {o && (
               <div className="rl-rows">
-                {g.runs.slice(0, max).map((r) => {
+                {rows.slice(0, max).map((r) => {
                   const end = r.endedAt ?? now;
                   const span = Math.max(1, end - r.startedAt);
                   const isNew = r.startedAt > (since.current[g.id] ?? seen[g.id] ?? 0);
@@ -390,10 +398,10 @@ function RunList({ s, now, only, setOnly, bare }: { s: State; now: number; only:
                     </button>
                   );
                 })}
-                {g.runs.length > max && (
+                {rows.length > max && (
                   <p className="rl-more">
-                    {tn(g.runs.length - max, '{n} älterer Lauf ausgeblendet', '{n} ältere Läufe ausgeblendet')}
-                    <button onClick={() => setLim({ ...lim, [g.id]: max + 60 })}>{t('{n} weitere zeigen', { n: Math.min(60, g.runs.length - max) })}</button>
+                    {tn(rows.length - max, '{n} älterer Lauf ausgeblendet', '{n} ältere Läufe ausgeblendet')}
+                    <button onClick={() => setLim({ ...lim, [g.id]: max + 60 })}>{t('{n} weitere zeigen', { n: Math.min(60, rows.length - max) })}</button>
                   </p>
                 )}
               </div>

@@ -76,5 +76,7 @@ const en: Dict = {
   '{n} älterer Lauf ausgeblendet': '{n} older run hidden',
   '{n} ältere Läufe ausgeblendet': '{n} older runs hidden',
   '{n} weitere zeigen': 'Show {n} more',
+  'Läufe durchsuchen': 'Search runs',
+  'Kein Lauf passt zu „{q}“.': 'No run matches “{q}”.',
 };
 export default en;
