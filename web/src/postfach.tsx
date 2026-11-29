@@ -108,7 +108,9 @@ export function Postfach({ s, id }: { s: State; id?: string }) {
   const selNote = selNoteId ? notes.find((n) => n.agentId === selNoteId) : undefined;
   // Geöffnet = gelesen, wie im Mail-Programm. Die Zeile bleibt bis zum Verlassen stehen.
   useEffect(() => { if (selNoteId && s.agents.some((a) => a.id === selNoteId)) openNote(selNoteId); }, [selNoteId, selNote?.ts]);
-  const selKey = sel?.id ?? selNote?.key;
+  // Im Reiter „Aktuell“ gehört Erledigtes nicht in die rechte Seite (z. B. alter Link): dann nichts zeigen.
+  const selShown = sel && (tab === 'verlauf' || sel.status === 'open') ? sel : undefined;
+  const selKey = selShown?.id ?? selNote?.key;
   const idx = list.findIndex((x) => x.key === selKey);
   const lastIdx = useRef(0);
   if (idx >= 0) lastIdx.current = idx;
@@ -182,7 +184,7 @@ export function Postfach({ s, id }: { s: State; id?: string }) {
           <span className="pf-av">{ag ? <Bot color={ag.color} seed={ag.id} size={30} /> : <Icon n="user" size={18} />}</span>
           <span className="pf-txt">
             <span className="pf-l1"><b>{ag?.name ?? t('Agent')}</b><span className="pf-kind">{n.msgs.length > 1 ? t('{n} Nachrichten', { n: n.msgs.length }) : t('Nachricht')}</span><time>{stamp(n.ts)}</time></span>
-            <span className="pf-l2">{msgPreview(last)}</span>
+            <span className="pf-l2 wrap">{msgPreview(last)}</span>
           </span>
         </button>
       );
@@ -232,12 +234,12 @@ export function Postfach({ s, id }: { s: State; id?: string }) {
   const readPane = (
     <div className="pf-read">
       {narrow && <button className="pf-back" onClick={() => go(PATH)}><Icon n="chev" size={14} />{t('Postfach')}</button>}
-      {sel ? <Letter s={s} a={sel} key={sel.id} /> : selNote ? <NoteLetter s={s} n={selNote} done={() => done(selNote)} key={selNote.key} /> : list.length ? <p className="pf-none pf-pickhint">{t('Wähl links eine Nachricht aus.')}</p> : <Calm s={s} cleared={cleared} boxRef={calmBox} />}
+      {selShown ? <Letter s={s} a={selShown} key={selShown.id} /> : selNote ? <NoteLetter s={s} n={selNote} done={() => done(selNote)} key={selNote.key} /> : list.length ? <p className="pf-none pf-pickhint">{t('Wähl links eine Nachricht aus.')}</p> : <Calm s={s} cleared={cleared} boxRef={calmBox} />}
     </div>
   );
 
   if (empty) return <div className="pf pf-empty"><Calm s={s} cleared={cleared} boxRef={calmBox} /></div>;
-  if (narrow) return <div className="pf pf-narrow">{sel || selNote ? readPane : listPane}</div>;
+  if (narrow) return <div className="pf pf-narrow">{selShown || selNote ? readPane : listPane}</div>;
   return <div className="pf">{listPane}{readPane}</div>;
 }
 
