@@ -41,6 +41,7 @@ import screen from "./screen";
 import select from "./select";
 import settings from "./settings";
 import shell from "./shell";
+import site from "./site";
 import snapshot from "./snapshot";
 import softdel from "./softdel";
 import sparkle from "./sparkle";
@@ -55,4 +56,4 @@ import vault from "./vault";
 import voice from "./voice";
 import widgets from "./widgets";
 
-export const EN: Dict = Object.assign({}, App, activity, agent_setup, api, auth, bus, chat, claude, connect_card, connections, dash, desktop, freiraum, g2_actions, g2_composer, g2_mobile, g2, groups, hire, home, homebg, landing, lebendig, linkedin, login, look_editor, look, mailbox, main, members, native_sync, onboarding, pair, phone, postfach, prefs, quick, runshare, screen, select, settings, shell, snapshot, softdel, sparkle, stats, sync, task, telegram, threads, tray, ui, vault, voice, widgets);
+export const EN: Dict = Object.assign({}, App, activity, agent_setup, api, auth, bus, chat, claude, connect_card, connections, dash, desktop, freiraum, g2_actions, g2_composer, g2_mobile, g2, groups, hire, home, homebg, landing, lebendig, linkedin, login, look_editor, look, mailbox, main, members, native_sync, onboarding, pair, phone, postfach, prefs, quick, runshare, screen, select, settings, shell, site, snapshot, softdel, sparkle, stats, sync, task, telegram, threads, tray, ui, vault, voice, widgets);

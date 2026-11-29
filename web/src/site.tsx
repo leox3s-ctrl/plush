@@ -1,0 +1,223 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { t, lang } from './i18n';
+
+/* Selbst hosten auf useplush.com: Lizenz kaufen (/lizenz), Anleitung (/installieren) und „Mit deinem Plush verbinden“.
+   Plush läuft beim Kunden (Docker-Image, web/public/install.sh), diese Seiten verkaufen nur den Schlüssel und zeigen den Weg. */
+
+export const INSTALL_CMD = 'curl -fsSL https://useplush.com/install.sh | sudo bash';
+export const INSTALL_CMD_MAC = 'curl -fsSL https://useplush.com/install.sh | bash';
+
+/** Stripe-Bezahlseite öffnen (api/license.ts). */
+export async function buyLicense(): Promise<void> {
+  const r = await fetch('/api/license', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lang }) });
+  const j = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
+  if (!r.ok || !j.url) throw new Error(j.error || t('Der Kauf ist gerade nicht möglich. Versuch es später noch einmal.'));
+  location.href = j.url;
+}
+
+/** Code zum Kopieren. */
+export function Cmd({ children }: { children: string }) {
+  const [ok, setOk] = useState(false);
+  const copy = () => { void navigator.clipboard?.writeText(children).then(() => { setOk(true); setTimeout(() => setOk(false), 1600); }); };
+  return (
+    <div className="cmd">
+      <code>{children}</code>
+      <button type="button" onClick={copy} aria-label={t('Kopieren')}>{ok ? t('Kopiert') : t('Kopieren')}</button>
+    </div>
+  );
+}
+
+// ---------- Mit deinem Plush verbinden ----------
+
+const RECENT = 'tw-servers';
+const recent = (): string[] => { try { return (JSON.parse(localStorage.getItem(RECENT) || '[]') as string[]).slice(0, 5); } catch { return []; } };
+/** „plush.firma.de“ → https://plush.firma.de; localhost ohne https. */
+export function normalizeServer(raw: string): string | null {
+  let s = raw.trim().replace(/\/+$/, '').replace(/\/app$/, '');
+  if (!s) return null;
+  if (!/^https?:\/\//i.test(s)) s = (/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(s) ? 'http://' : 'https://') + s;
+  try { const u = new URL(s); return u.origin; } catch { return null; }
+}
+
+export function Connect({ close, brand }: { close: () => void; brand: ReactNode }) {
+  const [addr, setAddr] = useState('');
+  const [err, setErr] = useState('');
+  const list = recent();
+  const go = (raw: string) => {
+    const o = normalizeServer(raw);
+    if (!o) return setErr(t('Das sieht nicht nach einer Adresse aus, z. B. plush.firma.de.'));
+    try { localStorage.setItem(RECENT, JSON.stringify([o, ...list.filter((x) => x !== o)].slice(0, 5))); } catch { /* privat-modus */ }
+    location.assign(`${o}/app`);
+  };
+  const submit = (e: FormEvent) => { e.preventDefault(); go(addr); };
+  return (
+    <div className="auth" role="dialog" aria-modal="true" aria-labelledby="c-title">
+      <button className="close" onClick={close} aria-label={t('Schließen')}>×</button>
+      <div className="auth-brand">{brand}</div>
+      <h3 id="c-title">{t('Mit deinem Plush verbinden')}</h3>
+      <p className="sub">{t('Plush läuft auf deinem eigenen Server oder Mac. Gib die Adresse ein, die dir die Installation gezeigt hat.')}</p>
+      <form onSubmit={submit} noValidate>
+        {err && <p className="note err">{err}</p>}
+        <div className="field"><label htmlFor="c-addr">{t('Adresse')}</label>
+          <input id="c-addr" value={addr} onChange={(e) => { setAddr(e.target.value); setErr(''); }} placeholder="plush.firma.de" autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} inputMode="url" />
+        </div>
+        <button className="btn relief block lg" disabled={!addr.trim()}>{t('Verbinden')}</button>
+      </form>
+      {list.length > 0 && <div className="recent"><p>{t('Zuletzt verbunden')}</p>{list.map((o) => <button key={o} type="button" onClick={() => go(o)}>{o.replace(/^https?:\/\//, '')}</button>)}</div>}
+      <p className="alt">{t('Noch kein Plush?')} <a href="/installieren">{t('So installierst du es')}</a></p>
+    </div>
+  );
+}
+
+// ---------- /lizenz: kaufen und Schlüssel abholen ----------
+
+type KeyState = { state: 'paid'; key: string; email?: string } | { state: 'open' | 'expired' } | { error: string };
+
+export function LicensePage() {
+  const session = new URLSearchParams(location.search).get('session_id');
+  const [res, setRes] = useState<KeyState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    if (!session) return;
+    let n = 0, off = false;
+    // Stripe meldet die Zahlung manchmal erst Sekunden nach der Rückkehr: kurz nachfragen.
+    const load = () => void fetch(`/api/license?session_id=${encodeURIComponent(session)}`).then((r) => r.json()).then((j: KeyState) => {
+      if (off) return;
+      setRes(j);
+      if ('state' in j && j.state === 'open' && ++n < 20) setTimeout(load, 3000);
+    }, () => !off && setRes({ error: t('Der Schlüssel ließ sich gerade nicht laden. Lade die Seite neu.') }));
+    load();
+    return () => { off = true; };
+  }, [session]);
+  const buy = () => { setBusy(true); setErr(''); buyLicense().catch((e: Error) => { setErr(e.message); setBusy(false); }); };
+  const save = (key: string) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([`Plush-Lizenzschlüssel\n\n${key}\n\nEintragen: Plush öffnen → Lizenzschlüssel eintragen.\nAnleitung: https://useplush.com/installieren\n`], { type: 'text/plain' }));
+    a.download = 'plush-lizenz.txt'; a.click();
+  };
+
+  if (session) return (
+    <section className="band doc"><div className="frame doc-in">
+      <p className="kicker">{t('Lizenz')}</p>
+      {!res && <h1>{t('Einen Moment …')}</h1>}
+      {res && 'error' in res && <><h1>{t('Das hat nicht geklappt')}</h1><p className="note">{res.error}</p></>}
+      {res && 'state' in res && res.state === 'open' && <><h1>{t('Zahlung wird bestätigt …')}</h1><p className="note">{t('Das dauert meist nur ein paar Sekunden. Die Seite aktualisiert sich von selbst.')}</p></>}
+      {res && 'state' in res && res.state === 'expired' && <><h1>{t('Der Kauf ist abgelaufen')}</h1><p className="note">{t('Es wurde nichts abgebucht. Du kannst die Lizenz einfach neu kaufen.')}</p><button className="btn dark" onClick={buy} disabled={busy}>{t('Lizenz kaufen')}</button></>}
+      {res && 'state' in res && res.state === 'paid' && <>
+        <h1>{t('Danke! Hier ist dein Lizenzschlüssel.')}</h1>
+        <p className="lede">{t('Er gilt lebenslang für eine Plush-Installation. Speicher ihn gut ab: Diese Seite ist der einzige Ort, an dem er steht.')}</p>
+        <Cmd>{res.key}</Cmd>
+        <div className="cta"><button className="btn light" onClick={() => save(res.key)}>{t('Als Datei speichern')}</button><a className="btn dark" href="/installieren">{t('Weiter zur Installation')}</a></div>
+        {res.email && <p className="note">{t('Gekauft mit {email}. Die Quittung kommt von Stripe per Mail.', { email: res.email })}</p>}
+      </>}
+    </div></section>
+  );
+
+  return (
+    <section className="band doc"><div className="frame doc-in">
+      <p className="kicker">{t('Lizenz')}</p>
+      <h1>{t('Einmal 10 €, lebenslang')}</h1>
+      <p className="lede">{t('Mit der Lizenz läuft Plush auf deinem eigenen Server oder Mac, für dich allein oder dein ganzes Team. Kein Abo, keine Verlängerung.')}</p>
+      {err && <p className="note err-text">{err}</p>}
+      <div className="cta"><button className="btn dark" onClick={buy} disabled={busy}>{busy ? t('Einen Moment …') : t('Lizenz für 10 € kaufen')}</button><a className="btn light" href="/installieren">{t('Erst die Anleitung lesen')}</a></div>
+      <ul className="doc-list">
+        <li>{t('Bezahlt wird über Stripe. Den Schlüssel bekommst du direkt danach auf dieser Seite.')}</li>
+        <li>{t('Die KI läuft mit deinem eigenen Claude-Abo (Pro oder Max) oder API-Key von Anthropic. Das zahlst du direkt dort.')}</li>
+        <li>{t('Dazu kommt nur dein Server, falls du keinen Mac nutzen willst, der dauernd läuft (ab etwa 5 € im Monat).')}</li>
+      </ul>
+    </div></section>
+  );
+}
+
+// ---------- /installieren: Anleitung ----------
+
+const Step = ({ n, title, children }: { n: number; title: string; children: ReactNode }) => (
+  <section className="doc-step" id={`schritt-${n}`}><h2><span className="num">{n}</span>{title}</h2>{children}</section>
+);
+
+export function InstallPage() {
+  return (
+    <section className="band doc"><div className="frame doc-in">
+      <p className="kicker">{t('Anleitung')}</p>
+      <h1>{t('Plush installieren')}</h1>
+      <p className="lede">{t('Plush läuft bei dir, nicht bei uns: auf einem eigenen Server, der rund um die Uhr läuft, oder auf deinem Mac. Deine Daten und dein Claude-Abo bleiben dort. Das dauert etwa 15 Minuten.')}</p>
+      <nav className="doc-toc" aria-label={t('Inhalt')}>
+        <a href="#schritt-1">{t('Was du brauchst')}</a><a href="#schritt-2">{t('Installieren')}</a><a href="#schritt-3">{t('Einrichten')}</a>
+        <a href="#schritt-4">{t('Claude verbinden')}</a><a href="#apps">{t('Apps')}</a><a href="#bedienen">{t('Updates und Hilfe')}</a>
+      </nav>
+
+      <Step n={1} title={t('Was du brauchst')}>
+        <ul className="doc-list">
+          <li>{t('Einen Lizenzschlüssel.')} <a href="/lizenz">{t('Lizenz kaufen (10 €, einmalig)')}</a></li>
+          <li>{t('Ein Claude-Abo (Pro oder Max) oder einen API-Key von Anthropic.')}</li>
+          <li>{t('Einen Server mit Ubuntu 24.04 oder Debian 12, mindestens 2 Kerne und 4 GB Arbeitsspeicher, besser 8 GB. Zum Beispiel bei Hetzner, OVH oder Hostinger, ab etwa 5 € im Monat.')}</li>
+          <li>{t('Oder einen Mac mit Docker Desktop. Dann arbeiten deine Agenten nur, solange der Mac an ist.')}</li>
+        </ul>
+        <p className="note">{t('Eine eigene Domain brauchst du nicht. Ohne Domain bekommt dein Plush eine Adresse wie 203-0-113-7.sslip.io, mit HTTPS.')}</p>
+      </Step>
+
+      <Step n={2} title={t('Installieren')}>
+        <h3>{t('Auf einem Server')}</h3>
+        <p>{t('Melde dich per SSH auf dem Server an und führ diesen Befehl aus:')}</p>
+        <Cmd>{INSTALL_CMD}</Cmd>
+        <p>{t('Das Skript installiert Docker, fragt nach der Adresse und startet Plush mit HTTPS. Für eine eigene Domain wie plush.firma.de setzt du vorher bei deinem Domain-Anbieter einen A-Eintrag auf die IP des Servers.')}</p>
+        <h3>{t('Auf dem Mac')}</h3>
+        <p>{t('Docker Desktop installieren und starten, dann im Terminal:')}</p>
+        <Cmd>{INSTALL_CMD_MAC}</Cmd>
+        <p>{t('Plush läuft danach unter http://localhost:4321 und ist nur auf diesem Mac erreichbar.')}</p>
+      </Step>
+
+      <Step n={3} title={t('Einrichten')}>
+        <ol className="doc-list">
+          <li>{t('Die Adresse öffnen, die das Skript am Ende zeigt.')}</li>
+          <li>{t('Das erste Konto anlegen. Es bekommt Admin-Rechte. Weitere Leute lädst du später unter „Mitglieder“ ein.')}</li>
+          <li>{t('Den Lizenzschlüssel eintragen.')}</li>
+          <li>{t('Die Einrichtung beantworten: Was macht dein Business, wobei soll das Team helfen? Daraus schlägt Plush passende Agenten vor.')}</li>
+        </ol>
+      </Step>
+
+      <Step n={4} title={t('Claude verbinden')}>
+        <p>{t('Mit Claude-Abo: Auf deinem eigenen Rechner Claude Code installieren und einen Token erzeugen. Den Token fügst du in Plush im Schritt „KI“ ein.')}</p>
+        <Cmd>curl -fsSL https://claude.ai/install.sh | bash</Cmd>
+        <Cmd>claude setup-token</Cmd>
+        <p>{t('Mit API-Key: einen Key unter console.anthropic.com anlegen und in Plush einfügen. Abgerechnet wird dann pro Nutzung.')}</p>
+        <p className="note">{t('Der Token gehört zu deinem Abo und bleibt auf deinem Server. Nach den Regeln von Anthropic nutzt jede Person ihr eigenes Abo: Teil deinen Token nicht mit anderen.')}</p>
+      </Step>
+
+      <section className="doc-step" id="apps">
+        <h2>{t('Apps verbinden (optional)')}</h2>
+        <p>{t('Gmail, Google Kalender, Notion, Slack und rund 170 weitere Dienste verbindet Plush über Composio. Dafür brauchst du einen eigenen Key von composio.dev. Trag ihn auf dem Server ein und starte Plush neu:')}</p>
+        <Cmd>sudo nano /opt/plush/.env</Cmd>
+        <p>{t('Dort COMPOSIO_API_KEY= ausfüllen, speichern, dann:')}</p>
+        <Cmd>sudo plush restart</Cmd>
+      </section>
+
+      <section className="doc-step" id="apps-mobil">
+        <h2>{t('Am Handy und am Mac')}</h2>
+        <p>{t('Plush läuft in jedem Browser. Auf dem iPhone kannst du es über „Teilen → Zum Home-Bildschirm“ wie eine App ablegen. Die Mac- und iPhone-App sind noch nicht öffentlich erhältlich.')}</p>
+      </section>
+
+      <section className="doc-step" id="bedienen">
+        <h2>{t('Updates und Hilfe')}</h2>
+        <p>{t('Auf dem Server gibt es den Befehl plush (auf dem Mac: ~/plush/plush):')}</p>
+        <table className="doc-table"><tbody>
+          <tr><td><code>sudo plush update</code></td><td>{t('Neueste Version laden und neu starten')}</td></tr>
+          <tr><td><code>sudo plush logs</code></td><td>{t('Protokoll ansehen, wenn etwas hakt')}</td></tr>
+          <tr><td><code>sudo plush passwort name@firma.de</code></td><td>{t('Passwort zurücksetzen (Plush verschickt keine Mails)')}</td></tr>
+          <tr><td><code>sudo plush restart</code></td><td>{t('Neu starten, z. B. nach Änderungen an /opt/plush/.env')}</td></tr>
+        </tbody></table>
+        <h3>{t('Daten und Sicherung')}</h3>
+        <p>{t('Alles liegt auf deinem Server in /var/lib/plush. Eine Sicherung lädst du in Plush unter Einstellungen → Allgemein herunter. Zusätzlich lohnen sich die automatischen Backups deines Server-Anbieters.')}</p>
+        <h3>{t('Sicherheit')}</h3>
+        <p>{t('Nach außen offen sind nur die Ports 80 und 443 für HTTPS. Plush selbst hört nur auf dem Server. Hinein kommt nur, wen ein Admin einlädt.')}</p>
+        <h3>{t('Häufige Probleme')}</h3>
+        <ul className="doc-list">
+          <li>{t('Die Seite lädt nicht oder das Zertifikat fehlt: Prüf, ob die Ports 80 und 443 beim Anbieter freigegeben sind und die Domain auf die richtige IP zeigt. Dann sudo plush restart.')}</li>
+          <li>{t('Agenten antworten nicht: In Plush unter Einstellungen → KI prüfen, ob Claude verbunden ist.')}</li>
+          <li>{t('Sprachnachrichten gehen nicht: Beim ersten Start lädt Plush das Sprachmodell (250 MB). Ein paar Minuten warten.')}</li>
+        </ul>
+      </section>
+    </div></section>
+  );
+}

@@ -253,7 +253,8 @@ function ProviderStep({ s, next, back }: { s: State; next: () => void; back: () 
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   // Weitere Teams auf einem geteilten Server: nur eigener API-Key (kein Claude-Abo).
   const [kind, setKind] = useState<'abo' | 'apikey'>(p.provider === 'apikey' || p.apiKeyOnly ? 'apikey' : 'abo');
-  const [where, setWhere] = useState<'local' | 'server'>(p.provider === 'token' ? 'server' : p.provider === 'subscription' ? 'local' : local ? 'local' : 'server');
+  // Selbst gehostet (Docker) gibt es keine Claude-Code-Anmeldung im Container: immer der Token aus `claude setup-token`.
+  const [where, setWhere] = useState<'local' | 'server'>(p.selfhost ? 'server' : p.provider === 'token' ? 'server' : p.provider === 'subscription' ? 'local' : local ? 'local' : 'server');
   const [secret, setSecret] = useState('');
   const [test, setTest] = useState<{ ok: boolean; model: string; error: string } | 'run' | null>(null);
   const provider = kind === 'apikey' ? 'apikey' : where === 'server' ? 'token' : 'subscription';
@@ -292,10 +293,10 @@ function ProviderStep({ s, next, back }: { s: State; next: () => void; back: () 
     <form className="su-card" onSubmit={connect}>
       <Head kicker={t('Damit deine Agenten denken können')} title={t('Verbinde deinen KI-Anbieter')} sub={p.apiKeyOnly ? t('Plush arbeitet mit Claude. Dein Team läuft mit deinem eigenen API-Key von Anthropic, abgerechnet pro Nutzung. Die Vorschläge im nächsten Schritt brauchen ihn schon.') : t('Plush arbeitet mit Claude. Nutze dein Abo oder einen API-Key. Die Vorschläge im nächsten Schritt brauchen das schon.')} />
       {!p.apiKeyOnly && card('abo', 'laptop', t('Claude-Abo'), t('Pro oder Max, ohne Zusatzkosten pro Auftrag.'), <>
-        <div className="cx-seg ob-seg" role="radiogroup" aria-label={t('Wo läuft Plush?')}>
+        {!p.selfhost && <div className="cx-seg ob-seg" role="radiogroup" aria-label={t('Wo läuft Plush?')}>
           <button type="button" role="radio" aria-checked={where === 'local'} className={where === 'local' ? 'on' : ''} onClick={() => { setWhere('local'); setTest(null); }}>{t('Auf diesem Rechner')}</button>
           <button type="button" role="radio" aria-checked={where === 'server'} className={where === 'server' ? 'on' : ''} onClick={() => { setWhere('server'); setTest(null); }}>{t('Auf einem Server')}</button>
-        </div>
+        </div>}
         {where === 'local'
           ? <p className="ob-note">{t('Nutzt die Anmeldung von Claude Code auf diesem Rechner. Nichts einzutragen, einfach testen.')}</p>
           : <>

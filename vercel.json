@@ -3,5 +3,18 @@
   "buildCommand": "vite build",
   "outputDirectory": "web/dist",
   "framework": null,
-  "rewrites": [{ "source": "/((?!api/|assets/).*)", "destination": "/app.html" }]
+  "rewrites": [
+    {
+      "source": "/lizenz",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/installieren",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/((?!api/|assets/).*)",
+      "destination": "/app.html"
+    }
+  ]
 }

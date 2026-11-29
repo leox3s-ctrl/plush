@@ -4,7 +4,8 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import { issuePair, redeemPair, devicesOf } from './pair.ts';
 import { savePhone, phonePublic, testCall, hookAllowed, callHook } from './calls.ts';
-import { requireAuth, assertSafeBind, authOn, isFixed, emailOk, nameFrom, deleteAuthUser } from './auth.ts';
+import { requireAuth, assertSafeBind, authOn, localAuth, isFixed, emailOk, nameFrom, deleteAuthUser } from './auth.ts';
+import { SELFHOST, needsLicense, currentLicense, setLicenseKey, hasAccounts, accountExists, createAccount, checkPassword, setPassword, issueToken, tooMany, noteFail, MIN_PASSWORD } from './selfhost.ts';
 import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
@@ -73,7 +74,7 @@ api.use('*', async (c, next) => {
 
 const publicSettings = () => {
   const s = secrets();
-  return { ...db.settings, ...(apiKeyOnly ? { apiKeyOnly: true } : {}), hasApiKey: !!s.anthropicKey, apiKeyTail: tail(s.anthropicKey), hasToken: !!s.oauthToken, tokenTail: tail(s.oauthToken),
+  return { ...db.settings, ...(apiKeyOnly ? { apiKeyOnly: true } : {}), ...(SELFHOST ? { selfhost: true } : {}), hasApiKey: !!s.anthropicKey, apiKeyTail: tail(s.anthropicKey), hasToken: !!s.oauthToken, tokenTail: tail(s.oauthToken),
     hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, endpointKeys: Object.fromEntries((db.settings.endpoints ?? []).map((e) => [e.id, tail(s.endpointKeys?.[e.id])])), agentMailDomain: agentMailDomain(), agentMailSuffix: agentMailSuffix() || undefined, phone: phonePublic() };
 };
 const state = () => ({
@@ -629,7 +630,7 @@ api.delete('/me', async (c) => {
   remove('members', m.id);
   if (db.personal[m.id]) { delete db.personal[m.id]; save(); }
   log(m.name, tr('hat das eigene Konto gelöscht'));
-  const loginDeleted = await deleteAuthUser(c.req.header('authorization'));
+  const loginDeleted = await deleteAuthUser(c.req.header('authorization'), m.email);
   return c.json({ ok: true, loginDeleted });
 });
 
@@ -1248,6 +1249,61 @@ api.delete('/vault/:id', (c) => (deleteEntry(c.req.param('id')) ? c.json({ ok: t
 // Claude verbinden (MCP + OAuth). Vor der Anmeldung eingehängt: /api/mcp prüft seine eigenen Tokens.
 mountMcp(app, api);
 app.use('/api/*', requireAuth);
+
+// ---- Selbst gehostet: eigene Konten (selfhost.ts) und Lizenzschlüssel ----
+if (localAuth) {
+  const ipOf = (c: { req: { header: (k: string) => string | undefined } }) => (c.req.header('x-forwarded-for') ?? '').split(',')[0].trim() || 'direkt';
+  /** setup: noch kein Konto, das erste wird Admin. */
+  api.get('/auth/state', (c) => c.json({ mode: 'local', setup: !hasAccounts() }));
+  api.post('/auth/signup', async (c) => {
+    const b = await c.req.json().catch(() => ({}));
+    const email = String(b.email ?? '').trim().toLowerCase(), password = String(b.password ?? '');
+    if (!emailOk(email)) return c.json({ error: tr('Diese E-Mail-Adresse wird nicht akzeptiert.'), code: 'email_address_invalid' }, 400);
+    if (password.length < MIN_PASSWORD) return c.json({ error: tr('Das Passwort braucht mindestens {n} Zeichen.', { n: MIN_PASSWORD }), code: 'weak_password' }, 400);
+    if (accountExists(email)) return c.json({ error: tr('Für diese E-Mail gibt es schon ein Konto. Melde dich an.'), code: 'user_already_exists' }, 400);
+    const first = !hasAccounts();
+    const invited = db.members.find((x) => x.email === email);
+    if (!first && !invited && !isFixed(email)) return c.json({ error: tr('Für {who} gibt es keine Einladung. Bitte jemanden mit Admin-Rechten, dich unter „Mitglieder“ einzuladen.', { who: email }), code: 'signup_disabled' }, 403);
+    createAccount(email, password);
+    if (first && !invited) {
+      const now = Date.now();
+      upsert('members', { id: uid('m_'), email, name: nameFrom(email), role: 'admin', invitedAt: now, joinedAt: now, lastSeenAt: now } as Member);
+    }
+    return c.json({ session: await issueToken(email) });
+  });
+  api.post('/auth/login', async (c) => {
+    const b = await c.req.json().catch(() => ({}));
+    const email = String(b.email ?? '').trim().toLowerCase(), password = String(b.password ?? '');
+    const keys = [`e:${email}`, `ip:${ipOf(c)}`];
+    if (tooMany(keys)) return c.json({ error: tr('Zu viele Versuche. Warte kurz und versuch es dann noch einmal.'), code: 'over_request_rate_limit' }, 429);
+    if (!checkPassword(email, password)) { noteFail(keys); return c.json({ error: tr('E-Mail oder Passwort stimmt nicht.'), code: 'invalid_credentials' }, 400); }
+    return c.json({ session: await issueToken(email) });
+  });
+  api.post('/auth/password', async (c) => {
+    const m = actor();
+    const b = await c.req.json().catch(() => ({}));
+    const password = String(b.password ?? '');
+    if (!m) return c.json({ error: tr('Bitte melde dich an.') }, 401);
+    if (password.length < MIN_PASSWORD) return c.json({ error: tr('Das Passwort braucht mindestens {n} Zeichen.', { n: MIN_PASSWORD }), code: 'weak_password' }, 400);
+    if (!setPassword(m.email, password)) return c.json({ error: tr('Zu diesem Mitglied gibt es kein Konto.') }, 400);
+    return c.json({ session: await issueToken(m.email) });
+  });
+}
+if (SELFHOST) {
+  const licenseInfo = () => { const l = currentLicense(); return { selfhost: true, on: true, exempt: false, licensed: !!l, paid: !!l, paidAt: l?.info.issuedAt || undefined, email: l?.info.email, price: 10, currency: 'eur' as const, admin: !authOn || isAdmin() }; };
+  api.get('/license', (c) => c.json(licenseInfo()));
+  api.post('/license/key', async (c) => {
+    if (authOn && !isAdmin()) return c.json({ error: tr('Den Lizenzschlüssel tragen nur Admins ein.'), code: 'forbidden' }, 403);
+    const b = await c.req.json().catch(() => ({}));
+    if (!setLicenseKey(String(b.key ?? ''))) return c.json({ error: tr('Dieser Lizenzschlüssel ist ungültig. Kopier ihn bitte vollständig von der Seite nach dem Kauf (er beginnt mit PLUSH1.).') }, 400);
+    return c.json(licenseInfo());
+  });
+  // Ohne Lizenz geht nur Anmelden und Schlüssel eintragen. Webhooks und Co. ruhen ebenfalls.
+  app.use('/api/*', async (c, next) => {
+    if (!needsLicense() || /^\/api\/(auth\/|license(\/key)?$|me$)/.test(c.req.path)) return next();
+    return c.json({ error: tr('Für dieses Plush fehlt noch der Lizenzschlüssel.'), code: 'license', license: licenseInfo() }, 402);
+  });
+}
 // Erst nach der Anmeldung: nur Mitglieder bestimmen die Sprache des Teams.
 app.use('/api/*', async (c, next) => {
   const l = langFromHeader(c.req.header('x-tw-lang'));
@@ -1263,10 +1319,14 @@ const dist = path.resolve('web/dist');
 /* Dateien unter /assets/ tragen einen Hash im Namen und ändern sich nie: Browser und iPhone-App dürfen sie ohne Nachfrage behalten.
    Nicht für die App-Seite, die als Ersatz kommt, wenn eine alte Datei fehlt. */
 app.use('/*', async (c, next) => { await next(); if (!c.req.path.startsWith('/assets/')) c.header('Cache-Control', 'no-cache'); else if (c.res.ok && !c.res.headers.get('content-type')?.includes('text/html')) c.header('Cache-Control', 'public, max-age=31536000, immutable'); });
-app.use('/*', serveStatic({ root: path.relative(process.cwd(), dist) || '.' }));
+// Selbst gehostet gibt es keine Startseite: / ist die App.
+if (SELFHOST) app.get('/', (c) => c.redirect('/app'));
+app.use('/*', async (c, next) => (c.req.path === '/app.html' ? next() : serveStatic({ root: path.relative(process.cwd(), dist) || '.' })(c, next)));
+/** Eigene Konten statt Supabase: die Oberfläche erfährt es, bevor ihr Code lädt (web/src/auth.ts). */
+const appHtml = (html: string) => (localAuth ? html.replace('<head>', '<head><script>window.__TW_AUTH="local"</script>') : html);
 app.get('*', (c) => {
   const f = path.join(dist, 'app.html'); // / ist die Startseite (index.html), alles andere die App
-  return fs.existsSync(f) ? c.html(fs.readFileSync(f, 'utf8')) : c.text(tr('Oberfläche noch nicht gebaut. Führe "npm run build" aus.'), 503);
+  return fs.existsSync(f) ? c.html(appHtml(fs.readFileSync(f, 'utf8'))) : c.text(tr('Oberfläche noch nicht gebaut. Führe "npm run build" aus.'), 503);
 });
 
 syncTelegram();

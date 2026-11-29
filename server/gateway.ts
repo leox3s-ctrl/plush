@@ -42,7 +42,7 @@ const REGISTRY = path.join(TEAMS_DIR, 'teams.json');
 /** Höchstens so viele weitere Teams: jedes ist ein eigener Prozess (rund 200 MB) und kann Agenten-Rechner starten. */
 const MAX = Math.max(0, Number(process.env.TEAMWERK_MAX_TEAMS ?? 10));
 /** Neue Konten bekommen ein eigenes Team. 0 = aus, dann kommt nur rein, wer eingeladen ist (wie früher). */
-const OPEN = process.env.TEAMWERK_OPEN_SIGNUP !== '0';
+const OPEN = process.env.TEAMWERK_OPEN_SIGNUP === '1'; // Fremde hosten selbst (server/selfhost.ts); hier nur noch auf Wunsch
 const FIRST_PORT = Number(process.env.TEAMWERK_TEAM_PORT ?? PORT + 100);
 const TSX = path.resolve('node_modules/.bin/tsx');
 
@@ -286,7 +286,7 @@ async function mcpToken(req: http.IncomingMessage, res: http.ServerResponse) {
 }
 
 // ---------- Lizenz ----------
-const LOCKED_TEXT = 'Die Testzeit ist vorbei. Mit einer Lizenz geht es sofort weiter.';
+const LOCKED_TEXT = 'Plush ist noch nicht freigeschaltet. Mit der Lizenz geht es sofort los.';
 function sendLocked(req: http.IncomingMessage, res: http.ServerResponse, id: string) {
   procs.get(id)?.child?.kill('SIGTERM'); // läuft er noch (Testzeit eben abgelaufen): anhalten
   if (res.headersSent) return res.destroy();

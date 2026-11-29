@@ -6,11 +6,12 @@ import './landing.css';
 import './analytics';
 import { authEnabled, authMessage, redirectTo, sb } from './auth';
 import { t, lang, locale, LANGS, type Lang } from './i18n';
+import { Connect, InstallPage, LicensePage, buyLicense } from './site';
 
 /* Öffentliche Startseite (seit 29.11. heller Stil mit Haarlinien und Kreuzen, EB Garamond + Geist, beide lokal):
    Freigabe-Karte mit Plüsch-Agent, Warum, Freiraum, Abläufe, Start, Datenschutz, Preise, FAQ.
-   Anmelden und Registrieren laufen direkt hier über Supabase; nach dem Login geht es nach /app.
-   Ohne Supabase-Variablen (lokaler Betrieb) führen alle Knöpfe einfach in die App. */
+   Seit 29.11. hosten Kunden Plush selbst: „Loslegen“ führt zur Anleitung (/installieren), „Verbinden“ zum eigenen Server,
+   der Kauf läuft über /lizenz (site.tsx, api/license.ts). Die Supabase-Anmeldung (Auth) bleibt nur für alte Links. */
 
 const APP = '/app';
 const MIN = 8;
@@ -27,18 +28,18 @@ const rich = (s: string) => s.split(/(<(?:b|em)>.*?<\/(?:b|em)>)/).map((p, i) =>
 
 
 /** Harte Fakten unter dem Hero statt Kundenlogos (noch keine zahlenden Kunden, also nichts erfinden). */
-const FACTS = [t('Eigene Instanz in Deutschland'), t('Freigabe pro Aktion'), t('Läuft mit deinem eigenen API-Key'), t('10 € einmalig (Beta-Preis)')];
+const FACTS = [t('Läuft auf deinem eigenen Server'), t('Freigabe pro Aktion'), t('Mit deinem Claude-Abo oder API-Key'), t('10 € einmalig, lebenslang')];
 
-/** Ein Preis: die Lizenz pro Team, einmalig über Stripe (server/license.ts). Betrag und Testzeit wie dort voreingestellt. */
-const LICENSE_ITEMS = [t('Eigenes Team mit eigenen Daten'), t('Alle Funktionen ohne Aufpreis'), t('Kein Abo, keine Verlängerung'), t('Läuft mit deinem eigenen API-Key'), t('Sichere Zahlung über Stripe')];
+/** Ein Preis: die Lizenz für eine eigene Installation, einmalig über Stripe (api/license.ts). */
+const LICENSE_ITEMS = [t('Läuft auf deinem Server oder Mac'), t('Alle Funktionen ohne Aufpreis'), t('Lebenslang, kein Abo'), t('Mit deinem Claude-Abo oder API-Key'), t('Sichere Zahlung über Stripe')];
 
 const FAQ = [
   [t('Was passiert, wenn ein Agent einen Fehler macht?'), t('Alles, was nach außen geht oder etwas verändert, braucht anfangs deine Freigabe. Jede Aktion steht im Protokoll. Macht ein Agent einen Fehler, fällt er in der Probezeit eine Stufe zurück.')],
   [t('Ist Plush nur für Firmen?'), t('Nein. Plush hilft genauso im Alltag: Verträge kündigen, Treffen planen, Pakete zurückschicken. Wer eine Firma hat, nimmt es für Angebote, Rechnungen und Bewerbungen.')],
-  [t('Brauche ich dafür technisches Wissen?'), t('Nein. Die Einrichtung führt dich Schritt für Schritt durch. Danach gibst du Aufträge im Chat oder per Sprachnachricht.')],
-  [t('Wo liegen meine Daten?'), t('Auf einer eigenen Instanz in einem deutschen Rechenzentrum. Die KI-Modelle laufen über eine EU-Region. Wo ein Dienst außerhalb der EU nötig ist, zeigt die Datenkarte das offen an.')],
-  [t('Kann ich einen eigenen API-Key nutzen?'), t('Ja, das ist der Normalfall: Dein Team läuft mit deinem eigenen API-Key, die Modellkosten rechnest du direkt mit dem Anbieter ab.')],
-  [t('Was kostet Plush?'), t('Während der Beta einmalig 10 € für die Lizenz. Es gibt kein Abo, also auch nichts zu kündigen. Deine Daten bekommst du vollständig als Export.')],
+  [t('Brauche ich dafür technisches Wissen?'), t('Ein bisschen. Du mietest einen Server (ab etwa 5 € im Monat) und kopierst einen Befehl, die Anleitung führt dich durch. Danach gibst du Aufträge im Chat oder per Sprachnachricht.')],
+  [t('Wo liegen meine Daten?'), t('Auf deinem eigenen Server oder Mac. Wir sehen sie nie. Nach außen gehen nur die Anfragen an Claude und an die Dienste, die du verbindest.')],
+  [t('Kann ich mein Claude-Abo nutzen?'), t('Ja. Plush läuft mit deinem Claude-Abo (Pro oder Max) oder mit einem API-Key von Anthropic. Die Kosten dafür zahlst du direkt dort.')],
+  [t('Was kostet Plush?'), t('Einmalig 10 € für die Lizenz, lebenslang. Es gibt kein Abo, also auch nichts zu kündigen. Dazu kommen nur dein Server und deine Claude-Kosten.')],
 ];
 
 
@@ -608,16 +609,20 @@ function Features() {
 
 function Landing() {
   usePeeks();
-  const [view, setView] = useState<View | null>(null);
+  const [view, setView] = useState<View | 'connect' | null>(null);
   const [signedIn, setSignedIn] = useState(false);
+  const [buyErr, setBuyErr] = useState('');
+  const [buying, setBuying] = useState(false);
+  const buy = () => { setBuying(true); setBuyErr(''); buyLicense().catch((e: Error) => { setBuyErr(e.message); setBuying(false); }); };
+  const page = location.pathname.replace(/\/+$/, '');
   const [endHappy, setEndHappy] = useState(false);
 
   useEffect(() => {
     document.title = `Plush · ${t('KI-Mitarbeiter für Alltag und Arbeit')}`;
     void sb?.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
     const h = location.hash;
-    if (h === '#anmelden') open('login');
-    if (h === '#registrieren') open('register');
+    if (h === '#anmelden' || h === '#verbinden') connect();
+    if (h === '#registrieren') location.replace('/installieren');
   }, []);
 
   useEffect(() => {
@@ -634,6 +639,7 @@ function Landing() {
     setView(v);
     history.replaceState(null, '', v === 'login' ? '#anmelden' : '#registrieren');
   }
+  function connect() { setView('connect'); history.replaceState(null, '', '#verbinden'); }
   function close() { setView(null); history.replaceState(null, '', location.pathname + location.search); }
   const cta = (v: 'login' | 'register') => ({ type: 'button' as const, onClick: () => open(v) });
 
@@ -642,22 +648,22 @@ function Landing() {
       <a className="skip" href="#inhalt">{t('Zum Inhalt springen')}</a>
       <header className="top">
         <div className="top-in">
-          <a href="#" className="home" aria-label={t('Plush, nach oben')}><Brand /></a>
+          <a href={page ? '/' : '#'} className="home" aria-label={t('Plush, nach oben')}><Brand /></a>
           <nav aria-label={t('Seiten')}>
-            <a href="#funktionen">{t('Funktionen')}</a>
-            <a href="#preise">{t('Preise')}</a><a href="#faq">{t('FAQ')}</a>
+            <a href="/#funktionen">{t('Funktionen')}</a>
+            <a href="/#preise">{t('Preise')}</a><a href="/installieren">{t('Anleitung')}</a>
           </nav>
           <div className="top-cta">
             <LangSwitch />
             {signedIn ? <a className="btn dark sm" href={APP}>{t('Zur App')}</a> : <>
-              <button className="btn light sm" {...cta('login')}>{t('Anmelden')}</button>
-              <button className="btn dark sm" {...cta('register')}>{t('Loslegen')}</button>
+              <button className="btn light sm" type="button" onClick={connect}>{t('Verbinden')}</button>
+              <a className="btn dark sm" href="/installieren">{t('Loslegen')}</a>
             </>}
           </div>
         </div>
       </header>
 
-      <main id="inhalt">
+      {page === '/lizenz' || page === '/installieren' ? <main id="inhalt">{page === '/lizenz' ? <LicensePage /> : <InstallPage />}</main> : <main id="inhalt">
         <section className="band hero" aria-labelledby="h-hero">
           <div className="frame">
             {/* Breit: Aussage links, Live-Demo rechts, beides im ersten Bildschirm. Schmal: untereinander. */}
@@ -665,9 +671,9 @@ function Landing() {
               <div className="hero-head">
                 <p className="kicker">{t('KI-Mitarbeiter für Alltag und Arbeit')}</p>
                 <h1 id="h-hero">{t('Routine, die liegen bleibt.')}<br /><em>{t('Erledigt, wenn du nickst.')}</em></h1>
-                <p className="lede">{t('Agenten, die Verträge im Blick behalten, Treffen planen und Anfragen beantworten, privat genauso wie im Job. Alles, was nach außen geht, braucht anfangs deine Freigabe, und deine Daten liegen auf einer eigenen Instanz in Deutschland.')}</p>
+                <p className="lede">{t('Agenten, die Verträge im Blick behalten, Treffen planen und Anfragen beantworten, privat genauso wie im Job. Alles, was nach außen geht, braucht anfangs deine Freigabe, und Plush läuft auf deinem eigenen Server.')}</p>
                 <div className="cta">
-                  <button className="btn dark" {...cta('register')}>{t('Loslegen')}</button>
+                  <a className="btn dark" href="/installieren">{t('Loslegen')}</a>
                   <a className="btn light" href="#preise">{t('Preise ansehen')}</a>
                 </div>
                 <ul className="facts" aria-label={t('Auf einen Blick')}>
@@ -715,8 +721,9 @@ function Landing() {
                 <div className="plan-main">
                   <h3>{t('Lizenz')}</h3><p className="for">{t('Ein Preis, egal ob für dich allein oder für ein ganzes Team.')}</p>
                   <p className="amt"><b>{t('10 €')}</b> <span>{t('einmalig')}</span> <span className="beta">{t('Beta-Preis')}</span></p>
-                  <p className="setup">{t('Gilt, solange Plush in der Beta ist.')}</p>
-                  <button className="btn wide dark" {...cta('register')}>{t('Loslegen')}</button>
+                  <p className="setup">{t('Gilt lebenslang für deine Installation.')}</p>
+                  <button className="btn wide dark" type="button" onClick={buy} disabled={buying}>{buying ? t('Einen Moment …') : t('Lizenz kaufen')}</button>
+                  {buyErr && <p className="setup err-text" role="alert">{buyErr}</p>}
                 </div>
                 <div className="plan-incl">
                   <p className="incl-h">{t('Drin ist')}</p>
@@ -725,7 +732,7 @@ function Landing() {
               </article>
               </div>
             </div>
-            <p className="note">{t('Die Lizenz kaufst du in der App, einmalig pro Team. Die Kosten für die KI-Modelle zahlst du direkt bei deinem Anbieter.')}</p>
+            <p className="note">{t('Den Lizenzschlüssel bekommst du direkt nach dem Kauf. Server und Claude zahlst du direkt bei deinem Anbieter.')}</p>
           </div>
         </section>
 
@@ -745,26 +752,26 @@ function Landing() {
               <div className="end-card">
                 <h2 id="h-end">{t('Fang mit einer Sache an,')}<br /><em>{t('die dich nervt.')}</em></h2>
                 <p>{t('Ein Agent, ein Ablauf: Kündigungen, Termine, Anfragen. Du gibst frei, und er lernt mit jeder Antwort dazu.')}</p>
-                <button className="btn" {...cta('register')} onPointerEnter={() => setEndHappy(true)} onPointerLeave={() => setEndHappy(false)}
-                  onFocus={() => setEndHappy(true)} onBlur={() => setEndHappy(false)}>{t('Loslegen')}</button>
+                <a className="btn" href="/installieren" onPointerEnter={() => setEndHappy(true)} onPointerLeave={() => setEndHappy(false)}
+                  onFocus={() => setEndHappy(true)} onBlur={() => setEndHappy(false)}>{t('Loslegen')}</a>
               </div>
             </div>
           </div>
         </section>
-      </main>
+      </main>}
 
       <footer className="foot">
         <div className="foot-in">
           <span className="foot-brand">{'plush'} · © {new Date().getFullYear()}</span>
           <nav aria-label={t('Fußzeile')}>
-            <a href="#funktionen">{t('Funktionen')}</a><a href="#preise">{t('Preise')}</a>
-            {signedIn ? <a href={APP}>{t('Zur App')}</a> : <button type="button" className="foot-link" onClick={() => open('login')}>{t('Anmelden')}</button>}
+            <a href="/#funktionen">{t('Funktionen')}</a><a href="/#preise">{t('Preise')}</a><a href="/installieren">{t('Anleitung')}</a><a href="/lizenz">{t('Lizenz')}</a>
+            {signedIn ? <a href={APP}>{t('Zur App')}</a> : <button type="button" className="foot-link" onClick={connect}>{t('Verbinden')}</button>}
           </nav>
         </div>
       </footer>
 
       <div className={`modal ${view ? 'open' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} aria-hidden={!view}>
-        {view && <Auth view={view} setView={setView} close={close} />}
+        {view === 'connect' ? <Connect close={close} brand={<Brand />} /> : view && <Auth view={view} setView={setView} close={close} />}
       </div>
     </>
   );

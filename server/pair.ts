@@ -16,6 +16,8 @@ import { randomBytes } from 'node:crypto';
 import { scoped, TENANT } from './tenant.ts';
 import { db, save } from './store.ts';
 import { t } from './i18n/index.ts';
+import { localAuth } from './auth.ts';
+import { issueToken, accountExists } from './selfhost.ts';
 
 const BASE = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -25,7 +27,7 @@ type Pair = { email: string; memberId: string; expires: number };
 const codes = new Map<string, Pair>();
 
 /** Kann der Code auch die Anmeldung mitgeben? */
-export const pairLogin = !!(BASE && SERVICE_KEY);
+export const pairLogin = !!(BASE && SERVICE_KEY) || localAuth;
 
 const sweep = () => { const now = Date.now(); for (const [k, v] of codes) if (v.expires < now) codes.delete(k); };
 
@@ -46,7 +48,7 @@ const deviceName = (ua = '') => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) 
 export const devicesOf = (memberId: string) => (db.devices ?? []).filter((d) => d.memberId === memberId).sort((a, b) => b.at - a.at).slice(0, 10).map(({ name, at }) => ({ name, at }));
 
 /** Löst einen Code ein. Ergebnis: Fehlertext, oder bei Anmeldung der Token für supabase.auth.verifyOtp. */
-export async function redeemPair(code: string, ua?: string): Promise<{ error: string } | { tokenHash?: string; email?: string }> {
+export async function redeemPair(code: string, ua?: string): Promise<{ error: string } | { tokenHash?: string; email?: string; session?: Awaited<ReturnType<typeof issueToken>> }> {
   sweep();
   const secret = TENANT && code.startsWith(TENANT + '.') ? code.slice(TENANT.length + 1) : code;
   const p = codes.get(secret);
@@ -57,6 +59,8 @@ export async function redeemPair(code: string, ua?: string): Promise<{ error: st
   db.devices = [...(db.devices ?? []).filter((d) => !(d.memberId === p.memberId && d.name === name)), { memberId: p.memberId, name, at: Date.now() }].slice(-50);
   save();
   if (!pairLogin || !p.email) return {};
+  // Eigene Konten (selbst gehostet): gleich eine Sitzung fürs Handy.
+  if (localAuth) return accountExists(p.email) ? { session: await issueToken(p.email), email: p.email } : {};
   try {
     const r = await fetch(`${BASE}/auth/v1/admin/generate_link`, {
       method: 'POST',

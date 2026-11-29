@@ -10,10 +10,52 @@ import { clearSnapshot } from './snapshot';
  */
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
-export const authEnabled = !!(URL_ && KEY);
-export const sb = authEnabled
-  ? createClient(URL_!, KEY!, { auth: { flowType: 'pkce', detectSessionInUrl: false, persistSession: true, autoRefreshToken: true, storageKey: 'tw-auth' } })
-  : null;
+/** Selbst gehostet: Der Server setzt window.__TW_AUTH = 'local' (server/index.ts), Konten liegen dort (server/selfhost.ts). */
+export const localAuth = typeof window !== 'undefined' && (window as { __TW_AUTH?: string }).__TW_AUTH === 'local';
+export const authEnabled = localAuth || !!(URL_ && KEY);
+
+/**
+ * Dieselben Aufrufe wie supabase.auth, nur gegen /api/auth/* dieses Servers. So bleiben Anmelde- und Registrierungsseite
+ * unverändert. Eine Sitzung gilt 30 Tage; Mails gibt es nicht (Passwort vergessen: der Betreiber setzt es zurück).
+ */
+function localClient() {
+  type S = { access_token: string; expires_at: number; user: { id: string; email: string } };
+  const KEY_ = 'tw-auth-local';
+  const load = (): S | null => { try { const v = JSON.parse(localStorage.getItem(KEY_) ?? 'null') as S | null; return v && v.expires_at * 1000 > Date.now() ? v : null; } catch { return null; } };
+  let cur = load();
+  const listeners = new Set<(e: string, s: Session | null) => void>();
+  const put = (v: S | null, event: string) => { cur = v; if (v) localStorage.setItem(KEY_, JSON.stringify(v)); else localStorage.removeItem(KEY_); listeners.forEach((f) => f(event, v as unknown as Session)); };
+  const err = (code: string, message: string) => Object.assign(new Error(message), { code, name: 'AuthError' }) as unknown as AuthError;
+  const post = async (path: string, body: unknown, auth = false) => {
+    try {
+      const r = await fetch(`/api/auth/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-tw-lang': lang, ...(auth && cur ? { authorization: `Bearer ${cur.access_token}` } : {}) }, body: JSON.stringify(body) });
+      const j = (await r.json().catch(() => ({}))) as { session?: S; error?: string; code?: string };
+      if (!r.ok || !j.session) return { error: err(j.code ?? 'unknown', j.error ?? t('Da ist etwas schiefgelaufen.')) };
+      return { session: j.session };
+    } catch (e) { return { error: err('network', (e as Error).message || 'fetch failed') }; }
+  };
+  const noMail = async () => ({ data: {}, error: err('local_no_mail', t('Dieses Plush verschickt keine Mails. Bitte die Person, die es betreibt, dein Passwort zurückzusetzen (Befehl: npm run passwort -- deine@adresse).')) });
+  const withSession = async (p: Promise<{ session?: S; error?: AuthError }>, event: string) => { const r = await p; if (r.session) put(r.session, event); return { data: { session: (r.session ?? null) as unknown as Session | null, user: r.session?.user ?? null }, error: r.error ?? null }; };
+  return {
+    auth: {
+      signInWithPassword: (c: { email: string; password: string }) => withSession(post('login', c), 'SIGNED_IN'),
+      signUp: (c: { email: string; password: string; options?: unknown }) => withSession(post('signup', { email: c.email, password: c.password }), 'SIGNED_IN'),
+      updateUser: (c: { password?: string }) => withSession(post('password', { password: c.password }, true), 'USER_UPDATED'),
+      resetPasswordForEmail: noMail,
+      resend: noMail,
+      getSession: async () => ({ data: { session: (cur = load()) as unknown as Session | null } }),
+      onAuthStateChange: (f: (e: string, s: Session | null) => void) => { listeners.add(f); return { data: { subscription: { unsubscribe: () => listeners.delete(f) } } }; },
+      signOut: async (_o?: { scope?: string }) => { put(null, 'SIGNED_OUT'); return { error: null }; },
+      setLocalSession: (v: S) => put(v, 'SIGNED_IN'),
+    },
+  };
+}
+const local = localAuth ? localClient() : null;
+export const sb = local
+  ? (local as unknown as ReturnType<typeof createClient>)
+  : authEnabled
+    ? createClient(URL_!, KEY!, { auth: { flowType: 'pkce', detectSessionInUrl: false, persistSession: true, autoRefreshToken: true, storageKey: 'tw-auth' } })
+    : null;
 
 /** normal: angemeldet oder nicht · recovery: kam über Passwort-Link, muss neues Passwort setzen · change: will Passwort ändern */
 export type Mode = 'normal' | 'recovery' | 'change';
@@ -73,6 +115,7 @@ const MSG: Record<string, string> = {
   captcha_failed: 'Die Sicherheitsprüfung hat nicht geklappt. Lade die Seite neu und versuch es noch einmal.',
   refresh_token_not_found: 'Deine Sitzung ist abgelaufen. Melde dich neu an.',
   refresh_token_already_used: 'Deine Sitzung ist abgelaufen. Melde dich neu an.',
+  local_no_mail: 'Dieses Plush verschickt keine Mails. Bitte die Person, die es betreibt, dein Passwort zurückzusetzen (Befehl: npm run passwort -- deine@adresse).',
 };
 /** Übersetzter Text zu einem Supabase-Fehlercode (undefined, wenn unbekannt). */
 const msgOf = (code: string) => (MSG[code] ? t(MSG[code]) : undefined);
@@ -117,8 +160,9 @@ async function consumePair() {
   if (!code) return;
   history.replaceState(null, '', location.pathname + (location.hash.startsWith('#/') ? location.hash : ''));
   const r = await fetch(`/api/pair/${encodeURIComponent(code)}`, { method: 'POST' });
-  const j = (await r.json().catch(() => ({}))) as { error?: string; tokenHash?: string };
+  const j = (await r.json().catch(() => ({}))) as { error?: string; tokenHash?: string; session?: { access_token: string; expires_at: number; user: { id: string; email: string } } };
   if (!r.ok) { set({ notice: { kind: 'err', text: j.error ?? t('Der QR-Code hat nicht funktioniert. Lass dir am PC einen neuen zeigen.') } }); return; }
+  if (local && j.session) { local.auth.setLocalSession(j.session); set({ notice: { kind: 'ok', text: t('Mit dem PC verbunden. Du bist angemeldet.') } }); return; }
   if (!j.tokenHash) return; // Ohne Service-Role-Key bringt der Code nur die Adresse mit.
   const { error } = await sb!.auth.verifyOtp({ token_hash: j.tokenHash, type: 'magiclink' });
   set({ notice: error ? { kind: 'err', text: authMessage(error) } : { kind: 'ok', text: t('Mit dem PC verbunden. Du bist angemeldet.') } });
@@ -132,7 +176,7 @@ export async function initAuth() {
     set({ session, ...(event === 'PASSWORD_RECOVERY' ? { mode: 'recovery' as Mode } : {}) });
     if (session?.access_token && prev && session.access_token !== prev) tokenSubs.forEach((f) => f());
   });
-  try { await consumeUrl(); } catch (e) { set({ notice: { kind: 'err', text: authMessage(e as Error) } }); }
+  if (!local) try { await consumeUrl(); } catch (e) { set({ notice: { kind: 'err', text: authMessage(e as Error) } }); }
   try { await consumePair(); } catch (e) { set({ notice: { kind: 'err', text: authMessage(e as Error) } }); }
   const { data } = await sb.auth.getSession();
   set({ session: data.session, ready: true });

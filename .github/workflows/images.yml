@@ -1,0 +1,49 @@
+# Baut die Images zum Selbst-Hosten und legt sie auf ghcr.io ab (deploy/selfhost/README.md):
+#   ghcr.io/leox3s-ctrl/plush           die App (Dockerfile)
+#   ghcr.io/leox3s-ctrl/plush-computer  der Rechner der Agenten (computer/Dockerfile)
+# Einmalig nach dem ersten Lauf: beide Pakete auf GitHub unter Packages → Package settings auf „Public“ stellen,
+# sonst können Kunden sie nicht laden.
+name: images
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['desktop/**', 'ios/**', 'mockups/**', 'docs/**', '**.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: images
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: plush
+            context: .
+          - name: plush-computer
+            context: computer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: PLUSH_VERSION=${{ github.sha }}
+          tags: |
+            ghcr.io/leox3s-ctrl/${{ matrix.name }}:latest
+            ghcr.io/leox3s-ctrl/${{ matrix.name }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

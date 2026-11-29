@@ -2,6 +2,7 @@ import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey } from '
 import type { MiddlewareHandler } from 'hono';
 import { db, upsert, uid, actorStore, type Member } from './store.ts';
 import { t } from './i18n/index.ts';
+import { SELFHOST, verifyLocalToken, deleteAccount } from './selfhost.ts';
 
 /**
  * Login über Supabase Auth. Die Oberfläche meldet sich bei Supabase an und schickt das
@@ -13,7 +14,9 @@ const SECRET = process.env.SUPABASE_JWT_SECRET?.trim();
 /** Optional: Service-Role-Key, damit „Konto löschen“ auch das Login bei Supabase entfernt (QR-Anmeldung: pair.ts). Nie an die Oberfläche. */
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 const ALLOWED = (process.env.TEAMWERK_ALLOWED_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-export const authOn = !!BASE;
+/** Selbst gehostet: eigene Konten im Datenordner (selfhost.ts) statt Supabase. */
+export const localAuth = SELFHOST && !BASE;
+export const authOn = !!BASE || localAuth;
 /** Fest eingetragene Admins aus der Umgebung. Sie kommen immer rein, auch wenn die Mitgliederliste leer ist. */
 export const fixedEmails = ALLOWED;
 export const isFixed = (email: string) => ALLOWED.includes(email.toLowerCase());
@@ -46,7 +49,7 @@ const keyFor: JWTVerifyGetKey = async (header, token) => {
 };
 
 /** Aufrufe von außen, die ihr eigenes Geheimnis mitbringen (Webhook-Token, OAuth-state). */
-const PUBLIC = [/^\/api\/hooks\/[^/]+$/, /^\/api\/pair\/[^/]+$/, /^\/api\/calls\/[^/]+\/[a-z]+$/, /^\/api\/mail\/inbound$/, /^\/api\/oauth\/callback$/, /^\/api\/oauth\/client-metadata$/, /^\/api\/mcp(\/token|\/register)?$/];
+const PUBLIC = [/^\/api\/auth\/(state|login|signup)$/, /^\/api\/hooks\/[^/]+$/, /^\/api\/pair\/[^/]+$/, /^\/api\/calls\/[^/]+\/[a-z]+$/, /^\/api\/mail\/inbound$/, /^\/api\/oauth\/callback$/, /^\/api\/oauth\/client-metadata$/, /^\/api\/mcp(\/token|\/register)?$/];
 
 export const requireAuth: MiddlewareHandler = async (c, next) => {
   if (!authOn || PUBLIC.some((r) => r.test(c.req.path))) return next();
@@ -56,7 +59,9 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
   if (!token) return c.json({ error: t('Bitte melde dich an.') }, 401);
   let email = '';
   let meta: Record<string, unknown> = {};
-  try {
+  if (localAuth) email = (await verifyLocalToken(token)) ?? '';
+  if (localAuth && !email) return c.json({ error: t('Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.') }, 401);
+  if (!localAuth) try {
     const { payload } = await jwtVerify(token, keyFor, { issuer: `${BASE}/auth/v1`, audience: 'authenticated' });
     if (payload.role !== 'authenticated') throw new Error('role');
     email = String(payload.email ?? '').toLowerCase();
@@ -72,6 +77,7 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
 /** Für Verbindungen außerhalb von Hono (WebSocket der Live-Ansicht): das Mitglied hinter einem Access-Token. */
 export async function memberForToken(token: string | null | undefined): Promise<Member | undefined> {
   if (!authOn || !token) return undefined;
+  if (localAuth) { const email = await verifyLocalToken(token); return email ? memberFor(email, {}) : undefined; }
   try {
     const { payload } = await jwtVerify(token, keyFor, { issuer: `${BASE}/auth/v1`, audience: 'authenticated' });
     if (payload.role !== 'authenticated') return undefined;
@@ -85,17 +91,19 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
 /** Ohne Anmeldung nie offen ins Netz. */
 export function assertSafeBind(hostname: string) {
   if (authOn) {
+    if (localAuth) return;
     if (!ALLOWED.length && !db.members.some((m) => m.role === 'admin')) console.warn('Anmeldung ist an, aber TEAMWERK_ALLOWED_EMAILS ist leer und es gibt keine Admins: niemand kommt rein.');
     return;
   }
   if (!LOOPBACK.has(hostname)) {
-    console.error(`HOST=${hostname} ohne Anmeldung ist gesperrt. Setze SUPABASE_URL und TEAMWERK_ALLOWED_EMAILS (siehe .env.example).`);
+    console.error(`HOST=${hostname} ohne Anmeldung ist gesperrt. Setze TEAMWERK_SELFHOST=1 (eigene Konten) oder SUPABASE_URL und TEAMWERK_ALLOWED_EMAILS (siehe .env.example).`);
     process.exit(1);
   }
 }
 
 /** Löscht das Login bei Supabase zum (schon geprüften) Token der Anfrage. false: kein Service-Role-Key oder Supabase lehnt ab. */
-export async function deleteAuthUser(authorization: string | undefined): Promise<boolean> {
+export async function deleteAuthUser(authorization: string | undefined, email?: string): Promise<boolean> {
+  if (localAuth) return !!email && deleteAccount(email);
   if (!BASE || !SERVICE_KEY || !authorization?.startsWith('Bearer ')) return false;
   const sub = decodeJwt(authorization.slice(7)).sub;
   if (!sub) return false;

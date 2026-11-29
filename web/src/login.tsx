@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { authEnabled, authMessage, redirectTo, sb, setMode, setNotice, signOut, useAuth, type Notice } from './auth';
+import { authEnabled, authMessage, localAuth, redirectTo, sb, setMode, setNotice, signOut, useAuth, type Notice } from './auth';
 import { boot, useDenied, useDeniedCode, useLicenseLock, type LicenseT } from './api';
-import { buyLicense, priceText, useLicense } from './license';
+import { BUY_URL, buyLicense, priceText, sendLicenseKey, useLicense } from './license';
 import { toast } from './bus';
 import { Icon, AppMark } from './ui';
 import { setLang } from './prefs';
@@ -114,6 +114,9 @@ function AuthScreens({ notice }: { notice?: Notice }) {
   const [sent, setSent] = useState<Sent | null>(null);
   const [wait, startWait] = useCooldown();
 
+  /** Selbst gehostet und noch ohne Konto: Das erste Konto wird Admin. */
+  const [setup, setSetup] = useState(false);
+  useEffect(() => { if (localAuth) void fetch('/api/auth/state').then((r) => r.json()).then((j: { setup?: boolean }) => { if (j.setup) { setSetup(true); setView('register'); } }, () => {}); }, []);
   const go = (v: View) => { setView(v); setMsg(null); setUnconfirmed(false); setNotice(undefined); };
   const run = async (f: () => Promise<void>) => { setBusy(true); setMsg(null); setNotice(undefined); try { await f(); } finally { setBusy(false); } };
 
@@ -182,6 +185,15 @@ function AuthScreens({ notice }: { notice?: Notice }) {
     </Shell>
   );
 
+  if (view === 'forgot' && localAuth) return (
+    <Shell title={t('Passwort vergessen')} sub={t('Dieses Plush läuft auf eurem eigenen Server und verschickt keine Mails.')}
+      foot={<button className="auth-link" onClick={() => go('login')}>{t('Zurück zur Anmeldung')}</button>}>
+      <p className="auth-hint">{t('Bitte die Person, die euer Plush betreibt, dein Passwort zurückzusetzen. Auf dem Server geht das mit:')}</p>
+      <pre className="auth-code">docker compose exec plush npm run passwort -- {email.trim() || t('deine@adresse.de')}</pre>
+      <p className="auth-hint">{t('Danach meldest du dich mit dem neuen Passwort an und änderst es im Menü unter „Passwort ändern“.')}</p>
+    </Shell>
+  );
+
   if (view === 'forgot') return (
     <Shell title={t('Passwort vergessen')} sub={t('Gib deine E-Mail ein. Wir schicken dir einen Link, mit dem du ein neues Passwort setzt.')}
       foot={<button className="auth-link" onClick={() => go('login')}>{t('Zurück zur Anmeldung')}</button>}>
@@ -194,8 +206,11 @@ function AuthScreens({ notice }: { notice?: Notice }) {
   );
 
   if (view === 'register') return (
-    <Shell title={invited ? t('Du bist eingeladen') : t('Konto anlegen')} sub={invited ? t('Leg dein Konto mit der Adresse an, an die die Einladung ging. Danach bestätigst du sie über einen Link.') : t('Danach bestätigst du deine E-Mail-Adresse über einen Link.')}
-      foot={<>{t('Schon ein Konto?')} <button className="auth-link" onClick={() => go('login')}>{t('Anmelden')}</button></>}>
+    <Shell title={setup ? t('Plush einrichten') : invited ? t('Du bist eingeladen') : t('Konto anlegen')}
+      sub={setup ? t('Leg das erste Konto an. Es bekommt Admin-Rechte, weitere Leute lädst du danach unter „Mitglieder“ ein.')
+        : localAuth ? t('Leg dein Konto mit der Adresse an, an die die Einladung ging.')
+        : invited ? t('Leg dein Konto mit der Adresse an, an die die Einladung ging. Danach bestätigst du sie über einen Link.') : t('Danach bestätigst du deine E-Mail-Adresse über einen Link.')}
+      foot={setup ? undefined : <>{t('Schon ein Konto?')} <button className="auth-link" onClick={() => go('login')}>{t('Anmelden')}</button></>}>
       <form className="form auth-form" onSubmit={register}>
         {top}
         {emailField}
@@ -256,16 +271,39 @@ function NewPassword({ mode }: { mode: 'recovery' | 'change' }) {
   );
 }
 
-/** Testzeit vorbei: Lizenz kaufen. Fragt regelmäßig nach, damit die Seite nach dem Kauf (auch im Browser neben der App) von selbst aufgeht. */
+/** Keine Lizenz: kaufen (gehostet über Stripe) oder Schlüssel eintragen (selbst gehostet). Fragt regelmäßig nach, damit die Seite nach dem Kauf von selbst aufgeht. */
 function LicenseWall({ lock, email }: { lock: LicenseT; email?: string }) {
   const now = useLicense(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [key, setKey] = useState('');
   useEffect(() => { if (now?.licensed) location.reload(); }, [now?.licensed]);
   const price = priceText(now ?? lock);
+  const foot = email ? <>{t('Angemeldet als {email}', { email })}</> : undefined;
+  if (lock.selfhost) {
+    const save = (e: FormEvent) => { e.preventDefault(); setBusy(true); setErr(''); sendLicenseKey(key.trim()).then(() => location.reload(), (e: Error) => { setErr(e.message); setBusy(false); }); };
+    if (!(now ?? lock).admin) return (
+      <Shell title={t('Lizenz fehlt noch')} sub={t('Für dieses Plush ist noch kein Lizenzschlüssel eingetragen. Das macht jemand mit Admin-Rechten.')} foot={foot}>
+        <button className="btn ghost auth-wide" onClick={() => void signOut()}>{t('Abmelden')}</button>
+      </Shell>
+    );
+    return (
+      <Shell title={t('Lizenzschlüssel eintragen')} sub={t('Plush kostet einmalig {price} und gilt lebenslang für diese Installation. Den Schlüssel bekommst du direkt nach dem Kauf.', { price })} foot={foot}>
+        <form className="form auth-form" onSubmit={save}>
+          {err && <Note n={{ kind: 'err', text: err }} />}
+          <label>{t('Lizenzschlüssel')}
+            <textarea className="auth-key" rows={3} value={key} onChange={(e) => setKey(e.target.value)} placeholder="PLUSH1.…" spellCheck={false} autoCapitalize="off" autoCorrect="off" autoFocus required />
+          </label>
+          <button className="btn auth-wide" disabled={busy || !key.trim()}>{busy ? t('Wird geprüft …') : t('Freischalten')}</button>
+        </form>
+        <a className="btn ghost auth-wide" href={BUY_URL} target="_blank" rel="noopener">{t('Lizenz für {price} kaufen', { price })}</a>
+        <button className="auth-link" onClick={() => void signOut()}>{t('Abmelden')}</button>
+      </Shell>
+    );
+  }
   const buy = () => { setBusy(true); setErr(''); buyLicense().catch((e: Error) => setErr(e.message)).finally(() => setBusy(false)); };
   return (
-    <Shell title={t('Deine Testzeit ist vorbei')} sub={t('Mit der Lizenz geht es sofort weiter: einmalig {price}, kein Abo. Dein Team und deine Daten sind noch da.', { price })} foot={email ? <>{t('Angemeldet als {email}', { email })}</> : undefined}>
+    <Shell title={t('Plush freischalten')} sub={t('Mit der Lizenz geht es sofort los: einmalig {price}, kein Abo, lebenslang.', { price })} foot={foot}>
       {err && <Note n={{ kind: 'err', text: err }} />}
       <button className="btn auth-wide" disabled={busy} onClick={buy}>{t('Lizenz für {price} kaufen', { price })}</button>
       <p className="auth-hint">{t('Bezahlt wird über Stripe. Danach schaltet sich Plush von selbst frei.')}</p>

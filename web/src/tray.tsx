@@ -64,7 +64,7 @@ export function TrayRoot() {
     </Shell>
   );
   if (denied) return <Shell><section className="tr-msg"><span className="g2-mark tr-mark" aria-hidden="true" /><b>{t('Kein Zugang')}</b><span>{denied}</span><button className="g2-btn" onClick={() => openMain()}>{t('Hauptfenster öffnen')}</button></section></Shell>;
-  if (lock) return <Shell><section className="tr-msg"><span className="g2-mark tr-mark" aria-hidden="true" /><b>{t('Deine Testzeit ist vorbei')}</b><span>{t('Kauf die Lizenz im Hauptfenster, dann geht es hier sofort weiter.')}</span><button className="g2-btn" onClick={() => openMain()}>{t('Hauptfenster öffnen')}</button></section></Shell>;
+  if (lock) return <Shell><section className="tr-msg"><span className="g2-mark tr-mark" aria-hidden="true" /><b>{t('Plush ist noch nicht freigeschaltet')}</b><span>{t('Schalte Plush im Hauptfenster frei, dann geht es hier sofort weiter.')}</span><button className="g2-btn" onClick={() => openMain()}>{t('Hauptfenster öffnen')}</button></section></Shell>;
   return <Tray />;
 }
 

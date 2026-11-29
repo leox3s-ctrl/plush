@@ -39,7 +39,7 @@ export const suggestKey = (name: string) =>
 export type ProviderT = 'subscription' | 'token' | 'apikey' | 'custom';
 export type CustomT = { baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer' };
 export type EndpointT = { id: string; preset: string; name: string; baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer' };
-export type SettingsT = { workspace: string; provider: ProviderT; apiKeyOnly?: boolean; defaultModel: string; custom?: CustomT; endpoints?: EndpointT[]; endpointKeys?: Record<string, string>; mode: ModeT; rules: string; boxes: string[]; leads?: Record<string, string>; hasApiKey: boolean; apiKeyTail: string; hasToken: boolean; tokenTail: string; notify?: { telegram: boolean; chatId: string }; quiet?: { on: boolean; from: string; to: string }; hasTelegramToken?: boolean; telegramTokenTail?: string; telegramConflict?: number; telegramChat?: { on: boolean; links: TgLinkT[] }; agentMailDomain?: string; agentMailSuffix?: string };
+export type SettingsT = { workspace: string; provider: ProviderT; apiKeyOnly?: boolean; /** Selbst gehostet (server/selfhost.ts) */ selfhost?: boolean; defaultModel: string; custom?: CustomT; endpoints?: EndpointT[]; endpointKeys?: Record<string, string>; mode: ModeT; rules: string; boxes: string[]; leads?: Record<string, string>; hasApiKey: boolean; apiKeyTail: string; hasToken: boolean; tokenTail: string; notify?: { telegram: boolean; chatId: string }; quiet?: { on: boolean; from: string; to: string }; hasTelegramToken?: boolean; telegramTokenTail?: string; telegramConflict?: number; telegramChat?: { on: boolean; links: TgLinkT[] }; agentMailDomain?: string; agentMailSuffix?: string };
 export type TgLinkT = { chatId: string; name: string; username?: string; agentId: string; linkedAt: number; lastAt?: number };
 export type LogT = { id: string; ts: number; who: string; what: string };
 export type GroupMemberT = { agentId: string; role: string; brief: string };
@@ -47,7 +47,8 @@ export type GroupT = { id: string; title: string; topic: string; members: GroupM
 export type RoleT = 'admin' | 'member';
 export type MemberT = { id: string; email: string; name: string; role: RoleT; invitedAt: number; invitedBy?: string; joinedAt?: number; lastSeenAt?: number; avatar?: string };
 /** Lizenz des Teams (server/license.ts, beantwortet vom Gateway). */
-export type LicenseT = { on: boolean; exempt: boolean; licensed: boolean; paid: boolean; paidAt?: number; trialEnds?: number; price: number; currency: 'eur' };
+/** selfhost: eigener Server mit Lizenzschlüssel (server/selfhost.ts); admin: darf den Schlüssel eintragen. */
+export type LicenseT = { on: boolean; exempt: boolean; licensed: boolean; paid: boolean; paidAt?: number; trialEnds?: number; price: number; currency: 'eur'; selfhost?: boolean; admin?: boolean; email?: string };
 export type MeT = { id: string; email: string; name: string; role: RoleT; avatar?: string };
 export type State = {
   settings: SettingsT; models: { id: string; label: string; hint: string }[]; agents: AgentT[]; messages: MessageT[]; runs: RunT[];
@@ -126,7 +127,7 @@ let denied: string | null = null;
 let deniedCode: 'not_allowed' | 'auth' | null = null;
 export const useDenied = () => useSyncExternalStore(subscribe, () => denied);
 export const useDeniedCode = () => useSyncExternalStore(subscribe, () => deniedCode);
-/** Testzeit vorbei und keine Lizenz (402 vom Gateway): Stand für die Sperrseite, sonst null. */
+/** Keine Lizenz (402 vom Gateway oder vom selbst gehosteten Server): Stand für die Sperrseite, sonst null. */
 let lock: LicenseT | null = null;
 export const useLicenseLock = () => useSyncExternalStore(subscribe, () => lock);
 const checkAuth = async (r: Response) => {

@@ -12,6 +12,8 @@ import type { Duplex } from 'node:stream';
 import { authOn, memberForToken } from './auth.ts';
 import { db } from './store.ts';
 import { status, viewing } from './computer.ts';
+/** Wo die veröffentlichten noVNC-Ports liegen. Im Docker-Image auf dem Mac: host.docker.internal (deploy/selfhost). */
+const VNC_HOST = process.env.TEAMWERK_VNC_HOST || '127.0.0.1';
 
 const PATH = /^\/api\/agents\/([^/]+)\/computer\/vnc$/;
 
@@ -46,14 +48,14 @@ export function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer
     // The browser may have gone while we checked: its 'close' is already past, the viewer would count forever.
     if (socket.destroyed) return;
 
-    const up = net.connect(st.vncPort, '127.0.0.1');
+    const up = net.connect(st.vncPort, VNC_HOST);
     let counted = false;
     const close = () => { up.destroy(); socket.destroy(); if (counted) { counted = false; viewing(agentId, -1); } };
     up.on('error', close); up.on('close', close); socket.on('close', close);
     up.on('connect', () => {
       if (socket.destroyed) return close();
       // The browser's handshake, minus anything personal (token in the URL, cookies, auth), to websockify in the container.
-      const lines = ['GET /websockify HTTP/1.1', `Host: 127.0.0.1:${st.vncPort}`];
+      const lines = ['GET /websockify HTTP/1.1', `Host: ${VNC_HOST}:${st.vncPort}`];
       for (let i = 0; i < req.rawHeaders.length; i += 2) {
         const k = req.rawHeaders[i];
         if (/^(host|cookie|authorization|origin|x-forwarded-.*)$/i.test(k)) continue;

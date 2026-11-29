@@ -1,0 +1,15 @@
+node_modules
+web/dist
+data
+.env
+.env.*
+auth.env
+license.env
+.git
+.claude
+.vercel
+desktop
+ios
+mockups
+scripts/fell-roh
+*.log

@@ -6,7 +6,7 @@
  *
  * - Ohne STRIPE_SECRET_KEY ist das Lizenzsystem aus: alles läuft wie bisher.
  * - Das Haupt-Team (Betreiber und alle, die er einlädt) braucht keine Lizenz.
- * - Jedes weitere Team hat ab dem Anlegen eine Testzeit (TEAMWERK_LICENSE_TRIAL_DAYS, Standard 14 Tage).
+ * - Jedes weitere Team hat ab dem Anlegen eine Testzeit (TEAMWERK_LICENSE_TRIAL_DAYS, Standard 0: Lizenz gleich zu Beginn).
  *   Danach sperrt das Gateway das Team, bis jemand aus dem Team die Lizenz kauft.
  * - Kein Webhook nötig: Nach dem Kauf leitet Stripe auf /api/license/done zurück, und solange ein Kauf offen ist,
  *   fragt das Gateway bei Stripe nach (auch wenn jemand das Fenster vorher schließt).
@@ -16,7 +16,7 @@ const KEY = process.env.STRIPE_SECRET_KEY?.trim() ?? '';
 const PRICE_ID = process.env.STRIPE_PRICE_ID?.trim() ?? '';
 const num = (v: string | undefined, d: number) => { const n = Number(v); return v !== undefined && v.trim() !== '' && Number.isFinite(n) && n >= 0 ? n : d; };
 export const PRICE_CENTS = Math.round(num(process.env.TEAMWERK_LICENSE_PRICE_CENTS, 1000));
-export const TRIAL_DAYS = num(process.env.TEAMWERK_LICENSE_TRIAL_DAYS, 14);
+export const TRIAL_DAYS = num(process.env.TEAMWERK_LICENSE_TRIAL_DAYS, 0);
 /** Nur für Tests: andere Adresse statt api.stripe.com. */
 const API = process.env.STRIPE_API_BASE?.trim().replace(/\/+$/, '') || 'https://api.stripe.com/v1';
 export const licenseOn = !!KEY;

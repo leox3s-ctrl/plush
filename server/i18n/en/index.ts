@@ -24,6 +24,7 @@ import offer from "./offer.ts";
 import onboarding from "./onboarding.ts";
 import pair from "./pair.ts";
 import runtime from "./runtime.ts";
+import selfhost from "./selfhost.ts";
 import stepcard from "./stepcard.ts";
 import store from "./store.ts";
 import telegram from "./telegram.ts";
@@ -33,4 +34,4 @@ import vault from "./vault.ts";
 import vnc from "./vnc.ts";
 import voice from "./voice.ts";
 
-export const EN: Dict = Object.assign({}, agentmail, auth, autobuild, calls, catalog, composio, computer, env, gateway, google, groups, server_index, linkedin_login, linkedin_watch, linkedin, mail, mailroute, mcp, native, notify, oauth, offer, onboarding, pair, runtime, stepcard, store, telegram, tenant, toolinfo, vault, vnc, voice);
+export const EN: Dict = Object.assign({}, agentmail, auth, autobuild, calls, catalog, composio, computer, env, gateway, google, groups, server_index, linkedin_login, linkedin_watch, linkedin, mail, mailroute, mcp, native, notify, oauth, offer, onboarding, pair, runtime, selfhost, stepcard, store, telegram, tenant, toolinfo, vault, vnc, voice);
