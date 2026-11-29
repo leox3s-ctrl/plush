@@ -170,7 +170,7 @@ export function TasksPage({ s }: { s: State }) {
         </section>
       )}
       {rows.length ? <TaskTable s={s} rows={rows} /> : (
-        <div className="au-none"><Icon n="task" size={22} /><b>{t('Noch keine Aufgaben')}</b><p>{t('Beschreib ein Endergebnis, der Agent plant den Weg und fragt nach, wenn etwas fehlt. Chats und Automationen findest du unter „Läufe & Statistik“.')}</p><button className="au-btn primary" onClick={openTask}><Icon n="plus" size={14} />{t('Neue Aufgabe')}</button></div>
+        <div className="au-none"><Icon n="soft-aufgaben" size={24} /><b>{t('Noch keine Aufgaben')}</b><p>{t('Beschreib ein Endergebnis, der Agent plant den Weg und fragt nach, wenn etwas fehlt. Chats und Automationen findest du unter „Läufe & Statistik“.')}</p><button className="au-btn primary" onClick={openTask}><Icon n="plus" size={14} />{t('Neue Aufgabe')}</button></div>
       )}
     </div>
   );
@@ -225,7 +225,7 @@ function TasksMobile({ s, rows, live, asks }: { s: State; rows: TaskRow[]; live:
           })}
         </div>
       </> : (
-        <div className="au-none"><Icon n="task" size={22} /><b>{t('Noch keine Aufgaben')}</b><p>{t('Beschreib ein Endergebnis, der Agent plant den Weg und fragt nach, wenn etwas fehlt.')}</p><button className="au-btn primary" onClick={openTask}><Icon n="plus" size={14} />{t('Neue Aufgabe')}</button></div>
+        <div className="au-none"><Icon n="soft-aufgaben" size={24} /><b>{t('Noch keine Aufgaben')}</b><p>{t('Beschreib ein Endergebnis, der Agent plant den Weg und fragt nach, wenn etwas fehlt.')}</p><button className="au-btn primary" onClick={openTask}><Icon n="plus" size={14} />{t('Neue Aufgabe')}</button></div>
       )}
     </div>
   );

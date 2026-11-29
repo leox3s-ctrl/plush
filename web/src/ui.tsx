@@ -192,7 +192,25 @@ export function SecLabel({ text, n, children }: { text: string; n?: number; chil
   return <div className="label sec"><span>{text}</span>{n ? <small>{n}</small> : null}<i aria-hidden="true" />{children}</div>;
 }
 
+/** Weiche Icons für „Arbeit“ (Postfach, Aufgaben …): dick und rund wie die Plüschfiguren.
+ *  f = Form, die im aktiven Eintrag gefüllt wird; cut = Linie, die dann in Hintergrundfarbe ausgespart wird; l = immer Linie. */
+const SOFT: Record<string, { f: string[]; cut?: string; l?: string }> = {
+  'soft-postfach': { f: ['M5 12.5c0-.5.1-1 .3-1.4L7.4 6.6A2 2 0 019.2 5.5h5.6a2 2 0 011.8 1.1l2.1 4.5c.2.4.3.9.3 1.4V17a2.5 2.5 0 01-2.5 2.5h-9A2.5 2.5 0 015 17z'], cut: 'M5.3 12.5H9l1.2 2h3.6l1.2-2h3.7' },
+  'soft-aufgaben': { f: ['M9.5 4.5h5a5 5 0 015 5v5a5 5 0 01-5 5h-5a5 5 0 01-5-5v-5a5 5 0 015-5z'], cut: 'M8.6 12.2l2.3 2.3 4.5-4.6' },
+  'soft-laeufe': { f: ['M8 6.2v11.6a1.4 1.4 0 002.1 1.2l9-5.8a1.4 1.4 0 000-2.4l-9-5.8A1.4 1.4 0 008 6.2z'], l: 'M4 8v8' },
+  'soft-automationen': { f: ['M12 4.5a7.5 7.5 0 107.5 7.5A7.5 7.5 0 0012 4.5z'], cut: 'M12 8.5V12l2.5 2', l: 'M19.5 4.5v3.2h-3.2' },
+  'soft-wissen': { f: ['M6 5.5A1.5 1.5 0 017.5 4H17a1.5 1.5 0 011.5 1.5V18H7.75A1.75 1.75 0 006 19.75z'], cut: 'M10 8.5h5', l: 'M6 19.75A1.75 1.75 0 007.75 21.5H18.5V18' },
+};
+
 export function Icon({ n, size = 18 }: { n: string; size?: number }) {
+  const soft = SOFT[n];
+  if (soft) return (
+    <svg className="ic soft" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {soft.f.map((d) => <path key={d} className="f" d={d} />)}
+      {soft.cut && <path className="cut" d={soft.cut} />}
+      {soft.l && <path d={soft.l} />}
+    </svg>
+  );
   return (
     <svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={P[n] ?? P.plus} />

@@ -22,7 +22,7 @@ export const VW: { g: string; items: [string, string, string][] }[] = [
 /** Bereiche, die nur übers Teamwerk-Menü erreichbar sind, aber trotzdem im Verwaltungsfenster aufgehen. */
 const VW_MENU = ['mitglieder', 'verbindungen', 'tresor'];
 /** Die Arbeit liegt in der Seitenleiste und öffnet als eigene Seite (#/arbeit/<bereich>), nicht im Verwaltungsfenster. */
-export const ARBEIT: [string, string, string][] = [['postfach', 'inbox', t('Postfach')], ['aufgaben', 'task', t('Aufgaben')], ['laeufe', 'play', t('Läufe & Statistik')], ['automationen', 'clock', t('Automationen')], ['wissen', 'book', t('Wissen')]];
+export const ARBEIT: [string, string, string][] = [['postfach', 'soft-postfach', t('Postfach')], ['aufgaben', 'soft-aufgaben', t('Aufgaben')], ['laeufe', 'soft-laeufe', t('Läufe & Statistik')], ['automationen', 'soft-automationen', t('Automationen')], ['wissen', 'soft-wissen', t('Wissen')]];
 /** Aktivität steht nicht mehr in der Seitenleiste, öffnet aber weiter als Seite (Befehlspalette, alte Links). */
 export const ARBEIT_IDS = new Set([...ARBEIT.map((x) => x[0]), 'aktivitaet', 'freigaben']);
 export const VW_IDS = new Set([...VW.flatMap((g) => g.items.map((x) => x[0])), ...VW_MENU]);
