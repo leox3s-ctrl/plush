@@ -257,7 +257,7 @@ function Progress({ s, rootPw, reset }: { s: Saved; rootPw: string; reset: () =>
       <ol className="hz-steps">{steps.map((x, i) => <li key={x} style={{ '--i': i } as CSSProperties} data-state={i < step || ready ? 'done' : i === step ? 'now' : 'next'}>{x}</li>)}</ol>
       {!ready && <p className="note">{t('Das dauert meist 3 bis 6 Minuten. Du kannst die Seite offen lassen oder später wiederkommen.')}</p>}
       {!ready && min >= 15 && <p className="note err-text">{t('Das dauert ungewöhnlich lange. In der Hetzner-Konsole zeigt /var/log/plush-install.log, woran es hängt.')}</p>}
-      {ready && <p className="hz-done">{t('Öffne die Adresse, leg das erste Konto an (es wird Admin) und verbinde Claude.')}</p>}
+      {ready && <p className="hz-done">{t('Öffne die Adresse, leg das erste Konto an (es wird Admin) und verbinde deine KI. Heb die Adresse und deinen Lizenzschlüssel gut auf: Mit dem Schlüssel setzt du dein Passwort zurück, falls du es vergisst.')}</p>}
       <div className="cta">
         {ready && <a className="btn dark" href={url} target="_blank" rel="noreferrer">{t('Plush öffnen')} <span className="arrow">→</span></a>}
         <button type="button" className="btn light" onClick={save}>{t('Zugangsdaten speichern')}</button>

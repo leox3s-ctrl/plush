@@ -47,10 +47,13 @@ function localClient() {
       onAuthStateChange: (f: (e: string, s: Session | null) => void) => { listeners.add(f); return { data: { subscription: { unsubscribe: () => listeners.delete(f) } } }; },
       signOut: async (_o?: { scope?: string }) => { put(null, 'SIGNED_OUT'); return { error: null }; },
       setLocalSession: (v: S) => put(v, 'SIGNED_IN'),
+      /** Passwort vergessen ohne Mail: mit dem Lizenzschlüssel dieses Servers (server/index.ts /auth/reset). */
+      resetWithLicense: (c: { email: string; key: string; password: string }) => withSession(post('reset', c), 'SIGNED_IN'),
     },
   };
 }
 const local = localAuth ? localClient() : null;
+export const resetWithLicense = (c: { email: string; key: string; password: string }) => local!.auth.resetWithLicense(c);
 export const sb = local
   ? (local as unknown as ReturnType<typeof createClient>)
   : authEnabled

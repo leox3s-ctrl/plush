@@ -1,4 +1,5 @@
 import './env.ts';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
@@ -1309,6 +1310,20 @@ if (localAuth) {
     const keys = [`e:${email}`, `ip:${ipOf(c)}`];
     if (tooMany(keys)) return c.json({ error: tr('Zu viele Versuche. Warte kurz und versuch es dann noch einmal.'), code: 'over_request_rate_limit' }, 429);
     if (!checkPassword(email, password)) { noteFail(keys); return c.json({ error: tr('E-Mail oder Passwort stimmt nicht.'), code: 'invalid_credentials' }, 400); }
+    return c.json({ session: await issueToken(email) });
+  });
+  /** Passwort vergessen ohne Mail: Wer den Lizenzschlüssel dieses Servers hat, ist der Betreiber und darf ein neues setzen. */
+  api.post('/auth/reset', async (c) => {
+    const b = await c.req.json().catch(() => ({}));
+    const email = String(b.email ?? '').trim().toLowerCase(), password = String(b.password ?? ''), key = String(b.key ?? '').replace(/\s+/g, '');
+    const keys = [`r:${email}`, `ip:${ipOf(c)}`];
+    if (tooMany(keys)) return c.json({ error: tr('Zu viele Versuche. Warte kurz und versuch es dann noch einmal.'), code: 'over_request_rate_limit' }, 429);
+    const lic = currentLicense();
+    if (!lic) return c.json({ error: tr('Auf diesem Server ist noch kein Lizenzschlüssel hinterlegt. Setz das Passwort im Terminal zurück.'), code: 'no_license' }, 400);
+    const a = createHash('sha256').update(key).digest(), z = createHash('sha256').update(lic.key.replace(/\s+/g, '')).digest();
+    if (!key || !timingSafeEqual(a, z)) { noteFail(keys); return c.json({ error: tr('Der Lizenzschlüssel passt nicht zu diesem Server.'), code: 'bad_license' }, 400); }
+    if (password.length < MIN_PASSWORD) return c.json({ error: tr('Das Passwort braucht mindestens {n} Zeichen.', { n: MIN_PASSWORD }), code: 'weak_password' }, 400);
+    if (!accountExists(email) || !setPassword(email, password)) { noteFail(keys); return c.json({ error: tr('Für {who} gibt es auf diesem Server kein Konto.', { who: email || '?' }), code: 'no_account' }, 400); }
     return c.json({ session: await issueToken(email) });
   });
   api.post('/auth/password', async (c) => {

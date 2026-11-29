@@ -2,6 +2,9 @@ import type { Dict } from '../../../web/src/i18n/core.ts';
 
 /** Englisch für Selbst-Hosten (server/selfhost.ts, Wege in server/index.ts, Sperrtext im Gateway). */
 const en: Dict = {
+  'Auf diesem Server ist noch kein Lizenzschlüssel hinterlegt. Setz das Passwort im Terminal zurück.': 'No license key is stored on this server yet. Reset the password in the terminal.',
+  'Der Lizenzschlüssel passt nicht zu diesem Server.': 'This license key does not match this server.',
+  'Für {who} gibt es auf diesem Server kein Konto.': 'There is no account for {who} on this server.',
   'Diese E-Mail-Adresse wird nicht akzeptiert.': 'This email address isn’t accepted.',
   'Das Passwort braucht mindestens {n} Zeichen.': 'The password needs at least {n} characters.',
   'Für diese E-Mail gibt es schon ein Konto. Melde dich an.': 'There’s already an account for this email. Please sign in.',

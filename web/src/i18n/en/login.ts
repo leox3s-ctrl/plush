@@ -2,6 +2,16 @@ import type { Dict } from "../core";
 
 /** Englisch für web/src/login.tsx. Schlüssel = deutscher Text genau wie im Code. */
 const en: Dict = {
+  'Dieses Plush läuft auf eurem eigenen Server ({host}). Es verschickt keine Mails, deshalb geht das Zurücksetzen hier anders.': 'This Plush runs on your own server ({host}). It sends no emails, so resetting works differently here.',
+  'Du hast Plush eingerichtet?': 'Did you set up Plush?',
+  'Dann setzt du dein Passwort mit deinem Lizenzschlüssel neu. Er steht in der Mail zu deinem Kauf und beginnt mit PLUSH1.': 'Then reset your password with your license key. It is in your purchase email and starts with PLUSH1.',
+  'Lizenzschlüssel': 'License key',
+  'Jemand anderes hat Plush eingerichtet?': 'Someone else set up Plush?',
+  'Bitte diese Person, dein Passwort zurückzusetzen. Sie bekommt dafür ein neues Passwort, das sie dir gibt.': 'Ask them to reset your password. They get a new password to pass on to you.',
+  'Für Betreiber: im Terminal zurücksetzen': 'For operators: reset in the terminal',
+  'Das gibt ein neues Zufallspasswort aus. Damit anmelden und im Menü unter „Passwort ändern“ ein eigenes setzen.': 'This prints a new random password. Sign in with it and set your own under “Change password” in the menu.',
+  'Plush auf deinem eigenen Server installiert? Dann liegt dein Konto dort und nicht auf {host}. Öffne die Adresse deines Servers und setz das Passwort dort mit deinem Lizenzschlüssel zurück.': 'Installed Plush on your own server? Then your account lives there, not on {host}. Open your server’s address and reset your password there with your license key.',
+  'Plush auf deinem eigenen Server installiert? Dann öffne die Adresse deines Servers, dort setzt du das Passwort mit deinem Lizenzschlüssel zurück.': 'Installed Plush on your own server? Open your server’s address and reset your password there with your license key.',
   'Plush startet …': 'Plush is starting …',
   'Plush': 'Plush',
   'Sprache': 'Language',

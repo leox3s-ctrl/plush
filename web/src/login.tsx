@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { authEnabled, authMessage, localAuth, redirectTo, sb, setMode, setNotice, signOut, useAuth, type Notice } from './auth';
+import { authEnabled, authMessage, localAuth, redirectTo, resetWithLicense, sb, setMode, setNotice, signOut, useAuth, type Notice } from './auth';
 import { boot, useDenied, useDeniedCode, useLicenseLock, type LicenseT } from './api';
 import { BUY_URL, buyLicense, date, priceText, sendLicenseKey, useLicense } from './license';
 import { toast } from './bus';
@@ -97,6 +97,9 @@ function useCooldown(): [number, () => void] {
   return [Math.max(0, Math.ceil((until - Date.now()) / 1000)), () => setUntil(Date.now() + 60000)];
 }
 
+/** Für den SSH-Befehl: 1-2-3-4.sslip.io → 1.2.3.4, sonst der Hostname. */
+const sshHost = () => { const m = location.hostname.match(/^(\d+)-(\d+)-(\d+)-(\d+)\.sslip\.io$/); return m ? m.slice(1).join('.') : location.hostname; };
+
 /** Einladungslink aus Einstellungen → Mitglieder: /app?einladung=1 öffnet direkt die Registrierung. */
 const invite = new URLSearchParams(location.search).get('einladung');
 const invited = invite !== null;
@@ -113,6 +116,7 @@ function AuthScreens({ notice }: { notice?: Notice }) {
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
   const [wait, startWait] = useCooldown();
+  const [lic, setLic] = useState('');
 
   /** Selbst gehostet und noch ohne Konto: Das erste Konto wird Admin. */
   const [setup, setSetup] = useState(false);
@@ -150,6 +154,15 @@ function AuthScreens({ notice }: { notice?: Notice }) {
     setSent({ email: email.trim(), kind: 'recovery' }); startWait(); setView('sent');
   }); };
 
+  const resetLic = (e: FormEvent) => { e.preventDefault();
+    if (pw.length < MIN) return setMsg({ kind: 'err', text: t('Das Passwort braucht mindestens {n} Zeichen.', { n: MIN }) });
+    void run(async () => {
+      const { error } = await resetWithLicense({ email: email.trim(), key: lic.trim(), password: pw });
+      if (error) return setMsg({ kind: 'err', text: authMessage(error) });
+      setLic(''); setPw('');
+    });
+  };
+
   const resend = async (s: Sent) => {
     let ok = false;
     await run(async () => {
@@ -177,6 +190,7 @@ function AuthScreens({ notice }: { notice?: Notice }) {
         <li>{t('Die Mail kann ein, zwei Minuten brauchen. Schau auch im Spam-Ordner nach.')}</li>
         <li>{t('Öffne den Link am besten in diesem Browser.')}</li>
         {sent.kind === 'signup' && <li>{t('Keine Mail? Vielleicht gibt es schon ein Konto mit dieser Adresse. Dann melde dich an oder setz dein Passwort zurück.')}</li>}
+        <li>{t('Plush auf deinem eigenen Server installiert? Dann liegt dein Konto dort und nicht auf {host}. Öffne die Adresse deines Servers und setz das Passwort dort mit deinem Lizenzschlüssel zurück.', { host: location.host })}</li>
       </ul>
       <button className="btn ghost auth-wide" disabled={busy || wait > 0} onClick={() => void resend(sent)}>
         {wait > 0 ? t('Erneut senden in {n} s', { n: wait }) : busy ? t('Wird gesendet …') : t('Mail erneut senden')}
@@ -186,11 +200,27 @@ function AuthScreens({ notice }: { notice?: Notice }) {
   );
 
   if (view === 'forgot' && localAuth) return (
-    <Shell title={t('Passwort vergessen')} sub={t('Dieses Plush läuft auf eurem eigenen Server und verschickt keine Mails.')}
+    <Shell title={t('Passwort vergessen')} sub={t('Dieses Plush läuft auf eurem eigenen Server ({host}). Es verschickt keine Mails, deshalb geht das Zurücksetzen hier anders.', { host: location.host })}
       foot={<button className="auth-link" onClick={() => go('login')}>{t('Zurück zur Anmeldung')}</button>}>
-      <p className="auth-hint">{t('Bitte die Person, die euer Plush betreibt, dein Passwort zurückzusetzen. Auf dem Server geht das mit:')}</p>
-      <pre className="auth-code">docker compose exec plush npm run passwort -- {email.trim() || t('deine@adresse.de')}</pre>
-      <p className="auth-hint">{t('Danach meldest du dich mit dem neuen Passwort an und änderst es im Menü unter „Passwort ändern“.')}</p>
+      <form className="form auth-form" onSubmit={resetLic}>
+        {top}
+        <p className="auth-step"><b>{t('Du hast Plush eingerichtet?')}</b> {t('Dann setzt du dein Passwort mit deinem Lizenzschlüssel neu. Er steht in der Mail zu deinem Kauf und beginnt mit PLUSH1.')}</p>
+        {emailField}
+        <label>{t('Lizenzschlüssel')}
+          <input name="license" value={lic} onChange={(e) => setLic(e.target.value)} placeholder="PLUSH1.…" autoComplete="off" spellCheck={false} required />
+        </label>
+        <Password value={pw} set={setPw} auto="new-password" label={t('Neues Passwort')} />
+        <small className="auth-hint">{t('Mindestens {n} Zeichen.', { n: MIN })}</small>
+        <button className="btn auth-wide" disabled={busy || !emailOk(email) || !lic.trim() || pw.length < MIN}>{busy ? t('Wird gespeichert …') : t('Neues Passwort setzen')}</button>
+      </form>
+      <div className="auth-alt">
+        <p className="auth-step"><b>{t('Jemand anderes hat Plush eingerichtet?')}</b> {t('Bitte diese Person, dein Passwort zurückzusetzen. Sie bekommt dafür ein neues Passwort, das sie dir gibt.')}</p>
+        <details className="auth-more">
+          <summary>{t('Für Betreiber: im Terminal zurücksetzen')}</summary>
+          <pre className="auth-code">{`ssh root@${sshHost()} "cd /opt/plush && docker compose exec -T plush npm run passwort -- ${email.trim() || t('deine@adresse.de')}"`}</pre>
+          <small className="auth-hint">{t('Das gibt ein neues Zufallspasswort aus. Damit anmelden und im Menü unter „Passwort ändern“ ein eigenes setzen.')}</small>
+        </details>
+      </div>
     </Shell>
   );
 
@@ -200,6 +230,7 @@ function AuthScreens({ notice }: { notice?: Notice }) {
       <form className="form auth-form" onSubmit={forgot}>
         {top}
         {emailField}
+        <small className="auth-hint">{t('Plush auf deinem eigenen Server installiert? Dann öffne die Adresse deines Servers, dort setzt du das Passwort mit deinem Lizenzschlüssel zurück.')}</small>
         <button className="btn auth-wide" disabled={busy || !emailOk(email)}>{busy ? t('Wird gesendet …') : t('Link schicken')}</button>
       </form>
     </Shell>
