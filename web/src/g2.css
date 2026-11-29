@@ -576,3 +576,8 @@
 .g2-mgrp { display: flex; align-items: center; gap: 7px; padding: 8px 10px 4px; font-size: 11.5px; font-weight: 550; color: var(--g-faint); letter-spacing: 0.01em; }
 .g2-mgrp.sep { margin-top: 4px; border-top: 1px solid var(--g-line); padding-top: 10px; }
 .g2-mgrp .pv-logo { color: var(--g-mut); }
+/* Modell-Menü: eine Zeile pro Modell, damit viele Anbieter ohne langes Scrollen passen */
+.g2-menu.tall { max-height: min(640px, 80vh); }
+.g2-menu.compact .g2-mi { padding: 6px 10px; }
+.g2-menu.compact .g2-mi small { display: inline; margin-left: 8px; }
+.g2-menu.compact .g2-mi .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

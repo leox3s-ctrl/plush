@@ -240,10 +240,14 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
     const down = home ? below >= 260 || below >= above : above < 260 && below > above;
     el.style.top = down ? 'calc(100% + 8px)' : 'auto';
     el.style.bottom = down ? 'auto' : 'calc(100% + 8px)';
-    el.style.maxHeight = Math.max(160, Math.min(420, (down ? below : above) - 8)) + 'px';
+    // Lange Listen (Modelle mehrerer Anbieter) dürfen den freien Platz nutzen; das Gewählte ist beim Öffnen zu sehen.
+    const cap = el.classList.contains('tall') ? 640 : 420;
+    el.style.maxHeight = Math.max(160, Math.min(cap, (down ? below : above) - 8)) + 'px';
+    const sel = el.querySelector<HTMLElement>('.g2-mi.sel');
+    if (sel && sel.offsetTop + sel.offsetHeight > el.clientHeight) el.scrollTop = sel.offsetTop - el.clientHeight / 2;
   };
   const menuBox = (id: Exclude<Menu, null>, head: string, body: ReactNode, right = false) => menu === id && (
-    <div ref={fitMenu} className={'g2-menu' + (home ? ' below' : '') + (right ? ' right' : '')} role="menu"><div className="g2-ph"><span>{head}</span></div>{body}</div>
+    <div ref={fitMenu} className={'g2-menu' + (home ? ' below' : '') + (right ? ' right' : '') + (id === 'model' ? ' tall compact' : '')} role="menu"><div className="g2-ph"><span>{head}</span></div>{body}</div>
   );
   const mi = (key: string, label: ReactNode, sub: string | undefined, sel: boolean, onClick: () => void, lead?: ReactNode) => (
     <button key={key} className={'g2-mi' + (sel ? ' sel' : '')} role="menuitemradio" aria-checked={sel} onClick={() => { setMenu(null); onClick(); }}>{lead}<span className="grow">{label}{sub && <small>{sub}</small>}</span>{sel && <Icon n="check" size={14} />}</button>
