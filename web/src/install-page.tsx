@@ -239,13 +239,14 @@ export function InstallPage() {
 
       {/* ---------- Extras ---------- */}
       <section className="band"><div className="frame ip-sec">
-        <Reveal className="sec-head"><p className="kicker">{t('Optional')}</p><h2>{t('Mehr, wenn du willst')}</h2></Reveal>
+        <Reveal className="sec-head"><p className="kicker">{t('Optional')}</p><h2>{t('Mehr, wenn du willst')}</h2><p className="ip-sub">{t('Ausführlich, mit Telegram und Claude:')} <a href="/anleitungen">{t('alle Anleitungen')}</a></p></Reveal>
         <Reveal className="ip-extras">
           <Extra id="apps" color="lime" title={t('Apps verbinden')} text={t('Gmail, Notion, Slack und rund 170 weitere über Composio')}>
             <p>{t('Gmail, Google Kalender, Notion, Slack und rund 170 weitere Dienste verbindet Plush über Composio. Dafür brauchst du einen eigenen Key von composio.dev. Trag ihn auf dem Server ein und starte Plush neu:')}</p>
             <Cmd>sudo nano /opt/plush/.env</Cmd>
             <p>{t('Dort COMPOSIO_API_KEY= ausfüllen, speichern, dann:')}</p>
             <Cmd>sudo plush restart</Cmd>
+            <p className="ip-guide-link"><a href="/anleitungen/apps-verbinden">{t('Ausführliche Anleitung')} →</a></p>
           </Extra>
           <Extra id="mail" color="sky" title={t('E-Mail für Agenten')} text={t('Eigene Adresse pro Agent über dein Resend-Konto')}>
             <p>{t('Jeder Agent kann eine eigene Adresse bekommen, etwa lisa@agenten.firma.de, und darüber Mails empfangen und mit deiner Freigabe senden. Dafür brauchst du ein eigenes Konto bei resend.com und eine Domain oder Subdomain, deren DNS du ändern kannst.')}</p>
@@ -258,10 +259,12 @@ export function InstallPage() {
             <Cmd>sudo nano /opt/plush/.env</Cmd>
             <Cmd>sudo plush restart</Cmd>
             <p className="note">{t('Fehlt einer der drei Werte, bleibt die Agenten-Mail einfach aus. Postfächer wie Gmail kannst du unabhängig davon über Apps verbinden.')}</p>
+            <p className="ip-guide-link"><a href="/anleitungen/agenten-mail">{t('Ausführliche Anleitung')} →</a></p>
           </Extra>
           <Extra id="anrufe" color="clay" title={t('Anrufe bei Freigaben')} text={t('Plush ruft dich an, über dein Twilio-Konto')}>
             <p>{t('Plush kann dich anrufen, wenn eine Freigabe wartet. Dafür brauchst du ein eigenes Konto bei twilio.com. Account SID, Auth Token und Nummer trägst du direkt in Plush in den Einstellungen bei „Bei Freigaben anrufen“ ein, auf dem Server ist nichts zu tun.')}</p>
             <p className="note">{t('Anrufe gehen nur, wenn Plush aus dem Internet erreichbar ist, also auf einem Server. Auf dem Mac (localhost) erreicht Twilio Plush nicht.')}</p>
+            <p className="ip-guide-link"><a href="/anleitungen/anrufe">{t('Ausführliche Anleitung')} →</a></p>
           </Extra>
           <Extra id="apps-mobil" color="rose" title={t('Am Handy und am Mac')} text={t('Im Browser oder als App auf dem Home-Bildschirm')}>
             <p>{t('Plush läuft in jedem Browser. Auf dem iPhone kannst du es über „Teilen → Zum Home-Bildschirm“ wie eine App ablegen. Die Mac- und iPhone-App sind noch nicht öffentlich erhältlich.')}</p>

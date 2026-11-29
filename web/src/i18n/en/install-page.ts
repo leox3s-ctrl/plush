@@ -2,6 +2,9 @@ import type { Dict } from "../core";
 
 /** Englisch für web/src/install-page.tsx (/installieren). */
 const en: Dict = {
+  'Ausführliche Anleitung': 'Step-by-step guide',
+  'Ausführlich, mit Telegram und Claude:': 'In detail, including Telegram and Claude:',
+  'alle Anleitungen': 'all guides',
   'Hilf mir, Plush selbst zu hosten (Anleitung: https://useplush.com/installieren). Plush ist ein KI-Team, das auf meinem eigenen Server oder Mac läuft.': 'Help me self-host Plush (guide: https://useplush.com/installieren). Plush is an AI team that runs on my own server or Mac.',
   'Was du wissen musst:': 'What you need to know:',
   'Server mit Ubuntu 24.04 oder Debian 12, mindestens 2 Kerne und 4 GB RAM:': 'Server with Ubuntu 24.04 or Debian 12, at least 2 cores and 4 GB RAM:',

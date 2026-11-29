@@ -21,6 +21,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/anleitungen",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/anleitungen/:slug",
+      "destination": "/index.html"
+    },
+    {
       "source": "/blog",
       "destination": "/index.html"
     },
