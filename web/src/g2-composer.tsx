@@ -230,8 +230,19 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   const chip = (id: Exclude<Menu, null>, body: ReactNode, title: string, disabled?: boolean) => (
     <button className={'g2-chip' + (menu === id ? ' on' : '')} title={title} disabled={disabled} aria-haspopup="menu" aria-expanded={menu === id} onClick={() => { setPop(null); setMenu(menu === id ? null : id); }}>{body}<Icon n="chev" size={12} /></button>
   );
+  // Menü an den freien Platz im Fenster anpassen: zur Seite mit mehr Platz öffnen und Höhe begrenzen.
+  const fitMenu = (el: HTMLDivElement | null) => {
+    const box = el?.parentElement;
+    if (!el || !box) return;
+    const r = box.getBoundingClientRect();
+    const below = window.innerHeight - r.bottom - 16, above = r.top - 16;
+    const down = home ? below >= 260 || below >= above : above < 260 && below > above;
+    el.style.top = down ? 'calc(100% + 8px)' : 'auto';
+    el.style.bottom = down ? 'auto' : 'calc(100% + 8px)';
+    el.style.maxHeight = Math.max(160, Math.min(420, (down ? below : above) - 8)) + 'px';
+  };
   const menuBox = (id: Exclude<Menu, null>, head: string, body: ReactNode, right = false) => menu === id && (
-    <div className={'g2-menu' + (home ? ' below' : '') + (right ? ' right' : '')} role="menu"><div className="g2-ph"><span>{head}</span></div>{body}</div>
+    <div ref={fitMenu} className={'g2-menu' + (home ? ' below' : '') + (right ? ' right' : '')} role="menu"><div className="g2-ph"><span>{head}</span></div>{body}</div>
   );
   const mi = (key: string, label: ReactNode, sub: string | undefined, sel: boolean, onClick: () => void, lead?: ReactNode) => (
     <button key={key} className={'g2-mi' + (sel ? ' sel' : '')} role="menuitemradio" aria-checked={sel} onClick={() => { setMenu(null); onClick(); }}>{lead}<span className="grow">{label}{sub && <small>{sub}</small>}</span>{sel && <Icon n="check" size={14} />}</button>
