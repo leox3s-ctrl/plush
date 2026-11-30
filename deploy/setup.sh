@@ -10,7 +10,7 @@ set -euo pipefail
 SELF_SUM="$(sha256sum < "$0" 2>/dev/null || true)"
 
 DOMAIN="${TEAMWERK_DOMAIN:?TEAMWERK_DOMAIN fehlt}"
-REPO="${TEAMWERK_REPO:-git@github.com:leox3s-ctrl/teamwerk.git}"
+REPO="${TEAMWERK_REPO:-git@github.com:leox3s-ctrl/plush.git}"
 APP=/opt/teamwerk
 DATA=/var/lib/teamwerk
 ENVFILE=/etc/teamwerk.env

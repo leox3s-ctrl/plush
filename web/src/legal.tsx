@@ -24,7 +24,7 @@ export const LEGAL_PAGES = ['/imprint', '/privacy', '/terms'] as const;
 
 const en = lang === 'en';
 const STAND = en ? '30 November 2026' : '30. November 2026';
-const REPO = 'https://github.com/leox3s-ctrl/teamwerk';
+const REPO = 'https://github.com/leox3s-ctrl/plush';
 const AGPL = 'https://www.gnu.org/licenses/agpl-3.0.html';
 const Missing = ({ what }: { what: string }) => <mark className="legal-todo">[{what} {en ? 'missing' : 'fehlt'}]</mark>;
 const op = (k: keyof typeof OPERATOR, label: string) => (OPERATOR[k] ? String(OPERATOR[k]) : <Missing what={label} />);

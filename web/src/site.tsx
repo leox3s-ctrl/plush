@@ -6,7 +6,7 @@ import { t } from './i18n';
    /license gibt es seit der Umstellung auf Open Source nicht mehr (vercel.json leitet auf /install um). */
 
 /** Öffentliches Repo (heißt noch teamwerk, sichtbar heißt die App Plush). */
-export const REPO = 'https://github.com/leox3s-ctrl/teamwerk';
+export const REPO = 'https://github.com/leox3s-ctrl/plush';
 
 export const INSTALL_CMD = 'curl -fsSL https://useplush.com/install.sh | sudo bash';
 export const INSTALL_CMD_MAC = 'curl -fsSL https://useplush.com/install.sh | bash';

@@ -76,7 +76,7 @@ sudo plush passwort you@example.com
 ## Run it locally
 
 ```bash
-git clone https://github.com/leox3s-ctrl/teamwerk.git plush
+git clone https://github.com/leox3s-ctrl/plush.git
 cd plush
 npm install
 npm run dev
