@@ -1,4 +1,4 @@
-/* ---------- Bildschirm: Live-Ansicht des eigenen Rechners ---------- */
+/* ---------- screen: live view of your own computer ---------- */
 .screen { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 24px 20px; }
 .screen-bar { display: flex; align-items: center; gap: 12px; min-height: 30px; }
 .screen-bar p { color: var(--mut); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

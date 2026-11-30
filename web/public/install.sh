@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Plush auf dem eigenen Server oder Mac installieren.
+# Install Plush on your own server or Mac.
 #
 #   Server (Ubuntu/Debian):  curl -fsSL https://useplush.com/install.sh | sudo bash
-#   Mac (mit Docker Desktop): curl -fsSL https://useplush.com/install.sh | bash
+#   Mac (with Docker Desktop): curl -fsSL https://useplush.com/install.sh | bash
 #
-# Optional vorher setzen: PLUSH_DOMAIN=plush.firma.de (sonst <IP>.sslip.io)
-# Danach: Adresse öffnen, erstes Konto anlegen (wird Admin), Claude verbinden.
-# Anleitung: https://useplush.com/install
+# Optionally set first: PLUSH_DOMAIN=plush.firma.de (otherwise <IP>.sslip.io)
+# Then: open the address, create the first account (becomes admin), connect Claude.
+# Guide: https://useplush.com/install
 set -euo pipefail
 
 IMAGE="${PLUSH_IMAGE:-ghcr.io/useplush/plush:latest}"
 COMPUTER_IMAGE="${PLUSH_COMPUTER_IMAGE:-ghcr.io/useplush/plush-computer:latest}"
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
-ask() { # ask "Frage" "Vorgabe" → Antwort (liest vom Terminal, auch wenn das Skript per curl | bash kommt)
+ask() { # ask "question" "default" → answer (reads from the terminal, even when the script comes via curl | bash)
   local a=""
-  # Ohne Terminal (z. B. cloud-init beim Anlegen per Klick auf useplush.com) gilt die Vorgabe.
+  # Without a terminal (e.g. cloud-init when created by one click on useplush.com) the default applies.
   if { : < /dev/tty; } 2>/dev/null; then printf '%s [%s]: ' "$1" "$2" > /dev/tty; read -r a < /dev/tty || true; fi
   printf '%s' "${a:-$2}"
 }
@@ -47,7 +47,7 @@ mkdir -p "$DIR" "$DATA"
 chmod 700 "$DATA"
 cd "$DIR"
 
-# Bestehende Einstellungen behalten (zweiter Lauf = Update).
+# Keep existing settings (second run = update).
 [ -f .env ] && . ./.env || true
 
 if [ "$MODE" = server ]; then
@@ -69,14 +69,14 @@ else
 fi
 
 cat > .env <<ENV
-# Von install.sh angelegt. Nach Änderungen hier: plush restart (baut die Dienste mit dieser Datei neu auf)
+# Created by install.sh. After changing this file: plush restart (rebuilds the services with this file)
 PLUSH_IMAGE=$IMAGE
 PLUSH_DATA=$DATA
 PLUSH_DOMAIN=${PLUSH_DOMAIN:-}
-# Optional: eigener Composio-Key für ~170 Apps (Gmail, Notion, …), siehe https://useplush.com/guides/connect-apps
+# Optional: your own Composio key for ~170 apps (Gmail, Notion, …), see https://useplush.com/guides/connect-apps
 COMPOSIO_API_KEY=${COMPOSIO_API_KEY:-}
-# Optional: eigene Mailadresse für jeden Agenten über dein Resend-Konto, siehe https://useplush.com/guides/agent-email
-# Alle drei ausfüllen, sonst bleibt die Agenten-Mail aus. Webhook in Resend: https://<deine Plush-Adresse>/api/mail/inbound
+# Optional: a mail address for each agent via your Resend account, see https://useplush.com/guides/agent-email
+# Fill in all three, otherwise agent mail stays off. Webhook in Resend: https://<your Plush address>/api/mail/inbound
 RESEND_API_KEY=${RESEND_API_KEY:-}
 AGENT_MAIL_DOMAIN=${AGENT_MAIL_DOMAIN:-}
 RESEND_WEBHOOK_SECRET=${RESEND_WEBHOOK_SECRET:-}
@@ -85,14 +85,14 @@ chmod 600 .env
 
 if [ "$MODE" = server ]; then
   cat > docker-compose.yml <<'YML'
-# Plush auf einem Server: Plush und Caddy (HTTPS) im Host-Netz, Plush selbst nur auf 127.0.0.1.
+# Plush on a server: Plush and Caddy (HTTPS) on the host network, Plush itself only on 127.0.0.1.
 name: plush
 services:
   plush:
     image: ${PLUSH_IMAGE}
     restart: unless-stopped
     network_mode: host
-    # Die Befehls-Sandbox der Agenten (bubblewrap) braucht das; der Docker-Socket gibt ohnehin volle Rechte.
+    # The agents' command sandbox (bubblewrap) needs this; the Docker socket grants full rights anyway.
     privileged: true
     environment:
       HOST: 127.0.0.1
@@ -103,7 +103,7 @@ services:
       AGENT_MAIL_DOMAIN: ${AGENT_MAIL_DOMAIN:-}
       RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
     volumes:
-      # Gleicher Pfad wie auf dem Server: Plush startet Agenten-Rechner als Geschwister-Container mit diesen Ordnern.
+      # Same path as on the server: Plush starts agent computers as sibling containers with these folders.
       - ${PLUSH_DATA}:${PLUSH_DATA}
       - /var/run/docker.sock:/var/run/docker.sock
   caddy:
@@ -121,7 +121,7 @@ volumes:
   caddy-config:
 YML
   cat > Caddyfile <<'CADDY'
-# HTTPS mit Let's Encrypt (braucht Port 80 und 443). WebSockets und Server-Sent Events gehen ohne Zusatz durch.
+# HTTPS with Let's Encrypt (needs ports 80 and 443). WebSockets and server-sent events pass through without extra config.
 {$PLUSH_DOMAIN} {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:4321
@@ -135,7 +135,7 @@ YML
 CADDY
 else
   cat > docker-compose.yml <<'YML'
-# Plush auf dem Mac: nur unter http://localhost:4321 erreichbar, nicht im Netzwerk.
+# Plush on the Mac: only reachable at http://localhost:4321, not on the network.
 name: plush
 services:
   plush:
@@ -161,13 +161,13 @@ fi
 
 cat > plush <<SH
 #!/bin/sh
-# Plush bedienen: ./plush update | version <commit> | logs | status | restart | stop | start | passwort name@firma.de
+# Control Plush: ./plush update | version <commit> | logs | status | restart | stop | start | passwort name@firma.de
 cd "$DIR" || exit 1
 case "\${1:-}" in
   update)
     docker compose pull && docker pull "$COMPUTER_IMAGE" >/dev/null && docker compose up -d && docker image prune -f >/dev/null && echo "Plush ist aktuell." ;;
   version)
-    # Auf eine bestimmte Version wechseln (z. B. zurück auf eine ältere): plush version <commit>
+    # Switch to a specific version (e.g. back to an older one): plush version <commit>
     [ -n "\${2:-}" ] || { echo "Aufruf: plush version <commit>  (oder: plush version latest)"; exit 1; }
     . ./.env
     IMG="\${PLUSH_IMAGE%:*}:\$2"

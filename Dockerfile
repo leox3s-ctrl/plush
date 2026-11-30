@@ -1,10 +1,10 @@
-# Plush zum Selbst-Hosten (deploy/selfhost/README.md). Gebaut von .github/workflows/images.yml nach ghcr.io.
-# Eine Installation = ein Team, Anmeldung mit eigenen Konten (server/selfhost.ts). Open Source (AGPL-3.0), ohne Schlüssel.
+# Plush for self-hosting (deploy/selfhost/README.md). Built by .github/workflows/images.yml and pushed to ghcr.io.
+# One installation = one team, sign-in with local accounts (server/selfhost.ts). Open source (AGPL-3.0), no key needed.
 
 FROM debian:bookworm-slim AS whisper
 ARG WHISPER_VERSION=v1.9.6
 RUN apt-get update && apt-get install -y --no-install-recommends git build-essential cmake ca-certificates && rm -rf /var/lib/apt/lists/*
-# GGML_NATIVE=OFF: läuft auf jeder CPU dieser Architektur, nicht nur auf der des Build-Rechners.
+# GGML_NATIVE=OFF: runs on any CPU of this architecture, not just the one on the build machine.
 RUN git clone -q --depth 1 --branch "$WHISPER_VERSION" https://github.com/ggml-org/whisper.cpp /src \
  && cmake -S /src -B /src/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF >/dev/null \
  && cmake --build /src/build -j"$(nproc)" --target whisper-cli >/dev/null \
@@ -15,8 +15,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-# Ohne VITE_SUPABASE_*: Die Oberfläche meldet sich bei diesem Server an (window.__TW_AUTH, web/src/auth.ts).
-# Der Server kommt gebündelt und minifiziert ins Image (eine Datei, ohne Kommentare und Tests), Pakete bleiben in node_modules.
+# No VITE_SUPABASE_*: the UI signs in against this server (window.__TW_AUTH, web/src/auth.ts).
+# The server goes into the image bundled and minified (one file, no comments or tests); packages stay in node_modules.
 RUN npx vite build \
  && npx esbuild server/index.ts scripts/passwort.ts --bundle --platform=node --format=esm --target=node24 --packages=external \
       --minify --keep-names --legal-comments=none --entry-names=[name] --outdir=dist-server --log-level=warning \
@@ -26,7 +26,7 @@ FROM node:24-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends bubblewrap socat ffmpeg git curl ca-certificates tini \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=docker:28-cli /usr/local/bin/docker /usr/local/bin/docker
-# Compose-Plugin: Update per Klick startet aus diesem Image einen Hilfs-Container mit docker compose (server/update.ts).
+# Compose plugin: one-click update starts a helper container from this image that runs docker compose (server/update.ts).
 COPY --from=docker:28-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 COPY --from=whisper /whisper-cli /opt/whisper/bin/whisper-cli
 WORKDIR /app
@@ -37,7 +37,7 @@ COPY package.json ./
 RUN npm pkg set scripts.passwort="node dist/passwort.js" scripts.start="node dist/index.js"
 COPY deploy/selfhost/entrypoint.sh /entrypoint.sh
 ARG PLUSH_VERSION=dev
-# Version für den Hinweis „Neue Version verfügbar“ (server/update.ts): als Env und als Label, das ghcr.io zeigt.
+# Version for the "new version available" notice (server/update.ts): set as env and as a label that ghcr.io shows.
 LABEL org.opencontainers.image.revision=$PLUSH_VERSION
 ENV NODE_ENV=production TEAMWERK_SELFHOST=1 PORT=4321 HOST=0.0.0.0 TZ=Europe/Berlin \
     TEAMWERK_DATA=/var/lib/plush TEAMWERK_COMPUTER_IMAGE=ghcr.io/useplush/plush-computer:latest \

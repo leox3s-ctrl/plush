@@ -6,14 +6,14 @@ import { ApprovalCard, FileCard, FilePreview, LiveBubble, useMsgWindow, Mentions
 import { go, act, toast, markSeen, useSeen } from './bus';
 import { t, tn } from './i18n';
 
-/** Im Gruppengespräch beendet ein Agent seinen Beitrag mit [[Fertig]]; das gehört nicht in die Blase. */
+/** In a group conversation an agent ends its turn with [[Fertig]]; that does not belong in the bubble. */
 const cleanGroupLive = (s: string) => cleanLive(s).replace(/\[\[\s*Fertig\s*\]\]/gi, '');
 
-/* Gruppenchat: the human and several agents in one conversation, each agent in a role for this group. */
+/* Group chat: the human and several agents in one conversation, each agent in a role for this group. */
 
 export const MODERATION = 'Moderation';
 /** Ready-made roles. The brief goes into the agent's system prompt for this group and can be edited.
- *  Der Rollenname bleibt deutsch gespeichert (der Server erkennt „Moderation“ daran), angezeigt wird roleLabel(). */
+ *  The role name stays stored in German (the server recognises „Moderation“ by it); roleLabel() is what gets shown. */
 export const ROLES: { role: string; brief: string }[] = [
   { role: MODERATION, brief: t('Du leitest die Runde: Du eröffnest, hältst den Faden, holst stille Teilnehmer mit @Name dazu und fasst am Ende Ergebnis, offene Punkte und nächste Schritte zusammen.') },
   { role: 'Fachperspektive', brief: t('Du bringst die Sicht und das Wissen aus deinem eigenen Auftrag ein.') },
@@ -23,7 +23,7 @@ export const ROLES: { role: string; brief: string }[] = [
   { role: 'Faktencheck', brief: t('Du prüfst die Behauptungen der anderen, recherchierst bei Bedarf im Web und nennst Quellen. Du trennst Belegtes von Vermutungen.') },
   { role: 'Kundensicht', brief: t('Du sprichst aus Sicht der Zielgruppe aus dem Wissen: Was versteht sie, was überzeugt sie, was schreckt sie ab?') },
 ];
-/** Anzeigename einer Rolle: vorgefertigte übersetzt, eigene so, wie sie eingegeben wurden. */
+/** Display name of a role: ready-made ones translated, custom ones as they were typed. */
 export const roleLabel = (role: string) => (ROLES.some((r) => r.role === role) ? t(role) : role);
 const CUSTOM = '\u0000eigene';
 const ROUNDS: Opt[] = [
@@ -58,7 +58,7 @@ export function GroupNav({ s, route, arg }: { s: State; route: string; arg?: str
   const groups = [...(s.groups ?? [])].sort((a, b) => b.updatedAt - a.updatedAt);
   return (
     <div className="team g-nav">
-      {/* Ohne Gruppen kein eigener Abschnitt, nur eine leise Zeile. */}
+      {/* Without groups there is no section of its own, just a quiet line. */}
       {groups.length > 0 && <SecLabel text={t('Gruppen')} n={groups.length}><button className="mini" title={t('Gruppenchat starten')} aria-label={t('Gruppenchat starten')} onClick={() => go('g/new')}><Icon n="plus" size={15} /></button></SecLabel>}
       {!groups.length && <button className="side-add" onClick={() => go('g/new')}><Icon n="chat" size={14} /><span>{t('Gruppenchat starten')}</span></button>}
       {groups.map((g) => {
@@ -84,7 +84,7 @@ export function GroupNav({ s, route, arg }: { s: State; route: string; arg?: str
 
 /* ---------------- create / edit ---------------- */
 type Pick = { on: boolean; role: string; brief: string; custom: boolean };
-/** preset: neue Gruppe mit diesen Agenten und diesem Thema vorbelegen (z. B. mehrere @ im Eingabefeld der Startseite). */
+/** preset: prefill a new group with these agents and this topic (e.g. several @ in the home page input). */
 export function GroupSheet({ s, g, close, preset }: { s: State; g?: GroupT; close: () => void; preset?: { agents: string[]; topic?: string } }) {
   const [title, setTitle] = useState(g?.title ?? '');
   const [topic, setTopic] = useState(g?.topic ?? preset?.topic ?? '');
@@ -114,7 +114,7 @@ export function GroupSheet({ s, g, close, preset }: { s: State; g?: GroupT; clos
   ];
   const save = (e: FormEvent) => {
     e.preventDefault();
-    // Enter im Namensfeld schickt das Formular ab; doppelt gedrückt darf das keine zweite Gruppe anlegen.
+    // Enter in the name field submits the form; pressing it twice must not create a second group.
     if (busy) return;
     if (chosen.length < 2) return toast(t('Wähle mindestens zwei Agenten.'));
     if (chosen.filter((a) => picks[a.id].role === MODERATION).length > 1) return toast(t('Nur ein Mitglied kann die Moderation haben.'));
@@ -135,7 +135,7 @@ export function GroupSheet({ s, g, close, preset }: { s: State; g?: GroupT; clos
       setBusy(false);
       if (!r) return;
       close();
-      // Zurück zu den Chats: zur Koordination, wie beim Start ohne Adresse.
+      // Back to the chats: to the coordination, like on start without an address.
       const chief = s.agents.find((a) => a.isChief);
       go(chief ? 'a/' + chief.id : 'chats');
       toast(t('„{title}“ gelöscht.', { title: g.title }));
@@ -212,7 +212,7 @@ export function GroupView({ s, g }: { s: State; g: GroupT }) {
   const stickEnd = () => { const b = box.current; if (b && stick.current) b.scrollTop = b.scrollHeight; };
   useLayoutEffect(stickEnd, [msgs.length, live, openAp.length, cur?.steps.length, speaker?.agentId]);
   useEffect(() => { if (document.visibilityState === 'visible') markSeen(seenKey(g), msgs.at(-1)?.ts ?? Date.now()); }, [g.id, msgs.length]);
-  // Kam etwas, während der Tab im Hintergrund war: beim Zurückkommen gilt es als gelesen.
+  // If something came in while the tab was in the background: it counts as read on return.
   useEffect(() => {
     const f = () => { if (document.visibilityState === 'visible') markSeen(seenKey(g), Date.now()); };
     document.addEventListener('visibilitychange', f);
@@ -220,7 +220,7 @@ export function GroupView({ s, g }: { s: State; g: GroupT }) {
   }, [g.id]);
   useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = Math.min(e.scrollHeight, 200) + 'px'; } }, [text]);
   const sg = useSuggest({ ...s, agents: members.map((m) => m.agent) }, ta, text, setText, {});
-  /* Ein Klick, eine Nachricht: solange der Server noch antwortet, gehen Enter und Buttons nicht noch einmal raus. */
+  /* One click, one message: while the server is still answering, Enter and buttons don't send again. */
   const [sending, setSending] = useState(false);
   const send = () => {
     const body = text.trim();

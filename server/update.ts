@@ -1,15 +1,15 @@
 /**
- * Selbst gehostet: Gibt es auf ghcr.io ein neueres Image? (Hinweis „Neue Version verfügbar“ für Admins.)
+ * Self-hosted: is there a newer image on ghcr.io? (Notice "Neue Version verfügbar" for admins.)
  *
- * Das Image trägt seine Version als PLUSH_VERSION (Commit, gesetzt von .github/workflows/images.yml) und als
- * Label org.opencontainers.image.revision. Hier wird jede Stunde das Label von :latest gelesen (ohne Anmeldung,
- * die Pakete sind öffentlich). Unterscheidet es sich, gibt es ein Update. Es geht nichts über den Kunden nach außen
- * außer dieser Abfrage bei ghcr.io. Ohne Image-Version (lokal, gemeinsamer Server) ist alles aus.
+ * The image carries its version as PLUSH_VERSION (commit, set by .github/workflows/images.yml) and as the
+ * label org.opencontainers.image.revision. Here the label of :latest is read every hour (without sign-in,
+ * the packages are public). If it differs, there is an update. Nothing about the customer goes out
+ * except this query to ghcr.io. Without an image version (local, shared server) all of this is off.
  *
- * Automatisch (Standard, abschaltbar unter Einstellungen → Allgemein → Updates oder mit PLUSH_AUTO_UPDATE=0):
- * Ist eine neue Version da, spielt Plush sie selbst ein wie per Klick. Aber erst, wenn sie mindestens
- * 30 Minuten alt ist (mehrere Veröffentlichungen kurz hintereinander lösen nur einen Neustart aus) und gerade kein
- * Agent arbeitet. Scheitert ein Versuch, bleibt es bis zum nächsten Neustart oder Klick dabei.
+ * Automatic (default, can be switched off under Einstellungen → Allgemein → Updates or with PLUSH_AUTO_UPDATE=0):
+ * if a new version is there, Plush installs it itself as if by click. But only once it is at least
+ * 30 minutes old (several releases shortly after each other only trigger one restart) and no
+ * agent is working. If an attempt fails, that stays until the next restart or click.
  */
 import { spawn } from 'node:child_process';
 import { SELFHOST } from './selfhost.ts';
@@ -19,20 +19,20 @@ const REPO = process.env.PLUSH_UPDATE_REPO || 'useplush/plush';
 export const VERSION = (process.env.PLUSH_VERSION ?? '').trim();
 const ON = SELFHOST && !!VERSION && VERSION !== 'dev' && process.env.PLUSH_UPDATE_CHECK !== '0';
 const ARCH = process.arch === 'arm64' ? 'arm64' : 'amd64';
-/** Auto-Update: Einstellung des Teams, außer der Betreiber hat es per Umgebung abgeschaltet. */
+/** Auto-update: the team's setting, unless the operator switched it off via the environment. */
 const AUTO_ENV = process.env.PLUSH_AUTO_UPDATE !== '0';
 export const autoOn = () => AUTO_ENV && db.settings.autoUpdate !== false;
-/** So alt muss eine Version sein, bevor sie automatisch kommt (Minuten, PLUSH_AUTO_UPDATE_MIN). */
+/** How old a version must be before it comes automatically (minutes, PLUSH_AUTO_UPDATE_MIN). */
 const SETTLE_MS = (Number(process.env.PLUSH_AUTO_UPDATE_MIN) || 30) * 60_000;
 const ACCEPT = ['application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json', 'application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json'].join(', ');
 
-/** run: Update per Klick läuft (Schritt) oder ist gescheitert (error). canRun: über install.sh installiert, Klick möglich. */
+/** run: update by click is running (step) or has failed (error). canRun: installed via install.sh, click possible. */
 export type UpdateRun = { step: 'pull' | 'restart' | 'error'; failed?: 'pull' | 'restart'; error?: string; startedAt: number };
 export type UpdateInfo = { on: boolean; current: string; latest?: string; latestAt?: string; available: boolean; checkedAt?: number; canRun?: boolean; run?: UpdateRun;
-  /** auto: spielt neue Versionen selbst ein; autoLocked: per PLUSH_AUTO_UPDATE=0 aus, in der Oberfläche nicht änderbar. */
+  /** auto: installs new versions itself; autoLocked: off via PLUSH_AUTO_UPDATE=0, can't be changed in the UI. */
   auto?: boolean; autoLocked?: boolean };
 let info: UpdateInfo = { on: ON, current: VERSION, available: false };
-/** Neuere Version gefunden? Jede andere Version als die laufende gilt als Update. */
+/** Newer version found? Any version other than the running one counts as an update. */
 const judged = (i: UpdateInfo): UpdateInfo => ({ ...i, available: !!i.latest && i.latest !== 'dev' && i.latest !== i.current });
 export const updateInfo = (): UpdateInfo => ({ ...judged(info), auto: autoOn(), autoLocked: !AUTO_ENV || undefined, ...(run ? { run } : {}) });
 
@@ -69,11 +69,11 @@ export function startUpdateCheck() {
   if (!ON) return;
   setTimeout(() => void checkUpdate().then(autoUpdate), 30_000);
   setInterval(() => void checkUpdate().then(autoUpdate), 3600_000).unref();
-  // Wartet eine Version nur auf ihr Mindestalter oder auf ruhige Agenten, nicht erst die nächste Stunde abwarten.
+  // If a version is only waiting for its minimum age or for idle agents, don't wait for the next hour.
   setInterval(() => void autoUpdate(), 10 * 60_000).unref();
 }
 
-/** Auto-Update an- oder abschalten (Einstellungen → Allgemein → Updates). */
+/** Switch auto-update on or off (Einstellungen → Allgemein → Updates). */
 export function setAutoUpdate(on: boolean) {
   db.settings.autoUpdate = on;
   save();
@@ -81,15 +81,15 @@ export function setAutoUpdate(on: boolean) {
   return updateInfo();
 }
 
-/** Neue Version da? Dann selbst einspielen, sobald sie alt genug ist und kein Agent arbeitet. */
+/** New version there? Then install it ourselves as soon as it is old enough and no agent is working. */
 async function autoUpdate() {
   const i = updateInfo();
-  // run: ein Update läuft schon oder ist gescheitert; dann nicht stündlich weiter probieren.
+  // run: an update is already running or has failed; then don't keep trying every hour.
   if (!ON || !autoOn() || !i.available || !i.latest || run) return;
   const born = Date.parse(i.latestAt ?? '') || 0;
   if (born && Date.now() - born < SETTLE_MS) return;
   if (!(await canRun())) return;
-  // Laufende Agenten nicht mitten in der Arbeit abschneiden. Dynamisch geladen: runtime.ts hängt am ganzen Server.
+  // Don't cut off running agents in the middle of their work. Loaded dynamically: runtime.ts depends on the whole server.
   const { liveText } = await import('./runtime.ts');
   if (Object.keys(liveText()).length) return void console.log('Auto-Update wartet, bis kein Agent mehr arbeitet.');
   console.log(`Auto-Update auf ${i.latest.slice(0, 7)} …`);
@@ -97,13 +97,13 @@ async function autoUpdate() {
   if ('error' in r) console.warn('Auto-Update:', r.error);
 }
 
-// ---------- Update per Klick ----------
+// ---------- Update by click ----------
 /*
- * Plush läuft als Container der Compose-Anlage aus install.sh (Projekt „plush“, Dienst „plush“) und hat den Docker-Socket.
- * 1. Den eigenen Container über die Compose-Labels finden: Image-Name und Ordner der Anlage (/opt/plush bzw. ~/plush).
- * 2. Neues Image laden, solange Plush noch läuft: Fehler landen so in der Oberfläche.
- * 3. Aus dem NEUEN Image einen Hilfs-Container starten, der `docker compose up -d plush` im Ordner der Anlage ausführt.
- *    Der ersetzt diesen Container, lädt danach das Image der Agenten-Rechner und räumt sich selbst weg (--rm).
+ * Plush runs as a container of the Compose setup from install.sh (project "plush", service "plush") and has the Docker socket.
+ * 1. Find our own container via the Compose labels: image name and folder of the setup (/opt/plush or ~/plush).
+ * 2. Pull the new image while Plush is still running: that way errors show up in the UI.
+ * 3. Start a helper container from the NEW image that runs `docker compose up -d plush` in the setup's folder.
+ *    It replaces this container, then pulls the image for the agent computers and removes itself (--rm).
  */
 let run: UpdateRun | undefined;
 
@@ -119,12 +119,12 @@ function sh(cmd: string, args: string[], timeoutMs = 60_000): Promise<{ code: nu
   });
 }
 
-/** Eigener Container laut Compose-Labels: Image und Ordner der Anlage. */
+/** Our own container according to the Compose labels: image and folder of the setup. */
 async function ownContainer(): Promise<{ image: string; dir: string } | undefined> {
   const ps = await sh('docker', ['ps', '-q', '--filter', 'label=com.docker.compose.project=plush', '--filter', 'label=com.docker.compose.service=plush'], 15_000);
   const id = ps.code === 0 ? ps.out.split('\n')[0]?.trim() : '';
   if (!id) return undefined;
-  // Config.Image ist der Name aus der Compose-Datei (z. B. ghcr.io/…/plush:latest), auch wenn das Tag schon weitergewandert ist.
+  // Config.Image is the name from the Compose file (e.g. ghcr.io/…/plush:latest), even if the tag has moved on already.
   const r = await sh('docker', ['inspect', '-f', '{{.Config.Image}}\t{{index .Config.Labels "com.docker.compose.project.working_dir"}}', id], 15_000);
   const [image, dir] = r.code === 0 ? r.out.split('\t') : [];
   return image && dir ? { image, dir } : undefined;
@@ -151,11 +151,11 @@ export async function startUpdate(): Promise<{ ok: true } | { error: string }> {
     run = { step: 'restart', startedAt: run!.startedAt };
     await sh('docker', ['rm', '-f', 'plush-updater'], 15_000);
     const computer = process.env.TEAMWERK_COMPUTER_IMAGE;
-    // Kurz warten, damit die Oberfläche „startet neu“ noch abholt, dann ersetzt compose diesen Container.
+    // Wait briefly so the UI still picks up "restarting", then compose replaces this container.
     const helper = await sh('docker', ['run', '-d', '--rm', '--name', 'plush-updater', '--label', 'plush.updater=1',
       '-v', '/var/run/docker.sock:/var/run/docker.sock', '-v', `${me.dir}:${me.dir}`, '-w', me.dir,
       ...(computer ? ['-e', `COMPUTER_IMAGE=${computer}`] : []),
-      // Das Image der Agenten-Rechner ist groß: erst nach dem Neustart laden, Plush ist dann schon wieder da.
+      // The image for the agent computers is large: pull it only after the restart, when Plush is already back.
       '--entrypoint', 'sh', me.image, '-c', 'sleep 3 && docker compose up -d plush && { [ -z "$COMPUTER_IMAGE" ] || docker pull -q "$COMPUTER_IMAGE"; } ; docker image prune -f >/dev/null'], 60_000);
     if (helper.code !== 0) return fail('restart', helper.err || helper.out || '?');
     console.log('Update: neue Version geladen, Plush startet neu.');
@@ -163,7 +163,7 @@ export async function startUpdate(): Promise<{ ok: true } | { error: string }> {
   return { ok: true };
 }
 
-/** Stand für die Oberfläche, inklusive ob der Klick hier geht. */
+/** State for the UI, including whether the click works here. */
 export async function updateState(): Promise<UpdateInfo> {
   return { ...updateInfo(), canRun: await canRun() };
 }

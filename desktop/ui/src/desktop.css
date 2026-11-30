@@ -25,7 +25,7 @@ body { background: var(--bg); }
 .dk-add input { flex: 1; min-width: 0; font: 500 13px var(--mono); }
 .dk-add .btn { flex: none; }
 
-/* g2-Look wie die App (web/src/g2.css): Systemschrift, flache Karte, keine Monospace-Überschriften. */
+/* g2 look like the app (web/src/g2.css): system font, flat card, no monospace headings. */
 :root.g2 body { font-family: var(--ui); }
 :root.g2 .auth { background: var(--g-bg); }
 :root.g2 .auth-card { background: var(--g-surf); border-color: var(--g-line); box-shadow: none; border-radius: 16px; }

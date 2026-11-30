@@ -1,9 +1,9 @@
 /**
- * Hilfe-Anfragen von useplush.com („Hilfe nötig?“) per Mail melden.
- * Das Formular schreibt direkt in Supabase (public.help_requests, öffentlich nur Einfügen). Der Gateway schaut jede Minute
- * mit dem Service-Schlüssel nach Zeilen ohne notified_at, schickt je eine Mail über Resend und setzt notified_at.
- * Antworten gehen per Reply-To direkt an die Person, die gefragt hat.
- * Env: HELP_NOTIFY_TO (Empfänger, sonst aus), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY, AGENT_MAIL_DOMAIN.
+ * Report help requests from useplush.com ("Hilfe nötig?") by mail.
+ * The form writes straight into Supabase (public.help_requests, publicly insert only). Every minute the gateway looks
+ * with the service key for rows without notified_at, sends one mail each via Resend and sets notified_at.
+ * Replies go straight to the person who asked, via Reply-To.
+ * Env: HELP_NOTIFY_TO (recipient, otherwise off), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY, AGENT_MAIL_DOMAIN.
  */
 
 const BASE = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');

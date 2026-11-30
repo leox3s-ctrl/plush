@@ -1,9 +1,9 @@
-/* Modelle in den Einstellungen: ruhig wie die anderen Bereiche, ohne bunte Symbole. */
+/* Models in the settings: calm like the other sections, without colourful icons. */
 .pv-embed { display: flex; flex-direction: column; gap: 16px; }
 .pv-embed > .card > h3 { display: flex; align-items: baseline; gap: 8px; }
 .pv-embed > .card > h3 small { margin-left: auto; font-size: 12px; font-weight: 400; }
 
-/* Status oben */
+/* Status at the top */
 .pv-now { gap: 10px; }
 .pv-now-row { display: flex; align-items: center; gap: 14px; }
 .pv-now-t { display: flex; flex-direction: column; min-width: 0; }
@@ -25,7 +25,7 @@
 .pv-help code { font: 12.5px var(--mono); padding: 1px 6px; border-radius: 5px; background: var(--card); border: 1px solid var(--line); }
 .pv-help .row { gap: 8px; margin-top: 2px; }
 
-/* Anbieter: Liste mit Auswahlpunkt, gespeicherte Anbindungen mit Mülleimer */
+/* Providers: list with a radio dot, saved connections with a trash can */
 .pv-list { display: flex; flex-direction: column; }
 .pv { border-top: 1px solid var(--line); }
 .pv:first-child { border-top: 0; }
@@ -53,7 +53,7 @@
 .pv-default > .sel { flex: 0 0 220px; }
 @media (max-width: 860px) { .pv-default { flex-wrap: wrap; } .pv-default > .sel { flex-basis: 100%; } }
 
-/* Weitere Anbieter: verbundene Liste, darunter der Katalog als ruhiges Raster */
+/* More providers: connected list, below it the catalog as a calm grid */
 .pv-eps { display: flex; flex-direction: column; }
 .pv-ep { border-top: 1px solid var(--line); padding: 10px 0; display: flex; flex-direction: column; gap: 8px; }
 .pv-ep:first-child { border-top: 0; padding-top: 0; }
@@ -75,7 +75,7 @@
 .pv-keylink { position: absolute; top: 0; right: 0; font-size: 12px; font-weight: 400; color: var(--mut); }
 .pv-keylink:hover { color: var(--fg); }
 @media (max-width: 860px) { .pv-ep-row { flex-wrap: wrap; } .pv-ep-row .pv-t { flex-basis: 100%; } }
-/* Logos: feste Fläche, damit Zeilen und Kacheln gleich ausgerichtet bleiben */
+/* Logos: fixed area so rows and tiles stay aligned */
 .pv-logo { flex: none; display: inline-flex; align-items: center; justify-content: center; line-height: 1; color: var(--fg); }
 .pv-logo svg { width: 1em; height: 1em; display: block; }
 .pv-logo .ic { color: var(--mut); }
@@ -83,7 +83,7 @@
 .pv-cat-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .pv-adding-t { display: flex; align-items: center; gap: 8px; }
 .pv-ep-row { gap: 10px; }
-/* Claude in der Anbieter-Liste: Art der Anmeldung als ruhige Auswahl */
+/* Claude in the provider list: kind of sign-in as a calm choice */
 .pv-claudeform { display: flex; flex-direction: column; gap: 10px; padding: 4px 0; }
 .pv-claudeform > input { width: 100%; }
 .pv-claudeform .row { gap: 8px; }
@@ -95,7 +95,7 @@
 .pv-mode:hover .radio { border-color: var(--fg2); }
 .pv-mode.on:hover .radio { border-color: var(--fg); }
 .pv-now-t b .pv-logo { align-self: center; }
-/* Modelle laden: Liste zum Anklicken */
+/* Load models: list to pick from */
 .pv-models-row { display: flex; gap: 8px; align-items: center; }
 .pv-models-row input { flex: 1; min-width: 0; }
 .pv-models-row .btn { flex: none; }

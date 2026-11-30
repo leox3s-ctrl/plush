@@ -8,9 +8,9 @@ import { lang, t, type Lang } from './i18n';
 export type Theme = 'system' | 'light' | 'dark';
 export type TextSize = 's' | 'm' | 'l' | 'xl';
 export type Prefs = {
-  /** Sprache der Oberfläche. Fehlt = Browsersprache (web/src/i18n). */ lang?: Lang;
-  theme: Theme; accent: string; density: 'cozy' | 'compact'; motion: 'auto' | 'calm'; /** Schriftgröße der Chat-Nachrichten. */ textSize: TextSize;
-  name: string; /** Profilbild ohne Anmeldung (data:-URL); mit Anmeldung liegt es am Mitglied. */ avatar?: string; desktop: boolean; sound: boolean; confetti: boolean; sleepy: boolean; favicon: boolean;
+  /** UI language. Missing = browser language (web/src/i18n). */ lang?: Lang;
+  theme: Theme; accent: string; density: 'cozy' | 'compact'; motion: 'auto' | 'calm'; /** Font size of the chat messages. */ textSize: TextSize;
+  name: string; /** Profile picture without sign-in (data: URL); with sign-in it lives on the member. */ avatar?: string; desktop: boolean; sound: boolean; confetti: boolean; sleepy: boolean; favicon: boolean;
 };
 export const ACCENTS: { id: string; label: string; hex: string }[] = [
   { id: 'ember', label: t('Glut'), hex: '#ff6a3d' }, { id: 'amber', label: t('Bernstein'), hex: '#f5b13d' }, { id: 'mint', label: t('Minze'), hex: '#3fcf95' },
@@ -33,7 +33,7 @@ export const getPrefs = () => prefs;
 export const usePrefs = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => prefs);
 export function setPrefs(patch: Partial<Prefs>) {
   prefs = { ...prefs, ...patch };
-  // desktop hängt an der Mitteilungs-Erlaubnis dieses Geräts und bleibt lokal.
+  // desktop depends on this device's notification permission and stays local.
   const { desktop, ...shared } = prefs;
   saveSynced('tw-prefs', shared);
   try { localStorage.setItem('tw-desktop', desktop ? '1' : ''); } catch {}
@@ -41,23 +41,23 @@ export function setPrefs(patch: Partial<Prefs>) {
   apply();
   subs.forEach((f) => f());
 }
-/** tw-theme liest index.html vor dem ersten Rendern, damit nichts aufblitzt. */
+/** index.html reads tw-theme before the first render, so nothing flashes. */
 const themeCache = () => { try { prefs.theme === 'system' ? localStorage.removeItem('tw-theme') : localStorage.setItem('tw-theme', prefs.theme); } catch {} };
 const localDesktop = () => { try { const v = localStorage.getItem('tw-desktop'); return v === null ? null : v === '1'; } catch { return null; } };
 onSynced('tw-prefs', (v) => {
   const p = v && typeof v === 'object' ? (v as Partial<Prefs>) : {};
-  // Anderes Gerät hat die Sprache gewechselt: neu laden, die Texte stehen beim Laden fest.
+  // Another device switched the language: reload, the texts are fixed at load time.
   if (p.lang && p.lang !== lang) { location.reload(); return; }
   prefs = { ...DEF, ...p, desktop: localDesktop() ?? prefs.desktop };
   themeCache();
   apply();
   subs.forEach((f) => f());
 });
-/** Sprache wechseln: speichern (folgt auf alle Geräte) und neu laden. */
+/** Switch language: save (follows to all devices) and reload. */
 export function setLang(l: Lang) {
   if (l === lang) return;
   setPrefs({ lang: l });
-  // Neu laden erst, wenn der Wert sicher beim Server ist, sonst holt die neue Seite den alten Stand.
+  // Only reload once the value is safely on the server, otherwise the new page fetches the old state.
   void flushSynced().finally(() => location.reload());
 }
 export const nextTheme = (t: Theme): Theme => (t === 'system' ? 'dark' : t === 'dark' ? 'light' : 'system');
@@ -181,7 +181,7 @@ export function useAlerts(s: State | null, count: number) {
       k.ap.add(a.id);
       if (a.status !== 'open') continue;
       ring = true;
-      // Klick auf die Mitteilung öffnet die Anfrage im Postfach.
+      // Clicking the notification opens the request in the mailbox.
       const to = 'arbeit/postfach/' + a.id;
       desktop(a.kind === 'question' ? t('{name} hat eine Frage', { name: name(a.agentId) }) : t('{name} braucht dein Ja', { name: name(a.agentId) }), a.title, to, a.id);
     }

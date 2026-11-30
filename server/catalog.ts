@@ -9,12 +9,12 @@
  * - fields: a few values from the service's developer portal (e.g. WhatsApp: phone number ID and token).
  * Every remote connection also accepts a token (API key) instead, for services that take one as a Bearer header.
  * - mailbox: an e-mail account via IMAP/SMTP, server, user and password (server/mail.ts). Any number of them.
- * - google: Gmail per Google-Login, IMAP/SMTP with XOAUTH2 (server/google.ts). One click, any number of accounts.
+ * - google: Gmail via Google login, IMAP/SMTP with XOAUTH2 (server/google.ts). One click, any number of accounts.
  * - composio: login through Composio's own app for the service (server/composio.ts). Only offered when the server has
  *   COMPOSIO_API_KEY. Entries with auth 'app' and a composio toolkit become one click instead of your own app.
  * google: true = Google service. With Plush's own Google client (GOOGLE_CLIENT_ID/SECRET) it is one click instead of your own app.
  * native: built into Plush (server/native.ts) because the service has no MCP server of its own.
- * - cookie: LinkedIn-Konto (server/linkedin.ts). Log in with your LinkedIn account (or paste the session cookie); agents act as your account.
+ * - cookie: LinkedIn account (server/linkedin.ts). Log in with your LinkedIn account (or paste the session cookie); agents act as your account.
  */
 import { t } from './i18n/index.ts';
 
@@ -23,8 +23,8 @@ export type CatalogEntry = {
   id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox' | 'google' | 'composio' | 'cookie';
   /** Google service: uses Plush's Google client when the server has one (server/google.ts). */
   google?: boolean;
-  /** Composio-Toolkit des Dienstes (server/composio.ts). Bei Google-Diensten ohne eigenen Google-Client und bei Einträgen mit
-   *  auth 'app' läuft die Anmeldung darüber, sobald der Server COMPOSIO_API_KEY hat. */
+  /** The service's Composio toolkit (server/composio.ts). For Google services without our own Google client and for entries with
+   *  auth 'app', sign-in goes through it as soon as the server has COMPOSIO_API_KEY. */
   composio?: string;
   /** Not offered on this server yet (Google service without Plush's Google client). The tile shows "Bald verfügbar". */
   soon?: boolean;
@@ -60,7 +60,7 @@ const B = 'Büro & Kalender', N = 'Nachrichten', K = 'Kunden & Vertrieb', R = 'R
   M = 'Marketing & Newsletter', S = 'Social Media', D = 'Design & Video', W = 'Website & Shop', T = 'Meetings', REISE = 'Reisen & Alltag';
 
 export const CATALOG: CatalogEntry[] = [
-  // Büro & Kalender
+  // Office & calendar
   { id: 'gmail-imap', name: 'Gmail', short: 'Ein Klick mit deinem Google-Konto', cat: 'Büro & Kalender', url: '', auth: 'google', google: true, composio: 'gmail', for: ['business', 'creator', 'life'],
     does: 'Liest und sortiert dein Gmail-Postfach, speichert Anhänge, legt Antworten als Entwurf an und verschickt nach deinem Ja.',
     note: 'Anmeldung über Google, kein Passwort. Plush bekommt vollen Zugriff auf das Postfach (IMAP/SMTP); Agenten löschen trotzdem nichts und senden nur nach deinem Ja. Bei Google-Workspace-Konten muss der Admin IMAP und Drittanbieter-Apps erlauben.' },
@@ -83,7 +83,7 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'bird', name: 'Bird', short: 'E-Mail, SMS und WhatsApp senden', cat: 'Nachrichten', url: 'https://mcp.bird.com/', auth: 'oauth', for: ['business'],
     does: 'Verschickt E-Mails, SMS und WhatsApp-Nachrichten, jeweils nach deiner Freigabe.' },
 
-  // Nachrichten
+  // Messaging
   { id: 'whatsapp', name: 'WhatsApp Business', short: 'Kunden per WhatsApp antworten', cat: 'Nachrichten', url: 'native:whatsapp', auth: 'fields', native: 'whatsapp', for: ['business', 'creator'],
     does: 'Schickt WhatsApp-Nachrichten und freigegebene Vorlagen über deine Business-Nummer, jeweils erst nach deinem Ja.', setup: 'https://developers.facebook.com/apps',
     note: 'Läuft über die offizielle WhatsApp Cloud API von Meta mit einer Business-Nummer, nicht über dein privates WhatsApp. Hat der Kunde in den letzten 24 Stunden nicht geschrieben, gehen nur freigegebene Vorlagen.',
@@ -91,7 +91,7 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'sent', name: 'Sent', short: 'WhatsApp, SMS und RCS an Kunden', cat: 'Nachrichten', url: 'https://mcp.sent.dm/mcp', auth: 'oauth', for: ['business'],
     does: 'Verschickt Kundennachrichten per WhatsApp, SMS und RCS und verwaltet Kontakte.' },
 
-  // Kunden & Vertrieb
+  // Customers & sales
   { id: 'pipedrive', name: 'Pipedrive', short: 'Deals pflegen, Wiedervorlagen setzen', cat: 'Kunden & Vertrieb', url: 'https://mcp.pipedrive.ai/mcp', auth: 'oauth', for: ['business'],
     does: 'Pflegt Deals und Kontakte, legt Wiedervorlagen an und schreibt Gesprächsnotizen ins CRM.' },
   { id: 'salesflare', name: 'Salesflare', short: 'Kontakte und Chancen aktuell halten', cat: 'Kunden & Vertrieb', url: 'https://mcp.salesflare.com/mcp', auth: 'oauth', for: ['business'],
@@ -104,7 +104,7 @@ export const CATALOG: CatalogEntry[] = [
     does: 'Liest Suchaufträge, Kandidaten mit Score und Belegen und die No-Touch-Liste aus Mandatswerk, bereitet Gespräche und Kundenberichte vor und pflegt Bewertungen, Stufen und Notizen.',
     note: 'Melde dich mit deinem Mandatswerk-Konto an; der Agent sieht dann genau, was du in der App siehst. Recherche starten, Aufträge löschen und Kandidaten anschreiben gehen nur in Mandatswerk selbst. Kandidatendaten sind personenbezogen: Gib die Verbindung nur einem Agenten, der sie für die Besetzung braucht.' },
 
-  // Finanzen & Verträge
+  // Finance & contracts
   { id: 'stripe', name: 'Stripe', short: 'Zahlungen, Abos und Zahlungslinks', cat: 'Finanzen & Verträge', url: 'https://mcp.stripe.com/', auth: 'oauth', for: ['business', 'creator'],
     does: 'Prüft Zahlungen, Abos und Kündigungen, erstellt Zahlungslinks und Rechnungen.', note: 'Statt der Anmeldung geht auch ein eingeschränkter API-Key (rk_…) als Token.' },
   { id: 'paypal', name: 'PayPal', short: 'Rechnungen und Zahlungseingänge', cat: 'Finanzen & Verträge', url: 'https://mcp.paypal.com/mcp', auth: 'oauth', for: ['business', 'creator'],
@@ -118,7 +118,7 @@ export const CATALOG: CatalogEntry[] = [
     does: 'Bereitet Verträge zur Unterschrift vor und meldet, wer noch nicht unterschrieben hat.', setup: 'https://admindemo.docusign.com/apps-and-keys',
     note: 'Docusign verlangt eine eigene App mit Client-ID und Secret.' },
 
-  // Aufgaben & Projekte
+  // Tasks & projects
   { id: 'todoist', name: 'Todoist', short: 'Aufgaben anlegen, Tag planen', cat: 'Aufgaben & Projekte', url: 'https://ai.todoist.net/mcp', auth: 'oauth', for: ['business', 'creator', 'life'],
     does: 'Macht aus Mails und Gesprächen Aufgaben und plant deinen Tag.' },
   { id: 'clickup', name: 'ClickUp', short: 'Aufgaben und Status-Updates', cat: 'Aufgaben & Projekte', url: 'https://mcp.clickup.com/mcp', auth: 'oauth', for: ['business', 'creator'],
@@ -135,7 +135,7 @@ export const CATALOG: CatalogEntry[] = [
     does: 'Koordiniert Aufgaben, Projekte und Ziele und schreibt Statusberichte.', setup: 'https://app.asana.com/0/my-apps',
     note: 'Asana verlangt eine eigene App mit Client-ID und Secret.' },
 
-  // Marketing & Newsletter
+  // Marketing & newsletters
   { id: 'klaviyo', name: 'Klaviyo', short: 'Shop-Mails und Flows bauen', cat: 'Marketing & Newsletter', url: 'https://mcp.klaviyo.com/mcp', auth: 'oauth', for: ['business', 'creator'],
     does: 'Wertet Kampagnen aus und baut neue Mails und Flows für deinen Shop.' },
   { id: 'beehiiv', name: 'beehiiv', short: 'Newsletter entwerfen und auswerten', cat: 'Marketing & Newsletter', url: 'https://mcp.beehiiv.com/mcp', auth: 'oauth', for: ['creator', 'business'],
@@ -149,7 +149,7 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'openseo', name: 'OpenSEO', short: 'Rankings und Suchbegriffe', cat: 'Marketing & Newsletter', url: 'https://app.openseo.so/mcp', auth: 'oauth', for: ['business', 'creator'],
     does: 'Prüft deine Website, verfolgt Rankings und findet Suchbegriffe der Konkurrenz.' },
 
-  // Social Media
+  // Social media
   { id: 'buffer', name: 'Buffer', short: 'Beiträge planen und auswerten', cat: 'Social Media', url: 'https://mcp.buffer.com/mcp', auth: 'oauth', for: ['creator', 'business'],
     does: 'Plant Beiträge für alle Netzwerke vor und wertet aus, was gut lief.' },
   { id: 'linkedin', composio: 'linkedin', name: 'LinkedIn', short: 'Beiträge auf deinem Profil posten', cat: 'Social Media', url: 'native:linkedin', auth: 'app', native: 'linkedin', for: ['business', 'creator'],
@@ -171,7 +171,7 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'vidiq', name: 'vidIQ', short: 'Themen und Suchbegriffe für Videos', cat: 'Social Media', url: 'https://mcp.vidiq.com/mcp', auth: 'oauth', for: ['creator'],
     does: 'Findet Themen, Suchbegriffe und Ausreißer-Videos für YouTube, Instagram und TikTok.' },
 
-  // Design & Video
+  // Design & video
   { id: 'canva', name: 'Canva', short: 'Vorlagen füllen, Grafiken exportieren', cat: 'Design & Video', url: 'https://mcp.canva.com/mcp', auth: 'oauth', for: ['creator', 'business'],
     does: 'Sucht Designs, füllt Vorlagen mit neuen Texten und exportiert Grafiken.' },
   { id: 'adobe', name: 'Adobe', short: 'Bilder und PDFs bearbeiten', cat: 'Design & Video', url: 'https://adobe-creativity.adobe.io/mcp', auth: 'oauth', for: ['creator'],
@@ -181,7 +181,7 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'moda', name: 'Moda', short: 'Präsentationen und Anzeigen', cat: 'Design & Video', url: 'https://agents.moda.app/mcp', auth: 'oauth', for: ['creator', 'business'],
     does: 'Erstellt Präsentationen, Anzeigen und Social-Grafiken im Stil deiner Marke.' },
 
-  // Website & Shop
+  // Website & shop
   { id: 'webflow', name: 'Webflow', short: 'CMS-Inhalte und Seiten', cat: 'Website & Shop', url: 'https://mcp.webflow.com/mcp', auth: 'oauth', for: ['business', 'creator'],
     does: 'Pflegt CMS-Inhalte und Seiten und wertet den Traffic aus.' },
   { id: 'wordpress', name: 'WordPress.com', short: 'Beiträge schreiben und veröffentlichen', cat: 'Website & Shop', url: 'https://public-api.wordpress.com/wpcom/v2/mcp/v1', auth: 'oauth', for: ['business', 'creator'],
@@ -203,14 +203,14 @@ export const CATALOG: CatalogEntry[] = [
     does: 'Findet Aufzeichnungen und schreibt Zusammenfassungen und Nachfass-Mails.', setup: 'https://marketplace.zoom.us/develop/create',
     note: 'Zoom verlangt eine eigene App mit Client-ID und Secret.' },
 
-  // Automatisierung
+  // Automation
   { id: 'zapier', name: 'Zapier', short: 'Brücke zu 9.000 weiteren Apps', cat: 'Automatisierung', url: 'https://mcp.zapier.com/api/v1/connect', auth: 'oauth', for: ['business', 'creator', 'life'],
     does: 'Brücke zu über 9.000 Apps, etwa Instagram, Lexoffice oder WhatsApp: alles, wofür es hier keinen eigenen Eintrag gibt.' },
   { id: 'treg', name: 'treg', short: 'SEO-, Firmen- und Webdaten von 140 Anbietern', cat: 'Automatisierung', url: 'https://treg.to/mcp/', auth: 'oauth', for: ['business', 'creator'],
     does: 'Holt Live-Daten von über 140 Anbietern: Suchbegriffe und Rankings, Backlinks, Firmendaten, Social-Media-Trends und Webseiteninhalte.',
     note: 'Abgerechnet wird pro Abruf über dein Guthaben bei treg (1 $ Startguthaben, Preis steht vor jedem Abruf fest). Noch Early Access, Daten liegen in den USA: keine Kunden- oder Bewerberdaten darüber schicken.' },
 
-  // Reisen & Alltag
+  // Travel & everyday life
   { id: 'otto', name: 'Otto Travel', short: 'Flüge und Hotels buchen', cat: 'Reisen & Alltag', url: 'https://api.ottotheagent.com/mcp', auth: 'oauth', for: ['business', 'life'],
     does: 'Sucht Flüge und Hotels und bucht nach deinem Ja.' },
   { id: 'letsfg', name: 'LetsFG', short: 'Flug- und Hotelpreise vergleichen', cat: 'Reisen & Alltag', url: 'https://letsfg.co/mcp', auth: 'oauth', for: ['life'],
@@ -222,12 +222,12 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'taskrabbit', name: 'Taskrabbit', short: 'Helfer in deiner Nähe', cat: 'Reisen & Alltag', url: 'https://mcp.taskrabbit.com/mcp', auth: 'none', for: ['life'],
     does: 'Findet Helfer für Umzug, Montage und Reparaturen in deiner Nähe.', note: 'Nicht in Deutschland verfügbar, nur u. a. in Großbritannien, Frankreich, Spanien und den USA.' },
 
-  // Gesundheit & Sport
+  // Health & sports
   { id: 'athletedata', name: 'athletedata', short: 'Schlaf, HRV und Training', cat: 'Gesundheit & Sport', url: 'https://mcp.athletedata.health/mcp', auth: 'oauth', for: ['life'],
     does: 'Bündelt Garmin, WHOOP, Oura und Apple Health und wertet Schlaf, HRV und Training aus.', note: 'Gesundheitsdaten sind besonders schützenswert. Gib die Verbindung nur einem Agenten.' },
-  // Über Composio: nur mit COMPOSIO_API_KEY auf dem Server sichtbar (withComposio in server/composio.ts).
+  // Via Composio: only visible with COMPOSIO_API_KEY on the server (withComposio in server/composio.ts).
   ...([
-    // Büro & Kalender
+    // Office & calendar
     ['outlook', 'outlook', 'Outlook', B, 'Mails und Kalender von Microsoft', 'Liest und sortiert dein Outlook-Postfach, legt Antworten als Entwurf an, verschickt nach deinem Ja und pflegt deinen Kalender.', ALL, 'Für Outlook.com und Microsoft 365.'],
     ['onedrive', 'one_drive', 'OneDrive', B, 'Dateien in Microsofts Cloud', 'Findet Dateien in OneDrive, liest Dokumente und legt Ergebnisse als Datei ab.', ALL],
     ['sharepoint', 'share_point', 'SharePoint', B, 'Team-Dokumente in Microsoft 365', 'Findet Dokumente und Listen in SharePoint und legt neue Dateien im richtigen Ordner ab.', BIZ],
@@ -241,10 +241,10 @@ export const CATALOG: CatalogEntry[] = [
     ['dropbox', 'dropbox', 'Dropbox', B, 'Dateien finden und ablegen', 'Findet Dateien in deiner Dropbox, liest sie und legt Ergebnisse ab.', ALL],
     ['box', 'box', 'Box', B, 'Firmendokumente verwalten', 'Findet Dokumente in Box, liest Verträge und legt Dateien im richtigen Ordner ab.', BIZ],
 
-    // Nachrichten
+    // Messaging
     ['teams', 'microsoft_teams', 'Microsoft Teams', N, 'Chats und Kanäle zusammenfassen', 'Fasst Chats und Kanäle zusammen, findet Entscheidungen wieder und entwirft Nachrichten.', BIZ],
 
-    // Kunden & Vertrieb
+    // Customers & sales
     ['hubspot', 'hubspot', 'HubSpot', K, 'Kontakte, Deals und Mails im CRM', 'Pflegt Kontakte, Firmen und Deals, legt Aufgaben an und schreibt Gesprächsnotizen ins CRM.', ['business', 'creator']],
     ['salesforce', 'salesforce', 'Salesforce', K, 'Leads und Verkaufschancen pflegen', 'Pflegt Leads, Kontakte und Verkaufschancen und zieht Berichte aus Salesforce.', BIZ],
     ['attio', 'attio', 'Attio', K, 'Modernes CRM pflegen', 'Hält Kontakte, Firmen und Deals in Attio aktuell und schreibt Notizen dazu.', BIZ],
@@ -254,13 +254,13 @@ export const CATALOG: CatalogEntry[] = [
     // Recruiting
     ['greenhouse', 'greenhouse', 'Greenhouse', R, 'Bewerber und Stellen im ATS', 'Liest Stellen und Bewerbungen, fasst Profile zusammen und pflegt Bewerberstufen.', BIZ],
 
-    // Finanzen & Verträge
+    // Finance & contracts
     ['quickbooks', 'quickbooks', 'QuickBooks', F, 'Rechnungen und Buchhaltung', 'Erstellt Rechnungen, zeigt offene Posten und erklärt Zahlen aus der Buchhaltung.', BIZ],
     ['boldsign', 'boldsign', 'BoldSign', F, 'Verträge unterschreiben lassen', 'Schickt Verträge zur digitalen Unterschrift, jeweils nach deinem Ja, und meldet, wer noch fehlt.', BIZ],
     ['ynab', 'ynab', 'YNAB', F, 'Haushaltsbudget im Blick', 'Ordnet Ausgaben Kategorien zu und zeigt, wie viel vom Budget noch übrig ist.', LIFE],
     ['splitwise', 'splitwise', 'Splitwise', F, 'Geteilte Ausgaben abrechnen', 'Trägt geteilte Ausgaben ein und zeigt, wer wem wie viel schuldet.', LIFE],
 
-    // Aufgaben & Projekte
+    // Tasks & projects
     ['jira', 'jira', 'Jira', A, 'Tickets und Sprints', 'Legt Tickets an, sortiert den Rückstand und berichtet über den Stand des Sprints.', BIZ],
     ['confluence', 'confluence', 'Confluence', A, 'Team-Wiki pflegen', 'Findet Wissen im Team-Wiki und schreibt Protokolle und Anleitungen als neue Seite.', BIZ],
     ['basecamp', 'basecamp', 'Basecamp', A, 'Projekte, Aufgaben, Abstimmung', 'Pflegt Aufgabenlisten und Projekte und fasst zusammen, was im Team passiert ist.', BIZ],
@@ -271,7 +271,7 @@ export const CATALOG: CatalogEntry[] = [
     ['miro', 'miro', 'Miro', A, 'Whiteboards füllen', 'Liest Miro-Boards und legt Notizzettel, Abläufe und Ideensammlungen an.', ['business', 'creator']],
     ['harvest', 'harvest', 'Harvest', A, 'Zeiten erfassen und abrechnen', 'Trägt Arbeitszeiten ein und zeigt, wie viel Zeit in welches Projekt geflossen ist.', ['business', 'creator']],
 
-    // Marketing & Newsletter
+    // Marketing & newsletters
     ['mailchimp', 'mailchimp', 'Mailchimp', M, 'Newsletter und Kampagnen', 'Wertet Kampagnen aus, pflegt Zielgruppen und legt neue Newsletter als Entwurf an.', ['business', 'creator']],
     ['kit', 'kit', 'Kit', M, 'Newsletter für Creator', 'Schreibt Newsletter-Entwürfe, pflegt Abonnenten und Tags und wertet Öffnungen aus.', ['creator']],
     ['typeform', 'typeform', 'Typeform', M, 'Formulare und Umfragen auswerten', 'Wertet Antworten aus Formularen und Umfragen aus und baut neue Formulare.', ['business', 'creator']],
@@ -282,17 +282,17 @@ export const CATALOG: CatalogEntry[] = [
     ['metaads', 'metaads', 'Meta Ads', M, 'Facebook- und Instagram-Anzeigen', 'Wertet Anzeigen auf Facebook und Instagram aus und bereitet neue Kampagnen vor.', ['business', 'creator']],
     ['tiktokads', 'tiktok_ads', 'TikTok Ads', M, 'TikTok-Anzeigen auswerten', 'Wertet TikTok-Kampagnen aus und zeigt, welche Anzeigen sich lohnen.', ['business', 'creator']],
 
-    // Social Media
+    // Social media
     ['instagram', 'instagram', 'Instagram', S, 'Beiträge und Kommentare', 'Plant und veröffentlicht Beiträge nach deinem Ja, liest Kommentare und liefert Statistiken.', ['creator', 'business'], 'Braucht ein Instagram-Business- oder Creator-Konto.'],
     ['facebook', 'facebook', 'Facebook-Seiten', S, 'Seitenbeiträge und Kommentare', 'Veröffentlicht Beiträge auf deiner Facebook-Seite nach deinem Ja und beantwortet Kommentare.', ['creator', 'business']],
     ['youtube', 'youtube', 'YouTube', S, 'Kanal, Videos und Kommentare', 'Liest Statistiken und Kommentare deines Kanals und pflegt Titel, Beschreibungen und Playlists.', ['creator', 'business']],
     ['pinterest', 'pinterest', 'Pinterest', S, 'Pins planen und auswerten', 'Legt Pins und Boards an und zeigt, welche Pins Besucher bringen.', ['creator', 'business']],
     ['reddit', 'reddit', 'Reddit', S, 'Diskussionen verfolgen', 'Findet Diskussionen zu deinen Themen und entwirft Beiträge und Antworten.', ['creator', 'business']],
 
-    // Design & Video
+    // Design & video
     ['figma', 'figma', 'Figma', D, 'Designs lesen und kommentieren', 'Liest Figma-Dateien, exportiert Grafiken und sammelt Kommentare.', ['creator', 'business']],
 
-    // Website & Shop
+    // Website & shop
     ['github', 'github', 'GitHub', W, 'Code, Issues und Releases', 'Legt Issues an, fasst Pull Requests zusammen und schreibt Release-Notizen.', ['business', 'creator']],
     ['gumroad', 'gumroad', 'Gumroad', W, 'Digitale Produkte verkaufen', 'Zeigt Verkäufe und Kunden und pflegt deine digitalen Produkte.', ['creator']],
 
@@ -300,7 +300,7 @@ export const CATALOG: CatalogEntry[] = [
     ['gmeet', 'googlemeet', 'Google Meet', T, 'Meetings anlegen und nachbereiten', 'Legt Meet-Termine an und holt Aufzeichnungen und Mitschriften zur Nachbereitung.', ['business', 'creator']],
     ['fathom', 'fathom', 'Fathom', T, 'Meeting-Notizen abrufen', 'Holt Zusammenfassungen und Aufgaben aus deinen Fathom-Aufzeichnungen.', BIZ],
 
-    // Reisen & Alltag
+    // Travel & everyday life
     ['gmaps', 'google_maps', 'Google Maps', REISE, 'Orte, Routen und Fahrzeiten', 'Findet Orte, rechnet Routen und Fahrzeiten aus und vergleicht Adressen.', ALL],
   ] as [string, string, string, string, string, string, Audience[], string?][]).map(([id, composio, name, cat, short, does, audience, note]): CatalogEntry =>
     ({ id, composio, name, cat, short, does, for: audience, url: '', auth: 'composio', ...(note ? { note } : {}) })),
@@ -309,8 +309,8 @@ export const CATALOG: CatalogEntry[] = [
 export const catalogEntry = (id?: string) => (id ? CATALOG.find((e) => e.id === id) : undefined);
 
 /**
- * Katalog in der Sprache der Anfrage, erst beim Ausliefern (CATALOG selbst bleibt deutsch, Agenten-Prompts nutzen ihn so).
- * cat bleibt der deutsche Schlüssel: Die Oberfläche ordnet Farben/Symbole danach und übersetzt die Überschrift selbst.
+ * Catalog in the language of the request, only at delivery (CATALOG itself stays German, agent prompts use it that way).
+ * cat stays the German key: the UI maps colors/icons by it and translates the heading itself.
  */
 export const localizeEntry = (e: CatalogEntry): CatalogEntry => ({
   ...e, name: t(e.name), short: t(e.short), does: t(e.does),

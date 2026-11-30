@@ -21,7 +21,7 @@ import './pluesch.css';
 import './sparkle';
 import { t } from './i18n';
 
-/** Fängt Renderfehler ab, damit statt eines schwarzen Bildschirms wenigstens eine Meldung kommt. */
+/** Catches render errors so that at least a message shows instead of a black screen. */
 class Crash extends Component<{ children: ReactNode }, { err: Error | null }> {
   state = { err: null as Error | null };
   static getDerivedStateFromError(err: Error) { return { err }; }
@@ -39,15 +39,15 @@ class Crash extends Component<{ children: ReactNode }, { err: Error | null }> {
 }
 
 void initAuth();
-// Neuer Build auf dem Server: offene Fenster laden ihn selbst, sobald es nicht stört (fresh.ts).
+// New build on the server: open windows load it themselves as soon as it doesn't get in the way (fresh.ts).
 startFreshCheck();
-// /app/tray ist das Menüleisten-Fenster der Desktop-App (desktop/), alles andere die App.
+// /app/tray is the menu bar window of the desktop app (desktop/), everything else is the app.
 const tray = location.pathname.startsWith('/app/tray');
 if (tray) document.documentElement.classList.add('tw-tray');
-// g2-Farben von Anfang an, auch für Anmeldung und Menüleisten-Fenster (App.tsx setzt schmal zusätzlich .g2m).
+// g2 colours from the start, also for sign-in and the menu bar window (App.tsx additionally sets .g2m when narrow).
 document.documentElement.classList.add('g2');
-// /oauth/authorize: Claude will sich verbinden (server/mcp.ts). Erst anmelden, dann erlauben.
+// /oauth/authorize: Claude wants to connect (server/mcp.ts). Sign in first, then allow.
 const consent = location.pathname === '/oauth/authorize';
-// iOS zeigt :active (Rückmeldung beim Antippen) nur, wenn irgendwo ein touchstart-Lauscher hängt.
+// iOS only shows :active (feedback on tap) if a touchstart listener is attached somewhere.
 addEventListener('touchstart', () => {}, { passive: true });
 createRoot(document.getElementById('root')!).render(<Crash>{tray ? <TrayRoot /> : consent ? <AuthGate><ClaudeConsent /></AuthGate> : <AuthGate><App /></AuthGate>}</Crash>);

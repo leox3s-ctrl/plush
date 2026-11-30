@@ -87,14 +87,14 @@ const KeyList = () => (
   <dl className="keylist">{SHORTCUTS.map(([keys, what]) => (<div key={what}><dt>{keys.map((k, i) => <kbd key={i}>{k}</kbd>)}</dt><dd>{what}</dd></div>))}</dl>
 );
 
-/** Klappmenü schließen bei Klick daneben oder Escape; `opener` ist der Knopf, der es öffnet. */
+/** Close the dropdown on a click outside or Escape; `opener` is the button that opens it. */
 function useMenu(close: () => void, opener: string) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const down = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest(opener)) close(); };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
-      // Pfeiltasten, Pos1 und Ende wandern durch die Einträge, wie in einem echten Menü.
+      // Arrow keys, Home and End move through the entries, like in a real menu.
       const items = [...(box.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])];
       const i = items.indexOf(document.activeElement as HTMLElement);
       const to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? (i < 0 ? items.length - 1 : i - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : null;
@@ -111,8 +111,8 @@ const menuItem = (icon: string, label: string, onClick: () => void, extra?: Reac
   <button className="wsm-item" role="menuitem" onClick={onClick}><Icon n={icon} size={16} /><span>{label}</span>{extra}</button>
 );
 
-/* ---------------- Menü: zuerst du (Profil), darunter das Plush ---------------- */
-/** part: nur einen Teil zeigen. Breit (g2) öffnet das Logo oben das Plush, das Profil unten nur dich. Ohne part beides (iPhone, eingeklappt). */
+/* ---------------- Menu: you first (profile), below that the Plush ---------------- */
+/** part: only show one part. Wide (g2): the logo at the top opens the Plush, the profile at the bottom only you. Without part both (iPhone, collapsed). */
 export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void; part?: 'me' | 'team' }) {
   const p = usePrefs();
   const box = useMenu(close, part === 'team' ? '.g2-brand' : '.brand, .g2-me');
@@ -125,12 +125,12 @@ export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void;
   const provider = s.settings.provider === 'apikey' ? t('API-Key {tail}', { tail: s.settings.apiKeyTail }) : s.settings.provider === 'token' ? t('Abo-Token') : t('Claude-Abo');
   const to = (r: string) => { close(); go(r); };
   const item = menuItem;
-  // Schmal (iPhone): wie in der Rerun-App aufs Nötigste gekürzt. Design, Akzentfarbe und Zahlen stehen in den Einstellungen.
+  // Narrow (iPhone): trimmed to the essentials like in the Rerun app. Design, accent colour and numbers are in the settings.
   const slim = matchMedia('(max-width: 860px)').matches;
   return (
     <div className={'wsm' + (part ? ' wsm-only-' + part : '')} ref={box} role="menu" aria-label={part === 'team' ? t('Plush') : part === 'me' ? t('Profil') : t('Profil und Plush')}>
       {part !== 'team' && <>
-      {/* Profil: was nur dich betrifft. */}
+      {/* Profile: what only concerns you. */}
       {!part && <div className="wsm-sec" role="presentation">{t('Profil')}</div>}
       <button className="wsm-head" role="menuitem" onClick={() => to('settings/profil')}>
         <Face m={me} size={34} />
@@ -154,7 +154,7 @@ export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void;
       </>}
 
       {part !== 'me' && <>
-      {/* Plush: gilt für alle im Team. */}
+      {/* Plush: applies to everyone on the team. */}
       {!part && <div className="wsm-sec wsm-sec-team" role="presentation">{t('Plush')}</div>}
       <button className="wsm-head" role="menuitem" onClick={() => to('settings/team')}>
         <AppMark size={34} />
@@ -167,7 +167,7 @@ export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void;
         <div><b>{s.routines.filter((r) => r.enabled).length}</b><span>{t('Automationen')}</span></div>
       </div>}
       <div className="wsm-group">
-        {/* Breit: alles Weitere liegt in einem Fenster, den Einstellungen (früher „Verwaltung“). */}
+        {/* Wide: everything else lives in one window, the settings (formerly „Verwaltung“). */}
         {item('gear', t('Einstellungen'), () => to(slim ? 'settings' : 'settings/team'), upd ? <><small>{t('Update da')}</small><i className="dot upd" title={t('Neue Plush-Version verfügbar')} /></> : slim ? undefined : <small>{t('Modelle, Regeln, Profil …')}</small>)}
         {item('user', t('Mitglieder'), () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
         {item('plug', t('Verbindungen'), () => to('connections'), <>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title={t('Eine Verbindung braucht eine Anmeldung')} /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</>)}
@@ -185,17 +185,17 @@ export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void;
 /* ---------------- settings page: one sub-page per section, each with its own address ---------------- */
 type Section = { id: string; label: string; icon: string; scope: string; group: 'me' | 'team' };
 const SECTIONS: Section[] = [
-  // Dein Profil: gilt nur für dich.
+  // Your profile: applies only to you.
   { id: 'profil', label: t('Profil'), icon: 'user', scope: t('Wie du im Team erscheinst: Name und Profilbild.'), group: 'me' },
   { id: 'darstellung', label: t('Darstellung'), icon: 'sun', scope: t('Nur für dich.'), group: 'me' },
-  // Nur in den Apps (desktop/, ios/): mit welchem Server sie verbunden sind.
+  // Only in the apps (desktop/, ios/): which server they're connected to.
   ...(inDesktop ? [{ id: 'desktop', label: t('Desktop-App'), icon: 'cloud', scope: t('Nur für die Plush-App auf diesem Mac.'), group: 'me' as const }] : []),
   ...(inIOS ? [{ id: 'desktop', label: t('iPhone-App'), icon: 'cloud', scope: t('Nur für die Plush-App auf diesem iPhone.'), group: 'me' as const }] : []),
-  // Am PC: QR-Code, mit dem die iPhone-App sich verbindet und anmeldet (pair.tsx).
+  // On the PC: QR code the iPhone app uses to connect and log in (pair.tsx).
   ...(!inIOS ? [{ id: 'handy', label: t('Handy verbinden'), icon: 'phone', scope: t('Scann den Code mit der Plush-App auf dem iPhone. Sie verbindet sich mit diesem Server und meldet dich an.'), group: 'me' as const }] : []),
-  // Claude (claude.ai, App, Claude Code) als Konnektor: MCP unter /api/mcp (claude.tsx, server/mcp.ts).
+  // Claude (claude.ai, app, Claude Code) as a connector: MCP under /api/mcp (claude.tsx, server/mcp.ts).
   { id: 'claude', label: t('Claude verbinden'), icon: 'link', scope: t('Gib Claude Zugriff auf Plush: Agenten beauftragen, Gespräche lesen, Postfach und Wissen. Claude handelt dabei als du.'), group: 'me' },
-  // Plush: gilt für alle im Team.
+  // Plush: applies to everyone on the team.
   { id: 'team', label: t('Allgemein'), icon: 'board', scope: t('Gilt für alle, die dieses Plush benutzen.'), group: 'team' },
   { id: 'modelle', label: t('Modelle'), icon: 'cpu', scope: t('Worauf deine Agenten laufen. Gilt für das ganze Team.'), group: 'team' },
   { id: 'freiraum', label: t('Freiraum'), icon: 'shield', scope: t('Wie viel deine Agenten ohne dich tun dürfen.'), group: 'team' },
@@ -204,8 +204,8 @@ const SECTIONS: Section[] = [
 ];
 const GROUPS: [Section['group'], string][] = [['me', t('Dein Profil')], ['team', t('Plush')]];
 
-/** models/freiraum: die Ansichten kommen aus App.tsx herein, damit settings.tsx App nicht importieren muss. */
-/** bare: nur der Abschnitt, ohne eigene Navigation (in der Verwaltung der breiten Ansicht, die hat ihre eigene Unterleiste). */
+/** models/freiraum: the views are passed in from App.tsx so settings.tsx doesn't have to import App. */
+/** bare: only the section, without its own navigation (in the admin window of the wide view, which has its own sub-bar). */
 export function Settings({ s, section, onKeys, models, freiraum, bare }: { s: State; section?: string; onKeys: () => void; models: ReactNode; freiraum: ReactNode; bare?: boolean }) {
   const cur = SECTIONS.find((x) => x.id === section) ?? SECTIONS.find((x) => x.id === 'team')!;
   const body = (
@@ -224,7 +224,7 @@ export function Settings({ s, section, onKeys, models, freiraum, bare }: { s: St
   );
   if (bare) return <div className="page settings bare" key={cur.id}><header className="set-head"><h2>{cur.label}</h2><p className="mut">{cur.scope}</p></header>{body}</div>;
   return (
-    // Schmal (iPhone): ohne Abschnitt in der Adresse zeigt die Seite nur die Liste, mit Abschnitt nur den Abschnitt (mobile.css).
+    // Narrow (iPhone): without a section in the address the page shows only the list, with a section only the section (mobile.css).
     <div className={'page settings' + (section && SECTIONS.some((x) => x.id === section) ? ' has-sec' : '')}>
       <header className="title"><div className="grow"><h1>{t('Einstellungen')}</h1></div></header>
       <div className="set-grid">
@@ -251,7 +251,7 @@ export function Settings({ s, section, onKeys, models, freiraum, bare }: { s: St
 
 type DeskStatus = { server: string | null; servers: string[]; autostart: boolean; keepInTray: boolean; online: boolean | null; icon?: string; icons?: { id: string; label: string }[] };
 
-/** Vorschau der App-Symbole (Bilder: ios/scripts/make-icon.swift, Haupt-Icon desktop/scripts/render-app-icon.py). */
+/** Preview of the app icons (images: ios/scripts/make-icon.swift, main icon desktop/scripts/render-app-icon.py). */
 function IconArt({ id }: { id: string }) {
   if (id === 'werkstueck') return <img className="dicon-img" src="/app-icon.png" alt="" />;
   if (id === 'glut') return <svg viewBox="0 0 40 40" className="dicon-flat"><polygon points="11,4.5 29,4.5 37.5,20 29,35.5 11,35.5 2.5,20" /><rect x="13.5" y="14.5" width="4" height="9" rx="2" /><rect x="22.5" y="14.5" width="4" height="9" rx="2" /></svg>;
@@ -259,7 +259,7 @@ function IconArt({ id }: { id: string }) {
   return <Bot color="ember" shape="nut" size={40} />;
 }
 
-/** iPhone-App: App-Symbol wählen. iOS bestätigt den Wechsel mit einem eigenen Hinweis. */
+/** iPhone app: pick the app icon. iOS confirms the switch with its own notice. */
 function IconPicker({ st, reload }: { st: DeskStatus; reload: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const pick = async (id: string) => {
@@ -284,7 +284,7 @@ function IconPicker({ st, reload }: { st: DeskStatus; reload: () => void }) {
 }
 const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u; } };
 
-/** Mac- und iPhone-App: Verbindung, Server wechseln und hinzufügen, App-Schalter (nur Mac). Alles hier, ohne eigenes Fenster. */
+/** Mac and iPhone app: connection, switch and add servers, app toggles (Mac only). All here, without a separate window. */
 function DesktopSection() {
   const offline = useOffline();
   const [st, setSt] = useState<DeskStatus | null>(null);
@@ -300,7 +300,7 @@ function DesktopSection() {
   const connect = async (u: string) => {
     if (busy) return;
     setBusy(u); setNote(null);
-    // Klappt es, lädt die App gleich den anderen Server. Diese Seite verschwindet dann.
+    // If it works, the app loads the other server right away. This page then disappears.
     try { const info = await deskTry<{ url: string }>('connect_server', { url: u }); setNote({ ok: true, text: t('Wechsle zu {host} …', { host: hostOf(info.url) }) }); }
     catch (e) { setNote({ ok: false, text: (e as Error).message }); setBusy(null); }
   };
@@ -354,7 +354,7 @@ function DesktopSection() {
   );
 }
 
-/* Profil: Name und Bild. Mit Anmeldung am Mitglied (sehen alle im Team), ohne in deinen persönlichen Einstellungen. */
+/* Profile: name and picture. With a login, on the member (everyone on the team sees it); without, in your personal settings. */
 function ProfileSection({ s }: { s: State }) {
   const me = useMe(s);
   const account = useAuth().session?.user.email || me.email;
@@ -415,14 +415,14 @@ function ProfileSection({ s }: { s: State }) {
   );
 }
 
-/** Konto löschen: du trittst aus diesem Plush aus. Was du mit den Agenten gebaut hast, bleibt beim Team. */
+/** Delete account: you leave this Plush. What you built with the agents stays with the team. */
 function DeleteAccount({ s }: { s: State }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const email = s.me.email;
   const others = s.members.filter((m) => m.id !== s.me.id);
-  // Gleiche Regeln wie DELETE /api/me; der Server prüft sie noch einmal.
+  // Same rules as DELETE /api/me; the server checks them again.
   const blocked = (s.fixedIds ?? []).includes(s.me.id) ? t('Deine Adresse steht in der Server-Konfiguration (TEAMWERK_ALLOWED_EMAILS). Löschen geht nur dort.')
     : s.me.role === 'admin' && !others.some((m) => m.role === 'admin')
       ? (others.length ? t('Du bist die letzte Person mit Admin-Rechten. Mach zuerst jemand anderen unter „Mitglieder“ zum Admin.') : t('Du bist die einzige Person in diesem Plush. Ohne dich käme niemand mehr hinein.'))
@@ -485,7 +485,7 @@ function TeamSection({ s }: { s: State }) {
   );
 }
 
-/* Teambild: steht in Einladungen, auf der Seite hinter dem Link und in der Vorschau im Messenger (server/invitecard.ts). */
+/* Team picture: shown in invitations, on the page behind the link and in the messenger preview (server/invitecard.ts). */
 function TeamPicture({ s }: { s: State }) {
   const admin = canAdmin(s);
   const pic = s.settings.picture || '';
@@ -556,7 +556,7 @@ function AlertsSection() {
   const btn = useRef<HTMLButtonElement>(null);
   return (
     <section className="card">
-      {/* In der iPhone-App kommen Mitteilungen und die Zahl am Symbol nativ (ios/Notifier.swift): Browser-Schalter ausblenden. */}
+      {/* In the iPhone app, notifications and the badge number come natively (ios/Notifier.swift): hide the browser toggles. */}
       <h3>{inIOS ? t('In dieser App') : t('In diesem Browser')}</h3>
       {!inIOS && <Toggle on={p.desktop && perm === 'granted'} title={t('Desktop-Benachrichtigungen')} onClick={toggleDesktop}
         sub={perm === 'denied' ? t('Im Browser blockiert. Erlaub sie in den Website-Einstellungen.') : t('Neue Freigaben, fertige Läufe und Fehler, solange Plush im Hintergrund ist.')} />}
@@ -571,7 +571,7 @@ function AlertsSection() {
   );
 }
 
-/** Freigaben aufs Handy: Ja/Nein direkt in Telegram. Hier nur ein und aus; Bot und Chat verbindet man in den Verbindungen (telegram.tsx). */
+/** Approvals on the phone: Yes/No right in Telegram. Only on and off here; bot and chat are connected under connections (telegram.tsx). */
 export function TelegramApprovals({ s }: { s: State }) {
   const n = s.settings.notify ?? { telegram: false, chatId: '' };
   const has = !!s.settings.hasTelegramToken;
@@ -592,11 +592,11 @@ export function QuietSection({ s }: { s: State }) {
   const q = s.settings.quiet ?? { on: false, from: '22:00', to: '07:00' };
   const tg = !!s.settings.hasTelegramToken && !!s.settings.notify?.chatId;
   const admin = canAdmin(s);
-  // Eigene Kopie der Zeiten: sonst springt das Feld beim Tippen zurück, bis der Server geantwortet hat.
+  // Our own copy of the times: otherwise the field jumps back while typing until the server has answered.
   const [ft, setFt] = useState({ from: q.from, to: q.to });
   useEffect(() => setFt({ from: q.from, to: q.to }), [q.from, q.to]);
   const set = (b: Partial<typeof q>) => act(call('PATCH', '/settings', { quiet: { ...q, ...b } }));
-  // Beide Zeiten aus der lokalen Kopie mitschicken: sonst setzt ein zweites Feld, bevor der Server geantwortet hat, das erste zurück.
+  // Send both times from the local copy: otherwise a second field reset the first one before the server has answered.
   const time = (k: 'from' | 'to', v: string) => { if (!v) return; const next = { ...ft, [k]: v }; setFt(next); if (v !== q[k]) set(next); };
   const held = s.approvals.filter((a: any) => a.tgHeld && a.status === 'open').length;
   const m = new Date().getHours() * 60 + new Date().getMinutes();

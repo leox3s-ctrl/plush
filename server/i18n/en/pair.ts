@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/pair.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/pair.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Android-Handy': 'Android phone',
   'Gerät': 'Device',

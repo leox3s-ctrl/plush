@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/vault.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/vault.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'nutzt aus dem Tresor: {names}': 'uses from the Vault: {names}',
   'Die Variable {hit} gibt es schon im Eintrag „{name}“.': 'The variable {hit} already exists in the entry “{name}”.',

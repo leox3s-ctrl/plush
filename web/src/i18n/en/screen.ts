@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/screen.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/screen.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'Rechner angehalten.': 'Computer stopped.',
   'Angekommen. {name} berücksichtigt es ab dem nächsten Schritt.': 'Got it. {name} will take it into account from the next step.',

@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/prefs.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/prefs.ts. Key = German text exactly as in the code. */
 const en: Dict = {
   "Glut": "Ember",
   "Bernstein": "Amber",

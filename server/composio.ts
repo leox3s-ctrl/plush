@@ -1,19 +1,19 @@
 /**
- * Dienste über Composio (composio.dev): Google ohne eigenen Google-Client (GOOGLE_CLIENT_ID) und alle Dienste,
- * für die man sonst eine eigene OAuth-App anlegen müsste (Slack, Outlook, HubSpot …, siehe server/catalog.ts).
+ * Services via Composio (composio.dev): Google without our own Google client (GOOGLE_CLIENT_ID) and every service
+ * for which you would otherwise have to create your own OAuth app (Slack, Outlook, HubSpot …, see server/catalog.ts).
  *
- * Composio hat für diese Dienste eigene, geprüfte Apps. Wer Plush betreibt, trägt einmal COMPOSIO_API_KEY in
- * /etc/teamwerk.env ein; die Nutzer klicken auf „Verbinden“, melden sich beim Dienst an und sind fertig.
- * Von Composio sehen sie nichts.
+ * Composio has its own verified apps for these services. Whoever runs Plush enters COMPOSIO_API_KEY once in
+ * /etc/teamwerk.env; users click "Verbinden", sign in with the service and are done.
+ * They see nothing of Composio.
  *
- * Ablauf: Kachel → POST /connectors → Verbindungslink von Composio → Google-Anmeldung → zurück zu
- * /api/oauth/callback?state=… (Composio hängt status und connected_account_id an) → Konto bei Composio
- * prüfen → Verbindung anlegen. Beim Agentenlauf gibt es pro Verbindung eine Composio-Sitzung, deren
- * MCP-Adresse nur dieses eine Konto bedient (composioMcp).
+ * Flow: tile → POST /connectors → connection link from Composio → Google sign-in → back to
+ * /api/oauth/callback?state=… (Composio appends status and connected_account_id) → check the account at Composio
+ * → create the connection. During an agent run there is one Composio session per connection, whose
+ * MCP address serves only this one account (composioMcp).
  *
- * Der Schlüssel bleibt auf dem Server: Er geht nur als x-api-key-Header an Composio, nie in den Browser und
- * nie in einen Prompt. Die Konto-IDs bei Composio liegen in secrets.json (composioAccounts), nicht in der
- * Verbindung, die der Browser sieht. Datenweg: Zugriffe auf Gmail usw. laufen über Composio (USA).
+ * The key stays on the server: it only goes to Composio as an x-api-key header, never to the browser and
+ * never into a prompt. The account IDs at Composio live in secrets.json (composioAccounts), not in the
+ * connection the browser sees. Data path: access to Gmail etc. goes through Composio (USA).
  */
 import { randomBytes } from 'node:crypto';
 import { db, upsert, uid, secrets, saveSecrets, log, type Connector } from './store.ts';
@@ -25,16 +25,16 @@ const BASE = (process.env.COMPOSIO_BASE_URL || 'https://backend.composio.dev/api
 const TIMEOUT = 20_000;
 export const composioKey = () => process.env.COMPOSIO_API_KEY?.trim() || '';
 export const composioConfigured = () => !!composioKey();
-/** Alte Verbindung mit eigener App (vor Composio angelegt), deren Dienst es inzwischen über Composio gibt: meldet sich darüber an. */
+/** Old connection with its own app (created before Composio) whose service is now available via Composio: signs in through it. */
 export const composioReplaces = (con?: Connector) => con?.auth === 'app' && !!catalogEntry(con.catalogId ?? '')?.composio && composioConfigured();
 export const isComposio = (con?: Connector) => con?.auth === 'composio';
-/** Hinweis auf der Kachel. Eine Funktion, weil die Sprache erst beim Ausliefern feststeht. */
+/** Note on the tile. A function because the language is only known at delivery. */
 export const composioNote = () => t('Anmeldung direkt beim Dienst, ohne Passwort oder Schlüssel in Plush. Die Zugriffe laufen über den Dienst Composio (USA); Plush speichert keine Zugangsdaten.');
 
 type Offer = { auth: string; composio?: string; google?: boolean; note?: string; url: string; setup?: string; native?: string; endpoints?: unknown; scopes?: string[]; fields?: unknown };
 /**
- * Was der Katalog anbietet: Einträge nur über Composio gibt es ohne COMPOSIO_API_KEY nicht. Mit Schlüssel werden
- * Dienste, die sonst eine eigene App verlangen (auth 'app'), zum Ein-Klick-Login. Google regelt withGoogleClient.
+ * What the catalog offers: entries that only exist via Composio are not there without COMPOSIO_API_KEY. With the key,
+ * services that would otherwise need their own app (auth 'app') become a one-click login. Google is handled by withGoogleClient.
  */
 export function withComposio<T extends Offer>(catalog: T[]): T[] {
   if (!composioConfigured()) return catalog.filter((e) => e.auth !== 'composio');
@@ -48,7 +48,7 @@ export function withComposio<T extends Offer>(catalog: T[]): T[] {
 }
 const enc = encodeURIComponent;
 
-/** Für Menschen: was schiefging. Was Composio genau geantwortet hat, steht nur im Server-Log. */
+/** For humans: what went wrong. What exactly Composio answered is only in the server log. */
 async function api(method: string, p: string, body?: unknown): Promise<any> {
   let r: Response;
   try {
@@ -68,14 +68,14 @@ async function api(method: string, p: string, body?: unknown): Promise<any> {
   return j;
 }
 
-/** Eine feste, zufällige Nutzer-ID pro Plush-Installation. Composio erfährt so weder Namen noch Adressen. */
+/** One fixed, random user ID per Plush installation. That way Composio learns neither names nor addresses. */
 function userId(): string {
   const s = secrets();
   if (!s.composioUser) { s.composioUser = 'teamwerk-' + randomBytes(9).toString('hex'); saveSecrets(s); }
   return s.composioUser;
 }
 
-/* Anmelde-Konfiguration pro Toolkit mit Composios eigener Google-App. Einmal gesucht oder angelegt, dann gemerkt. */
+/* Auth config per toolkit with Composio's own Google app. Looked up or created once, then remembered. */
 const configs = new Map<string, Promise<string>>();
 function authConfig(toolkit: string): Promise<string> {
   let p = configs.get(toolkit);
@@ -99,7 +99,7 @@ type Pending = { toolkit: string; catalogId: string; account: string; conId?: st
 const pending = new Map<string, Pending>();
 export const isComposioState = (state: string) => pending.has(state);
 
-/** Adresse der Google-Anmeldung (über Composio). conId: eine bestehende Verbindung neu anmelden. */
+/** Address of the Google sign-in (via Composio). conId: sign in an existing connection again. */
 export async function startComposioLogin(origin: string, catalogId: string, conId?: string): Promise<string> {
   const toolkit = catalogEntry(catalogId)?.composio;
   if (!toolkit || !composioConfigured()) throw new Error(t('Die Anmeldung über Composio ist auf diesem Server nicht eingerichtet.'));
@@ -113,7 +113,7 @@ export async function startComposioLogin(origin: string, catalogId: string, conI
   return String(link.redirect_url);
 }
 
-/* Welche Adresse angemeldet ist: Composio liefert sie nicht mit, also einmal beim Dienst nachfragen (über Composio). */
+/* Which address is signed in: Composio doesn't return it, so ask the service once (via Composio). */
 type Who = [string, (j: any) => unknown];
 const MICROSOFT: Who = ['https://graph.microsoft.com/v1.0/me', (j) => j?.mail || j?.userPrincipalName];
 const WHO: Record<string, Who> = {
@@ -129,7 +129,7 @@ async function accountEmail(toolkit: string, account: string): Promise<string> {
   const w = WHO[toolkit];
   if (!w) return '';
   try {
-    // user_id ist Pflicht, sobald im Composio-Projekt 2FA an ist.
+    // user_id is required as soon as 2FA is on in the Composio project.
     const r = await api('POST', '/tools/execute/proxy', { endpoint: w[0], method: 'GET', connected_account_id: account, user_id: userId() });
     const v = w[1](r?.data ?? r);
     return typeof v === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) ? v.toLowerCase() : '';
@@ -137,20 +137,20 @@ async function accountEmail(toolkit: string, account: string): Promise<string> {
 }
 
 /**
- * Konto bei Composio löschen. revoke: auch beim Dienst widerrufen. Nicht beim Ersetzen durch eine neue Anmeldung:
- * Google widerruft dabei den ganzen Zugriff der App auf das Konto, also auch das neue Konto bei Composio.
+ * Delete the account at Composio. revoke: also revoke it at the service. Not when replacing it with a new sign-in:
+ * Google then revokes the app's entire access to the account, including the new account at Composio.
  */
 const drop = (account: string, revoke = true) => api('DELETE', `/connected_accounts/${enc(account)}?revoke_on_delete=${revoke}`).then(() => true, () => false);
 
-/** Rücksprung von Composio: Konto prüfen, Verbindung anlegen oder auffrischen. */
+/** Return from Composio: check the account, create or refresh the connection. */
 export async function finishComposioLogin(q: Record<string, string>): Promise<Connector> {
   const p = pending.get(String(q.state ?? ''));
   if (!p) throw new Error(t('Diese Anmeldung ist abgelaufen oder unbekannt. Starte sie neu.'));
   pending.delete(String(q.state));
-  // Bei einer Neuanmeldung hängt die bestehende Verbindung am selben Zugriff beim Dienst: nur bei Composio aufräumen.
+  // On a re-sign-in the existing connection hangs on the same access at the service: only clean up at Composio.
   const fail = (msg: string): never => { void drop(p.account, !p.conId); throw new Error(msg); };
   const entry = catalogEntry(p.catalogId)!;
-  // Die Parameter allein beweisen nichts: Konto-ID muss zu dieser Anmeldung passen, der Status kommt von Composio selbst.
+  // The parameters alone prove nothing: the account ID must match this sign-in, and the status comes from Composio itself.
   if (q.connected_account_id && q.connected_account_id !== p.account) fail(t('Die Rückmeldung passt nicht zu dieser Anmeldung. Starte sie neu.'));
   if (q.status && q.status !== 'success') fail(t('Die Anmeldung bei {name} wurde abgebrochen.', { name: entry.name }));
   const acc = await api('GET', `/connected_accounts/${enc(p.account)}`);
@@ -175,18 +175,18 @@ export async function finishComposioLogin(q: Record<string, string>): Promise<Co
   saveSecrets(s);
   if (old && old !== p.account) void drop(old, false);
   sessions.delete(con.id);
-  // auth/url: eine alte Verbindung mit eigener App wird dabei zur Composio-Verbindung.
+  // auth/url: an old connection with its own app becomes a Composio connection.
   Object.assign(con, { auth: 'composio', url: '', status: 'ready', error: undefined, connectedAt: Date.now(), ...(email ? { account: email } : {}) });
   upsert('connectors', con);
   log('Du', t('verbindet {name}', { name: `${entry.name}${email ? ' ' + email : ''}` }));
   return con;
 }
 
-/* Pro Verbindung eine Sitzung bei Composio. Sitzungen laufen laut Composio nicht ab; gemerkt bis zum Neustart. */
+/* One session at Composio per connection. According to Composio sessions don't expire; remembered until restart. */
 const sessions = new Map<string, Promise<string | null>>();
 const ENDED = new Set(['EXPIRED', 'FAILED', 'INACTIVE', 'REVOKED']);
 
-/** MCP-Adresse und Header für einen Agentenlauf. null = gerade nicht nutzbar (nicht angemeldet, Composio weg). */
+/** MCP address and headers for an agent run. null = not usable right now (not signed in, Composio gone). */
 export async function composioMcp(con: Connector): Promise<{ url: string; headers: Record<string, string> } | null> {
   const account = secrets().composioAccounts?.[con.id];
   const entry = catalogEntry(con.catalogId);
@@ -205,7 +205,7 @@ export async function composioMcp(con: Connector): Promise<{ url: string; header
         user_id: userId(),
         toolkits: { enable: [toolkit] },
         connected_accounts: { [toolkit]: [account] },
-        // Nur die Werkzeuge dieses Dienstes, kein Verbinden neuer Konten und keine Composio-eigenen Hilfswerkzeuge.
+        // Only this service's tools, no connecting of new accounts and no Composio helper tools.
         manage_connections: { enable: false }, workbench: { enable: false }, search: { enable: false },
         preload: { tools: 'all' }, execute: { enable_multi_execute: false },
       });
@@ -220,7 +220,7 @@ export async function composioMcp(con: Connector): Promise<{ url: string; header
   return url ? { url, headers: { 'x-api-key': composioKey() } } : null;
 }
 
-/** Trennen: Konto bei Composio löschen und den Zugriff beim Dienst widerrufen. Liefert einen Hinweis, wenn das nicht geklappt hat. */
+/** Disconnect: delete the account at Composio and revoke access at the service. Returns a note if that didn't work. */
 export async function disconnectComposio(conId: string, catalogId?: string): Promise<string | undefined> {
   const s = secrets();
   const account = s.composioAccounts?.[conId];

@@ -1,11 +1,11 @@
-"""Rendert die Plüsch-Figuren als echtes 3D-Fell (Blender Cycles, Haar-Kurven).
+"""Renders the plush figures as real 3D fur (Blender Cycles, hair curves).
 
-Aufruf:  blender -b -P scripts/render-fell.py -- [--out scripts/fell-roh] [--size 384] [--samples 128] [--fur fluffy] [--ganz]
-        danach: python scripts/faerbe-fell.py (färbt die Graustufen-Renders pro Agentenfarbe ein)
+Usage:   blender -b -P scripts/render-fell.py -- [--out scripts/fell-roh] [--size 384] [--samples 128] [--fur fluffy] [--ganz]
+        then: python scripts/faerbe-fell.py (colors the grayscale renders for each agent color)
 
-Ergebnis: scripts/fell-roh/grau-<fell>.png, transparent, 40×40-Rahmen der SVG-Figur
-(Kopf-Ellipse cx 20, cy 30.5, rx 21, ry 19.5 → unten angeschnitten). Augen, Mund und Extras
-bleiben SVG darüber, damit sich alles frei kombinieren lässt.
+Result: scripts/fell-roh/grau-<fell>.png, transparent, 40×40 frame of the SVG figure
+(head ellipse cx 20, cy 30.5, rx 21, ry 19.5 → cut off at the bottom). Eyes, mouth and extras
+stay SVG on top, so everything can be combined freely.
 """
 import bpy, sys, math, os
 import numpy as np
@@ -18,19 +18,19 @@ OUT = arg('--out', 'scripts/fell-roh')
 SIZE = int(arg('--size', '384'))
 SAMPLES = int(arg('--samples', '96'))
 ONLY_FUR = arg('--fur', None)
-GANZ = '--ganz' in argv  # ganze Kugel statt unten angeschnitten: Rahmen 52 breit, viewBox-x -6..46, y 4.5..56.5 (Mitte = Kopfmitte cy 30.5)
+GANZ = '--ganz' in argv  # whole sphere instead of cut off at the bottom: frame 52 wide, viewBox x -6..46, y 4.5..56.5 (center = head center cy 30.5)
 
 
-# Fellarten: Länge, Dichte (Strähnen auf der Vorderseite), Büschel, Hängen, Wellen, Dicke
+# Fur types: length, density (strands on the front), clumps, droop, waves, thickness
 FURS = {
     'fluffy': dict(length=0.30, count=130000, clumps=1800, clump=0.28, droop=0.25, wave=0.06, frizz=0.05, r_root=0.0075, r_tip=0.0012),
     'smooth': dict(length=0.13, count=140000, clumps=2600, clump=0.15, droop=0.12, wave=0.0, frizz=0.015, r_root=0.006, r_tip=0.0012),
     'shaggy': dict(length=0.55, count=110000, clumps=1300, clump=0.45, droop=0.45, wave=0.10, frizz=0.07, r_root=0.009, r_tip=0.0015),
 }
 
-# Welt: viewBox x 0..40 → X -2..2, viewBox y 0..40 → Z 2..-2. Kamera schaut entlang +Y.
+# World: viewBox x 0..40 → X -2..2, viewBox y 0..40 → Z 2..-2. Camera looks along +Y.
 CX, CZ, RX, RZ, RY = 0.0, 2 - 3.05, 2.1 * 0.93, 1.95 * 0.93, 1.75
-# Haut etwas kleiner als die SVG-Ellipse, das Fell legt sich darüber und ergibt denselben Umriss.
+# Skin a bit smaller than the SVG ellipse; the fur lies over it and gives the same outline.
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -87,25 +87,25 @@ def vec_to_euler(d):
     return Vector(tuple(d)).to_track_quat('-Z', 'Y').to_euler()
 
 def lights(s):
-    light(s, 'key', 'AREA', (-3.2, -6.0, 5.0), 1500, 6.0, (1.0, 0.97, 0.92))   # oben links vorn, wie der Verlauf
+    light(s, 'key', 'AREA', (-3.2, -6.0, 5.0), 1500, 6.0, (1.0, 0.97, 0.92))   # top left front, like the gradient
     light(s, 'fill', 'AREA', (4.0, -7.0, -1.0), 450, 8.0, (0.92, 0.95, 1.0))
-    light(s, 'rim', 'AREA', (1.5, 5.0, 4.5), 800, 4.0)                         # Gegenlicht: heller Flausch-Saum
+    light(s, 'rim', 'AREA', (1.5, 5.0, 4.5), 800, 4.0)                         # backlight: bright fluffy rim
     light(s, 'rim2', 'AREA', (-4.5, 4.0, 1.0), 450, 4.0)
 
 def surface_points(n, rng, front_only=True):
-    """Gleichmäßig verteilte Punkte auf dem Ellipsoid (über Kugel + Flächenkorrektur per Verwerfen)."""
+    """Evenly distributed points on the ellipsoid (via sphere + area correction by rejection)."""
     pts, nrm = [], []
     need = n
     while need > 0:
         v = rng.normal(size=(need * 3, 3)); v /= np.linalg.norm(v, axis=1)[:, None]
         p = v * np.array([RX, RY, RZ])
         g = v / np.array([RX, RY, RZ]); g /= np.linalg.norm(g, axis=1)[:, None]
-        # Flächenelement relativ zur Kugel
+        # area element relative to the sphere
         w = np.linalg.norm(v * np.array([RY * RZ, RX * RZ, RX * RY]), axis=1)
         keep = rng.random(len(v)) < w / w.max()
         if front_only:
-            keep &= (g[:, 1] < 0.55)        # Rückseite sieht man nicht
-            if not GANZ: keep &= (p[:, 2] + CZ > -2.6)   # unter dem Bildrand nichts
+            keep &= (g[:, 1] < 0.55)        # the back side isn't visible
+            if not GANZ: keep &= (p[:, 2] + CZ > -2.6)   # nothing below the image edge
         pts.append(p[keep]); nrm.append(g[keep]); need -= int(keep.sum())
     p = np.concatenate(pts)[:n]; g = np.concatenate(nrm)[:n]
     p[:, 0] += CX; p[:, 2] += CZ
@@ -116,14 +116,14 @@ def make_fur(s, kind, mat, rng):
     n, seg = f['count'], 7
     root, nrm = surface_points(n, rng)
     croot, cnrm = surface_points(f['clumps'], rng)
-    # jeder Strähne das nächste Büschel zuordnen (grob über Gitter-freie Brute-Force in Blöcken)
+    # assign each strand the nearest clump (roughly, via grid-free brute force in blocks)
     idx = np.empty(n, dtype=np.int64)
     for a in range(0, n, 8000):
         d = ((root[a:a + 8000, None, :] - croot[None, :, :]) ** 2).sum(-1)
         idx[a:a + 8000] = d.argmin(1)
     L = f['length'] * (0.65 + 0.7 * rng.random(n))
     down = np.array([0, 0, -1.0])
-    # Richtung: Normale, etwas nach unten gekämmt, mit Zufall
+    # direction: normal, combed down a bit, with randomness
     def dir_for(nr, m):
         d = nr + f['droop'] * down + rng.normal(scale=f['frizz'] * 4, size=(m, 3))
         return d / np.linalg.norm(d, axis=1)[:, None]
@@ -136,9 +136,9 @@ def make_fur(s, kind, mat, rng):
     side = np.cross(dirs, np.array([0, 1.0, 0])); side /= (np.linalg.norm(side, axis=1)[:, None] + 1e-6)
     for i, ti in enumerate(t):
         base = root + dirs * (L * ti)[:, None]
-        # Schwerkraft biegt Spitzen nach unten
+        # gravity bends the tips down
         base += down * (f['droop'] * 0.6 * (L * ti) ** 2 / max(f['length'], 1e-3))[:, None]
-        # Büschel: Spitzen zur Büschelspitze ziehen
+        # clumps: pull tips towards the clump tip
         tip_target = ctip[idx] + (root - croot[idx]) * 0.25
         base = base + (tip_target - (root + dirs * L[:, None])) * (f['clump'] * ti ** 1.6)
         base += side * (f['wave'] * L * np.sin(phase + ti * 7) * ti)[:, None]
@@ -175,7 +175,7 @@ def materials():
         if k in bsdf.inputs: bsdf.inputs[k].default_value = v
     info = N.new('ShaderNodeHairInfo')
     at = N.new('ShaderNodeAttribute'); at.attribute_name = 'rnd'; at.attribute_type = 'GEOMETRY'
-    # Grundfarbe pro Strähne zwischen lo und hi streuen, Wurzel dunkler, Spitze heller
+    # spread the base color per strand between lo and hi, root darker, tip lighter
     ramp = N.new('ShaderNodeValToRGB')
     mixp = N.new('ShaderNodeMath'); mixp.operation = 'MULTIPLY_ADD'
     mixp.inputs[1].default_value = 0.35
@@ -193,7 +193,7 @@ def materials():
     return hair, ramp, sk, p
 
 def set_grey(ramp, skinp):
-    """Neutral grau rendern; eingefärbt wird danach per Verlauf (scripts/faerbe-fell.py), damit die Palette exakt trifft."""
+    """Render neutral gray; coloring happens afterwards via gradient (scripts/faerbe-fell.py), so the palette matches exactly."""
     e = ramp.color_ramp.elements
     e[0].position = 0.0; e[0].color = (0.22, 0.22, 0.22, 1)
     e[1].position = 1.0; e[1].color = (0.80, 0.80, 0.80, 1)

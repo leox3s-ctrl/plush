@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/index.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/index.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Da ist etwas schiefgelaufen.': 'Something went wrong.',
   'Die Anfrage war nicht lesbar.': "The request couldn't be read.",

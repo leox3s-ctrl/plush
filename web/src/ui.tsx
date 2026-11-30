@@ -17,15 +17,15 @@ const KEYS = Object.keys(SHAPES) as Shape[];
 export const shapeOf = (seed: string) => { let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return KEYS[h % KEYS.length]; };
 
 
-/** Plüsch-Gesicht: ein Fellknäuel in kräftiger Farbe, das eine dunkle Kachel füllt und unten
- *  angeschnitten ist. Gesicht nur zwei weiße Ovale, kein Mund, keine Ohren. Erkennbar an der Farbe.
- *  Das Fell ist ein in Blender gerendertes Bild (echte Haare), Augen & Co. liegen als SVG darüber.
- *  Augen blinzeln in Ruhe, schauen beim Arbeiten umher; ein Rahmen pulsiert, wenn er dich braucht. */
+/** Plush face: a ball of fur in a strong colour that fills a dark tile and is cut off
+ *  at the bottom. The face is just two white ovals, no mouth, no ears. Recognisable by its colour.
+ *  The fur is an image rendered in Blender (real hair), eyes & co. sit on top as SVG.
+ *  Eyes blink at rest and look around while working; a frame pulses when it needs you. */
 const FUR_COLORS = new Set(['sun', 'amber', 'ember', 'clay', 'rose', 'violet', 'sky', 'teal', 'mint', 'lime', 'slate']);
-/** Gerendertes 3D-Fell (scripts/render-fell.py + faerbe-fell.py): ein Bild pro Farbe und Fellart unter /fell. */
+/** Rendered 3D fur (scripts/render-fell.py + faerbe-fell.py): one image per colour and fur type under /fell. */
 const furSrc = (color: string, fur: string) => `/fell/${FUR_COLORS.has(color) ? color : 'slate'}-${fur}.webp`;
 
-/** Augen in fünf Arten. Alle sitzen auf derselben Linie, damit Brille und Blick zu jeder passen. */
+/** Eyes in five kinds. All sit on the same line so glasses and gaze fit each of them. */
 const EY = 22.5, EL = 15.2, ER = 24.8;
 function Eyes({ kind }: { kind: string }) {
   if (kind === 'button') return <>{[EL, ER].map((x) => <Fragment key={x}><circle className="pupil" cx={x} cy={EY} r="2.4" /><circle className="shine" cx={x + 0.85} cy={EY - 0.9} r="0.8" /></Fragment>)}</>;
@@ -40,7 +40,7 @@ function Mouth({ kind }: { kind: string }) {
   if (kind === 'o') return <ellipse className="mouth-o" cx="20" cy="27.6" rx="1.2" ry="1.5" />;
   return null;
 }
-/** Was am Kopf sitzt (Schleife, Mütze, Krone, Blume, Kopfhörer). Die Brille gehört zum Gesicht und folgt dem Blick. */
+/** What sits on the head (bow, cap, crown, flower, headphones). The glasses belong to the face and follow the gaze. */
 function Extra({ kind }: { kind: string }) {
   switch (kind) {
     case 'bow': return <g className="x-bow"><path d="M29 12.2c-3-3.6-5.6-2.6-5.3-.1.3 2.6 2.9 2.7 5.3.1zM29 12.2c3-3.6 5.6-2.6 5.3-.1-.3 2.6-2.9 2.7-5.3.1z" /><circle cx="29" cy="12.2" r="1.45" /></g>;
@@ -52,14 +52,14 @@ function Extra({ kind }: { kind: string }) {
   }
 }
 
-/*  Lebendig (28.11.): Fell und Gesicht liegen in getrennten SVGs. Das Fell bleibt unverändert und bewegt sich nur als
- *  Ganzes (Atmen, Hüpfen), das kann der Browser als fertiges Bild verschieben, ohne den teuren Fell-Filter neu zu rechnen.
- *  Das Gesicht hat keinen Filter und darf sich ständig bewegen: blinzeln, umherschauen, der Maus folgen (lebendig.ts).
- *  Takt pro Agent aus der ID, damit nicht alle im Gleichschritt atmen und blinzeln.
- *  Süß (28.11.): Aussehen pro Agent (look.ts): Augen, Bäckchen, Mund, etwas am Kopf, Fellart. Ohne `look` kommt es aus
- *  dem Zustand (useLook), so zeigen alle Stellen der App dieselbe Figur, ohne dass jede das Aussehen durchreichen muss.
- *  Der Kopf liegt mit seinem flauschigen Umriss ganz in der Kachel, statt oben abgeschnitten zu sein. */
-/** Das Zeichen der App: das App-Icon (gelber Plüsch im 3D-Fell), überall dasselbe Bild. */
+/*  Lebendig (28.11.): fur and face live in separate SVGs. The fur stays unchanged and only moves as a
+ *  whole (breathing, hopping), which the browser can shift as a finished image without recomputing the expensive fur filter.
+ *  The face has no filter and may move all the time: blink, look around, follow the mouse (lebendig.ts).
+ *  Timing per agent from the ID, so they don't all breathe and blink in lockstep.
+ *  Süß (28.11.): looks per agent (look.ts): eyes, cheeks, mouth, something on the head, fur type. Without `look` it comes from
+ *  the state (useLook), so every place in the app shows the same figure without each one having to pass the looks along.
+ *  The head with its fluffy outline sits fully inside the tile instead of being cut off at the top. */
+/** The app's mark: the app icon (yellow plush in 3D fur), the same image everywhere. */
 export function AppMark({ size = 22 }: { size?: number }) {
   return <img className="app-mark" src="/app-icon.png" width={size} height={size} alt="" aria-hidden="true" draggable={false} style={{ borderRadius: Math.round(size * 0.24), display: 'block', flex: 'none' }} />;
 }
@@ -192,13 +192,13 @@ export function BotLink({ agent, size, status }: { agent: { id: string; name: st
   return <a className="bot-link" href={`#/a/${agent.id}/setup`} title={t('Einstellungen von {name}', { name: agent.name })} aria-label={t('Einstellungen von {name}', { name: agent.name })}><Bot color={agent.color} seed={agent.id} size={size} status={status} /></a>;
 }
 
-/** Abschnittskopf der Seitenleiste: Name, Anzahl, Haarlinie, optional eine Aktion rechts. */
+/** Sidebar section header: name, count, hairline, optionally an action on the right. */
 export function SecLabel({ text, n, children }: { text: string; n?: number; children?: ReactNode }) {
   return <div className="label sec"><span>{text}</span>{n ? <small>{n}</small> : null}<i aria-hidden="true" />{children}</div>;
 }
 
-/** Weiche Icons für „Arbeit“ (Postfach, Aufgaben …): dick und rund wie die Plüschfiguren.
- *  f = Form, die im aktiven Eintrag gefüllt wird; cut = Linie, die dann in Hintergrundfarbe ausgespart wird; l = immer Linie. */
+/** Soft icons for „Arbeit“ (inbox, tasks …): thick and round like the plush figures.
+ *  f = shape that gets filled in the active entry; cut = line that is then cut out in the background colour; l = always a line. */
 const SOFT: Record<string, { f: string[]; cut?: string; l?: string }> = {
   'soft-postfach': { f: ['M5 12.5c0-.5.1-1 .3-1.4L7.4 6.6A2 2 0 019.2 5.5h5.6a2 2 0 011.8 1.1l2.1 4.5c.2.4.3.9.3 1.4V17a2.5 2.5 0 01-2.5 2.5h-9A2.5 2.5 0 015 17z'], cut: 'M5.3 12.5H9l1.2 2h3.6l1.2-2h3.7' },
   'soft-aufgaben': { f: ['M9.5 4.5h5a5 5 0 015 5v5a5 5 0 01-5 5h-5a5 5 0 01-5-5v-5a5 5 0 015-5z'], cut: 'M8.6 12.2l2.3 2.3 4.5-4.6' },
@@ -223,7 +223,7 @@ export function Icon({ n, size = 18 }: { n: string; size?: number }) {
   );
 }
 
-/** Platzhalter im Text, den Md durch ein Element aus `marks` ersetzt (z. B. ein Vorschlag mitten im Wissen). */
+/** Placeholder in the text that Md replaces with an element from `marks` (e.g. a suggestion in the middle of the knowledge base). */
 export const markToken = (id: string) => `\uE000${id}\uE001`;
 
 function inline(s: string, marks?: Record<string, ReactNode>): ReactNode[] {
@@ -238,7 +238,7 @@ function inline(s: string, marks?: Record<string, ReactNode>): ReactNode[] {
     else if (code != null) out.push(<code key={k++}>{code}</code>);
     else if (label != null) out.push(<a key={k++} href={href} target="_blank" rel="noreferrer">{label}</a>);
     else if (url0 != null) {
-      // Satzzeichen am Ende („siehe https://x.de.“) gehören nicht zum Link.
+      // Punctuation at the end („siehe https://x.de.“) is not part of the link.
       const url = url0.replace(/[.,;:!?'"]+$/, ''), short = url.replace(/^https?:\/\/(www\.)?/, '');
       out.push(<a key={k++} href={url} target="_blank" rel="noreferrer" title={short.length > 48 ? url : undefined}>{short.length > 48 ? short.slice(0, 47) + '…' : short}</a>);
       if (url.length < url0.length) out.push(url0.slice(url.length));
@@ -252,7 +252,7 @@ function inline(s: string, marks?: Record<string, ReactNode>): ReactNode[] {
 
 const LIST = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/;
 /** Small Markdown renderer for agent replies: headings, lists, tables, code, links. */
-/* memo: Im Chat zeichnet jede Zustandsänderung alle Blasen neu; unveränderter Text muss nicht neu zerlegt werden. */
+/* memo: in the chat every state change redraws all bubbles; unchanged text doesn't need to be parsed again. */
 export const Md = memo(function Md({ text, marks }: { text: string; marks?: Record<string, ReactNode> }) {
   const lines = text.split('\n');
   const out: ReactNode[] = [];
@@ -295,7 +295,7 @@ export const Md = memo(function Md({ text, marks }: { text: string; marks?: Reco
   return <div className="md">{out}</div>;
 });
 
-/** Vorlagen für Agenten. key = deutscher Name (fest, zum Wiederfinden), name/role/instructions/starters werden übersetzt. */
+/** Templates for agents. key = German name (fixed, for finding it again), name/role/instructions/starters get translated. */
 export const TEMPLATES = [
   { key: 'Assistenz', name: t('Assistenz'), box: 'Büro', color: 'amber', role: t('Bereitet deinen Tag vor und hält dir den Rücken frei.'), instructions: t('Du fasst zusammen, was heute ansteht, bereitest Termine mit einer kurzen Recherche vor und entwirfst Antworten auf Nachrichten, die ich dir gebe. Du verschickst nichts ohne Freigabe.'), starters: [t('Bereite mein Gespräch mit … vor'), t('Entwirf eine Antwort auf diese Mail: …'), t('Was sollte ich über diese Firma wissen: …')] },
   { key: 'SEO', name: t('SEO'), box: 'Marketing', color: 'lime', role: t('Prüft Seiten, findet Suchbegriffe und schlägt Inhalte vor.'), instructions: t('Du prüfst Websites auf Titel, Struktur und Inhalte, vergleichst sie mit Wettbewerbern und schlägst Suchbegriffe und konkrete Seiten vor. Du belegst jede Aussage mit der Quelle, auf die du dich stützt.'), starters: [t('Prüfe die Startseite von …'), t('Welche Suchbegriffe lohnen sich für …?'), t('Vergleiche uns mit diesen drei Wettbewerbern: …')] },
@@ -311,7 +311,7 @@ export const TEMPLATES = [
 /** Side panel for forms that are only needed now and then. Escape or a click outside closes it. */
 export function Sheet({ title, close, children, wide, actions }: { title: string; close: () => void; children: ReactNode; wide?: boolean; actions?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
-  // Immer das aktuelle close aufrufen, nicht das vom ersten Rendern.
+  // Always call the current close, not the one from the first render.
   const closeRef = useRef(close);
   closeRef.current = close;
   useEffect(() => {
@@ -319,7 +319,7 @@ export function Sheet({ title, close, children, wide, actions }: { title: string
     (box.current?.querySelector<HTMLElement>('input, textarea, .sel-trigger') ?? box.current?.querySelector<HTMLElement>('header .sheet-x'))?.focus();
     const f = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.querySelector('.sel-menu')) { e.stopPropagation(); closeRef.current(); return; }
-      // Tab bleibt im Dialog (aria-modal), statt hinter dem Schleier weiterzuwandern.
+      // Tab stays inside the dialog (aria-modal) instead of wandering on behind the backdrop.
       const el = box.current;
       if (e.key !== 'Tab' || !el || !el.contains(document.activeElement)) return;
       const all = [...el.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent !== null);
@@ -356,7 +356,7 @@ export function Fold({ text, className }: { text: string; className?: string }) 
 }
 
 
-/** Suchfeld für Listenseiten (Freigaben, Aktivität). Esc leert, „/“ springt hinein. */
+/** Search field for list pages (approvals, activity). Esc clears, „/“ jumps into it. */
 export function SearchField({ q, setQ, label, hint }: { q: string; setQ: (q: string) => void; label: string; hint?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -376,7 +376,7 @@ export function SearchField({ q, setQ, label, hint }: { q: string; setQ: (q: str
     </label>
   );
 }
-/** Trifft die Suche? Alle Wörter müssen irgendwo vorkommen, Groß/klein egal. */
+/** Does the search match? All words must appear somewhere, case doesn't matter. */
 export function matches(q: string, ...parts: (string | undefined)[]) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;

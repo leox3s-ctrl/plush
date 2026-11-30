@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { t } from './i18n';
 
-/* Selbst hosten auf useplush.com: Anleitung (/install) und „Mit deinem Plush verbinden“.
-   Plush ist Open Source (AGPL-3.0) und läuft beim Nutzer (Docker-Image, web/public/install.sh); diese Seiten zeigen nur den Weg.
-   /license gibt es seit der Umstellung auf Open Source nicht mehr (vercel.json leitet auf /install um). */
+/* Self-hosting on useplush.com: guide (/install) and „Mit deinem Plush verbinden“.
+   Plush is open source (AGPL-3.0) and runs on the user's side (Docker image, web/public/install.sh); these pages only show the way.
+   /license no longer exists since the switch to open source (vercel.json redirects to /install). */
 
-/** Öffentliches Repo (heißt noch teamwerk, sichtbar heißt die App Plush). */
+/** Public repo (still called teamwerk; the app's visible name is Plush). */
 export const REPO = 'https://github.com/leox3s-ctrl/plush';
 
 export const INSTALL_CMD = 'curl -fsSL https://useplush.com/install.sh | sudo bash';
 export const INSTALL_CMD_MAC = 'curl -fsSL https://useplush.com/install.sh | bash';
 
-/** Code zum Kopieren. */
+/** Code to copy. */
 export function Cmd({ children }: { children: string }) {
   const [ok, setOk] = useState(false);
   const copy = () => { void navigator.clipboard?.writeText(children).then(() => { setOk(true); setTimeout(() => setOk(false), 1600); }); };
@@ -23,11 +23,11 @@ export function Cmd({ children }: { children: string }) {
   );
 }
 
-// ---------- Mit deinem Plush verbinden ----------
+// ---------- Connect to your Plush ----------
 
 const RECENT = 'tw-servers';
 const recent = (): string[] => { try { return (JSON.parse(localStorage.getItem(RECENT) || '[]') as string[]).slice(0, 5); } catch { return []; } };
-/** „plush.firma.de“ → https://plush.firma.de; localhost ohne https. */
+/** „plush.firma.de“ → https://plush.firma.de; localhost without https. */
 export function normalizeServer(raw: string): string | null {
   let s = raw.trim().replace(/\/+$/, '').replace(/\/app$/, '');
   if (!s) return null;
@@ -42,7 +42,7 @@ export function Connect({ close, brand }: { close: () => void; brand: ReactNode 
   const go = (raw: string) => {
     const o = normalizeServer(raw);
     if (!o) return setErr(t('Das sieht nicht nach einer Adresse aus, z. B. plush.firma.de.'));
-    try { localStorage.setItem(RECENT, JSON.stringify([o, ...list.filter((x) => x !== o)].slice(0, 5))); } catch { /* privat-modus */ }
+    try { localStorage.setItem(RECENT, JSON.stringify([o, ...list.filter((x) => x !== o)].slice(0, 5))); } catch { /* private mode */ }
     location.assign(`${o}/app`);
   };
   const submit = (e: FormEvent) => { e.preventDefault(); go(addr); };
@@ -65,8 +65,8 @@ export function Connect({ close, brand }: { close: () => void; brand: ReactNode 
   );
 }
 
-// ---------- Kleines Plüsch zum Hinstellen: Fell aus /fell, Augen als SVG, eine Pfote winkt ----------
-// mood: idle (blinzelt) | happy (Augen als Bögen). wave: rechte Pfote winkt. Rein dekorativ.
+// ---------- Small plush to stand around: fur from /fell, eyes as SVG, one paw waves ----------
+// mood: idle (blinks) | happy (eyes as arcs). wave: right paw waves. Purely decorative.
 export function Plushie({ color = 'amber', size = 40, wave = true, mood = 'idle', className = '' }: { color?: string; size?: number; wave?: boolean; mood?: 'idle' | 'happy'; className?: string }) {
   const fur = `/fell/${color}-fluffy.webp`;
   return (
@@ -86,7 +86,7 @@ export function Plushie({ color = 'amber', size = 40, wave = true, mood = 'idle'
   );
 }
 
-// ---------- Konfetti (Hetzner-Server fertig): ein Canvas über der Seite, fällt einmal und räumt sich selbst weg ----------
+// ---------- Confetti (Hetzner server ready): a canvas over the page, falls once and cleans itself up ----------
 const CONFETTI = ['#fc964c', '#f6d8e0', '#d6e7f7', '#d3efe2', '#f7e5c6', '#cfece8', '#e3efca', '#8a3d0c'];
 export function Confetti() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -99,7 +99,7 @@ export function Confetti() {
     const size = () => { c.width = innerWidth * dpr; c.height = innerHeight * dpr; };
     size(); addEventListener('resize', size);
     const W = () => innerWidth, H = () => innerHeight;
-    // Zwei Schübe von links und rechts unten, einer von oben in der Mitte.
+    // Two bursts from the bottom left and right, one from the top centre.
     const burst = (n: number, x: number, y: number, ang: number, spread: number, speed: number) => Array.from({ length: n }, () => {
       const a = ang + (Math.random() - 0.5) * spread, v = speed * (0.55 + Math.random() * 0.6);
       return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, w: 6 + Math.random() * 6, h: 4 + Math.random() * 8, r: Math.random() * 6.3, vr: (Math.random() - 0.5) * 0.3,
@@ -126,4 +126,4 @@ export function Confetti() {
   return done ? null : <canvas ref={ref} className="confetti" aria-hidden="true" />;
 }
 
-// /install steht in install-page.tsx.
+// /install lives in install-page.tsx.

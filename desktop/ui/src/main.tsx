@@ -1,4 +1,4 @@
-/** Eigene Seiten der Desktop-App: Verbinden, Einrichtung, Einstellungen, Server nicht erreichbar. */
+/** The desktop app's own pages: connect, setup, settings, server unreachable. */
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/schibsted-grotesk';
@@ -15,7 +15,7 @@ type Status = Config & { online: boolean | null };
 type ServerInfo = { url: string; auth: boolean };
 type View = 'connecting' | 'setup' | 'settings' | 'offline';
 
-/** Sprache wie das System (die Seite läuft lokal, ohne Einstellungen der App). */
+/** Language follows the system (the page runs locally, without the app's settings). */
 const DE = /^de\b/i.test(navigator.language || 'de');
 const L = (de: string, en: string) => (DE ? de : en);
 document.documentElement.lang = DE ? 'de' : 'en';
@@ -50,7 +50,7 @@ function Switch({ on, set, title, hint }: { on: boolean; set: (v: boolean) => vo
 
 const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u; } };
 
-/** Status und Liste kommen von der App. Kurz nachfragen, damit „verbindet …“ zu „verbunden“ wird. */
+/** Status and list come from the app. Poll briefly so "connecting ..." turns into "connected". */
 function useStatus() {
   const [st, setSt] = useState<Status | null>(null);
   const [err, setErr] = useState('');
@@ -73,7 +73,7 @@ function StatusPill({ st }: { st: Status }) {
   return <span className="pill running">{L('verbindet', 'connecting')}</span>;
 }
 
-/** Verbindungen: aktueller Server mit Trennen, gespeicherte zum Wechseln, neuen hinzufügen. */
+/** Connections: current server with disconnect, saved ones to switch to, add a new one. */
 function Connections({ st, load, setup }: { st: Status; load: () => void; setup: boolean }) {
   const [url, setUrl] = useState('');
   const [note, setNote] = useState<Note>(null);

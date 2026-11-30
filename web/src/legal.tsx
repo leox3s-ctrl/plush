@@ -1,24 +1,24 @@
 import type { ReactNode } from 'react';
 import { lang } from './i18n';
 
-/* Rechtliche Seiten auf useplush.com: /imprint, /privacy, /terms.
-   Seit 30.11. ist Plush Open Source (AGPL-3.0) und kostenlos: kein Verkauf, keine Lizenzschlüssel, kein Polar mehr.
-   /terms fasst die Nutzung unter der AGPL zusammen; maßgeblich ist der Lizenztext im Repo.
-   ENTWURF (29.11., angepasst 30.11.): von Claude geschrieben, vor dem Livegang rechtlich prüfen lassen.
-   Deutsch und Englisch; bei Abweichungen gilt die deutsche Fassung. Beide Fassungen bei Änderungen gemeinsam pflegen. */
+/* Legal pages on useplush.com: /imprint, /privacy, /terms.
+   Since 30.11. Plush is open source (AGPL-3.0) and free: no sales, no license keys, no more Polar.
+   /terms summarises use under the AGPL; the license text in the repo is what counts.
+   DRAFT (29.11., updated 30.11.): written by Claude, have it legally reviewed before going live.
+   German and English; if they differ, the German version applies. Keep both versions in sync when changing them. */
 
-/** Angaben zum Betreiber. Leere Felder werden einfach weggelassen. Anschrift trägt Cornelia später selbst ein (Pflicht fürs Impressum). */
+/** Operator details. Empty fields are simply left out. The address is still missing (required for the imprint). */
 export const OPERATOR = {
-  name: 'Leo Friederichsen', // Vor- und Nachname bzw. Firma, z. B. „Max Muster“ oder „Mandatswerk, Inh. …“
-  street: '',        // Straße und Hausnummer (ladungsfähige Anschrift, kein Postfach)
-  city: '',          // PLZ und Ort
+  name: 'Leo Friederichsen', // First and last name or company, e.g. „Max Muster“ or „Mandatswerk, Inh. …“
+  street: '',        // Street and house number (address for service of process, no PO box)
+  city: '',          // Postcode and city
   country: 'Deutschland',
-  email: 'friederichsenleo@gmail.com', // Kontakt-E-Mail
+  email: 'friederichsenleo@gmail.com', // Contact e-mail
   phone: '',         // optional
-  smallBusiness: false, // Kleinunternehmer nach § 19 UStG (für Leo noch offen)
-  vatId: '',         // optional, USt-IdNr.
+  smallBusiness: false, // Small business under § 19 UStG
+  vatId: '',         // optional, VAT ID
 };
-/** Seiten verlinken, sobald Name und E-Mail stehen. */
+/** Link the pages once name and e-mail are filled in. */
 export const legalReady = !!(OPERATOR.name && OPERATOR.email);
 export const LEGAL_PAGES = ['/imprint', '/privacy', '/terms'] as const;
 

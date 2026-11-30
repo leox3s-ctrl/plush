@@ -2,12 +2,12 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject, type CSSPr
 import { lang } from './i18n';
 import { Cmd } from './site';
 
-/* Ausführliche Anleitungen für die kniffligen Funktionen: /guides und /guides/<slug>. Seit 30.11.
-   Die Karten unter /install („Mehr, wenn du willst“) bleiben kurz und verlinken hierher.
-   Alles hier ist aus dem Code abgelesen (server/calls.ts, agentmail.ts, composio.ts, mail.ts, vault.ts, computer.ts, invite.ts; web/src/telegram.tsx,
+/* Detailed guides for the tricky features: /guides and /guides/<slug>. Since 30.11.
+   The cards under /install („Mehr, wenn du willst“) stay short and link here.
+   Everything here is read off the code (server/calls.ts, agentmail.ts, composio.ts, mail.ts, vault.ts, computer.ts, invite.ts; web/src/telegram.tsx,
    claude.tsx, phone.tsx, endpoints.tsx, providers.ts, mailbox.tsx, members.tsx; web/public/install.sh).
-   Ändert sich dort ein Menüname, ein Feld oder eine Env-Variable, hier mitziehen. Deutsch und Englisch gemeinsam pflegen.
-   Ton wie im Blog: einfach, direkt, ehrlich über Kosten und Grenzen. */
+   If a menu name, a field or an env variable changes there, update it here too. Maintain German and English together.
+   Tone like the blog: simple, direct, honest about costs and limits. */
 
 type Step = { h: string; p: string[]; cmd?: string[] };
 type Guide = { title: string; teaser: string; time: string; cost: string; need: string[]; steps: Step[]; test: string; trouble: string[] };
@@ -535,10 +535,10 @@ export const GUIDES: Entry[] = [
 
 const en = lang === 'en';
 const T = (e: Entry) => (en ? e.en : e.de);
-/** Für /install: Titel der Anleitung in der aktuellen Sprache. */
+/** For /install: title of the guide in the current language. */
 export const guideTitle = (e: Entry) => T(e).title;
 
-/** Schlichte Linien-Icons, 24er Raster */
+/** Plain line icons, 24 grid */
 const ICONS = {
   phone: <path d="M6.6 3.5h2.6l1.4 4-2 1.3a11 11 0 0 0 6.6 6.6l1.3-2 4 1.4v2.6a1.6 1.6 0 0 1-1.7 1.6A15.5 15.5 0 0 1 5 5.2 1.6 1.6 0 0 1 6.6 3.5Z" />,
   mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4 7 8 6 8-6" /></>,
@@ -559,10 +559,10 @@ const GIcon = ({ e }: { e: Entry }) => (
   </span>
 );
 
-/* ---------- Bewegung ----------
-   Szenen oben: eine kleine Geschichte in Schritten (useTimeline), läuft nur sichtbar und in Ruhe (1,5 s pro Schritt,
-   am Ende kurz stehen, dann von vorn). Schritte und Kästen blenden beim Scrollen ein (useReveal).
-   Reduzierte Bewegung (System oder Plush „ruhig“): alles steht sofort da, die Szene zeigt ihr letztes Bild. */
+/* ---------- Motion ----------
+   Scenes at the top: a small story in steps (useTimeline), only runs while visible and idle (1.5 s per step,
+   pauses briefly at the end, then starts over). Steps and boxes fade in on scroll (useReveal).
+   Reduced motion (system or Plush „ruhig“): everything is there right away, the scene shows its last frame. */
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'calm';
 
@@ -592,7 +592,7 @@ function useReveal(ref: RefObject<HTMLElement | null>, dep: unknown) {
 const on = (s: number, i: number) => (s >= i ? ' on' : '');
 const Check = () => <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
-/** Anruf: Handy klingelt, Ansage, Tastenfeld, die 1 wird gedrückt, freigegeben. */
+/** Call: phone rings, announcement, keypad, 1 gets pressed, approved. */
 function ScenePhone({ s }: { s: number }) {
   return (
     <div className="gs gs-phone">
@@ -610,7 +610,7 @@ function ScenePhone({ s }: { s: number }) {
   );
 }
 
-/** Agenten-Mail: Postfach von Lisa, neue Mail kommt rein, Lisa schreibt einen Entwurf, Freigabe, gesendet. */
+/** Agent mail: Lisa's inbox, a new mail comes in, Lisa writes a draft, approval, sent. */
 function SceneMail({ s }: { s: number }) {
   return (
     <div className="gs gs-mail">
@@ -628,7 +628,7 @@ function SceneMail({ s }: { s: number }) {
   );
 }
 
-/** Apps: Plush in der Mitte, vier Dienste verbinden sich nacheinander. */
+/** Apps: Plush in the middle, four services connect one after another. */
 function SceneApps({ s }: { s: number }) {
   const apps: [string, string, number, number][] = [['Gmail', 'gmail', 18, 22], [en ? 'Calendar' : 'Kalender', 'googlecalendar', 82, 22], ['Notion', 'notion', 18, 78], ['Slack', 'slack', 82, 78]];
   return (
@@ -647,7 +647,7 @@ function SceneApps({ s }: { s: number }) {
   );
 }
 
-/** Telegram: Auftrag per Sprachnachricht, Bot antwortet mit Entwurf, Ja gedrückt, erledigt. */
+/** Telegram: order by voice message, bot replies with a draft, Yes pressed, done. */
 function SceneTelegram({ s }: { s: number }) {
   const bars = [5, 9, 14, 8, 17, 22, 12, 19, 25, 15, 10, 20, 13, 7];
   return (
@@ -664,7 +664,7 @@ function SceneTelegram({ s }: { s: number }) {
   );
 }
 
-/** Claude: Frage wird getippt, Claude fragt Plush, Antwort kommt. */
+/** Claude: a question is typed, Claude asks Plush, the answer comes in. */
 function SceneClaude({ s }: { s: number }) {
   const q = en ? 'Ask Plush which approvals are open' : 'Frag in Plush, welche Freigaben offen sind';
   return (
@@ -778,7 +778,7 @@ function Article({ e }: { e: Entry }) {
   );
 }
 
-/** /guides oder /guides/<slug>; unbekannter Slug zeigt die Übersicht. */
+/** /guides or /guides/<slug>; an unknown slug shows the overview. */
 export function GuidesPage({ path }: { path: string }): ReactNode {
   const slug = path.replace(/^\/guides\/?/, '');
   const e = GUIDES.find((x) => x.slug === slug);

@@ -26,7 +26,7 @@ export const agentModeOpts = (s: State): Opt[] => [
 ];
 export const setAgentMode = (a: AgentT, v: string) => act(call('PATCH', `/agents/${a.id}`, { mode: v || null }));
 
-/** Bereich „Freiraum“ in den Einstellungen: Modus des Teams, Ausnahmen pro Agent, Regeln für den Prüfer. */
+/** „Freiraum“ section in the settings: the team's mode, exceptions per agent, rules for the reviewer. */
 export function Freiraum({ s }: { s: State }) {
   const team = s.settings.mode;
   const admin = canAdmin(s);

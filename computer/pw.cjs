@@ -1,6 +1,6 @@
-// Browser über die Seitenstruktur: verbindet sich per CDP mit dem sichtbaren Chromium im Container.
-// Ein Aufruf pro Aktion (docker exec), Auftrag als JSON auf stdin, Antwort als JSON auf stdout.
-// CDP hört nur auf 127.0.0.1 im Container; es verlässt den Rechner des Agenten nie.
+// Browser control via the page structure: connects over CDP to the visible Chromium in the container.
+// One call per action (docker exec), job as JSON on stdin, reply as JSON on stdout.
+// CDP only listens on 127.0.0.1 inside the container; it never leaves the agent's computer.
 'use strict';
 const { chromium } = require('playwright-core');
 const { spawn } = require('node:child_process');
@@ -15,7 +15,7 @@ async function cdpUp() {
   try { const r = await fetch(CDP + '/json/version', { signal: AbortSignal.timeout(800) }); return r.ok; } catch { return false; }
 }
 
-/** Startet den Browser, falls er noch nicht läuft (z. B. erster Aufruf nach dem Hochfahren). */
+/** Starts the browser if it isn't running yet (e.g. the first call after boot). */
 async function ensureBrowser() {
   if (await cdpUp()) return;
   spawn('setsid', ['browser', 'about:blank'], { detached: true, stdio: 'ignore' }).unref();
@@ -23,7 +23,7 @@ async function ensureBrowser() {
   throw new Error('Der Browser ist nicht gestartet.');
 }
 
-/** Der Tab, den man auf dem Bildschirm sieht. */
+/** The tab that is visible on screen. */
 async function currentPage(browser) {
   const pages = browser.contexts().flatMap((c) => c.pages()).filter((p) => !p.url().startsWith('devtools://'));
   if (!pages.length) return browser.contexts()[0].newPage();
@@ -33,7 +33,7 @@ async function currentPage(browser) {
   return pages[pages.length - 1];
 }
 
-// Läuft in der Seite: nummeriert sichtbare Bedienelemente (data-tw-ref) und beschreibt sie in einer Zeile.
+// Runs inside the page: numbers the visible controls (data-tw-ref) and describes each in one line.
 function snapshot(max) {
   const SEL = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=checkbox],[role=radio],[role=tab],[role=menuitem],[role=option],[role=switch],[role=combobox],[role=textbox],[role=searchbox],[contenteditable=""],[contenteditable=true],[onclick]';
   document.querySelectorAll('[data-tw-ref]').forEach((e) => e.removeAttribute('data-tw-ref'));
@@ -87,7 +87,7 @@ function snapshot(max) {
   return lines.join('\n');
 }
 
-/** Wartet, bis das Dokument geparst ist. Anders als waitForLoadState klappt das auch nach „Zurück“ aus dem Cache. */
+/** Waits until the document is parsed. Unlike waitForLoadState this also works after "back" from the cache. */
 async function ready(page) {
   await page.waitForFunction(() => document.readyState !== 'loading', null, { timeout: 6000 }).catch(() => {});
 }

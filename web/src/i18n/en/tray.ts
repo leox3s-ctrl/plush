@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/tray.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/tray.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'Plush startet …': 'Plush is starting …',
   'Noch nicht angemeldet': 'Not signed in yet',

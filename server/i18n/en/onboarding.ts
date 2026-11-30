@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/onboarding.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/onboarding.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Sag uns kurz, wie dein Business heißt und was ihr macht.': 'Tell us briefly what your business is called and what you do.',
   'Sag uns kurz, was du machst und wobei Plush helfen soll.': 'Tell us briefly what you do and what Plush should help with.',

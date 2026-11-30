@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/linkedin-login.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/linkedin-login.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'LinkedIn ist gerade nicht erreichbar. Versuch es gleich noch einmal.': "Can't reach LinkedIn right now. Try again in a moment.",
   'E-Mail oder Passwort stimmt nicht.': 'Email or password is wrong.',

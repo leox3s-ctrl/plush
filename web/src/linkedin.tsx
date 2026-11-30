@@ -6,7 +6,7 @@ import { act, toast } from './bus';
 import { t } from './i18n';
 import './linkedin.css';
 
-/** Übersetzter Satz mit Auszeichnung: {name} im Text wird durch parts.name ersetzt. */
+/** Translated sentence with markup: {name} in the text is replaced by parts.name. */
 const rich = (s: string, parts: Record<string, ReactNode>) => s.split(/\{(\w+)\}/).map((x, k) => (k % 2 ? <Fragment key={k}>{parts[x]}</Fragment> : x));
 
 /** Same order and wording as LI_ACTIONS in server/linkedin.ts. */
@@ -25,7 +25,7 @@ const MODES: { value: LiModeT; label: string }[] = [
 ];
 const EVERY = [5, 10, 15, 30, 60, 120].map((m) => ({ value: String(m), label: m < 60 ? t('alle {n} Min.', { n: m }) : m === 60 ? t('jede Stunde') : t('alle {n} Std.', { n: m / 60 }) }));
 
-/** LinkedIn-Konto: login (or cookie), status, rules per action and waking an agent on replies. Lives inside the connection row. */
+/** LinkedIn account: login (or cookie), status, rules per action and waking an agent on replies. Lives inside the connection row. */
 export function LinkedInPanel({ s, c }: { s: State; c: ConnectorT }) {
   const li = c.linkedin;
   const ready = (c.status ?? 'ready') === 'ready';
@@ -149,7 +149,7 @@ function SignIn({ c, done, cancel }: { c: ConnectorT; done: () => void; cancel?:
   const login = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = e.currentTarget, v = Object.fromEntries(new FormData(f)) as Record<string, string>;
-    // Das Passwort bleibt nicht im Formular stehen, auch wenn LinkedIn danach einen Code will.
+    // The password doesn't stay in the form, even if LinkedIn asks for a code afterwards.
     (f.elements.namedItem('password') as HTMLInputElement).value = '';
     run(call('POST', url, { email: v.email, password: v.password }));
   };

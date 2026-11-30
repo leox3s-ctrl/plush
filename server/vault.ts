@@ -4,13 +4,13 @@ import { db, secrets, saveSecrets, upsert, remove, log, uid, type VaultEntry, ty
 /**
  * Tresor.
  *
- * Das Modell sieht nie einen Wert. Es schreibt in einen Befehl nur `$NAME`. Erst nachdem du den Befehl
- * freigegeben hast, setzt der Server den Wert ein (nur für diesen einen Befehl, in einer Subshell).
- * Jede Werkzeug-Ausgabe wird vor der Rückgabe ans Modell geschwärzt.
+ * The model never sees a value. It only writes `$NAME` into a command. Only after you have approved the
+ * command does the server insert the value (only for this one command, in a subshell).
+ * Every tool output is redacted before it goes back to the model.
  *
- * Grenzen: Ein Befehl, den du freigibst, kann den Wert an jede Adresse schicken. Deshalb braucht jeder
- * Befehl mit Tresor-Variablen dein Ja, auch wenn „Befehle“ sonst immer erlaubt ist, und die Auto-Freigabe
- * gibt ihn nie frei.
+ * Limits: a command you approve can send the value to any address. That's why every
+ * command with Tresor variables needs your yes, even if "Befehle" is otherwise always allowed, and auto-approval
+ * never approves it.
  */
 
 export const KEY_RE = /^[A-Z][A-Z0-9_]{1,47}$/;
@@ -56,7 +56,7 @@ export function wrapCommand(command: string, vars: VaultVar[]): string {
 }
 
 /** Replaces every secret value of the agent (and its URL-encoded/base64 form) with [Tresor: NAME].
- *  Plush's own keys (API-Key, Abo-Token, Bot-Token, Verbindungs-Tokens) are always redacted too. */
+ *  Plush's own keys (API key, subscription token, bot token, connection tokens) are always redacted too. */
 export function redactor(agentId: string): ((s: string) => string) | null {
   const pairs: [string, string][] = [];
   const s = secrets();
@@ -127,7 +127,7 @@ ${lines.join('\n')}
 - Das Ja des Menschen für solche Befehle holt das System selbst ein. Ruf dafür nicht request_approval auf.`;
 }
 
-// ---- verwalten (nur über die Oberfläche) ----
+// ---- manage (only via the UI) ----
 
 type Input = { kind?: unknown; name?: unknown; key?: unknown; description?: unknown; url?: unknown; username?: unknown; value?: unknown; sharedWithAll?: unknown; agentIds?: unknown };
 

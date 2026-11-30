@@ -3,7 +3,7 @@ import { startRun, stopRun, groupHooks } from './runtime.ts';
 import { t as tr } from './i18n/index.ts';
 
 /**
- * Gruppenchat: the human writes, then the members answer one after another in their role.
+ * Group chat: the human writes, then the members answer one after another in their role.
  * Each member has a hidden thread per group (own model session), so it remembers what it said there;
  * every turn hands it only what the others wrote since its last post.
  *
@@ -125,7 +125,7 @@ function advance(g: Group) {
     publish(g);
     const t = memberThread(g, turn.agentId);
     const run = startRun(turn.agentId, turnPrompt(g, turn.agentId, !!turn.closing), {
-      trigger: 'group', by: `Gruppe „${g.title}“`, // m.by bleibt deutsch (wird in der Oberfläche ausgewertet) threadId: t.id, queue: true,
+      trigger: 'group', by: `Gruppe „${g.title}“`, // m.by stays German (evaluated in the UI) threadId: t.id, queue: true,
       skipIf: () => cycles.get(g.id) !== c || c.closed || c.speaker !== turn.agentId,
     });
     // Busy elsewhere: the turn waits in the agent's queue and starts when that work is done.

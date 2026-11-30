@@ -4,19 +4,19 @@ import { useSyncExternalStore } from 'react';
 import { clearSnapshot } from './snapshot';
 
 /**
- * Anmeldung über Supabase Auth. Ohne VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY ist sie aus
- * (lokaler Betrieb wie bisher). Links aus den Mails kommen mit ?code= (PKCE) oder ?token_hash=&type=
- * zurück; die Hash-Route der App bleibt dadurch unberührt.
+ * Sign-in via Supabase Auth. Without VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY it is off
+ * (local mode as before). Links from the mails come back with ?code= (PKCE) or ?token_hash=&type=,
+ * so the app's hash route stays untouched.
  */
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
-/** Selbst gehostet: Der Server setzt window.__TW_AUTH = 'local' (server/index.ts), Konten liegen dort (server/selfhost.ts). */
+/** Self-hosted: the server sets window.__TW_AUTH = 'local' (server/index.ts), accounts live there (server/selfhost.ts). */
 export const localAuth = typeof window !== 'undefined' && (window as { __TW_AUTH?: string }).__TW_AUTH === 'local';
 export const authEnabled = localAuth || !!(URL_ && KEY);
 
 /**
- * Dieselben Aufrufe wie supabase.auth, nur gegen /api/auth/* dieses Servers. So bleiben Anmelde- und Registrierungsseite
- * unverändert. Eine Sitzung gilt 30 Tage; Mails gibt es nicht (Passwort vergessen: der Betreiber setzt es zurück).
+ * The same calls as supabase.auth, just against /api/auth/* on this server. That way the sign-in and sign-up pages
+ * stay unchanged. A session lasts 30 days; there are no mails (forgot password: the operator resets it).
  */
 function localClient() {
   type S = { access_token: string; expires_at: number; user: { id: string; email: string } };
@@ -57,7 +57,7 @@ export const sb = local
     ? createClient(URL_!, KEY!, { auth: { flowType: 'pkce', detectSessionInUrl: false, persistSession: true, autoRefreshToken: true, storageKey: 'tw-auth' } })
     : null;
 
-/** normal: angemeldet oder nicht · recovery: kam über Passwort-Link, muss neues Passwort setzen · change: will Passwort ändern */
+/** normal: signed in or not · recovery: came via the password link, must set a new password · change: wants to change the password */
 export type Mode = 'normal' | 'recovery' | 'change';
 export type Notice = { kind: 'ok' | 'err'; text: string };
 type AuthState = { ready: boolean; session: Session | null; mode: Mode; notice?: Notice };
@@ -69,25 +69,25 @@ export const useAuth = () => useSyncExternalStore((f) => { subs.add(f); return (
 export const setMode = (mode: Mode) => set({ mode });
 export const setNotice = (notice?: Notice) => set({ notice });
 
-/** Aktuelles Access-Token, synchron (für EventSource und keepalive-Requests). */
+/** Current access token, synchronous (for EventSource and keepalive requests). */
 export const tokenNow = () => st.session?.access_token;
-/** Wer angemeldet ist ('' ohne Anmeldung). Der Start-Cache (snapshot.ts) gehört immer zu genau dieser Anmeldung. */
+/** Who is signed in ('' without sign-in). The startup cache (snapshot.ts) always belongs to exactly this sign-in. */
 export const userIdNow = () => st.session?.user?.id ?? '';
-/** Frisches Token für fetch; Supabase erneuert es bei Bedarf. */
+/** Fresh token for fetch; Supabase renews it when needed. */
 export async function authHeaders(): Promise<Record<string, string>> {
   const l = { 'x-tw-lang': lang };
   if (!sb) return l;
   const { data } = await sb.auth.getSession();
   return data.session ? { ...l, authorization: `Bearer ${data.session.access_token}` } : l;
 }
-/** Hängt ?access_token= an (nur GET, für EventSource und Downloads). */
+/** Appends ?access_token= (GET only, for EventSource and downloads). */
 export const withToken = (url: string) => {
   const t = tokenNow();
   return t ? `${url}${url.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(t)}` : url;
 };
 
 const tokenSubs = new Set<() => void>();
-/** Wird aufgerufen, wenn sich das Token ändert (Refresh), damit der Live-Stream neu verbindet. */
+/** Called when the token changes (refresh), so the live stream reconnects. */
 export const onTokenRefresh = (f: () => void) => { tokenSubs.add(f); return () => tokenSubs.delete(f); };
 
 export const redirectTo = (kind: 'signup' | 'recovery') => `${location.origin}/app?auth=${kind}`;
@@ -117,12 +117,12 @@ const MSG: Record<string, string> = {
   refresh_token_already_used: 'Deine Sitzung ist abgelaufen. Melde dich neu an.',
   local_no_mail: 'Dieses Plush verschickt keine Mails. Bitte die Person, die es betreibt, dein Passwort zurückzusetzen (Befehl: npm run passwort -- deine@adresse).',
 };
-/** Übersetzter Text zu einem Supabase-Fehlercode (undefined, wenn unbekannt). */
+/** Translated text for a Supabase error code (undefined if unknown). */
 const msgOf = (code: string) => (MSG[code] ? t(MSG[code]) : undefined);
 export const authMessage = (e: AuthError | Error | null | undefined) =>
   !e ? '' : msgOf((e as AuthError).code ?? '') ?? (/fetch|network/i.test(e.message) ? t('Die Anmeldung ist gerade nicht erreichbar. Prüf deine Verbindung.') : e.message);
 
-/** Liest Rückkehr-Links aus den Mails aus und räumt die Adresse danach auf. */
+/** Reads return links from the mails and cleans up the address afterwards. */
 async function consumeUrl() {
   const q = new URLSearchParams(location.search);
   const hq = new URLSearchParams(location.hash.startsWith('#') && !location.hash.startsWith('#/') ? location.hash.slice(1) : '');
@@ -146,7 +146,7 @@ async function consumeUrl() {
     : code ? await sb!.auth.exchangeCodeForSession(code) : { error: null };
   clean();
   if (error) {
-    // Bei der Bestätigung ist die Adresse serverseitig meist schon bestätigt, nur die Sitzung fehlt (anderer Browser).
+    // On confirmation the address is usually already confirmed on the server, only the session is missing (different browser).
     set({ notice: { kind: 'err', text: recovery ? authMessage(error) : t('Falls deine E-Mail bestätigt wurde, kannst du dich jetzt anmelden. Sonst fordere einen neuen Link an.') } });
     return;
   }
@@ -154,7 +154,7 @@ async function consumeUrl() {
   else if (code || tokenHash) set({ notice: { kind: 'ok', text: t('E-Mail bestätigt. Willkommen bei Plush.') } });
 }
 
-/** Kam die Seite aus der iPhone-App nach dem QR-Code am PC (?pair=)? Code einlösen und damit anmelden (server/pair.ts). */
+/** Did the page come from the iPhone app after the QR code on the PC (?pair=)? Redeem the code and sign in with it (server/pair.ts). */
 async function consumePair() {
   const code = new URLSearchParams(location.search).get('pair');
   if (!code) return;
@@ -163,14 +163,14 @@ async function consumePair() {
   const j = (await r.json().catch(() => ({}))) as { error?: string; tokenHash?: string; session?: { access_token: string; expires_at: number; user: { id: string; email: string } } };
   if (!r.ok) { set({ notice: { kind: 'err', text: j.error ?? t('Der QR-Code hat nicht funktioniert. Lass dir am PC einen neuen zeigen.') } }); return; }
   if (local && j.session) { local.auth.setLocalSession(j.session); set({ notice: { kind: 'ok', text: t('Mit dem PC verbunden. Du bist angemeldet.') } }); return; }
-  if (!j.tokenHash) return; // Ohne Service-Role-Key bringt der Code nur die Adresse mit.
+  if (!j.tokenHash) return; // Without a service role key the code only brings the address.
   const { error } = await sb!.auth.verifyOtp({ token_hash: j.tokenHash, type: 'magiclink' });
   set({ notice: error ? { kind: 'err', text: authMessage(error) } : { kind: 'ok', text: t('Mit dem PC verbunden. Du bist angemeldet.') } });
 }
 
 export async function initAuth() {
-  // Den Code aus dem QR-Code immer einlösen (auch ohne Anmeldung), damit er sofort verbraucht ist und die Adresse sauber wird.
-  if (!sb) { try { await consumePair(); } catch { /* ohne Anmeldung gibt es nichts zu tun */ } return; }
+  // Always redeem the code from the QR code (even without sign-in), so it is used up right away and the address gets cleaned.
+  if (!sb) { try { await consumePair(); } catch { /* without sign-in there is nothing to do */ } return; }
   sb.auth.onAuthStateChange((event, session) => {
     const prev = st.session?.access_token;
     set({ session, ...(event === 'PASSWORD_RECOVERY' ? { mode: 'recovery' as Mode } : {}) });
@@ -184,10 +184,10 @@ export async function initAuth() {
 
 export async function signOut() {
   await clearSnapshot();
-  // Scheitert die Abmeldung am Server (offline), wenigstens dieses Gerät abmelden; sonst wäre man nach dem Neuladen wieder drin.
+  // If signing out fails on the server (offline), at least sign out this device; otherwise you'd be back in after a reload.
   try {
     const { error } = (await sb?.auth.signOut()) ?? {};
     if (error) await sb?.auth.signOut({ scope: 'local' });
-  } catch { /* weiter zur Anmeldung */ }
+  } catch { /* continue to sign-in */ }
   location.replace('/app');
 }

@@ -1,6 +1,6 @@
 /**
- * Eigene E-Mail-Adressen der Agenten (Resend) mit nachgestellten Antworten von Resend (kein echter Netzverkehr).
- * Ausführen: npm test   (bzw. npx tsx --test server/agentmail.test.ts)
+ * The agents' own e-mail addresses (Resend) with mocked responses from Resend (no real network traffic).
+ * Run: npm test   (or npx tsx --test server/agentmail.test.ts)
  */
 import { test, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';

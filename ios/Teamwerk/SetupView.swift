@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Erster Start oder nach „Trennen“: QR-Code am PC scannen, Server-Adresse eingeben oder gespeicherte Server antippen.
+/// First launch or after "disconnect": scan the QR code on the computer, enter a server address or tap a saved server.
 struct SetupView: View {
     @EnvironmentObject private var model: AppModel
     @State private var address = ""
@@ -30,7 +30,7 @@ struct SetupView: View {
                         .multilineTextAlignment(.center)
                         .padding(.bottom, 32)
 
-                    // Am schnellsten: QR-Code am PC (Einstellungen → Handy verbinden). Bringt Adresse und Anmeldung mit.
+                    // Fastest: the QR code on the computer (Settings → connect phone). Brings both the address and the sign-in.
                     Button { scan = true } label: {
                         Label(L("QR-Code am PC scannen", "Scan QR code on your computer"), systemImage: "qrcode.viewfinder")
                             .font(.system(size: 16, weight: .semibold))
@@ -146,7 +146,7 @@ struct SetupView: View {
     }
 }
 
-/// Server nicht erreichbar: Hinweis über der Seite, neuer Versuch läuft von selbst.
+/// Server unreachable: notice above the page; it retries on its own.
 struct OfflineView: View {
     @EnvironmentObject private var model: AppModel
     let message: String
@@ -178,6 +178,6 @@ struct OfflineView: View {
             }
             .padding(32)
         }
-        // Kein preferredColorScheme hier: Das würde auch das Farbschema der Seite darunter umstellen.
+        // No preferredColorScheme here: it would also switch the color scheme of the page underneath.
     }
 }

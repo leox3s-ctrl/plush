@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/agentmail.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/agentmail.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'E-Mail': 'Email',
   'Die Agenten dieses Teams bekommen Adressen wie {address}': 'The agents on this team get addresses like {address}',

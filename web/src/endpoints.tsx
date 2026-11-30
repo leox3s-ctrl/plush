@@ -9,7 +9,7 @@ import { calmNow } from './prefs';
 import { t } from './i18n';
 import './provider.css';
 
-/** Weitere Anbieter: verbundene Liste mit Prüfen/Bearbeiten/Entfernen, darunter der Katalog zum Hinzufügen. */
+/** More providers: connected list with check/edit/remove, below it the catalog to add from. */
 export function EndpointForm({ s, preset, ep, onDone, onCancel }: { s: State; preset: Preset; ep?: EndpointT; onDone: (e: EndpointT) => void; onCancel: () => void }) {
   const api = ep?.api ?? preset.api ?? 'anthropic';
   const [name, setName] = useState(ep?.name ?? (ownName(preset) ? '' : preset.name));
@@ -18,7 +18,7 @@ export function EndpointForm({ s, preset, ep, onDone, onCancel }: { s: State; pr
   const [auth, setAuth] = useState<string>(ep?.auth ?? preset.auth);
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
-  /* Modelle des Anbieters zum Anklicken (OpenCode-Liste oder GET /models). */
+  /* The provider's models to pick from (OpenCode list or GET /models). */
   const [avail, setAvail] = useState<{ id: string; name?: string }[] | 'run' | null>(null);
   const [filter, setFilter] = useState('');
   const tail = ep ? s.settings.endpointKeys?.[ep.id] : '';
@@ -77,7 +77,7 @@ export function EndpointForm({ s, preset, ep, onDone, onCancel }: { s: State; pr
   );
 }
 
-/** Claude verbinden oder ändern: Abo dieses Rechners, Abo-Token oder API-Key. Weitere Teams nur API-Key. */
+/** Connect or change Claude: this machine's subscription, a subscription token or an API key. Additional teams: API key only. */
 export type ClaudeMode = 'subscription' | 'token' | 'apikey';
 export function ClaudeForm({ s, mode: start, onDone, onCancel }: { s: State; mode?: ClaudeMode; onDone: () => void; onCancel: () => void }) {
   const p = s.settings;
@@ -118,11 +118,11 @@ export function ClaudeForm({ s, mode: start, onDone, onCancel }: { s: State; mod
   );
 }
 
-/** Alle Anbieter in einer Liste: Claude steht neben OpenRouter & Co., darunter der Katalog zum Hinzufügen. */
+/** All providers in one list: Claude sits next to OpenRouter & co., below it the catalog to add from. */
 export function Endpoints({ s, onAdded }: { s: State; onAdded?: (x: 'claude' | EndpointT) => void }) {
   const p = s.settings;
   const list = p.endpoints ?? [];
-  /* Claude gilt erst als verbunden, wenn auch etwas eingetragen ist (selbst gehostet gibt es kein Abo „auf diesem Rechner“). */
+  /* Claude only counts as connected once something is filled in too (self-hosted there is no subscription „auf diesem Rechner“). */
   const claudeOn = p.provider === 'subscription' ? !p.selfhost : p.provider === 'token' ? p.hasToken : p.provider === 'apikey' ? p.hasApiKey : false;
   const [adding, setAdding] = useState<Preset | 'claude' | null>(null);
   const [edit, setEdit] = useState<string | null>(null);
@@ -134,7 +134,7 @@ export function Endpoints({ s, onAdded }: { s: State; onAdded?: (x: 'claude' | E
     call<ProviderStatusT>('POST', id === 'claude' ? '/provider/claude/test' : `/provider/endpoints/${id}/test`)
       .then((r) => setTests((x) => ({ ...x, [id]: r })), (e) => setTests((x) => ({ ...x, [id]: { ok: false, source: '', model: '', error: e.message } })));
   };
-  /* „Neu verbinden“ oben in der Statuskarte öffnet Claude hier zum Bearbeiten. */
+  /* „Neu verbinden“ at the top of the status card opens Claude here for editing. */
   useEffect(() => {
     const on = (e: Event) => { const m = (e as CustomEvent<ClaudeMode | undefined>).detail; setClaudeMode(m); if (claudeOn) setEdit('claude'); else setAdding('claude');
       setTimeout(() => document.querySelector('.pv-claudeform')?.scrollIntoView({ block: 'center', behavior: calmNow() ? 'auto' : 'smooth' }), 80); };

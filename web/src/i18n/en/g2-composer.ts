@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/g2-composer.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/g2-composer.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'arbeitet': 'working',
   'braucht dich': 'needs you',

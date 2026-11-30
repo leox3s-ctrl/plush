@@ -1,10 +1,10 @@
-/* ---------- Automationen ----------
-   Jede Karte trägt die Farbe ihres Agenten (--c über .c-*). Bewegung zeigt Zeit:
-   Countdown-Balken füllt sich, der nächste Wochentag pingt, Webhooks senden Radar. */
+/* ---------- automations ----------
+   Each card carries its agent's colour (--c via .c-*). Motion shows time:
+   the countdown bar fills up, the next weekday pings, webhooks send radar. */
 
 .rt-page { gap: 16px; }
 
-/* Tagesachse: die nächsten 24 Stunden auf einen Blick */
+/* Day axis: the next 24 hours at a glance */
 .rt-day { padding: 14px 20px 10px; gap: 4px; animation: rt-in 0.45s var(--ease) backwards;
   background: radial-gradient(70% 140% at 0% 0%, var(--signal-soft), transparent 60%), var(--card); }
 .rt-day-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
@@ -33,7 +33,7 @@
 .rt-mark:hover em, .rt-mark:focus-visible em { z-index: 3; }
 .rt-quiet { position: absolute; left: 50%; top: 4px; translate: -50% 0; font-size: 12.5px; color: var(--dim); white-space: nowrap; }
 
-/* Karten */
+/* Cards */
 .rt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
 .rt { --c: var(--signal); position: relative; isolation: isolate; gap: 14px; padding: 16px 16px 12px;
   background: radial-gradient(110% 80% at 0% 0%, color-mix(in srgb, var(--c) 10%, transparent), transparent 62%), var(--card);
@@ -67,7 +67,7 @@
 .rt.busy .rt-state { color: var(--signal-hi); }
 .rt.busy .rt-state::before { animation: pulse 1.2s ease-in-out infinite; }
 
-/* Wann: große Uhrzeit + Wochenleiste */
+/* When: big time + week strip */
 .rt-when { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding: 12px 14px; border-radius: 10px; background: var(--field); border: 1px solid var(--line); }
 .rt-time { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .rt-time b { font: 500 26px/1 var(--mono); letter-spacing: -0.04em; color: var(--fg); font-variant-numeric: tabular-nums; }
@@ -88,7 +88,7 @@
 .rt-radar::after { animation-delay: 1.3s; }
 .rt.off .rt-radar::before, .rt.off .rt-radar::after { animation: none; opacity: 0; }
 
-/* Countdown bis zum nächsten Start */
+/* Countdown to the next start */
 .rt-next { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--mut); }
 .rt-next-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .rt-next b { color: var(--fg); font-weight: 600; }
@@ -112,7 +112,7 @@
 .rt .mini:hover { color: var(--bad); background: var(--bad-soft); }
 @media (hover: none) { .rt .mini { opacity: 1; transform: none; } }
 
-/* Platzhalter-Karte am Ende */
+/* Placeholder card at the end */
 .rt-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 200px; border-radius: var(--r-card); border: 1px dashed var(--line2); color: var(--mut);
   animation: rt-in 0.5s var(--ease) backwards; animation-delay: calc(0.08s + var(--i, 0) * 70ms);
   transition: border-color 0.2s var(--ease), background 0.2s var(--ease), color 0.2s; }
@@ -123,7 +123,7 @@
 .rt-add:hover > span { transform: rotate(90deg) scale(1.08); background: var(--signal); color: var(--on-signal); }
 .rt-add:active > span { transform: rotate(90deg) scale(0.95); }
 
-/* Leerer Zustand */
+/* Empty state */
 .rt-empty { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 54px 24px 30px; border-radius: 18px; border: 1px dashed var(--line2); animation: rt-in 0.5s var(--ease) backwards; }
 .rt-empty::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
   background: radial-gradient(300px 160px at 50% 70px, var(--signal-soft), transparent 70%), radial-gradient(circle at 1px 1px, var(--line2) 1px, transparent 1.4px) 0 0 / 18px 18px;
@@ -174,12 +174,12 @@
 /* Template shortcuts at the top of a blank "Neue Automation" sheet */
 .rt-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .rt-chips > span { margin-right: 4px; }
-/* Zeitfenster bei „Mehrmals am Tag“: letzter Lauf am Tag direkt auf der Karte. */
+/* Time window for „Mehrmals am Tag“: last run of the day right on the card. */
 .rt-window { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; color: var(--mut); }
 .rt-window > .ic { flex: none; color: var(--dim); }
 .rt-window > .sel { margin-left: auto; min-width: 160px; }
 
-/* Kompakte Karte: nur Agent, Name, Schalter und nächster Start. Klick öffnet das Panel rechts. */
+/* Compact card: only agent, name, switch and next start. A click opens the panel on the right. */
 .rt-page .rt-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .rt-mini { gap: 10px; padding: 12px 12px 12px 14px; cursor: pointer; }
 .rt-mini:hover { transform: translateY(-1px); }
@@ -198,7 +198,7 @@
 .rt-add-mini > span { width: 28px; height: 28px; border-radius: 8px; margin: 0; }
 .rt-add-mini b { font-size: 13.5px; }
 
-/* Detail-Panel einer Automation */
+/* Detail panel of an automation */
 .rt-detail { display: flex; flex-direction: column; gap: 16px; padding: 10px 20px 20px; }
 .rt-detail .rt-agent { font-size: 14px; font-weight: 600; color: var(--fg); text-align: left; padding: 0; }
 .rt-detail .rt-agent:hover { text-decoration: underline; text-underline-offset: 3px; }

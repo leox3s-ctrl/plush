@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/computer.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/computer.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Docker ist auf diesem Rechner nicht installiert.': "Docker isn't installed on this machine.",
   'Docker läuft gerade nicht.': "Docker isn't running right now.",

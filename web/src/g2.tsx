@@ -16,28 +16,28 @@ import { useUpdateDot } from './update';
 import { t, tn, locale } from './i18n';
 import { VW, VW_EXTRA, VW_WORDS, ARBEIT, actionGroups, filterGroups, flat, ActionList, toggleTheme, isLight, vw, type Act } from './g2-actions';
 
-// noVNC lädt erst, wenn jemand den Rechner eines Agenten öffnet.
+// noVNC only loads when someone opens an agent's computer.
 const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })));
 
-/* Hülle der breiten Ansicht (Entwurf G2 · „Eingabefeld als Zentrale“): links nur Chats, oben eine schlanke Kopfzeile,
-   alles andere über das Eingabefeld (@, /, Büroklammer), ⌘K, ein Gesicht (Details rechts) oder die Verwaltung. */
+/* Shell of the wide view (draft G2 · „Eingabefeld als Zentrale“): only chats on the left, a slim header on top,
+   everything else through the input field (@, /, paper clip), ⌘K, a face (details on the right) or management. */
 
 const STL: Record<Look, string> = { running: t('arbeitet'), waiting: t('braucht dich'), error: t('blockiert'), done: t('fertig'), idle: t('bereit') };
-/** Punkt am Gesicht: arbeitet, braucht dich, blockiert. */
+/** Dot on the face: working, needs you, blocked. */
 const dotOf = (l: Look) => (l === 'running' ? 'running' : l === 'waiting' ? 'waiting' : l === 'error' ? 'error' : undefined);
 function Av({ a, look, size = 22 }: { a: AgentT; look?: Look; size?: number }) {
   return <span className="g2-av" data-st={look ? dotOf(look) : undefined}><Bot color={a.color} seed={a.id} size={size} status={look === 'running' || look === 'waiting' ? look : 'idle'} /></span>;
 }
 
-/** Hell/Dunkel oben rechts. */
+/** Light/dark at the top right. */
 export function ThemeBtn() {
   usePrefs();
   const light = isLight();
   return <button className="g2-ib" onClick={toggleTheme} title={light ? t('Dunkel') : t('Hell')} aria-label={light ? t('Dunkle Darstellung') : t('Helle Darstellung')}><Icon n={light ? 'moon' : 'sun'} size={17} /></button>;
 }
 
-/* ---------------- Seitenleiste ---------------- */
-/** Klappmenü an einer Chatzeile (…): Anheften, Details, neues Gespräch, Löschen mit Rückgängig. */
+/* ---------------- Sidebar ---------------- */
+/** Drop-down menu on a chat row (…): pin, details, new conversation, delete with undo. */
 function RowMenu({ close, children }: { close: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -62,7 +62,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
   const team = s.agents.filter((a) => !a.isChief && !gone(a.id));
   const agents = [...(chief && !gone(chief.id) ? [chief] : []), ...team.filter((a) => a.pinned), ...team.filter((a) => !a.pinned)];
   const groups = [...(s.groups ?? [])].sort((a, b) => b.updatedAt - a.updatedAt);
-  // Gruppen, die dieser Browser noch nie gesehen hat, gelten als gelesen (sonst wäre alles alte „neu“).
+  // Groups this browser has never seen count as read (otherwise everything old would be „neu“).
   useEffect(() => { for (const g of s.groups ?? []) if (seenNow()[seenKey(g)] === undefined) markSeen(seenKey(g), Math.max(0, ...s.messages.filter((m) => m.groupId === g.id).map((m) => m.ts))); }, [s.groups?.length]);
   const role = s.members.length ? (s.me.role === 'admin' ? t('Admin') : t('Mitglied')) : '';
 
@@ -71,7 +71,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
     const here = route === 'a' && arg === a.id;
     const unread = here ? 0 : unreadOf(s, seen, a.id);
     const mine = asks.filter((x) => x.a.agentId === a.id && !x.groupId);
-    // Wartet eine Anfrage, führt der Klick in das Gespräch, in dem sie steht.
+    // If a request is waiting, the click leads into the conversation it is in.
     const to = mine.length ? ((s.threads ?? []).find((t) => t.id === mine[0].threadId)?.main || mine[0].threadId === 't_' + a.id ? 'a/' + a.id : `a/${a.id}/${mine[0].threadId}`) : agentPath(s, a.id);
     const right = mine.length ? <span className="g2-badge" title={t('Braucht dein Ja oder eine Antwort')}>{mine.length}</span>
       : look === 'running' ? <span className="g2-meta">{t('arbeitet')}</span>
@@ -97,7 +97,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
             </RowMenu>
           )}
         </div>
-        {/* Gespräche des offenen Agenten hängen als Baum darunter. */}
+        {/* The open agent's conversations hang below it as a tree. */}
         {here && !collapsed && <div className="g2-tree"><ThreadTree quiet s={s} agent={a} current={threadsOf(s, a.id).find((t) => t.id === sub)?.id ?? threadsOf(s, a.id)[0].id} /></div>}
       </Fragment>
     );
@@ -124,7 +124,7 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
       </div>
       <button className={'g2-srow' + (route === 'home' ? ' on' : '')} onClick={() => { go('home'); requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.g2-composer textarea')?.focus()); }} title={t('Neuer Chat')}><Icon n="edit" size={17} /><span className="hide-col">{t('Neuer Chat')}</span></button>
       <button className="g2-srow" onClick={onSearch} title={t('Chats durchsuchen (⌘K)')}><Icon n="search" size={17} /><span className="hide-col">{t('Chats durchsuchen')}</span><kbd className="hide-col">⌘K</kbd></button>
-      {/* Arbeit: was täglich anfällt, als eigene Seiten rechts. */}
+      {/* Work: the daily stuff, as separate pages on the right. */}
       <nav className="g2-work" aria-label={t('Arbeit')}>
         {ARBEIT.map(([id, ic, label]) => {
           const on = route === 'arbeit' && arg === id;
@@ -153,11 +153,11 @@ export function G2Side({ s, route, arg, sub, collapsed, toggle, onSearch, menu, 
   );
 }
 
-/* ---------------- Startseite ---------------- */
+/* ---------------- Start page ---------------- */
 const hello = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? t('Guten Morgen') : h >= 11 && h < 18 ? t('Guten Tag') : t('Guten Abend'); };
 const IDEAS: [string, string][] = [['cal', t('Plan die Woche mit dem Team und sag mir, wer was übernimmt')], ['globe', t('Recherchier die Preise unserer drei wichtigsten Wettbewerber')], ['doc', t('Entwirf einen kurzen Newsletter für diesen Monat')]];
 
-/** Eine Zeile Teamstatus: wer wartet, wer arbeitet, wer blockiert ist. Jedes Stück führt in den Chat. */
+/** One line of team status: who is waiting, who is working, who is blocked. Each piece leads into the chat. */
 function TeamLine({ s }: { s: State }) {
   const asks = openAsks(s);
   const parts: [string, string, string][] = [];
@@ -210,7 +210,7 @@ export function G2Home({ s }: { s: State }) {
   const api = useRef<ComposerApi | null>(null);
   const first = me.name && me.name !== 'Du' && me.name !== t('Du') ? me.name.split(/\s+/)[0] : '';
   if (!target) return <div className="g2-view"><div className="g2-col-main"><div className="g2-empty"><h1>{hello()}{first ? `, ${first}` : ''}.</h1><p className="g2-greet-sub">{t('Noch kein Agent da.')} <button onClick={() => go('hire')}>{t('Agent einstellen')}</button></p></div></div></div>;
-  /* Ein neuer Chat: neues Gespräch beim Empfänger anlegen, Nachricht hinein, dann dorthin. */
+  /* A new chat: create a new conversation with the recipient, put the message in, then go there. */
   const send = async (text: string, files: string[], voice?: Voice) => {
     const t = await act(call<ThreadT>('POST', `/agents/${target.id}/threads`, {}));
     if (!t) return undefined;
@@ -255,7 +255,7 @@ export function G2Home({ s }: { s: State }) {
   );
 }
 
-/** Dein Team groß über der Begrüßung, damit man die Plüsch-Figuren auch sieht. Klick öffnet den Chat, Wartende zuerst. */
+/** Your team shown large above the greeting so the plush figures are actually visible. A click opens the chat, waiting ones first. */
 function TeamStage({ s }: { s: State }) {
   const rank = (l: Look) => (l === 'waiting' ? 0 : l === 'running' ? 1 : 2);
   const team = s.agents.map((a) => ({ a, l: lookOf(s, a) })).sort((x, y) => rank(x.l) - rank(y.l) || Number(!x.a.isChief) - Number(!y.a.isChief)).slice(0, 7);
@@ -272,8 +272,8 @@ function TeamStage({ s }: { s: State }) {
   );
 }
 
-/* ---------------- Chat mit einem Agenten ---------------- */
-/** rest: die Adresse in Teilen, a/<id>[/<gespräch>][/setup] oder a/<id>/setup bzw. /screen. */
+/* ---------------- Chat with an agent ---------------- */
+/** rest: the address in parts, a/<id>[/<conversation>][/setup] or a/<id>/setup or /screen. */
 export function G2AgentView({ s, agent, rest }: { s: State; agent: AgentT; rest: string[] }) {
   const [, , sub, sub2] = rest;
   const screen = sub === 'screen' && agent.tools.includes('computer');
@@ -309,7 +309,7 @@ export function G2AgentView({ s, agent, rest }: { s: State; agent: AgentT; rest:
   );
 }
 
-/* ---------------- Gruppenchat ---------------- */
+/* ---------------- Group chat ---------------- */
 export function G2GroupView({ s, g }: { s: State; g: GroupT }) {
   const [edit, setEdit] = useState(false);
   const n = g.members.filter((m) => s.agents.some((a) => a.id === m.agentId)).length;
@@ -334,7 +334,7 @@ export function G2GroupView({ s, g }: { s: State; g: GroupT }) {
   );
 }
 
-/* ---------------- ⌘K: dieselbe Liste wie „/“, dazu die Chats ---------------- */
+/* ---------------- ⌘K: the same list as „/“, plus the chats ---------------- */
 export function CommandPalette({ s, agent, close }: { s: State; agent?: AgentT; close: () => void }) {
   const [q, setQ] = useState('');
   const [i, setI] = useState(0);
@@ -361,7 +361,7 @@ export function CommandPalette({ s, agent, close }: { s: State; agent?: AgentT; 
   );
 }
 
-/* ---------------- Arbeit: eine bestehende Seite rechts neben der Seitenleiste ---------------- */
+/* ---------------- Work: an existing page to the right of the sidebar ---------------- */
 export function G2Page({ children }: { children: ReactNode }) {
   return (
     <div className="g2-view">
@@ -373,16 +373,16 @@ export function G2Page({ children }: { children: ReactNode }) {
   );
 }
 
-/* ---------------- Verwaltung: ein Fenster statt vieler Seiten ---------------- */
+/* ---------------- Management: one window instead of many pages ---------------- */
 export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: string; arg?: string; close: () => void; render: (sec: string, arg?: string) => ReactNode }) {
   const open = openAsks(s).length;
   const conWarn = s.connectors.some((c) => (c.status ?? 'ready') !== 'ready');
   const upd = useUpdateDot(s);
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      // Esc schließt zuerst Dialoge, die in einem Bereich offen sind.
+      // Esc first closes dialogs that are open inside a section.
       if (e.key !== 'Escape' || document.querySelector('.sheet-veil, .hd-veil, .g2-palette, .sel-menu, .wsm')) return;
-      // Nur ein Feld im Fenster selbst verliert zuerst den Fokus; das Eingabefeld dahinter hält Esc nicht auf.
+      // Only a field in the window itself loses focus first; the input field behind it doesn't hold up Esc.
       if ((e.target as HTMLElement | null)?.closest?.('.g2-vw input, .g2-vw textarea')) { (e.target as HTMLElement).blur(); return; }
       close();
     };
@@ -390,7 +390,7 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
   }, []);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => { body.current?.scrollTo(0, 0); }, [sec]);
-  /* Suche: filtert die Unterleiste nach Namen und Suchwörtern (VW_WORDS); Menü-Bereiche erscheinen nur als Treffer. Enter öffnet den ersten. */
+  /* Search: filters the sub-bar by names and search words (VW_WORDS); menu sections only show up as hits. Enter opens the first one. */
   const [q, setQ] = useState('');
   const hit = ([id, , label]: [string, string, string]) => matches(q, label, VW_WORDS[id]);
   const groups = q.trim() ? [...VW.map((g) => ({ g: g.g, items: g.items.filter(hit) })), { g: t('Plush-Menü'), items: VW_EXTRA.filter(hit) }].filter((g) => g.items.length) : VW;
@@ -421,7 +421,7 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
         <div className="g2-vw-main" ref={body} key={sec}>
           {render(sec, arg)}
         </div>
-        {/* Eigene Spalte, damit das X nie über dem scrollenden Inhalt liegt. */}
+        {/* Own column so the X never sits over the scrolling content. */}
         <div className="g2-vw-xcol"><button className="g2-ib" onClick={close} title={t('Schließen (Esc)')} aria-label={t('Einstellungen schließen')}><Icon n="x" size={17} /></button></div>
       </div>
     </div>

@@ -1,23 +1,23 @@
 /**
- * Übersetzer zwischen der Claude-Schnittstelle (/v1/messages, die Claude Code spricht) und den Schnittstellen anderer
- * Anbieter: OpenAI Chat Completions und OpenAI Responses. So laufen Modelle von OpenCode Zen, GPT oder
- * DeepSeek mit allen Werkzeugen der Agenten, ohne eine zweite Agenten-Maschine.
+ * Translator between the Claude interface (/v1/messages, which Claude Code speaks) and other
+ * providers' interfaces: OpenAI Chat Completions and OpenAI Responses. That way models from OpenCode Zen, GPT or
+ * DeepSeek run with all agent tools, without a second agent engine.
  *
- * Claude Code bekommt als ANTHROPIC_BASE_URL http://127.0.0.1:<port>/llm/<anbieter> und als Schlüssel LLM_TOKEN.
- * Der echte Schlüssel des Anbieters bleibt auf dem Server und geht erst hier mit.
+ * Claude Code gets http://127.0.0.1:<port>/llm/<provider> as ANTHROPIC_BASE_URL and LLM_TOKEN as its key.
+ * The provider's real key stays on the server and is only added here.
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Hono } from 'hono';
 import { db, secrets, type Endpoint, type EndpointRoute } from './store.ts';
 
-/** Schlüssel nur für diesen Prozess. Claude Code schickt ihn mit, das Gateway von außen kennt ihn nie. */
+/** Key for this process only. Claude Code sends it along; the gateway from outside never knows it. */
 export const LLM_TOKEN = 'tw-local-' + randomBytes(24).toString('base64url');
 const PORT = Number(process.env.PORT ?? 4321);
-/** Ehrliche Kennung gegenüber den Anbietern. Ohne sie schickt Node „node“, das manche Anbieter (Cloudflare) abweisen. */
+/** Honest identifier towards the providers. Without it Node sends "node", which some providers (Cloudflare) reject. */
 const UA = { 'User-Agent': 'Plush/0.1 (+https://useplush.com)' };
 export const proxyBase = (epId: string) => `http://127.0.0.1:${PORT}/llm/${epId}`;
 
-/** OpenCode: eine Adresse pro Schnittstelle. Welche ein Modell nutzt, steht in dessen Modell-Liste (opencodeModels). */
+/** OpenCode: one address per interface. Which one a model uses is in its model list (opencodeModels). */
 const OPENCODE = { chat: 'https://opencode.ai/inference/openai/v1', responses: 'https://opencode.ai/inference/openai/v1', messages: 'https://opencode.ai/inference/anthropic/v1' };
 
 export function routeOf(ep: Endpoint, model: string): EndpointRoute {
@@ -27,10 +27,10 @@ export function routeOf(ep: Endpoint, model: string): EndpointRoute {
   return { api: 'chat', base: ep.baseUrl };
 }
 
-/* ---------------- Modell-Listen ---------------- */
+/* ---------------- Model lists ---------------- */
 export type ModelInfo = { id: string; name?: string; route?: EndpointRoute };
-/** Modelle eines OpenCode-Kontos: nur Text-Modelle mit Werkzeugen über eine Schnittstelle, die wir übersetzen können.
- * Ohne die kostenlosen: Die gibt OpenCode nur in seinem eigenen Programm frei, andere bekommen 400. */
+/** Models of an OpenCode account: only text models with tools via an interface we can translate.
+ * Without the free ones: OpenCode only allows those in its own program, others get 400. */
 export async function opencodeModels(): Promise<ModelInfo[]> {
   const r = await fetch('https://opencode.ai/zen/v1/models', { headers: UA, signal: AbortSignal.timeout(15_000) });
   if (!r.ok) throw new Error(`OpenCode antwortet mit ${r.status}.`);
@@ -48,7 +48,7 @@ export async function opencodeModels(): Promise<ModelInfo[]> {
   }
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
-/** Modelle einer OpenAI-kompatiblen Schnittstelle (GET /models). */
+/** Models of an OpenAI-compatible interface (GET /models). */
 export async function openaiModels(base: string, key?: string): Promise<ModelInfo[]> {
   const r = await fetch(`${base.replace(/\/+$/, '')}/models`, { headers: { ...UA, ...(key ? { Authorization: `Bearer ${key}` } : {}) }, signal: AbortSignal.timeout(15_000) });
   if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'Der Schlüssel wird nicht angenommen.' : `Der Anbieter antwortet mit ${r.status}.`);
@@ -76,12 +76,12 @@ function toChat(body: any, model: string) {
       const calls = bs.filter((b) => b.type === 'tool_use').map((b) => ({ id: b.id, type: 'function', function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) } }));
       const out: any = { role: 'assistant', content: text || (calls.length ? null : '') };
       if (calls.length) out.tool_calls = calls;
-      // Denkende Modelle (DeepSeek & Co.) wollen ihre Überlegung zurück, sonst brechen Werkzeugketten ab.
+      // Thinking models (DeepSeek & co.) want their reasoning back, otherwise tool chains break off.
       if (reasoning) out.reasoning_content = reasoning;
       msgs.push(out);
       continue;
     }
-    // Ergebnisse von Werkzeugen sind bei OpenAI eigene Nachrichten direkt nach dem Aufruf.
+    // At OpenAI, tool results are separate messages right after the call.
     for (const b of bs) if (b.type === 'tool_result') msgs.push({ role: 'tool', tool_call_id: b.tool_use_id, content: (b.is_error ? 'Fehler: ' : '') + resultText(b.content) });
     const parts = bs.filter((b) => b.type === 'text' || b.type === 'image').map((b) => (b.type === 'text' ? { type: 'text', text: b.text } : { type: 'image_url', image_url: { url: imageUrl(b) } }));
     if (parts.length) msgs.push({ role: 'user', content: parts.every((p) => p.type === 'text') ? parts.map((p: any) => p.text).join('\n') : parts });
@@ -159,7 +159,7 @@ function fromResponses(j: any, model: string) {
     usage: { input_tokens: j.usage?.input_tokens ?? 0, output_tokens: j.usage?.output_tokens ?? 0 } };
 }
 
-/** Baut den Claude-Ereignisstrom (message_start, content_block_* …) aus Bruchstücken. */
+/** Builds the Claude event stream (message_start, content_block_* …) from fragments. */
 class ClaudeStream {
   private idx = -1; private open: 'text' | 'thinking' | 'tool' | null = null; private toolKey: string | null = null;
   started = false; sawTool = false; inTok = 0; outTok = 0;
@@ -169,7 +169,7 @@ class ClaudeStream {
   private begin(kind: 'text' | 'thinking' | 'tool', block: any) { this.start(); this.close(); this.idx++; this.open = kind; this.send('content_block_start', { type: 'content_block_start', index: this.idx, content_block: block }); }
   text(t: string) { if (!t) return; if (this.open !== 'text') this.begin('text', { type: 'text', text: '' }); this.send('content_block_delta', { type: 'content_block_delta', index: this.idx, delta: { type: 'text_delta', text: t } }); }
   thinking(t: string) { if (!t) return; if (this.open !== 'thinking') this.begin('thinking', { type: 'thinking', thinking: '', signature: '' }); this.send('content_block_delta', { type: 'content_block_delta', index: this.idx, delta: { type: 'thinking_delta', thinking: t } }); }
-  /** key: woran der Aufruf über mehrere Bruchstücke wiederzuerkennen ist (Index bei Chat, Ausgabe-Nummer bei Responses). */
+  /** key: how the call can be recognized across several fragments (index for Chat, output number for Responses). */
   tool(key: string, id: string | undefined, name: string | undefined, args: string) {
     if (this.open !== 'tool' || this.toolKey !== key) { this.begin('tool', { type: 'tool_use', id: id || 'toolu_' + randomBytes(8).toString('hex'), name: name ?? '', input: {} }); this.toolKey = key; this.sawTool = true; }
     if (args) this.send('content_block_delta', { type: 'content_block_delta', index: this.idx, delta: { type: 'input_json_delta', partial_json: args } });
@@ -193,7 +193,7 @@ async function* sseData(body: ReadableStream<Uint8Array>) {
   }
 }
 
-/* ---------------- Fehler im Claude-Format ---------------- */
+/* ---------------- Errors in Claude format ---------------- */
 function claudeError(status: number, message: string) {
   const type = status === 401 || status === 403 ? 'authentication_error' : status === 402 ? 'billing_error' : status === 429 ? 'rate_limit_error'
     : status === 404 ? 'not_found_error' : status === 400 || status === 422 ? 'invalid_request_error' : status === 529 ? 'overloaded_error' : 'api_error';
@@ -203,14 +203,14 @@ function claudeError(status: number, message: string) {
 async function upstreamMessage(r: Response, ep?: Endpoint, model?: string) {
   const t = await r.text().catch(() => '');
   console.error(`[llm] ${ep?.name ?? '?'} ${model ?? ''}: HTTP ${r.status} ${t.replace(/\s+/g, ' ').slice(0, 300)}`);
-  // Cloudflare „error code: 1010“: der Anbieter lässt dieses Programm nicht zu. Nicht umgehen, klar sagen.
-  // OpenCode: kostenlose Modelle nur in der OpenCode-App oder mit OpenCode Go. Wiederholen hilft nicht.
+  // Cloudflare "error code: 1010": the provider doesn't allow this program. Don't work around it, say so clearly.
+  // OpenCode: free models only in the OpenCode app or with OpenCode Go. Retrying doesn't help.
   if (/FreeUsageLimitError/.test(t)) return `${ep?.name ?? 'Der Anbieter'}: Die kostenlosen Modelle gibt es für andere Programme wie Plush nur mit OpenCode Go (opencode.ai/go). Nimm ein anderes Modell oder schließ Go ab. [no-retry]`;
   if (r.status === 403 && /error code: 1010/.test(t)) return `${ep?.name ?? 'Der Anbieter'} lässt Anfragen von Plush nicht zu (Cloudflare 1010). Das liegt beim Anbieter, nicht an deinem Schlüssel. [no-retry]`;
   try { const j = JSON.parse(t); return String(j?.error?.message ?? j?.message ?? j?.error ?? t).slice(0, 500); } catch { return t.slice(0, 500) || `HTTP ${r.status}`; }
 }
 
-/* ---------------- Ein Aufruf ---------------- */
+/* ---------------- One call ---------------- */
 async function handle(ep: Endpoint, body: any, incoming: Headers): Promise<Response> {
   const key = secrets().endpointKeys?.[ep.id]?.replace(/\s+/g, '') ?? '';
   const model = String(body?.model ?? ep.models[0] ?? '');
@@ -219,7 +219,7 @@ async function handle(ep: Endpoint, body: any, incoming: Headers): Promise<Respo
   const auth: Record<string, string> = key ? { Authorization: `Bearer ${key}` } : {};
 
   if (route.api === 'messages') {
-    // Spricht schon Claude: unverändert weiter, nur mit dem echten Schlüssel.
+    // Already speaks Claude: pass it on unchanged, just with the real key.
     const r = await fetch(`${base}/messages`, { method: 'POST', body: JSON.stringify(body),
       headers: { ...UA, 'content-type': 'application/json', 'anthropic-version': incoming.get('anthropic-version') ?? '2023-06-01', ...(key ? { 'x-api-key': key } : {}), ...auth } });
     if (!r.ok) { const msg = await upstreamMessage(r, ep, model); return /\[no-retry\]$/.test(msg) ? claudeError(400, msg.replace(/ \[no-retry\]$/, '')) : claudeError(r.status, msg); }
@@ -231,7 +231,7 @@ async function handle(ep: Endpoint, body: any, incoming: Headers): Promise<Respo
   const r = await fetch(`${base}/${responses ? 'responses' : 'chat/completions'}`, { method: 'POST', body: JSON.stringify(req), headers: { ...UA, 'content-type': 'application/json', ...auth } });
   if (!r.ok) {
     const msg = await upstreamMessage(r, ep, model);
-    // Sperren des Anbieters (1010, Free-Limit) sind endgültig: als Fehler ohne Wiederholung melden.
+    // Provider blocks (1010, free limit) are final: report as an error without retry.
     return /\[no-retry\]$/.test(msg) ? claudeError(400, msg.replace(/ \[no-retry\]$/, '')) : claudeError(r.status, msg);
   }
   if (!body.stream) {
@@ -291,12 +291,12 @@ const tokenOk = (got: string | undefined) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 
-/** Hängt /llm/<anbieter>/v1/messages ein. Nur mit LLM_TOKEN und nur von diesem Rechner. */
+/** Mounts /llm/<provider>/v1/messages. Only with LLM_TOKEN and only from this machine. */
 export function mountLlmProxy(app: Hono) {
   app.post('/llm/:ep/v1/messages/count_tokens', async (c) => {
     if (!tokenOk(c.req.header('x-api-key') ?? c.req.header('authorization')?.replace(/^Bearer\s+/i, ''))) return claudeError(401, 'Ungültiger Schlüssel.');
     const body = await c.req.json().catch(() => ({}));
-    // Grobe Schätzung reicht: Claude Code nutzt sie nur, um den Verlauf rechtzeitig zusammenzufassen.
+    // A rough estimate is enough: Claude Code only uses it to summarize the history in time.
     return c.json({ input_tokens: Math.ceil(JSON.stringify(body).length / 4) });
   });
   app.post('/llm/:ep/v1/messages', async (c) => {

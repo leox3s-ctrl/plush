@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/native-sync.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/native-sync.ts. Key = German text exactly as in the code. */
 const en: Dict = {
   'möchte ein Werkzeug benutzen': 'wants to use a tool',
   'braucht dein Ja': 'needs your OK',

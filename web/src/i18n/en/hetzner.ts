@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für Plush per Klick bei Hetzner: web/src/hetzner.tsx und der Abschnitt in /install. */
+/** English for Plush with one click at Hetzner: web/src/hetzner.tsx and the section in /install. */
 const en: Dict = {
   'Plush legt in deinem Hetzner-Konto einen Server an und richtet alles ein. Du brauchst nur einen API-Token von Hetzner.': 'Plush creates a server in your Hetzner account and sets everything up. All you need is a Hetzner API token.',
   'Hetzner ist gerade nicht erreichbar. Prüf deine Verbindung und versuch es noch einmal.': 'Hetzner can’t be reached right now. Check your connection and try again.',

@@ -1,11 +1,11 @@
-/* Postfach (postfach.tsx): Liste links, geöffnete Nachricht rechts, Pop-ups unten rechts.
-   Nur die gemeinsamen Variablen (--fg, --line …), die in der breiten Ansicht auf die G2-Werte zeigen. */
+/* Mailbox (postfach.tsx): list on the left, opened message on the right, pop-ups in the bottom right.
+   Only the shared variables (--fg, --line …), which point to the G2 values in the wide view. */
 
 .pf { display: grid; grid-template-columns: minmax(340px, 480px) minmax(0, 1fr); gap: 0; height: calc(100dvh - 68px); min-height: 420px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--card); }
 .pf.pf-empty { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 0 24px; background: none; border: 0; }
 .pf.pf-narrow { display: block; height: auto; border: 0; background: none; border-radius: 0; overflow: visible; }
 
-/* ---------- Liste ---------- */
+/* ---------- List ---------- */
 .pf-list { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg); }
 .pf-narrow .pf-list { border: 0; background: none; overflow: visible; }
 .pf-head { display: flex; align-items: baseline; gap: 10px; padding: 18px 16px 8px; position: sticky; top: 0; z-index: 2; background: inherit; }
@@ -46,7 +46,7 @@
 .pf-keys { margin-top: auto; padding: 10px 16px 12px; font-size: 11.5px; color: var(--dim); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 4px; }
 @keyframes pf-in { from { opacity: 0; transform: translateY(4px); } }
 
-/* ---------- Geöffnete Nachricht ---------- */
+/* ---------- Opened message ---------- */
 .pf-read { min-height: 0; overflow-y: auto; padding: 28px clamp(18px, 3vw, 40px) 40px; }
 .pf-narrow .pf-read { padding: 4px 0 32px; overflow: visible; }
 .pf-back { display: inline-flex; align-items: center; gap: 4px; color: var(--mut); font-size: 14px; margin-bottom: 12px; }
@@ -87,18 +87,18 @@
 @media (prefers-reduced-motion: reduce) { .pf-pop, .pf-row, .pf-letter { animation: none; } .pf-pop-life { display: none; } }
 :root[data-motion='calm'] .pf-pop, :root[data-motion='calm'] .pf-row, :root[data-motion='calm'] .pf-letter { animation: none; }
 :root[data-motion='calm'] .pf-pop-life { display: none; }
-/* Schmal liegt oben links der Zurück-Knopf der App (zu den Chats): Platz lassen. */
+/* When narrow, the app's back button (to the chats) sits in the top left: leave room. */
 .pf-narrow .pf-head { padding: 12px 4px 10px 56px; min-height: 48px; align-items: center; }
 .pf-narrow .pf-back { margin: 10px 0 12px 56px; min-height: 28px; }
 .pf-narrow .pf-search, .pf-narrow .pf-tabs { padding-inline: 4px; }
 
-/* Breite Ansicht: kein mittiger Rahmen wie bei den anderen Arbeit-Seiten, sondern direkt an der Seitenleiste über die volle Fläche. */
+/* Wide view: no centred frame like the other work pages, but right against the sidebar across the full area. */
 :root.g2 .g2-vw-main.g2-page:has(> .g2-page-in > .pf:not(.pf-empty)) { padding: 0; overflow: hidden; }
 .g2-page-in:has(> .pf:not(.pf-empty)) { max-width: none; margin: 0; }
 .g2 .pf:not(.pf-empty):not(.pf-narrow) { height: calc(100dvh - 56px); border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; grid-template-columns: minmax(320px, 400px) 1fr; }
 .g2 .pf:not(.pf-narrow) .pf-letter { margin: 0; }
 
-/* Neue Nachrichten (Note): Text wie im Chat, darunter Antworten / Erledigt */
+/* New messages (note): text like in the chat, below it Reply / Done */
 .pf-allread { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--mut); padding: 3px 8px; border-radius: 7px; }
 .pf-allread:hover { background: var(--hover); color: var(--fg); }
 .pf-msg { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); font-size: 14px; line-height: 1.55; color: var(--fg2); overflow-wrap: anywhere; }
@@ -106,7 +106,7 @@
 .pf-note-acts { display: flex; gap: 8px; }
 .pf-pickhint { margin: 20vh auto 0; text-align: center; }
 .pf-l2.wrap { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.4; }
-/* Knöpfe direkt an der Nachrichten-Karte: am Rechner beim Überfahren statt der Uhrzeit, am Handy immer */
+/* Buttons right on the message card: on a computer on hover instead of the time, on a phone always */
 .pf-rowwrap { position: relative; animation: pf-in 0.32s var(--ease, ease) both; animation-delay: calc(min(var(--i), 12) * 18ms); }
 .pf-rowwrap > .pf-row { animation: none; }
 .pf-row-acts { position: absolute; top: 9px; right: 10px; display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--card2); box-shadow: 0 0 0 1px var(--line); opacity: 0; pointer-events: none; transition: opacity .12s; }

@@ -1,5 +1,5 @@
-/* Plüsch-Gesichter (28.11.2026): kräftiges Fell auf dunkler Kachel, zwei weiße Augen.
-   Überschreibt die alten Kugel-Regeln aus styles.css, glut.css und aurora.css. */
+/* Plush faces (28.11.2026): thick fur on a dark tile, two white eyes.
+   Overrides the old ball rules from styles.css, glut.css and aurora.css. */
 .bot.plush { --p: #8d96a3; --p-hi: #d9dee5; --p-lo: #4a525e; --tile: #0d0c0b; }
 .bot.plush.face-sun   { --p: #e8b23c; --p-hi: #ffe39a; --p-lo: #94660e; }
 .bot.plush.face-amber { --p: #e9a23a; --p-hi: #ffd38f; --p-lo: #8f5a0c; }
@@ -13,18 +13,18 @@
 .bot.plush.face-lime  { --p: #93b83d; --p-hi: #d9f09a; --p-lo: #4c6a12; }
 .bot.plush.face-slate { --p: #8d96a3; --p-hi: #d9dee5; --p-lo: #4a525e; }
 
-/* Aufbau: Kachel (rund, schneidet ab) > .part (Hover/Arbeiten) > .pl-in (Auftauchen) > .pl-fig (Atmen) > Fell-SVG + Augen-SVG.
-   Fell und Augen liegen auf eigenen Ebenen (will-change), damit Blinzeln und Blick nur die Augen neu zeichnen. Das Fell ist ein fertiges Bild (web/public/fell). */
+/* Structure: tile (round, clips) > .part (hover/working) > .pl-in (appearing) > .pl-fig (breathing) > fur SVG + eyes SVG.
+   Fur and eyes sit on their own layers (will-change) so blinking and looking only redraw the eyes. The fur is a finished image (web/public/fell). */
 .bot.plush svg { overflow: visible; }
 .bot.plush .pl-tile { position: absolute; inset: 0; border-radius: 29%; overflow: hidden; background: var(--tile); transition: transform 0.18s var(--ease); }
 .bot.plush :is(.part, .pl-in, .pl-fig) { position: absolute; inset: 0; display: block; transform-origin: 50% 100%; }
 .bot.plush :is(.pl-fur, .pl-eyes, .pl-extra, .pl-ring) { position: absolute; inset: 0; }
 .bot.plush :is(.pl-fur, .pl-eyes, .pl-extra) { will-change: transform; }
 .bot.plush img.pl-fur { width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; }
-/* Kachel: dunkel, aber mit einem Schein in der Fellfarbe hinter dem Kopf, damit sich der flauschige Umriss abhebt */
+/* Tile: dark, but with a glow in the fur colour behind the head so the fluffy outline stands out */
 .bot.plush .pl-tile { background: radial-gradient(120% 90% at 50% 38%, color-mix(in srgb, var(--p) 30%, var(--tile)) 0%, var(--tile) 72%); }
 
-/* ---------- Gesicht ---------- */
+/* ---------- Face ---------- */
 .bot.plush .eyes .white { fill: #f6f2ea; }
 .bot.plush .eyes .pupil { fill: #1d1512; }
 .bot.plush .eyes .shine { fill: #fff; }
@@ -33,10 +33,10 @@
 .bot.plush .cheeks ellipse { fill: #ff8fab; opacity: 0.62; }
 .bot.plush .mouth { fill: none; stroke: #2a1913; stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
 .bot.plush .mouth-o { fill: #2a1913; }
-/* Geschlossene Augen blinzeln nicht */
+/* Closed eyes don't blink */
 .bot.plush:is(.e-happy, .e-sleepy) .eyes { animation: none !important; transform: none !important; }
 
-/* ---------- Am Kopf ---------- */
+/* ---------- On the head ---------- */
 .bot.plush .x-bow path { fill: #ff7aa2; stroke: #c4436c; stroke-width: 0.5; }
 .bot.plush .x-bow circle { fill: #e2557f; }
 .bot.plush.face-rose .x-bow path { fill: #fff0c2; stroke: #c9a04a; }
@@ -55,39 +55,39 @@
 .bot.plush .x-phones .band { fill: none; stroke: #2a2420; stroke-width: 2.4; stroke-linecap: round; }
 .bot.plush .x-phones rect { fill: #2f2925; stroke: color-mix(in srgb, var(--p-hi) 60%, #2f2925); stroke-width: 0.7; }
 .bot.plush .ring { fill: none; stroke: var(--warn); stroke-width: 1.6; opacity: 1; }
-/* Feiner Rand, damit die dunkle Kachel auf dunklem Grund nicht verschwimmt */
+/* Fine border so the dark tile doesn't blur into a dark background */
 .bot.plush::before { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 29%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); pointer-events: none; }
 :is(.chief-card, .agent-head, .ap-id) .bot.plush.is-chief::before { inset: 0; border-radius: 29%; }
 
-/* ---------- Lebendig: jeder Agent hat seinen eigenen Takt (--k Tempo, --d Versatz, aus der ID) ---------- */
+/* ---------- Alive: every agent has its own rhythm (--k tempo, --d offset, from the ID) ---------- */
 .bot.plush { --k: 1; --d: 0s; --eye-x: 0; --eye-y: 0; }
-/* Auftauchen: die Figur schiebt sich von unten in die Kachel, leicht versetzt */
+/* Appearing: the figure slides up into the tile from below, slightly staggered */
 .bot.plush .pl-in { animation: tw-rise 0.6s cubic-bezier(0.3, 1.45, 0.5, 1) calc(var(--d) * -0.03) backwards; }
-/* Atmen */
+/* Breathing */
 .bot.plush .pl-fig { animation: tw-breathe calc(4.6s * var(--k)) ease-in-out var(--d) infinite; }
-/* Blinzeln, ab und zu doppelt */
+/* Blinking, now and then twice */
 .bot.plush .eyes { transform-box: fill-box; transform-origin: center; animation: tw-blink calc(8.5s * var(--k)) linear var(--d) infinite; }
-/* Umherschauen in Ruhe */
+/* Looking around when idle */
 .bot.plush .glance { animation: tw-peek calc(13s * var(--k)) var(--ease) var(--d) infinite; }
-/* Blick zur Maus oder zum Eingabefeld (Werte kommen aus lebendig.ts) */
+/* Looking at the mouse or the input field (values come from lebendig.ts) */
 .bot.plush .gaze { transform: translate(calc(var(--eye-x) * 1px), calc(var(--eye-y) * 1px)); transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
 :root.tw-gaze .bot.plush:not(.s-running) .glance { animation: none; }
 
-/* Arbeitet: wippt, atmet schneller, schaut konzentriert hin und her und lässt sich von der Maus nicht ablenken */
+/* Working: bobs, breathes faster, looks back and forth with focus and isn't distracted by the mouse */
 .bot.plush.s-running .part { animation: tw-bob calc(1.3s * var(--k)) ease-in-out var(--d) infinite; }
 .bot.plush.s-running .pl-fig { animation-duration: calc(2.4s * var(--k)); }
 .bot.plush.s-running .glance { animation: tw-scan calc(2.6s * var(--k)) var(--ease) var(--d) infinite; }
 .bot.plush.s-running .gaze { transform: none; }
 
-/* Braucht dich: hüpft alle paar Sekunden kurz an, Rahmen pulsiert */
+/* Needs you: gives a short hop every few seconds, the frame pulses */
 .bot.plush.s-waiting :is(.pl-tile, .pl-ring) { animation: tw-nudge calc(3.2s * var(--k)) ease-out var(--d) infinite; }
 .bot.plush.s-waiting .ring { animation: pulse 1.4s ease-in-out infinite; }
 
-/* Drüberfahren: kleiner Hüpfer mit Stauchen; Klicken drückt die Kachel ein */
+/* Hover: small hop with a squash; clicking presses the tile in */
 .bot.plush:hover .part, :is(a, button, [role='button'], .g2-chat, .g2-who):hover .bot.plush .part { animation: tw-hop 0.62s cubic-bezier(0.3, 1.3, 0.5, 1); }
 .bot.plush:active .pl-tile, :is(a, button):active .bot.plush .pl-tile { transform: scale(0.9); }
 
-/* Nachtruhe: Augen fast zu, tiefer und langsamer Atem, kein Umherschauen */
+/* Night rest: eyes almost closed, deeper and slower breathing, no looking around */
 :root[data-night] .bot.plush.s-idle:not(.e-happy, .e-sleepy) .eyes { animation: none; transform: scaleY(0.16); }
 :root[data-night] .bot.plush.s-idle .glance { animation: none; }
 :root[data-night] .bot.plush.s-idle .gaze { transform: none; }
@@ -112,7 +112,7 @@
 @keyframes tw-nudge { 0%, 78%, 100% { transform: none; } 83% { transform: translateY(-14%) rotate(-4deg); } 88% { transform: none; } 92% { transform: translateY(-6%) rotate(3deg); } 96% { transform: none; } }
 @keyframes tw-hop { 0% { transform: none; } 32% { transform: translateY(-14%) scale(0.96, 1.05); } 58% { transform: translateY(0) scale(1.07, 0.9); } 78% { transform: scale(0.98, 1.03); } 100% { transform: none; } }
 
-/* ---------- Aussehen-Werkstatt im Agent-Panel (look-editor.tsx) ---------- */
+/* ---------- Look workshop in the agent panel (look-editor.tsx) ---------- */
 .ap-av { display: grid; justify-items: center; gap: 8px; }
 .ap-av-edit { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--g-mut); padding: 3px 9px; border-radius: 99px; border: 1px solid var(--g-line); transition: color 0.15s, border-color 0.15s; }
 .ap-av:hover .ap-av-edit { color: var(--g-text); border-color: var(--g-line2); }
@@ -127,5 +127,5 @@
 .lk-opt.on { background: var(--g-acc-soft); border-color: var(--g-acc); }
 .lk-opt > span { font-size: 10.5px; line-height: 1.15; color: var(--g-mut); text-align: center; }
 .lk-opt.on > span { color: var(--g-text); }
-/* Farbe: nur Figuren, ohne Text */
+/* Colour: figures only, no text */
 .lk-sec:first-of-type .lk-opts { grid-template-columns: repeat(5, 1fr); }

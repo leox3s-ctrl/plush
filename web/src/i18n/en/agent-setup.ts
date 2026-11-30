@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/agent-setup.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/agent-setup.tsx. Key = the German text exactly as in the code. */
 const en: Dict = {
   'Web': 'Web',
   'Suchen und Seiten lesen.': 'Search and read pages.',

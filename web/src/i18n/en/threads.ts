@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/threads.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/threads.tsx. Key = the German text exactly as in the code. */
 const en: Dict = {
   "„{title}“": "\"{title}\"",
   "Verlauf von „{title}“ geleert.": "Cleared the history of \"{title}\".",

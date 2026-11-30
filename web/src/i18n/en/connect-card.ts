@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/connect-card.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/connect-card.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'Richte {name} ein und gib es danach hier im Chat für {agent} frei.': 'Set up {name}, then share it with {agent} here in the chat.',
   '{name} erlaubt keine automatische Anmeldung. Trag deine eigene App ein.': '{name} doesn’t allow automatic login. Enter your own app.',

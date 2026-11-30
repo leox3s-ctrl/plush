@@ -112,7 +112,7 @@
 @media (prefers-reduced-motion: reduce) { .ln-t.gone { display: none; } }
 :root[data-motion='calm'] .ln-t.gone { display: none; }
 
-/* „Verbinden“-Karte (connect-card.tsx): Logo statt Symbol, Knopf rechts */
+/* „Verbinden“ card (connect-card.tsx): logo instead of an icon, button on the right */
 .wg.cc .wg-head { gap: 10px; }
 .wg.cc .cx-glyph { --g: 28px; }
 .wg.cc .wg-t { flex-direction: column; align-items: flex-start; gap: 1px; }
@@ -122,12 +122,12 @@
 .wg.cc > .cc-go { margin-left: 38px; }
 @media (max-width: 560px) { .wg.cc > .cc-go { margin-left: 0; } }
 
-/* Automation angelegt oder geändert: Name groß, Takt und nächster Lauf darunter.
-   Lebendig: die Uhr zeigt auf den nächsten Lauf, ein Punkt atmet, solange sie aktiv ist.
-   Frisch angelegt kommt die Karte herein, die Zeiger drehen sich an ihren Platz und ein Lichtstreif zieht einmal drüber. */
+/* Automation created or changed: name large, schedule and next run below.
+   Lively: the clock points at the next run, a dot breathes while it is active.
+   When freshly created, the card slides in, the hands spin into place and a light streak passes over it once. */
 .wg.wg-auto { --wa: color-mix(in oklab, var(--c, var(--g-acc, var(--fg)))  80%, var(--fg)); position: relative; overflow: hidden; flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border-color: var(--line2); transition: background 0.15s, border-color 0.15s, transform 0.2s var(--ease); }
 .wg.wg-auto > :not(.wg-head) { margin-left: 0; }
-.wg.wg-auto.wa-sun { --c: #e8b23c; } /* Koordination: Farbe der Sonnen-Figur statt Grau */
+.wg.wg-auto.wa-sun { --c: #e8b23c; } /* Coordination: colour of the sun figure instead of grey */
 .wg.wg-auto:hover { transform: translateY(-1px); }
 .wg.wg-auto:active { transform: translateY(0); }
 .wa-ic { position: relative; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; color: var(--wa); background: color-mix(in oklab, var(--wa) 15%, transparent); }
@@ -148,7 +148,7 @@
 .wg.wg-auto:hover .wa-go { color: var(--fg); transform: translateX(3px); }
 .wg.wg-auto.off .wa-ic { background: var(--hover); color: var(--dim); }
 
-/* frisch angelegt */
+/* freshly created */
 .wg.wg-auto.fresh { animation: wa-in 0.7s cubic-bezier(.2, .9, .3, 1.15) both, wa-glow 2.4s 0.3s ease-out both; }
 .wg.wg-auto.fresh .wa-ic { animation: wa-pop 0.6s 0.25s cubic-bezier(.3, 1.6, .5, 1) both; }
 .wg.wg-auto.fresh .wa-ic::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 0 color-mix(in oklab, var(--wa) 55%, transparent); animation: wa-ring 1.4s 0.5s ease-out both; }

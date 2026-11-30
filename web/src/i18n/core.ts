@@ -1,6 +1,6 @@
 /**
- * Gemeinsamer Kern für Oberfläche und Server: Der deutsche Text ist der Schlüssel, das Wörterbuch liefert
- * die englische Fassung. Fehlt ein Eintrag, bleibt es deutsch. Platzhalter: {name} → vars.name.
+ * Shared core for the UI and the server: the German text is the key, the dictionary supplies
+ * the English version. If an entry is missing, it stays German. Placeholders: {name} → vars.name.
  */
 export type Lang = 'de' | 'en';
 export type Vars = Record<string, string | number | null | undefined>;

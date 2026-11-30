@@ -6,11 +6,11 @@
     <meta name="color-scheme" content="light" />
     <title>Plush · KI-Mitarbeiter für Alltag und Arbeit</title>
     <meta name="description" id="desc" content="Plush ist das KI-Team, dem du Schritt für Schritt mehr zutraust: fertige Abläufe für Vertrieb, Buchhaltung und Personal, Freigabe pro Aktion, eigene Instanz in Deutschland." />
-    <script>/* Englisch (gleiche Erkennung wie src/i18n/index.ts): Titel und Beschreibung schon vor dem Laden umstellen. */
+    <script>/* English (same detection as src/i18n/index.ts): switch title and description before the page loads. */
       try { var q = new URLSearchParams(location.search).get('lang'), p = JSON.parse(localStorage.getItem('tw-prefs') || '{}').lang, l = q === 'de' || q === 'en' ? q : p === 'de' || p === 'en' ? p : /^de\b/i.test(navigator.language || 'de') ? 'de' : 'en'; if (l === 'en') { document.documentElement.lang = 'en'; document.title = 'Plush · AI employees for small and mid-sized businesses'; document.getElementById('desc').content = 'Plush is the AI team you trust with more, step by step: ready-made workflows for sales, accounting, and HR, approval per action, your own instance in Germany.'; } } catch (e) {}</script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/app-icon.png" />
-    <script>/* Alte Links auf / (Einladung, Bestätigungsmail, #/… aus der App) gehören zur App unter /app. */
+    <script>/* Old links to / (invitation, confirmation mail, #/… from the app) belong to the app under /app. */
       (function (l) { if (/[?&](einladung|auth|code|error)=?/.test(l.search) || /^#\/|access_token=|error_description=/.test(l.hash)) l.replace('/app' + l.search + l.hash); })(location);</script>
     <script>try { if (JSON.parse(localStorage.getItem('tw-prefs') || '{}').motion === 'calm') document.documentElement.dataset.motion = 'calm'; } catch (e) {}</script>
   </head>

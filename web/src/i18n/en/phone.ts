@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/phone.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/phone.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'Anrufe gespeichert.': 'Calls saved.',
   'Testanruf ist unterwegs. Halte deinen PIN bereit.': 'Test call is on its way. Have your PIN ready.',

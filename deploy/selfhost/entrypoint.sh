@@ -1,12 +1,12 @@
 #!/bin/sh
-# Start im Docker-Image: Datenordner, Claude-Konfiguration und Sprachmodell vorbereiten, dann Plush starten.
+# Startup in the Docker image: prepare the data folder, Claude config and speech model, then start Plush.
 set -e
 mkdir -p "$TEAMWERK_DATA"
 chmod 700 "$TEAMWERK_DATA"
-# Claude Code (Agent SDK) legt Sitzungen und Einstellungen hier ab, damit sie Neustarts überleben.
+# Claude Code (Agent SDK) keeps sessions and settings here so they survive restarts.
 export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$TEAMWERK_DATA/claude}"
 mkdir -p "$CLAUDE_CONFIG_DIR"
-# Sprachnachrichten: Modell beim ersten Start laden (252 MB), im Hintergrund, Plush startet sofort.
+# Voice messages: download the model on first start (252 MB) in the background; Plush starts right away.
 W="$TEAMWERK_DATA/whisper"
 MODEL="${TEAMWERK_WHISPER_MODEL_NAME:-small-q8_0}"
 export TEAMWERK_WHISPER_MODEL="${TEAMWERK_WHISPER_MODEL:-$W/ggml-$MODEL.bin}"

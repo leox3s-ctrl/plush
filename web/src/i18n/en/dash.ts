@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/dash.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/dash.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'L-{n}': 'R-{n}',
   'ID': 'ID',

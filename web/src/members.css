@@ -1,5 +1,5 @@
-/* ---------- Mitglieder ----------
-   Baut auf den Automationen auf (.rt-*). Jede Karte trägt die Farbe der Person (--c über .c-*). */
+/* ---------- Members ----------
+   Builds on the automations (.rt-*). Each card carries the person's colour (--c via .c-*). */
 
 .face { --s: 32px; width: var(--s); height: var(--s); flex: none; display: inline-grid; place-items: center; border-radius: calc(var(--s) * 0.3);
   background: linear-gradient(155deg, color-mix(in oklab, var(--c), #fff 22%), var(--c) 60%, color-mix(in oklab, var(--c), #000 25%));
@@ -12,12 +12,12 @@ img.face.pic { display: inline-block; object-fit: cover; background: var(--card2
 .rt-head .face { transition: transform 0.3s cubic-bezier(.3, 1.6, .5, 1); }
 .rt:hover .rt-head .face { transform: rotate(-6deg) scale(1.06); }
 
-/* Hinweis, wenn die Anmeldung aus ist */
+/* Notice when sign-up is off */
 .mem-off { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; color: var(--fg2); background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); padding: 9px 12px; border-radius: var(--r-ctl); }
 .mem-off .ic { flex: none; margin-top: 3px; color: var(--warn); }
 .mem-off b { font-weight: 600; }
 
-/* Überblick: alle Gesichter in einer Reihe */
+/* Overview: all faces in one row */
 .mem-day { padding-bottom: 14px; }
 .mem-row { display: flex; flex-wrap: wrap; gap: 14px; padding: 12px 2px 0; }
 .mem-dot { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 44px; animation: rt-pop 0.45s cubic-bezier(.3, 1.6, .5, 1) backwards; animation-delay: calc(0.15s + var(--k, 0) * 45ms); }
@@ -25,7 +25,7 @@ img.face.pic { display: inline-block; object-fit: cover; background: var(--card2
 .mem-dot.pending .face { filter: saturate(0.2); opacity: 0.6; }
 .mem-dot.pending em { color: var(--dim); }
 
-/* Karte */
+/* Card */
 .mem .rt-name small.mem-mail { font: 400 12.5px var(--ui); letter-spacing: 0; text-transform: none; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mem-name { text-align: left; padding: 0; min-width: 0; }
 .mem-name b { display: block; font-size: 15px; font-weight: 600; letter-spacing: -0.012em; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -42,27 +42,27 @@ img.face.pic { display: inline-block; object-fit: cover; background: var(--card2
 .mem .rt-foot .btn.danger { padding: 3px 9px; font-size: 12.5px; }
 .mem .mini:disabled { opacity: 0.3; }
 
-/* Leerer Zustand */
+/* Empty state */
 .mem-icon { color: var(--on-signal); }
 .mem-icon .ic { stroke-width: 2.2; }
 .mem-tpls { width: min(620px, 100%); }
 
-/* Teammenü: kleine Gesichter */
+/* Team menu: small faces */
 .wsm-faces { display: inline-flex; align-items: center; margin-left: auto; }
 .wsm-item > .wsm-faces { flex: none; }
 .wsm-faces .face { margin-left: -5px; box-shadow: 0 0 0 2px var(--card); }
 .wsm-faces small { margin-left: 5px; font-family: var(--mono); font-size: 11px; }
 
-/* Chat: wer aus dem Team den Auftrag gegeben hat */
+/* Chat: who on the team gave the task */
 .msg.me .msg-by { align-self: flex-end; font-size: 11.5px; color: var(--dim); margin: 0 4px -2px; }
 
-/* Einstellungen › Teams: Leitung wählen (settings.tsx) */
+/* Einstellungen › Teams: pick the lead (settings.tsx) */
 .boxlist .box-lead { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; min-width: 0; }
 @media (max-width: 560px) {
   .boxlist li { flex-wrap: wrap; }
   .boxlist .box-lead { order: 5; width: 100%; padding-left: 28px; }
 }
 
-/* Tresor für Mitglieder (vault.tsx): Zeilen sind nur zum Ansehen, also kein Klick-Hover */
+/* Vault for members (vault.tsx): rows are view-only, so no click hover */
 div.vault-row { cursor: default; }
 div.vault-row:hover { background: none; }

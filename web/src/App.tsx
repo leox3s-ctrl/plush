@@ -49,7 +49,7 @@ function useRoute() {
     const f = () => {
       const n = location.hash || '#/', p = cur.current;
       cur.current = n;
-      // iPhone (schmal): Seitenwechsel schieben wie in iOS (View Transitions, g2-mobile.css). Breit und ohne Unterstützung sofort.
+      // iPhone (narrow): page changes slide like in iOS (View Transitions, g2-mobile.css). Wide and without support: instant.
       const html = document.documentElement;
       const vt = (document as unknown as { startViewTransition?: (cb: () => void) => { finished: Promise<void> } }).startViewTransition;
       const kind = !takeQuiet() && html.classList.contains('g2m') && vt && !matchMedia('(prefers-reduced-motion: reduce)').matches ? navKind(parts(p), parts(n)) : null;
@@ -65,7 +65,7 @@ function useStoredFlag(key: string, def: boolean): [boolean, (v: boolean) => voi
   const [v, setV] = useState(() => { try { const x = localStorage.getItem(key); return x === null ? def : x === '1'; } catch { return def; } });
   return [v, (n) => { setV(n); try { localStorage.setItem(key, n ? '1' : '0'); } catch {} }];
 }
-/** Seiten, die die App kennt; alles andere führt zu den Chats. */
+/** Pages the app knows; everything else leads to the chats. */
 const KNOWN = new Set(['team', 'verwaltung', 'arbeit', 'home', 'tasks', 'activity', 'groups', 'a', 'g', 'chats', 'inbox', 'routines', 'mitglieder', 'brain', 'runs', 'connections', 'settings', 'provider', 'freiraum', 'autopilot', 'vault']);
 const STATUS: Record<Status, string> = { running: t('arbeitet'), waiting: t('wartet auf dich'), idle: t('bereit') };
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
@@ -113,13 +113,13 @@ export function App() {
   const s = useStore();
   const offline = useOffline();
   const hashRoute = useRoute();
-  /* Schmal (iPhone): Startseite ist die Chatliste (home.tsx) statt der Seitenleiste, wie in der Rerun-App. */
+  /* Narrow (iPhone): the home page is the chat list (home.tsx) instead of the sidebar, like in the Rerun app. */
   const narrow = useNarrow();
   const bare = !location.hash || location.hash === '#/';
-  /* Ohne Adresse gleich den Chat mit der Koordination zeigen (schmal: die Chatliste), statt kurz eine leere Seite zu zeigen (die Adresse folgt per Effekt). */
+  /* Without an address, show the chat with the coordinator right away (narrow: the chat list) instead of briefly showing an empty page (the address follows via an effect). */
   const raw = bare ? [narrow ? 'chats' : 'home'] : hashRoute;
-  /* Breit: frühere Seiten (#/inbox, #/routines, #/settings/… ) öffnen die Verwaltung über dem Chat; die Adresse wird per Effekt ersetzt. */
-  /* Frühere Adressen der Arbeit (auch #/verwaltung/aufgaben) führen auf die Arbeitsseiten (#/arbeit/<bereich>). */
+  /* Wide: older pages (#/inbox, #/routines, #/settings/… ) open the admin window over the chat; the address is replaced via an effect. */
+  /* Older work addresses (including #/verwaltung/aufgaben) lead to the work pages (#/arbeit/<bereich>). */
   const old = !narrow ? (raw[0] === 'verwaltung' && ARBEIT_IDS.has(raw[1] ?? '') ? [raw[1]!, raw[2]] as [string, string?] : legacyRoute(raw[0], raw[1])) : null;
   const oldBase = old && ARBEIT_IDS.has(old[0]) ? 'arbeit' : 'verwaltung';
   const [route0, arg0, sub0] = (old ? [oldBase, old[0], old[1]] : raw) as (string | undefined)[] as [string, string?, string?];
@@ -127,25 +127,25 @@ export function App() {
   const hiring = route0 === 'hire';
   /* #/g/new opens the group dialog the same way. */
   const grouping = route0 === 'g' && arg0 === 'new';
-  /* #/verwaltung/<bereich> liegt als Fenster über dem, was vorher offen war (breit). */
+  /* #/verwaltung/<bereich> sits as a window over whatever was open before (wide). */
   const managing = !narrow && route0 === 'verwaltung';
   const behind = useRef<string[]>([narrow ? 'chats' : 'home']);
   if (!hiring && !grouping && !managing) behind.current = raw;
   const [route, arg, sub] = hiring || grouping || managing ? behind.current : [route0, arg0, sub0];
-  /* Vorherige Seite (schmal: Ziel des Zurück-Pfeils eines Laufs, der aus Chat, Aufgaben oder Aktivität geöffnet wurde). */
+  /* Previous page (narrow: where the back arrow of a run goes when it was opened from chat, tasks or activity). */
   const here = useRef(''); const prevRoute = useRef('');
   { const cur = [route, arg, sub].filter(Boolean).join('/'); if (cur !== here.current) { prevRoute.current = here.current; here.current = cur; } }
   useEffect(() => { if (old) location.replace(`#/${oldBase}/${old[0]}${old[1] ? '/' + old[1] : ''}`); }, [old?.[0], old?.[1]]);
-  // Die Hülle der breiten Ansicht setzt ihre Farben auf <html>, damit auch Dialoge außerhalb der App sie bekommen.
-  // Seit dem g2-Umbau fürs iPhone tragen beide Ansichten die g2-Farben; schmal kommt .g2m dazu (g2-mobile.css).
+  // The wide view's shell puts its colours on <html> so dialogs outside the app get them too.
+  // Since the g2 rework for iPhone, both views use the g2 colours; narrow adds .g2m (g2-mobile.css).
   useEffect(() => { const h = document.documentElement.classList; h.add('g2'); h.toggle('g2m', narrow); }, [narrow]);
   const [nav, setNav] = useState(false);
   const [pal, setPal] = useState(false);
   const [msg, setMsg] = useState<ToastT | null>(null);
   const [keys, setKeys] = useState(false);
   const [wsm, setWsm] = useState(false);
-  const [tm, setTm] = useState(false); // breit: Plush-Menü oben am Logo
-  // Breit: Seitenleiste einklappbar (⌘\\), pro Browser gemerkt.
+  const [tm, setTm] = useState(false); // wide: Plush menu at the logo up top
+  // Wide: sidebar can be collapsed (⌘\\), remembered per browser.
   const [sideOn, setSideOnRaw] = useStoredFlag('tw-g2-side', true);
   const sideRef = useRef(sideOn); sideRef.current = sideOn;
   const setSideOn = (v: boolean | ((x: boolean) => boolean)) => setSideOnRaw(typeof v === 'function' ? v(sideRef.current) : v);
@@ -156,15 +156,15 @@ export function App() {
     const f = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPal((p) => !p); }
       if (e.key === 'Escape') { setPal(false); setNav(false); }
-      // Breit: ⌘\ klappt die Seitenleiste, ⌘, öffnet die Einstellungen in der Verwaltung.
+      // Wide: ⌘\ collapses the sidebar, ⌘, opens the settings in the admin window.
       if ((e.metaKey || e.ctrlKey) && e.key === '\\' && !matchMedia(NARROW).matches) { e.preventDefault(); setSideOn((v) => !v); }
       if ((e.metaKey || e.ctrlKey) && e.key === ',' && !matchMedia(NARROW).matches) { e.preventDefault(); go('verwaltung/allgemein'); }
     };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   }, []);
   useEffect(() => setNav(false), [route, arg, sub]);
-  // Schmal (iPhone): Tippen auf einen Chat in der Seitenleiste klappt sie ein, auch wenn es der schon offene Chat ist
-  // (dann ändert sich die Adresse nicht). Gilt für Agenten, Gruppen, die Koordination und Gespräche im Baum.
+  // Narrow (iPhone): tapping a chat in the sidebar collapses it, even if it is the chat that is already open
+  // (the address doesn't change then). Applies to agents, groups, the coordinator and conversations in the tree.
   useEffect(() => {
     if (!nav) return;
     const f = (e: MouseEvent) => { if ((e.target as Element | null)?.closest?.('.side .agent, .side .cc-main, .side .thr-main')) setNav(false); };
@@ -176,26 +176,26 @@ export function App() {
   const seenMap = seenNow();
   const newCount = !s ? 0 : s.agents.reduce((n, a) => n + (agent?.id === a.id ? 0 : unreadOf(s, seenMap, a.id)), 0) + (s.groups ?? []).reduce((n, g) => n + (route === 'g' && arg === g.id ? 0 : groupUnread(s, seenMap, g)), 0) + s.approvals.filter((a) => a.status === 'open').length;
   useAlerts(s, newCount);
-  // iPhone-App (ios/): Mitteilungen, Zahl am Symbol und Dynamic Island. Auf dem Mac macht das die Menüleiste.
+  // iPhone app (ios/): notifications, badge count on the icon and Dynamic Island. On the Mac the menu bar does this.
   useNativeSync(s, offline, inIOS);
-  // iPhone: vom linken Rand zurückwischen, die vorige Seite liegt dabei schon darunter (g2-mobile.tsx).
+  // iPhone: swipe back from the left edge, with the previous page already lying underneath (g2-mobile.tsx).
   const swipeTab = tabOf(route, arg);
   const swipe = useSwipeBack(narrow && !swipeTab && !hiring && !grouping && !!s, backOf(route, arg, sub, prevRoute.current), route + '/' + (arg ?? ''));
-  /* Wer sich neu registriert hat, richtet zuerst ein (onboarding.tsx): eigener Bildschirm vor der App. */
+  /* Anyone who just signed up goes through setup first (onboarding.tsx): its own screen before the app. */
   const setup = useSetupNeeded(s);
-  // Ohne Adresse öffnet Plush den Chat mit der Koordination.
+  // Without an address, Plush opens the chat with the coordinator.
   useEffect(() => { if (s && (!location.hash || location.hash === '#/')) location.replace(matchMedia(NARROW).matches ? '#/chats' : '#/home'); }, [!!s]);
-  // Unbekannte Adressen (auch die frühere Werkstatt, #/werkstatt) und gelöschte Agenten oder Gruppen führen zu den Chats.
+  // Unknown addresses (including the former Werkstatt, #/werkstatt) and deleted agents or groups lead to the chats.
   const lost = !!s && !bare && !hiring && !grouping && (!KNOWN.has(route) || (route === 'a' && !agent) || (route === 'g' && !s.groups?.some((g) => g.id === arg)) || (route === 'arbeit' && !ARBEIT_IDS.has(arg ?? '')) || (managing && !VW_IDS.has(arg0 ?? '')));
   useEffect(() => { if (lost) location.replace(managing ? '#/verwaltung/allgemein' : route === 'arbeit' ? '#/arbeit/postfach' : '#/chats'); }, [lost]);
-  // Die Chatliste gibt es nur schmal; im breiten Fenster führt #/chats zur Koordination (z. B. nach dem Drehen eines Tablets).
+  // The chat list only exists when narrow; in a wide window #/chats leads to the coordinator (e.g. after rotating a tablet).
   useEffect(() => { if (s && !narrow && route === 'chats') location.replace('#/home'); }, [narrow, route, !!s]);
   if (!s) return <div className="boot"><AppMark size={52} /><p>{offline ? t('Der Server ist gerade nicht erreichbar. Plush verbindet sich automatisch neu.') : t('Plush startet …')}</p></div>;
   const toastEl = msg && <div className="toast" role="status" key={msg.id}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>{t('Rückgängig')}</button>}</div>;
   if (setup) { document.title = t('Plush einrichten'); return <><Setup s={s} />{toastEl}</>; }
   document.title = newCount ? t('({n}) Plush', { n: newCount }) : t('Plush');
   let view: ReactNode;
-  // Schmal ist die Chatliste die Startseite, auch unter #/home (z. B. nach dem Verkleinern des Fensters).
+  // When narrow, the chat list is the home page, also under #/home (e.g. after shrinking the window).
   const home = narrow && (route === 'chats' || route === 'home');
   if (home) view = <Home s={s} menuOpen={wsm} onMenu={() => setWsm(!wsm)} />;
   else if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : sub === 'screen' && agent.tools.includes('computer') ? 'screen' : 'chat'} thread={sub && sub !== 'setup' && sub !== 'screen' ? sub : undefined} key={agent.id} />;
@@ -209,11 +209,11 @@ export function App() {
   else if (route === 'brain') view = <Brain s={s} />;
   else if (route === 'runs') view = <Runs s={s} id={arg} key={arg ?? 'list'} />;
   else if (route === 'connections') view = <Connections s={s} focus={arg} />;
-  // Freiraum lebt in den Einstellungen; alte Adressen (#/freiraum, #/autopilot) führen dorthin.
+  // Freiraum lives in the settings; old addresses (#/freiraum, #/autopilot) lead there.
   else if (route === 'settings' || route === 'provider' || route === 'freiraum' || route === 'autopilot') view = <Settings s={s} section={route === 'provider' ? 'modelle' : route === 'freiraum' || route === 'autopilot' ? 'freiraum' : arg} onKeys={() => setKeys(true)} models={<Provider s={s} />} freiraum={<Freiraum s={s} />} />;
   else if (route === 'vault') view = <Vault s={s} />;
   else if (route === 'arbeit') view = <VwPage s={s} sec={arg ?? 'postfach'} arg={sub} onKeys={() => setKeys(true)} />;
-  // Schmal gibt es kein Verwaltungsfenster: #/verwaltung/<bereich> zeigt den Bereich als eigene Seite.
+  // Narrow has no admin window: #/verwaltung/<bereich> shows the section as its own page.
   else if (route === 'verwaltung') view = <VwPage s={s} sec={arg ?? 'allgemein'} arg={sub} onKeys={() => setKeys(true)} />;
   else view = <MHome s={s} menu={wsm} onMenu={() => setWsm(!wsm)} />;
   if (!narrow) {
@@ -244,13 +244,13 @@ export function App() {
       </div>
     );
   }
-  /* Schmal (iPhone): g2-Hülle mit drei Reitern unten (g2-mobile.tsx). */
+  /* Narrow (iPhone): g2 shell with three tabs at the bottom (g2-mobile.tsx). */
   const tab = tabOf(route, arg);
   const onMenu = () => setWsm(!wsm);
   /*
-   * Reiter-Seite (Chats, Team) als feste Unterlage: Sie bleibt gebaut, solange du in einem Chat darüber bist,
-   * und ist nach dem Zurückwischen einfach wieder die Seite. Vorher lag beim Wischen eine Kopie darunter, die
-   * danach weggeworfen und neu gebaut wurde (mit allen Einblend-Animationen): kurzer Stillstand mit Ruckeln.
+   * Tab page (Chats, Team) as a fixed underlay: it stays mounted while you are in a chat on top of it,
+   * and after swiping back it simply is the page again. Before, swiping put a copy underneath that was
+   * thrown away afterwards and rebuilt (with all its fade-in animations): a brief freeze with stutter.
    */
   const backTo = backOf(route, arg, sub, prevRoute.current);
   const onBase = home || route === 'team';
@@ -271,7 +271,7 @@ export function App() {
             {!onBase && <div className="m-shade" ref={swipe.shade} />}
           </div>
         ) : (
-          // Andere Ziele (Liste, Einstellungen): beim Wischen nur eine leere, abgedunkelte Unterlage statt einer falschen Seite.
+          // Other targets (list, settings): while swiping, only an empty, dimmed underlay instead of the wrong page.
           <div className="m-under" ref={swipe.under} aria-hidden="true" key="base"><div className="m-shade" ref={swipe.shade} /></div>
         )}
         {mview && <div className="m-top" ref={swipe.top}>{mview}</div>}
@@ -289,7 +289,7 @@ export function App() {
   );
 }
 
-/** Ein Bereich der Verwaltung: bettet die bestehenden Seiten ein. */
+/** One section of the admin window: embeds the existing pages. */
 const SET_SEC: Record<string, string> = { allgemein: 'team', profil: 'profil', darstellung: 'darstellung', modelle: 'modelle', freiraum: 'freiraum', benachrichtigungen: 'benachrichtigungen', daten: 'daten', desktop: 'desktop', handy: 'handy', claude: 'claude' };
 function VwPage({ s, sec, arg, onKeys }: { s: State; sec: string; arg?: string; onKeys: () => void }) {
   switch (sec) {
@@ -318,10 +318,10 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
     const last = [...s.messages].reverse().find((m) => m.agentId === a.id && m.from !== 'system' && !m.groupId);
     const sub = st === 'running' ? currentStep(s, a.id) ?? t('arbeitet …') : st === 'waiting' ? t('wartet auf dich') : last ? last.text.replace(/\[\[Antworten:[^\]]*\]\]/g, '').replace(/[#*`>\n]+/g, ' ').slice(0, 80) : a.role;
     const here = route === 'a' && arg === a.id;
-    // Im Chat mit einem Agenten lenkt die Vorschau der anderen ab: dort nur Name und Zustand (arbeitet, wartet), kein Nachrichtentext.
+    // In a chat with an agent, previews of the others are distracting: only name and state there (working, waiting), no message text.
     const quiet = route === 'a' && !here && st === 'idle';
     const unread = here ? 0 : unreadOf(s, seen, a.id);
-    // Wartet hier eine Freigabe oder Frage, führt der Klick in das Gespräch, in dem sie steht.
+    // If an approval or question is waiting here, the click leads into the conversation it is in.
     const mine = asks.filter((x) => x.a.agentId === a.id);
     const to = mine.length && !(s.threads ?? []).find((t) => t.id === mine[0].threadId)?.main ? `a/${a.id}/${mine[0].threadId}` : 'a/' + a.id;
     const label = mine.length ? tn(mine.length, '{name}, {n} wartet auf dich', '{name}, {n} warten auf dich', { name: a.name }) : unread ? t('{name}, {n} neu', { name: a.name, n: unread }) : undefined;
@@ -339,25 +339,25 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
           {!a.isChief && <button className="mini danger" title={t('Löschen')} aria-label={t('{name} löschen', { name: a.name })} onClick={() => { if (here) go(chief ? 'a/' + chief.id : 'chats'); softDelete(a.id, `/agents/${a.id}`, `„${a.name}“`); }}><Icon n="trash" size={15} /></button>}
         </span>
       </div>
-      {/* Gespräche des offenen Agenten hängen als Baum direkt darunter. */}
+      {/* Conversations of the open agent hang directly below it as a tree. */}
       {here && <ThreadTree s={s} agent={a} current={threadsOf(s, a.id).find((t) => t.id === openThread)?.id ?? threadsOf(s, a.id)[0].id} />}
       </Fragment>
     );
   };
   const chief = s.agents.find((a) => a.isChief);
   const team = s.agents.filter((a) => !a.isChief && !gone(a.id));
-  // Keine Abschnitte: Angeheftete oben, danach alle anderen. Der Name des Bots reicht als Beschriftung.
+  // No sections: pinned ones on top, then all the others. The bot's name is enough as a label.
   const list = [...team.filter((a) => a.pinned), ...team.filter((a) => !a.pinned)];
   const connWarn = s.connectors.some((c) => (c.status ?? 'ready') !== 'ready');
   const activeRoutines = s.routines.filter((r) => r.enabled).length;
   const me = useMe(s);
   return (
     <aside className="side">
-      {/* Ein Kopf: dein Profilbild öffnet das Menü mit Profil und Plush, die Suche direkt darunter. */}
+      {/* One header: your profile picture opens the menu with profile and Plush, search right below it. */}
       <div className="side-top">
         <button className={'brand' + (menu ? ' on' : '')} onClick={onMenu} aria-haspopup="menu" aria-expanded={menu} title={t('Profil und Plush')}><span className="brand-mark"><Face m={me} size={28} /></span><b className="grow">{s.settings.workspace}</b>{connWarn && !menu ? <i className="dot warn" title={t('Eine Verbindung braucht eine Anmeldung')} /> : null}<Icon n="chev" size={14} /></button>
         <button className="nav search" onClick={onSearch}><Icon n="search" /><span>{t('Suchen …')}</span><kbd>⌘K</kbd></button>
-        {/* Direktzugriff oben: drei kleine Kacheln unter der Suche. */}
+        {/* Quick access at the top: three small tiles below the search. */}
         <nav className="side-tiles" aria-label={t('Direktzugriff')}>
           {([
             ['connections', 'plug', t('Verbindungen'), connWarn ? <i className="dot warn" title={t('Eine Verbindung braucht eine Anmeldung')} /> : null],
@@ -369,10 +369,10 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
             </button>))}
         </nav>
       </div>
-      {/* Darunter nur die Chats. Was dich braucht, zeigt ein Badge am Chat; Automationen, Mitglieder, Wissen und Aktivität stehen im Team-Menü. */}
+      {/* Below that, only the chats. What needs you is shown as a badge on the chat; automations, members, knowledge and activity are in the team menu. */}
       {chief && <ChiefCard s={s} chief={chief} here={route === 'a' && arg === chief.id} unread={route === 'a' && arg === chief.id ? 0 : unreadOf(s, seen, chief.id)} mine={asks.filter((x) => x.a.agentId === chief.id)} />}
       {chief && route === 'a' && arg === chief.id && <ThreadTree s={s} agent={chief} current={threadsOf(s, chief.id).find((t) => t.id === openThread)?.id ?? threadsOf(s, chief.id)[0].id} />}
-      {/* Keine Überschriften: nur die Bots mit Namen, „Agent einstellen“ steht leise am Ende. */}
+      {/* No headings: just the bots with names, „Agent einstellen“ sits quietly at the end. */}
       <div className="team">
         {list.map(row)}
         <button className="side-add" onClick={() => go('hire')}><Icon n="plus" size={14} /><span>{t('Agent einstellen')}</span></button>
@@ -382,8 +382,8 @@ function Sidebar({ s, route, arg, sub, onSearch, menu, onMenu }: { s: State; rou
   );
 }
 
-/* Die Koordination als feste Karte oben in der Seitenleiste: Tür zum Team, mit dem Zustand des ganzen Teams.
-   Ersetzt den früheren Team-Puls unten. */
+/* The coordinator as a fixed card at the top of the sidebar: the door to the team, with the state of the whole team.
+   Replaces the former team pulse at the bottom. */
 function ChiefCard({ s, chief, here, unread, mine }: { s: State; chief: AgentT; here: boolean; unread: number; mine: { a: ApprovalT; threadId: string }[] }) {
   const gone = usePending();
   const st = statusOf(s, chief.id);
@@ -393,7 +393,7 @@ function ChiefCard({ s, chief, here, unread, mine }: { s: State; chief: AgentT; 
   const tone = open ? 'warn' : busy ? 'live' : 'ok';
   const head = [open ? tn(open, '{n} wartet auf dich', '{n} warten auf dich') : '', busy ? tn(busy, '{n} arbeitet', '{n} arbeiten') : ''].filter(Boolean).join(' · ') || t('Alle bereit');
   const to = mine.length && !(s.threads ?? []).find((t) => t.id === mine[0].threadId)?.main ? `a/${chief.id}/${mine[0].threadId}` : 'a/' + chief.id;
-  // Öffnet die Schnell-Eingabe: der Text geht in den Chat, in den du zuletzt geschrieben hast.
+  // Opens the quick input: the text goes to the chat you last wrote in.
   const [quick, setQuick] = useState(false);
   return (
     <div className={'chief-card ' + tone + (here ? ' on' : '')}>
@@ -454,7 +454,7 @@ function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'c
   const th = threads.find((t) => t.id === thread) ?? threads[0];
   useEffect(() => { if (thread && s.threads && !s.threads.some((t) => t.id === thread)) go('a/' + agent.id); }, [thread, s.threads?.length]);
   const st = statusOf(s, agent.id);
-  // Schmal (iPhone) gibt es keine Seitenleiste mit dem Gesprächsbaum: ein Knopf im Kopf öffnet die Gespräche und „Neues Gespräch“.
+  // Narrow (iPhone) has no sidebar with the conversation tree: a button in the header opens the conversations and „Neues Gespräch“.
   const narrow = useNarrow();
   const [convos, setConvos] = useState(false);
   useEffect(() => { setConvos(false); rememberThread(agent.id, th.id); }, [th.id]);
@@ -481,20 +481,20 @@ function AgentView({ s, agent, tab, thread }: { s: State; agent: AgentT; tab: 'c
           </div>
         </div>
       )}
-      {/* Details öffnen sich als Panel rechts neben dem Chat; die Gespräche stehen links unter dem Agenten. */}
+      {/* Details open as a panel to the right of the chat; the conversations are on the left under the agent. */}
       {tab === 'screen' ? <Suspense fallback={null}><Screen s={s} agent={agent} /></Suspense>
         : <div className={'agent-body' + (tab === 'setup' ? ' with-panel' : '')}><div className="agent-chat"><Chat s={s} agent={agent} threadId={th.id} key={th.id} /></div>{tab === 'setup' && <AgentPanel s={s} agent={agent} close={() => setTab('chat')} key={agent.id} />}</div>}
     </div>
   );
 }
 
-/** Leitstand im Kopf jedes Agenten-Chats: das Team mit Zustand, ein Tipp wechselt zum jeweiligen Chat.
- *  Bei der Koordination stehen die anderen Agenten, bei allen anderen das ganze Team mit der Koordination vorn; der offene Agent ist markiert. */
+/** Control strip in the header of every agent chat: the team with its state, a tap switches to that chat.
+ *  For the coordinator it shows the other agents, for everyone else the whole team with the coordinator first; the open agent is marked. */
 function Crew({ s, here }: { s: State; here: AgentT }) {
   const gone = usePending();
   const cur = useRef<HTMLButtonElement>(null);
   const team = s.agents.filter((a) => !gone(a.id) && !(here.isChief && a.isChief)).sort((a, b) => Number(b.isChief) - Number(a.isChief));
-  // Auf schmalen Bildschirmen scrollt die Leiste seitlich: den offenen Agenten sichtbar machen.
+  // On narrow screens the strip scrolls sideways: bring the open agent into view.
   useEffect(() => { cur.current?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [here.id]);
   if (team.length < (here.isChief ? 1 : 2)) return null;
   return (
@@ -517,9 +517,9 @@ const KINDS: Opt[] = [
   { value: 'monthly', label: t('Am Monatsletzten') }, { value: 'hourly', label: t('Mehrmals am Tag') }, { value: 'webhook', label: t('Wenn eine App Bescheid gibt'), hint: 'Webhook' },
 ];
 type RoutineForm = { name: string; agentId: string; kind: string; weekday: string; time: string; prompt: string; every?: string; until?: string };
-/** Auswahl „Letzter Lauf“: rund um die Uhr oder einer der Starts der Reihe. */
+/** „Letzter Lauf“ choice: around the clock or one of the starts in the series. */
 const untilOpts = (time: string, every: number): Opt[] => [{ value: '', label: t('Rund um die Uhr') }, ...lastStarts(time, every).map((x) => ({ value: x, label: t('bis {t} Uhr', { t: x }) }))];
-/** Liegt ein Start im Zeitfenster der Automation? */
+/** Is a start inside the automation's time window? */
 const inWindow = (r: RoutineT, t: number) => { if (r.kind !== 'hourly' || !r.until) return true; const d = new Date(t), m = d.getHours() * 60 + d.getMinutes(); const [a, b] = r.time.split(':').map(Number); const [c, e] = r.until.split(':').map(Number); return m >= a * 60 + b && m <= c * 60 + e; };
 const EVERY: Opt[] = [1, 2, 3, 4, 6, 8, 12].map((n) => ({ value: String(n), label: n === 1 ? t('Jede volle Stunde') : t('Alle {n} Stunden', { n }) }));
 /** Ready-made routines for the empty page. `tool` picks a fitting agent if there is one. */
@@ -558,7 +558,7 @@ function Routines({ s }: { s: State }) {
   const blank: RoutineForm = { name: '', agentId: agents[0]?.id ?? '', kind: 'weekdays', weekday: '1', time: '07:00', prompt: '' };
   const [f, setF] = useState<RoutineForm | null>(null);
   const set = (k: keyof RoutineForm) => (v: string) => setF((x) => x && { ...x, [k]: v });
-  // Gegen Doppelklicks: Anlegen und „Jetzt ausführen“ schicken jeweils nur eine Anfrage.
+  // Against double clicks: creating and „Jetzt ausführen“ each send only one request.
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState<string | null>(null);
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -591,7 +591,7 @@ function Routines({ s }: { s: State }) {
     return s.runs.some((x) => (x.status === 'running' || x.status === 'waiting') && !!x.threadId && th.has(x.threadId));
   };
   const today = (new Date(now).getDay() + 6) % 7;
-  // Kompakte Karte im Grid, alles Weitere im Panel rechts (Klick auf die Karte).
+  // Compact card in the grid, everything else in the panel on the right (click the card).
   const [openId, setOpenId] = useState<string | null>(null);
   const toggle = (r: RoutineT) => act(call('PATCH', `/routines/${r.id}`, { enabled: !r.enabled }));
   const info = (r: RoutineT) => {
@@ -789,18 +789,18 @@ const BRAIN: Record<string, BrainKind> = {
   Regeln: { icon: 'shield', color: 'rose', hint: t('Was darf ein Agent nie tun, wofür braucht er immer ein Ja?'), starts: [t('Nie'), t('Nur mit meinem Ja'), t('Immer')] },
 };
 const SPARE = ['mint', 'teal', 'ember', 'lime', 'clay', 'slate'];
-// Die Grundseiten heißen je nach Sprache anders (Angebot / Offer …): beide Namen finden dieselbe Art.
+// The base pages have different names per language (Angebot / Offer …): both names find the same kind.
 const brainKind = (title: string, id: string): BrainKind => BRAIN[title] ?? BRAIN[Object.keys(BRAIN).find((k) => t(k) === title) ?? ''] ?? { icon: 'book', color: SPARE[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % SPARE.length] };
-// Erste Zeile mit echtem Inhalt; leere Gerüstzeilen wie „Preis:“ zählen nicht.
+// First line with real content; empty scaffold lines like „Preis:“ don't count.
 const snippet = (t: string) => t.split('\n').map((l) => l.trim().replace(/^[-*•]\s*/, '')).find((l) => l && !/^[^:]{1,40}:$/.test(l)) ?? '';
 
-/** Wissen im G2-Stil: erst die Seiten als ruhige Liste, ein Klick öffnet die Seite (#/arbeit/wissen/<id>). */
+/** Knowledge in G2 style: first the pages as a calm list, a click opens the page (#/arbeit/wissen/<id>). */
 function Brain({ s, id }: { s: State; id?: string }) {
   const gone = usePending();
   const pages = s.pages.filter((x) => !gone(x.id));
   const [adding, setAdding] = useState(false);
   const p = id ? pages.find((x) => x.id === id) : undefined;
-  // Unbekannte oder gerade gelöschte Seite: zurück zur Liste.
+  // Unknown or just-deleted page: back to the list.
   useEffect(() => { if (id && !p) location.replace('#/arbeit/wissen'); }, [id, !p]);
   const open = (pid: string) => go('arbeit/wissen/' + pid);
   const add = () => { setAdding(true); act(call('POST', '/pages', { title: t('Neue Seite') })).then((r: any) => r && open(r.id)).finally(() => setAdding(false)); };
@@ -840,7 +840,7 @@ function BrainDoc({ p, agents, canDelete, onDelete }: { p: State['pages'][number
   const k = brainKind(p.title, p.id);
   const [body, setBody] = useState(p.body);
   const [st, setSt] = useState<'saved' | 'dirty' | 'saving'>('saved');
-  // Wie eine Notion-Seite: formatiert lesen, ein Klick macht den Text bearbeitbar.
+  // Like a Notion page: read it formatted, a click makes the text editable.
   const [edit, setEdit] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
   const openEdit = () => { setEdit(true); requestAnimationFrame(() => { const el = ta.current; if (!el) return; el.focus(); el.setSelectionRange(el.value.length, el.value.length); }); };
@@ -848,7 +848,7 @@ function BrainDoc({ p, agents, canDelete, onDelete }: { p: State['pages'][number
   const latest = useRef(body);
   const saved = useRef(p.body);
   latest.current = body;
-  // Text von außen (z. B. ein übernommener Vorschlag) nur einspielen, solange hier nichts Ungespeichertes steht.
+  // Only bring in text from outside (e.g. an accepted suggestion) while nothing unsaved is here.
   useEffect(() => { if (st === 'saved') { saved.current = p.body; setBody(p.body); } }, [p.body]);
   useLayoutEffect(() => { const el = ta.current; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }, [body, edit]);
   const save = () => {
@@ -860,7 +860,7 @@ function BrainDoc({ p, agents, canDelete, onDelete }: { p: State['pages'][number
   };
   useEffect(() => () => { window.clearTimeout(timer.current); if (latest.current !== saved.current) call('PATCH', `/pages/${p.id}`, { body: latest.current }).catch(() => {}); }, []);
   const words = body.trim() ? body.trim().split(/\s+/).length : 0;
-  // Gliedern: ein Agent macht aus dem Fließtext Überschriften und Stichpunkte. Gilt sofort, rückgängig über die Meldung.
+  // Structure: an agent turns the running text into headings and bullet points. Applies immediately, undo via the notice.
   const [tidying, setTidying] = useState(false);
   const tidy = () => {
     if (tidying) return;
@@ -874,11 +874,11 @@ function BrainDoc({ p, agents, canDelete, onDelete }: { p: State['pages'][number
       toast(t('Neu gegliedert, der Inhalt ist derselbe.'), () => { setBody(before); latest.current = before; save(); });
     });
   };
-  // Steckbrief: ein Satz statt Eigenschaften-Tabelle.
+  // Profile: one sentence instead of a property table.
   const byAgent = p.updatedBy && p.updatedBy !== 'human' ? agents.find((a) => a.name === p.updatedBy) : undefined;
   const status = st === 'saving' ? t('Speichert …') : st === 'dirty' ? t('Nicht gespeichert') : !body.trim() ? t('Noch leer')
     : `${p.updatedBy === 'human' ? t('Von dir geändert') : p.updatedBy ? t('Von {name} ergänzt', { name: p.updatedBy }) : t('Geändert')}, ${ago(p.updatedAt)}`;
-  // Vorschläge mit Textstelle sitzen im Text, alle anderen hängen als neuer Absatz unten an.
+  // Suggestions with a text position sit in the text, all others are appended as a new paragraph at the bottom.
   const placed: typeof p.notes = [];
   let shown = body;
   for (const n of p.notes) {
@@ -1015,12 +1015,12 @@ function Provider({ s }: { s: State }) {
     ANTHROPIC_API_KEY: t('deinen Schlüssel'), ANTHROPIC_AUTH_TOKEN: t('Bearer-Token'), CLAUDE_CODE_OAUTH_TOKEN: t('Abo-Token') };
   const shown = modelShown(s);
   const model = modelsOf(s).find((m) => m.id === shown)?.label ?? shown;
-  /* Oben steht der Anbieter des Standard-Modells: Claude oder einer der weiteren. */
+  /* At the top is the provider of the default model: Claude or one of the others. */
   const epOf = shown.startsWith('@') ? (p.endpoints ?? []).find((e) => shown.startsWith(`@${e.id}:`)) : undefined;
   const providerName = epOf ? epOf.name : 'Claude';
   const openClaude = (mode?: ClaudeMode) => window.dispatchEvent(new CustomEvent('pv-claude', { detail: mode }));
-  /* Echter Stand statt „bereit“: beim Öffnen und nach jeder Änderung am Anbieter. Der Server merkt sich das Ergebnis
-     (auch aus echten Läufen), deshalb kostet nicht jedes Öffnen einen Modell-Aufruf. fresh erzwingt einen neuen Test. */
+  /* Real status instead of „bereit“: on opening and after every change to the provider. The server remembers the result
+     (also from real runs), so not every opening costs a model call. fresh forces a new test. */
   const seq = useRef(0);
   const check = (fresh = false) => {
     const n = ++seq.current;
@@ -1033,7 +1033,7 @@ function Provider({ s }: { s: State }) {
   const runTest = () => check(true);
   const state = test === 'run' ? 'run' : test ? (test.ok ? 'ok' : 'bad') : 'idle';
   const bad = test && test !== 'run' && !test.ok ? test : null;
-  /* Was bei einem Fehler hilft, je nach Anbieter. null: kein Anmeldeproblem (z. B. Limit erreicht), dann nur die Meldung. */
+  /* What helps with an error, depending on the provider. null: not a login problem (e.g. limit reached), then just the message. */
   const help: { title: string; text: string; steps?: ReactNode[]; act: string; run: () => void } | null = !bad ? null
     : modelShown(s).startsWith('@') ? { title: bad.auth ? t('Der Anbieter nimmt die Anmeldung nicht an.') : t('Der Anbieter antwortet nicht wie erwartet.'),
         text: bad.auth ? t('Prüf den Schlüssel und ob er als x-api-key oder Bearer-Token gehen muss.') : t('Prüf die Adresse (ohne /v1/messages), ob der Dienst läuft und ob es die Modell-ID dort gibt.'),

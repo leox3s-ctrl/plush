@@ -1,17 +1,17 @@
 /**
- * LinkedIn-Konto: Anmeldung mit E-Mail und Passwort wie auf linkedin.com/login, danach der Code, den LinkedIn
- * per E-Mail (oder SMS / Authenticator-App) schickt, oder die Bestätigung in der LinkedIn-App.
+ * LinkedIn account: sign-in with e-mail and password as on linkedin.com/login, then the code LinkedIn
+ * sends by e-mail (or SMS / authenticator app), or the confirmation in the LinkedIn app.
  *
- * - Das Passwort geht nur an linkedin.com (dort im Browser-Verfahren mit LinkedIns Schlüssel verschlüsselt) und wird
- *   nirgends gespeichert. Übrig bleibt nur das Sitzungs-Cookie, das dann wie ein eingefügtes behandelt wird.
- * - Zwischen Passwort und Code liegt der Zwischenstand nur im Speicher (10 Minuten), nie auf der Platte.
- * - Captchas oder unbekannte Sicherheitsseiten löst Plush nicht: Dann bricht die Anmeldung ab und der Weg über
- *   das Cookie aus dem eigenen Browser bleibt.
+ * - The password only goes to linkedin.com (encrypted there with LinkedIn's key, as the browser does it) and is
+ *   stored nowhere. All that remains is the session cookie, which is then treated like a pasted one.
+ * - Between password and code the intermediate state lives only in memory (10 minutes), never on disk.
+ * - Plush doesn't solve captchas or unknown security pages: then the sign-in aborts and the route via
+ *   the cookie from your own browser remains.
  *
- * Ablauf (LinkedIns Web-Anmeldung, Stand Nov 2026; nachvollzogen anhand der Beschreibung im Projekt mautrix-linkedin):
- * GET /login → Anmelde-Aktion und Schlüssel aus den Seitendaten (window.__como_rehydration__) → POST an
- * /flagship-web/rsc-action/actions/server-request → Weiterleitung auf /feed (fertig) oder /checkpoint/… (Code-Seite)
- * → Formular mit dem Code absenden → /feed.
+ * Flow (LinkedIn's web sign-in, as of Nov 2026; reconstructed from the description in the mautrix-linkedin project):
+ * GET /login → sign-in action and key from the page data (window.__como_rehydration__) → POST to
+ * /flagship-web/rsc-action/actions/server-request → redirect to /feed (done) or /checkpoint/… (code page)
+ * → submit the form with the code → /feed.
  */
 import { constants, publicEncrypt, randomUUID } from 'node:crypto';
 import { t } from './i18n/index.ts';
@@ -32,7 +32,7 @@ export type LoginStep =
 export class LoginError extends Error {
   constructor(msg: string, public retry = false) { super(msg); }
 }
-// Erst beim Werfen übersetzen (Sprache hängt an der Anfrage).
+// Translate only when throwing (the language depends on the request).
 const ERR_DE = {
   net: 'LinkedIn ist gerade nicht erreichbar. Versuch es gleich noch einmal.',
   wrong: 'E-Mail oder Passwort stimmt nicht.',
@@ -90,7 +90,7 @@ function local(loc: string): string | null {
 }
 const isFeed = (p: string) => /^\/feed\/?(\?|$)/.test(p);
 
-// ---------------- Seitendaten ----------------
+// ---------------- Page data ----------------
 /** Every JSON value in the page's hydration data (React flight rows "id:json"). */
 export function hydration(html: string): any[] {
   const m = html.match(/<script[^>]*\bid="rehydrate-data"[^>]*>\s*window\.__como_rehydration__\s*=\s*([\s\S]*?)<\/script>/);
@@ -160,7 +160,7 @@ function passwordBody(p: Page, email: string, password: string) {
   return actionBody(p.action, states, p.screen);
 }
 
-// ---------------- Code-Seite ----------------
+// ---------------- Code page ----------------
 type Form = { via: 'email' | 'sms' | 'totp' | 'app'; action: string; fields: [string, string][] };
 const attr = (tag: string, n: string) => tag.match(new RegExp(`\\s${n}\\s*=\\s*"([^"]*)"`, 'i'))?.[1] ?? tag.match(new RegExp(`\\s${n}\\s*=\\s*'([^']*)'`, 'i'))?.[1];
 const unesc = (s = '') => s.replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -196,7 +196,7 @@ function completion(html: string): Page | null {
   return action ? { action, screen: 'com.linkedin.sdui.flagshipnav.login.Login', enc: null } : null;
 }
 
-// ---------------- Ablauf ----------------
+// ---------------- Flow ----------------
 type Flow = { jar: Jar; headers: Headers; path: string; form?: Form; at: number };
 const flows = new Map<string, Flow>();
 setInterval(() => { const now = Date.now(); for (const [k, f] of flows) if (now - f.at > TTL) flows.delete(k); }, 60_000).unref();
@@ -341,7 +341,7 @@ async function submitForm(key: string, f: Flow, fields: [string, string][]): Pro
     if (again && again.via === before.via) { Object.assign(f, { form: again, at: Date.now() }); throw new LoginError(ERR.code, true); }
     return fromPage(key, f, before.action, r);
   }
-  // 307/308 würden den Code noch einmal schicken: nie.
+  // 307/308 would send the code again: never.
   flows.delete(key);
   throw new LoginError(ERR.captcha);
 }

@@ -3,10 +3,10 @@ import { quick, parseJson } from './runtime.ts';
 import { CATALOG } from './catalog.ts';
 import { t, currentLang } from './i18n/index.ts';
 
-/* Einrichtung nach der Registrierung (web/src/onboarding.tsx): Aus den Angaben zum Business entsteht ein Vorschlag,
-   wie Plush dort hilft: Agenten, Automationen, Apps, Wissen und Freiraum. Gespeichert wird hier nichts;
-   die Oberfläche zeigt den Vorschlag und legt nur an, was der Mensch abhakt.
-   scope 'team': erste Einrichtung durch einen Admin. scope 'me': ein neues Mitglied in einem eingerichteten Team. */
+/* Setup after registration (web/src/onboarding.tsx): from the business details comes a proposal
+   for how Plush helps there: agents, automations, apps, knowledge and Freiraum. Nothing is saved here;
+   the UI shows the proposal and only creates what the human ticks.
+   scope 'team': first setup by an admin. scope 'me': a new member in a team that is already set up. */
 
 const str = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
 const list = (v: unknown, n: number, len = 80) => (Array.isArray(v) ? v : []).map((x) => str(x, len)).filter(Boolean).slice(0, n);
@@ -27,7 +27,7 @@ const input = (b: any): PlanInput => ({
   name: str(b?.name, 40), role: str(b?.role, 120), pain: str(b?.pain, 800),
 });
 
-/** Agenten ohne Verlauf: Vorlagen aus dem Start, die die Einrichtung entfernen darf, wenn sie nicht passen. */
+/** Agents without history: templates from the start that the setup may remove if they don't fit. */
 const untouched = (id: string) => !db.messages.some((m) => m.agentId === id) && !db.runs.some((r: any) => r.agentId === id) && !db.routines.some((r) => r.agentId === id);
 
 export async function plan(body: any) {

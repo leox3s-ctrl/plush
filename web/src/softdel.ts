@@ -4,7 +4,7 @@ import { act, toast } from './bus';
 import { tokenNow } from './auth';
 import { t, lang } from './i18n';
 
-/* Löschen mit Rückgängig: der Eintrag verschwindet sofort, die Anfrage geht erst nach ein paar Sekunden raus. */
+/* Delete with undo: the entry disappears right away, the request only goes out after a few seconds. */
 const pending = new Map<string, { timer: number; url: string }>();
 const pendSubs = new Set<() => void>();
 let pendVer = 0;
@@ -14,7 +14,7 @@ export function softDelete(id: string, url: string, what: string) {
   const fire = () => act(call('DELETE', url)).finally(() => { pending.delete(id); bump(); });
   pending.set(id, { timer: window.setTimeout(fire, 6000), url });
   bump();
-  // Aufrufer übergeben den Namen in deutschen Anführungszeichen („…“); auf Englisch “…”.
+  // Callers pass the name in German quotation marks („…“); in English “…”.
   const label = lang === 'en' ? what.replace(/^„(.*)“$/s, '“$1”') : what;
   toast(t('{what} gelöscht.', { what: label }), () => { const p = pending.get(id); if (p) { clearTimeout(p.timer); pending.delete(id); bump(); } });
 }

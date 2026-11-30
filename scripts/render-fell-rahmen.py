@@ -1,35 +1,35 @@
-"""Rendert einen Fellrahmen (Fellwurst um ein abgerundetes Rechteck) passend zu einer Karte, z. B. der Preiskarte.
+"""Renders a fur frame (a fur sausage around a rounded rectangle) matching a card, e.g. the pricing card.
 
-Aufruf:  blender -b -P scripts/render-fell-rahmen.py -- --w 760 --h 300 [--name breit] [--out scripts/fell-roh] [--samples 96]
-        --w/--h/--r = Kartengröße und Eckradius in CSS-px. 1 Welteinheit = 100 CSS-px, gerendert in doppelter Auflösung.
-        Das Bild ist um PAD px pro Seite größer als die Karte (im CSS: inset -PAD px, background-size 100% 100%).
-        Danach einfärben wie bei render-fell.py (load('fluffy-rahmen-<name>') in faerbe-fell.py).
+Usage:   blender -b -P scripts/render-fell-rahmen.py -- --w 760 --h 300 [--name breit] [--out scripts/fell-roh] [--samples 96]
+        --w/--h/--r = card size and corner radius in CSS px. 1 world unit = 100 CSS px, rendered at double resolution.
+        The image is PAD px larger than the card on each side (in CSS: inset -PAD px, background-size 100% 100%).
+        Then color it as with render-fell.py (load('fluffy-rahmen-<name>') in faerbe-fell.py).
 
-Nutzt Licht, Material und Haar-Erzeugung aus render-fell.py; nur Form, Fell-Länge und Kamera sind anders.
+Uses lights, material and hair generation from render-fell.py; only shape, fur length and camera differ.
 """
 import bpy, sys, os, math
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(HERE, 'render-fell.py')).read().replace('\nmain()\n', '\n')
-exec(compile(src, 'render-fell.py', 'exec'))  # holt reset, lights, materials, make_fur, set_grey, FURS, arg …
+exec(compile(src, 'render-fell.py', 'exec'))  # brings in reset, lights, materials, make_fur, set_grey, FURS, arg …
 
 OUT = arg('--out', 'scripts/fell-roh')
 NAME = arg('--name', 'breit')
 W, H, RAD = float(arg('--w', '760')) / 100, float(arg('--h', '300')) / 100, float(arg('--r', '16')) / 100
-OUT_OF = 0.12                       # Wurst-Mitte liegt 12 px außerhalb der Kartenkante, das Fell streift nur den Rand
-PAD = 0.45                          # Rand ums Rechteck im Bild (Welt), = 45 CSS-px
-R = 0.06                            # Wurst-Radius
+OUT_OF = 0.12                       # sausage center lies 12 px outside the card edge, the fur only brushes the border
+PAD = 0.45                          # margin around the rectangle in the image (world), = 45 CSS px
+R = 0.06                            # sausage radius
 AX, AZ = W / 2 + OUT_OF, H / 2 + OUT_OF
-C = RAD + OUT_OF                    # Eckradius der Wurst-Mittellinie
-SX, SZ = 2 * (AX - C), 2 * (AZ - C) # Länge der geraden Stücke
+C = RAD + OUT_OF                    # corner radius of the sausage center line
+SX, SZ = 2 * (AX - C), 2 * (AZ - C) # length of the straight pieces
 PER = 2 * SX + 2 * SZ + 2 * math.pi * C
 
 def path(s):
-    """Punkt und Außennormale (in X/Z) auf dem abgerundeten Rechteck, s in [0, PER)."""
+    """Point and outward normal (in X/Z) on the rounded rectangle, s in [0, PER)."""
     s = np.asarray(s, dtype=np.float64) % PER
     p = np.zeros((len(s), 2)); n = np.zeros((len(s), 2))
-    # Stücke gegen den Uhrzeigersinn: rechts, Ecke oben rechts, oben, Ecke oben links, links, …
+    # pieces counterclockwise: right, top-right corner, top, top-left corner, left, …
     segs = []
     for k in range(4):
         ang = k * math.pi / 2
@@ -57,7 +57,7 @@ def surface_points(n, rng, front_only=True):
     s = rng.random(n * 2) * PER
     th = rng.random(n * 2) * 2 * math.pi
     p2, n2 = path(s)
-    g = np.stack([np.cos(th) * n2[:, 0], np.sin(th), np.cos(th) * n2[:, 1]], -1)  # Y = zur Kamera hin negativ
+    g = np.stack([np.cos(th) * n2[:, 0], np.sin(th), np.cos(th) * n2[:, 1]], -1)  # Y = negative towards the camera
     keep = g[:, 1] < 0.55
     g = g[keep][:n]; p2 = p2[keep][:n]
     p = np.stack([p2[:, 0], np.zeros(len(p2)), p2[:, 1]], -1) + g * R
@@ -94,7 +94,7 @@ def main_rahmen():
     skin_tube(s, sk)
     f = dict(FURS[kind]); f['length'] *= 0.38
     area = PER * 2 * math.pi * R
-    f['count'] = int(260000 * area / 6.0); f['clumps'] = 3000  # mehr Büschel sprengt den Speicher der Zuordnung
+    f['count'] = int(260000 * area / 6.0); f['clumps'] = 3000  # more clumps blow up the memory of the assignment
     FURS[kind] = f
     make_fur(s, kind, hair, np.random.default_rng(11))
     set_grey(ramp, skp)

@@ -13,17 +13,17 @@ import { googleAccessToken } from './google.ts';
 import { t } from './i18n/index.ts';
 
 /**
- * E-Mail-Postfach per IMAP (lesen, sortieren, Entwürfe) und optional SMTP (senden).
+ * E-mail mailbox via IMAP (read, sort, drafts) and optionally SMTP (send).
  *
- * Das Passwort liegt in secrets.json unter mailPasswords, nicht bei den Verbindungs-Tokens:
- * connectorHeaders() schickt Tokens als Bearer-Header an die Adresse der Verbindung, das darf
- * mit einem Postfach-Passwort nie passieren. Das Modell sieht es nie; jede Ausgabe wird geschwärzt.
+ * The password lives in secrets.json under mailPasswords, not with the connection tokens:
+ * connectorHeaders() sends tokens as a Bearer header to the connection's address, and that must
+ * never happen with a mailbox password. The model never sees it; every output is redacted.
  *
- * Gmail per Google-Login (mail.oauth 'google', server/google.ts) hat kein Passwort: IMAP und SMTP melden sich
- * mit XOAUTH2 und einem Access-Token an, den google.ts bei Bedarf erneuert.
+ * Gmail via Google login (mail.oauth 'google', server/google.ts) has no password: IMAP and SMTP sign in
+ * with XOAUTH2 and an access token that google.ts renews when needed.
  *
- * Verbindungen laufen immer verschlüsselt: Port 993 mit TLS, jeder andere Port nur mit STARTTLS.
- * Gelöscht wird nichts. Wer aufräumen will, verschiebt in den Papierkorb.
+ * Connections are always encrypted: port 993 with TLS, any other port only with STARTTLS.
+ * Nothing gets deleted. Whoever wants to clean up moves things to the trash.
  */
 
 const TIMEOUTS = { connectionTimeout: 20_000, greetingTimeout: 15_000, socketTimeout: 60_000 };
@@ -236,7 +236,7 @@ export function mailTools(con: Connector, hooks: MailHooks) {
       ...(orig?.messageId ? { inReplyTo: orig.messageId, references: refs } : {}),
     };
     // Header lines end in two spaces: hard line breaks when the approval card renders the draft as Markdown.
-    // Steht auf der Freigabe-Karte, deshalb in der Sprache des Menschen.
+    // Shown on the approval card, so in the human's language.
     const head = [`**${t('Von:')}** ${sender(m)}`, `**${t('An:')}** ${to.join(', ')}`, cc.length ? `**Cc:** ${cc.join(', ')}` : '', bcc.length ? `**Bcc:** ${bcc.join(', ')}` : '',
       `**${t('Betreff:')}** ${subject || t('(ohne Betreff)')}`, files.length ? `**${t('Anhänge:')}** ${files.map((f) => f.filename).join(', ')}` : '', orig ? `**${t('Antwort auf:')}** ${parsedAddr(orig.from)}, „${short(orig.subject, 80)}“` : ''].filter(Boolean);
     const summary = `${head.join('  \n')}\n\n${String(a.body ?? '')}`;

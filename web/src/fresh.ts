@@ -1,12 +1,12 @@
 /**
- * Neue Version auf dem Server → offene Fenster laden sie von selbst (Mac-App, iPhone-App, Browser-Tabs).
+ * New version on the server → open windows load it by themselves (Mac app, iPhone app, browser tabs).
  *
- * Erkennung ohne Server-Endpunkt: app.html wird ohne Cache geholt und das Haupt-Skript verglichen
- * (/assets/main-<hash>.js). Ändert sich der Hash, gibt es einen neuen Build. Im Vite-Dev-Modus ist der Pfad
- * immer /src/main.tsx, dort passiert also nichts.
+ * Detection without a server endpoint: app.html is fetched without cache and the main script is compared
+ * (/assets/main-<hash>.js). If the hash changes, there is a new build. In Vite dev mode the path is
+ * always /src/main.tsx, so nothing happens there.
  *
- * Neu geladen wird nur, wenn es nicht stört: Fenster im Hintergrund oder ohne Fokus, oder 2 Minuten ohne Eingabe.
- * Steht in einem Textfeld noch etwas, wird gewartet.
+ * It only reloads when that doesn't get in the way: window in the background or without focus, or 2 minutes without input.
+ * If a text field still has something in it, it waits.
  */
 const CHECK_MS = 5 * 60_000;
 const IDLE_MS = 2 * 60_000;
@@ -17,7 +17,7 @@ const current = () => document.querySelector<HTMLScriptElement>('script[type="mo
 let stale = false;
 let lastInput = Date.now();
 
-/** Ungesendeter Text irgendwo? Dann nicht neu laden. */
+/** Unsent text anywhere? Then don't reload. */
 function busy() {
   for (const el of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input[type="text"], input:not([type]), [contenteditable="true"]')) {
     const v = 'value' in el ? el.value : (el as HTMLElement).textContent;
@@ -45,12 +45,12 @@ async function check() {
       console.log('Neue Plush-Version auf dem Server, lade neu, sobald es nicht stört.');
       maybeReload();
     }
-  } catch { /* Server kurz weg (z. B. Neustart beim Update): beim nächsten Mal */ }
+  } catch { /* Server briefly gone (e.g. restart during an update): next time then */ }
 }
 
 export function startFreshCheck() {
   for (const ev of ['keydown', 'pointerdown', 'wheel', 'touchstart']) addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true });
-  // Zurück ins Fenster oder Fenster verlassen: guter Moment zum Prüfen bzw. Neuladen.
+  // Back into the window or leaving it: a good moment to check or reload.
   document.addEventListener('visibilitychange', () => void check());
   addEventListener('focus', () => void check());
   addEventListener('blur', () => maybeReload());

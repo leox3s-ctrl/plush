@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/voice.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/voice.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   "Die Aufnahme ließ sich nicht lesen.": "Couldn't read the recording.",
   "Kein Mikrofon gefunden.": "No microphone found.",

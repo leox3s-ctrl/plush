@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/onboarding.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/onboarding.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'Verbinde deine KI': 'Connect your AI',
   'Mit deinem eigenen Schlüssel: Claude, GPT, Gemini, DeepSeek und viele mehr. Die Vorschläge im nächsten Schritt brauchen das schon.': 'With your own key: Claude, GPT, Gemini, DeepSeek and many more. The suggestions in the next step already need it.',
@@ -8,7 +8,7 @@ const en: Dict = {
   'Der Standard-Anbieter antwortet noch nicht. Prüf ihn oben oder füg einen weiteren hinzu.': 'The default provider isn\'t answering yet. Check it above or add another one.',
   'Ohne verbundene KI kommen die Vorschläge aus unseren Vorlagen. Eine KI verbindest du später unter „Modelle“.': 'Without a connected AI, these suggestions come from our templates. You can connect an AI later under “Models”.',
   'Über uns': 'About us',
-  // Branchen, Größen, Schwerpunkte (Werte bleiben deutsch, nur die Anzeige wird übersetzt)
+  // Industries, sizes, focus areas (values stay German, only the display is translated)
   'Agentur & Beratung': 'Agency & consulting',
   'Handwerk': 'Trades & crafts',
   'Handel & E-Commerce': 'Retail & e-commerce',
@@ -30,7 +30,7 @@ const en: Dict = {
   'Recherche & Markt': 'Research & market',
   'Organisation & Termine': 'Organization & scheduling',
   'Auswertungen & Berichte': 'Analytics & reports',
-  // Schritte und Kopf
+  // Steps and header
   'Business': 'Business',
   'Über dich': 'About you',
   'KI': 'AI',
@@ -76,7 +76,7 @@ const en: Dict = {
   'Tools': 'Tools',
   'Bleibt in deinem Plush. Daraus entstehen nur Vorschläge, angelegt wird erst auf dein Ja.': 'Stays in your Plush. This only creates suggestions. Nothing is set up until you say yes.',
   'Vorschläge ansehen': 'See suggestions',
-  // KI-Anbieter
+  // AI providers
   'Damit deine Agenten denken können': 'So your agents can think',
   'Verbinde deinen KI-Anbieter': 'Connect your AI provider',
   'Plush arbeitet mit Claude. Dein Team läuft mit deinem eigenen API-Key von Anthropic, abgerechnet pro Nutzung. Die Vorschläge im nächsten Schritt brauchen ihn schon.': 'Plush works with Claude. Your team runs on your own Anthropic API key, billed by usage. The suggestions in the next step already need it.',
@@ -102,7 +102,7 @@ const en: Dict = {
   'Überspringen': 'Skip',
   'Prüft …': 'Checking …',
   'Verbinden und testen': 'Connect and test',
-  // Vorschläge
+  // Suggestions
   'Passt zu deinem Schwerpunkt.': 'Fits your focus.',
   'Für {company} haben wir Agenten aus unseren Vorlagen zusammengestellt, passend zu euren Schwerpunkten.': 'For {company}, we picked agents from our templates to match your focus areas.',
   'Für euch haben wir Agenten aus unseren Vorlagen zusammengestellt, passend zu euren Schwerpunkten.': 'We picked agents from our templates to match your focus areas.',
@@ -143,7 +143,7 @@ const en: Dict = {
   'Neu vorschlagen': 'Suggest again',
   '{n} übernehmen und weiter': 'Apply {n} and continue',
   'Weiter': 'Continue',
-  // Einstellungen
+  // Settings
   'Wie das System': 'Match system',
   'Hell': 'Light',
   'Dunkel': 'Dark',
@@ -173,7 +173,7 @@ const en: Dict = {
   'verbunden': 'connected',
   'Anmeldung fehlt': 'Login needed',
   'passt zu euch': 'good fit',
-  // Abschluss
+  // Finish
   'Geschafft': 'Done',
   'Dein Team ist bereit': 'Your team is ready',
   'Du bist startklar': 'You’re all set',
@@ -195,7 +195,7 @@ const en: Dict = {
   'Automation „{name}“ ({when})': 'Automation “{name}” ({when})',
   '{name} fehlt.': '{name} is missing.',
   'Freiraum: {mode}': 'Autonomy: {mode}',
-  // Neues Onboarding: eine Frage pro Bildschirm, Vorschläge und Einstellungen auf einen Blick
+  // New onboarding: one question per screen, suggestions and settings at a glance
   'Angelegt wird erst auf dein Ja.': 'Nothing is created until you say yes.',
   'Apps': 'Apps',
   'Braucht {name}': 'Needs {name}',

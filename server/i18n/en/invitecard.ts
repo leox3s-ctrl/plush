@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/invitecard.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/invitecard.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   '{name} lädt dich zu {team} ein': '{name} invites you to {team}',
   'Einladung zu {team}': 'Invitation to {team}',

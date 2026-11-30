@@ -5,8 +5,8 @@ import { EN } from './en/index.ts';
 export { type Lang } from '../../web/src/i18n/core.ts';
 
 /**
- * Sprache auf dem Server. In einer Anfrage gilt die Sprache des Browsers (Kopf x-tw-lang, setzt web/src/api.ts),
- * sonst (Telegram, Mail, Zeitpläne) die Sprache des Teams (settings.lang, setzt die Oberfläche beim Umschalten).
+ * Language on the server. Within a request the browser's language applies (header x-tw-lang, set by web/src/api.ts),
+ * otherwise (Telegram, mail, schedules) the team's language (settings.lang, set by the UI when switching).
  */
 const als = new AsyncLocalStorage<Lang>();
 let teamLang: () => Lang = () => 'de';

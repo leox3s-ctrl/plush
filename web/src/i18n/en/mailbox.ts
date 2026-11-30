@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/mailbox.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/mailbox.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'Braucht ein App-Passwort (in den Kontoeinstellungen, setzt Zwei-Faktor-Anmeldung voraus).': 'Needs an app password (in your account settings, requires two-factor sign-in).',
   'IMAP muss bei GMX unter E-Mail › Einstellungen › POP3/IMAP Abruf eingeschaltet sein.': 'IMAP must be turned on at GMX under Email › Settings › POP3/IMAP.',

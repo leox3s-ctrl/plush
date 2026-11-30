@@ -1,16 +1,16 @@
 /**
- * Handy per QR-Code verbinden.
+ * Connect a phone by QR code.
  *
- * Am PC (angemeldet) holt die Oberfläche einen Einmal-Code: POST /api/pair. Der QR-Code enthält
- * teamwerk://connect?server=<Adresse>&code=<Code>. Die iPhone-App speichert die Adresse und öffnet
- * <Adresse>/app?pair=<Code>; die Seite löst den Code ein: POST /api/pair/<Code> (ohne Anmeldung, der Code ist das Geheimnis).
+ * On the PC (signed in) the UI fetches a one-time code: POST /api/pair. The QR code contains
+ * teamwerk://connect?server=<address>&code=<code>. The iPhone app stores the address and opens
+ * <address>/app?pair=<code>; the page redeems the code: POST /api/pair/<code> (without sign-in, the code is the secret).
  *
- * Mit Anmeldung (Supabase) und Service-Role-Key bekommt das Handy dafür ein eigenes Login für dasselbe Konto:
- * Der Server lässt sich von Supabase einen Magic-Link-Token ausstellen (ohne Mail), die Seite tauscht ihn gegen
- * eine Sitzung. Ohne Service-Role-Key überträgt der Code nur die Adresse, dann meldet man sich auf dem Handy selbst an.
+ * With sign-in (Supabase) and a service role key the phone gets its own login for the same account:
+ * the server has Supabase issue a magic link token (without mail), and the page exchanges it for
+ * a session. Without a service role key the code only transfers the address, and you sign in on the phone yourself.
  *
- * Der Code ist 32 Byte zufällig, 5 Minuten gültig, nur einmal einlösbar und hängt am Mitglied, das ihn geholt hat.
- * Pro Mitglied gilt nur der neueste Code. Die Team-Kennung steht vorn (tenant.ts), damit das Gateway ihn zuordnet.
+ * The code is 32 random bytes, valid for 5 minutes, redeemable only once and tied to the member who fetched it.
+ * Only the newest code per member is valid. The team ID is at the front (tenant.ts) so the gateway can route it.
  */
 import { randomBytes } from 'node:crypto';
 import { scoped, TENANT } from './tenant.ts';
@@ -26,12 +26,12 @@ const TTL = 5 * 60_000;
 type Pair = { email: string; memberId: string; expires: number };
 const codes = new Map<string, Pair>();
 
-/** Kann der Code auch die Anmeldung mitgeben? */
+/** Can the code carry the sign-in too? */
 export const pairLogin = !!(BASE && SERVICE_KEY) || localAuth;
 
 const sweep = () => { const now = Date.now(); for (const [k, v] of codes) if (v.expires < now) codes.delete(k); };
 
-/** Neuer Code für ein Mitglied; ältere Codes desselben Mitglieds verfallen sofort. */
+/** New code for a member; older codes of the same member expire immediately. */
 export function issuePair(memberId: string, email: string) {
   sweep();
   for (const [k, v] of codes) if (v.memberId === memberId) codes.delete(k);
@@ -41,25 +41,25 @@ export function issuePair(memberId: string, email: string) {
   return { code: scoped(secret), expiresAt: expires, login: pairLogin };
 }
 
-/** Gerätename aus dem User-Agent der einlösenden Seite. */
+/** Device name from the User-Agent of the redeeming page. */
 const deviceName = (ua = '') => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? t('Android-Handy') : /Macintosh/.test(ua) ? 'Mac' : t('Gerät'));
 
-/** Verbundene Geräte eines Mitglieds, neueste zuerst (für die Seite „Handy verbinden“). */
+/** A member's connected devices, newest first (for the "Handy verbinden" page). */
 export const devicesOf = (memberId: string) => (db.devices ?? []).filter((d) => d.memberId === memberId).sort((a, b) => b.at - a.at).slice(0, 10).map(({ name, at }) => ({ name, at }));
 
-/** Löst einen Code ein. Ergebnis: Fehlertext, oder bei Anmeldung der Token für supabase.auth.verifyOtp. */
+/** Redeems a code. Result: error text, or with sign-in the token for supabase.auth.verifyOtp. */
 export async function redeemPair(code: string, ua?: string): Promise<{ error: string } | { tokenHash?: string; email?: string; session?: Awaited<ReturnType<typeof issueToken>> }> {
   sweep();
   const secret = TENANT && code.startsWith(TENANT + '.') ? code.slice(TENANT.length + 1) : code;
   const p = codes.get(secret);
   if (!p) return { error: t('Der QR-Code ist abgelaufen oder wurde schon benutzt. Lass dir am PC einen neuen zeigen.') };
   codes.delete(secret);
-  // Merken, damit der PC sofort „verbunden“ zeigt; ein Gerät pro Name und Mitglied, das neueste zählt.
+  // Remember it so the PC shows "connected" right away; one device per name and member, the newest counts.
   const name = deviceName(ua);
   db.devices = [...(db.devices ?? []).filter((d) => !(d.memberId === p.memberId && d.name === name)), { memberId: p.memberId, name, at: Date.now() }].slice(-50);
   save();
   if (!pairLogin || !p.email) return {};
-  // Eigene Konten (selbst gehostet): gleich eine Sitzung fürs Handy.
+  // Own accounts (self-hosted): a session for the phone right away.
   if (localAuth) return accountExists(p.email) ? { session: await issueToken(p.email), email: p.email } : {};
   try {
     const r = await fetch(`${BASE}/auth/v1/admin/generate_link`, {

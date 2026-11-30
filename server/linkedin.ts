@@ -1,19 +1,19 @@
 /**
- * LinkedIn-Konto: Agenten arbeiten als dein eigenes LinkedIn-Konto, über die Web-Schnittstelle (Voyager), die auch
- * linkedin.com im Browser benutzt. Ohne Drittanbieter: Plush spricht direkt mit www.linkedin.com.
+ * LinkedIn account: agents work as your own LinkedIn account, via the web interface (Voyager) that
+ * linkedin.com uses in the browser too. No third party: Plush talks directly to www.linkedin.com.
  *
- * Anmeldung mit E-Mail, Passwort und dem Code, den LinkedIn schickt (server/linkedin-login.ts), oder mit dem
- * Sitzungs-Cookie aus dem eigenen Browser (li_at, optional JSESSIONID). Gespeichert wird nur die Sitzung, in
- * secrets.json (linkedinCookies); sie geht nie an die Oberfläche, das Passwort wird nie gespeichert. Kein Proxy, kein
- * Lösen von Captchas: Verlangt LinkedIn eine Bestätigung oder ist die Sitzung abgelaufen, stoppt die Verbindung
- * (status 'login') und wartet auf eine neue Anmeldung.
+ * Sign-in with e-mail, password and the code LinkedIn sends (server/linkedin-login.ts), or with the
+ * session cookie from your own browser (li_at, optionally JSESSIONID). Only the session is stored, in
+ * secrets.json (linkedinCookies); it never goes to the UI, and the password is never stored. No proxy, no
+ * captcha solving: if LinkedIn asks for a confirmation or the session has expired, the connection stops
+ * (status 'login') and waits for a new sign-in.
  *
- * Was ein Agent darf, legst du pro Aktion fest (Connector.linkedin.actions): immer fragen, ohne Rückfrage oder aus,
- * dazu ein Tageslimit. Das gilt für jeden Agenten mit dieser Verbindung, unabhängig von seinem Freiraum:
- * „immer fragen“ wartet immer auf einen Menschen (strict, kein Prüfer, keine Freie Hand).
+ * You decide per action what an agent may do (Connector.linkedin.actions): always ask, without asking, or off,
+ * plus a daily limit. This applies to every agent with this connection, regardless of its Freiraum:
+ * "always ask" always waits for a human (strict, no reviewer, no Freie Hand).
  *
- * Die Schnittstelle ist nicht öffentlich dokumentiert und ändert sich. Die Adressen stehen gesammelt in EP; wo
- * Quellen auseinandergehen, gibt es einen zweiten Versuch.
+ * The interface is not publicly documented and changes. The addresses are collected in EP; where
+ * sources disagree, there is a second attempt.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
@@ -57,20 +57,20 @@ export const EP = {
 /** Restli wants (, ) and , escaped inside its tuples; encodeURIComponent leaves the brackets alone. */
 export const enc = (s: string) => encodeURIComponent(s).replace(/[()!'*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 
-// ---------------- Einstellungen ----------------
+// ---------------- Settings ----------------
 export type LiAction = 'inbox' | 'search' | 'profile' | 'message' | 'invite' | 'comment' | 'react' | 'post';
 export type LiMode = 'ask' | 'auto' | 'off';
 export type LiSettings = {
   actions: Record<LiAction, { mode: LiMode; limit: number }>;
-  /** Aufwachen bei Antworten: alle `minutes` Minuten neue Nachrichten abfragen und `agentId` damit starten. */
+  /** Wake on replies: poll for new messages every `minutes` minutes and start `agentId` with them. */
   watch: { on: boolean; agentId: string; minutes: number };
-  /** Heute verbraucht (Tag in Serverzeit). */
+  /** Used today (day in server time). */
   usage: { day: string; counts: Partial<Record<LiAction, number>> };
-  /** Wer verbunden ist (aus /me). */
+  /** Who is connected (from /me). */
   me?: { name: string; publicId: string; id: string; headline?: string };
-  /** Letzte Zeichen des eingetragenen li_at, zum Wiedererkennen („gespeichert …1234“). */
+  /** Last characters of the stored li_at, for recognizing it ("gespeichert …1234"). */
   cookieTail?: string;
-  /** Nachrichten bis hierhin sind gesehen; nur neuere wecken den Agenten. */
+  /** Messages up to here have been seen; only newer ones wake the agent. */
   seenAt?: number; seen?: string[]; lastPoll?: number; pollError?: string;
 };
 export const LI_ACTIONS: { id: LiAction; label: string; write: boolean; hint: string }[] = [
@@ -83,7 +83,7 @@ export const LI_ACTIONS: { id: LiAction; label: string; write: boolean; hint: st
   { id: 'react', label: 'Reaktion', write: true, hint: 'Gefällt mir, Applaus, Interessant …' },
   { id: 'post', label: 'Beitrag', write: true, hint: 'Auf deinem Profil' },
 ];
-/** Vorsichtig: alles Schreibende fragt. */
+/** Careful: everything that writes asks first. */
 export const LI_DEFAULTS: LiSettings['actions'] = {
   inbox: { mode: 'auto', limit: 0 }, search: { mode: 'auto', limit: 30 }, profile: { mode: 'auto', limit: 50 },
   message: { mode: 'ask', limit: 30 }, invite: { mode: 'ask', limit: 20 }, comment: { mode: 'ask', limit: 15 },
@@ -121,7 +121,7 @@ export function applySettings(con: Connector, b: { actions?: any; watch?: any })
     if (b.watch.on !== undefined) s.watch.on = !!b.watch.on;
     if (b.watch.agentId !== undefined) s.watch.agentId = String(b.watch.agentId);
     if (b.watch.minutes !== undefined) s.watch.minutes = clampMinutes(b.watch.minutes);
-    // Erst ab jetzt: alte Nachrichten wecken niemanden.
+    // Only from now on: old messages wake nobody.
     if (turnOn) { s.seenAt = Date.now(); s.seen = []; s.lastPoll = undefined; s.pollError = undefined; }
   }
   upsert('connectors', con);
@@ -135,7 +135,7 @@ function count(con: Connector, a: LiAction) {
   upsert('connectors', con);
 }
 
-// ---------------- Sitzung ----------------
+// ---------------- Session ----------------
 export type LiSession = { liAt: string; jsession: string };
 const cookies = () => secrets().linkedinCookies ?? {};
 export const hasSession = (conId: string) => !!cookies()[conId]?.liAt;
@@ -169,7 +169,7 @@ export class LiError extends Error {
   /** These stop the connection until a new cookie comes in. */
   get stops() { return this.kind === 'auth' || this.kind === 'checkpoint' || this.kind === 'blocked'; }
 }
-// Erst beim Werfen übersetzen (Sprache hängt an der Anfrage bzw. am Team).
+// Translate only when throwing (the language depends on the request or the team).
 const MSG_DE = {
   auth: 'Die LinkedIn-Sitzung ist abgelaufen oder ungültig. Melde dich unter Verbindungen → LinkedIn-Konto neu an.',
   checkpoint: 'LinkedIn verlangt eine Sicherheitsbestätigung. Öffne linkedin.com im Browser, bestätige dort und melde dich danach unter Verbindungen neu an. Plush hat die Verbindung bis dahin angehalten.',
@@ -273,11 +273,11 @@ async function fetchJsession(liAt: string): Promise<string> {
   classify(r.status, r.headers, body);
   const list = typeof (r.headers as any).getSetCookie === 'function' ? (r.headers as any).getSetCookie() as string[] : [];
   for (const c of list) { const m = c.match(/^\s*JSESSIONID="?(ajax:\d+)/); if (m) return m[1]; }
-  // LinkedIn prüft nur, ob Cookie und csrf-token übereinstimmen; ein eigener Wert in derselben Form tut es auch.
+  // LinkedIn only checks that cookie and csrf-token match; a value of our own in the same shape works too.
   return 'ajax:' + BigInt('0x' + randomBytes(8).toString('hex')).toString().padStart(19, '0').slice(0, 19);
 }
 
-// ---------------- Antworten lesen ----------------
+// ---------------- Reading responses ----------------
 const txt = (x: any): string => (typeof x === 'string' ? x : x && typeof x.text === 'string' ? x.text : '');
 const idOf = (urn: string) => urn.match(/(?:fs_miniProfile|fsd_profile|member):([\w-]+)/)?.[1] ?? '';
 /** included[] by entityUrn, for normalized answers. */
@@ -386,7 +386,7 @@ export function profileRef(input: string): { urn?: string; publicId?: string } |
   return null;
 }
 
-// ---------------- Verbinden ----------------
+// ---------------- Connecting ----------------
 /** Checks a cookie with LinkedIn (/me) and saves it only if it works. */
 export async function connectSession(con: Connector, liAt: string, jsession: string): Promise<Me> {
   const js = jsession || await fetchJsession(liAt);
@@ -427,7 +427,7 @@ export function clientFor(con: Connector): LiClient | null {
 const convNames = new Map<string, string>();
 export const rememberConv = (c: Conv) => { if (c.urn) convNames.set(c.urn, c.title || c.with.join(', ')); };
 
-// ---------------- Werkzeuge ----------------
+// ---------------- Tools ----------------
 export function linkedinSessionTools(con: Connector, approve: LiApprove) {
   const cli = clientFor(con);
   if (!cli) return null;
@@ -622,7 +622,7 @@ export async function incoming(con: Connector): Promise<{ conv: Conv; msg: Msg }
   for (const c of convs) {
     rememberConv(c);
     if (c.lastAt <= since || (c.last && c.last.mine)) continue;
-    // Mehrere neue Nachrichten in einem Gespräch: alle seit dem letzten Blick, nicht nur die letzte, die die Liste mitbringt.
+    // Several new messages in one conversation: all since the last look, not just the last one the list carries.
     const msgs = parseMessages(await cli.req('GET', EP.messages(c.urn, Date.now(), 10), { accept: 'application/graphql' }), meId);
     for (const m of msgs) if (!m.mine && m.at > since && m.urn && !seen.has(m.urn)) out.push({ conv: c, msg: m });
   }

@@ -1,21 +1,21 @@
 /**
- * Gateway für mehrere Teams auf einem Server.
+ * Gateway for several teams on one server.
  *
- * Jedes Team ist ein eigener Plush-Prozess (server/index.ts) mit eigenem Datenordner und eigenem Port auf
- * 127.0.0.1. Das Gateway nimmt alle Anfragen an (Caddy → PORT), erkennt das Team und reicht sie unverändert
- * durch, auch Server-Sent Events und WebSockets. Die Teams selbst prüfen die Anmeldung weiterhin vollständig.
+ * Each team is a separate Plush process (server/index.ts) with its own data folder and its own port on
+ * 127.0.0.1. The gateway accepts all requests (Caddy → PORT), detects the team and passes them through unchanged,
+ * including server-sent events and WebSockets. The teams themselves still check sign-in completely.
  *
- * Welches Team?
- * - Mit Anmeldung (Bearer-Token oder ?access_token=): die E-Mail aus dem geprüften Supabase-Token.
- *   Betreiber (TEAMWERK_ALLOWED_EMAILS) → Haupt-Team. Sonst das Team, dem die Adresse gehört oder in das sie
- *   eingeladen wurde. Gibt es keins, bekommt das neue Konto ein eigenes, leeres Team.
- * - Claude (server/mcp.ts): Zugangs-Tokens (kein JWT) und Codes/Refresh-Tokens beim Token-Tausch tragen die Team-Kennung vorn.
- * - Ohne Anmeldung: Webhooks (/api/hooks/<team>.<token>), QR-Codes fürs Handy (/api/pair/<team>.<code>), Einladungslinks (/api/invite/<team>.<code>), Anrufe (/api/calls/<team>.<kennung>/…) und OAuth-Rückwege (state=<team>.<…>) tragen die
- *   Team-Kennung vorn (server/tenant.ts). Eingehende Agenten-Mails (/api/mail/inbound) gehen an das Team, dem die
- *   Empfängeradresse gehört (aus den Datenbanken der Teams gelesen, server/agentmail.ts). Alles andere
- *   (Startseite, Oberfläche) geht an das Haupt-Team.
+ * Which team?
+ * - With sign-in (Bearer token or ?access_token=): the e-mail from the verified Supabase token.
+ *   Operators (TEAMWERK_ALLOWED_EMAILS) → main team. Otherwise the team the address belongs to or that it was
+ *   invited to. If there is none, the new account gets its own empty team.
+ * - Claude (server/mcp.ts): access tokens (not JWTs) and codes/refresh tokens in the token exchange carry the team ID at the front.
+ * - Without sign-in: webhooks (/api/hooks/<team>.<token>), QR codes for the phone (/api/pair/<team>.<code>), invite links (/api/invite/<team>.<code>), calls (/api/calls/<team>.<id>/…) and OAuth returns (state=<team>.<…>) carry the
+ *   team ID at the front (server/tenant.ts). Incoming agent mails (/api/mail/inbound) go to the team that owns the
+ *   recipient address (read from the teams' databases, server/agentmail.ts). Everything else
+ *   (landing page, UI) goes to the main team.
  *
- * Das Haupt-Team ist die bisherige Installation: gleicher Datenordner (TEAMWERK_DATA), nichts zieht um.
+ * The main team is the original installation: same data folder (TEAMWERK_DATA), nothing moves.
  */
 import http from 'node:http';
 import net from 'node:net';
@@ -36,21 +36,21 @@ const HOST = process.env.HOST ?? '127.0.0.1';
 const MAIN_DATA = path.resolve(process.env.TEAMWERK_DATA ?? 'data');
 const TEAMS_DIR = path.resolve(process.env.TEAMWERK_TEAMS_DIR ?? `${MAIN_DATA}-teams`);
 const REGISTRY = path.join(TEAMS_DIR, 'teams.json');
-/** Höchstens so viele weitere Teams: jedes ist ein eigener Prozess (rund 200 MB) und kann Agenten-Rechner starten. */
+/** At most this many additional teams: each is a separate process (around 200 MB) and can start agent computers. */
 const MAX = Math.max(0, Number(process.env.TEAMWERK_MAX_TEAMS ?? 10));
-/** Neue Konten bekommen ein eigenes Team. 0 = aus, dann kommt nur rein, wer eingeladen ist (wie früher). */
-const OPEN = process.env.TEAMWERK_OPEN_SIGNUP === '1'; // Fremde hosten selbst (server/selfhost.ts); hier nur noch auf Wunsch
+/** New accounts get their own team. 0 = off, then only invited people get in (as before). */
+const OPEN = process.env.TEAMWERK_OPEN_SIGNUP === '1'; // Others host it themselves (server/selfhost.ts); here only on request
 const FIRST_PORT = Number(process.env.TEAMWERK_TEAM_PORT ?? PORT + 100);
 const TSX = path.resolve('node_modules/.bin/tsx');
 
-/** Alte Einträge können noch license/pending aus der Zeit mit Lizenzverkauf tragen; die werden nicht mehr gelesen. */
+/** Old entries may still carry license/pending from the time licenses were sold; those are no longer read. */
 type Team = { id: string; owner: string; port: number; createdAt: number };
 type Proc = { id: string; port: number; data: string; child?: ChildProcess; ready?: Promise<void>; fails: number };
 
 const log = (...a: unknown[]) => console.log('[gateway]', ...a);
 const fail = (...a: unknown[]) => console.error('[gateway]', ...a);
 
-// ---------- Verzeichnis der Teams ----------
+// ---------- Team directory ----------
 fs.mkdirSync(TEAMS_DIR, { recursive: true, mode: 0o700 });
 const teams: Team[] = (() => {
   try { const d = JSON.parse(fs.readFileSync(REGISTRY, 'utf8')); return Array.isArray(d.teams) ? d.teams : []; } catch { return []; }
@@ -63,17 +63,17 @@ const saveRegistry = () => {
 const validId = (id: string) => /^[a-z0-9]{4,32}$/.test(id);
 const teamOf = (id: string) => (id ? teams.find((x) => x.id === id) : undefined);
 
-// ---------- Prozesse ----------
+// ---------- Processes ----------
 const main: Proc = { id: '', port: FIRST_PORT, data: MAIN_DATA, fails: 0 };
 const procs = new Map<string, Proc>([['', main]]);
 for (const t of teams) procs.set(t.id, { id: t.id, port: t.port, data: path.join(TEAMS_DIR, t.id), fails: 0 });
 let stopping = false;
 
-/** Umgebung eines Team-Prozesses. Weitere Teams erben keine Schlüssel und kein Abo des Betreibers. */
+/** Environment of a team process. Additional teams inherit no keys and no subscription from the operator. */
 function envFor(p: Proc): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(p.port), HOST: '127.0.0.1', TEAMWERK_DATA: p.data };
   delete env.TEAMWERK_TEAMS_DIR; delete env.TEAMWERK_MAX_TEAMS; delete env.TEAMWERK_OPEN_SIGNUP; delete env.TEAMWERK_TEAM_PORT;
-  // Agenten-Mail: alle Teams teilen sich die Resend-Domain; Kürzel und Doppel prüfen sie über die anderen Datenbanken.
+  // Agent mail: all teams share the Resend domain; they check codes and duplicates against the other databases.
   env.TEAMWERK_MAIN_DATA = MAIN_DATA; env.AGENT_MAIL_TEAMS_DIR = TEAMS_DIR;
   if (!p.id) { delete env.TEAMWERK_TENANT; return env; }
   const t = teams.find((x) => x.id === p.id)!;
@@ -81,7 +81,7 @@ function envFor(p: Proc): NodeJS.ProcessEnv {
   return { ...env, TEAMWERK_TENANT: p.id, TEAMWERK_ALLOWED_EMAILS: t.owner, TEAMWERK_AUTOBUILD: '0' };
 }
 
-/** Wartet, bis der Prozess auf seinem Port antwortet. */
+/** Waits until the process answers on its port. */
 function waitForPort(port: number, ms = 60_000): Promise<void> {
   const until = Date.now() + ms;
   return new Promise((resolve, reject) => {
@@ -109,7 +109,7 @@ function start(p: Proc): Promise<void> {
   child.on('exit', (code, sig) => {
     p.child = undefined; p.ready = undefined;
     if (stopping) return;
-    // Läuft er länger als eine Minute, war es kein Startfehler: Zähler zurück.
+    // If it ran for more than a minute, it was not a startup failure: reset the counter.
     p.fails = Date.now() - started > 60_000 ? 1 : p.fails + 1;
     const wait = Math.min(60_000, 1000 * 2 ** Math.min(p.fails, 6));
     fail(`${tag} beendet (${sig ?? code}), Neustart in ${Math.round(wait / 1000)} s`);
@@ -119,7 +119,7 @@ function start(p: Proc): Promise<void> {
   return p.ready;
 }
 
-// ---------- Anmeldung → Team ----------
+// ---------- Sign-in → team ----------
 const jwks = SUPA ? createRemoteJWKSet(new URL(`${SUPA}/auth/v1/.well-known/jwks.json`)) : null;
 const keyFor: JWTVerifyGetKey = async (header, token) => {
   if (header.alg === 'HS256') {
@@ -136,7 +136,7 @@ async function emailOf(token: string): Promise<string | null> {
   } catch { return null; }
 }
 
-/** Mitglieder eines Teams (auch Einladungen), direkt aus seiner Datenbank. */
+/** Members of a team (including invitations), straight from its database. */
 function membersOf(p: Proc): string[] {
   try {
     const d = JSON.parse(fs.readFileSync(path.join(p.data, 'db.json'), 'utf8'));
@@ -144,7 +144,7 @@ function membersOf(p: Proc): string[] {
   } catch { return []; }
 }
 
-const known = new Map<string, string>(); // E-Mail → Team-Kennung ('' = Haupt-Team)
+const known = new Map<string, string>(); // e-mail → team ID ('' = main team)
 const creating = new Map<string, Promise<string>>();
 class Full extends Error {}
 
@@ -152,15 +152,15 @@ async function teamFor(email: string): Promise<string> {
   if (OWNERS.includes(email)) return '';
   const hit = known.get(email);
   if (hit !== undefined && procs.has(hit)) return hit;
-  // Eigenes Team zuerst, dann Einladungen (Haupt-Team, dann die anderen).
+  // Own team first, then invitations (main team, then the others).
   const own = teams.find((t) => t.owner === email);
   const found = own?.id ?? [...procs.values()].find((p) => membersOf(p).includes(email))?.id;
   if (found !== undefined) { known.set(email, found); return found; }
-  if (!OPEN) return ''; // Das Haupt-Team antwortet dann mit „nicht freigeschaltet“.
+  if (!OPEN) return ''; // The main team then answers with "nicht freigeschaltet".
   let job = creating.get(email);
   if (!job) {
     job = (async () => {
-      // Eine Einladung von gerade eben steht vielleicht noch nicht in db.json (Teams speichern leicht verzögert).
+      // An invitation from just now may not be in db.json yet (teams save with a slight delay).
       await new Promise((r) => setTimeout(r, 400));
       const invited = [...procs.values()].find((p) => membersOf(p).includes(email))?.id;
       if (invited !== undefined) { known.set(email, invited); return invited; }
@@ -181,13 +181,13 @@ async function teamFor(email: string): Promise<string> {
   return job;
 }
 
-/** Ohne Anmeldung: Team-Kennung vorn in Webhook-Token oder OAuth-state. Unbekannt → Haupt-Team. */
+/** Without sign-in: team ID at the front of the webhook token or OAuth state. Unknown → main team. */
 const byPrefix = (secret: string | null | undefined) => {
   const id = secret?.includes('.') ? secret.split('.')[0] : '';
   return id && validId(id) && procs.has(id) ? id : '';
 };
 
-// ---------- Eingehende Agenten-Mails ----------
+// ---------- Incoming agent mails ----------
 const MAX_MAIL_BODY = 1_000_000;
 async function inboundMail(req: http.IncomingMessage, res: http.ServerResponse) {
   const chunks: Buffer[] = [];
@@ -196,8 +196,8 @@ async function inboundMail(req: http.IncomingMessage, res: http.ServerResponse) 
   const body = Buffer.concat(chunks);
   const targets = mailTargets(body.toString('utf8'), mailOwners([...procs.values()]));
   if (!targets.length) { res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); return void res.end('{}'); }
-  // Jedes Team prüft die Signatur selbst. Schlägt eins fehl, antwortet das Gateway mit dessen Status, dann schickt Resend es
-  // noch einmal; Teams, die es schon haben, erkennen die Wiederholung an der email_id.
+  // Each team checks the signature itself. If one fails, the gateway answers with its status, then Resend sends it
+  // again; teams that already have it recognize the repeat by the email_id.
   const results = await Promise.all(targets.map(async (id) => {
     const p = procs.get(id)!;
     try { await start(p); } catch { return { status: 503, text: '{"error":"Team startet gerade."}' }; }
@@ -225,16 +225,16 @@ async function route(req: http.IncomingMessage): Promise<Target> {
   if (p.startsWith('/api/pair/')) return { proc: procs.get(byPrefix(decodeURIComponent(p.slice('/api/pair/'.length))))! };
   if (p.startsWith('/api/invite/')) return { proc: procs.get(byPrefix(decodeURIComponent(p.slice('/api/invite/'.length))))! };
   if (p === '/api/oauth/callback') return { proc: procs.get(byPrefix(url.searchParams.get('state')))! };
-  // Einladungslink /app?einladung=<team>.<code>: Das Team liefert die Seite mit seinen Vorschau-Tags (Messenger).
+  // Invite link /app?einladung=<team>.<code>: the team serves the page with its preview tags (messengers).
   if (url.searchParams.has('einladung') && !p.startsWith('/api/')) return { proc: procs.get(byPrefix(url.searchParams.get('einladung')))! };
   const isApi = p.startsWith('/api/') || req.headers.upgrade?.toLowerCase() === 'websocket';
   if (!isApi) return { proc: main };
   const h = req.headers.authorization;
   const token = h?.startsWith('Bearer ') ? h.slice(7) : url.searchParams.get('access_token');
-  // Kein Supabase-JWT (die beginnen immer mit eyJ): Token von Claude (server/mcp.ts) mit Team-Kennung vorn.
+  // Not a Supabase JWT (those always start with eyJ): a token from Claude (server/mcp.ts) with the team ID at the front.
   if (token && !token.startsWith('eyJ')) return { proc: procs.get(byPrefix(token.trim()))! };
   const email = token ? await emailOf(token) : null;
-  if (!email) return { proc: main }; // Das Haupt-Team antwortet mit „Bitte melde dich an“.
+  if (!email) return { proc: main }; // The main team answers with "Bitte melde dich an".
   try {
     return { proc: procs.get(await teamFor(email))!, email };
   } catch (e) {
@@ -244,7 +244,7 @@ async function route(req: http.IncomingMessage): Promise<Target> {
   }
 }
 
-/** Sprache ohne Anfrage-Kontext eines Team-Prozesses: Kopf x-tw-lang (setzt die Oberfläche), sonst Accept-Language, sonst Deutsch. */
+/** Language of a team process without request context: header x-tw-lang (set by the UI), otherwise Accept-Language, otherwise German. */
 function langOf(req: http.IncomingMessage): Lang {
   const h = langFromHeader(String(req.headers['x-tw-lang'] ?? '').trim().toLowerCase());
   if (h) return h;
@@ -259,8 +259,8 @@ const sendJson = (res: http.ServerResponse, status: number, error: string) => {
   res.end(JSON.stringify({ error }));
 };
 
-// ---------- Claude: Token-Tausch (server/mcp.ts) ----------
-/** Code oder Refresh-Token stehen im Body und tragen die Team-Kennung vorn. Der Body ist klein, also puffern. */
+// ---------- Claude: token exchange (server/mcp.ts) ----------
+/** Code or refresh token are in the body and carry the team ID at the front. The body is small, so buffer it. */
 async function mcpToken(req: http.IncomingMessage, res: http.ServerResponse) {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -279,7 +279,7 @@ async function mcpToken(req: http.IncomingMessage, res: http.ServerResponse) {
   up.end(body);
 }
 
-// ---------- Weiterleitung ----------
+// ---------- Forwarding ----------
 const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/mail/inbound') return void inboundMail(req, res).catch(() => sendJson(res, 502, tr(req, 'Fehler beim Weiterreichen.')));
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/mcp/token') return void mcpToken(req, res).catch(() => sendJson(res, 502, tr(req, 'Fehler beim Weiterreichen.')));
@@ -287,7 +287,7 @@ const server = http.createServer(async (req, res) => {
   if ('error' in tg) { req.resume(); return sendJson(res, tg.status, tg.error); }
   try { await start(tg.proc); } catch { req.resume(); return sendJson(res, 503, tr(req, 'Dein Team startet gerade. Versuch es in ein paar Sekunden noch einmal.')); }
   const up = http.request({ host: '127.0.0.1', port: tg.proc.port, method: req.method, path: req.url, headers: req.headers }, (r) => {
-    // Abgewiesen (z. B. aus einem Team entfernt): beim nächsten Mal neu nachsehen.
+    // Rejected (e.g. removed from a team): look it up again next time.
     if (r.statusCode === 403 && tg.email) known.delete(tg.email);
     res.writeHead(r.statusCode ?? 502, r.headers);
     r.pipe(res);
@@ -313,7 +313,7 @@ server.on('upgrade', async (req, socket, head) => {
   socket.on('close', () => up.destroy());
 });
 
-// Alle Teams laufen dauerhaft: Automationen, Telegram und LinkedIn-Abfragen brauchen den Prozess auch ohne offenen Browser.
+// All teams run permanently: automations, Telegram and LinkedIn polling need the process even without an open browser.
 for (const p of procs.values()) void start(p).catch((e) => { fail(`${p.id || 'Haupt-Team'} startet nicht:`, e.message); });
 startHelpNotify(log);
 if (!SUPA) log('Ohne SUPABASE_URL gibt es keine Anmeldung, alles geht an das Haupt-Team.');

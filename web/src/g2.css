@@ -1,7 +1,7 @@
-/* Plush · G2 „Eingabefeld als Zentrale“ (breite Ansicht). Werte aus mockups/g2-eingabe.html.
-   Dunkel ist Standard, hell nur als ausdrückliche Wahl (data-theme='light'). Eine Akzentfarbe, feste Abstände,
-   wenig Rahmen, keine Verläufe, kein Glas, kein Leuchten. Die Farben stehen auf <html class="g2">, damit auch
-   Dialoge und eingebettete ältere Seiten sie übernehmen (ihre Variablen werden hier umgelegt). */
+/* Plush · G2 „Eingabefeld als Zentrale“ (wide view). Values from mockups/g2-eingabe.html.
+   Dark is the default, light only as an explicit choice (data-theme='light'). One accent colour, fixed spacing,
+   few borders, no gradients, no glass, no glow. The colours sit on <html class="g2"> so that
+   dialogs and embedded older pages pick them up too (their variables are remapped here). */
 
 :root.g2 {
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
@@ -11,7 +11,7 @@
 :root.g2:not([data-theme='light']) {
   --g-bg: #0f0f10; --g-side: #0b0b0c; --g-surf: #18181a; --g-surf2: #212124; --g-surf3: #2a2a2e;
   --g-hover: rgba(255, 255, 255, 0.055); --g-line: rgba(255, 255, 255, 0.08); --g-line2: rgba(255, 255, 255, 0.14);
-  --g-text: #ececed; --g-text2: #cfcfd3; --g-mut: #9b9ba1; --g-faint: #85858c; /* faint: 5,2:1 auf --g-bg, 4,4:1 auf --g-surf2 (vorher 3,1:1) */
+  --g-text: #ececed; --g-text2: #cfcfd3; --g-mut: #9b9ba1; --g-faint: #85858c; /* faint: 5.2:1 on --g-bg, 4.4:1 on --g-surf2 (was 3.1:1) */
   --g-acc: #e6a26c; --g-acc-soft: rgba(230, 162, 108, 0.13); --g-acc-ink: #1b120a; --g-bad: #de7b70;
   --g-shadow: 0 14px 44px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
@@ -19,12 +19,12 @@
 :root.g2[data-theme='light'] {
   --g-bg: #fbfbfa; --g-side: #f3f3f1; --g-surf: #ffffff; --g-surf2: #f0f0ee; --g-surf3: #e6e6e3;
   --g-hover: rgba(0, 0, 0, 0.045); --g-line: rgba(0, 0, 0, 0.09); --g-line2: rgba(0, 0, 0, 0.16);
-  --g-text: #1c1c1d; --g-text2: #3a3a3d; --g-mut: #6a6a70; --g-faint: #707076; /* 4,75:1 auf --g-bg (vorher 2,4:1) */
-  --g-acc: #a85a26; --g-acc-soft: rgba(168, 90, 38, 0.11); --g-acc-ink: #ffffff; /* Weiß darauf 5,05:1 (vorher 3,7:1) */ --g-bad: #c4473b;
+  --g-text: #1c1c1d; --g-text2: #3a3a3d; --g-mut: #6a6a70; --g-faint: #707076; /* 4.75:1 on --g-bg (was 2.4:1) */
+  --g-acc: #a85a26; --g-acc-soft: rgba(168, 90, 38, 0.11); --g-acc-ink: #ffffff; /* White on it 5.05:1 (was 3.7:1) */ --g-bad: #c4473b;
   --g-shadow: 0 14px 40px rgba(0, 0, 0, 0.12);
   color-scheme: light;
 }
-/* Akzentfarbe aus Darstellung (prefs.accent), in der ruhigen G2-Abstufung. */
+/* Accent colour from appearance settings (prefs.accent), in the calm G2 shading. */
 :root.g2[data-accent='amber']:not([data-theme='light']) { --g-acc: #e8b65a; --g-acc-soft: rgba(232, 182, 90, 0.13); }
 :root.g2[data-accent='mint']:not([data-theme='light']) { --g-acc: #7fcfa6; --g-acc-soft: rgba(127, 207, 166, 0.13); }
 :root.g2[data-accent='sky']:not([data-theme='light']) { --g-acc: #86b7ec; --g-acc-soft: rgba(134, 183, 236, 0.13); }
@@ -36,7 +36,7 @@
 :root.g2[data-accent='violet'][data-theme='light'] { --g-acc: #6a55d1; --g-acc-soft: rgba(106, 85, 209, 0.1); }
 :root.g2[data-accent='rose'][data-theme='light'] { --g-acc: #c0457a; --g-acc-soft: rgba(192, 69, 122, 0.1); }
 
-/* Variablen der älteren Styles auf die G2-Werte legen, damit eingebettete Seiten (Verwaltung) dazu passen. */
+/* Map the older styles' variables to the G2 values so embedded pages (management) match. */
 :root.g2:not([data-theme='light']), :root.g2[data-theme='light'] {
   --bg: var(--g-bg); --frame: var(--g-bg); --side: var(--g-side);
   --card: var(--g-surf); --card2: var(--g-surf2); --card3: var(--g-surf3); --field: var(--g-surf);
@@ -57,10 +57,10 @@
 .g2 kbd { font: 500 11px var(--ui); color: var(--g-faint); border: 1px solid var(--g-line); border-radius: 5px; padding: 0 5px; line-height: 17px; background: none; box-shadow: none; }
 .g2 .faint { color: var(--g-faint); }
 
-/* ---------------- Grundlayout ---------------- */
+/* ---------------- Base layout ---------------- */
 .app.g2 { display: flex; height: 100%; background: var(--g-bg); color: var(--g-text); font-size: 14px; }
 .g2-main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
-/* Verbindung weg: kleine Pille oben in der Mitte, schiebt nichts weg */
+/* Connection lost: small pill at the top centre, doesn't push anything aside */
 :root.g2 :is(.g2-main, .m-main) > .banner { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); z-index: 30; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--g-surf2); border: 1px solid var(--g-line2); color: var(--g-mut); font-size: 12.5px; white-space: nowrap; box-shadow: var(--g-shadow); pointer-events: none; }
 :root.g2 .banner .bn-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--g-acc); animation: bn-pulse 1.4s ease-in-out infinite; }
 @keyframes bn-pulse { 50% { opacity: 0.3; } }
@@ -70,7 +70,7 @@
 .g2-col-main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
 .g2 .grow { flex: 1; min-width: 0; }
 
-/* Knöpfe */
+/* Buttons */
 .g2-ib { width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 9px; color: var(--g-mut); flex: none; }
 .g2-ib:hover, .g2-ib.on { background: var(--g-hover); color: var(--g-text); }
 .g2-ib.sm { width: 24px; height: 24px; border-radius: 7px; }
@@ -80,7 +80,7 @@
 .g2-btn.ghost { border-color: transparent; color: var(--g-mut); }
 .g2-btn.ghost:hover { color: var(--g-text); }
 
-/* Gesicht mit Zustandspunkt */
+/* Face with status dot */
 .g2-av { position: relative; display: inline-flex; flex: none; --dotbg: var(--g-side); }
 .g2-av[data-st]::after { content: ''; position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--dotbg); }
 .g2-av[data-st='running']::after { background: var(--g-text); animation: g2-pulse 1.4s ease-in-out infinite; }
@@ -90,11 +90,11 @@
 @keyframes g2-pulse { 50% { opacity: 0.25; } }
 .g2 .bot .ball { filter: none; }
 
-/* ---------------- Seitenleiste ---------------- */
+/* ---------------- Sidebar ---------------- */
 .g2-side { width: var(--side-w, 264px); flex: none; background: var(--g-side); display: flex; flex-direction: column; padding: var(--s3) var(--s2); gap: var(--s1); transition: width 0.2s ease; overflow: hidden; }
 .g2-side-top { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s1) var(--s3) var(--s2); }
 .g2-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.01em; font-size: 15px; white-space: nowrap; color: var(--g-text); }
-/* Zeichen der App = App-Icon (public/app-icon.png) */
+/* The app's mark = app icon (public/app-icon.png) */
 .g2-mark { width: 22px; height: 22px; border-radius: 6px; background: #14120f url(/app-icon.png) center / cover no-repeat; flex: none; }
 .g2-srow { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 10px; color: var(--g-mut); white-space: nowrap; width: 100%; text-align: left; font-size: 14px; }
 .g2-srow:hover, .g2-srow.on { background: var(--g-hover); color: var(--g-text); }
@@ -122,7 +122,7 @@
 .g2-stack, .g2-av .g-stack { display: inline-flex; }
 .g2-stack .bot { margin-left: -5px; } .g2-stack .bot:first-child { margin-left: 0; }
 
-/* Gesprächsbaum unter dem offenen Agenten */
+/* Conversation tree under the open agent */
 :root.g2 .g2-tree { padding: 0 0 4px; }
 :root.g2 .g2-tree .ttree { margin: 2px 0 8px 24px; }
 :root.g2 .g2-tree .ttree::before { background: var(--g-line2); }
@@ -141,7 +141,7 @@
 :root.g2 .g2-tree .thr-main em.live { color: var(--g-text2); }
 :root.g2 .g2-tree .ttree .thr-new { background: none; box-shadow: none; }
 :root.g2 .g2-tree .ttree .thr-new:hover { background: var(--g-hover); box-shadow: none; }
-/* Umbenennen und Löschen: groß genug zum Treffen, Löschen färbt sich beim Drüberfahren rot. */
+/* Rename and delete: big enough to hit, delete turns red on hover. */
 :root.g2 .g2-tree .thr-act { gap: 2px; padding-right: 4px; align-items: center; }
 :root.g2 .g2-tree .thr-act .mini { width: 30px; height: 30px; border-radius: 8px; color: var(--g-mut); }
 :root.g2 .g2-tree .thr-act .mini:hover { background: var(--g-surf2); color: var(--g-text); }
@@ -149,7 +149,7 @@
 :root.g2 .g2-tree .thr-act .mini.danger { width: auto; padding: 0 10px; color: var(--g-bad); background: color-mix(in srgb, var(--g-bad) 14%, transparent); }
 :root.g2 .g2-tree .thr-act .mini.danger small { font-size: 12.5px; }
 
-/* Chat-Baum „ruhig“ (mockups/chat-baum.html, Variante A): eine Hervorhebung, keine Kopfzeile, Automationen leise. */
+/* Chat tree „ruhig“ (mockups/chat-baum.html, variant A): one highlight, no header, automations kept quiet. */
 .g2-rowwrap.open .g2-chat.on { background: none; }
 .g2-rowwrap.open .g2-chat.on:hover { background: var(--g-hover); }
 .g2-plus { position: absolute; right: 36px; top: 12px; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: var(--g-faint); }
@@ -161,10 +161,10 @@
 :root.g2 .g2-tree .quiet .thr-main { min-height: 30px; font-size: 13px; padding: 0 8px; color: var(--g-mut); }
 :root.g2 .g2-tree .quiet .thr:hover .thr-main, :root.g2 .g2-tree .quiet .thr.on .thr-main { color: var(--g-text); }
 :root.g2 .g2-tree .quiet .thr-main b, :root.g2 .g2-tree .quiet .thr.on .thr-main b { font-weight: 450; }
-/* Statt Knoten auf dem Strich: nur das offene Gespräch bekommt einen hellen Balken, wartend/arbeitend ein Punkt rechts. */
+/* Instead of nodes on the line: only the open conversation gets a light bar, waiting/working gets a dot on the right. */
 :root.g2 .g2-tree .quiet .thr::before { display: none; }
 :root.g2 .g2-tree .quiet .thr.on::after { display: block; content: ''; position: absolute; left: -13px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--g-text); }
-/* Zeiten nur beim offenen Gespräch; beim Hover stehen dort die Knöpfe. */
+/* Times only on the open conversation; on hover the buttons sit there. */
 :root.g2 .g2-tree .quiet .thr:not(.on) .thr-main small:not(.keep) { display: none; }
 :root.g2 .g2-tree .quiet .thr-main small { font-family: inherit; font-size: 11.5px; font-weight: 400; color: var(--g-faint); }
 :root.g2 .g2-tree .quiet .thr-main em { font-family: inherit; font-size: 11.5px; font-weight: 500; font-style: normal; }
@@ -183,7 +183,7 @@
 .g2-me b { font-weight: 500; display: block; font-size: 13.5px; color: var(--g-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g2-me small { color: var(--g-faint); font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g2-side.col { width: 60px; }
-/* Breite ziehen: Griff an der Kante, während des Ziehens ohne Übergang, damit die Leiste der Maus folgt. */
+/* Drag to resize: handle on the edge, no transition while dragging so the sidebar follows the mouse. */
 .app.g2 { position: relative; }
 .app.g2 .side-resize:hover::after, .app.g2 .side-resize:focus-visible::after, .resizing .app.g2 .side-resize::after { background: var(--g-line2); }
 .resizing .g2-side { transition: none; }
@@ -191,10 +191,10 @@
 .g2-side.col .g2-chats { visibility: hidden; }
 .g2-side.col .g2-side-top { padding-left: 6px; }
 
-/* Profilmenü (WorkspaceMenu) über dem Profil unten links */
+/* Profile menu (WorkspaceMenu) above the profile at the bottom left */
 .app.g2 .wsm { top: auto; bottom: 64px; left: 10px; transform-origin: bottom left; background: var(--g-surf); border-color: var(--g-line); box-shadow: var(--g-shadow); max-height: calc(100vh - 90px); }
 .app.g2.g2-col .wsm { left: 64px; bottom: 12px; }
-/* Plush-Menü klappt oben unter dem Logo auf */
+/* Plush menu folds out at the top below the logo */
 .app.g2 .wsm.wsm-only-team { top: 54px; bottom: auto; transform-origin: top left; max-height: calc(100vh - 66px); }
 .g2-brand { padding: 4px 8px 4px 4px; margin-left: -4px; border-radius: 9px; }
 .g2-brand:hover, .g2-brand.on { background: var(--g-hover); }
@@ -202,7 +202,7 @@
 .g2-brand.on > .ic { transform: rotate(-90deg); }
 .app.g2 .wsm .wsm-n { font-style: normal; margin-left: auto; min-width: 18px; height: 18px; border-radius: 9px; background: var(--g-acc); color: var(--g-acc-ink); font-size: 11px; font-weight: 600; display: grid; place-items: center; padding: 0 5px; }
 
-/* ---------------- Kopfzeile ---------------- */
+/* ---------------- Header ---------------- */
 .g2-top { height: 56px; display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s4); flex: none; }
 .g2-who { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: 10px; min-width: 0; color: var(--g-text); --dotbg: var(--g-bg); }
 .g2-who .g2-av { --dotbg: var(--g-bg); }
@@ -212,7 +212,7 @@
 .g2-who small { color: var(--g-faint); font-size: 13px; }
 .g2-who > .ic { color: var(--g-faint); transform: rotate(90deg); flex: none; }
 
-/* ---------------- Startseite ---------------- */
+/* ---------------- Start page ---------------- */
 .g2-stage { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; overflow-y: auto; }
 .g2-stage.start { align-items: center; padding: 0 var(--s5); }
 .g2-empty { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; flex: 1; padding-bottom: var(--s5); text-align: center; }
@@ -225,7 +225,7 @@
 .g2-greet-sub { color: var(--g-mut); margin-top: var(--s2); font-size: 14px; }
 .g2-greet-sub button { color: var(--g-text); text-decoration: underline; text-decoration-color: var(--g-line2); text-underline-offset: 3px; }
 .g2-greet-sub button:hover { text-decoration-color: var(--g-text); }
-/* Nächste Automation: leise Kapsel unter dem Status statt unterstrichenem Text mit Anführungszeichen. */
+/* Next automation: quiet capsule under the status instead of underlined text in quotes. */
 .g2-next { display: inline-flex; align-items: center; gap: 8px; max-width: min(560px, 100%); margin-top: var(--s3); padding: 6px 10px 6px 12px;
   border: 1px solid var(--g-line); border-radius: 999px; color: var(--g-mut); font-size: 13px; line-height: 1.2; transition: background .15s, border-color .15s, color .15s; }
 .g2-next:hover { background: var(--g-hover); border-color: var(--g-line2); color: var(--g-text); }
@@ -236,8 +236,8 @@
 .g2-next time::before { content: '·'; margin-right: 8px; color: var(--g-faint); }
 .g2-next > .ic:last-child { opacity: 0; margin-left: -4px; transition: opacity .15s, transform .15s; }
 .g2-next:hover > .ic:last-child { opacity: 1; transform: translateX(2px); }
-/* Vorschläge: drei ruhige Text-Karten. Kein Symbol (die Startfragen sind frei formuliert, ein Symbol wäre geraten), keine Farbe pro Karte.
-   Hover nur über Rand und Fläche; „Einsetzen“ zeigt, was ein Klick tut (der Text landet im Eingabefeld, nichts wird gesendet). */
+/* Suggestions: three calm text cards. No icon (the starter questions are freely worded, an icon would be a guess), no colour per card.
+   Hover only on border and fill; „Einsetzen“ shows what a click does (the text lands in the input field, nothing is sent). */
 .g2-sugs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 8px; width: min(760px, 100%); margin: var(--s3) auto var(--s6); }
 .g2-sug { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 12px 14px; border: 1px solid var(--g-line); border-radius: 10px; background: transparent; color: var(--g-text2); font-size: 13.5px; line-height: 1.45; text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s, color .15s; animation: g2-sug-in .2s ease-out both; }
 .g2-sug-t { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -279,7 +279,7 @@
 :root.g2 .g2-chatbox .long-ctx { max-width: 760px; margin-left: auto; margin-right: auto; }
 :root.g2 .g2-chatbox .to-end button.on { background: var(--g-text); color: var(--g-bg); }
 .g2-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-/* Gruppenchat: der alte Kopf steht oben in der Kopfzeile, das Feld sieht aus wie das G2-Eingabefeld. */
+/* Group chat: the old header sits up in the top bar, the field looks like the G2 input field. */
 :root.g2 .g2-group > .group-view { flex: 1; min-height: 0; display: flex; flex-direction: column; background: none !important; }
 :root.g2 .g2-group .group-view > .agent-head { display: none; }
 :root.g2 .g2-group .g-cast { max-width: 760px; margin: 0 auto; width: 100%; padding: 0 var(--s5); border: 0; background: none; }
@@ -290,7 +290,7 @@
 :root.g2 .g2-group .composer textarea { font-size: 15px; padding: 6px; background: none; border: 0; box-shadow: none; }
 :root.g2 .g2-group .round { border-radius: 50%; }
 
-/* ---------------- Eingabefeld ---------------- */
+/* ---------------- Input field ---------------- */
 .g2-dock { display: flex; flex-direction: column; align-items: center; padding: 0 var(--s5) var(--s5); flex: none; }
 .g2-cwrap { position: relative; width: min(760px, 100%); }
 .g2-composer { position: relative; background: var(--g-surf); border: 1px solid var(--g-line); border-radius: 24px; padding: var(--s3) var(--s3) 10px; transition: border-color 0.15s; }
@@ -324,7 +324,7 @@
 .g2-drop b { color: var(--g-text); font-weight: 500; }
 .g2-composer .rec-bar { padding: 2px 2px 4px; }
 
-/* Fortschrittsrand und Live-Zeile */
+/* Progress border and live line */
 .g2-trace { position: absolute; left: -1px; top: -1px; overflow: visible; pointer-events: none; }
 .g2-trace rect { fill: none; stroke: var(--g-acc); stroke-width: 1.6; stroke-linecap: round; }
 .g2-live { display: flex; align-items: center; gap: 8px; padding: 2px 6px 8px; font-size: 13px; color: var(--g-mut); width: 100%; text-align: left; min-width: 0; }
@@ -350,7 +350,7 @@
 .g2-lp-foot .bg { display: inline-flex; align-items: center; gap: 6px; color: var(--g-mut); }
 .g2-lp-foot .bg:hover { color: var(--g-text); }
 
-/* Freigabe im Eingabefeld (ApprovalCard inline) */
+/* Approval in the input field (ApprovalCard inline) */
 :root.g2 .g2-askbox { padding: 2px 4px 6px; }
 :root.g2 .g2-askbox .approval.inline { background: none; border: 0; padding: 0; gap: var(--s2); box-shadow: none; animation: none; width: 100%; }
 :root.g2 .g2-askbox .approval-head { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--g-mut); }
@@ -384,7 +384,7 @@
 :root.g2 .g2-askbox .approval .replies { display: flex; flex-wrap: wrap; gap: 6px; }
 :root.g2 .g2-askbox .approval .stamp { font-size: 12px; }
 
-/* ---------------- Listen über dem Feld: @, /, Büroklammer, Menüs ---------------- */
+/* ---------------- Lists above the field: @, /, paper clip, menus ---------------- */
 .g2-pop { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); background: var(--g-surf); border: 1px solid var(--g-line); border-radius: 18px; box-shadow: var(--g-shadow); padding: 6px; max-height: min(440px, 56vh); overflow: auto; z-index: 20; }
 .g2-pop.below { bottom: auto; top: calc(100% + 8px); max-height: min(440px, 48vh); }
 .g2-ph { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--g-faint); padding: 8px 10px 4px; }
@@ -422,7 +422,7 @@
 .g2-pal-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; }
 .g2-palette > .g2-pfoot { margin: 0; padding: 8px 16px; }
 
-/* ---------------- Verwaltung ---------------- */
+/* ---------------- Management ---------------- */
 .g2-veil.vw { place-items: center; padding: var(--s5); z-index: 60; }
 .g2-vw { width: min(1120px, 100%); height: min(780px, 100%); background: var(--g-bg); border: 1px solid var(--g-line); border-radius: 20px; display: flex; overflow: hidden; box-shadow: var(--g-shadow); }
 .g2-vw-nav { width: 230px; flex: none; background: var(--g-side); padding: var(--s4) var(--s2); overflow-y: auto; }
@@ -435,7 +435,7 @@
 .g2-warn { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: var(--g-acc); }
 :root.g2 .g2-vw-main { flex: 1; min-width: 0; overflow-y: auto; position: relative; padding: var(--s5) var(--s3) var(--s6) var(--s6); }
 .g2-vw-xcol { flex: none; width: 52px; display: flex; justify-content: center; padding-top: 14px; }
-/* Eingebettete Seiten: volle Breite des Fensters, gleiche Überschriften. */
+/* Embedded pages: full width of the window, same headings. */
 :root.g2 .g2-vw-main :is(.page, .au-page) { max-width: none; padding: 0; margin: 0; gap: var(--s4); }
 :root.g2 .g2-vw-main :is(.page, .au-page) > header h1, .g2-vw-main .title h1, .g2-vw-main .au-head h1 { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
 :root.g2 .g2-vw-main .au-head p, .g2-vw-main .title p { color: var(--g-mut); font-size: 13.5px; }
@@ -449,7 +449,7 @@
 :root.g2 .g2-vw-main .inbox .approval { border-color: var(--g-line); }
 :root.g2 .g2-vw-main .ib-calm, .g2-vw-main .ib-dots { background: none; }
 
-/* Buttons der älteren Seiten im G2-Ton (hell und dunkel) */
+/* Buttons of the older pages in the G2 tone (light and dark) */
 :root.g2 body .btn { background: var(--g-surf); border: 1px solid var(--g-line2); color: var(--g-text); filter: none; box-shadow: none; }
 :root.g2 body .btn:hover { background: var(--g-surf2); border-color: var(--g-line2); }
 :root.g2 body .btn.ghost { background: transparent; border-color: var(--g-line); color: var(--g-mut); }
@@ -462,7 +462,7 @@
 :root.g2 .sheet-veil { background: rgba(0, 0, 0, 0.4); backdrop-filter: none; }
 :root.g2 .hd-veil { backdrop-filter: none; }
 
-/* Agenten-Details rechts */
+/* Agent details on the right */
 :root.g2 .g2-drawer { width: 360px; flex: none; border-left: 1px solid var(--g-line); background: var(--g-bg); display: flex; flex-direction: column; min-height: 0; }
 :root.g2 .g2-drawer .apanel { flex: 1; border-left: 0; background: var(--g-bg) !important; animation: none; }
 :root.g2 .g2-drawer .apanel .ap-tile { background: var(--g-surf); border: 0; box-shadow: none; }
@@ -473,8 +473,8 @@
 :root.g2 .g2-drawer .apanel .pill.running::before { background: var(--g-text); }
 :root.g2 .g2-drawer .apanel .pill.waiting { color: var(--g-acc); }
 
-/* Hinweise unten */
-/* :root.g2 davor, sonst gewinnt die dunkle Fläche aus glut.css und „Rückgängig“ steht dunkel auf dunkel. */
+/* Notices at the bottom */
+/* :root.g2 in front, otherwise the dark surface from glut.css wins and „Rückgängig“ ends up dark on dark. */
 :root.g2 .app.g2 .toast { background: var(--g-text); color: var(--g-bg); border-radius: 12px; font-size: 13.5px; box-shadow: var(--g-shadow); }
 :root.g2 .app.g2 .toast button { color: var(--g-bg); background: color-mix(in srgb, var(--g-bg) 10%, transparent); opacity: 1; font-weight: 600; }
 
@@ -494,10 +494,10 @@
 .g2-side.col .g2-me { justify-content: center; padding: 6px 0; }
 .g2-side.col .g2-me > .ic { display: none; }
 
-/* ---------------- Arbeit in der Seitenleiste und als Seite ---------------- */
+/* ---------------- Work in the sidebar and as a page ---------------- */
 .g2-work { display: flex; flex-direction: column; gap: 2px; margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--g-line); }
 .g2-work .g2-srow > :is(.g2-badge, .g2-meta) { margin-left: auto; }
-/* Weiche Icons: aktiv gefüllt, Haken/Zeiger in Zeilenfarbe ausgespart. */
+/* Soft icons: filled when active, check marks/pointers cut out in the row colour. */
 .g2-srow.on .ic.soft .f { fill: currentColor; }
 .g2-srow.on .ic.soft .cut { stroke: var(--g-hover); }
 .g2-srow .ic.soft { transition: color 0.15s; }
@@ -506,9 +506,9 @@
 :root.g2 .g2-vw-main.g2-page { padding: 0 var(--s6) var(--s6); }
 .g2-page-in { max-width: 1120px; margin: 0 auto; }
 
-/* ---------------- Wissen (Arbeit › Wissen) ----------------
-   Wie im Mockup: Seiten als Liste mit Trennlinien, keine Karten, keine Farbkacheln.
-   Ein Klick öffnet die Seite als ruhiges Dokument; Akzent nur für Vorschläge der Agenten. */
+/* ---------------- Knowledge (Work › Knowledge) ----------------
+   As in the mockup: pages as a list with dividers, no cards, no colour tiles.
+   A click opens the page as a calm document; accent only for the agents' suggestions. */
 .g2 .wk { gap: 0; }
 .g2 .wk > .title { margin-bottom: var(--s5, 24px); }
 .wk-list { border-top: 1px solid var(--g-line, var(--line)); }
@@ -544,7 +544,7 @@
 .wk-brief .kb-dot { background: var(--g-text2, var(--fg2)); }
 .wk-brief .kb-dot.is-empty { background: none; box-shadow: inset 0 0 0 1px var(--g-faint, var(--dim)); }
 .wk-brief .kb-dot.dirty, .wk-brief .kb-dot.saving { background: var(--g-acc, var(--warn)); }
-/* Leere Seite: Frage und Gerüst-Knöpfe, ohne farbige Fläche. */
+/* Empty page: question and scaffold buttons, without a coloured surface. */
 :root:root .wk-doc .kb-empty { background: none; border: 0; padding: 0; margin: 0 0 var(--s4, 16px); gap: var(--s3, 12px); }
 .wk-doc .kb-q { font-size: 15px; font-weight: 500; color: var(--g-text2, var(--fg2)); }
 :root:root .wk-doc .kb-chip { border-radius: 9px; padding: 3px 10px; background: none; box-shadow: inset 0 0 0 1px var(--g-line2, var(--line2)); color: var(--g-text2, var(--fg2)); }
@@ -556,14 +556,14 @@
 .wk-doc .kb-read .md .mh2 { font-size: 18px; }
 .wk-doc .kb-read .md :is(.mh3, .mh4) { font-size: 15.5px; }
 .wk-doc .kb-read .md blockquote { border-left-width: 2px; border-color: var(--g-line2, var(--line2)); color: var(--g-text2, var(--fg2)); }
-/* Schmale Ansicht: Platz für den runden Zurück-Knopf der App oben links. */
+/* Narrow view: room for the app's round back button at the top left. */
 @media (max-width: 860px) {
   .wk-crumb { margin-left: 40px; }
   :root:root .wk-doc .wk-title { font-size: 24px; }
 }
 
-/* Antwort-Vorschläge unter der letzten Nachricht: ruhig, beim Überfahren füllt sich der Chip weich in der Akzentfarbe
-   und hebt sich leicht. Alles mit Übergang; das Einblenden hält den Endzustand nicht fest (sonst greift transform nicht). */
+/* Reply suggestions under the last message: calm; on hover the chip fills softly with the accent colour
+   and lifts slightly. Everything with a transition; the fade-in doesn't hold the end state (otherwise transform has no effect). */
 :root.g2 .msgs .chip.reply { background: transparent; border: 1px solid var(--g-line2); color: var(--g-text2); font-weight: 500; box-shadow: none; animation-fill-mode: backwards;
   transition: background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 :root.g2 .msgs .chip.reply:hover:not(:disabled) { background: var(--g-acc-soft); border-color: color-mix(in srgb, var(--g-acc) 42%, transparent); color: var(--g-text); box-shadow: 0 6px 18px -12px var(--g-acc); transform: translateY(-1px); }
@@ -572,16 +572,16 @@
 :root.g2 .msgs .chip.reply kbd { transition: color 0.22s ease, border-color 0.22s ease; }
 @media (prefers-reduced-motion: reduce) { :root.g2 .msgs .chip.reply { transition: background-color 0.15s, border-color 0.15s, color 0.15s; } :root.g2 .msgs .chip.reply:hover:not(:disabled) { transform: none; } }
 :root.g2 .g2-tree .quiet .thr-act .mini { width: 26px; height: 26px; border-radius: 7px; }
-/* Modell-Menü: Anbieter als Überschrift mit Logo */
+/* Model menu: provider as a heading with logo */
 .g2-mgrp { display: flex; align-items: center; gap: 7px; padding: 8px 10px 4px; font-size: 11.5px; font-weight: 550; color: var(--g-faint); letter-spacing: 0.01em; }
 .g2-mgrp.sep { margin-top: 4px; border-top: 1px solid var(--g-line); padding-top: 10px; }
 .g2-mgrp .pv-logo { color: var(--g-mut); }
-/* Modell-Menü: eine Zeile pro Modell, damit viele Anbieter ohne langes Scrollen passen */
+/* Model menu: one line per model so many providers fit without long scrolling */
 .g2-menu.tall { max-height: min(640px, 80vh); }
 .g2-menu.compact .g2-mi { padding: 6px 10px; }
 .g2-menu.compact .g2-mi small { display: inline; margin-left: 8px; }
 .g2-menu.compact .g2-mi .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Selbst gehostet: neue Version verfügbar (update.tsx). Schmale Leiste oben, nur für Admins, pro Version wegklickbar. */
+/* Self-hosted: new version available (update.tsx). Narrow bar at the top, admins only, can be dismissed per version. */
 :root.g2 .upd-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 16px 0; padding: 8px 10px 8px 14px; border-radius: 12px; background: var(--g-surf2); border: 1px solid var(--g-line2); color: var(--g-mut); font-size: 13px; }
 :root.g2 .upd-banner b { color: var(--g-ink, inherit); font-weight: 600; }
 :root.g2 .upd-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--g-acc); }
@@ -591,7 +591,7 @@
 :root.g2 .upd-btn:hover { background: var(--g-surf3, rgba(127,127,127,.14)); }
 :root.g2 .upd-x { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 7px; background: transparent; color: var(--g-mut); cursor: pointer; }
 :root.g2 .upd-x:hover { background: var(--g-surf3, rgba(127,127,127,.14)); }
-/* Modell-Menü Stufe 2: zurück zur Anbieter-Liste */
+/* Model menu level 2: back to the provider list */
 .g2-mback { display: flex; align-items: center; gap: 7px; width: 100%; padding: 6px 8px; margin-bottom: 2px; border-radius: 9px; font-size: 12.5px; font-weight: 550; color: var(--g-mut); text-align: left; }
 .g2-mback:hover { background: var(--g-hover); color: var(--g-text); }
 .g2-menu .g2-mi .pv-logo { color: var(--g-mut); }
@@ -599,20 +599,20 @@
 :root.g2 .upd-go:hover { background: var(--g-acc); filter: brightness(1.08); }
 :root.g2 .upd-err { color: var(--g-mut); }
 :root.g2 .upd-spin { flex: none; }
-/* Einstellungen → Allgemein: Karte „Updates“ (update.tsx) */
+/* Settings → General: „Updates“ card (update.tsx) */
 .upd-card .upd-card-note { margin: 10px 0 0; font-size: 12.5px; color: var(--g-mut, var(--mut)); }
 .upd-card .upd-card-note.err { color: var(--danger, #c0392b); }
 .upd-card .upd-card-cmd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: var(--g-mut, var(--mut)); }
 .upd-card .upd-card-cmd code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 7px; border-radius: 6px; background: var(--g-surf3, rgba(127,127,127,.14)); user-select: all; }
-/* Neue Plush-Version: Punkt am Plush-Menü oben links (update.tsx useUpdateDot). */
+/* New Plush version: dot on the Plush menu at the top left (update.tsx useUpdateDot). */
 .g2-upd { width: 7px; height: 7px; border-radius: 50%; background: var(--g-acc); flex: none; margin-left: -4px; }
 .g2-side.col .g2-upd { display: none; }
 .dot.upd { background: var(--g-acc); }
 .g2-brand { min-width: 0; } .g2-brand-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
-/* Suche in der Unterleiste des Einstellungen-Fensters */
+/* Search in the sub-bar of the settings window */
 .g2-vw-search { padding: 0 2px var(--s1); }
 .g2-vw-search .pg-search { height: 32px; background: var(--g-surf); box-shadow: inset 0 0 0 1px var(--g-line); }
 .g2-vw-none { padding: var(--s3) 10px; color: var(--g-faint); font-size: 13px; margin: 0; }
-/* Der ×-Knopf im Suchfeld ist kein Bereich: die Knopf-Regel der Unterleiste (volle Breite) gilt für ihn nicht. */
+/* The × button in the search field is not a section: the sub-bar's button rule (full width) doesn't apply to it. */
 .g2-vw-nav .pg-search button { flex: none; width: 20px; height: 20px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--g-hover); color: var(--g-mut); }
 .g2-vw-nav .pg-search button:hover { color: var(--g-text); }

@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/google.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/google.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Anmeldung über Google, kein Passwort. Die Zugriffe laufen über den Dienst Composio (USA); Plush speichert keine Google-Zugangsdaten.': 'Sign in with Google, no password. Access runs through Composio (USA); Plush doesn\'t store any Google credentials.',
   'Die Anmeldung mit Google ist hier noch nicht freigeschaltet. Bis dahin klappt Gmail über „E-Mail-Postfach“ mit einem App-Passwort.': 'Sign-in with Google isn\'t enabled here yet. Until then, Gmail works through "Email mailbox" with an app password.',

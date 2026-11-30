@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/oauth.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/oauth.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Der Dienst antwortet nicht. Stimmt die Adresse?': "The service isn't responding. Is the address correct?",
   'Dieser Dienst bietet keine Anmeldung per OAuth an. Trag stattdessen einen Token ein.': "This service doesn't offer OAuth sign-in. Enter a token instead.",

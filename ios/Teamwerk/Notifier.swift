@@ -1,20 +1,20 @@
 import UIKit
 import UserNotifications
 
-/// Mitteilungen mit Knöpfen wie in der Mac-App (desktop/src-tauri/src/mac_notify.rs):
-/// Freigaben mit ihrem Verb und „Ablehnen“, Fragen mit Antwortvorschlägen und Antwortfeld.
-/// Löscht oder überschreibt eine Freigabe etwas, schickt die Seite kein Verb: dann gibt es nur „Ablehnen“.
-/// Ja und Antworten verlangen ein entsperrtes iPhone.
+/// Notifications with buttons like in the Mac app (desktop/src-tauri/src/mac_notify.rs):
+/// approvals with their verb and "Ablehnen" (reject), questions with suggested answers and a reply field.
+/// If an approval deletes or overwrites something, the page sends no verb: then there is only "Ablehnen".
+/// Yes and reply require an unlocked iPhone.
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = Notifier()
 
     private let center = UNUserNotificationCenter.current()
-    /// Eine Kategorie pro offener Anfrage, weil die Knöpfe je Anfrage anders heißen.
+    /// One category per open request, because the buttons are labeled differently for each request.
     private var categories: [String: UNNotificationCategory] = [:]
     private var asked = false
 
-    /// Einmal pro Start fragen, sobald die Seite angemeldet ist (erstes set_badge), nicht erst bei der ersten Mitteilung:
-    /// Die ginge sonst verloren, wenn die Abfrage kommt, während die App im Hintergrund ist.
+    /// Ask once per launch as soon as the page is signed in (first set_badge), not only at the first notification:
+    /// otherwise that notification would get lost if the prompt comes up while the app is in the background.
     @MainActor
     func ensureAuthorized() async {
         guard !asked else { return }
@@ -38,7 +38,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
                 let cat = category(for: approval, buttons: b)
                 categories[cat.identifier] = cat
                 center.setNotificationCategories(Set(categories.values))
-                // Erst wenn iOS die Kategorie kennt, zeigt die Mitteilung ihre Knöpfe.
+                // The notification only shows its buttons once iOS knows the category.
                 _ = await center.notificationCategories()
                 content.categoryIdentifier = cat.identifier
             }
@@ -68,7 +68,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         return UNNotificationCategory(identifier: "tw." + id, actions: actions, intentIdentifiers: [], options: [])
     }
 
-    /// Anderswo erledigt: Mitteilung wegräumen.
+    /// Handled elsewhere: remove the notification.
     func clear(_ ids: [String]) {
         guard !ids.isEmpty else { return }
         center.removeDeliveredNotifications(withIdentifiers: ids)
@@ -86,7 +86,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: UNUserNotificationCenterDelegate
 
-    /// Auch wenn die App offen ist: Banner zeigen, wie auf dem Mac.
+    /// Show a banner even when the app is open, like on the Mac.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .list, .sound])
     }

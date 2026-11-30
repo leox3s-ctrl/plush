@@ -1,8 +1,8 @@
 import UIKit
 
-/// Antworten aus Mitteilungen und aus der Dynamic Island. Die App kennt keine Zugangsdaten:
-/// Sie sammelt die Antworten, die Seite holt sie mit take_actions ab und schickt sie mit ihrer Anmeldung (web/src/native-sync.ts).
-/// Die Warteschlange liegt in UserDefaults, damit nichts verloren geht, wenn iOS die App zwischendurch beendet.
+/// Answers from notifications and from the Dynamic Island. The app never knows any credentials:
+/// it collects the answers, and the page fetches them with take_actions and sends them with its own sign-in (web/src/native-sync.ts).
+/// The queue lives in UserDefaults so nothing gets lost if iOS kills the app in between.
 @MainActor
 final class Actions {
     static let shared = Actions()
@@ -22,7 +22,7 @@ final class Actions {
         queue = q
         if from == .activity { LiveActivities.shared.markSending(id: id) }
 
-        // Im Hintergrund etwas Zeit holen, damit die Seite die Antwort abschicken kann.
+        // Ask for some background time so the page can send the answer.
         let app = UIApplication.shared
         var task = UIBackgroundTaskIdentifier.invalid
         task = app.beginBackgroundTask(withName: "Plush-Antwort") {
@@ -34,11 +34,11 @@ final class Actions {
         for _ in 0..<40 {
             if !queue.contains(where: { $0["id"] == id }) { taken = true; break }
             try? await Task.sleep(for: .milliseconds(500))
-            // Lädt die Seite gerade erst, kommt das Ereignis vielleicht zu früh: noch einmal anstoßen.
+            // If the page is still loading, the event may arrive too early: nudge it once more.
             AppModel.shared.web.dispatchActions()
         }
         if taken {
-            // Der Seite Zeit für die Anfrage an den Server lassen.
+            // Give the page time for its request to the server.
             try? await Task.sleep(for: .seconds(3))
         } else if app.applicationState != .active {
             await Notifier.shared.postPlain(title: L("Antwort noch nicht gesendet", "Reply not sent yet"), body: L("Öffne Plush, dann geht sie raus.", "Open Plush to send it."))

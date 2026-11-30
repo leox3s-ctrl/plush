@@ -1,17 +1,17 @@
 /**
- * Gmail per Google-Login: ein Klick, Google-Konto wählen, Zugriff erlauben, fertig.
+ * Gmail via Google login: one click, pick a Google account, allow access, done.
  *
- * Plush hat dafür einen eigenen OAuth-Client bei Google (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET,
- * Anleitung im README). Das Postfach läuft danach wie jedes andere über IMAP und SMTP (server/mail.ts),
- * nur meldet es sich mit XOAUTH2 und einem Access-Token statt mit einem Passwort an. So bleiben alle
- * Werkzeuge der Agenten gleich.
+ * Plush has its own OAuth client at Google for this (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET,
+ * instructions in the README). After that the mailbox runs over IMAP and SMTP like any other (server/mail.ts),
+ * it just signs in with XOAUTH2 and an access token instead of a password. That way all
+ * agent tools stay the same.
  *
- * Dieselbe Client-ID nutzen auch Googles MCP-Dienste aus dem Katalog (Kalender, Drive, Gmail-MCP), siehe
- * withGoogleClient() und server/oauth.ts: Auch dort reicht dann ein Klick statt einer eigenen App.
+ * Google's MCP services from the catalog (Calendar, Drive, Gmail MCP) use the same client ID, see
+ * withGoogleClient() and server/oauth.ts: there too one click is then enough instead of your own app.
  *
- * Der Refresh-Token liegt in secrets.json unter googleTokens[connector id], nie im Browser und nie bei
- * den Agenten. Der Access-Token wird kurz vor Ablauf erneuert. Trennen widerruft den Zugriff bei Google.
- * Nichts davon und keine Mail-Inhalte landen im Log.
+ * The refresh token lives in secrets.json under googleTokens[connector id], never in the browser and never with
+ * the agents. The access token is renewed shortly before it expires. Disconnecting revokes access at Google.
+ * None of this and no mail contents end up in the log.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { db, upsert, uid, secrets, saveSecrets, log, type Connector, type MailSettings, type GoogleGrant } from './store.ts';
@@ -23,7 +23,7 @@ import { t } from './i18n/index.ts';
 const AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN = 'https://oauth2.googleapis.com/token';
 const REVOKE = 'https://oauth2.googleapis.com/revoke';
-/** IMAP und SMTP mit XOAUTH2 gehen nur mit dem vollen Gmail-Scope. openid + email liefern die Adresse. */
+/** IMAP and SMTP with XOAUTH2 only work with the full Gmail scope. openid + email return the address. */
 const GMAIL_SCOPE = 'https://mail.google.com/';
 const SCOPES = [GMAIL_SCOPE, 'openid', 'email'];
 const TIMEOUT = 15_000;
@@ -42,7 +42,7 @@ export const googleClient = () => {
 export const googleConfigured = () => !!googleClient();
 
 /**
- * Catalog as the browser sees it: with Plush's Google client, Google's MCP services (Kalender, Drive …)
+ * Catalog as the browser sees it: with Plush's Google client, Google's MCP services (Calendar, Drive …)
  * are one click (auth oauth) instead of "bring your own app". server/oauth.ts then uses that client.
  */
 /**
@@ -64,8 +64,8 @@ export function adoptGoogleClient(isGoogle: (catalogId?: string) => boolean) {
  * an OAuth client in the Google Cloud Console. Connections that already exist keep working.
  */
 export function withGoogleClient<T extends { google?: boolean; composio?: string; auth: string; note?: string; soon?: boolean }>(catalog: T[]): T[] {
-  // Ohne eigenen Google-Client, aber mit Composio: Gmail, Kalender und Drive laufen über Composios Google-App.
-  // Gmail (Google-MCP) gibt es dort nicht doppelt.
+  // No Google client of our own, but Composio: Gmail, Calendar and Drive go through Composio's Google app.
+  // Gmail (Google MCP) is not listed twice there.
   if (!googleConfigured() && composioConfigured()) return catalog.filter((e) => !e.google || e.composio).map((e) => (e.google ? { ...e, auth: 'composio', note: t(COMPOSIO_NOTE) } : e));
   if (!googleConfigured()) return catalog.map((e) => (e.google ? { ...e, soon: true } : e));
   return catalog.map((e) => (e.google && e.auth === 'app' ? { ...e, auth: 'oauth', note: undefined } : e));
@@ -73,7 +73,7 @@ export function withGoogleClient<T extends { google?: boolean; composio?: string
 const COMPOSIO_NOTE = 'Anmeldung über Google, kein Passwort. Die Zugriffe laufen über den Dienst Composio (USA); Plush speichert keine Google-Zugangsdaten.';
 /**
  * Shown to people in the app. The technical part (which variables are missing) only goes to the server log.
- * Deutscher Text = Schlüssel fürs Wörterbuch: beim Ausliefern mit t(GOOGLE_SOON) übersetzen.
+ * German text = key for the dictionary: translate with t(GOOGLE_SOON) at delivery.
  */
 export const GOOGLE_SOON = 'Die Anmeldung mit Google ist hier noch nicht freigeschaltet. Bis dahin klappt Gmail über „E-Mail-Postfach“ mit einem App-Passwort.';
 export function warnGoogleMissing() {
@@ -104,7 +104,7 @@ async function tokenCall(form: URLSearchParams) {
   return j as { access_token: string; refresh_token?: string; expires_in?: number; scope?: string; id_token?: string };
 }
 
-/** Widerruft den Zugriff bei Google. Ein schon ungültiger Token zählt als widerrufen. */
+/** Revokes access at Google. A token that is already invalid counts as revoked. */
 export async function revoke(token: string): Promise<boolean> {
   try {
     const r = await fetch(REVOKE, { method: 'POST', signal: AbortSignal.timeout(TIMEOUT), headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token }) });
@@ -114,7 +114,7 @@ export async function revoke(token: string): Promise<boolean> {
   } catch { return false; }
 }
 
-/** Login-Adresse bei Google. conId: eine bestehende Gmail-Verbindung neu anmelden. */
+/** Login address at Google. conId: sign in an existing Gmail connection again. */
 export function startGoogleLogin(origin: string, conId?: string): string {
   const c = googleClient();
   if (!c) { warnGoogleMissing(); throw new Error(t(GOOGLE_SOON)); }
@@ -129,7 +129,7 @@ export function startGoogleLogin(origin: string, conId?: string): string {
   const params: Record<string, string> = {
     client_id: c.id, redirect_uri: redirectUri, response_type: 'code', scope: SCOPES.join(' '), state,
     code_challenge: b64url(createHash('sha256').update(verifier).digest()), code_challenge_method: 'S256',
-    // offline + consent: Google gibt nur so (jedes Mal) einen Refresh-Token heraus.
+    // offline + consent: only then does Google hand out a refresh token (every time).
     access_type: 'offline', prompt: con ? 'consent' : 'select_account consent',
     ...(con?.mail?.user ? { login_hint: con.mail.user } : {}),
   };
@@ -137,7 +137,7 @@ export function startGoogleLogin(origin: string, conId?: string): string {
   return q.toString();
 }
 
-/** E-Mail-Adresse aus dem ID-Token. Er kommt direkt vom Token-Endpunkt über TLS, die Signatur muss man dann nicht prüfen (OIDC Core 3.1.3.7). */
+/** E-mail address from the ID token. It comes straight from the token endpoint over TLS, so the signature doesn't need checking (OIDC Core 3.1.3.7). */
 function emailOf(idToken?: string): string {
   try {
     const p = JSON.parse(Buffer.from(String(idToken).split('.')[1], 'base64url').toString('utf8'));
@@ -145,18 +145,18 @@ function emailOf(idToken?: string): string {
   } catch { return ''; }
 }
 
-/** Callback: Code gegen Tokens tauschen, IMAP/SMTP einmal prüfen, Verbindung anlegen oder auffrischen. */
+/** Callback: exchange the code for tokens, check IMAP/SMTP once, create or refresh the connection. */
 export async function finishGoogleLogin(state: string, code: string): Promise<Connector> {
   const p = pending.get(state);
   if (!p) throw new Error(t('Diese Anmeldung ist abgelaufen oder unbekannt. Starte sie neu.'));
   pending.delete(state);
   const tok = await tokenCall(new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: p.redirectUri, code_verifier: p.verifier }));
   const email = emailOf(tok.id_token);
-  // Ein Widerruf bei Google nimmt der App den ganzen Zugriff auf das Konto, nicht nur diesen Token. Gibt es für das Konto
-  // schon eine Gmail-Verbindung, würde ein Widerruf nach einer misslungenen Neuanmeldung auch sie trennen.
+  // A revoke at Google takes away the app's entire access to the account, not just this token. If the account
+  // already has a Gmail connection, a revoke after a failed re-sign-in would disconnect it too.
   const shared = email ? db.connectors.some((x) => isGoogleMail(x) && x.mail?.user.toLowerCase() === email) : !!p.conId;
   const fail = async (msg: string): Promise<never> => { if (!shared) await revoke(tok.refresh_token ?? tok.access_token); throw new Error(msg); };
-  // Google lässt einzelne Häkchen auf der Zustimmungsseite abwählen.
+  // Google lets you untick individual boxes on the consent page.
   if (!(tok.scope ?? '').split(' ').includes(GMAIL_SCOPE)) await fail(t('Du hast den Zugriff auf Gmail nicht erlaubt. Starte die Anmeldung neu und setz bei Gmail das Häkchen.'));
   if (!tok.refresh_token) await fail(t('Google hat keinen Refresh-Token geschickt. Starte die Anmeldung neu.'));
   if (!email) await fail(t('Google hat keine E-Mail-Adresse geliefert.'));
@@ -176,15 +176,15 @@ export async function finishGoogleLogin(state: string, code: string): Promise<Co
     con = { id: uid('c_'), name, url: mailUrl(m), hasToken: false, kind: 'imap', mail: m, catalogId: GMAIL_ENTRY, auth: 'oauth', status: 'ready', account: email, connectedAt: Date.now() };
   }
   saveGrant(con.id, { refreshToken: tok.refresh_token!, accessToken: tok.access_token, expiresAt: Date.now() + Number(tok.expires_in ?? 3600) * 1000, scope: tok.scope });
-  // Den alten Refresh-Token nicht widerrufen: Google widerruft dabei den ganzen Zugriff der App, also auch den neuen Token.
-  // Der alte liegt nirgends mehr und verfällt bei Google von selbst (Obergrenze pro Konto und App).
+  // Don't revoke the old refresh token: Google would revoke the app's entire access, including the new token.
+  // The old one isn't stored anywhere anymore and expires at Google on its own (limit per account and app).
   Object.assign(con, { status: 'ready', error: undefined, connectedAt: Date.now(), account: email });
   upsert('connectors', con);
   log('Du', t('verbindet Gmail {email}', { email }));
   return con;
 }
 
-/** Gültiger Access-Token für IMAP/SMTP, bei Bedarf erneuert. Wirft mit einem Satz für Mensch und Agent. */
+/** Valid access token for IMAP/SMTP, renewed if needed. Throws with a sentence for human and agent. */
 export async function googleAccessToken(con: Connector): Promise<string> {
   const g = grant(con.id);
   if (!g?.refreshToken) throw new Error(t('Gmail ist nicht mehr angemeldet. Der Mensch muss sich unter „Verbindungen“ neu bei Google anmelden.'));
@@ -201,7 +201,7 @@ export async function googleAccessToken(con: Connector): Promise<string> {
         return tok.access_token;
       } catch (e: any) {
         if (e?.code === 'invalid_grant') {
-          // Widerrufen, Passwort geändert, oder im Testmodus der App nach 7 Tagen abgelaufen.
+          // Revoked, password changed, or expired after 7 days while the app is in test mode.
           Object.assign(con, { status: 'login', error: t('Der Google-Zugriff ist abgelaufen oder wurde widerrufen. Bitte neu anmelden.') });
           upsert('connectors', con);
           throw new Error(t('Gmail ist nicht mehr angemeldet. Der Mensch muss sich unter „Verbindungen“ neu bei Google anmelden.'));
@@ -214,7 +214,7 @@ export async function googleAccessToken(con: Connector): Promise<string> {
   return job;
 }
 
-/** Trennen: Zugriff bei Google widerrufen und den Token löschen. Liefert einen Hinweis, wenn der Widerruf nicht geklappt hat. */
+/** Disconnect: revoke access at Google and delete the token. Returns a note if the revoke didn't work. */
 export async function disconnectGoogle(conId: string): Promise<string | undefined> {
   const g = grant(conId);
   saveGrant(conId, null);

@@ -5,13 +5,13 @@ import { Cmd, INSTALL_CMD, INSTALL_CMD_MAC, Plushie, REPO } from './site';
 import { GUIDES, guideTitle } from './guides';
 import { HetznerSetup } from './hetzner';
 
-/* /install: Anleitung zum Selbst-Hosten. Oben ein Terminal, das die Installation vorspielt, und „Lass deine KI das machen“
-   (kopiert einen fertigen Prompt). Darunter der Weg in drei Schritten, die Wahl Hetzner/Server/Mac, Extras als Karten, Hilfe.
-   Abschnitte blenden beim Scrollen ein (data-reveal); bei reduzierter Bewegung steht alles sofort da. */
+/* /install: self-hosting guide. At the top a terminal that plays back the installation, and „Lass deine KI das machen“
+   (copies a ready-made prompt). Below that the path in three steps, the choice Hetzner/server/Mac, extras as cards, help.
+   Sections fade in on scroll (data-reveal); with reduced motion everything is there right away. */
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'calm';
 
-/** Prompt für ChatGPT, Claude & Co.: genug Wissen, um durch die Installation zu führen, und klare Grenzen. */
+/** Prompt for ChatGPT, Claude & co.: enough knowledge to guide through the installation, and clear limits. */
 function aiPrompt() {
   return [
     t('Hilf mir, Plush selbst zu hosten (Anleitung: https://useplush.com/install). Plush ist ein KI-Team, das auf meinem eigenen Server oder Mac läuft. Es ist Open Source (AGPL-3.0) und kostenlos, der Code liegt auf {repo}.', { repo: REPO }),
@@ -33,12 +33,12 @@ function aiPrompt() {
   ].join('\n');
 }
 
-/** Knopf „Lass deine KI das machen“: kopiert den Prompt und sagt, wohin damit. */
+/** Button „Lass deine KI das machen“: copies the prompt and says where to put it. */
 function AiButton({ big }: { big?: boolean }) {
   const [ok, setOk] = useState(false);
   const copy = () => {
     const done = () => { setOk(true); setTimeout(() => setOk(false), 4000); };
-    // Ohne Clipboard-API (alte Browser, kein HTTPS): über ein unsichtbares Textfeld kopieren.
+    // Without the Clipboard API (old browsers, no HTTPS): copy via a hidden text field.
     const legacy = () => { const ta = Object.assign(document.createElement('textarea'), { value: aiPrompt() }); ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select(); try { if (document.execCommand('copy')) done(); } finally { ta.remove(); } };
     if (navigator.clipboard) void navigator.clipboard.writeText(aiPrompt()).then(done, legacy); else legacy();
   };
@@ -52,7 +52,7 @@ function AiButton({ big }: { big?: boolean }) {
   );
 }
 
-// ---------- Terminal, das die Installation vorspielt ----------
+// ---------- Terminal that plays back the installation ----------
 type Line = { at: number; text: string; kind?: 'ok' | 'dim' | 'done' };
 function Terminal() {
   const lines: Line[] = [
@@ -73,7 +73,7 @@ function Terminal() {
     const loop = (ts: number) => {
       if (!t0) t0 = ts;
       const age = ts - t0;
-      if (age > 12500) t0 = ts; // von vorn
+      if (age > 12500) t0 = ts; // from the start
       if (visible) setNow(age);
       raf = requestAnimationFrame(loop);
     };
@@ -99,7 +99,7 @@ function Terminal() {
   );
 }
 
-// ---------- Bausteine ----------
+// ---------- Building blocks ----------
 const Reveal = ({ children, className = '', delay = 0, id }: { children: ReactNode; className?: string; delay?: number; id?: string }) => (
   <div className={`ip-reveal ${className}`} data-reveal id={id} style={{ '--d': `${delay}ms` } as CSSProperties}>{children}</div>
 );
@@ -148,9 +148,9 @@ export function InstallPage() {
     if (calm() || !('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('in')); return; }
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
     els.forEach((e) => io.observe(e));
-    // Link mit Anker (#paths, #open-source …; alte deutsche lenkt landing.tsx vorher um): Karte aufklappen und hinscrollen.
+    // Link with an anchor (#paths, #open-source …; landing.tsx redirects old German ones first): expand the card and scroll to it.
     const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
-    if (target) { target.classList.add('in'); if (target instanceof HTMLDetailsElement) target.open = true; // sofort statt weich: scroll-behavior: smooth bricht den Sprung beim Seitenwechsel sonst oft ab; nach Schriften nochmal nachziehen.
+    if (target) { target.classList.add('in'); if (target instanceof HTMLDetailsElement) target.open = true; // Instantly instead of smoothly: scroll-behavior: smooth often cuts the jump short on page changes; adjust again once fonts have loaded.
       const jump = () => target.scrollIntoView({ block: 'start', behavior: 'instant' });
       setTimeout(jump, 60); void document.fonts?.ready.then(() => setTimeout(jump, 60)); }
     return () => io.disconnect();
@@ -172,7 +172,7 @@ export function InstallPage() {
         <div className="ip-rise" style={{ '--i': 2 } as CSSProperties}><Terminal /></div>
       </div></section>
 
-      {/* ---------- So läuft's ---------- */}
+      {/* ---------- How it works ---------- */}
       <section className="band"><div className="frame ip-sec">
         <Reveal className="sec-head"><p className="kicker">{t('So läuft’s')}</p><h2>{t('Drei Schritte, dann arbeitet dein Team')}</h2></Reveal>
         <ol className="ip-flow">
@@ -194,7 +194,7 @@ export function InstallPage() {
         </Reveal>
       </div></section>
 
-      {/* ---------- Wege ---------- */}
+      {/* ---------- Paths ---------- */}
       <section className="band" id="paths"><div className="frame ip-sec">
         <Reveal className="sec-head"><p className="kicker">{t('Installieren')}</p><h2>{t('Wo soll Plush laufen?')}</h2></Reveal>
         <Reveal className="ip-paths" >
@@ -232,7 +232,7 @@ export function InstallPage() {
         </Reveal>
       </div></section>
 
-      {/* ---------- Einrichten + Claude ---------- */}
+      {/* ---------- Setup + Claude ---------- */}
       <section className="band" id="setup"><div className="frame ip-sec">
         <Reveal className="sec-head"><p className="kicker">{t('Einrichten')}</p><h2>{t('Die ersten fünf Minuten in Plush')}</h2></Reveal>
         <ol className="ip-timeline">
@@ -252,7 +252,7 @@ export function InstallPage() {
             <p className="note">{t('Mit API-Key: einen Key unter console.anthropic.com anlegen und in Plush einfügen. Abgerechnet wird dann pro Nutzung.')}</p>
             <p className="note">{t('Der Token gehört zu deinem Abo und bleibt auf deinem Server. Nach den Regeln von Anthropic nutzt jede Person ihr eigenes Abo: Teil deinen Token nicht mit anderen.')}</p>
           </div>
-          {/* Plüsch und Claude als kleines Team: Plüsch winkt, Claude-Kachel lehnt sich daneben, ein Funke dazwischen. */}
+          {/* Plush and Claude as a small team: the plush waves, the Claude tile leans next to it, a spark in between. */}
           <div className="ip-claude-duo" aria-hidden="true">
             <Plushie color="teal" size={88} mood="happy" className="ip-duo-plush" />
             <span className="ip-duo-spark">✦</span>
@@ -262,11 +262,11 @@ export function InstallPage() {
         </Reveal>
       </div></section>
 
-      {/* ---------- Extras ---------- (id="more": Ziel von „und noch viiiel mehr…“ auf der Startseite) */}
+      {/* ---------- Extras ---------- (id="more": target of „und noch viiiel mehr…“ on the start page) */}
       <section className="band" id="more"><div className="frame ip-sec">
         <Reveal className="sec-head"><p className="kicker">{t('Optional')}</p><h2>{t('Mehr, wenn du willst')}</h2><p className="ip-sub">{t('Jede Karte führt zu einer Anleitung Schritt für Schritt.')}</p></Reveal>
         <Reveal className="ip-extras">
-          {/* Die Anleitungen selbst stehen unter /guides (guides.tsx); hier nur die Karten dorthin. */}
+          {/* The guides themselves live under /guides (guides.tsx); here only the cards leading there. */}
           {GUIDES.map((g) => (
             <a key={g.slug} className="ip-extra ip-guide" id={g.slug} href={`/guides/${g.slug}`}>
               <Plushie color={g.color} size={40} wave={false} />
@@ -280,7 +280,7 @@ export function InstallPage() {
         </Reveal>
       </div></section>
 
-      {/* ---------- Updates und Hilfe ---------- */}
+      {/* ---------- Updates and help ---------- */}
       <section className="band" id="updates"><div className="frame ip-sec">
         <Reveal className="sec-head"><p className="kicker">{t('Updates und Hilfe')}</p><h2>{t('Ein Befehl für alles')}</h2></Reveal>
         <Reveal><p className="ip-sub">{t('Auf dem Server gibt es den Befehl plush (auf dem Mac: ~/plush/plush):')}</p></Reveal>

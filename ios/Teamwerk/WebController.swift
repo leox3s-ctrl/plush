@@ -1,10 +1,10 @@
 import SwiftUI
 import WebKit
 
-/// Die WebView mit der normalen Web-App unter <server>/app. Lebt so lange wie die App, damit Anmeldung und Live-Verbindung bleiben.
+/// The WebView with the regular web app at <server>/app. Lives as long as the app so the sign-in and live connection persist.
 ///
-/// Sicherheit wie in der Mac-App: Befehle der Brücke (window.webkit.messageHandlers.teamwerk) nimmt die App nur vom Hauptframe
-/// der eingetragenen Server-Adresse an. Andere Adressen öffnen sich in Safari, nie in der App.
+/// Security as in the Mac app: the app only accepts bridge commands (window.webkit.messageHandlers.teamwerk) from the main frame
+/// of the configured server address. Other addresses open in Safari, never in the app.
 @MainActor
 final class WebController: NSObject {
     let view: WKWebView
@@ -30,13 +30,13 @@ final class WebController: NSObject {
         view.backgroundColor = .clear
         view.scrollView.backgroundColor = .clear
         view.scrollView.contentInsetAdjustmentBehavior = .never
-        // Wie eine App: die Seite als Ganzes federt nicht nach, rutscht nicht seitlich und lässt sich nicht zoomen.
-        // Gescrollt wird in der Web-App selbst (Chat, Seiten), dort bleibt das normale Nachfedern.
+        // Like an app: the page as a whole doesn't bounce, doesn't slide sideways and can't be zoomed.
+        // Scrolling happens inside the web app itself (chat, pages), where the normal bounce stays.
         view.scrollView.bounces = false
         view.scrollView.alwaysBounceHorizontal = false
         view.scrollView.showsHorizontalScrollIndicator = false
         view.scrollView.bouncesZoom = false
-        // Vom linken Rand wischen öffnet in der Web-App die Seitenleiste (App.tsx), nicht „Zurück“.
+        // Swiping from the left edge opens the sidebar in the web app (App.tsx), not "back".
         view.allowsBackForwardNavigationGestures = false
         view.allowsLinkPreview = false
         #if DEBUG
@@ -44,7 +44,7 @@ final class WebController: NSObject {
         #endif
     }
 
-    /// pair: Einmal-Code aus dem QR-Code am PC. Die Seite löst ihn ein und meldet sich damit an (web/src/auth.ts).
+    /// pair: one-time code from the QR code on the computer. The page redeems it and signs in with it (web/src/auth.ts).
     func load(_ server: URL, pair: String? = nil) {
         retry?.cancel()
         base = server
@@ -65,19 +65,19 @@ final class WebController: NSObject {
         if view.url.map(isServer) == true { view.reload() } else { load(base) }
     }
 
-    /// Route der Web-App setzen, etwa "inbox" oder "a/<id>".
+    /// Set the web app's route, e.g. "inbox" or "a/<id>".
     func navigate(_ route: String) {
         let ok = route.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) || "/_-".unicodeScalars.contains($0) }
         guard ok else { return }
         view.evaluateJavaScript("location.hash = '#/\(route)'", completionHandler: nil)
     }
 
-    /// Neue Antworten liegen in der Warteschlange: Die Seite holt sie mit take_actions ab und schickt sie mit ihrer Anmeldung.
+    /// New answers are in the queue: the page fetches them with take_actions and sends them with its own sign-in.
     func dispatchActions() {
         view.evaluateJavaScript("dispatchEvent(new Event('tw-desk-action'))", completionHandler: nil)
     }
 
-    // MARK: Adressen
+    // MARK: Addresses
 
     private static func defaultPort(_ scheme: String?) -> Int { scheme == "http" ? 80 : 443 }
 
@@ -101,7 +101,7 @@ final class WebController: NSObject {
 
     private func failed(_ error: Error) {
         let e = error as NSError
-        // Abgebrochen (neue Navigation) oder von uns umgeleitet: kein Fehler.
+        // Cancelled (new navigation) or redirected by us: not an error.
         if e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled { return }
         if e.domain == "WebKitErrorDomain" && e.code == 102 { return }
         AppModel.shared.loadError = e.domain == NSURLErrorDomain && e.code == NSURLErrorNotConnectedToInternet
@@ -115,7 +115,7 @@ final class WebController: NSObject {
         }
     }
 
-    /// Kein Zoom, auch nicht beim Antippen eines Textfelds (das verschiebt sonst die ganze Seite).
+    /// No zoom, not even when tapping a text field (that would shift the whole page otherwise).
     private static let viewportScript = """
     (function () {
       var m = document.querySelector('meta[name=viewport]');
@@ -124,7 +124,7 @@ final class WebController: NSObject {
     })();
     """
 
-    /// Meldet die Hintergrundfarbe ganz oben und ganz unten auf der Seite, damit Statusleiste und Home-Leiste passen.
+    /// Reports the background color at the very top and bottom of the page so the status bar and home indicator match.
     private static let chromeScript = """
     (function () {
       var h = window.webkit && webkit.messageHandlers && webkit.messageHandlers.teamwerk;
@@ -139,8 +139,8 @@ final class WebController: NSObject {
         return getComputedStyle(document.body).backgroundColor;
       }
       function at(y) { return bg(document.elementFromPoint(innerWidth / 2, y)); }
-      // Jede Prüfung zwingt die Seite, alle Stile neu zu berechnen. Deshalb nie, solange ein Finger liegt oder eine
-      // Animation läuft (Zurückwischen, Seitenwechsel): Das ruckelt sonst genau dann. Gleich danach in Ruhe nachsehen.
+      // Each check forces the page to recompute all styles. So never while a finger is down or an
+      // animation is running (swipe back, page change): it would stutter exactly then. Check calmly right after.
       var touching = false, calmAt = 0;
       function busy() { return touching || Date.now() < calmAt || document.documentElement.hasAttribute('data-nav') || !!document.querySelector('.m-top.dragging'); }
       function send() {
@@ -169,7 +169,7 @@ extension WebController: WKNavigationDelegate {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
         let scheme = url.scheme?.lowercased() ?? ""
         if ["about", "blob", "data"].contains(scheme) || isServer(url) { return decisionHandler(.allow) }
-        // Eingebettete Inhalte (z. B. Vorschauen) dürfen laden, Seitenwechsel nach außen gehen in Safari.
+        // Embedded content (e.g. previews) may load; navigation to outside pages goes to Safari.
         if let frame = action.targetFrame, !frame.isMainFrame { return decisionHandler(.allow) }
         openOutside(url)
         decisionHandler(.cancel)
@@ -181,8 +181,8 @@ extension WebController: WKNavigationDelegate {
         Self.hideKeyboardBar(in: webView)
     }
 
-    /// Die Leiste „˄ ˅ ✓“ über der Tastatur gibt es nur im Browser. Dafür bekommt die Inhaltsansicht der WebView
-    /// eine Unterklasse ohne inputAccessoryView (bekannter Weg, nutzt nur öffentliche Laufzeit-Funktionen).
+    /// The "˄ ˅ ✓" bar above the keyboard belongs in a browser only. To hide it, the WebView's content view gets
+    /// a subclass without inputAccessoryView (a known approach that only uses public runtime functions).
     private static func hideKeyboardBar(in webView: WKWebView) {
         guard let content = webView.scrollView.subviews.first(where: { String(describing: type(of: $0)).hasPrefix("WKContent") }) else { return }
         let base: AnyClass = type(of: content)
@@ -215,10 +215,10 @@ extension WebController: WKNavigationDelegate {
     }
 }
 
-// MARK: - Fenster, Dialoge, Mikrofon
+// MARK: - Windows, dialogs, microphone
 
 extension WebController: WKUIDelegate {
-    /// target=_blank und window.open: eigene Seiten hier, alles andere in Safari.
+    /// target=_blank and window.open: our own pages here, everything else in Safari.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url {
             if isServer(url) { webView.load(action.request) } else { openOutside(url) }
@@ -230,7 +230,7 @@ extension WebController: WKUIDelegate {
         decisionHandler(isServer(origin) ? .grant : .deny)
     }
 
-    // Ohne diese Methoden tut alert() nichts und confirm() liefert immer „nein“.
+    // Without these methods alert() does nothing and confirm() always returns "no".
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor () -> Void) {
         let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
         a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
@@ -260,9 +260,9 @@ extension WebController: WKUIDelegate {
     }
 }
 
-// MARK: - Brücke
+// MARK: - Bridge
 
-/// Eigenes Objekt, damit der WKUserContentController die WebController-Instanz nicht festhält.
+/// Separate object so the WKUserContentController doesn't retain the WebController instance.
 private final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
     weak var owner: WebController?
     init(owner: WebController) { self.owner = owner }

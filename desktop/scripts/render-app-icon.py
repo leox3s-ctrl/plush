@@ -1,16 +1,16 @@
-"""Rendert das App-Icon (29.11.2026): die gelbe Koordination im 3D-Fell, groß und unten angeschnitten wie in der
-Kachel der App, auf warmem Schwarz mit weichem Schein. Das Fell ist ein Blender-Render
-(scripts/render-fell.py --out scripts/fell-roh/icon --fur fluffy --size 1100, dann
-scripts/faerbe-fell.py --roh scripts/fell-roh/icon --icon desktop/scripts/icon-fell.webp), Augen als SVG darüber.
-Chrome im Headless-Modus setzt alles zusammen.
+"""Renders the app icon (29.11.2026): the yellow coordinator in 3D fur, large and cropped at the bottom like in the
+app's tile, on warm black with a soft glow. The fur is a Blender render
+(scripts/render-fell.py --out scripts/fell-roh/icon --fur fluffy --size 1100, then
+scripts/faerbe-fell.py --roh scripts/fell-roh/icon --icon desktop/scripts/icon-fell.webp), with SVG eyes on top.
+Headless Chrome puts it all together.
 
-Aufruf (aus teamwerk/):  python3 desktop/scripts/render-app-icon.py
-Schreibt:
-  desktop/src-tauri/icons/source.png                       Mac, 1024 px im macOS-Raster (824er Fläche, Rand transparent)
-  ios/Teamwerk/Assets.xcassets/AppIcon.appiconset/icon.png iPhone, 1024 px randlos und deckend (iOS rundet selbst)
-  web/public/app-icon.png                                  256 px, Vorschau in den Einstellungen und Apple-Touch-Icon
-Danach für den Mac:  cd desktop && npx tauri icon src-tauri/icons/source.png
-Das Favicon (web/public/favicon.svg) ist dieselbe Figur flach, ohne Fell.
+Usage (from teamwerk/):  python3 desktop/scripts/render-app-icon.py
+Writes:
+  desktop/src-tauri/icons/source.png                       Mac, 1024 px on the macOS grid (824 px area, transparent border)
+  ios/Teamwerk/Assets.xcassets/AppIcon.appiconset/icon.png iPhone, 1024 px full-bleed and opaque (iOS rounds it)
+  web/public/app-icon.png                                  256 px, preview in settings and Apple touch icon
+Then for the Mac:    cd desktop && npx tauri icon src-tauri/icons/source.png
+The favicon (web/public/favicon.svg) is the same figure, flat, without fur.
 """
 import os, subprocess, tempfile
 
@@ -23,7 +23,7 @@ FUR_URI = 'data:image/webp;base64,' + base64.b64encode(open(FUR_PNG, 'rb').read(
 
 
 def plush(x, y, w):
-    """Figur in einer 40er Box wie Bot(): Fellbild füllt die Box, Augen auf 22.5."""
+    """Figure in a 40-unit box like Bot(): the fur image fills the box, eyes at 22.5."""
     return f'''<svg x="{x}" y="{y}" width="{w}" height="{w}" viewBox="0 0 40 40" overflow="visible">
   <image href="{FUR_URI}" x="0" y="0" width="40" height="40"/>
   <g fill="#f6f2ea"><ellipse cx="15.4" cy="22.5" rx="2.5" ry="3.7"/><ellipse cx="24.6" cy="22.5" rx="2.5" ry="3.7"/></g>
@@ -31,18 +31,18 @@ def plush(x, y, w):
 
 
 def icon_svg(mac: bool) -> str:
-    """mac=True: Fläche 824 px mit Rundung und Schatten im 1024er Raster. Sonst randlos (iPhone)."""
+    """mac=True: 824 px area with rounded corners and shadow on the 1024 grid. Otherwise full-bleed (iPhone)."""
     if mac:
         ox, k = 100, 1.0
         shape = '<rect x="100" y="100" width="824" height="824" rx="185"/>'
-    else:  # die 824er Fläche auf 1024 aufziehen
+    else:  # stretch the 824 area to 1024
         ox, k = 0, 1024 / 824
         shape = '<rect width="1024" height="1024"/>'
-    t = lambda v: (v - 100) * k + ox  # Koordinate aus dem Mac-Raster
+    t = lambda v: (v - 100) * k + ox  # coordinate from the Mac grid
     inner = (
-        # Schein hinter dem Kopf
+        # glow behind the head
         f'<ellipse cx="{t(512)}" cy="{t(470)}" rx="{340 * k}" ry="{280 * k}" fill="#f2a446" opacity=".16" filter="url(#soft)"/>'
-        # Figur füllt die Fläche und ist unten angeschnitten, wie in der Kachel
+        # figure fills the area and is cropped at the bottom, like in the tile
         + plush(t(100), t(100), 824 * k)
     )
     edge = '<rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="2"/>' if mac else ''

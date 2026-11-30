@@ -1,7 +1,7 @@
-/* Baut die Oberfläche bei jeder Änderung unter web/ neu, solange der Server läuft.
-   Aus mit TEAMWERK_AUTOBUILD=0 oder NODE_ENV=production.
-   Es läuft höchstens ein Watcher pro Projektordner (Lock mit PID), damit sich
-   mehrere Server-Instanzen nicht gegenseitig den dist-Ordner überschreiben. */
+/* Rebuilds the UI on every change under web/ while the server is running.
+   Off with TEAMWERK_AUTOBUILD=0 or NODE_ENV=production.
+   At most one watcher runs per project folder (lock with PID), so that
+   several server instances don't overwrite each other's dist folder. */
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -13,11 +13,11 @@ function takeLock(): boolean {
   try {
     const other = Number(fs.readFileSync(LOCK, 'utf8'));
     if (other && other !== process.pid && alive(other)) return false;
-  } catch { /* kein Lock vorhanden */ }
+  } catch { /* no lock present */ }
   fs.mkdirSync(path.dirname(LOCK), { recursive: true });
   fs.writeFileSync(LOCK, String(process.pid));
-  const release = () => { try { if (Number(fs.readFileSync(LOCK, 'utf8')) === process.pid) fs.unlinkSync(LOCK); } catch { /* egal */ } };
-  process.on('exit', release); // bei kill bleibt die Datei liegen; die PID-Prüfung oben erkennt das
+  const release = () => { try { if (Number(fs.readFileSync(LOCK, 'utf8')) === process.pid) fs.unlinkSync(LOCK); } catch { /* doesn't matter */ } };
+  process.on('exit', release); // on kill the file stays behind; the PID check above detects that
   return true;
 }
 

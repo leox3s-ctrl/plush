@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/vault.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/vault.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'API-Schlüssel': 'API key',
   'Token für ein CRM, Newsletter-Tool oder eine andere API.': 'Token for a CRM, newsletter tool, or another API.',

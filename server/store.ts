@@ -29,28 +29,28 @@ export type Attachment =
   | { kind: 'memory'; pageId: string; text: string; note?: string }
   /** path is relative to the agent's workspace, posix separators. */
   | { kind: 'file'; name: string; path: string }
-  /** Sprachnachricht (mp3 im Arbeitsordner); der Text der Nachricht ist die Verschriftung. */
+  /** Voice message (mp3 in the working folder); the message text is the transcription. */
   | { kind: 'voice'; path: string; ms: number }
   /** name, cadence and nextAt only on newer messages; text stays "name · cadence" for older clients. */
   | { kind: 'routine'; id: string; text: string; name?: string; cadence?: string; nextAt?: number; agentId?: string }
-  /** Ein gespeicherter Lauf, den jemand diesem Agenten als Kontext gegeben hat (POST /runs/:id/share). agentId: wer den Lauf gemacht hat. */
+  /** A saved run that someone gave this agent as context (POST /runs/:id/share). agentId: who did the run. */
   | { kind: 'run'; runId: string; title: string; agentId: string }
-  /** „Verbinden“-Karte (offer_connection, server/offer.ts). Ohne catalogId: kein fertiger Dienst, eigene MCP-Adresse. */
+  /** "Verbinden" card (offer_connection, server/offer.ts). Without catalogId: no ready-made service, custom MCP address. */
   | { kind: 'connect'; text: string; name: string; state: 'new' | 'grant' | 'missing'; catalogId?: string; why?: string };
 export type Agent = {
   id: string; name: string; role: string; instructions: string; box: string; color: string;
   model: string; tools: string[]; connectors: string[]; alwaysAllow: string[]; starters: string[];
   isChief?: boolean; sessionId?: string; createdAt: number;
-  /** Oben in der Seitenleiste angeheftet. */
+  /** Pinned at the top of the sidebar. */
   pinned?: boolean;
-  /** Eigener Freiraum; fehlt er, gilt der des Teams (settings.mode). */
+  /** Its own Freiraum; if missing, the team's applies (settings.mode). */
   mode?: Mode;
-  /** Teil vor dem @ der eigenen E-Mail-Adresse (server/agentmail.ts). Fehlt, solange Agenten-E-Mail aus ist. */
+  /** Part before the @ of its own e-mail address (server/agentmail.ts). Missing while agent e-mail is off. */
   mailName?: string;
-  /** Aussehen der Plüsch-Figur (web/src/look.ts). Fehlt = Standard: ovale Augen, kein Mund. Ohren gibt es bewusst nicht. */
+  /** Look of the plush figure (web/src/look.ts). Missing = default: oval eyes, no mouth. There are deliberately no ears. */
   look?: Look;
 };
-/** Wählbare Teile der Plüsch-Figur. Die Listen hier und in web/src/look.ts gehören zusammen. */
+/** Selectable parts of the plush figure. The lists here and in web/src/look.ts belong together. */
 export const LOOK_OPTS = {
   eyes: ['oval', 'button', 'big', 'happy', 'sleepy'],
   mouth: ['none', 'smile', 'cat', 'o'],
@@ -58,7 +58,7 @@ export const LOOK_OPTS = {
   fur: ['fluffy', 'smooth', 'shaggy'],
 } as const;
 export type Look = { [K in keyof typeof LOOK_OPTS]?: (typeof LOOK_OPTS)[K][number] } & { cheeks?: boolean };
-/** Nur bekannte Werte übernehmen; Standardwerte fallen weg, damit das gespeicherte Objekt klein bleibt. */
+/** Only accept known values; default values are dropped so the stored object stays small. */
 export function cleanLook(v: unknown): Look | undefined {
   if (!v || typeof v !== 'object') return undefined;
   const out: Record<string, unknown> = {};
@@ -70,19 +70,19 @@ export function cleanLook(v: unknown): Look | undefined {
   return Object.keys(out).length ? (out as Look) : undefined;
 }
 /**
- * Freiraum, wie viel ein Agent ohne dich tun darf. Jede Stufe darf alles der vorigen.
- * ask: nur lesen und recherchieren frei · edits: dazu Dateien im eigenen Ordner ·
- * auto: dazu entscheidet ein Prüfer nach deinen Regeln über Befehle und Verbindungen · full: alles, auch nach außen.
+ * Freiraum: how much an agent may do without you. Each level may do everything the previous one does.
+ * ask: only reading and research are free · edits: plus files in its own folder ·
+ * auto: plus a Prüfer decides on commands and connections by your rules · full: everything, including outward.
  */
 export type Mode = 'ask' | 'edits' | 'auto' | 'full';
 export const MODES: Mode[] = ['ask', 'edits', 'auto', 'full'];
 export const isMode = (v: unknown): v is Mode => MODES.includes(v as Mode);
 export const MODE_LABEL: Record<Mode, string> = { ask: 'Fragen', edits: 'Dateien frei', auto: 'Auto', full: 'Freie Hand' };
-/** Ein Schritt im Plan einer Aufgabe. who: Name des Kollegen, an den der Schritt übergeben ist. */
+/** A step in a task's plan. who: name of the colleague the step was handed to. */
 export type PlanStep = { text: string; status: 'todo' | 'doing' | 'done' | 'skip'; who?: string };
 /**
- * Eine Aufgabe: Der Mensch beschreibt nur das Endergebnis, der Agent klärt, was fehlt, und plant den Weg (set_plan).
- * rounds: wie oft Ergebnisse von Kollegen schon zurückkamen (Bremse gegen endlose Übergaben).
+ * A task: the human only describes the end result, the agent clarifies what's missing and plans the way (set_plan).
+ * rounds: how often results from colleagues have already come back (brake against endless hand-offs).
  */
 export type Task = { goal: string; plan?: PlanStep[]; rounds?: number; createdAt: number };
 /** A conversation with one agent. Each has its own model session, so contexts stay apart.
@@ -90,29 +90,29 @@ export type Task = { goal: string; plan?: PlanStep[]; rounds?: number; createdAt
 export type Thread = { id: string; agentId: string; title: string; main?: boolean; routineId?: string; sessionId?: string; createdAt: number; updatedAt: number;
   /** Tokens the model read as context on its last call in this thread (input + cache). Grows with every turn. */
   ctx?: number;
-  /** Feste Grundlast jeder Nachricht in diesem Gespräch (Systemprompt mit Wissen, Werkzeuge, Verbindungen), gemessen am Ende des letzten Laufs.
-   *  Ein neues Gespräch ändert daran nichts; den Verlauf fasst Claude Code selbst zusammen (CTX_WINDOW in runtime.ts). */
+  /** Fixed base load of every message in this conversation (system prompt with knowledge, tools, connections), measured at the end of the last run.
+   *  A new conversation doesn't change it; Claude Code summarizes the history itself (CTX_WINDOW in runtime.ts). */
   ctxBase?: { total: number; prompt: number; tools: number; top: { name: string; tokens: number }[] };
-  /** Telegram chat this conversation belongs to (chat über Telegram). */
+  /** Telegram chat this conversation belongs to (chat via Telegram). */
   tgChat?: string;
   /** Hidden thread of one member in a group chat: the agent's own session for that group. */
   groupId?: string;
-  /** LinkedIn-Gespräch (urn:li:msg_conversation:…), dessen neue Nachrichten hier ankommen (server/linkedin-watch.ts). */
+  /** LinkedIn conversation (urn:li:msg_conversation:…) whose new messages arrive here (server/linkedin-watch.ts). */
   liConv?: string;
-  /** Gespräch, das als „Neue Aufgabe“ entstanden ist: Ziel und Plan. */
+  /** Conversation that was created as a "Neue Aufgabe": goal and plan. */
   task?: Task;
-  /** E-Mail-Verlauf an die eigene Adresse des Agenten (server/agentmail.ts); Wert = Adresse des Gegenübers. */
+  /** E-mail thread to the agent's own address (server/agentmail.ts); value = address of the other party. */
   mailConv?: string };
 export type Message = {
   id: string; agentId: string; from: 'user' | 'agent' | 'system' | 'handoff'; by?: string;
   text: string; ts: number; runId?: string; steps?: Step[]; attachments?: Attachment[]; error?: boolean; threadId?: string;
   /** Emoji the agent reacted with instead of answering (only on user messages). */
   reaction?: string;
-  /** Geplante Nachricht (schedule_message) ist eingetroffen: die Apps zeigen dafür eine Mitteilung. */
+  /** A scheduled message (schedule_message) has arrived: the apps show a notification for it. */
   reminder?: boolean;
   /** Message in a group chat. User messages there have agentId ''. */
   groupId?: string;
-  /** Antwort auf eine frühere Nachricht: Kennung, wer sie geschrieben hat, und ein kurzer Auszug für das Zitat in der Blase. */
+  /** Reply to an earlier message: ID, who wrote it, and a short excerpt for the quote in the bubble. */
   reply?: { id: string; who: string; text: string };
 };
 export type Run = {
@@ -124,7 +124,7 @@ export type Run = {
   threadId?: string;
   /** Telegram message that started this run, so the agent can react to it. */
   tgMsg?: number;
-  /** Übergabe aus einer Aufgabe: Das Ergebnis geht automatisch in dieses Aufgaben-Gespräch zurück. */
+  /** Hand-off from a task: the result goes back into this task conversation automatically. */
   reportTo?: string;
 };
 export type Approval = {
@@ -140,15 +140,15 @@ export type Approval = {
   vault?: string[];
   /** Connector tool: the server's own description and what it says the tool does (display only, never routing). */
   about?: string; effect?: 'read' | 'destructive';
-  /** Connector or mailbox tool: the connection it belongs to (for „immer erlauben“ per connection). */
+  /** Connector or mailbox tool: the connection it belongs to (for "immer erlauben" per connection). */
   conId?: string;
   /** Telegram message that announced this approval (to update it after the decision). */
   tgMessageId?: number;
   /** Held back during quiet hours, still to be announced. */
   tgHeld?: boolean;
-  /** Schon per Telefon angekündigt (server/calls.ts), damit niemand zweimal anruft. */
+  /** Already announced by phone (server/calls.ts), so nobody calls twice. */
   calledAt?: number;
-  /** Always waits for a human, whatever the agent's Freiraum (LinkedIn-Konto: Aktion steht auf „immer fragen“). */
+  /** Always waits for a human, whatever the agent's Freiraum (LinkedIn account: action is set to "immer fragen"). */
   strict?: boolean;
 };
 export type Routine = {
@@ -157,12 +157,12 @@ export type Routine = {
   time: string; weekday: number; enabled: boolean; token: string; nextAt?: number; lastRunAt?: number;
   /** Only for hourly: run every N hours, starting at `time` each day. Missing or 1 = every full hour. */
   every?: number;
-  /** Only for hourly: last start of the day "HH:MM". With it the series runs only from `time` to `until` (z. B. Geschäftszeiten). */
+  /** Only for hourly: last start of the day "HH:MM". With it the series runs only from `time` to `until` (e.g. business hours). */
   until?: string;
   /** Agent id that created it for a colleague via create_routine; that agent may still change it. */
   createdBy?: string;
 };
-/** updatedBy: wer den Inhalt zuletzt geändert hat ('human' oder Agentenname). notes[].replaces: wörtliche Stelle im Text, die der Vorschlag ersetzt. notes[].section: Überschrift, unter die er gehört. */
+/** updatedBy: who last changed the content ('human' or agent name). notes[].replaces: literal passage in the text that the suggestion replaces. notes[].section: heading it belongs under. */
 export type Page = { id: string; title: string; body: string; updatedAt: number; updatedBy?: string; notes: { id: string; by: string; text: string; ts: number; replaces?: string; section?: string }[] };
 /**
  * A MCP server the agents may use. catalogId links it to a ready-made entry (server/catalog.ts).
@@ -170,7 +170,7 @@ export type Page = { id: string; title: string; body: string; updatedAt: number;
  */
 export type Connector = {
   id: string; name: string; url: string; hasToken: boolean;
-  /** Header, in dem der Token roh mitgeht (z. B. x-api-key bei Composio). Ohne: Authorization: Bearer <Token>. */
+  /** Header in which the token is sent raw (e.g. x-api-key for Composio). Without it: Authorization: Bearer <token>. */
   tokenHeader?: string;
   /** mcp (default): remote MCP server at url · imap: e-mail account, tools come from server/mail.ts. */
   kind?: 'mcp' | 'imap'; mail?: MailSettings;
@@ -178,7 +178,7 @@ export type Connector = {
   account?: string; connectedAt?: number; error?: string;
   /** Non-secret settings of built-in connectors (e.g. WhatsApp phone number ID). */
   config?: Record<string, string>;
-  /** LinkedIn-Konto (server/linkedin.ts): Freigaben und Limits pro Aktion, Aufwachen bei Antworten, wer verbunden ist. */
+  /** LinkedIn account (server/linkedin.ts): approvals and limits per action, waking on replies, who is connected. */
   linkedin?: LiSettings;
 };
 /**
@@ -188,37 +188,37 @@ export type Connector = {
 export type MailSettings = { host: string; port: number; user: string; smtpHost?: string; smtpPort?: number; from?: string; oauth?: 'google' };
 export type Settings = {
   workspace: string; provider: Provider; defaultModel: string;
-  /** Teambild als data:-URL (vom Browser auf 320 px verkleinert), für Einladungen (server/invitecard.ts). Fehlt = Koordination. */
+  /** Team picture as a data: URL (shrunk to 320 px by the browser), for invitations (server/invitecard.ts). Missing = coordination. */
   picture?: string;
-  /** Sprache des Teams für alles ohne Browser dahinter (server/i18n). Fehlt = Deutsch. */
+  /** The team's language for everything without a browser behind it (server/i18n). Missing = German. */
   lang?: 'de' | 'en';
-  /** Selbst gehostet: neue Versionen von selbst einspielen (server/update.ts). Fehlt = an. */
+  /** Self-hosted: install new versions automatically (server/update.ts). Missing = on. */
   autoUpdate?: boolean;
-  /** Kürzel in den Mail-Adressen der Agenten eines weiteren Teams (server/agentmail.ts), einmal vergeben. */
+  /** Code in the mail addresses of an additional team's agents (server/agentmail.ts), assigned once. */
   mailTeam?: string;
-  /** Eigener Endpunkt (provider 'custom'): Anthropic-kompatible Schnittstelle, z. B. LiteLLM oder ein Anbieter mit /v1/messages.
-   *  Der Schlüssel liegt in secrets().customKey. models: Modell-IDs dieses Endpunkts, das erste ist der Standard. */
+  /** Custom endpoint (provider 'custom'): Anthropic-compatible interface, e.g. LiteLLM or a provider with /v1/messages.
+   *  The key lives in secrets().customKey. models: model IDs of this endpoint, the first one is the default. */
   custom: CustomEndpoint;
-  /** Weitere Anbieter (OpenRouter, DeepSeek, Ollama …), alle gleichzeitig nutzbar. Schlüssel in secrets().endpointKeys[id].
-   *  Ihre Modelle heißen in agent.model / defaultModel „@<id>:<modell>“ (modelRef). */
+  /** Other providers (OpenRouter, DeepSeek, Ollama …), all usable at the same time. Keys in secrets().endpointKeys[id].
+   *  Their models are called "@<id>:<model>" in agent.model / defaultModel (modelRef). */
   endpoints?: Endpoint[];
-  /** Freiraum des Teams; Agenten können einen eigenen haben. rules: woran sich der Prüfer im Modus „auto“ hält. */
+  /** The team's Freiraum; agents can have their own. rules: what the Prüfer sticks to in "auto" mode. */
   mode: Mode; rules: string;
-  /** Teams (früher „Bereiche“). Die Koordination (isChief) gehört zu keinem Team. */
+  /** Teams (formerly "Bereiche"). The coordination (isChief) belongs to no team. */
   boxes: string[];
-  /** Leitung pro Team: Agenten-ID. Fehlt sie oder ist der Agent nicht (mehr) im Team, leitet der zuerst eingestellte. */
+  /** Lead per team: agent ID. If it is missing or the agent is not (or no longer) in the team, the first one hired leads. */
   leads?: Record<string, string>;
   notify: { telegram: boolean; chatId: string };
   /** Telegram stays silent in this window; held approvals go out when it ends. Times are HH:MM, server time. */
   quiet: { on: boolean; from: string; to: string };
-  /** Chat über Telegram: only linked chats may write to the bot. */
+  /** Chat via Telegram: only linked chats may write to the bot. */
   telegramChat: { on: boolean; links: TgLink[]; scheduled: TgScheduled[] };
-  /** Anrufe aufs Handy über Twilio (server/calls.ts). Auth-Token und PIN liegen in secrets.json. */
+  /** Calls to the mobile phone via Twilio (server/calls.ts). Auth token and PIN live in secrets.json. */
   phone?: { on: boolean; to: string; mode: 'immediate' | 'delay' | 'agent'; delayMin: number; maxPerHour: number; sid: string; from: string; base?: string };
 };
 export type Provider = 'subscription' | 'token' | 'apikey' | 'custom';
 export const PROVIDERS: Provider[] = ['subscription', 'token', 'apikey', 'custom'];
-/** auth: wie der Schlüssel mitgeht. x-api-key (ANTHROPIC_API_KEY) oder Authorization: Bearer (ANTHROPIC_AUTH_TOKEN). */
+/** auth: how the key is sent. x-api-key (ANTHROPIC_API_KEY) or Authorization: Bearer (ANTHROPIC_AUTH_TOKEN). */
 export type CustomEndpoint = { baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer' };
 /** A private Telegram chat that was linked with a one-time link from Plush. agentId: who answers there. */
 export type TgLink = { chatId: string; name: string; username?: string; agentId: string; linkedAt: number; lastAt?: number };
@@ -226,19 +226,19 @@ export type TgLink = { chatId: string; name: string; username?: string; agentId:
 export type TgScheduled = { id: string; chatId: string; agentId: string; text: string; at: number };
 export type LogEntry = { id: string; ts: number; who: string; what: string };
 /**
- * Tresor: Passwörter, Logins und Schlüssel. Hier stehen nur Name, Variablenname und wer den Eintrag nutzen darf.
- * Die Werte liegen in secrets.json (secrets().vault[id]) und gehen nie an die Oberfläche oder an ein Modell.
+ * Tresor: passwords, logins and keys. Only the name, variable name and who may use the entry are stored here.
+ * The values live in secrets.json (secrets().vault[id]) and never go to the UI or to a model.
  */
 export type VaultEntry = {
   id: string; kind: 'secret' | 'login'; name: string;
-  /** Variablenname, z. B. GUTHABEN_DB_URL. Bei Logins entstehen daraus KEY_USER und KEY_PASSWORD. */
+  /** Variable name, e.g. GUTHABEN_DB_URL. For logins this produces KEY_USER and KEY_PASSWORD. */
   key: string; description: string; url?: string; username?: string;
   sharedWithAll: boolean; agentIds: string[]; createdAt: number; updatedAt: number; lastUsedAt?: number; lastUsedBy?: string;
 };
-/** One member of a group chat. role: short label (z. B. „Kritik“), brief: what the role means, goes into the agent's system prompt. */
+/** One member of a group chat. role: short label (e.g. "Kritik"), brief: what the role means, goes into the agent's system prompt. */
 export type GroupMember = { agentId: string; role: string; brief: string };
 /**
- * Gruppenchat: the human and several agents in one conversation. Each agent speaks in its role for this group.
+ * Group chat: the human and several agents in one conversation. Each agent speaks in its role for this group.
  * rounds: how often everyone speaks in turn before it is the human's turn again.
  * live: who is speaking now and who is next (cleared when the round ends or the server restarts).
  */
@@ -247,16 +247,16 @@ export type Group = {
   live?: { speaker?: string; queue: string[] };
 };
 /**
- * Ein Mensch im Team. Zugang hat, wer hier steht oder in TEAMWERK_ALLOWED_EMAILS (die sind immer Admin
- * und lassen sich in der App nicht entfernen). admin: verwaltet zusätzlich Mitglieder, Modelle,
- * Verbindungen, Tresor, Freiraum und Einstellungen · member: arbeitet mit den Agenten.
+ * A human in the team. Access is granted to whoever is listed here or in TEAMWERK_ALLOWED_EMAILS (those are always admin
+ * and can't be removed in the app). admin: additionally manages members, models,
+ * connections, vault, Freiraum and settings · member: works with the agents.
  */
 export type Role = 'admin' | 'member';
 export type Member = {
   id: string; email: string; name: string; role: Role; invitedAt: number; invitedBy?: string;
-  /** Erste Anmeldung; fehlt, solange die Einladung offen ist. */
+  /** First sign-in; missing while the invitation is open. */
   joinedAt?: number; lastSeenAt?: number;
-  /** Profilbild als data:-URL (vom Browser auf 160 px verkleinert). Fehlt = Kürzel. */
+  /** Profile picture as a data: URL (shrunk to 160 px by the browser). Missing = initials. */
   avatar?: string;
 };
 export type DB = {
@@ -264,32 +264,32 @@ export type DB = {
   routines: Routine[]; pages: Page[]; connectors: Connector[]; log: LogEntry[]; vault: VaultEntry[]; threads: Thread[];
   groups: Group[];
   members: Member[];
-  /** Persönliches pro Mitglied (Darstellung, Onboarding, Gelesen-Stand), Schlüssel = Member-ID, '' ohne Anmeldung.
-   *  Geht nie in /state an alle, nur das eigene als `mine`. */
+  /** Personal data per member (appearance, onboarding, read state), key = member ID, '' without sign-in.
+   *  Never goes to everyone in /state, only your own as `mine`. */
   personal: Record<string, Record<string, unknown>>;
-  /** Handys, die sich per QR-Code verbunden haben (server/pair.ts), damit man am PC sieht, wer verbunden ist. */
+  /** Phones that connected via QR code (server/pair.ts), so you can see on the PC who is connected. */
   devices?: { memberId: string; name: string; at: number }[];
-  /** Nachrichten, die Agenten für später im Chat geplant haben (runtime.ts schedule_message). wake: Agent wird geweckt statt Text zu posten. */
+  /** Messages that agents scheduled for later in the chat (runtime.ts schedule_message). wake: the agent is woken instead of posting text. */
   scheduled?: { id: string; agentId: string; threadId: string; text: string; at: number; wake?: boolean }[];
-  /** Claude-Verbindungen (server/mcp.ts). Nur Hashes der Tokens. */
+  /** Claude connections (server/mcp.ts). Only hashes of the tokens. */
   mcpGrants?: McpGrant[];
 };
-/** preset: Vorlage aus dem Katalog der Oberfläche (web/src/providers.ts), nur zur Anzeige. */
+/** preset: template from the UI's catalog (web/src/providers.ts), display only. */
 export type Endpoint = { id: string; preset: string; name: string; baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer';
-  /** Welche Schnittstelle: anthropic (direkt, Standard), openai (Chat Completions über server/llmproxy.ts) oder
-   *  opencode (pro Modell die passende Schnittstelle laut OpenCode-Modell-Liste, ebenfalls über den Übersetzer). */
+  /** Which interface: anthropic (direct, default), openai (Chat Completions via server/llmproxy.ts) or
+   *  opencode (per model the matching interface according to OpenCode's model list, also via the translator). */
   api?: 'anthropic' | 'openai' | 'opencode';
-  /** Pro Modell: Schnittstelle und Adresse (OpenCode). Fehlt ein Modell, gilt die Voreinstellung der Schnittstelle. */
+  /** Per model: interface and address (OpenCode). If a model is missing, the interface's default applies. */
   routes?: Record<string, EndpointRoute> };
 export type EndpointRoute = { api: 'messages' | 'chat' | 'responses'; base: string };
 export const modelRef = (ep: string, model: string) => `@${ep}:${model}`;
-/** „@id:modell“ → Anbieter und Modell. Modell-IDs dürfen selbst Doppelpunkte haben (Ollama: qwen3:8b). */
+/** "@id:model" → provider and model. Model IDs may contain colons themselves (Ollama: qwen3:8b). */
 export function parseRef(ref?: string): { ep: Endpoint; model: string } | null {
   const m = ref?.match(/^@([a-z0-9]+):(.+)$/);
   const ep = m && db.settings.endpoints?.find((e) => e.id === m[1]);
   return ep && ep.models.includes(m![2]) ? { ep, model: m![2] } : null;
 }
-/** Alles, was gerade wählbar ist: Claude-Modelle (wenn ein Claude-Zugang gewählt ist) und die Modelle aller Anbieter. */
+/** Everything that can be chosen right now: Claude models (if a Claude access is selected) and the models of all providers. */
 export function availableModels(): { id: string; label: string; ep?: Endpoint }[] {
   const out: { id: string; label: string; ep?: Endpoint }[] = db.settings.provider === 'custom' ? [] : MODELS.map((m) => ({ id: m.id, label: m.label }));
   for (const ep of db.settings.endpoints ?? []) for (const m of ep.models) out.push({ id: modelRef(ep.id, m), label: m, ep });
@@ -298,7 +298,7 @@ export function availableModels(): { id: string; label: string; ep?: Endpoint }[
 export type McpGrant = { id: string; memberId: string; client: string; createdAt: number; lastUsedAt?: number; access: string; accessExp: number; refresh: string; refreshExp: number };
 
 export const uid = (p = '') => p + randomUUID().replace(/-/g, '').slice(0, 10);
-/** Webhook-Token einer Automation. Trägt die Team-Kennung, damit das Gateway den Aufruf zuordnen kann. */
+/** Webhook token of an automation. Carries the team ID so the gateway can route the call. */
 export const token = () => scoped(randomBytes(18).toString('base64url'));
 
 export const MODELS = [
@@ -309,8 +309,8 @@ export const MODELS = [
 ];
 
 /**
- * Welches Modell ein Aufruf bekommt: das gewählte, wenn es gerade verfügbar ist, sonst der Standard, sonst das erste
- * verfügbare. So bleibt die Wahl je Agent erhalten, wenn man einen Anbieter entfernt und wieder hinzufügt.
+ * Which model a call gets: the chosen one if it is available right now, otherwise the default, otherwise the first
+ * available one. That way each agent's choice is kept when you remove a provider and add it again.
  */
 export function modelFor(id?: string): string {
   const list = availableModels(), ok = (x?: string) => !!x && list.some((m) => m.id === x);
@@ -323,14 +323,14 @@ const RULES = 'Befehle, die nur lesen oder im Arbeitsordner arbeiten, darfst du 
 
 const CHIEF_ROLE = 'Nimmt deine Aufträge an und verteilt sie an die passenden Agenten.';
 const CHIEF_INSTR = 'Du nimmst Aufträge entgegen, klärst kurz, was gebraucht wird, und gibst die Arbeit an den passenden Agenten weiter. Du behältst den Überblick über alle Agenten, Läufe und Freigaben.';
-/** Texte aus der Zeit mit Teams und Leitungen; werden beim Laden auf die neuen umgestellt. */
+/** Texts from the time with teams and leads; switched to the new ones on load. */
 const TEAM_CHIEF_ROLE = 'Nimmt deine Aufträge an und verteilt sie an die Teams.';
 const TEAM_CHIEF_INSTR = 'Du nimmst Aufträge entgegen, klärst kurz, was gebraucht wird, und gibst die Arbeit an die Leitung des passenden Teams weiter. Du behältst den Überblick über alle Teams, Läufe und Freigaben.';
 const OLD_CHIEF_ROLE = 'Leitet das Team, verteilt Aufträge und stellt neue Agenten ein.';
 const OLD_CHIEF_INSTR = 'Du nimmst Aufträge entgegen, klärst kurz, was gebraucht wird, und gibst die Arbeit an den passenden Agenten weiter. Du behältst den Überblick über alle Läufe und Freigaben.';
 
 
-/** Startdaten auf Englisch (Schlüssel: deutscher Wert aus seed()). Nur für Agenten/Seiten, die noch genau so sind. */
+/** Starter data in English (key: German value from seed()). Only for agents/pages that are still exactly like that. */
 const SEED_EN: Record<string, string> = {
   'Koordination': 'Coordinator',
   [CHIEF_ROLE]: 'Takes your tasks and hands them to the right agents.',
@@ -360,14 +360,14 @@ const SEED_EN: Record<string, string> = {
 };
 
 /**
- * Richtet ein Team auf Englisch ein (Einrichtung in englischer Sprache): Start-Agenten, Regeln und leere Wissens-Seiten,
- * die noch genau wie in seed() sind, bekommen die englische Fassung. Alles, was jemand geändert hat, bleibt.
- * Ein Agent zählt nur als unverändert, wenn Name, Rolle, Anweisung und Startfragen alle noch dem Start entsprechen.
+ * Sets up a team in English (setup in the English language): starter agents, rules and empty knowledge pages
+ * that are still exactly as in seed() get the English version. Everything someone changed stays.
+ * An agent only counts as unchanged if name, role, instructions and starter questions all still match the start.
  */
 export function localizeSeed() {
   const en = (v: string) => SEED_EN[v];
   for (const a of db.agents) {
-    // Content heißt auf Englisch genauso.
+    // Content is called the same in English.
     if (!(en(a.name) || a.name === 'Content') || !en(a.role) || !en(a.instructions) || !a.starters.every((x) => !!en(x))) continue;
     a.name = en(a.name) ?? a.name; a.role = en(a.role); a.instructions = en(a.instructions); a.starters = a.starters.map(en);
     upsert('agents', a);
@@ -431,7 +431,7 @@ export function quietNow(at = new Date()): boolean {
   return f < t ? m >= f && m < t : m >= f || m < t;
 }
 
-/** Renames: Chief of Staff/Teamleitung → Koordination (Teamleitung heißt jetzt die Leitung eines Teams),
+/** Renames: Chief of Staff/Teamleitung → Koordination (Teamleitung now means the lead of a team),
  *  Brain/Handbuch → Wissen. Only touches untouched defaults. */
 function migrate(d: DB): DB {
   for (const a of d.agents) {
@@ -454,19 +454,19 @@ function migrate(d: DB): DB {
     d.threads.push({ id: 't_' + a.id, agentId: a.id, title: 'Hauptgespräch', main: true, sessionId: a.sessionId, createdAt: a.createdAt, updatedAt: Date.now() });
     a.sessionId = undefined;
   }
-  // 0.2: Auto-Freigabe an/aus → Freiraum. Aus entsprach „edits“ (Dateien im Ordner liefen schon ohne Rückfrage).
+  // 0.2: auto-approval on/off → Freiraum. Off matched "edits" (files in the folder already ran without asking).
   const st: any = d.settings;
   if (!isMode(st.mode)) st.mode = st.autopilot?.on ? 'auto' : 'edits';
   if (typeof st.rules !== 'string') st.rules = String(st.autopilot?.rules ?? RULES);
   delete st.autopilot;
   for (const a of d.agents) if (a.mode !== undefined && !isMode(a.mode)) delete a.mode;
-  // 29.11.2026: App heißt jetzt Plush. Der alte Standardname des Teams zieht mit um.
+  // 29.11.2026: the app is now called Plush. The team's old default name moves along.
   if (d.settings.workspace === 'Teamwerk' || d.settings.workspace === 'Plüsch') d.settings.workspace = 'Plush';
   if (!PROVIDERS.includes(d.settings.provider)) d.settings.provider = 'subscription';
   const cu: any = d.settings.custom ?? {};
   d.settings.custom = { baseUrl: typeof cu.baseUrl === 'string' ? cu.baseUrl : '', models: Array.isArray(cu.models) ? cu.models.filter((m: unknown) => typeof m === 'string' && m) : [],
     auth: cu.auth === 'bearer' ? 'bearer' : 'x-api-key' };
-  // 29.11.2026: mehrere Anbieter. Der frühere eine eigene Endpunkt wird zum Anbieter „custom“, seine Modelle zu „@custom:…“.
+  // 29.11.2026: several providers. The former single custom endpoint becomes the provider "custom", its models "@custom:…".
   if (!Array.isArray(d.settings.endpoints)) {
     d.settings.endpoints = [];
     const c = d.settings.custom;
@@ -487,9 +487,9 @@ function migrate(d: DB): DB {
       models: Array.isArray(e.models) ? e.models.filter((m: unknown) => typeof m === 'string' && m) : [], auth: e.auth === 'bearer' ? 'bearer' : 'x-api-key',
       ...(e.api === 'openai' || e.api === 'opencode' ? { api: e.api } : {}),
       ...(e.routes && typeof e.routes === 'object' ? { routes: Object.fromEntries(Object.entries(e.routes).filter(([, r]: any) => r && ['messages', 'chat', 'responses'].includes(r.api) && typeof r.base === 'string')) as Record<string, EndpointRoute> } : {}) }));
-  // Frühere OpenCode-Vorlage zeigte auf /zen (nur Claude-Schnittstelle); OpenCode läuft jetzt über den Übersetzer.
+  // The former OpenCode template pointed to /zen (Claude interface only); OpenCode now runs via the translator.
   for (const e of d.settings.endpoints) if (e.preset === 'opencode' && !e.api) { e.api = 'opencode'; e.baseUrl = 'https://opencode.ai/zen/v1'; }
-  // Teams: nur Namen, Leitung nur als Agenten-ID. Die Koordination steht über den Teams (früher Bereich „Zentrale“).
+  // Teams: names only, lead only as an agent ID. The coordination sits above the teams (formerly the area "Zentrale").
   if (!Array.isArray(d.settings.boxes)) d.settings.boxes = [];
   d.settings.boxes = [...new Set(d.settings.boxes.filter((b) => typeof b === 'string' && b.trim()))];
   for (const a of d.agents) if (a.isChief) a.box = '';
@@ -510,18 +510,18 @@ function load(): DB {
   if (!fs.existsSync(FILE)) return seed();
   let d: DB | undefined;
   try { d = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch {}
-  // migrate() bewusst außerhalb des try: ein Fehler dort soll laut abbrechen, nicht die Daten zur Seite legen.
+  // migrate() deliberately outside the try: an error there should abort loudly, not set the data aside.
   if (d && Array.isArray(d.agents) && d.settings) return migrate(d);
-  // Unlesbare Datei nicht beim nächsten Speichern mit einem leeren Team überschreiben: zur Seite legen.
+  // Don't overwrite an unreadable file with an empty team on the next save: set it aside.
   const keep = `${FILE}.kaputt-${Date.now()}`;
   try { fs.renameSync(FILE, keep); } catch {}
   console.error(`[store] ${FILE} war nicht lesbar und liegt jetzt unter ${keep}. Plush startet mit einem neuen Team.`);
   return seed();
 }
 export const db: DB = load();
-// Schlüssel des früheren eigenen Endpunkts zieht mit zum Anbieter „custom“ (siehe migrate).
+// The key of the former custom endpoint moves along to the provider "custom" (see migrate).
 { const s = secrets(); if (s.customKey && db.settings.endpoints?.some((e) => e.id === 'custom') && !s.endpointKeys?.custom) { s.endpointKeys = { ...s.endpointKeys, custom: s.customKey }; delete s.customKey; saveSecrets(s); } }
-// Weitere Teams: nur eigener API-Key oder eigener Endpunkt (server/tenant.ts).
+// Additional teams: only their own API key or their own endpoint (server/tenant.ts).
 if (apiKeyOnly && (db.settings.provider === 'subscription' || db.settings.provider === 'token')) db.settings.provider = 'apikey';
 
 let timer: NodeJS.Timeout | null = null;
@@ -534,7 +534,7 @@ export function save() {
     db.log = db.log.slice(-600);
     db.approvals = db.approvals.slice(-400);
     const tmp = FILE + '.tmp';
-    // Ein Fehler beim Schreiben (Platte voll, Rechte) darf den Server nicht beenden; in ein paar Sekunden noch einmal.
+    // A write error (disk full, permissions) must not stop the server; try again in a few seconds.
     try { fs.writeFileSync(tmp, JSON.stringify(db)); fs.renameSync(tmp, FILE); }
     catch (e: any) { console.error('[store] db.json konnte nicht gespeichert werden:', e?.message ?? e); setTimeout(save, 5000); }
   }, 150);
@@ -547,30 +547,30 @@ export type OAuthGrant = {
 };
 export type Secrets = {
   anthropicKey?: string; oauthToken?: string; telegramToken?: string;
-  /** Schlüssel des eigenen Endpunkts (settings.custom). */
+  /** Key of the custom endpoint (settings.custom). */
   customKey?: string;
-  /** Schlüssel der Anbieter in settings.endpoints, nach deren id. */
+  /** Keys of the providers in settings.endpoints, by their id. */
   endpointKeys?: Record<string, string>;
   connectorTokens?: Record<string, string>; connectorOAuth?: Record<string, OAuthGrant>;
   vault?: Record<string, { value: string }>;
   /** Passwords of e-mail connectors. Kept apart from connectorTokens, which go out as Bearer headers. */
   mailPasswords?: Record<string, string>;
-  /** Gmail per Google-Login (server/google.ts), keyed by connector id. */
+  /** Gmail via Google login (server/google.ts), keyed by connector id. */
   googleTokens?: Record<string, GoogleGrant>;
-  /** Google-Dienste über Composio (server/composio.ts): feste Nutzer-ID dieser Installation und Konto-ID pro Verbindung. */
+  /** Google services via Composio (server/composio.ts): fixed user ID of this installation and account ID per connection. */
   composioUser?: string; composioAccounts?: Record<string, string>;
-  /** LinkedIn-Konto: Sitzungs-Cookie (li_at, JSESSIONID) pro Verbindung. Geht nie an die Oberfläche. */
+  /** LinkedIn account: session cookie (li_at, JSESSIONID) per connection. Never goes to the UI. */
   linkedinCookies?: Record<string, LiSession>;
-  /** Anrufe (server/calls.ts): Twilio Auth Token und der PIN, den man am Telefon eingibt. */
+  /** Calls (server/calls.ts): Twilio auth token and the PIN you enter on the phone. */
   twilioToken?: string; phonePin?: string;
-  /** Offene Einladungen (server/invite.ts): Token pro Mitglieds-ID. */
+  /** Open invitations (server/invite.ts): token per member ID. */
   invites?: Record<string, string>;
 };
 export type GoogleGrant = { refreshToken: string; accessToken?: string; expiresAt?: number; scope?: string };
 export function secrets(): Secrets {
   try { return JSON.parse(fs.readFileSync(SECRETS, 'utf8')); } catch { return {}; }
 }
-/** Atomar: bricht der Server mitten im Schreiben ab, bleibt die alte Datei ganz (sonst wären alle Schlüssel weg). */
+/** Atomic: if the server dies mid-write, the old file stays intact (otherwise all keys would be gone). */
 export function saveSecrets(s: Secrets) {
   const tmp = SECRETS + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
@@ -595,12 +595,12 @@ export function remove(coll: 'agents' | 'routines' | 'pages' | 'connectors' | 'v
   save();
   emit({ type: 'remove', coll, id });
 }
-/** Wer die aktuelle Anfrage stellt (nur mit Anmeldung). Läufe, die sie startet, erben das. */
+/** Who is making the current request (only with sign-in). Runs it starts inherit that. */
 export const actorStore = new AsyncLocalStorage<Member>();
 export const actor = () => actorStore.getStore();
-/** Ohne Anmeldung gibt es nur dich, und du darfst alles. */
+/** Without sign-in there is only you, and you may do everything. */
 export const isAdmin = () => (actor()?.role ?? 'admin') === 'admin';
-/** „Du“ wird mit Anmeldung zum Namen, damit im Team sichtbar ist, wer was getan hat. */
+/** With sign-in "Du" becomes the name, so the team can see who did what. */
 export const me = () => actor()?.name ?? 'Du';
 
 export function log(who: string, what: string) {
@@ -608,7 +608,7 @@ export function log(who: string, what: string) {
   const e = { id: uid('l_'), ts: Date.now(), who, what: what.length > 220 ? what.slice(0, 220) + '…' : what };
   db.log.push(e); save(); emit({ type: 'upsert', coll: 'log', item: e });
 }
-/** Startfragen aus seed(), die nie geändert wurden, auf Englisch zeigen (gespeichert bleiben sie, wie sie sind). */
+/** Show starter questions from seed() that were never changed in English (they stay stored as they are). */
 const starterView = (xs: string[]) => (currentLang() === 'en' ? xs.map((x) => SEED_EN[x] ?? x) : xs);
 export const publicAgent = (a: Agent) => { const { sessionId, ...rest } = a; return { ...rest, starters: starterView(a.starters), hasSession: db.threads.some((t) => t.agentId === a.id && !!t.sessionId) }; };
 export const publicThread = (t: Thread) => { const { sessionId, ...rest } = t; return { ...rest, hasSession: !!sessionId }; };
@@ -626,7 +626,7 @@ export function nextRun(r: Routine, from = new Date()): number | undefined {
   const [hh, mm] = (r.time || '07:00').split(':').map(Number);
   if (r.kind === 'hourly') {
     const n = everyOf(r);
-    // Zeitfenster: nur Starts von time bis until (Minuten des Tages, Ortszeit des Servers = TZ).
+    // Time window: only starts from time to until (minutes of the day, server local time = TZ).
     const hi = r.until ? toMin(r.until) : null;
     const inWin = (d: Date) => hi === null || (d.getHours() * 60 + d.getMinutes() >= hh * 60 + mm && d.getHours() * 60 + d.getMinutes() <= hi);
     if (n === 1) {
@@ -665,7 +665,7 @@ export const cadence = (r: Routine) => {
     : r.kind === 'weekly' ? tr('Jeden {day} um {time}', { ...v, day: tr(DAYS[r.weekday % 7]) }) : tr('Am letzten Tag des Monats um {time}', v);
 };
 export const fixRoutine = (r: Routine) => {
-  // Ein Zeitfenster gibt es nur bei hourly, und es muss nach dem ersten Lauf enden.
+  // A time window only exists for hourly, and it must end after the first run.
   if (r.until !== undefined && (r.kind !== 'hourly' || typeof r.until !== 'string' || !HHMM.test(r.until) || toMin(r.until) < toMin(HHMM.test(r.time) ? r.time : '07:00'))) delete r.until;
   r.nextAt = nextRun(r); return r;
 };
@@ -678,8 +678,8 @@ export function createRoutine(b: { name?: unknown; agentId: string; prompt?: unk
   return r;
 }
 
-/** Übernommener Vorschlag: unter seine Überschrift (fehlt sie, entsteht sie am Ende), mit Leerzeile davor, damit kein Textblock entsteht.
- *  Nur Listenpunkt an Listenpunkt rückt ohne Leerzeile an. */
+/** Accepted suggestion: under its heading (if missing, it is created at the end), with a blank line before it, so no wall of text forms.
+ *  Only a list item following a list item goes on without a blank line. */
 export function appendNote(body: string, text: string, section?: string): string {
   const t = text.trim();
   const item = (l: string) => /^\s*(?:[-*•]|\d+[.)])\s/.test(l);

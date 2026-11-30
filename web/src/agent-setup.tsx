@@ -16,7 +16,7 @@ const TOOLS: [string, string, string, string][] = [
 ];
 type View = 'main' | 'tools' | 'conns' | 'instr' | 'routines' | 'vault' | 'look';
 
-/** Eine Zeile mit Schalter: Icon (oder Dienst-Logo), Name, kurze Erklärung, Schalter rechts. */
+/** A row with a switch: icon (or service logo), name, short explanation, switch on the right. */
 function SwitchRow({ icon, glyph, name, hint, on, warn, disabled, onClick }: { icon?: string; glyph?: ReactNode; name: string; hint?: ReactNode; on: boolean; warn?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
     <button className={'ap-sw' + (on ? ' on' : '')} role="switch" aria-checked={on} disabled={disabled} onClick={onClick}>
@@ -36,8 +36,8 @@ function allowLabel(key: string, cons: { id: string; name: string }[]): string {
 }
 
 /**
- * Agent-Details als Panel rechts neben dem Chat (Vorbild: Rerun).
- * Oben wer er ist, dann vier Kacheln, dann Zeilen; jede Kachel/Zeile öffnet eine Unteransicht im Panel.
+ * Agent details as a panel to the right of the chat (modelled on Rerun).
+ * At the top who it is, then four tiles, then rows; each tile/row opens a sub-view in the panel.
  */
 export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close: () => void }) {
   const [view, setView] = useState<View>(() => (takePanelView(agent.id) as View | null) ?? 'main');
@@ -58,7 +58,7 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
   const mode = modeOf(s, agent);
   const mi = MODES.findIndex((x) => x.id === mode);
   const st = statusOf(s, agent.id);
-  /** Werkzeuge, Verbindungen, Freiraum, Tresor und Entfernen lässt der Server nur Admins ändern. */
+  /** Tools, connections, Freiraum, vault and removal can only be changed by admins (enforced by the server). */
   const admin = s.me?.role !== 'member';
   const lockHint = admin ? undefined : t('Das ändert ein Admin.');
   const chief = s.agents.find((a) => a.isChief);
@@ -145,7 +145,7 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
             const entry = s.catalog?.find((x) => x.id === c.catalogId);
             const hint = login ? t('Braucht erst eine Anmeldung') : c.account && c.account !== c.name ? c.account : entry?.name !== c.name ? entry?.name : undefined;
             const on = agent.connectors.includes(c.id);
-            // Einschalten ohne Anmeldung: gleich zur Anmeldung, sonst steht der Schalter an und nichts geht.
+            // Turning on without a login: go straight to the login, otherwise the switch is on and nothing works.
             const flip = () => { toggle('connectors', c.id); if (!on && login) signIn(s, c); };
             return <SwitchRow key={c.id} glyph={<Glyph name={c.name} tone="slate" logo={entry?.logo ?? entry?.id} />} name={c.name} warn={login} hint={hint} on={on} disabled={!admin} onClick={flip} />;
           }) : <p className="ap-hint">{t('Noch keine Verbindung im Team.')}</p>}
@@ -181,7 +181,7 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
             <button className="btn ghost small" onBlur={() => setSure('')} onClick={() => (sure === 'reset' ? (setSure(''), act(call('POST', `/agents/${agent.id}/reset`)).then((r) => r && toast(t('Verlauf geleert. Das Wissen bleibt.')))) : setSure('reset'))}>
               <Icon n="shuffle" size={14} />{sure === 'reset' ? t('Wirklich leeren?') : t('Verlauf leeren')}</button>
           </div>
-          {/* Nach dem Entfernen geht es zurück in den Chat mit der Koordination, nur bei Erfolg. */}
+          {/* After removal, go back to the chat with the coordinator, only on success. */}
           {!agent.isChief && admin && (
             <button className="ap-del" onBlur={() => setSure('')} onClick={() => (sure === 'del' ? (setSure(''), act(call('DELETE', `/agents/${agent.id}`)).then((r) => r && go(chief ? 'a/' + chief.id : 'chats'))) : setSure('del'))}>
               <Icon n="trash" size={14} />{sure === 'del' ? t('Wirklich entfernen? Samt Automationen') : t('Agent entfernen')}</button>
@@ -192,7 +192,7 @@ export function AgentPanel({ s, agent, close }: { s: State; agent: AgentT; close
   );
 }
 
-/** Aufgabe (ein Satz, steht im Chat-Kopf) und Arbeitsanweisung. Die Aufgabe stand früher unter dem Namen im Panel. */
+/** Task (one sentence, shown in the chat header) and work instructions. The task used to sit under the name in the panel. */
 function Instructions({ agent, save, saveRole }: { agent: AgentT; save: (v: string) => Promise<unknown>; saveRole: (v: string) => void }) {
   const [instr, setInstr] = useState(agent.instructions);
   const ta = useRef<HTMLTextAreaElement>(null);

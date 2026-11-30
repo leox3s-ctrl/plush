@@ -1,10 +1,10 @@
-/* Neue Aufgabe: Dialog und Plan-Karte oben im Gespräch. */
+/* New task: dialog and plan card at the top of the conversation. */
 .tk { padding: 20px 20px 16px; display: flex; flex-direction: column; }
 .tk-head { display: flex; gap: 12px; align-items: flex-start; }
 .tk-head h2 { margin: 3px 0 4px; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
 .tk-head p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--mut); }
 .tk-ic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--glut, var(--signal)) 14%, transparent); color: var(--glut, var(--signal)); }
-/* Abschnitte mit gleichem Abstand: Beschriftung, darunter ihr Feld. */
+/* Sections with equal spacing: label, with its field below. */
 .tk-lab { display: block; margin: 20px 0 8px; font-size: 12px; font-weight: 500; color: var(--fg2); }
 .tk textarea { display: block; width: 100%; min-height: 104px; padding: 10px 12px; font-size: 15px; line-height: 1.45; resize: vertical; }
 .tk-ex { display: flex; flex-direction: column; gap: 2px; margin: 8px -10px 0; }

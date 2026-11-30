@@ -13,17 +13,17 @@ type Sent = { email: string; kind: 'signup' | 'recovery' };
 const MIN = 8;
 const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
 
-/** Sitzung ist unterwegs verloren gegangen (Token abgelaufen, anderswo abgemeldet). */
+/** The session got lost along the way (token expired, signed out elsewhere). */
 let hadSession = false, lostSession = false;
 
-/** Zeigt die Anmeldung, bis eine gültige Sitzung da ist; erst dann startet die App (boot). */
+/** Shows the sign-in until there is a valid session; only then does the app start (boot). */
 export function AuthGate({ children }: { children: ReactNode }) {
   const a = useAuth();
   const denied = useDenied();
   const signedIn = !!a.session;
   useEffect(() => {
-    // Wer nach verlorener Sitzung neu anmeldet (evtl. mit anderem Konto), bekommt eine frische Seite:
-    // sonst blieben Daten und Live-Verbindung der alten Sitzung stehen.
+    // Whoever signs in again after a lost session (possibly with a different account) gets a fresh page:
+    // otherwise the old session's data and live connection would stick around.
     if (authEnabled && signedIn && lostSession) { location.reload(); return; }
     if (authEnabled && signedIn) hadSession = true;
     if (authEnabled && !signedIn && hadSession) lostSession = true;
@@ -60,7 +60,7 @@ function Shell({ title, sub, children, foot, banner }: { title: string; sub?: Re
   );
 }
 
-/** Mit welchem Server man sich gerade anmeldet. In der Mac- und iPhone-App lässt er sich hier wechseln (sonst erst nach dem Anmelden). */
+/** Which server you are signing in to. In the Mac and iPhone apps it can be changed here (otherwise only after signing in). */
 function ServerLine() {
   const app = inDesktop || inIOS;
   return (
@@ -71,7 +71,7 @@ function ServerLine() {
   );
 }
 
-/** Sprachwahl unter der Anmeldung (in den Einstellungen ist man hier noch nicht). */
+/** Language picker below the sign-in (you aren't in the settings yet at this point). */
 function LangSwitch() {
   return (
     <div className="auth-lang" role="group" aria-label={t('Sprache')}>
@@ -80,7 +80,7 @@ function LangSwitch() {
   );
 }
 
-/** Text mit <b> aus dem Wörterbuch in JSX zerlegen: die Wortstellung ist je Sprache anders. */
+/** Split text with <b> from the dictionary into JSX: word order differs per language. */
 const rich = (s: string) => s.split(/(<b>.*?<\/b>)/).map((p, i) => { const m = p.match(/^<b>(.*)<\/b>$/); return m ? <b key={i}>{m[1]}</b> : p; });
 
 function Note({ n }: { n?: Notice | null }) {
@@ -107,10 +107,10 @@ function useCooldown(): [number, () => void] {
   return [Math.max(0, Math.ceil((until - Date.now()) / 1000)), () => setUntil(Date.now() + 60000)];
 }
 
-/** Für den SSH-Befehl: 1-2-3-4.sslip.io → 1.2.3.4, sonst der Hostname. */
+/** For the SSH command: 1-2-3-4.sslip.io → 1.2.3.4, otherwise the hostname. */
 const sshHost = () => { const m = location.hostname.match(/^(\d+)-(\d+)-(\d+)-(\d+)\.sslip\.io$/); return m ? m.slice(1).join('.') : location.hostname; };
 
-/** Befehl im Kasten mit Knopf zum Kopieren. Vor der Anmeldung gibt es keine Toasts, deshalb zeigt der Knopf selbst „Kopiert“. */
+/** Command in a box with a copy button. There are no toasts before sign-in, so the button itself shows „Kopiert“. */
 function CopyCode({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   const copy = () => {
@@ -129,9 +129,9 @@ function CopyCode({ text }: { text: string }) {
 }
 
 /**
- * Einladungslink aus Einstellungen → Mitglieder: /app?einladung=<code> öffnet direkt die Registrierung und füllt die Adresse
- * über /api/invite/<code> aus. Der Code bleibt für diesen Tab gemerkt (Neuladen), selbst gehostet braucht ihn die Registrierung.
- * Ältere Links: =1 (nur Registrierung) und =name@firma.de (Adresse direkt).
+ * Invite link from Settings → Members: /app?einladung=<code> opens sign-up directly and fills in the address
+ * via /api/invite/<code>. The code is remembered for this tab (reload); self-hosted, sign-up needs it.
+ * Older links: =1 (sign-up only) and =name@firma.de (address directly).
  */
 const invite = new URLSearchParams(location.search).get('einladung');
 const INVITE_KEY = 'tw-invite';
@@ -139,12 +139,12 @@ const inviteCode = invite && invite !== '1' && !emailOk(invite) ? invite.trim() 
 const invited = invite !== null || !!inviteCode;
 const invitedEmail = invite && emailOk(invite) ? invite.trim() : '';
 if (invite !== null) history.replaceState(null, '', location.pathname + location.hash);
-try { if (inviteCode) sessionStorage.setItem(INVITE_KEY, inviteCode); } catch { /* privater Modus */ }
+try { if (inviteCode) sessionStorage.setItem(INVITE_KEY, inviteCode); } catch { /* private mode */ }
 
-/** Was /api/invite/<code> über die Einladung verrät (server/invitecard.ts). */
+/** What /api/invite/<code> reveals about the invite (server/invitecard.ts). */
 type InviteInfo = { email: string; by?: string; team?: string; picture?: string; plush?: { color: string; fur: string; cheeks: boolean }[] };
 
-/** Plüschfigur wie auf der Startseite: Fell-Render, darüber Augen (und Bäckchen) als SVG. */
+/** Plush figure like on the home page: fur render, with eyes (and cheeks) as SVG on top. */
 function InvitePlush({ p, size, x, i }: { p: { color: string; fur: string; cheeks: boolean }; size: number; x: string; i: number }) {
   return (
     <span className="ib-plush" style={{ '--s': `${size}px`, '--x': x, '--i': i } as CSSProperties} aria-hidden="true">
@@ -157,8 +157,8 @@ function InvitePlush({ p, size, x, i }: { p: { color: string; fur: string; cheek
   );
 }
 
-/** Kopf der Einladungsseite: Teambild in der Mitte, die Plüschfiguren des Teams gucken vom unteren Rand hoch.
- *  Dasselbe Motiv wie das Vorschaubild im Messenger (server/invitecard.ts). Ohne Teambild steht die Koordination im Kreis. */
+/** Header of the invite page: team picture in the middle, the team's plush figures peek up from the bottom edge.
+ *  The same motif as the preview image in messengers (server/invitecard.ts). Without a team picture the coordinator sits in the circle. */
 const SPOT: Record<string, { x: string; s: number }> = { ll: { x: '8%', s: 62 }, l: { x: '24%', s: 80 }, m: { x: '50%', s: 50 }, r: { x: '76%', s: 80 }, rr: { x: '92%', s: 62 } };
 const LAYOUT = [[], ['m'], ['l', 'r'], ['l', 'm', 'r'], ['ll', 'l', 'r', 'rr'], ['ll', 'l', 'm', 'r', 'rr']];
 function InviteBanner({ info }: { info: InviteInfo }) {
@@ -186,7 +186,7 @@ function AuthScreens({ notice }: { notice?: Notice }) {
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
   const [wait, startWait] = useCooldown();
-  /** Wer eingeladen hat, Team, Teambild und Figuren (aus dem Einladungslink). */
+  /** Who sent the invite, team, team picture and figures (from the invite link). */
   const [info, setInfo] = useState<InviteInfo | null>(null);
   const by = info?.by ?? '';
   useEffect(() => {
@@ -199,14 +199,14 @@ function AuthScreens({ notice }: { notice?: Notice }) {
       }, () => {});
   }, []);
 
-  /** Selbst gehostet und noch ohne Konto: Das erste Konto wird Admin. */
+  /** Self-hosted and no account yet: the first account becomes admin. */
   const [setup, setSetup] = useState(false);
   useEffect(() => { if (localAuth) void fetch('/api/auth/state').then((r) => r.json()).then((j: { setup?: boolean }) => { if (j.setup) { setSetup(true); setView('register'); } }, () => {}); }, []);
   const go = (v: View) => { setView(v); setMsg(null); setUnconfirmed(false); setNotice(undefined); };
   const run = async (f: () => Promise<void>) => { setBusy(true); setMsg(null); setNotice(undefined); try { await f(); } finally { setBusy(false); } };
 
   const login = (e: FormEvent<HTMLFormElement>) => { e.preventDefault();
-    // Passwort-Manager füllen manchmal aus, ohne dass React davon erfährt: deshalb die Felder selbst lesen.
+    // Password managers sometimes fill in fields without React noticing: so read the fields directly.
     const f = e.currentTarget.elements;
     const em = ((f.namedItem('email') as HTMLInputElement | null)?.value ?? email).trim();
     const pass = (f.namedItem('password') as HTMLInputElement | null)?.value ?? pw;
@@ -224,7 +224,7 @@ function AuthScreens({ notice }: { notice?: Notice }) {
     void run(async () => {
       const { data, error } = await sb!.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: redirectTo('signup'), ...(localAuth && inviteCode ? { invite: inviteCode } : {}) } });
       if (error) return setMsg({ kind: 'err', text: authMessage(error) });
-      if (data.session) return; // Bestätigung ist im Projekt aus: direkt angemeldet.
+      if (data.session) return; // Confirmation is off in the project: signed in directly.
       setPw(''); setSent({ email: email.trim(), kind: 'signup' }); startWait(); setView('sent');
     });
   };
@@ -338,7 +338,7 @@ function AuthScreens({ notice }: { notice?: Notice }) {
   );
 }
 
-/** Neues Passwort: nach dem Link aus der Mail (recovery) oder aus dem Menü (change). */
+/** New password: after the link from the mail (recovery) or from the menu (change). */
 function NewPassword({ mode }: { mode: 'recovery' | 'change' }) {
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
@@ -379,7 +379,7 @@ function Denied({ text, email }: { text: string; email?: string }) {
   return (
     <Shell title={t('Kein Zugang')} sub={text} foot={email ? <>{t('Angemeldet als {email}', { email })}</> : undefined}>
       <p className="auth-hint">{t('Wer Plush betreibt, muss deine Adresse freischalten. Falls du das selbst bist: trag sie in')} <code>TEAMWERK_ALLOWED_EMAILS</code> {t('ein und starte den Server neu.')}</p>
-      {/* Sobald dich jemand eingeladen hat, reicht ein neuer Versuch; ohne den Knopf bliebe nur Abmelden. */}
+      {/* As soon as someone has invited you, another try is enough; without the button the only option would be signing out. */}
       <button className="btn auth-wide" onClick={() => location.reload()}>{t('Erneut versuchen')}</button>
       <button className="btn ghost auth-wide" onClick={() => void signOut()}>{t('Mit anderem Konto anmelden')}</button>
     </Shell>

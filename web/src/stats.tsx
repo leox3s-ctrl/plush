@@ -4,7 +4,7 @@ import { Bot, Icon } from './ui';
 import { go } from './bus';
 import { t, tn, locale } from './i18n';
 
-/* Statistik: working hours of the team, read from the stored runs (the server keeps the last 400).
+/* Statistics: working hours of the team, read from the stored runs (the server keeps the last 400).
    Work time is the run's duration minus the time it sat waiting on an approval, so a run that waited
    three hours for a click does not count as three hours of work. */
 

@@ -1,9 +1,9 @@
-# Baut die Images zum Selbst-Hosten und legt sie auf ghcr.io ab (deploy/selfhost/README.md):
-#   ghcr.io/useplush/plush           die App (Dockerfile)
-#   ghcr.io/useplush/plush-computer  der Rechner der Agenten (computer/Dockerfile)
-# Das Repo liegt bei leox3s-ctrl (Vercel Hobby deployt keine privaten Org-Repos), die Images in der Org useplush.
-# Dafür braucht der Workflow das Secret GHCR_TOKEN: klassischer GitHub-Token mit write:packages (Konto leox3s-ctrl, Admin in useplush).
-# Die Pakete sind öffentlich (Org-Einstellung Packages → Public erlaubt).
+# Builds the self-hosting images and pushes them to ghcr.io (deploy/selfhost/README.md):
+#   ghcr.io/useplush/plush           the app (Dockerfile)
+#   ghcr.io/useplush/plush-computer  the agents' computer (computer/Dockerfile)
+# The repo lives under leox3s-ctrl (Vercel Hobby doesn't deploy private org repos), the images in the useplush org.
+# That's why the workflow needs the GHCR_TOKEN secret: a classic GitHub token with write:packages (account leox3s-ctrl, admin in useplush).
+# The packages are public (org setting Packages → Public allowed).
 name: images
 on:
   push:
@@ -15,7 +15,7 @@ permissions:
   packages: write
 concurrency:
   group: images
-  cancel-in-progress: false # viele Pushes am Tag: sonst wird nie ein Image fertig
+  cancel-in-progress: false # many pushes a day: otherwise no image would ever finish
 jobs:
   build:
     runs-on: ubuntu-latest

@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/notify.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/notify.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Telegram ist auf diesem lokalen Plush aus, damit es dem Live-Server nicht in die Quere kommt. Zum Testen mit TEAMWERK_TELEGRAM=1 starten, am besten mit einem eigenen Test-Bot.': 'Telegram is off on this local Plush so it doesn\'t get in the way of the live server. To test, start with TEAMWERK_TELEGRAM=1, ideally with a separate test bot.',
   'Der Bot-Token stimmt nicht.': 'The bot token is wrong.',

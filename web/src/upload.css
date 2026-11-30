@@ -1,7 +1,7 @@
-/* Dateien hochladen: Ablage-Hinweis beim Hineinziehen, Fortschritt pro Datei, Haken wenn fertig.
-   Der Fortschritt ist eine Glut-Linie an der Unterkante des Chips mit Lichtpunkt an der Spitze, wie bei den dunklen Knöpfen. */
+/* File upload: drop hint while dragging in, progress per file, check mark when done.
+   The progress is a Glut line along the bottom edge of the chip with a point of light at its tip, like on the dark buttons. */
 
-/* ---------- Hineinziehen ---------- */
+/* ---------- dragging in ---------- */
 .drop-veil {
   position: absolute; inset: -1px; z-index: 6; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
@@ -28,7 +28,7 @@
 .up-chip.up .up-ic { color: var(--glut); animation: up-bob 1.1s ease-in-out infinite; }
 @keyframes up-bob { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-1.5px); } }
 
-/* Lichtschimmer, der über den Chip läuft, solange er lädt */
+/* Shimmer that runs across the chip while it uploads */
 .up-chip.up::before {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--glut) 9%, transparent) 50%, transparent 70%);
@@ -36,7 +36,7 @@
 }
 @keyframes up-sheen { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 
-/* Fortschrittslinie mit Lichtpunkt */
+/* Progress line with a point of light */
 .up-bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; pointer-events: none; transform-origin: left; transform: scaleX(var(--p, 0));
   background: linear-gradient(90deg, color-mix(in srgb, var(--kern) 55%, transparent), var(--glut) 70%, var(--glut-hi));
   transition: transform 0.25s var(--ease-glut), opacity 0.5s 0.35s; opacity: 0; }
@@ -45,7 +45,7 @@
   background: radial-gradient(closest-side, #fff, var(--glut-hi) 45%, transparent); filter: blur(0.5px); box-shadow: 0 0 10px 2px color-mix(in srgb, var(--glut) 70%, transparent); }
 .up-chip:not(.up):not(.fresh) .up-bar { opacity: 0; transition: opacity 0.5s; }
 
-/* Fertig: Linie glüht auf und verblasst, der Haken zeichnet sich, der Chip leuchtet kurz */
+/* Done: the line flares up and fades, the check mark draws itself, the chip lights up briefly */
 .up-chip.fresh { color: var(--fg); border-color: color-mix(in srgb, var(--glut) 45%, var(--line2)); box-shadow: 0 6px 18px -12px var(--glut); animation: up-done 0.5s var(--ease-glut); }
 .up-chip.fresh .up-bar { animation: up-flash 1.2s var(--ease-glut) forwards; }
 .up-chip.fresh .up-ic { color: var(--glut); }
@@ -55,7 +55,7 @@
 @keyframes up-flash { 0% { filter: brightness(1.6); opacity: 1; } 100% { filter: none; opacity: 0; } }
 @keyframes up-draw { to { stroke-dashoffset: 0; } }
 
-/* Ruhige Bewegung: nur der echte Fortschritt bleibt */
+/* Calm motion: only the real progress remains */
 @media (prefers-reduced-motion: reduce) {
   .drop-veil, .drop-ic .ic, .up-chip.up .up-ic, .up-chip.up::before, .up-chip.fresh, .up-chip.fresh .up-ic path, .up-chip.fresh .up-bar { animation: none; }
   .up-chip.fresh .up-ic path { stroke-dashoffset: 0; }

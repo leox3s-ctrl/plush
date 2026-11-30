@@ -1,6 +1,6 @@
 /**
- * Chat über Telegram: linked people write to the bot, an agent answers in the same chat.
- * Only private chats that were paired with a one-time code („/start CODE“) from Plush may write; everyone else is turned away.
+ * Chat via Telegram: linked people write to the bot, an agent answers in the same chat.
+ * Only private chats that were paired with a one-time code ("/start CODE") from Plush may write; everyone else is turned away.
  * Shares the bot and the long polling with the approval notifications (notify.ts), so no webhook and no open port.
  */
 import fs from 'node:fs';
@@ -29,7 +29,7 @@ async function botName(): Promise<string> {
   return bot.username;
 }
 
-/** Short, typeable one-time code (no 0/O/1/I). Pairing only via „/start CODE“ in the bot chat, no deep link. */
+/** Short, typeable one-time code (no 0/O/1/I). Pairing only via "/start CODE" in the bot chat, no deep link. */
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from(randomBytes(8), (b) => CODE_ABC[b % 32]).join('');
 
@@ -51,7 +51,7 @@ export function setLinkAgent(chatId: string, agentId: string): TgLink | string {
   if (!l) return t('Diese Verbindung gibt es nicht mehr.');
   const a = db.agents.find((x) => x.id === agentId);
   if (!a) return t('Diesen Agenten gibt es nicht.');
-  if (l.agentId === a.id) return l; // schon so: keine zweite Nachricht in den Chat
+  if (l.agentId === a.id) return l; // already like that: no second message into the chat
   l.agentId = a.id;
   pushSettings();
   void say(chatId, t('Ab jetzt antwortet dir hier {name}.', { name: `<b>${esc(a.name)}</b>` }));
@@ -282,7 +282,7 @@ export function chatOfRun(runId?: string, depth = 0): string | undefined {
   return run.parentRunId ? chatOfRun(run.parentRunId, depth + 1) : undefined;
 }
 
-/** Befehle heißen je nach Team-Sprache anders (/neu oder /new); verstanden werden immer beide. */
+/** Commands have different names depending on the team language (/neu or /new); both are always understood. */
 const cmdNew = () => (currentLang() === 'en' ? 'new' : 'neu');
 const cmdHelp = () => (currentLang() === 'en' ? 'help' : 'hilfe');
 const HELP = (agent?: Agent) => `${t('Du schreibst mit {who} aus „{team}“. Schreib einfach los oder schick eine Sprachnachricht. Dateien und Fotos kannst du mitschicken.', { who: agent ? `<b>${esc(agent.name)}</b>` : t('deinem Team'), team: esc(db.settings.workspace) })}
@@ -429,14 +429,14 @@ async function receiveFile(msg: any, l: TgLink, agent: Agent, f: { id: string; n
   startTyping(chatId);
 }
 
-/** Sprachnachricht aus dem Chat: laden, lokal verschriften (server/voice.ts), dann wie ein Text behandeln. */
+/** Voice message from the chat: download, transcribe locally (server/voice.ts), then treat it like a text. */
 async function receiveVoice(msg: any, l: TgLink, agent: Agent) {
   const chatId = l.chatId;
   const v = msg.voice;
   const sec = Number(v.duration) || 0;
   if (sec * 1000 > MAX_VOICE_MS) return void (await say(chatId, t('Sprachnachrichten bis {n} Minuten kann ich verschriften. Diese ist länger, teil sie bitte auf.', { n: MAX_VOICE_MS / 60000 })));
   if (v.file_size && v.file_size > RECEIVE_MAX) return void (await say(chatId, t('Diese Sprachnachricht ist zu groß.')));
-  // Verschriften kann auf dem VPS einige Sekunden dauern; so lange zeigt der Chat „schreibt …“.
+  // Transcribing can take a few seconds on the VPS; meanwhile the chat shows "typing …".
   startTyping(chatId);
   let buf: Buffer;
   try {

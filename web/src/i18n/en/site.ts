@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für Selbst-Hosten: web/src/site.tsx und die zugehörigen Texte in landing, login, license, auth, tray. */
+/** English for self-hosting: web/src/site.tsx and the related texts in landing, login, license, auth, tray. */
 const en: Dict = {
   // site.tsx
   'Das sieht nicht nach einer Adresse aus, z. B. plush.firma.de.': 'That doesn’t look like an address, e.g. plush.example.com.',
@@ -84,7 +84,7 @@ const en: Dict = {
   'Dieses Plush verschickt keine Mails. Bitte die Person, die es betreibt, dein Passwort zurückzusetzen (Befehl: npm run passwort -- deine@adresse).': 'This Plush doesn’t send emails. Ask the person who runs it to reset your password (command: npm run passwort -- you@example.com).',
   'Dein Server oder Mac': 'Your server or Mac',
   'Laufzeit': 'Term',
-  // Update-Jahr
+  // Update year
   'Updates': 'Updates',
   'Kommt von selbst, sobald gerade kein Agent arbeitet. Oder jetzt, Plush startet dabei kurz neu.': 'Installs on its own as soon as no agent is working. Or now; Plush restarts briefly.',
   'Automatisch aktualisieren': 'Update automatically',

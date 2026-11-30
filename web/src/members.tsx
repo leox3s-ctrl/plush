@@ -8,9 +8,9 @@ import { t, locale } from './i18n';
 import './routines.css';
 import './members.css';
 
-/* Mitglieder: Menschen im Team. Aufgebaut wie Automationen: Überblick oben, eine Karte pro Person,
-   Kachel zum Einladen am Ende. Der Zugang hängt an der E-Mail-Adresse: wer hier steht, sich über den
-   Einladungslink registriert (und auf dem gemeinsamen Server die Adresse bestätigt), ist drin. */
+/* Members: people in the team. Built like automations: overview at the top, one card per person,
+   tile for inviting at the end. Access is tied to the e-mail address: whoever is listed here and registers via the
+   invitation link (and confirms the address on the shared server) is in. */
 
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
 const ROLE: Record<RoleT, { label: string; icon: string; short: string; does: string }> = {
@@ -18,11 +18,11 @@ const ROLE: Record<RoleT, { label: string; icon: string; short: string; does: st
   member: { label: t('Mitglied'), icon: 'user', short: t('Arbeitet mit den Agenten.'), does: t('Gibt den Agenten Aufträge, entscheidet Freigaben und pflegt Wissen und Automationen. Schlüssel und Rechte bleiben tabu.') },
 };
 const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
-/** Link mit einmaligem Code statt E-Mail (die würde sonst in Server- und Proxy-Logs landen). Er füllt die Registrierung aus. */
+/** Link with a one-time code instead of the e-mail (which would otherwise end up in server and proxy logs). It fills in the registration. */
 export const inviteLink = (code: string) => `${location.origin}/app?einladung=${encodeURIComponent(code)}`;
 const copy = (text: string, ok: string, fail = text) => (navigator.clipboard?.writeText(text) ?? Promise.reject()).then(() => toast(ok), () => toast(fail));
 
-/** Code einer offenen Einladung, vorab geladen: Teilen-Menü und Zwischenablage brauchen den Klick, ohne Warten dazwischen. */
+/** Code of an open invitation, loaded ahead of time: share menu and clipboard need the click without any waiting in between. */
 function useInviteCode(m: MemberT, on: boolean, given?: string) {
   const [code, setCode] = useState(given ?? '');
   useEffect(() => {
@@ -35,8 +35,8 @@ function useInviteCode(m: MemberT, on: boolean, given?: string) {
 }
 
 /**
- * Plush verschickt selbst keine Mail: Die Einladung geht aus dem Mailprogramm oder Messenger der einladenden Person.
- * Mit Teilen-Menü (iPhone, Safari, Chrome) frei wählbar, sonst als fertige Mail (mailto, öffnen Mac- und iPhone-App im Mailprogramm).
+ * Plush doesn't send any mail itself: the invitation goes out from the inviting person's mail program or messenger.
+ * With a share menu (iPhone, Safari, Chrome) the choice is free, otherwise as a ready-made mail (mailto; the Mac and iPhone apps open it in the mail program).
  */
 function sendInvite(m: MemberT, by: string, code: string) {
   const url = inviteLink(code);
@@ -49,7 +49,7 @@ function sendInvite(m: MemberT, by: string, code: string) {
   location.href = `mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(`${text}\n\n${url}`)}`;
 }
 
-/** Die beiden Wege, eine Einladung loszuschicken: Teilen/Mail und Link kopieren. */
+/** The two ways to send an invitation: share/mail and copy link. */
 function InviteActions({ m, by, code, small }: { m: MemberT; by: string; code: string; small?: boolean }) {
   const cls = small ? 'btn small' : 'btn';
   return (
@@ -59,9 +59,9 @@ function InviteActions({ m, by, code, small }: { m: MemberT; by: string; code: s
     </>
   );
 }
-/** Darf die angemeldete Person Einstellungen, Freiraum, Tresor und Verbindungen ändern? Der Server prüft es ebenso. */
+/** May the signed-in person change settings, Freiraum, vault and connections? The server checks this as well. */
 export const canAdmin = (s: State) => s.me.role === 'admin';
-/** Hinweis für Mitglieder auf Seiten, die nur Admins ändern dürfen. what wird hier übersetzt (deutscher Text wie „den Tresor“). */
+/** Notice for members on pages only admins may change. what is translated here (German text like „den Tresor“). */
 export function AdminOnly({ s, what }: { s: State; what: string }) {
   if (canAdmin(s)) return null;
   return <div className="mem-off" role="note"><Icon n="lock" size={15} /><span><b>{t('Nur Admins können {what} ändern.', { what: t(what) })}</b> {t('Du siehst hier, was gerade gilt.')}</span></div>;
@@ -70,7 +70,7 @@ const day = (ts: number) => new Date(ts).toLocaleDateString(locale, { day: 'nume
 
 const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const colorOf = (m: Pick<MemberT, 'email'>) => COLORS[hash(m.email) % COLORS.length];
-/** Profilbild der Person, sonst ein schlichtes Standardbild (Kopf und Schultern). */
+/** The person's profile picture, otherwise a plain default picture (head and shoulders). */
 export function Face({ m, size = 32 }: { m: Pick<MemberT, 'name' | 'email'> & { avatar?: string }; size?: number }) {
   if (m.avatar) return <img className="face pic" src={m.avatar} alt="" style={{ ['--s' as any]: size + 'px' }} aria-hidden="true" draggable={false} />;
   return (
@@ -80,7 +80,7 @@ export function Face({ m, size = 32 }: { m: Pick<MemberT, 'name' | 'email'> & { 
   );
 }
 
-/** Wer du bist: mit Anmeldung aus der Mitgliederliste, sonst aus den persönlichen Einstellungen. */
+/** Who you are: with login, from the member list, otherwise from the personal settings. */
 export function useMe(s: State) {
   const p = usePrefs();
   const signed = !!s.me.id;
@@ -89,12 +89,12 @@ export function useMe(s: State) {
     avatar: signed ? s.me.avatar : p.avatar,
   };
 }
-/** Speichert Name und/oder Profilbild am richtigen Ort. avatar: '' entfernt das Bild. */
+/** Saves name and/or profile picture in the right place. avatar: '' removes the picture. */
 export async function saveMe(s: State, patch: { name?: string; avatar?: string }) {
   if (!s.me.id) { setPrefs({ ...(patch.name !== undefined ? { name: patch.name } : {}), ...(patch.avatar !== undefined ? { avatar: patch.avatar || undefined } : {}) }); return true; }
   return !!(await act(call('PATCH', `/members/${s.me.id}`, patch)));
 }
-/** Verkleinert ein Bild auf ein Quadrat (Mitte) mit 160 px Kante, als JPEG. */
+/** Shrinks an image to a square (centre) with 160 px sides, as JPEG. */
 export function squareImage(file: File, edge = 160): Promise<string> {
   return new Promise((ok, fail) => {
     if (!/^image\//.test(file.type)) return fail(new Error(t('Bitte wähle ein Bild (PNG, JPEG, WebP).')));
@@ -192,7 +192,7 @@ function Card({ m, i, s, canEdit, fixed, lastAdmin }: { m: MemberT; i: number; s
   const self = m.id === s.me.id;
   const [naming, setNaming] = useState(false);
   const [sure, setSure] = useState(false);
-  // Die eigenen Admin-Rechte abgeben lässt sich selbst nicht rückgängig machen: zweiter Klick bestätigt.
+  // Giving up your own admin rights can't be undone by yourself: a second click confirms.
   const [down, setDown] = useState(false);
   useEffect(() => { if (!sure && !down) return; const tm = setTimeout(() => { setSure(false); setDown(false); }, 3500); return () => clearTimeout(tm); }, [sure, down]);
   const rename = (v: string) => { setNaming(false); const n = v.trim(); if (n && n !== m.name) act(call('PATCH', `/members/${m.id}`, { name: n })).then((r) => r && toast(t('Name gespeichert.'))); };
@@ -260,7 +260,7 @@ function InviteSheet({ s, f, setF }: { s: State; f: Form; setF: (f: Form | null)
     setBusy(false);
     if (r) setDone(r);
   };
-  // Zweiter Schritt: Nach dem Warten auf den Server dürfen Teilen-Menü und Zwischenablage oft nicht mehr, deshalb ein eigener Klick.
+  // Second step: after waiting for the server, share menu and clipboard are often no longer allowed, hence a separate click.
   if (done) return (
     <Sheet title={t('{name} ist eingeladen', { name: done.name })} close={() => setF(null)}>
       <div className="form sheet-form">

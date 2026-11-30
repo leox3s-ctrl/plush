@@ -17,7 +17,7 @@ const money = (c?: number) => (c == null ? '–' : new Intl.NumberFormat(locale,
 const live = (r: RunT) => r.status === 'running' || r.status === 'waiting';
 
 const H = 36e5;
-/** "42 s", "3 min 5 s", ab einer Stunde "2 Std 10 min" (statt "130 min 4 s"). */
+/** "42 s", "3 min 5 s", from one hour on "2 Std 10 min" (instead of "130 min 4 s"). */
 const len = (ms: number) => { const s = Math.max(1, Math.round(ms / 1000)); return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : hrs(ms); };
 /** Local UTC offset at t, so day and hour labels stay right across a DST change. */
 const off = (t: number) => -new Date(t).getTimezoneOffset() * 6e4;
@@ -104,7 +104,7 @@ export function Activity({ s, view = 'live' }: { s: State; view?: 'live' | 'stat
         </div>
       </div>
 
-      {/* Läufe erst nach Klick auf einen Agenten in der Heatmap, sonst bleibt die Seite eine ruhige Übersicht. */}
+      {/* Runs only after clicking an agent in the heatmap, otherwise the page stays a calm overview. */}
       {!s.runs.length && <RunList s={s} now={now} only={null} setOnly={setOnly} />}
       {only && <RunWin s={s} now={now} id={only} close={() => setOnly(null)} />}
       </>}
@@ -112,7 +112,7 @@ export function Activity({ s, view = 'live' }: { s: State; view?: 'live' | 'stat
   );
 }
 
-/* Läufe eines Agenten als eigenes Fenster über der Seite; Esc oder Klick daneben schließt es. */
+/* An agent's runs as their own window over the page; Esc or a click outside closes it. */
 function RunWin({ s, now, id, close }: { s: State; now: number; id: string; close: () => void }) {
   const a = s.agents.find((x) => x.id === id);
   const runs = s.runs.filter((r) => r.agentId === id || (id === '__gone' && !s.agents.some((x) => x.id === r.agentId)));
@@ -120,7 +120,7 @@ function RunWin({ s, now, id, close }: { s: State; now: number; id: string; clos
   const busy = runs.reduce((n, r) => n + ((r.endedAt ?? now) - r.startedAt), 0);
   const [q, setQ] = useState('');
   useEffect(() => {
-    /* Steht etwas in der Suche, leert Esc erst die Suche und schließt das Fenster erst beim nächsten Mal. */
+    /* If there is something in the search, Esc clears the search first and only closes the window the next time. */
     const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { if ((e.target as HTMLInputElement | null)?.value) return; e.stopPropagation(); close(); } };
     addEventListener('keydown', f, true); return () => removeEventListener('keydown', f, true);
   }, [close]);
@@ -295,7 +295,7 @@ function when(ts: number) {
 }
 
 function RunList({ s, now, only, setOnly, bare, q = '' }: { s: State; now: number; only: string | null; setOnly: (id: string | null) => void; bare?: boolean; q?: string }) {
-  /* Suche über Titel, Fehler, Auslöser, Status und die Schritte eines Laufs. */
+  /* Search across title, errors, trigger, status and the steps of a run. */
   const hit = (r: RunT) => matches(q, r.title, r.error, TRIGGER[r.trigger], RUNST[r.status], ...r.steps.map((st) => st.label));
   const apikey = s.settings.provider === 'apikey';
   const known = (r: RunT) => s.agents.some((a) => a.id === r.agentId);

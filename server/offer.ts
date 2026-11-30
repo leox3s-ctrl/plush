@@ -1,9 +1,9 @@
 /**
- * „Verbinden“ direkt im Chat: Fehlt einem Agenten ein Dienst, ruft er offer_connection auf. Der Chat zeigt dann
- * eine Karte mit Knopf (web/src/connect-card.tsx), statt dass der Agent den Weg über „Verbindungen“ beschreibt.
+ * "Verbinden" right in the chat: if an agent lacks a service, it calls offer_connection. The chat then shows
+ * a card with a button (web/src/connect-card.tsx), instead of the agent describing the way via "Verbindungen".
  *
- * Hier wird nur entschieden, welcher Katalogeintrag gemeint ist und wie es um ihn steht. Angemeldet wird über
- * dieselben Wege wie auf der Seite „Verbindungen“.
+ * This only decides which catalog entry is meant and what state it is in. Sign-in goes through
+ * the same routes as on the "Verbindungen" page.
  */
 import { CATALOG, type CatalogEntry } from './catalog.ts';
 import { withComposio } from './composio.ts';
@@ -11,7 +11,7 @@ import { withGoogleClient } from './google.ts';
 import { db, type Agent, type Attachment } from './store.ts';
 import { t } from './i18n/index.ts';
 
-/** Andere Namen, unter denen Leute einen Dienst kennen. */
+/** Other names people know a service by. */
 const ALIAS: Record<string, string> = {
   googlemail: 'gmail-imap', mail: 'imap', email: 'imap', gmx: 'imap', webde: 'imap', ionos: 'imap', postfach: 'imap',
   kalender: 'gcal', googlecalendar: 'gcal', drive: 'gdrive', googledrive: 'gdrive', sheets: 'gsheets', docs: 'gdocs',
@@ -20,7 +20,7 @@ const ALIAS: Record<string, string> = {
 };
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
 
-/** Was dieser Server anbietet (ohne „Bald verfügbar“). */
+/** What this server offers (without "Bald verfügbar"). */
 const offered = (): CatalogEntry[] => withComposio(withGoogleClient(CATALOG)).filter((e) => !e.soon);
 
 export function findService(name: string): CatalogEntry | undefined {
@@ -30,16 +30,16 @@ export function findService(name: string): CatalogEntry | undefined {
   const byId = (id: string) => list.find((e) => e.id === id);
   return byId(name.trim().toLowerCase()) ?? byId(ALIAS[want] ?? '')
     ?? list.find((e) => norm(e.name) === want || norm(e.id) === want || norm(e.composio ?? '') === want)
-    // „Google Kalender“ für „Kalender von Google“, „HubSpot CRM“ für „HubSpot“
+    // "Google Kalender" for "Kalender von Google", "HubSpot CRM" for "HubSpot"
     ?? (want.length >= 4 ? list.find((e) => norm(e.name).startsWith(want) || (norm(e.name).length >= 4 && want.startsWith(norm(e.name)))) : undefined);
 }
 
 /**
- * Karte für den Chat und Antwort an den Agenten.
- * - free: verbunden und für den Agenten freigegeben, keine Karte.
- * - grant: verbunden, aber nicht für ihn freigegeben. Die Karte gibt frei.
- * - new: noch nicht verbunden. Die Karte meldet an.
- * - missing: kein fertiger Dienst. Die Karte führt zur eigenen MCP-Adresse.
+ * Card for the chat and answer to the agent.
+ * - free: connected and enabled for the agent, no card.
+ * - grant: connected, but not enabled for it. The card enables it.
+ * - new: not connected yet. The card signs in.
+ * - missing: no ready-made service. The card leads to a custom MCP address.
  */
 export function offerConnection(agent: Agent, service: string, why?: string): { card?: Extract<Attachment, { kind: 'connect' }>; reply: string } {
   const e = findService(service);

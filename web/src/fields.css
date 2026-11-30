@@ -1,21 +1,21 @@
-/* Plush · Felder. Eingabefelder und Textboxen app-weit, im Glut-Look:
-   ruhige dunkle Fläche, feine Kante, beim Überfahren etwas heller, im Fokus eine warme Kante
-   in der Agentenfarbe (--tone) bzw. Glut. Kein Glas, kein Leuchten.
-   Liegt über glut.css (Import in main.tsx danach). Felder ohne Rahmen (Chat, Wissen, Tresor)
-   setzen border: 0 bzw. box-shadow: none !important und bleiben davon unberührt. */
+/* Plush · Fields. Input fields and text boxes app-wide, in the Glut look:
+   calm dark surface, fine edge, a bit lighter on hover, a warm edge on focus
+   in the agent colour (--tone) or Glut. No glass, no glow.
+   Sits on top of glut.css (imported after it in main.tsx). Fields without a border (chat, knowledge, vault)
+   set border: 0 or box-shadow: none !important and are not affected by this. */
 
-/* ---------- alle Themes ---------- */
+/* ---------- all themes ---------- */
 :where(input, textarea) { caret-color: var(--tone, var(--glut, var(--signal))); }
 :where(input, textarea)::selection { background: color-mix(in srgb, var(--tone, var(--glut, var(--signal))) 32%, transparent); }
 textarea { padding: 10px 12px; line-height: 1.55; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 :is(input, textarea, select):disabled { cursor: not-allowed; color: var(--dim); }
-/* Browser-Autofill färbt sonst gelb/blau ein. */
+/* Otherwise browser autofill tints them yellow/blue. */
 input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus {
   -webkit-text-fill-color: var(--fg); caret-color: var(--fg); transition: background-color 600000s 0s, color 600000s 0s;
 }
 :root[data-theme='light'] :is(input, textarea, select):where(:hover:not(:focus, :disabled)) { border-color: rgba(40, 30, 20, 0.3); }
 
-/* ---------- Glut (dunkel) ---------- */
+/* ---------- Glut (dark) ---------- */
 :root:not([data-theme='light']) :is(input, textarea, select) {
   background-color: var(--field); border-color: rgba(255, 255, 255, 0.09);
   transition: border-color 0.14s var(--ease-glut), box-shadow 0.14s var(--ease-glut), background-color 0.14s var(--ease-glut);
@@ -28,11 +28,11 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 :root:not([data-theme='light']) :is(input, textarea)::placeholder { color: rgba(255, 255, 255, 0.32); }
 :root:not([data-theme='light']) :is(input, textarea, select):disabled { background-color: transparent; border-color: rgba(255, 255, 255, 0.06); }
 
-/* ---------- Agent-Einstellungen ---------- */
-/* Kacheln und Zeilen nicht zusammenquetschen, wenn das Panel niedrig ist. */
+/* ---------- agent settings ---------- */
+/* Don't squeeze tiles and rows together when the panel is short. */
 .ap-scroll > * { flex-shrink: 0; }
 
-/* Name: sieht aus wie ein Titel, wird erst beim Überfahren zum Feld. */
+/* Name: looks like a title, only becomes a field on hover. */
 :root .apanel input.ap-name {
   background-color: transparent; border-color: transparent; box-shadow: none;
   text-align: center; padding: 4px 8px; border-radius: var(--r-ctl);
@@ -44,7 +44,7 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone, var(--glut, var(--signal))) 10%, transparent);
 }
 
-/* Beschriftete Felder in den Unteransichten (Aufgabe, Arbeitsanweisung). */
+/* Labelled fields in the sub-views (task, work instructions). */
 .ap-lbl { display: flex; flex-direction: column; gap: 6px; }
 .ap-lbl + .ap-lbl { margin-top: 8px; }
 .ap-lbl > span { font-size: 12px; font-weight: 500; color: var(--mut); padding: 0 2px; }

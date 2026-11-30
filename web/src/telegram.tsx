@@ -6,7 +6,7 @@ import { act, go, toast } from './bus';
 import { AdminOnly, canAdmin } from './members';
 import { t, tn, locale } from './i18n';
 
-/** Übersetzter Satz mit Auszeichnung: {name} im Text wird durch parts.name ersetzt. */
+/** Translated sentence with markup: {name} in the text is replaced by parts.name. */
 const rich = (s: string, parts: Record<string, ReactNode>) => s.split(/\{(\w+)\}/).map((x, k) => (k % 2 ? <Fragment key={k}>{parts[x]}</Fragment> : x));
 const BOTFATHER = { bf: <code>@BotFather</code>, nb: <code>/newbot</code> };
 
@@ -18,14 +18,14 @@ const Plane = () => (
   </span>
 );
 
-/** Chat über Telegram: one bot, linked people write to it, an agent answers. Lives on the Verbindungen page.
+/** Chat via Telegram: one bot, linked people write to it, an agent answers. Lives on the Verbindungen page.
  *  Also holds the setup for approvals by Telegram (your chat); the on/off rule stays under Einstellungen → Benachrichtigungen. */
 export function TelegramCard({ s, focus }: { s: State; focus?: boolean }) {
   const st = s.settings;
   const chat = st.telegramChat ?? { on: false, links: [] };
   const has = !!st.hasTelegramToken;
   const live = has && chat.on;
-  /** Ein anderes Plush (oder Programm) fragt denselben Bot ab und bekommt die Nachrichten. */
+  /** Another Plush (or program) is polling the same bot and getting the messages. */
   const clash = live && !!st.telegramConflict;
   const [open, setOpen] = useState(!!focus);
   useEffect(() => { if (focus) setOpen(true); }, [focus]);
@@ -118,7 +118,7 @@ export function TelegramCard({ s, focus }: { s: State; focus?: boolean }) {
   );
 }
 
-/** Freigaben per Telegram einrichten: dein Chat mit dem Bot. Ein- und ausgeschaltet wird unter Einstellungen → Benachrichtigungen. */
+/** Set up approvals via Telegram: your chat with the bot. Turned on and off under Einstellungen → Benachrichtigungen. */
 function ApprovalChat({ s }: { s: State }) {
   const n = s.settings.notify ?? { telegram: false, chatId: '' };
   const has = !!s.settings.hasTelegramToken;

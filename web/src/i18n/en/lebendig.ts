@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/lebendig.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/lebendig.ts. Key = German text exactly as in the code. */
 const en: Dict = {
 };
 export default en;

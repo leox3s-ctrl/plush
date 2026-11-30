@@ -12,10 +12,10 @@ import { t, tn } from './i18n';
 import { Endpoints } from './endpoints';
 import './onboarding.css';
 
-/* Einrichtung direkt nach der Registrierung, als eigener Bildschirm vor der App.
-   Ablauf: Business (bzw. „Über dich“ für neue Mitglieder) → KI-Anbieter (nur wenn noch keiner läuft) →
-   Vorschläge (server/onboarding.ts) → Einstellungen → Übernehmen.
-   Der Stand liegt pro Mitglied auf dem Server (sync.ts), ein Neuladen macht dort weiter, wo man war. */
+/* Setup right after sign-up, as its own screen before the app.
+   Flow: business (or „Über dich“ for new members) → AI provider (only if none is running yet) →
+   suggestions (server/onboarding.ts) → settings → apply.
+   Progress is stored per member on the server (sync.ts); a reload picks up where you left off. */
 
 type Biz = { company: string; industry: string; about: string; size: string; website: string; focus: string[]; tools: string[]; name: string; role: string; pain: string };
 type NewAgent = { name: string; role: string; instructions: string; why: string; starters: string[]; color: string };
@@ -26,7 +26,7 @@ type Scope = 'team' | 'me';
 type StepId = 'business' | 'provider' | 'plan' | 'settings' | 'finish';
 type ObState = {
   setup?: 'done'; scope?: Scope; step?: StepId; biz?: Biz; plan?: Plan; planKey?: string; pick?: Pick;
-  /** Felder des früheren In-App-Onboardings: wer die schon hat, war vor der Umstellung da und wird nicht nachträglich eingerichtet. */
+  /** Fields of the old in-app onboarding: whoever already has them was here before the switch and won't be set up after the fact. */
   seen?: boolean; hidden?: boolean; done?: string[];
 };
 
@@ -38,16 +38,16 @@ onSynced(KEY, (v) => { ob = v && typeof v === 'object' ? (v as ObState) : {}; su
 const useOb = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => ob);
 const legacy = (o: ObState) => !!(o.seen || o.hidden || o.done?.length);
 
-/** true, solange dieses Mitglied die Einrichtung noch nicht abgeschlossen (oder auf später verschoben) hat. */
+/** true as long as this member hasn't finished the setup (or postponed it). */
 export function useSetupNeeded(s: State | null) {
   const o = useOb();
   return !!s && o.setup !== 'done' && !legacy(o);
 }
-/** Einrichtung noch einmal durchgehen (⌘K › Einrichtung). Admins bekommen wieder die Team-Einrichtung; die bisherigen Angaben bleiben vorausgefüllt. */
+/** Go through the setup again (⌘K › Einrichtung). Admins get the team setup again; earlier answers stay prefilled. */
 export const restartSetup = (s: State) => setOb({ setup: undefined, seen: undefined, hidden: undefined, done: undefined, scope: s.me.role !== 'member' ? 'team' : 'me', step: 'business' });
 
 const UNNAMED = ['Mein Team', 'Plush', 'Plüsch', 'Teamwerk'];
-/* Seitentitel im Wissen: in der jeweiligen Sprache angelegt, gefunden wird auch die deutsche Fassung. */
+/* Page titles in knowledge: created in the current language, the German version is found as well. */
 const ABOUT = t('Über uns');
 const isAbout = (title: string) => title === ABOUT || title === 'Über uns';
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
@@ -60,16 +60,16 @@ const FOCUS = ['Vertrieb & Akquise', 'Marketing & Social Media', 'Kundenservice'
 const TOOLS = ['gmail-imap', 'imap', 'gcal', 'gdrive', 'notion', 'slack', 'pipedrive', 'todoist', 'asana', 'clickup', 'monday', 'trello', 'airtable', 'stripe', 'qonto', 'linkedin', 'canva', 'wordpress', 'calendly', 'zoom', 'mandatswerk'];
 const DEFAULT_APPS = ['gmail-imap', 'gcal', 'gdrive', 'notion', 'slack', 'imap'];
 
-/* ---------- Bildschirm ---------- */
+/* ---------- Screen ---------- */
 export function Setup({ s }: { s: State }) {
   const o = useOb();
   const admin = s.me.role !== 'member';
-  /* Team-Einrichtung nur für Admins, solange das Team noch nicht beschrieben ist; alle anderen richten nur sich selbst ein. */
+  /* Team setup only for admins, as long as the team isn't described yet; everyone else only sets up themselves. */
   const scope: Scope = o.scope ?? (admin && (UNNAMED.includes(s.settings.workspace) || !s.pages.some((p) => p.title === ABOUT && p.body.trim())) ? 'team' : 'me');
   useEffect(() => { if (!o.scope) setOb({ scope }); }, []);
   const biz = o.biz ?? emptyBiz(s);
 
-  /* KI-Anbieter: Schritt nur, wenn die Verbindung nicht schon steht (bei gehosteten Instanzen richten wir sie vorab ein). */
+  /* AI provider: only a step if the connection isn't set up already (for hosted instances we set it up in advance). */
   const [prov, setProv] = useState<'?' | 'ok' | 'bad'>(admin ? '?' : 'ok');
   useEffect(() => { if (admin) call<{ ok: boolean }>('GET', '/provider/status').then((r) => setProv(r.ok ? 'ok' : 'bad'), () => setProv('bad')); }, []);
 
@@ -135,13 +135,13 @@ function Chips({ label, options, value, onChange, multi }: { label: string; opti
     </div>
   );
 }
-/** Übersetzter Satz mit einem hervorgehobenen Namen: t('… {company} …', { company: '§' }) und der Name kommt fett an die Stelle. */
+/** Translated sentence with a highlighted name: t('… {company} …', { company: '§' }) and the name goes in that spot in bold. */
 const withBold = (text: string, value: string): ReactNode => text.split('§').map((x, k) => (k ? [<b key={k}>{value}</b>, x] : x));
 const opts = (l: string[]) => l.map((x) => ({ id: x, label: t(x) }));
 
-/* ---------- 1 · Business bzw. Über dich: eine Frage pro Bildschirm ----------
-   Die Koordination stellt die Fragen, unten steht dein Team auf der Bühne. Einzelauswahl geht nach dem Tippen
-   von selbst weiter, Enter auch. Wer zu einem Schwerpunkt passt, hüpft beim Antippen auf die Bühne. */
+/* ---------- 1 · Business or „Über dich“: one question per screen ----------
+   The coordination asks the questions, your team stands on the stage below. Single choice moves on by itself
+   after tapping, Enter does too. Whoever fits a focus area hops onto the stage when tapped. */
 type Ask = { id: string; ask: ReactNode; hint?: string; ok: boolean; body: ReactNode; cta?: string };
 const tplFor = (focus: string) => (FOCUS_TPL[focus] ?? []).map((n) => TEMPLATES.find((x) => x.key === n)).filter((x): x is (typeof TEMPLATES)[number] => !!x);
 
@@ -231,7 +231,7 @@ function BusinessStep({ s, scope, biz, next }: { s: State; scope: Scope; biz: Bi
   );
 }
 
-/** Bühne unter den Fragen: Schild mit dem Namen, das Team, und wer zu den Schwerpunkten dazukommen kann. */
+/** Stage below the questions: sign with the name, the team, and who can join for the focus areas. */
 function Floor({ s, team, biz }: { s: State; team: boolean; biz: Biz }) {
   const names = new Set(s.agents.map((a) => a.name));
   const here = [...s.agents].sort((a, b) => Number(!a.isChief) - Number(!b.isChief)).slice(0, 6);
@@ -248,7 +248,7 @@ function Floor({ s, team, biz }: { s: State; team: boolean; biz: Biz }) {
   );
 }
 
-/* ---------- 2 · KI-Anbieter: dieselbe Liste wie unter „Modelle“ (nur, wenn noch keiner läuft) ---------- */
+/* ---------- 2 · AI provider: the same list as under „Modelle“ (only if none is running yet) ---------- */
 function ProviderStep({ s, next, back }: { s: State; next: () => void; back: () => void }) {
   const [ready, setReady] = useState<'?' | 'run' | 'ok' | 'bad'>('?');
   const [model, setModel] = useState('');
@@ -260,7 +260,7 @@ function ProviderStep({ s, next, back }: { s: State; next: () => void; back: () 
     setReady(r.ok ? 'ok' : 'bad'); setModel(r.model);
     return r.ok;
   };
-  /* Erster Anbieter ohne Claude: Claude raus und dessen erstes Modell als Standard, sonst liefe alles weiter über das nicht verbundene Claude. */
+  /* First provider other than Claude: remove Claude and make its first model the default, otherwise everything would keep running through the unconnected Claude. */
   const added = async (x: 'claude' | EndpointT) => {
     if (x !== 'claude' && x.models[0]) {
       const claude = await call<{ ok: boolean }>('POST', '/provider/claude/test').catch(() => ({ ok: false }));
@@ -284,8 +284,8 @@ function ProviderStep({ s, next, back }: { s: State; next: () => void; back: () 
   );
 }
 
-/* ---------- 3 · Vorschläge ---------- */
-/** Ohne KI (Anbieter fehlt oder Fehler): Vorschläge aus den Vorlagen, passend zu den gewählten Schwerpunkten. */
+/* ---------- 3 · Suggestions ---------- */
+/** Without AI (provider missing or error): suggestions from the templates, matching the chosen focus areas. */
 const FOCUS_TPL: Record<string, string[]> = {
   'Vertrieb & Akquise': ['Angebote'], 'Marketing & Social Media': ['Social Media', 'SEO'], 'Kundenservice': ['Support'], 'Angebote & Rechnungen': ['Angebote', 'Rechnungen'],
   'Recruiting': ['Recruiting'], 'Recherche & Markt': ['Marktbeobachtung'], 'Organisation & Termine': ['Assistenz'], 'Auswertungen & Berichte': ['Analyse'],
@@ -350,7 +350,7 @@ function PlanStep({ s, scope, biz, next, back }: { s: State; scope: Scope; biz: 
 
   const pick = o.pick ?? { agents: [], drop: [], autos: [] };
   const toggle = (k: 'agents' | 'drop' | 'autos', id: string) => setOb({ pick: { ...pick, [k]: pick[k].includes(id) ? pick[k].filter((x) => x !== id) : [...pick[k], id] } });
-  /** Agent steht nach dem Übernehmen zur Verfügung: vorhanden und nicht entfernt, oder neu und abgehakt. */
+  /** Agent is available after applying: exists and not removed, or new and checked. */
   const avail = (name: string) => (s.agents.some((a) => a.name === name) && !pick.drop.includes(name)) || pick.agents.includes(name);
   const agentOf = (name: string) => s.agents.find((a) => a.name === name) ?? plan.agents.find((a) => a.name === name);
   const nA = pick.agents.length;
@@ -426,7 +426,7 @@ function PlanStep({ s, scope, biz, next, back }: { s: State; scope: Scope; biz: 
   );
 }
 
-/** Kopf der späteren Schritte: die Koordination spricht, wie bei den Fragen. */
+/** Header of the later steps: the coordination speaks, like with the questions. */
 function Asker({ s, title, sub }: { s: State; title: ReactNode; sub?: ReactNode }) {
   const chief = s.agents.find((a) => a.isChief) ?? s.agents[0];
   return (
@@ -443,7 +443,7 @@ function Summary({ text }: { text: string }) {
   return <><p className={'su-sum' + (long && !open ? ' clamp' : '')}>{text}</p>{long && <button type="button" className="su-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('Weniger') : t('Mehr lesen')}</button>}</>;
 }
 
-/* ---------- 4 · Einstellungen ---------- */
+/* ---------- 4 · Settings ---------- */
 function SettingsStep({ s, scope, admin, next, back }: { s: State; scope: Scope; admin: boolean; next: () => void; back: () => void }) {
   const o = useOb();
   const p = usePrefs();
@@ -555,7 +555,7 @@ function AppsSection({ s, want }: { s: State; want: string[] }) {
   );
 }
 
-/* ---------- 5 · Übernehmen und loslegen ---------- */
+/* ---------- 5 · Apply and get started ---------- */
 type Job = { label: string; run: () => Promise<unknown> };
 type JobState = 'wait' | 'run' | 'ok' | 'bad';
 
@@ -623,7 +623,7 @@ function FinishStep({ s, scope, admin }: { s: State; scope: Scope; admin: boolea
   );
 }
 
-/** Was „Übernehmen“ anlegt, als Liste einzelner Schritte. Wiederholbar: Vorhandenes (gleicher Name) wird nicht doppelt angelegt. */
+/** What „Übernehmen“ creates, as a list of single steps. Repeatable: existing items (same name) aren't created twice. */
 function buildJobs(s: State, scope: Scope, admin: boolean, o: ObState, onAgent: (name: string, id: string) => void): Job[] {
   const biz = o.biz, plan = o.plan, pick = o.pick ?? { agents: [], drop: [], autos: [] };
   const jobs: Job[] = [];
@@ -654,7 +654,7 @@ function buildJobs(s: State, scope: Scope, admin: boolean, o: ObState, onAgent: 
       const a = s.agents.find((x) => x.name === name && !x.isChief);
       if (a) jobs.push({ label: t('{name} entfernt', { name }), run: async () => { await call('DELETE', `/agents/${a.id}`); delete ids[name]; } });
     }
-    /* Neue Agenten bekommen die Apps, die zu euch passen und schon verbunden sind. */
+    /* New agents get the apps that fit you and are already connected. */
     const fit = new Set([...plan.apps, ...(biz?.tools ?? [])]);
     for (const a of plan.agents.filter((x) => pick.agents.includes(x.name))) {
       if (ids[a.name]) continue;

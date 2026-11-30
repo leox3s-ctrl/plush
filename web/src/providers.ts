@@ -1,16 +1,16 @@
 /**
- * Vorlagen für weitere Anbieter. Alle sprechen die Claude-Schnittstelle (/v1/messages), deshalb laufen sie
- * ohne Umbau durch Claude Code. Adresse und Modelle sind nur Vorschläge, beides lässt sich beim Hinzufügen ändern.
- * Der Server kennt die Vorlagen nicht, er speichert nur preset als Kennung für die Anzeige.
+ * Templates for more providers. They all speak the Claude API (/v1/messages), so they run
+ * through Claude Code without changes. Address and models are only suggestions, both can be changed when adding.
+ * The server does not know the templates, it only stores preset as an identifier for display.
  */
 export type Preset = {
   id: string; name: string; tag: string; baseUrl: string; auth: 'x-api-key' | 'bearer';
-  /** Schnittstelle: Claude-kompatibel (Standard) oder OpenAI, dann übersetzt Plush (server/llmproxy.ts). */
+  /** API: Claude-compatible (default) or OpenAI, which Plush then translates (server/llmproxy.ts). */
   api?: 'anthropic' | 'openai' | 'opencode';
   models: string[]; keyUrl?: string; note?: string;
-  /** Kein Schlüssel nötig (lokaler Dienst). */
+  /** No key needed (local service). */
   noKey?: boolean;
-  /** Läuft im Netz des Servers: auf Servern mit fremden Teams gesperrt. */
+  /** Runs on the server's network: blocked on servers with other people's teams. */
   local?: boolean;
 };
 
@@ -53,5 +53,5 @@ export const PRESETS: Preset[] = [
 ];
 
 export const presetOf = (id: string) => PRESETS.find((p) => p.id === id) ?? PRESETS[PRESETS.length - 1];
-/** Vorlagen mit festem Namen; die übrigen (eigene Endpunkte) übersetzt die Oberfläche. */
+/** Templates with a fixed name; the UI translates the rest (custom endpoints). */
 export const ownName = (p: Preset) => p.id === 'custom' || p.id === 'openaicustom';

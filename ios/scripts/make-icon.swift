@@ -1,10 +1,10 @@
-// Zeichnet die iPhone-App-Icons (1024 px, deckend) mit der Agentenfigur aus der App (Bot „nut“ in web/src/ui.tsx):
-// Rand, Verlauf, Glanz und Augen. Verlaufsfarben wie in web/src/styles.css (--c-hi, --c-lo, --c-rim-hi, --c-rim-lo),
-// also color-mix in oklab mit Weiß bzw. Schwarz.
+// Draws the iPhone app icons (1024 px, opaque) with the agent figure from the app (Bot "nut" in web/src/ui.tsx):
+// rim, gradient, gloss and eyes. Gradient colors as in web/src/styles.css (--c-hi, --c-lo, --c-rim-hi, --c-rim-lo),
+// i.e. color-mix in oklab with white or black.
 //
-// Aufruf: swift scripts/make-icon.swift            (alle Varianten ins Asset-Katalog)
-//         swift scripts/make-icon.swift glut x.png  (eine Variante)
-// Varianten: hell, glut, team (das Haupt-Icon rendert desktop/scripts/render-app-icon.py). Die Auswahl in der App steht in Teamwerk/AppIcons.swift.
+// Usage: swift scripts/make-icon.swift            (all variants into the asset catalog)
+//        swift scripts/make-icon.swift glut x.png  (one variant)
+// Variants: hell, glut, team (the main icon is rendered by desktop/scripts/render-app-icon.py). The in-app choice is defined in Teamwerk/AppIcons.swift.
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -13,7 +13,7 @@ import UniformTypeIdentifiers
 let size = 1024
 let cs = CGColorSpace(name: CGColorSpace.sRGB)!
 
-// MARK: Farben
+// MARK: Colors
 
 struct RGB { var r, g, b: Double }
 func hex(_ h: UInt32) -> RGB { RGB(r: Double((h >> 16) & 255) / 255, g: Double((h >> 8) & 255) / 255, b: Double(h & 255) / 255) }
@@ -51,7 +51,7 @@ func gradient(_ stops: [(CGFloat, CGColor)]) -> CGGradient {
     CGGradient(colorsSpace: cs, colors: stops.map(\.1) as CFArray, locations: stops.map(\.0))!
 }
 
-// MARK: Formen (40er Raster wie in ui.tsx)
+// MARK: Shapes (40-unit grid as in ui.tsx)
 
 let nut: [CGPoint] = [(11, 4.5), (29, 4.5), (37.5, 20), (29, 35.5), (11, 35.5), (2.5, 20)].map { CGPoint(x: $0.0, y: $0.1) }
 func nutPath() -> CGPath {
@@ -68,16 +68,16 @@ func eyes(_ ctx: CGContext, _ color: CGColor, dy: CGFloat = 0) {
     ctx.fillPath()
 }
 
-/// Plastische Figur bei (x, y) im 100er Raster, Maßstab s (1 = 40 Einheiten breit).
+/// 3D-looking figure at (x, y) on the 100-unit grid, scale s (1 = 40 units wide).
 func bot(_ ctx: CGContext, _ c: RGB, x: CGFloat, y: CGFloat, s: CGFloat) {
     let hi = mix(c, white, 34), lo = mix(c, black, 26), rimHi = mix(c, white, 12), rimLo = mix(c, black, 58)
     ctx.saveGState()
     ctx.translateBy(x: x, y: y)
     ctx.scaleBy(x: s, y: s)
-    // Schatten
+    // Shadow
     ctx.setFillColor(cg(black, 0.28))
     ctx.fillEllipse(in: CGRect(x: 7.5, y: 36, width: 25, height: 4.4))
-    // Rand: Kontur unter der Fläche (paint-order: stroke), Fläche mit senkrechtem Verlauf
+    // Rim: outline under the fill (paint-order: stroke), fill with a vertical gradient
     ctx.addPath(nutPath())
     ctx.setStrokeColor(cg(rimLo))
     ctx.setLineWidth(3.5)
@@ -88,7 +88,7 @@ func bot(_ ctx: CGContext, _ c: RGB, x: CGFloat, y: CGFloat, s: CGFloat) {
     ctx.clip()
     ctx.drawLinearGradient(gradient([(0, cg(rimHi)), (1, cg(rimLo))]), start: CGPoint(x: 0, y: 4.5), end: CGPoint(x: 0, y: 35.5), options: [])
     ctx.restoreGState()
-    // Gesicht: translate(20 19.4) scale(.82) translate(-20 -20), Verlauf und Glanz oben links
+    // Face: translate(20 19.4) scale(.82) translate(-20 -20), gradient and gloss at the top left
     ctx.saveGState()
     ctx.concatenate(CGAffineTransform(translationX: 20, y: 19.4).scaledBy(x: 0.82, y: 0.82).translatedBy(x: -20, y: -20))
     ctx.addPath(nutPath())
@@ -98,13 +98,13 @@ func bot(_ ctx: CGContext, _ c: RGB, x: CGFloat, y: CGFloat, s: CGFloat) {
     ctx.scaleBy(x: 1, y: 31.0 / 35.0)
     ctx.drawRadialGradient(gradient([(0, cg(white, 0.55)), (1, cg(white, 0))]), startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 19.25, options: [])
     ctx.restoreGState()
-    // Augen mit Glanzlicht darunter
+    // Eyes with a highlight underneath
     eyes(ctx, cg(white, 0.28), dy: 0.7)
     eyes(ctx, cg(eye))
     ctx.restoreGState()
 }
 
-/// Flache Figur (für „Glut“).
+/// Flat figure (for "Glut").
 func flatBot(_ ctx: CGContext, fill: RGB, eye: RGB, x: CGFloat, y: CGFloat, s: CGFloat) {
     ctx.saveGState()
     ctx.translateBy(x: x, y: y)
@@ -120,10 +120,10 @@ func background(_ ctx: CGContext, _ top: UInt32, _ bottom: UInt32) {
     ctx.drawLinearGradient(gradient([(0, cg(hex(top))), (1, cg(hex(bottom)))]), start: .zero, end: CGPoint(x: 0, y: 100), options: [])
 }
 
-// MARK: Varianten
+// MARK: Variants
 
 let variants: [String: (asset: String, draw: (CGContext) -> Void)] = [
-    // Das Haupt-Icon (AppIcon, „Plüsch“) kommt seit 28.11.2026 aus desktop/scripts/render-app-icon.py (Fell braucht einen SVG-Filter).
+    // Since 28.11.2026 the main icon (AppIcon, "Plüsch") comes from desktop/scripts/render-app-icon.py (fur needs an SVG filter).
     "hell": ("AppIcon-Hell", { ctx in background(ctx, 0xfbfaf7, 0xece7df); bot(ctx, ember, x: 15, y: 14, s: 1.75) }),
     "glut": ("AppIcon-Glut", { ctx in background(ctx, 0xf2703f, 0xd9461b); flatBot(ctx, fill: hex(0x1b1714), eye: ember, x: 18, y: 18, s: 1.6) }),
     "team": ("AppIcon-Team", { ctx in
@@ -137,7 +137,7 @@ let variants: [String: (asset: String, draw: (CGContext) -> Void)] = [
 func render(_ name: String, to path: String) {
     guard let v = variants[name] else { fatalError("Unbekannte Variante: \(name)") }
     let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: cs, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-    // Koordinaten wie im SVG: y nach unten, 100er Raster.
+    // Coordinates as in SVG: y points down, 100-unit grid.
     ctx.translateBy(x: 0, y: CGFloat(size))
     ctx.scaleBy(x: CGFloat(size) / 100, y: -CGFloat(size) / 100)
     v.draw(ctx)
@@ -151,7 +151,7 @@ let args = Array(CommandLine.arguments.dropFirst())
 if args.count == 2 {
     render(args[0], to: args[1])
 } else {
-    // Alle Varianten ins Asset-Katalog, je eine .appiconset mit Contents.json.
+    // All variants into the asset catalog, one .appiconset each with Contents.json.
     let base = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Teamwerk/Assets.xcassets")
     for (name, v) in variants {
         let dir = base.appendingPathComponent("\(v.asset).appiconset")

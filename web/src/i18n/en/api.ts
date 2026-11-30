@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/api.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/api.ts. Key = German text exactly as in the code. */
 const en: Dict = {
   'Kein Zugang.': 'No access.',
   'Der Server ist gerade nicht erreichbar. Prüf deine Verbindung.': "Can't reach the server right now. Check your connection.",

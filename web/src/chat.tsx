@@ -43,7 +43,7 @@ function offered(t: string): string[] {
   return out.every((x) => x && x.length <= 48) ? out : [];
 }
 export const cleanLive = (t: string) => splitReplies(t).text.replace(/\[\[Reaktion:[^\]]*\]\]/g, '').replace(/\[\[[^\]]*$/, '').trimEnd();
-/** Mitlaufende Antwort eines Agenten. Liest den Text selbst (useLiveText), damit nur diese Blase pro Stück neu zeichnet, nicht der ganze Chat. */
+/** An agent's streaming reply. Reads the text itself (useLiveText) so only this bubble redraws per chunk, not the whole chat. */
 export function LiveBubble({ agentId, clean = cleanLive, onGrow }: { agentId: string; clean?: (t: string) => string; onGrow?: () => void }) {
   const raw = useLiveText(agentId);
   const text = raw ? clean(raw) : '';
@@ -51,25 +51,25 @@ export function LiveBubble({ agentId, clean = cleanLive, onGrow }: { agentId: st
   return text ? <div className="bub streaming"><Md text={text} /></div> : null;
 }
 export const plus = (ms: number) => (ms < 1000 ? '0 s' : dur(ms));
-// Ohne HTTPS gibt es navigator.clipboard nicht; dann soll eine Meldung kommen statt eines stillen Fehlers.
-// Der Aufruf bleibt synchron im Klick, sonst verweigert WebKit (Safari, Mac-App) das Schreiben mangels Nutzergeste.
+// Without HTTPS there is no navigator.clipboard; then show a message instead of failing silently.
+// The call stays synchronous inside the click, otherwise WebKit (Safari, Mac app) refuses to write for lack of a user gesture.
 const copy = (txt: string) => {
   let p: Promise<void>;
   try { p = navigator.clipboard.writeText(txt); } catch (e) { p = Promise.reject(e); }
   return p.then(() => { toast(t('Kopiert.')); return true; }, () => { toast(t('Kopieren hat nicht geklappt.')); return false; });
 };
-/** Kopieren als kleines Icon unter jeder Nachricht; nach dem Klick kurz ein Haken. */
+/** Copy as a small icon under every message; after the click a check mark shows briefly. */
 function CopyBtn({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   useEffect(() => { if (!done) return; const t = window.setTimeout(() => setDone(false), 1400); return () => window.clearTimeout(t); }, [done]);
   return <button className={'msg-copy' + (done ? ' done' : '')} title={done ? t('Kopiert') : t('Nachricht kopieren')} aria-label={done ? t('Kopiert') : t('Nachricht kopieren')} onClick={() => copy(text).then(setDone)}><Icon n={done ? 'check' : 'copy'} size={13} /></button>;
 }
-/* ---------------- antworten ---------------- */
-/** Worauf eine Nachricht antwortet: Kennung, wer sie geschrieben hat, kurzer Auszug. */
+/* ---------------- replies ---------------- */
+/** What a message replies to: ID, who wrote it, short excerpt. */
 export type ReplyT = { id: string; who: string; text: string };
 const snippet = (t: string) => t.replace(/\n\nAngehängte Dateien[\s\S]*$/, '').replace(/\[\[[^\]]*\]\]/g, '').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 240);
 const replyLabel = (r: ReplyT) => (r.who === 'Du' ? t('Antwort auf deine Nachricht') : t('Antwort an {name}', { name: r.who }));
-/** Steht über dem Eingabefeld, solange eine Antwort vorbereitet ist. Esc oder × bricht ab. */
+/** Sits above the input field while a reply is being prepared. Esc or × cancels. */
 export function ReplyBar({ r, onClose }: { r: ReplyT; onClose: () => void }) {
   return (
     <div className="reply-bar" key={r.id}>
@@ -80,9 +80,9 @@ export function ReplyBar({ r, onClose }: { r: ReplyT; onClose: () => void }) {
   );
 }
 /**
- * Lange Verläufe: Beim Öffnen nur die letzten Nachrichten bauen, ältere beim Hochscrollen in Stücken nachladen.
- * Hunderte Nachrichten auf einmal kosteten auf dem iPhone beim Öffnen und Zurückwischen spürbar Zeit.
- * Die Scrollposition bleibt beim Nachladen stehen (oben eingefügte Höhe wird ausgeglichen).
+ * Long histories: on open only build the latest messages, load older ones in chunks when scrolling up.
+ * Hundreds of messages at once cost noticeable time on the iPhone when opening and swiping back.
+ * The scroll position stays put while loading (height inserted at the top is compensated).
  */
 const WINDOW = 50;
 export function useMsgWindow<T>(msgs: T[], box: RefObject<HTMLDivElement | null>, resetKey: string) {
@@ -92,19 +92,19 @@ export function useMsgWindow<T>(msgs: T[], box: RefObject<HTMLDivElement | null>
   useLayoutEffect(() => {
     const b = box.current, was = before.current;
     before.current = null;
-    // Absolut setzen: Neuere Browser halten die Position beim Einfügen oben schon selbst (Scroll-Anker), ältere nicht.
+    // Set it absolutely: newer browsers already keep the position when inserting at the top (scroll anchoring), older ones don't.
     if (b && was) b.scrollTop = was.top + (b.scrollHeight - was.h);
   }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Zitat anspringen, das noch nicht gebaut ist: alles zeigen (jumpTo versucht es danach noch einmal).
+  // Jumping to a quote that isn't built yet: show everything (jumpTo tries again afterwards).
   useEffect(() => { const f = () => setN(Infinity); addEventListener('tw-msgs-all', f); return () => removeEventListener('tw-msgs-all', f); }, []);
   const hidden = Math.max(0, msgs.length - n);
   const more = () => { if (!hidden || before.current) return; const b = box.current; if (!b) return; before.current = { h: b.scrollHeight, top: b.scrollTop }; setN((x) => x + WINDOW); };
-  /** Aus onScroll aufrufen: früh nachladen, damit man beim Wischen nach oben nicht an einer Kante hängen bleibt. */
+  /** Call from onScroll: load early so you don't get stuck at an edge when swiping up. */
   const onScroll = (b: HTMLDivElement) => { if (hidden && b.scrollTop < 1200) more(); };
   return { shown: hidden ? msgs.slice(hidden) : msgs, hidden, more, onScroll };
 }
 
-/** Springt zur zitierten Nachricht und lässt sie kurz aufleuchten. */
+/** Jumps to the quoted message and makes it light up briefly. */
 function jumpTo(id: string, again = true) {
   const el = document.querySelector<HTMLElement>(`.msg[data-mid="${CSS.escape(id)}"]`);
   if (!el && again) { dispatchEvent(new window.Event('tw-msgs-all')); setTimeout(() => jumpTo(id, false), 60); return; }
@@ -113,7 +113,7 @@ function jumpTo(id: string, again = true) {
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
   setTimeout(() => el.classList.remove('flash'), 1600);
 }
-/** Zitat über der eigenen Nachricht; ein Tipp springt zum Original. */
+/** Quote above your own message; a tap jumps to the original. */
 function Quote({ r, me }: { r: ReplyT; me?: string }) {
   return (
     <button className="msg-quote" onClick={() => jumpTo(r.id)} title={t('Zur Nachricht springen')}>
@@ -122,9 +122,9 @@ function Quote({ r, me }: { r: ReplyT; me?: string }) {
   );
 }
 /**
- * Auf dem Handy: Nachricht nach rechts wischen zum Antworten, wie bei WhatsApp. Die Blase folgt dem Finger, ab der
- * Schwelle erscheint der Pfeil voll und das iPhone tippt kurz an; loslassen startet die Antwort, die Blase federt zurück.
- * Der linke Rand (bis 28 px) bleibt dem Zurückwischen (g2-mobile.tsx).
+ * On the phone: swipe a message to the right to reply, like in WhatsApp. The bubble follows the finger; past the
+ * threshold the arrow shows fully and the iPhone gives a short tap; letting go starts the reply, the bubble springs back.
+ * The left edge (up to 28 px) is kept for swiping back (g2-mobile.tsx).
  */
 function useSwipeReply(box: RefObject<HTMLDivElement | null>, onReply: (id: string) => void) {
   const cb = useRef(onReply);
@@ -156,7 +156,7 @@ function useSwipeReply(box: RefObject<HTMLDivElement | null>, onReply: (id: stri
       const t = e.touches[0];
       const mx = t.clientX - x0, my = t.clientY - y0;
       if (!on) {
-        // Erst entscheiden: senkrecht scrollt der Verlauf, nach links passiert nichts, nach rechts wischt die Nachricht.
+        // Decide first: vertical scrolls the history, left does nothing, right swipes the message.
         if ((Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) || mx < -8) { row = null; return; }
         if (mx < 10) return;
         on = true;
@@ -203,7 +203,7 @@ function Event({ icon, tone = '', children, to }: { icon: string; tone?: string;
   return to ? <button className={'ev-line ' + tone} onClick={() => go(to)}>{body}</button> : <div className={'ev-line ' + tone}>{body}</div>;
 }
 
-/** Von einer Automation oder einem Webhook gestartet: eine schmale Trennlinie im Verlauf statt einer Blase; der Auftrag klappt auf Klick auf. */
+/** Started by an automation or a webhook: a thin divider in the history instead of a bubble; the order expands on click. */
 function Trigger({ m }: { m: MessageT }) {
   const [open, setOpen] = useState(false);
   const kind = m.by?.startsWith('Webhook') ? 'Webhook' : 'Automation';
@@ -326,11 +326,11 @@ function TextPreview({ f, close }: { f: FileRef; close: () => void }) {
 }
 
 /* ---------------- approvals: the work itself, ready to go ---------------- */
-/** Entscheidung über eine Freigabe oder Frage: dieselbe Anfrage für die Karte im Verlauf, im Postfach und im Eingabefeld. */
+/** Decision on an approval or question: the same request for the card in the history, in the inbox and in the input field. */
 export const decideApproval = (a: Pick<ApprovalT, 'id'>, decision: 'approve' | 'deny', answer?: string, always?: string) =>
   act(call('POST', `/approvals/${a.id}`, { decision, answer: answer || undefined, always: always || undefined }));
-/** inline: steht im Eingabefeld (breite Ansicht). Hinweis und Antwort tippt man dann ins Eingabefeld, nav blättert durch mehrere offene. */
-/** Kurzfassung des Prüfer-Hinweises für die Karte im Eingabefeld; der ganze Satz steht im Tooltip. */
+/** inline: sits in the input field (wide view). Note and answer are then typed into the input field, nav pages through several open ones. */
+/** Short version of the reviewer's note for the card in the input field; the full sentence is in the tooltip. */
 function reviewerLine(note: string) {
   if (/nicht selbst freigeben/.test(note)) return t('Der Prüfer darf das nicht selbst freigeben');
   if (/konnte nicht entscheiden/.test(note)) return t('Der Prüfer konnte nicht entscheiden');
@@ -339,7 +339,7 @@ function reviewerLine(note: string) {
 
 export function ApprovalCard({ s, a, compact, active, onPick, inline, nav, onEdit }: { s: State; a: ApprovalT; compact?: boolean; active?: boolean; onPick?: () => void; inline?: boolean; nav?: ReactNode; onEdit?: () => void }) {
   const [note, setNote] = useState('');
-  // „Immer erlauben“: '' = nur jetzt, tool = dieses Werkzeug, read = alles Lesen in der Verbindung, con = alles außer Löschen.
+  // „Immer erlauben“: '' = only now, tool = this tool, read = all reading in the connection, con = everything except deleting.
   const [always, setAlways] = useState<'' | 'tool' | 'read' | 'con'>('');
   const [stamp, setStamp] = useState<'approve' | 'deny' | null>(null);
   const [full, setFull] = useState(false);
@@ -476,15 +476,15 @@ export function useSuggest(s: State, el: RefObject<HTMLTextAreaElement | HTMLInp
 
 /* ---------------- composer ---------------- */
 type Up = { name: string; path: string; size: number };
-/** Eine Datei im Eingabefeld: erst lädt sie hoch (p 0…1, kein path), dann ist sie angehängt. fresh = gerade fertig geworden, zeigt kurz den Haken. */
+/** A file in the input field: first it uploads (p 0…1, no path), then it's attached. fresh = just finished, briefly shows the check mark. */
 export type UpItem = { key: string; name: string; size: number; p: number; path?: string; fresh?: boolean };
 let upSeq = 0;
 export type Voice = { path: string; ms: number };
 
 export type ComposerApi = { fill: (t: string) => void; send: (t: string) => void; upload: (list: FileList) => void; drag: (on: boolean) => void; focus: () => void };
-/** Höchstens so viele Dateien nimmt der Server pro Auftrag an. */
+/** The server accepts at most this many files per order. */
 export const MAX_FILES = 10;
-/** Dateien anhängen: hochladen mit Fortschritt, abbrechen, nach dem Senden aufräumen. Für beide Eingabefelder (schmal und breit). */
+/** Attach files: upload with progress, cancel, clean up after sending. For both input fields (narrow and wide). */
 export function useAttach(agentId: string) {
   const [items, setItems] = useState<UpItem[]>([]);
   const files = items.filter((f): f is UpItem & { path: string } => !!f.path);
@@ -504,7 +504,7 @@ export function useAttach(agentId: string) {
       r.onload = () => {
         if (ctl.signal.aborted) return end();
         const data = String(r.result).split(',')[1] ?? '';
-        // Der Server vergibt eindeutige Pfade; sicherheitshalber trotzdem keinen Pfad doppelt zeigen (gleicher React-Key).
+        // The server hands out unique paths; still, to be safe, never show a path twice (same React key).
         callWithProgress<Up>(`/agents/${agentId}/upload`, { name: f.name, data }, (p) => patch(key, (x) => ({ ...x, p: Math.max(x.p, p) })), ctl.signal)
           .then((u) => {
             setItems((xs) => (xs.some((y) => y.path === u.path) ? xs.filter((y) => y.key !== key) : xs.map((y) => (y.key === key ? { ...y, name: u.name, path: u.path, size: u.size, p: 1, fresh: true } : y))));
@@ -517,11 +517,11 @@ export function useAttach(agentId: string) {
       r.readAsDataURL(f);
     }
   };
-  /** Nach dem Senden gehen die angehängten Dateien mit; was noch hochlädt, bleibt stehen. */
+  /** After sending, the attached files go along; whatever is still uploading stays. */
   const clearSent = () => setItems((xs) => xs.filter((x) => !x.path));
-  /** × am Chip: lädt die Datei noch, wird das Hochladen abgebrochen. */
+  /** × on the chip: if the file is still uploading, the upload is cancelled. */
   const drop = (f: UpItem) => { aborts.current.get(f.key)?.abort(); setItems((xs) => xs.filter((y) => y.key !== f.key)); };
-  /** Alles verwerfen (z. B. wenn auf der Startseite der Empfänger wechselt: die Dateien liegen beim alten Agenten). */
+  /** Discard everything (e.g. when the recipient changes on the home page: the files belong to the old agent). */
   const reset = () => { for (const c of aborts.current.values()) c.abort(); aborts.current.clear(); setItems([]); };
   return { items, files, loading, upload, clearSent, drop, reset };
 }
@@ -539,23 +539,23 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend, reply, clearR
   ];
   const sg = useSuggest(s, ta, text, setText, { self: agent, slash });
   useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = Math.min(e.scrollHeight, 200) + 'px'; } }, [text]);
-  /* Sprachnachricht: senden schickt die Aufnahme samt Verschriftung, „Als Text“ setzt nur den Text ins Feld. */
+  /* Voice message: sending sends the recording along with the transcript, „Als Text“ only puts the text into the field. */
   const intoField = (t: string) => { setText((x) => (x ? x.replace(/\s*$/, ' ') : '') + t); requestAnimationFrame(() => requestAnimationFrame(() => ta.current?.focus())); };
   const voiceDone = (sendIt: boolean) => vr.finish(sendIt, async (v) => {
     if (!sendIt || !v.path) return intoField(v.text);
-    // Klappt das Senden nicht (Agent inzwischen beschäftigt), geht der Text nicht verloren.
+    // If sending fails (agent busy by now), the text isn't lost.
     const ok = await onSend(v.text, files.map((f) => f.path), { path: v.path, ms: v.ms });
     if (ok) clearSent(); else intoField(v.text);
   });
   const vr = useRecorder(agent.id, () => void voiceDone(false), () => void voiceDone(!busy));
   const send = (txt = text) => {
     if (!txt.trim()) return;
-    // Enter soll nicht einfach nichts tun: sagen, warum es gerade nicht geht. Der Text bleibt stehen.
+    // Enter shouldn't just do nothing: say why it doesn't work right now. The text stays.
     if (busy) { toast(elsewhere ? t('{name} arbeitet gerade in „{chat}“. Schick den Auftrag, sobald das fertig ist.', { name: agent.name, chat: elsewhere }) : waits ? t('{name} wartet oben auf deine Entscheidung. Antworte dort oder halte den Auftrag an.', { name: agent.name }) : t('{name} arbeitet noch. Schick den Auftrag, sobald die Antwort da ist.', { name: agent.name })); return; }
     if (loading || vr.busy) { toast(vr.busy ? t('Die Sprachnachricht wird noch verschriftet.') : t('Warte kurz, die Datei lädt noch hoch.')); return; }
     onSend(txt.trim(), files.map((f) => f.path)).then((ok) => { if (ok) { setText(''); clearSent(); sg.close(); } });
   };
-  // Die Vorschläge stehen im leeren Chat oben; sie füllen oder senden über diese Schnittstelle. Dateien, die auf den Verlauf fallen, landen auch hier.
+  // The suggestions sit at the top of the empty chat; they fill or send through this interface. Files dropped on the history land here too.
   (api as { current: ComposerApi | null }).current = { fill: (t) => { setText(t); ta.current?.focus(); }, send: (t) => send(t), upload, drag: setDrag, focus: () => ta.current?.focus() };
   return (
     <div className="composer">
@@ -576,7 +576,7 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend, reply, clearR
           <textarea ref={ta} rows={1} value={text} placeholder={t('Auftrag für {name} · @ holt Kollegen dazu, / für Vorlagen', { name: agent.name })} aria-label={t('Auftrag für {name}', { name: agent.name })}
             onChange={(e) => { setText(e.target.value); sg.scan(e.target.value, e.target.selectionStart ?? e.target.value.length); }}
             onPaste={(e) => {
-              // Text aus Word, Excel oder Webseiten bringt oft ein Bild mit; dann soll der Text eingefügt werden, nicht das Bild hochgeladen.
+              // Text from Word, Excel or web pages often comes with an image; then the text should be pasted, not the image uploaded.
               const d = e.clipboardData;
               if (!d.files.length || (d.types.includes('text/html') && d.getData('text/plain').trim())) return;
               e.preventDefault(); upload(d.files);
@@ -599,7 +599,7 @@ function Composer({ s, agent, busy, elsewhere, waits, api, onSend, reply, clearR
   );
 }
 
-/** Datei im Eingabefeld. Beim Hochladen wandert ein Lichtpunkt an der Unterkante mit dem echten Fortschritt, fertig gibt es kurz einen Haken. */
+/** File in the input field. While uploading, a dot of light moves along the bottom edge with the real progress; when done, a check mark shows briefly. */
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 export function UpChip({ f, onRemove }: { f: UpItem; onRemove: () => void }) {
   const up = !f.path;
@@ -617,15 +617,15 @@ export function UpChip({ f, onRemove }: { f: UpItem; onRemove: () => void }) {
   );
 }
 
-/* ---------------- Grundlast ---------------- */
-/* Den wachsenden Verlauf fasst der Server ab rund 117 Tsd. Tokens selbst zusammen (CTX_WINDOW in server/runtime.ts).
-   Ein Hinweis lohnt sich nur noch, wenn schon die feste Grundlast jeder Nachricht groß ist; daran ändert ein neues Gespräch nichts. */
+/* ---------------- base load ---------------- */
+/* The server summarizes the growing history by itself from around 117k tokens (CTX_WINDOW in server/runtime.ts).
+   A notice is only worth it when the fixed base load of every message is already large; a new conversation doesn't change that. */
 const BASE_WARN = 40_000;
 const BASE_KEY = 'tw-base-ok';
 const baseOk = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(BASE_KEY) || '{}'); } catch { return {}; } };
 const kTok = (n: number) => t('{n} Tsd.', { n: Math.max(1, Math.round(n / 1000)) });
 
-/** Zeigt einmal pro Agent, woraus die Grundlast besteht. „Verstanden“ blendet ihn aus, bis sie um die Hälfte wächst. */
+/** Shows once per agent what the base load is made of. „Verstanden“ hides it until it grows by half. */
 function HeavyBase({ agent, thread }: { agent: AgentT; thread?: ThreadT }) {
   const [ok, setOk] = useState(baseOk);
   const b = thread?.ctxBase;
@@ -644,9 +644,9 @@ function HeavyBase({ agent, thread }: { agent: AgentT; thread?: ThreadT }) {
 }
 
 /* ---------------- the conversation ---------------- */
-/** Was das breite Eingabefeld (g2-composer.tsx) vom Chat braucht: Zustand des Agenten, offene Anfragen, laufender Lauf, Senden. */
+/** What the wide input field (g2-composer.tsx) needs from the chat: agent state, open requests, current run, sending. */
 export type ChatComposerCtx = { busy: boolean; busyHere: boolean; elsewhere?: string; asks: ApprovalT[]; run?: RunT; api: RefObject<ComposerApi | null>; onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown>; threadId: string; reply?: ReplyT | null; clearReply: () => void };
-/** g2: breite Ansicht. Dann stehen Freigaben und Fortschritt im Eingabefeld statt als Karten im Verlauf. */
+/** g2: wide view. Approvals and progress then sit in the input field instead of as cards in the history. */
 export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; threadId: string; g2?: (c: ChatComposerCtx) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -664,7 +664,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
   const lastAgent = [...msgs].reverse().find((m) => m.from === 'agent');
   const stickEnd = () => { const b = box.current; if (b && stick.current) b.scrollTop = b.scrollHeight; };
   useLayoutEffect(stickEnd, [msgs.length, live, openAp.length, cur?.steps.length]);
-  /* Karten klappen animiert auf, Markdown und Bilder wachsen nach: am Ende kleben, solange niemand hochgescrollt hat. Auch wenn das Eingabefeld wächst. */
+  /* Cards expand with an animation, Markdown and images grow in later: stick to the bottom as long as nobody has scrolled up. Also when the input field grows. */
   useEffect(() => {
     const b = box.current;
     if (!b || typeof ResizeObserver === 'undefined') return;
@@ -672,7 +672,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
     ro.observe(b); if (b.firstElementChild) ro.observe(b.firstElementChild);
     return () => ro.disconnect();
   }, []);
-  /* Weit oben im Verlauf: ein Knopf zurück ans Ende, hervorgehoben, wenn inzwischen etwas Neues kam. */
+  /* Far up in the history: a button back to the end, highlighted when something new has come in. */
   const [away, setAway] = useState(false);
   const [unread, setUnread] = useState(false);
   const count = useRef(msgs.length);
@@ -686,7 +686,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
     if (!far && unread) setUnread(false);
   };
   const toEnd = () => { const b = box.current; if (!b) return; stick.current = true; setUnread(false); b.scrollTo({ top: b.scrollHeight, behavior: calm() ? 'auto' : 'smooth' }); };
-  /* Gelesen ist, was sichtbar war: auch wenn du zum Tab zurückkommst und inzwischen etwas Neues kam. */
+  /* Whatever was visible counts as read: also when you come back to the tab and something new has come in meanwhile. */
   const lastTs = msgs.at(-1)?.ts;
   useEffect(() => {
     const f = () => { if (document.visibilityState === 'visible') markSeen(agent.id, lastTs ?? Date.now()); };
@@ -695,16 +695,16 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
   }, [agent.id, lastTs]);
   const known = s.threads?.some((t) => t.id === threadId);
   const composer = useRef<ComposerApi | null>(null);
-  /* Doppelklick oder zweimal Enter schickt nicht zweimal (der zweite Versuch käme sonst als Fehler zurück). */
+  /* Double-click or pressing Enter twice doesn't send twice (the second attempt would otherwise come back as an error). */
   const sending = useRef(false);
-  /* Antworten: über ⤺ an der Nachricht oder per Wischen auf dem Handy. Die Antwort geht mit dem nächsten Auftrag raus. */
+  /* Replies: via ⤺ on the message or by swiping on the phone. The reply goes out with the next order. */
   const [reply, setReply] = useState<ReplyT | null>(null);
   const startReply = (id: string) => {
     const m = msgs.find((x) => x.id === id);
     if (!m) return;
     const who = m.from === 'user' ? (m.by && m.by !== s.me?.name ? m.by : 'Du') : m.from === 'agent' ? agent.name : (m.by?.replace(/^Übergabe von /, '') ?? t('Plush'));
     setReply({ id, who, text: snippet(m.from === 'agent' ? splitReplies(m.text).text : m.text) });
-    // Sofort fokussieren, noch im Touch-Ende bzw. Klick: Nur dann öffnet iOS die Tastatur (wie bei WhatsApp).
+    // Focus right away, still inside the touch end or click: only then does iOS open the keyboard (like WhatsApp).
     composer.current?.focus();
     requestAnimationFrame(() => { if (!(document.activeElement instanceof HTMLTextAreaElement)) composer.current?.focus(); });
   };

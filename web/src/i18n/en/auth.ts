@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/auth.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/auth.ts. Key = German text exactly as in the code. */
 const en: Dict = {
   'E-Mail oder Passwort stimmt nicht.': 'Email or password is incorrect.',
   'Du hast deine E-Mail-Adresse noch nicht bestätigt.': 'You haven’t confirmed your email address yet.',

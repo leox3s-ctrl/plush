@@ -5,9 +5,9 @@ import { Icon } from './ui';
 import { toast, typing } from './bus';
 import { t, locale } from './i18n';
 
-/* ---------------- Sprachnachrichten: aufnehmen im Composer, abspielen im Verlauf ---------------- */
+/* ---------------- Voice messages: record in the composer, play back in the history ---------------- */
 
-/** Ab hier hört die Aufnahme von selbst auf (der Server nimmt höchstens 5 Minuten an). */
+/** From here the recording stops on its own (the server accepts at most 5 minutes). */
 const LIMIT = 5 * 60_000;
 export const canRecord = typeof window !== 'undefined' && typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 const MIME = canRecord ? ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find((t) => MediaRecorder.isTypeSupported?.(t)) : undefined;
@@ -15,11 +15,11 @@ export const mmss = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000
 
 export type Spoken = { path?: string; ms: number; text: string };
 type Rec = { mr: MediaRecorder; stream: MediaStream; ctx?: AudioContext; an?: AnalyserNode; buf: Uint8Array<ArrayBuffer>; chunks: Blob[]; started: number; raf: number };
-/** idle → rec (nimmt auf) → sending (verschriftet/sendet) → idle; discard ist die kurze Abschiedsanimation nach dem Verwerfen. */
+/** idle → rec (recording) → sending (transcribing/sending) → idle; discard is the short goodbye animation after discarding. */
 export type VoicePhase = 'idle' | 'rec' | 'sending' | 'discard';
 export type Recorder = ReturnType<typeof useRecorder>;
 
-/* Gedrückt halten (Touch): ab HOLD ms sendet Loslassen, SWIPE px nach links verwirft, LOCK px nach oben rastet ein. */
+/* Press and hold (touch): after HOLD ms releasing sends, SWIPE px to the left discards, LOCK px up locks it. */
 const HOLD = 280, SWIPE = 110, LOCK = 70;
 
 const blobData = (b: Blob) => new Promise<string>((ok, fail) => {
@@ -30,9 +30,9 @@ const blobData = (b: Blob) => new Promise<string>((ok, fail) => {
 });
 
 /**
- * Aufnahme mit Pegel. finish() hält an, lädt hoch und reicht den verschrifteten Text an after() weiter;
- * bis after() fertig ist, zeigt die Leiste „wird verschriftet/gesendet“. keep=false: nur der Text wird gebraucht.
- * onRelease: Finger nach dem Gedrückthalten losgelassen (auf Touch-Geräten), soll senden.
+ * Recording with level. finish() stops, uploads and passes the transcribed text on to after();
+ * until after() is done, the bar shows "transcribing/sending". keep=false: only the text is needed.
+ * onRelease: finger lifted after press-and-hold (on touch devices), should send.
  */
 export function useRecorder(agentId: string, onLimit: () => void, onRelease?: () => void) {
   const [phase, setPhase] = useState<VoicePhase>('idle');
@@ -45,7 +45,7 @@ export function useRecorder(agentId: string, onLimit: () => void, onRelease?: ()
   const rec = useRef<Rec | null>(null);
   const limit = useRef(onLimit); limit.current = onLimit;
   const release = useRef(onRelease); release.current = onRelease;
-  /* Zwischen Klick und Mikrofonfreigabe vergeht Zeit: ein zweiter Klick oder ein Wechsel des Chats darf kein Mikrofon offen zurücklassen. */
+  /* Time passes between the click and mic permission: a second click or switching chats must not leave a mic open. */
   const pending = useRef(false);
   const alive = useRef(true);
 
@@ -77,14 +77,14 @@ export function useRecorder(agentId: string, onLimit: () => void, onRelease?: ()
     const r: Rec = { mr, stream, chunks: [], started: Date.now(), raf: 0, buf: new Uint8Array(512) };
     mr.ondataavailable = (e) => { if (e.data.size) r.chunks.push(e.data); };
     mr.start(250);
-    // Pegel für Wellenform und Lichtpunkt; ohne AudioContext läuft die Aufnahme trotzdem.
+    // Level for the waveform and light dot; without AudioContext the recording still works.
     try {
       r.ctx = new AudioContext();
       void r.ctx.resume().catch(() => {});
       r.an = r.ctx.createAnalyser(); r.an.fftSize = 512;
       r.ctx.createMediaStreamSource(stream).connect(r.an);
     } catch { r.an = undefined; }
-    // Nur die volle Sekunde neu zeichnen, nicht den ganzen Composer 60-mal pro Sekunde.
+    // Only redraw on the full second, not the whole composer 60 times a second.
     let shown = 0;
     const tick = () => {
       const t = Date.now() - r.started, s = Math.floor(t / 1000);
@@ -97,7 +97,7 @@ export function useRecorder(agentId: string, onLimit: () => void, onRelease?: ()
     return true;
   };
 
-  /** Aktueller Pegel 0…1 (für die Leiste, liest direkt vom Mikrofon). */
+  /** Current level 0…1 (for the bar, reads straight from the mic). */
   const level = () => {
     const r = rec.current;
     if (!r?.an) return 0;
@@ -126,20 +126,20 @@ export function useRecorder(agentId: string, onLimit: () => void, onRelease?: ()
     if (dur < 700) { toast(t('Zu kurz. Halte die Aufnahme etwas länger.')); fade(); return; }
     try {
       const res = await call<Spoken>('POST', `/agents/${agentId}/voice`, { data: await blobData(blob), ms: dur, keep });
-      // „Als Text“: Feld gleich zurückgeben, damit der Text dort landet und der Cursor dahinter steht.
+      // „Als Text“: hand the field back right away, so the text lands there and the cursor sits after it.
       if (!keep) go('idle'); else setNote(t('Wird gesendet …'));
       await after?.(res);
     } catch (e: any) { toast(e?.message ?? t('Die Sprachnachricht hat nicht geklappt.')); }
     finally { go('idle'); setNote(''); }
   };
 
-  /** Mikrofonknopf auf Touch-Geräten: Tippen startet, Gedrückthalten nimmt auf, solange der Finger liegt. */
+  /** Mic button on touch devices: tap starts, press and hold records as long as the finger stays down. */
   const touch = (el: HTMLElement, e: TouchEvent) => {
     if (e.touches.length > 1 || ph.current !== 'idle') return;
-    e.preventDefault(); // keine Lupe, kein Kontextmenü, kein Klick hinterher
+    e.preventDefault(); // no magnifier, no context menu, no click afterwards
     const t = e.changedTouches[0], id = t.identifier, x0 = t.clientX, y0 = t.clientY, t0 = Date.now();
     let dropped = false, down = true;
-    // Der Knopf verschwindet, sobald die Leiste kommt. Touch-Ereignisse gehen aber weiter an ihn, deshalb hängen die Zuhörer an el.
+    // The button disappears as soon as the bar shows up. Touch events still go to it though, so the listeners hang on el.
     const find = (ev: TouchEvent) => Array.from(ev.changedTouches).find((x) => x.identifier === id);
     const held = setTimeout(() => { if (down) setHold(0); }, HOLD);
     const end = () => {
@@ -151,7 +151,7 @@ export function useRecorder(agentId: string, onLimit: () => void, onRelease?: ()
       ev.preventDefault();
       const dx = Math.min(0, p.clientX - x0), dy = p.clientY - y0;
       if (dx < -SWIPE) { end(); dropped = true; cancel(); return; }
-      if (dy < -LOCK && dx > -40) { end(); return; } // nach oben geschoben: bleibt an, wie nach Tippen
+      if (dy < -LOCK && dx > -40) { end(); return; } // pushed up: stays on, like after a tap
       if (Date.now() - t0 >= HOLD) setHold(dx);
     };
     const up = (ev: TouchEvent) => {
@@ -171,7 +171,7 @@ export function useRecorder(agentId: string, onLimit: () => void, onRelease?: ()
   };
 }
 
-/** Mikrofonknopf. Klick startet; auf Touch-Geräten zusätzlich gedrückt halten und loslassen = senden. */
+/** Mic button. Click starts; on touch devices you can also press, hold and release = send. */
 export function MicButton({ vr, className, size = 17 }: { vr: Recorder; className: string; size?: number }) {
   const el = useRef<HTMLButtonElement>(null);
   const cur = useRef(vr); cur.current = vr;
@@ -189,7 +189,7 @@ export function MicButton({ vr, className, size = 17 }: { vr: Recorder; classNam
 
 const BARS = 44;
 
-/** Leiste im Composer: wächst aus dem Mikrofonknopf, zeigt den Pegel live und bleibt stehen, bis die Nachricht verschriftet und gesendet ist. */
+/** Bar in the composer: grows out of the mic button, shows the level live and stays until the message is transcribed and sent. */
 export function RecordBar({ vr, canSend, who, onCancel, onText, onSend }: { vr: Recorder; canSend: boolean; who: string; onCancel: () => void; onText: () => void; onSend: () => void }) {
   const { phase, hold, sec } = vr;
   const root = useRef<HTMLDivElement>(null);
@@ -197,7 +197,7 @@ export function RecordBar({ vr, canSend, who, onCancel, onText, onSend }: { vr: 
   const samples = useRef<number[]>(Array(BARS).fill(0));
   const level = useRef(vr.level); level.current = vr.level;
 
-  // Pegel direkt ins DOM, ohne React: Lichtpunkt bei jedem Bild, alle 70 ms ein neuer Balken.
+  // Level straight into the DOM, without React: light dot every frame, a new bar every 70 ms.
   useEffect(() => {
     if (phase !== 'rec') return;
     const bars = Array.from(wave.current?.children ?? []) as HTMLElement[];
@@ -220,7 +220,7 @@ export function RecordBar({ vr, canSend, who, onCancel, onText, onSend }: { vr: 
   useEffect(() => {
     if (phase !== 'rec' || hold !== null) return;
     const f = (e: KeyboardEvent) => {
-      // Tasten in Feldern, Menüs und auf Knöpfen gehören denen: Enter auf „Als Text“ soll nicht senden.
+      // Keys in fields, menus and on buttons belong to them: Enter on „Als Text“ should not send.
       if (e.defaultPrevented || e.isComposing || typing(e)) return;
       if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
       else if (e.key === 'Enter' && !e.shiftKey && canSend && !(e.target as HTMLElement | null)?.closest?.('button, a')) { e.preventDefault(); onSend(); }
@@ -252,7 +252,7 @@ export function RecordBar({ vr, canSend, who, onCancel, onText, onSend }: { vr: 
   );
 }
 
-/** Feste Pseudo-Wellenform je Datei, damit jede Nachricht ihr eigenes Bild hat. */
+/** Fixed pseudo waveform per file, so each message has its own picture. */
 function shape(seed: string, n: number) {
   let h = 2166136261;
   for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -269,8 +269,8 @@ const savedRate = () => { const r = Number(localStorage.getItem(rateKey)); retur
 const rateLabel = (r: number) => `${r.toLocaleString(locale)}×`;
 
 /**
- * Abspieler für eine Sprachnachricht. Lädt das Audio erst beim ersten Abspielen (mit Anmeldung).
- * Der Fortschritt läuft flüssig über die Wellenform; ziehen oder tippen springt an die Stelle, auch vor dem ersten Abspielen.
+ * Player for a voice message. Only loads the audio on first play (with login).
+ * Progress runs smoothly across the waveform; dragging or tapping jumps to that spot, even before the first play.
  */
 export function VoiceNote({ agentId, path, ms }: { agentId: string; path: string; ms: number }) {
   const [state, setState] = useState<'idle' | 'loading' | 'playing' | 'paused'>('idle');
@@ -285,7 +285,7 @@ export function VoiceNote({ agentId, path, ms }: { agentId: string; path: string
   const bars = useRef(shape(path, 40)).current;
   useEffect(() => () => { audio.current?.pause(); if (url.current) URL.revokeObjectURL(url.current); }, []);
 
-  // Während des Abspielens jedes Bild nachziehen, nicht nur bei timeupdate (das kommt nur alle ~250 ms).
+  // While playing, update every frame, not just on timeupdate (that only fires every ~250 ms).
   useEffect(() => {
     if (state !== 'playing') return;
     let raf = 0;
@@ -374,5 +374,5 @@ export function VoiceNote({ agentId, path, ms }: { agentId: string; path: string
     </div>
   );
 }
-/** Es spielt immer nur eine Sprachnachricht. */
+/** Only one voice message plays at a time. */
 VoiceNote.current = null as HTMLAudioElement | null;

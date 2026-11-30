@@ -17,7 +17,7 @@ struct TeamwerkApp: App {
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        // Früh setzen: Ein Knopf in einer Mitteilung kann die App im Hintergrund starten.
+        // Set early: a notification button can launch the app in the background.
         UNUserNotificationCenter.current().delegate = Notifier.shared
         return true
     }
@@ -29,7 +29,7 @@ struct RootView: View {
     var body: some View {
         if model.server != nil {
             ZStack {
-                // Hinter Statusleiste und Home-Leiste: die Farben oben und unten auf der Seite.
+                // Behind the status bar and home indicator: the colors at the top and bottom of the page.
                 VStack(spacing: 0) {
                     model.chrome.top
                     model.chrome.bottom

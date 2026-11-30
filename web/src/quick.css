@@ -1,4 +1,4 @@
-/* Schnell-Eingabe aus der Koordinator-Karte: die Befehlspalette, nur mit Nachricht statt Suche. */
+/* Quick input from the coordinator card: the command palette, just with a message instead of search. */
 .qs-in { display: flex; align-items: flex-end; gap: 10px; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--line); }
 .qs-in textarea { flex: 1; min-width: 0; min-height: 34px; max-height: 180px; padding: 7px 0; border: 0; background: transparent; outline: none; resize: none; font-size: 16px; line-height: 1.4; box-shadow: none !important; }
 .qs-in .round { flex: none; }

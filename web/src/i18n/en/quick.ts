@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/quick.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/quick.tsx. Key = the German text exactly as in the code. */
 const en: Dict = {
   "Hauptgespräch": "Main conversation",
   "Gruppenchat": "Group chat",

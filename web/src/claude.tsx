@@ -1,7 +1,7 @@
 /**
- * Claude mit Plush verbinden (server/mcp.ts).
- * - ClaudeConsent: die Seite /oauth/authorize. Claude schickt dich hierher, du bist angemeldet und erlaubst den Zugriff.
- * - ClaudeSection: Einstellungen → Claude verbinden. Adresse zum Einfügen in Claude und die verbundenen Zugänge.
+ * Connect Claude to Plush (server/mcp.ts).
+ * - ClaudeConsent: the /oauth/authorize page. Claude sends you here, you're logged in and allow access.
+ * - ClaudeSection: Einstellungen → Claude verbinden. The address to paste into Claude and the connected accesses.
  */
 import { useEffect, useState } from 'react';
 import { call } from './api';
@@ -18,7 +18,7 @@ const CAN = [
   t('das Wissen lesen und schreiben'),
 ];
 
-/** Wer will hier rein? Nur fürs Anzeigen; der Server prüft den Rückweg selbst. */
+/** Who wants in? Only for display; the server checks the redirect itself. */
 function clientOf(redirect: string) {
   try {
     const u = new URL(redirect);
@@ -73,7 +73,7 @@ export function ClaudeConsent() {
 
 type Grant = { id: string; client: string; createdAt: number; lastUsedAt?: number; mine: boolean; who?: string };
 const when = (ts: number) => { const d = new Date(ts), now = new Date(); const hm = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === now.toDateString() ? t('heute {time}', { time: hm }) : `${d.toLocaleDateString(locale, { day: 'numeric', month: 'short' })}, ${hm}`; };
-/** Text mit <b> aus dem Wörterbuch in JSX zerlegen: die Wortstellung ist je Sprache anders. */
+/** Split text with <b> from the dictionary into JSX: the word order differs per language. */
 const rich = (s: string) => s.split(/(<b>.*?<\/b>)/).map((p, i) => { const m = p.match(/^<b>(.*)<\/b>$/); return m ? <b key={i}>{m[1]}</b> : p; });
 
 function Copy({ text, label, done }: { text: string; label: string; done: string }) {

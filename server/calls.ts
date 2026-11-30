@@ -1,18 +1,18 @@
 /**
- * Anrufe aufs Handy über Twilio: Ein Agent braucht dein Ja, also klingelt dein Telefon.
+ * Phone calls to your mobile via Twilio: an agent needs your yes, so your phone rings.
  *
- * Ablauf: Twilio ruft deine Nummer an und holt sich die Ansage hier (TwiML). Erst nach deinem PIN liest Plush
- * die offenen Freigaben vor, du entscheidest per Taste (1 Ja, 2 Nein, 3 Wiederholen, 0 Später in der App).
- * Fragen mit Antwortvorschlägen gehen auch: 1 bis 8 wählt eine Antwort, 9 überspringt.
- * Agenten können dich außerdem selbst anrufen (Werkzeug call_me in runtime.ts), etwa wenn du es ihnen gesagt hast.
+ * Flow: Twilio calls your number and fetches the announcement from here (TwiML). Only after your PIN does Plush read
+ * out the open approvals; you decide by key (1 yes, 2 no, 3 repeat, 0 later in the app).
+ * Questions with suggested answers work too: 1 to 8 picks an answer, 9 skips.
+ * Agents can also call you themselves (tool call_me in runtime.ts), for example when you told them to.
  *
- * Wann: settings.phone.mode — immediate (sofort), delay (nach X Minuten ohne Reaktion) oder agent (nur auf Zuruf
- * eines Agenten). Nie in den Ruhezeiten, höchstens maxPerHour Anrufe pro Stunde, jede Freigabe höchstens einmal.
- * Was löscht oder überschreibt (effect destructive), lässt sich am Telefon nur ablehnen, wie in Telegram und auf dem iPhone.
+ * When: settings.phone.mode — immediate, delay (after X minutes without a reaction) or agent (only when an
+ * agent asks for it). Never during quiet hours, at most maxPerHour calls per hour, each approval at most once.
+ * Anything that deletes or overwrites (effect destructive) can only be declined on the phone, as in Telegram and on the iPhone.
  *
- * Sicherheit: Die Rückrufe von Twilio sind öffentlich (auth.ts PUBLIC) und werden über die Signatur geprüft (Testkonten ohne Signatur: siehe hookAllowed)
- * (X-Twilio-Signature, HMAC-SHA1 mit dem Auth-Token). Die Anruf-Kennung ist zufällig, gilt 15 Minuten und trägt die
- * Team-Kennung vorn (tenant.ts), damit das Gateway sie zuordnet. Auth-Token und PIN liegen in secrets.json.
+ * Security: Twilio's callbacks are public (auth.ts PUBLIC) and are verified by their signature (test accounts without a signature: see hookAllowed)
+ * (X-Twilio-Signature, HMAC-SHA1 with the auth token). The call ID is random, valid for 15 minutes and carries the
+ * team ID at the front (tenant.ts) so the gateway can route it. Auth token and PIN live in secrets.json.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { db, upsert, save, secrets, saveSecrets, quietNow, type Approval } from './store.ts';
@@ -25,11 +25,11 @@ export const PHONE_DEFAULT: PhoneSettings = { on: false, to: '', mode: 'delay', 
 
 const E164 = /^\+[1-9]\d{6,14}$/;
 const TTL = 15 * 60_000;
-/** Gesprochen nach dem Agentennamen. Eine Funktion, weil die Sprache erst beim Anruf feststeht. */
+/** Spoken after the agent's name. A function because the language is only known at call time. */
 const kindText = (k: Approval['kind']) => ({ tool: t('möchte ein Werkzeug benutzen'), action: t('braucht dein Ja'), question: t('hat eine Frage'), hire: t('schlägt eine Einstellung vor') })[k];
 
 export const phone = (): PhoneSettings => ({ ...PHONE_DEFAULT, ...db.settings.phone });
-/** Was noch fehlt, damit Plush anrufen kann. Leer = bereit. */
+/** What is still missing for Plush to be able to call. Empty = ready. */
 export function phoneMissing(p = phone()): string[] {
   const s = secrets();
   const miss: string[] = [];
@@ -43,13 +43,13 @@ export function phoneMissing(p = phone()): string[] {
 }
 const ready = () => phone().on && !phoneMissing().length;
 
-/** Für die Oberfläche: alles außer Token und PIN. */
+/** For the UI: everything except token and PIN. */
 export function phonePublic() {
   const s = secrets();
   return { ...phone(), hasToken: !!s.twilioToken, hasPin: !!s.phonePin, missing: phoneMissing() };
 }
 
-/** Speichern aus den Einstellungen. base: Adresse, unter der Twilio diesen Server erreicht (aus der Anfrage). */
+/** Save from the settings. base: address at which Twilio reaches this server (from the request). */
 export function savePhone(b: Record<string, unknown>, base: string): string | null {
   const cur = phone();
   const next: PhoneSettings = { ...cur, base };
@@ -69,13 +69,13 @@ export function savePhone(b: Record<string, unknown>, base: string): string | nu
   return null;
 }
 
-/* ---------------- Anrufe ---------------- */
+/* ---------------- Calls ---------------- */
 type Call = { queue: string[]; message?: { agentId: string; text: string }; heard?: boolean; tries: number; authed: boolean; skip: Set<string>; current?: string; created: number; sid?: string };
 const calls = new Map<string, Call>();
 const placed: number[] = [];
 const sweep = () => { const now = Date.now(); for (const [k, c] of calls) if (now - c.created > TTL) calls.delete(k); while (placed.length && now - placed[0] > 3600_000) placed.shift(); };
 
-/** Startet einen Anruf. Fehlertext oder null. */
+/** Starts a call. Error text or null. */
 async function place(c: Omit<Call, 'tries' | 'authed' | 'skip' | 'created'>): Promise<string | null> {
   sweep();
   const p = phone();
@@ -84,7 +84,7 @@ async function place(c: Omit<Call, 'tries' | 'authed' | 'skip' | 'created'>): Pr
   if (placed.length >= p.maxPerHour) return t('In der letzten Stunde gab es schon {n} Anrufe (Grenze {max}).', { n: placed.length, max: p.maxPerHour });
   const key = randomBytes(18).toString('base64url');
   calls.set(key, { ...c, tries: 0, authed: false, skip: new Set(), created: Date.now() });
-  // Nur To, From und Url: Twilio-Testkonten lehnen weitere Angaben (Method, Timeout) ab. POST ist ohnehin Standard.
+  // Only To, From and Url: Twilio test accounts reject further fields (Method, Timeout). POST is the default anyway.
   const body = new URLSearchParams({ To: p.to, From: p.from, Url: hookUrl(key, 'start') });
   try {
     const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${p.sid}/Calls.json`, {
@@ -111,10 +111,10 @@ async function place(c: Omit<Call, 'tries' | 'authed' | 'skip' | 'created'>): Pr
 
 const hookUrl = (key: string, step: string) => `${phone().base}/api/calls/${scoped(key)}/${step}`;
 
-/** Testanruf aus den Einstellungen (ohne Ruhezeit-Sperre, aber mit PIN). */
+/** Test call from the settings (without the quiet-hours block, but with PIN). */
 export const testCall = () => place({ queue: [], message: { agentId: '', text: t('Das ist ein Testanruf von Plush. Wenn du das hörst, funktioniert alles. Tschüss.') } });
 
-/** Werkzeug call_me: ein Agent ruft dich an. Antwort ist der Text für den Agenten. */
+/** Tool call_me: an agent calls you. The answer is the text for the agent. */
 export async function agentCall(agentId: string, text: string): Promise<string> {
   const p = phone();
   if (!p.on) return 'Anrufe sind ausgeschaltet. Sag dem Menschen, dass er sie unter Einstellungen → Benachrichtigungen → Anrufe einschalten kann.';
@@ -126,16 +126,16 @@ export async function agentCall(agentId: string, text: string): Promise<string> 
   return 'Der Anruf ist unterwegs. Der Mensch muss seinen PIN eingeben, bevor er deine Nachricht hört.';
 }
 
-/** Alle 30 Sekunden: offene Freigaben, für die je nach Einstellung angerufen werden soll. */
+/** Every 30 seconds: open approvals that should trigger a call, depending on the settings. */
 async function tick() {
   const p = phone();
   if (!ready() || p.mode === 'agent' || quietNow()) return;
   sweep();
-  if ([...calls.values()].some((c) => Date.now() - c.created < 3 * 60_000)) return; // ein Anruf läuft wohl noch
+  if ([...calls.values()].some((c) => Date.now() - c.created < 3 * 60_000)) return; // a call is probably still running
   const wait = p.mode === 'immediate' ? 0 : p.delayMin * 60_000;
   const due = db.approvals.filter((a) => a.status === 'open' && !a.calledAt && Date.now() - a.ts >= wait).sort((a, b) => a.ts - b.ts);
   if (!due.length) return;
-  // Alle offenen in einen Anruf, die fälligen zuerst.
+  // All open ones in one call, the due ones first.
   const rest = db.approvals.filter((a) => a.status === 'open' && !due.includes(a)).sort((a, b) => a.ts - b.ts);
   const queue = [...due, ...rest].map((a) => a.id);
   const err = await place({ queue });
@@ -144,9 +144,9 @@ async function tick() {
 }
 setInterval(() => void tick().catch((e) => console.error('[anruf]', e)), 30_000).unref();
 
-/* ---------------- Rückrufe von Twilio (TwiML) ---------------- */
+/* ---------------- Callbacks from Twilio (TwiML) ---------------- */
 const x = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** Stimme passend zur Sprache des Teams (Rückrufe von Twilio haben keinen Browser, currentLang() liefert die Team-Sprache). */
+/** Voice matching the team's language (Twilio callbacks have no browser, currentLang() returns the team language). */
 const say = (s: string) => (currentLang() === 'en'
   ? `<Say language="en-US" voice="Polly.Joanna-Neural">${x(s)}</Say>`
   : `<Say language="de-DE" voice="Polly.Vicki-Neural">${x(s)}</Say>`);
@@ -158,7 +158,7 @@ const bye = (s: string) => say(s) + '<Hangup/>';
 const short = (v: string, n: number) => { const s = v.replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + ' …' : s; };
 const agentName = (id: string) => db.agents.find((a) => a.id === id)?.name ?? t('Ein Agent');
 
-/** Prüft X-Twilio-Signature: HMAC-SHA1 über die aufgerufene Adresse plus alle POST-Felder (sortiert, Name+Wert). */
+/** Checks X-Twilio-Signature: HMAC-SHA1 over the called address plus all POST fields (sorted, name+value). */
 export function signatureOk(path: string, params: Record<string, string>, sig: string | undefined): boolean {
   const token = secrets().twilioToken;
   const base = phone().base;
@@ -170,10 +170,10 @@ export function signatureOk(path: string, params: Record<string, string>, sig: s
 }
 
 /**
- * Darf dieser Rückruf durch? Mit X-Twilio-Signature zählt nur die Signatur. Twilio-Testkonten schicken keine
- * Signatur mit; dann muss die zufällige Anruf-Kennung aus der Adresse bekannt sein (18 Byte, 15 Minuten gültig), die
- * Account SID passen und die Call SID zu dem Anruf gehören, den Plush gestartet hat. Kam der Rückruf vor der
- * Antwort von Twilio an, merkt sich Plush die erste Call SID. Danach schützt immer noch der PIN.
+ * May this callback pass? With X-Twilio-Signature only the signature counts. Twilio test accounts send no
+ * signature; then the random call ID from the address must be known (18 bytes, valid for 15 minutes), the
+ * Account SID must match and the Call SID must belong to the call Plush started. If the callback arrived before
+ * Twilio's response, Plush remembers the first Call SID. After that the PIN still protects it.
  */
 export function hookAllowed(rawKey: string, path: string, params: Record<string, string>, sig: string | undefined): boolean {
   if (sig) return signatureOk(path, params, sig);
@@ -185,7 +185,7 @@ export function hookAllowed(rawKey: string, path: string, params: Record<string,
   return c.sid === params.CallSid;
 }
 
-/** Antwortet auf einen Rückruf von Twilio. key: Anruf-Kennung (mit Team-Kennung), step: start | pin | menu | decide. */
+/** Answers a callback from Twilio. key: call ID (with team ID), step: start | pin | menu | decide. */
 export async function callHook(rawKey: string, step: string, digits: string): Promise<string> {
   sweep();
   const key = TENANT && rawKey.startsWith(TENANT + '.') ? rawKey.slice(TENANT.length + 1) : rawKey;
@@ -248,7 +248,7 @@ export async function callHook(rawKey: string, step: string, digits: string): Pr
     const ap = db.approvals.find((a) => a.id === c.current);
     if (!ap || ap.status !== 'open') return twiml(say(t('Das wurde inzwischen schon entschieden.')) + redirect(key, 'menu'));
     const { decide } = await import('./runtime.ts');
-    const by = 'Du (Telefon)'; // decidedBy bleibt deutsch, die Oberfläche übersetzt die Anzeige
+    const by = 'Du (Telefon)'; // decidedBy stays German, the UI translates what is shown
     if (digits === '0') { c.skip.add(ap.id); return twiml(say(t('Okay, das bleibt im Postfach.')) + redirect(key, 'menu')); }
     if (digits === '3') return twiml(redirect(key, 'menu'));
     if (ap.kind === 'question') {

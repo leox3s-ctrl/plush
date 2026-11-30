@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/softdel.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/softdel.ts. Key = German text exactly as in the code. */
 const en: Dict = {
   "{what} gelöscht.": "{what} deleted.",
 };

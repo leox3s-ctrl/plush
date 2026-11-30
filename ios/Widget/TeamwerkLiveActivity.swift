@@ -1,4 +1,4 @@
-// Live-Aktivität: Dynamic Island und Sperrbildschirm. Den Stand schickt die Web-App über die App (LiveActivities.swift).
+// Live Activity: Dynamic Island and lock screen. The web app sends the state through the app (LiveActivities.swift).
 import ActivityKit
 import AppIntents
 import SwiftUI
@@ -13,14 +13,14 @@ struct TeamwerkWidgets: WidgetBundle {
 
 typealias TWState = TeamwerkAttributes.ContentState
 
-/// Farbe vorne: wer gerade auf dich wartet, sonst wer arbeitet.
+/// Leading color: whoever is waiting for you, otherwise whoever is working.
 private func leadColor(_ s: TWState) -> Color {
     if let t = s.top { return Color(hex: t.color) }
     if let w = s.working.first { return Color(hex: w.color) }
     return .ember
 }
 
-/// Figur vorne: wer gerade auf dich wartet, sonst wer arbeitet, sonst die Koordination.
+/// Leading figure: whoever is waiting for you, otherwise whoever is working, otherwise the coordinator.
 private struct LeadFigure: View {
     var s: TWState
     var body: some View {
@@ -30,7 +30,7 @@ private struct LeadFigure: View {
     }
 }
 
-/// Tippen öffnet die passende Stelle der App.
+/// Tapping opens the matching place in the app.
 private func link(_ s: TWState) -> URL {
     if s.top != nil { return URL(string: "teamwerk://inbox")! }
     if s.working.count == 1, let w = s.working.first { return URL(string: "teamwerk://a/\(w.id)")! }
@@ -48,7 +48,7 @@ struct TeamwerkLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TeamwerkAttributes.self) { context in
             LockScreenView(workspace: context.attributes.workspace, s: context.state, stale: context.isStale)
-                // Deckend wie die App (#0f0f10), sonst scheint das Hintergrundbild farbig durch.
+                // Opaque like the app (#0f0f10), otherwise the wallpaper shows through in color.
                 .activityBackgroundTint(Color.twBackground)
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(link(context.state))
@@ -102,7 +102,7 @@ struct TeamwerkLiveActivity: Widget {
     }
 }
 
-// MARK: - Teile
+// MARK: - Parts
 
 struct CountPill: View {
     var n: Int
@@ -133,7 +133,7 @@ struct CompactTrailing: View {
                 Image(systemName: "ellipsis").font(.system(size: 11, weight: .heavy))
                 if s.working.count > 1 { Text("\(s.working.count)").font(.system(size: 13, weight: .semibold, design: .rounded)) }
             }
-            // Weiß = arbeitet, die Akzentfarbe bleibt für „wartet auf dich“ (wie in der App).
+            // White = working; the accent color is kept for "waiting for you" (as in the app).
             .foregroundStyle(.white)
         } else {
             Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.twMuted)
@@ -163,7 +163,7 @@ struct Headline: View {
     }
 }
 
-/// Unterer Teil: die Freigabe mit Knöpfen, sonst wer woran arbeitet.
+/// Bottom part: the approval with buttons, otherwise who is working on what.
 struct Detail: View {
     var s: TWState
     var stale: Bool
@@ -195,7 +195,7 @@ struct Detail: View {
     }
 }
 
-/// Knopf wie in der Freigabe der App (g2): Ja in der Akzentfarbe, Nein als dunkle Fläche mit feinem Rand.
+/// Button like in the app's approval card (g2): yes in the accent color, no as a dark surface with a thin border.
 struct DecideLabel: View {
     var text: String
     var icon: String? = nil
@@ -280,7 +280,7 @@ struct LockScreenView: View {
     }
 }
 
-// MARK: - Vorschau
+// MARK: - Preview
 
 #Preview("Insel", as: .dynamicIsland(.expanded), using: TeamwerkAttributes(workspace: "Mandatswerk")) {
     TeamwerkLiveActivity()

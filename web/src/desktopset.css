@@ -1,10 +1,10 @@
-/* Einstellungen → Desktop-App (nur in der Mac-App). */
+/* Einstellungen → Desktop-App (only in the Mac app). */
 .dconn { padding: 16px 18px; }
 .dconn-main { display: flex; align-items: center; gap: 14px; }
 .dconn-ic { position: relative; width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: var(--r-ctl); background: var(--card2); color: var(--fg2); box-shadow: inset 0 0 0 1px var(--line); }
 .dconn-dot { position: absolute; right: -3px; bottom: -3px; width: 11px; height: 11px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2.5px var(--card); }
 .dconn.live .dconn-dot { background: var(--ok); }
-/* Verbunden: ein ruhiger Puls aus dem Punkt, alle 2,4 s. */
+/* Connected: a calm pulse from the dot, every 2.4 s. */
 .dconn.live .dconn-dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--ok); animation: dconn-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite; }
 .dconn.live .dconn-ic { animation: dconn-glow 2.4s ease-in-out infinite; }
 .dconn.off .dconn-dot { animation: pulse 1.4s ease-in-out infinite; }
@@ -27,7 +27,7 @@
 .dnote.ok { color: var(--ok); }
 .dnote.err { color: var(--bad); }
 
-/* iPhone-App: App-Symbol wählen. Kacheln wie die Icons aus ios/scripts/make-icon.swift. */
+/* iPhone app: pick the app icon. Tiles like the icons from ios/scripts/make-icon.swift. */
 .dicons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 4px; max-width: 420px; }
 .dicon-opt { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 0; background: none; border: 0; color: var(--fg2); cursor: pointer; }
 .dicon-opt small { font-size: 12.5px; }

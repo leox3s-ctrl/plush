@@ -45,7 +45,7 @@ export function Vault({ s }: { s: State }) {
         <div className="vault-list">
           {list.map((e) => {
             const who = holders(s, e);
-            // Mitglieder sehen die Einträge, ändern kann sie nur ein Admin.
+            // Members see the entries; only an admin can change them.
             const Row: any = admin ? 'button' : 'div';
             return (
               <Row key={e.id} className="vault-row" onClick={admin ? () => setF(fromEntry(e)) : undefined}>

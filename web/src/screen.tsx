@@ -10,9 +10,9 @@ import './screen.css';
 type Pc = 'none' | 'stopped' | 'running' | 'unavailable' | 'starting';
 
 /**
- * Live-Ansicht des eigenen Rechners (noVNC über den WebSocket-Proxy in server/vnc.ts).
- * Standard ist Zuschauen; „Eingreifen“ schickt Maus und Tastatur an den Rechner, etwa um dich selbst
- * irgendwo anzumelden, ohne dem Agenten ein Passwort zu geben.
+ * Live view of your own computer (noVNC through the WebSocket proxy in server/vnc.ts).
+ * Watching is the default; „Eingreifen“ sends mouse and keyboard to the computer, for example to log in
+ * somewhere yourself without giving the agent a password.
  */
 export function Screen({ s, agent }: { s: State; agent: AgentT }) {
   const [pc, setPc] = useState<Pc | null>(null);
@@ -51,7 +51,7 @@ export function Screen({ s, agent }: { s: State; agent: AgentT }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, tick, agent.id]);
   useEffect(() => { if (rfb.current) { rfb.current.viewOnly = !control; if (control) rfb.current.focus(); } }, [control]);
-  // Hält der Rechner von selbst an, startet die nächste Sitzung wieder im Zuschauen.
+  // If the computer stops by itself, the next session starts in watch mode again.
   useEffect(() => { if (!running) setControl(false); }, [running]);
 
   const [stopping, setStopping] = useState(false);
@@ -68,7 +68,7 @@ export function Screen({ s, agent }: { s: State; agent: AgentT }) {
     if (ok) { setControl(false); setPc('stopped'); toast(t('Rechner angehalten.')); }
   };
 
-  // Anweisungen beim Zuschauen: gehen in den laufenden Auftrag (ab dem nächsten Schritt), sonst als neuer Auftrag.
+  // Instructions while watching: go into the running order (from the next step on), otherwise as a new order.
   const [say, setSay] = useState('');
   const [sending, setSending] = useState(false);
   const instruct = async () => {

@@ -1,8 +1,8 @@
 import SwiftUI
 import VisionKit
 
-/// QR-Code am PC scannen (Einstellungen → Handy verbinden). Erkennt nur Plush-Links (teamwerk://connect?…)
-/// und meldet den ersten zurück. Ohne Kamera (Simulator, keine Erlaubnis) steht ein Hinweis auf die Kamera-App da.
+/// Scan the QR code on the computer (Settings → connect phone). Only recognizes Plush links (teamwerk://connect?...)
+/// and returns the first one. Without a camera (simulator, no permission) it shows a hint pointing to the Camera app.
 struct QRScanSheet: View {
     var onCode: (String) -> Void
     @Environment(\.dismiss) private var dismiss

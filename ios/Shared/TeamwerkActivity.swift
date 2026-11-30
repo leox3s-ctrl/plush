@@ -1,34 +1,34 @@
-// Gemeinsam für App und Live-Aktivität (Dynamic Island, Sperrbildschirm).
+// Shared by the app and the Live Activity (Dynamic Island, lock screen).
 import ActivityKit
 import AppIntents
 import SwiftUI
 
-// MARK: - Sprache
+// MARK: - Language
 
-/// Deutsch, wenn die erste bevorzugte Sprache des Geräts Deutsch ist, sonst Englisch (wie die Web-Oberfläche).
+/// German if the device's first preferred language is German, otherwise English (like the web UI).
 let twGerman: Bool = (Locale.preferredLanguages.first ?? "de").lowercased().hasPrefix("de")
 
-/// Sichtbarer Text in der Systemsprache: L("Deutsch", "English").
+/// Visible text in the system language: L("Deutsch", "English").
 func L(_ de: String, _ en: String) -> String { twGerman ? de : en }
 
-/// Name der App: auf Englisch „Plush“.
+/// The app's name: "Plush" in English.
 let twAppName = L("Plush", "Plush")
 
 struct TeamwerkAttributes: ActivityAttributes {
-    /// Älteste offene Freigabe oder Frage.
+    /// Oldest open approval or question.
     struct Top: Codable, Hashable {
         var id: String
         var agent: String
         var color: String
-        /// „braucht dein Ja“, „hat eine Frage“ … (KIND in web/src/native-sync.ts)
+        /// "braucht dein Ja", "hat eine Frage" ... (needs your yes, has a question; KIND in web/src/native-sync.ts)
         var kind: String
         var title: String
-        /// Verb für den Ja-Knopf. Fehlt bei Fragen und wenn die Freigabe etwas löscht oder überschreibt: dann erst ansehen.
+        /// Verb for the yes button. Missing for questions and when the approval deletes or overwrites something: look at it first then.
         var approve: String?
         var question: Bool
-        /// Form der Agentenfigur wie in der App: star (Koordination), nut, washer, block. Fehlt bei älteren Servern.
+        /// Shape of the agent figure as in the app: star (coordinator), nut, washer, block. Missing on older servers.
         var shape: String?
-        /// Aussehen der Plüsch-Figur (web/src/look.ts). Fehlt bei älteren Servern.
+        /// Look of the plush figure (web/src/look.ts). Missing on older servers.
         var look: FigureLook?
     }
 
@@ -46,7 +46,7 @@ struct TeamwerkAttributes: ActivityAttributes {
         var open: Int
         var top: Top?
         var working: [Worker]
-        /// Gerade in der Dynamic Island entschieden: „Wird gesendet …“, bis die Seite den neuen Stand schickt.
+        /// Just decided in the Dynamic Island: "Wird gesendet ..." (sending) until the page sends the new state.
         var sending: String?
         var updatedAt: Date
     }
@@ -54,8 +54,8 @@ struct TeamwerkAttributes: ActivityAttributes {
     var workspace: String
 }
 
-/// Ja oder Nein direkt aus der Live-Aktivität. Läuft im Prozess der App (LiveActivityIntent),
-/// dort landet die Antwort in derselben Warteschlange wie die Knöpfe der Mitteilungen.
+/// Yes or no straight from the Live Activity. Runs in the app's process (LiveActivityIntent),
+/// where the answer goes into the same queue as the notification buttons.
 struct DecideIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Freigabe beantworten"
     static let isDiscoverable = false
@@ -77,10 +77,10 @@ struct DecideIntent: LiveActivityIntent {
     }
 }
 
-// MARK: - Aussehen
+// MARK: - Appearance
 
 extension Color {
-    /// "#rrggbb" wie in web/src/styles.css. Unbekanntes wird Logo-Orange.
+    /// "#rrggbb" as in web/src/styles.css. Anything unknown becomes logo orange.
     init(hex: String) {
         var s = hex.trimmingCharacters(in: .whitespaces)
         if s.hasPrefix("#") { s.removeFirst() }
@@ -91,9 +91,9 @@ extension Color {
         self = Color(red: Double((v >> 16) & 255) / 255, green: Double((v >> 8) & 255) / 255, blue: Double(v & 255) / 255)
     }
 
-    /// Fell der Koordination (pluesch.css, face-ember).
+    /// The coordinator's fur (pluesch.css, face-ember).
     static let ember = Color(hex: "#e2733f")
-    /// g2-Look wie web/src/g2.css: eine Akzentfarbe für „wartet auf dich“ und den Hauptknopf, Weiß heißt „arbeitet“.
+    /// g2 look like web/src/g2.css: one accent color for "waiting for you" and the main button; white means "working".
     static let glut = Color(hex: "#e6a26c")
     static let twAccentInk = Color(hex: "#1b120a")
     static let twBackground = Color(hex: "#0f0f10")
@@ -106,7 +106,7 @@ extension Color {
     static let twBad = Color(hex: "#de7b70")
 }
 
-/// Knopf wie .g2-btn in der App: flach, ohne Lichtkante. Hauptknopf hell gefüllt, sonst dunkle Fläche mit feinem Rand.
+/// Button like .g2-btn in the app: flat, no highlight edge. Main button filled light, otherwise a dark surface with a thin border.
 struct TwButtonStyle: ButtonStyle {
     var primary = true
     var radius: CGFloat = 12
@@ -133,9 +133,9 @@ private struct TwButtonBody: View {
     }
 }
 
-/// Zeichen von Plush wie .g2-mark.
+/// The Plush mark, like .g2-mark.
 struct TwMark: View {
-    /// Das Zeichen der App = das App-Icon (Assets: Mark), abgerundet wie auf dem Home-Bildschirm.
+    /// The app's mark = the app icon (Assets: Mark), rounded like on the home screen.
     var body: some View {
         GeometryReader { g in
             let w = min(g.size.width, g.size.height)
@@ -147,7 +147,7 @@ struct TwMark: View {
     }
 }
 
-/// Sechseck aus dem Favicon (40er Raster).
+/// Hexagon from the favicon (40-unit grid).
 struct NutShape: Shape {
     func path(in r: CGRect) -> Path {
         let s = min(r.width, r.height) / 40
@@ -173,7 +173,7 @@ struct EyesShape: Shape {
     }
 }
 
-/// Formen der Agentenfiguren aus web/src/ui.tsx (40er Raster): Unterlegscheibe, Block, Stern der Koordination.
+/// Agent figure shapes from web/src/ui.tsx (40-unit grid): washer, block, the coordinator's star.
 struct WasherShape: Shape {
     func path(in r: CGRect) -> Path {
         let s = min(r.width, r.height) / 40
@@ -197,7 +197,7 @@ struct PolyShape: Shape {
 }
 
 extension Color {
-    /// Wie color-mix in styles.css: Anteil Weiß (positiv) oder Schwarz (negativ) beimischen.
+    /// Like color-mix in styles.css: mix in a share of white (positive) or black (negative).
     static func mix(_ hex: String, _ amount: Double) -> Color {
         var s = hex.trimmingCharacters(in: .whitespaces)
         if s.hasPrefix("#") { s.removeFirst() }
@@ -209,7 +209,7 @@ extension Color {
     }
 }
 
-/// Aussehen wie in web/src/look.ts. Fehlende Teile = Standard (ovale Augen, kein Mund, nichts am Kopf, keine Bäckchen).
+/// Look as in web/src/look.ts. Missing parts = default (oval eyes, no mouth, nothing on the head, no cheeks).
 struct FigureLook: Codable, Hashable {
     var eyes: String?
     var mouth: String?
@@ -217,10 +217,10 @@ struct FigureLook: Codable, Hashable {
     var cheeks: Bool?
 }
 
-/// Die Agentenfigur wie in der App (Bot in web/src/ui.tsx, pluesch.css): Plüschkopf in kräftiger Farbe auf dunkler Kachel
-/// mit Schein in der Fellfarbe, Kopf mit Umriss ganz zu sehen, dazu Augen, Bäckchen, Mund und was am Kopf sitzt.
-/// Gezeichnet in den Einheiten der 40er-viewBox der Web-Figur, damit beide gleich aussehen. Fell als Verlauf statt SVG-Filter.
-/// `shape` bleibt für ältere Stände der Web-App, wird aber nicht mehr gezeichnet.
+/// The agent figure as in the app (Bot in web/src/ui.tsx, pluesch.css): a plush head in a strong color on a dark tile
+/// with a glow in the fur color, the whole head visible with its outline, plus eyes, cheeks, mouth and whatever sits on the head.
+/// Drawn in the units of the web figure's 40-unit viewBox so both look the same. Fur as a gradient instead of an SVG filter.
+/// `shape` stays for older versions of the web app but is no longer drawn.
 struct AgentFigure: View {
     var color: String
     var shape: String?
@@ -234,10 +234,10 @@ struct AgentFigure: View {
                 func r(_ x: Double, _ y: Double, _ rw: Double, _ rh: Double) -> CGRect { CGRect(x: (x - rw) * k, y: (y - rh) * k, width: rw * 2 * k, height: rh * 2 * k) }
                 func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x * k, y: y * k) }
                 let ink = Color(hex: "#1d1512"), white = Color(hex: "#f6f2ea")
-                // Kachel mit Schein hinter dem Kopf
+                // Tile with a glow behind the head
                 ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(hex: "#0d0c0b")))
                 ctx.fill(Path(ellipseIn: r(20, 15, 26, 21)), with: .radialGradient(Gradient(colors: [Color.mix(color, -0.55).opacity(0.85), Color(hex: "#0d0c0b").opacity(0)]), center: pt(20, 15), startRadius: 0, endRadius: 24 * k))
-                // Kopf
+                // Head
                 ctx.fill(Path(ellipseIn: r(20, 30.5, 21, 19.5)), with: .radialGradient(Gradient(colors: [.mix(color, 0.5), Color(hex: color), .mix(color, -0.45)]), center: pt(16.8, 14), startRadius: 0, endRadius: 30 * k))
                 let l = look ?? FigureLook()
                 if l.cheeks == true {

@@ -1,9 +1,9 @@
 /**
- * Einladungslinks: Pro offener Einladung ein zufälliges Token, abgelegt in secrets.json (nicht in db.json,
- * denn Mitglieder gehen per Live-Ereignis an alle im Team). Der Link /app?einladung=<code> füllt bei der
- * Registrierung die Adresse aus. Selbst gehostet gibt es keine Bestätigungsmail, dort ist das Token der
- * Nachweis, dass die Person die Einladung wirklich bekommen hat.
- * Der Code trägt vorn die Team-Kennung (scoped), damit das Gateway /api/invite/<code> zuordnen kann.
+ * Invite links: one random token per open invitation, stored in secrets.json (not in db.json,
+ * because members go to everyone in the team as a live event). The link /app?einladung=<code> fills in the
+ * address at registration. Self-hosted there is no confirmation mail, so there the token is the
+ * proof that the person really received the invitation.
+ * The code carries the team ID at the front (scoped), so the gateway can route /api/invite/<code>.
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { db, secrets, saveSecrets, type Member } from './store.ts';
@@ -11,7 +11,7 @@ import { scoped, TENANT } from './tenant.ts';
 
 const RAW = /^[A-Za-z0-9_-]{20,64}$/;
 
-/** Code für den Einladungslink; legt das Token beim ersten Mal an. */
+/** Code for the invite link; creates the token the first time. */
 export function inviteCode(m: Member): string {
   const s = secrets();
   const all = (s.invites ??= {});
@@ -21,7 +21,7 @@ export function inviteCode(m: Member): string {
 
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-/** Offene Einladung zu einem Code, sonst undefined (falsch, schon angenommen oder entfernt). */
+/** Open invitation for a code, otherwise undefined (wrong, already accepted or removed). */
 export function memberForInvite(code: string | null | undefined): Member | undefined {
   const c = String(code ?? '').trim();
   const raw = TENANT && c.startsWith(TENANT + '.') ? c.slice(TENANT.length + 1) : c;
@@ -31,7 +31,7 @@ export function memberForInvite(code: string | null | undefined): Member | undef
   return m && !m.joinedAt ? m : undefined;
 }
 
-/** Token wegwerfen, wenn die Einladung angenommen oder die Person entfernt wurde. */
+/** Throw the token away when the invitation was accepted or the person was removed. */
 export function dropInvite(memberId: string) {
   const s = secrets();
   if (!s.invites?.[memberId]) return;

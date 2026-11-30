@@ -6,25 +6,25 @@ import { LOOK_NAMES, LOOK_OPTS, fullLook, randomLook, type Look, type LookKey } 
 import { t, lang } from './i18n';
 
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
-// „Ton“ (Farbe) ohne t(): derselbe Schlüssel heißt im Wissen „Tone“ (Tonfall), das Wörterbuch kennt pro Wort nur eine Fassung.
+// „Ton“ (colour) without t(): the same key means „Tone“ (tone of voice) in knowledge, and the dictionary knows only one version per word.
 const COLOR_NAMES: Record<string, string> = { ember: t('Glut'), amber: t('Bernstein'), lime: t('Limette'), mint: t('Minze'), teal: t('Petrol'), sky: t('Himmel'), violet: t('Violett'), rose: t('Rose'), clay: lang === 'en' ? 'Clay' : 'Ton', slate: t('Schiefer') };
 const PARTS: LookKey[] = ['eyes', 'mouth', 'extra', 'fur'];
 
 /**
- * Aussehen eines Agenten zusammenstellen: große Figur oben, darunter jede Auswahl als kleine Figur, die genau diese
- * Änderung schon trägt. So sieht man vor dem Klick, wie es wird. Speichert sofort, die Figur ändert sich überall in der App.
+ * Put together an agent's look: large figure at the top, below it each option as a small figure that already wears
+ * exactly that change. So you see what it will look like before clicking. Saves immediately, the figure changes everywhere in the app.
  */
 export function LookEditor({ agent, status }: { agent: AgentT; status: Status }) {
-  // Lokal vorweg, damit die große Figur ohne Warten auf den Server umspringt.
+  // Locally ahead of time, so the large figure switches without waiting for the server.
   const [mine, setMine] = useState<{ look: Look; color: string } | null>(null);
   const look = mine?.look ?? agent.look ?? {};
   const color = mine?.color ?? agent.color;
   const l = fullLook(look);
-  // Neuester Stand auch zwischen zwei Klicks vor dem nächsten Rendern, sonst überschreibt der zweite den ersten.
+  // Latest state even between two clicks before the next render, otherwise the second overwrites the first.
   const latest = useRef({ look, color });
   latest.current = mine ?? { look, color };
   const chief = !!agent.isChief;
-  /** Die Koordination ist immer gelb (face-sun), auch in den kleinen Vorschauen. */
+  /** The coordinator is always yellow (face-sun), in the small previews too. */
   const tint = chief ? 'sun' : color;
 
   const save = (next: Look, nextColor = latest.current.color) => {
@@ -33,7 +33,7 @@ export function LookEditor({ agent, status }: { agent: AgentT; status: Status })
     setMine(m);
     const body: Partial<AgentT> = { look: next };
     if (nextColor !== agent.color) body.color = nextColor;
-    // Nur zurücksetzen, wenn inzwischen nicht schon der nächste Klick kam.
+    // Only reset if the next click hasn't already come in meanwhile.
     void act(call('PATCH', `/agents/${agent.id}`, body)).then(() => setMine((cur) => (cur === m ? null : cur)));
   };
   const set = (k: LookKey | 'cheeks', v: string | boolean) => save({ ...latest.current.look, [k]: v });

@@ -1,18 +1,18 @@
 /**
- * Mehrere Teams auf einem Server: Jedes Team ist ein eigener Plush-Prozess mit eigenem Datenordner,
- * das Gateway (server/gateway.ts) leitet jede Anfrage an den richtigen weiter.
+ * Several teams on one server: each team is a separate Plush process with its own data folder,
+ * and the gateway (server/gateway.ts) forwards every request to the right one.
  *
- * TEAMWERK_TENANT ist die Kennung des Teams. Leer = das Haupt-Team (wie bisher, ein Team pro Server).
- * Geheimnisse, die von außen zurückkommen (Webhook-Token, OAuth-state), tragen sie vorn mit „kennung.“,
- * damit das Gateway sie ohne Anmeldung dem Team zuordnen kann. base64url enthält keinen Punkt.
+ * TEAMWERK_TENANT is the team's ID. Empty = the main team (as before, one team per server).
+ * Secrets that come back from outside (webhook token, OAuth state) carry it at the front as "id.",
+ * so the gateway can route them to the team without sign-in. base64url contains no dot.
  */
 export const TENANT = (process.env.TEAMWERK_TENANT ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
 
-/** Hängt die Team-Kennung vor ein Geheimnis, das von außen zurückkommt. */
+/** Puts the team ID in front of a secret that comes back from outside. */
 export const scoped = (secret: string) => (TENANT ? `${TENANT}.${secret}` : secret);
 
 /**
- * Weitere Teams laufen nur mit eigenem API-Key oder eigenem Endpunkt: Ein Claude-Abo darf nicht über
- * einen fremden Dienst laufen, und die Anmeldung dieses Servers gehört dem Betreiber.
+ * Additional teams only run with their own API key or their own endpoint: a Claude subscription must not run through
+ * someone else's service, and this server's login belongs to the operator.
  */
 export const apiKeyOnly = !!TENANT || process.env.TEAMWERK_API_KEY_ONLY === '1';

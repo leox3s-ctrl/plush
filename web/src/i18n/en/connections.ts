@@ -1,12 +1,12 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/connections.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/connections.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'Alle': 'All',
   'Unternehmen': 'Business',
   'Creator': 'Creator',
   'Alltag': 'Everyday',
-  // Bereiche des Katalogs: müssen zu server/i18n/en/catalog.ts passen (Farbe und Icon je Bereich)
+  // Catalog areas: must match server/i18n/en/catalog.ts (colour and icon per area)
   'Büro & Kalender': 'Office & Calendar',
   'Nachrichten': "Messages",
   'Kunden & Vertrieb': 'Customers & Sales',

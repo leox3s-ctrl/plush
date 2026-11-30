@@ -1,22 +1,22 @@
 /**
- * Selbst gehostetes Plush (TEAMWERK_SELFHOST=1, so startet das Docker-Image).
+ * Self-hosted Plush (TEAMWERK_SELFHOST=1, which is how the Docker image starts).
  *
- * - Anmeldung ohne Supabase: Konten liegen im Datenordner (accounts.json, Passwort per scrypt), die Sitzung ist ein
- *   eigenes JWT (HS256, Schlüssel in auth-secret). Das erste Konto wird Admin, danach kommt nur rein, wen ein Admin
- *   unter „Mitglieder“ eingeladen hat. Es gibt keinen Mailversand: Passwort vergessen löst der Betreiber mit
- *   `npm run passwort -- <email>` (bzw. `docker compose exec plush npm run passwort -- <email>`).
- * - Plush ist Open Source (AGPL-3.0). Selbst gehostet läuft alles ohne Schlüssel und bekommt alle Updates.
+ * - Sign-in without Supabase: accounts live in the data folder (accounts.json, password via scrypt), the session is
+ *   our own JWT (HS256, key in auth-secret). The first account becomes admin, after that only people an admin
+ *   invited under "Mitglieder" get in. There is no mail sending: the operator handles forgotten passwords with
+ *   `npm run passwort -- <email>` (or `docker compose exec plush npm run passwort -- <email>`).
+ * - Plush is open source (AGPL-3.0). Self-hosted, everything runs without a key and gets every update.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
-/** Wie DATA in store.ts, hier ohne dessen Laden (das Passwort-Skript läuft neben dem Server). */
+/** Like DATA in store.ts, here without loading that module (the password script runs next to the server). */
 const DATA = path.resolve(process.env.TEAMWERK_DATA ?? 'data');
 
 export const SELFHOST = process.env.TEAMWERK_SELFHOST === '1';
 
-// ---------- Konten ----------
+// ---------- Accounts ----------
 
 type Account = { email: string; salt: string; hash: string; ver: number; createdAt: number };
 const ACC_FILE = path.join(DATA, 'accounts.json');
@@ -50,7 +50,7 @@ export async function issueToken(email: string) {
   return { access_token, expires_at: exp, user: { id: a.email, email: a.email } };
 }
 
-/** E-Mail hinter einem gültigen Token (Version passt, Konto gibt es noch). */
+/** E-mail behind a valid token (version matches, account still exists). */
 export async function verifyLocalToken(token: string): Promise<string | undefined> {
   try {
     const { payload } = await jwtVerify(token, jwtSecret(), { issuer: ISSUER, algorithms: ['HS256'] });
@@ -70,12 +70,12 @@ export function createAccount(email: string, password: string) {
 
 export function checkPassword(email: string, password: string) {
   const a = readAccounts().find((x) => x.email === norm(email));
-  // Auch ohne Konto rechnen, damit die Antwortzeit nicht verrät, ob es die Adresse gibt.
+  // Compute even without an account, so the response time doesn't reveal whether the address exists.
   const h = Buffer.from(hashOf(password, a?.salt ?? 'AAAAAAAAAAAAAAAAAAAAAA=='), 'base64');
   return !!a && timingSafeEqual(h, Buffer.from(a.hash, 'base64'));
 }
 
-/** Neues Passwort; alle anderen Sitzungen dieses Kontos werden ungültig. */
+/** New password; all other sessions of this account become invalid. */
 export function setPassword(email: string, password: string) {
   const all = readAccounts();
   const a = all.find((x) => x.email === norm(email));
@@ -95,7 +95,7 @@ export function deleteAccount(email: string) {
   return true;
 }
 
-// Einfache Bremse gegen Passwort-Raten: 10 Fehlversuche je Adresse oder IP in 15 Minuten.
+// Simple brake against password guessing: 10 failed attempts per address or IP in 15 minutes.
 const tries = new Map<string, number[]>();
 export function tooMany(keys: string[]) {
   const now = Date.now();

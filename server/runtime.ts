@@ -38,7 +38,7 @@ export const groupHooks: {
 
 /** Set by server/index.ts: what the app does that runtime can't import without a cycle. */
 export const appHooks: {
-  /** Starts an automation now, like „Jetzt ausführen“. false = its agent is gone. */
+  /** Starts an automation now, like "Jetzt ausführen". false = its agent is gone. */
   fireRoutine?: (r: Routine, by: string) => boolean;
 } = {};
 
@@ -47,7 +47,7 @@ export const isBusy = (agentId: string) => running.has(agentId);
 setBusyCheck(isBusy);
 
 /** Environment for the Claude Code process: your login, a server token or an API key. */
-/** Fenster, ab dem Claude Code den Verlauf eines Gesprächs selbst zusammenfasst (Mindestwert 100 000). */
+/** Window from which Claude Code summarizes a conversation's history by itself (minimum 100 000). */
 const CTX_WINDOW = 150_000;
 function childEnv(model = modelFor()) {
   const env: Record<string, string | undefined> = { ...process.env };
@@ -59,26 +59,26 @@ function childEnv(model = modelFor()) {
   // Agents only get the connectors Plush hands them. Without this, Claude Code pulls in every
   // claude.ai connector of the logged-in account and inlines all their tool definitions (~580k tokens).
   env.ENABLE_CLAUDEAI_MCP_SERVERS = 'false';
-  // Die Modelle haben ein Fenster von 1 Mio. Tokens; Claude Code fasst den Verlauf von sich aus erst kurz davor zusammen.
-  // Bis dahin schickt jede Nachricht den ganzen Verlauf mit. Mit diesem Fenster fasst es ab rund 117 Tsd. zusammen (150 Tsd. minus Puffer).
+  // The models have a window of 1M tokens; Claude Code only summarizes the history on its own shortly before that.
+  // Until then every message sends the whole history along. With this window it summarizes from around 117k (150k minus buffer).
   env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = String(CTX_WINDOW);
   const s = secrets();
   const mode = db.settings.provider;
   const ref = parseRef(model);
   if (ref || mode === 'custom') {
-    // Anderer Anbieter. Immer einen Schlüssel setzen, sonst nähme Claude Code die Anmeldung dieses Rechners
-    // und schickte dein Abo-Token an den fremden Endpunkt. Ohne Anbieter (Claude-Zugang aus, nichts verbunden) scheitert der Aufruf.
+    // Another provider. Always set a key, otherwise Claude Code would take this machine's login
+    // and send your subscription token to the foreign endpoint. Without a provider (Claude access off, nothing connected) the call fails.
     const key = (ref && s.endpointKeys?.[ref.ep.id]?.replace(/\s+/g, '')) || 'teamwerk-no-key';
     delete env.CLAUDE_CODE_OAUTH_TOKEN; delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN; delete env.ANTHROPIC_BASE_URL;
     if (ref && ref.ep.api && ref.ep.api !== 'anthropic') {
-      // Andere Schnittstelle: über den Übersetzer in diesem Prozess. Der echte Schlüssel bleibt dort.
+      // Different interface: via the translator in this process. The real key stays there.
       env.ANTHROPIC_BASE_URL = proxyBase(ref.ep.id); env.ANTHROPIC_API_KEY = LLM_TOKEN;
     } else if (ref) {
       env.ANTHROPIC_BASE_URL = ref.ep.baseUrl;
       if (ref.ep.auth === 'bearer') { env.ANTHROPIC_AUTH_TOKEN = key; env.ANTHROPIC_API_KEY = ''; } else env.ANTHROPIC_API_KEY = key;
     }
     if (ref) {
-      // Claude Code ruft für Nebenaufgaben (Titel, Zusammenfassungen) eigene Claude-Modelle auf; die gibt es dort nicht.
+      // Claude Code calls its own Claude models for side tasks (titles, summaries); those don't exist there.
       for (const k of ['ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_SMALL_FAST_MODEL']) env[k] = ref.model;
     } else env.ANTHROPIC_API_KEY = key;
     env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1';
@@ -86,26 +86,26 @@ function childEnv(model = modelFor()) {
     env.ANTHROPIC_API_KEY = s.anthropicKey.replace(/\s+/g, '');
     delete env.ANTHROPIC_BASE_URL; delete env.ANTHROPIC_AUTH_TOKEN; delete env.CLAUDE_CODE_OAUTH_TOKEN;
   } else if (apiKeyOnly) {
-    // Weitere Teams: ohne eigenen Schlüssel nie die Anmeldung dieses Servers oder ein Abo-Token benutzen.
-    // Der Platzhalter lässt den Aufruf mit „Anmeldung fehlgeschlagen“ scheitern, das zeigt den Weg zu „Modelle“.
+    // Additional teams: without their own key, never use this server's login or a subscription token.
+    // The placeholder makes the call fail with "Anmeldung fehlgeschlagen", which points the way to "Modelle".
     delete env.CLAUDE_CODE_OAUTH_TOKEN; delete env.ANTHROPIC_BASE_URL; delete env.ANTHROPIC_AUTH_TOKEN;
     env.ANTHROPIC_API_KEY = 'teamwerk-no-key';
   } else {
     delete env.ANTHROPIC_API_KEY;
-    // Ältere Token wurden mit Zeilenumbruch gespeichert (Kopie aus dem Terminal).
+    // Older tokens were saved with a line break (copied from the terminal).
     if (mode === 'token' && s.oauthToken) env.CLAUDE_CODE_OAUTH_TOKEN = s.oauthToken.replace(/\s+/g, '');
   }
-  // Weitere Teams: eigene Claude-Code-Ablage (Sitzungen, Einstellungen), getrennt vom Haupt-Team und vom Server-Login.
+  // Additional teams: their own Claude Code storage (sessions, settings), separate from the main team and the server login.
   if (TENANT) { env.CLAUDE_CONFIG_DIR = path.join(DATA, 'claude'); delete env.CLAUDE_CODE_OAUTH_TOKEN; }
   return env;
 }
 
-/** Modell-ID, die an Claude Code geht: bei anderen Anbietern ohne „@id:“ davor. */
+/** Model ID passed to Claude Code: for other providers without the "@id:" prefix. */
 const sdkModel = (ref: string) => parseRef(ref)?.model ?? ref;
-/** model + env für einen Aufruf, beides passend zum gewählten Modell. */
+/** model + env for a call, both matching the chosen model. */
 const callModel = (id?: string) => { const m = modelFor(id); return { model: sdkModel(m), env: childEnv(m) }; };
 
-/** Deutscher Text = Schlüssel fürs Wörterbuch; angezeigt wird errText(code). */
+/** German text = key for the dictionary; errText(code) is what gets shown. */
 const ERR: Record<string, string> = {
   authentication_failed: 'Die Anmeldung bei Claude ist fehlgeschlagen. Prüfe unter „Modelle“, ob dein Abo oder dein API-Key verbunden ist.',
   billing_error: 'Dein Konto hat kein Guthaben oder das Abo ist nicht aktiv.',
@@ -115,7 +115,7 @@ const ERR: Record<string, string> = {
   account_on_hold: 'Dein Konto ist gesperrt. Prüfe es bei Anthropic.',
 };
 const errText = (code: string) => (ERR[code] ? t(ERR[code]) : String(code));
-/** Hängt an quick()-Prompts: Was der Mensch zu sehen bekommt (Titel, Gründe, Vorschläge), in seiner Sprache. */
+/** Appended to quick() prompts: what the human gets to see (titles, reasons, suggestions), in their language. */
 const quickLang = () => (currentLang() === 'en' ? '\n\nDie Oberfläche des Menschen ist auf Englisch: Schreib alle Texte, die ein Mensch liest, auf Englisch. JSON-Schlüssel und vorgegebene Werte (z. B. "freigeben") bleiben genau wie verlangt.' : '');
 
 /** One short call without tools, for drafting agents and for autopilot decisions. */
@@ -141,9 +141,9 @@ export function parseJson(text: string): any {
   return null;
 }
 
-/* ---- Stand der Verbindung zum Modell-Anbieter ----
-   Die Modelle-Seite zeigt ihn beim Öffnen. Er stammt vom letzten Test oder vom letzten echten Lauf und gilt nur,
-   solange Anbieter, Schlüssel und Endpunkt gleich bleiben (fp). So kostet nicht jedes Öffnen einen Modell-Aufruf. */
+/* ---- State of the connection to the model provider ----
+   The Modelle page shows it when opened. It comes from the last test or the last real run and is only valid
+   as long as provider, key and endpoint stay the same (fp). That way not every opening costs a model call. */
 export type ProviderStatus = { ok: boolean; source: string; model: string; error: string; auth: boolean; at: number; fp: string };
 const AUTH_CODES = new Set(['authentication_failed', 'billing_error', 'account_on_hold']);
 const AUTH_TEXT = /not logged in|\/login|authenticat|invalid (api|x-api|bearer)|api key|oauth token|unauthori[sz]ed|\b401\b|\b403\b/i;
@@ -160,22 +160,22 @@ function noteStatus(p: Omit<ProviderStatus, 'at' | 'fp' | 'auth'> & { code?: str
   lastStatus = { ok: p.ok, source: p.source, model: p.model, error: p.error, auth, at: Date.now(), fp: providerFp() };
   return lastStatus;
 }
-/** Vom echten Lauf: Anmeldefehler sofort merken, Erfolg bestätigt die Verbindung. */
+/** From a real run: remember sign-in errors right away, success confirms the connection. */
 function noteRun(ok: boolean, code?: string, error = '') {
   if (ok) { if (!lastStatus?.ok || lastStatus.fp !== providerFp()) noteStatus({ ok: true, source: lastStatus?.source ?? '', model: modelFor(), error: '' }); return; }
   if (code && AUTH_CODES.has(code)) noteStatus({ ok: false, source: '', model: '', error, code });
 }
-/** Gemerkter Stand, wenn er zur aktuellen Einstellung passt und frisch ist; sonst (oder mit fresh) ein neuer Test. */
+/** Remembered state if it matches the current settings and is fresh; otherwise (or with fresh) a new test. */
 export async function providerStatus(fresh = false): Promise<ProviderStatus> {
   if (!fresh && lastStatus && lastStatus.fp === providerFp() && Date.now() - lastStatus.at < STATUS_TTL) return lastStatus;
   testing ??= testProvider().finally(() => { testing = null; });
   return testing;
 }
 
-/** model: ein bestimmtes Modell prüfen (z. B. gleich nach dem Hinzufügen eines Anbieters). Dann bleibt der gemerkte Stand unberührt. */
+/** model: check a specific model (e.g. right after adding a provider). Then the remembered state stays untouched. */
 export async function testProvider(model?: string): Promise<ProviderStatus> {
   let source = '', seen = '', error = '', ok = false, code = '', authStop = false;
-  // Ein nicht erreichbarer Endpunkt würde sonst minutenlang wiederholt; der Test soll schnell Bescheid geben.
+  // An unreachable endpoint would otherwise be retried for minutes; the test should report back quickly.
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), TEST_TIMEOUT);
   try {
@@ -252,7 +252,7 @@ DU BIST DIE KOORDINATION
   return s;
 }
 
-/** Der erste Auftrag einer neuen Aufgabe. Der Mensch sieht in der Blase nur das Ziel; das hier geht als Kontext mit. */
+/** The first order of a new task. The human only sees the goal in the bubble; this goes along as context. */
 export function taskBrief(agent: Agent): string {
   const team = db.agents.some((a) => a.id !== agent.id);
   return `[NEUE AUFGABE. Oben steht nur das Endergebnis, das der Mensch haben will. Den Weg planst du.]
@@ -265,7 +265,7 @@ So gehst du vor:
 Zum Schluss lieferst du das Endergebnis selbst (Datei oder Text) und sagst in einem Satz, ob das Ziel erreicht ist.`;
 }
 
-/** Steht bei jedem Lauf in einem Aufgaben-Gespräch im System-Prompt, damit Ziel und Plan auch nach Rückfragen und Rückmeldungen bleiben. */
+/** In the system prompt of every run in a task conversation, so goal and plan stay even after questions and feedback. */
 function taskSection(task: Task): string {
   const mark: Record<PlanStep['status'], string> = { todo: '[ ]', doing: '[>]', done: '[x]', skip: '[-]' };
   const plan = task.plan?.length ? task.plan.map((p, i) => `${mark[p.status]} ${i + 1}. ${p.text}${p.who ? ` (${p.who})` : ''}`).join('\n') : 'Noch keiner. Kläre, was fehlt, und leg ihn dann mit set_plan an.';
@@ -290,7 +290,7 @@ export function splitReaction(raw: string): { text: string; reaction?: string } 
   return { text, reaction };
 }
 
-// ToolSearch lädt nur Beschreibungen von Werkzeugen nach, es tut selbst nichts.
+// ToolSearch only loads tool descriptions on demand, it does nothing itself.
 const SAFE = new Set(['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'ToolSearch']);
 const short = (s: unknown, n = 70) => { const v = String(s ?? '').replace(/\s+/g, ' ').trim(); return v.length > n ? v.slice(0, n) + '…' : v; };
 const bare = (name: string) => name.replace(/^mcp__team__/, '');
@@ -358,7 +358,7 @@ function stepLabel(name: string, input: any, cons?: ConMap, mails?: MailMap): st
   return n;
 }
 
-/** Titel eines neuen, noch unbenannten Gesprächs (server/index.ts legt es je nach Sprache so an). */
+/** Title of a new, still unnamed conversation (server/index.ts creates it like this depending on the language). */
 const UNTITLED = new Set(['Neues Gespräch', 'New conversation']);
 function post(m: Partial<Message> & { agentId: string; from: Message['from']; text: string }) {
   const threadId = m.threadId ?? running.get(m.agentId)?.threadId ?? mainThread(m.agentId).id;
@@ -394,7 +394,7 @@ function ask(agent: Agent, run: Run, a: Pick<Approval, 'kind' | 'title' | 'detai
   });
 }
 
-/** What „immer erlauben“ covers: this one tool, every reading tool of the connection, or every tool of it except deleting. */
+/** What "immer erlauben" covers: this one tool, every reading tool of the connection, or every tool of it except deleting. */
 export type AllowScope = 'tool' | 'read' | 'con';
 /** The alwaysAllow entry for a scope. Connection entries use the connection id, so renaming it keeps them. */
 export const allowEntry = (ap: Pick<Approval, 'toolName' | 'conId'>, scope: AllowScope): string | undefined =>
@@ -416,10 +416,10 @@ export function decide(id: string, decision: 'approve' | 'deny', o: { answer?: s
   const run = db.runs.find((r) => r.id === ap.runId);
   // Parallel tool calls can leave several requests open in one run; it only runs again once none is left.
   if (run && run.status === 'waiting' && !db.approvals.some((x) => x.runId === run.id && x.status === 'open')) { run.status = 'running'; upsert('runs', run); }
-  // 'Du', 'Prüfer' und 'Freie Hand' sind feste Kennungen (log() macht aus 'Du' den Namen); übersetzt wird nur die Anzeige.
+  // 'Du', 'Prüfer' and 'Freie Hand' are fixed identifiers (log() turns 'Du' into the name); only the display is translated.
   const raw = deciderName(ap.decidedBy);
   const who = raw === 'Du' ? t('Du') : raw === 'Prüfer' ? t('Prüfer') : raw === FREE_HAND ? t('Freie Hand') : raw;
-  // Bleibt deutsch: Die Oberfläche liest diese Systemzeile per Regex aus und übersetzt die Anzeige selbst.
+  // Stays German: the UI reads this system line by regex and translates the display itself.
   const verb = ap.kind === 'question' ? (ap.status === 'answered' ? `${raw} antwortet: ${o.answer ?? ''}` : `${raw === 'Du' ? 'Du überspringst' : raw + ' überspringt'} die Frage: ${ap.title}`) : `${decision === 'approve' ? 'Freigegeben' : 'Abgelehnt'} (${raw}): ${ap.title}${o.answer ? ' · ' + o.answer : ''}`;
   if (agent) post({ agentId: agent.id, from: 'system', text: verb, runId: ap.runId });
   log(raw === 'Du' ? 'Du' : who, ap.kind === 'question' ? (ap.status === 'answered' ? t('beantwortet: {title}', { title: ap.title }) : t('überspringt: {title}', { title: ap.title })) : decision === 'approve' ? t('gibt frei: {title}', { title: ap.title }) : t('lehnt ab: {title}', { title: ap.title }));
@@ -463,7 +463,7 @@ export function shellSandbox(agentId: string) {
     credentials: { envVars: ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'].map((name) => ({ name, mode: 'deny' as const })) },
   };
 }
-/** Deutscher Text = Schlüssel; beim Anzeigen mit t() übersetzt. */
+/** German text = key; translated with t() when shown. */
 const SANDBOX_MISSING = 'Die Shell-Sandbox läuft auf diesem Rechner nicht, deshalb führt dieser Agent keine Befehle aus. Unter Linux: sudo apt install bubblewrap socat. Oder nimm dem Agenten die Shell weg.';
 
 function insideWorkspace(agentId: string, file: unknown): boolean {
@@ -547,7 +547,7 @@ const TABLE: Record<Cat, Record<Mode, 'allow' | 'review' | 'human'>> = {
   vault:    { ask: 'human', edits: 'human', auto: 'human',  full: 'human' },
 };
 export function routeOf(ap: Pick<Approval, 'kind' | 'toolName' | 'payload' | 'vault' | 'agentId' | 'strict'>): 'allow' | 'review' | 'human' {
-  // Der Mensch hat für diese Aktion „immer fragen“ eingestellt: gilt vor dem Freiraum.
+  // The human set "always ask" for this action: takes precedence over the Freiraum.
   if (ap.strict) return 'human';
   return TABLE[catOf(ap)][modeOf(db.agents.find((a) => a.id === ap.agentId))];
 }
@@ -617,7 +617,7 @@ Antworte nur mit JSON: {"entscheidung":"freigeben"|"ablehnen"|"warten","antwort"
     if (ap.status !== 'open' || !r) return;
     const grund = String(r.grund ?? '').slice(0, 240);
     if (r.entscheidung === 'freigeben' && !may) {
-      ap.note = 'Prüfer: darf das nicht selbst freigeben. Wartet auf dich.'; // deutsch: Oberfläche wertet per Regex aus upsert('approvals', ap);
+      ap.note = 'Prüfer: darf das nicht selbst freigeben. Wartet auf dich.'; // German: the UI evaluates it by regex upsert('approvals', ap);
       log(t('Prüfer'), t('darf nicht selbst freigeben, wartet auf dich: {title}', { title: ap.title }));
       return;
     }
@@ -692,10 +692,10 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         const busy = running.has(target.id);
         live()?.attachments.push({ kind: 'handoff', agentId: target.id, text: short(a.task, 140) });
         log(agent.name, t('übergibt an {name}: {task}', { name: target.name, task: short(a.task, 140) }));
-        // Aus einer Aufgabe heraus: Das Ergebnis kommt automatisch in die Aufgabe zurück, der Kollege muss nichts zurückgeben.
-        // Steht auch in der Blase beim Kollegen, deshalb in der Sprache des Menschen.
+        // From within a task: the result goes back into the task automatically, the colleague doesn't need to return anything.
+        // Also shown in the colleague's bubble, so in the human's language.
         const back = taskThread ? '\n\n' + t('[Teil der Aufgabe „{goal}“ von {name}. Dein Ergebnis geht automatisch an {name} zurück; übergib es nicht selbst zurück.]', { goal: short(taskThread.task!.goal, 120), name: agent.name }) : '';
-        startRun(target.id, a.task + back, { trigger: 'handoff', by: `Übergabe von ${agent.name}` /* deutsch: Oberfläche wertet m.by aus */, depth: depth + 1, parentRunId: run.id, ...(taskThread ? { reportTo: taskThread.id } : {}) });
+        startRun(target.id, a.task + back, { trigger: 'handoff', by: `Übergabe von ${agent.name}` /* German: the UI evaluates m.by */, depth: depth + 1, parentRunId: run.id, ...(taskThread ? { reportTo: taskThread.id } : {}) });
         return text(busy ? `Übergeben an ${target.name}. ${target.name} arbeitet gerade noch an etwas anderem und fängt danach an.` : `Übergeben an ${target.name}. Die Arbeit läuft dort eigenständig weiter.`);
       }),
     tool('remember', 'Hält etwas Dauerhaftes über den Betrieb als Wissens-Notiz fest. Der Mensch entscheidet, ob es übernommen wird. Korrigierst du etwas, das schon auf der Seite steht, gib in replaces den alten Satz wörtlich an; note ist dann der neue Satz, der ihn ersetzt.',
@@ -705,7 +705,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         replaces: z.string().optional().describe('Nur bei einer Korrektur: der bisherige Satz, wörtlich aus der Seite kopiert, innerhalb einer Zeile. Weglassen, wenn die Notiz etwas Neues ergänzt.') },
       async (a) => {
         const n = a.page.toLowerCase();
-        // Gibt es keine passende Seite, entsteht sie (leer, mit der Notiz als Vorschlag), statt dass die Notiz auf einer fremden Seite landet.
+        // If there is no matching page, it gets created (empty, with the note as a suggestion) instead of the note landing on an unrelated page.
         const p = db.pages.find((x) => x.title.toLowerCase() === n) ?? db.pages.find((x) => n.includes(x.title.toLowerCase()))
           ?? { id: uid('p_'), title: a.page.trim().slice(0, 80) || t('Notizen'), body: '', updatedAt: Date.now(), notes: [] };
         const old = a.replaces?.trim();
@@ -746,7 +746,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
       }),
     ...(routineTools(agent, run, signal, text, live) as any[]),
     ...(scheduleTools(agent, run, text) as any[]),
-    // Anruf aufs Handy (server/calls.ts), nur wenn Anrufe eingeschaltet sind.
+    // Call to the mobile phone (server/calls.ts), only if calls are switched on.
     ...(db.settings.phone?.on ? [tool('call_me', 'Ruft den Menschen auf seinem Handy an und liest ihm deine Nachricht vor (er gibt vorher seinen PIN ein). Deine offenen Freigaben liest der Anruf danach vor, er kann sie per Taste beantworten. Nur nutzen, wenn der Mensch es ausdrücklich will (z. B. „ruf mich an, wenn …“) oder wenn etwas wirklich dringend ist und sonst eine Frist verstreicht. Nie für Routine-Updates. In den Ruhezeiten ruft Plush nicht an.',
       { message: z.string().describe('Was du sagen willst: ein bis drei kurze, gesprochene Sätze ohne Formatierung, Links oder Aufzählungen.') },
       async (a) => text(await agentCall(agent.id, a.message)))] : []),
@@ -813,9 +813,9 @@ const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const dateDe = (ts?: number) => ts ? new Date(ts).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : null;
 const routineCard = (r: Routine) => ({ kind: 'routine' as const, id: r.id, text: `${r.name} · ${cadence(r)}`, name: r.name, cadence: cadence(r), ...(r.nextAt && r.enabled ? { nextAt: r.nextAt } : {}), agentId: r.agentId });
 
-/* ---------------- Nachrichten für später (schedule_message) ---------------- */
+/* ---------------- Messages for later (schedule_message) ---------------- */
 const fmtAt = (ms: number) => new Date(ms).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: new Date(ms).getTime() - Date.now() < 3600_000 ? '2-digit' : undefined });
-/** Zeitpunkt aus Minuten, „HH:MM“ (heute, sonst morgen) oder einem Datum. Fehlertext oder Millisekunden. */
+/** Point in time from minutes, "HH:MM" (today, otherwise tomorrow) or a date. Error text or milliseconds. */
 function whenOf(minutes?: number, at?: string): number | string {
   if (minutes !== undefined) return minutes > 0 && minutes <= 43200 ? Date.now() + Math.round(minutes * 60_000) : 'minutes muss zwischen 0 und 43200 (30 Tage) liegen.';
   const s = at?.trim();
@@ -864,7 +864,7 @@ function scheduleTools(agent: Agent, run: Run, text: ToolText) {
   ];
 }
 
-/** Fällige geplante Nachrichten: posten oder den Agenten wecken. Alle 10 Sekunden. */
+/** Due scheduled messages: post them or wake the agent. Every 10 seconds. */
 function flushScheduledChat() {
   const due = (db.scheduled ?? []).filter((m) => m.at <= Date.now());
   if (!due.length) return;
@@ -874,8 +874,8 @@ function flushScheduledChat() {
     if (!db.agents.some((a) => a.id === m.agentId)) continue;
     const threadId = db.threads.some((t) => t.id === m.threadId) ? m.threadId : mainThread(m.agentId).id;
     if (m.wake) {
-      // Steht als Blase im Chat, deshalb in der Sprache des Menschen.
-      startRun(m.agentId, `${t('[Erinnerung, die du dir selbst gesetzt hast]')}\n${m.text}\n\n${t('Tu jetzt, was du dir vorgenommen hast, und schreib dem Menschen das Ergebnis hier im Chat.')}`, { trigger: 'chat', by: 'Erinnerung' /* m.by bleibt deutsch */, threadId, queue: true });
+      // Shown as a bubble in the chat, so in the human's language.
+      startRun(m.agentId, `${t('[Erinnerung, die du dir selbst gesetzt hast]')}\n${m.text}\n\n${t('Tu jetzt, was du dir vorgenommen hast, und schreib dem Menschen das Ergebnis hier im Chat.')}`, { trigger: 'chat', by: 'Erinnerung' /* m.by stays German */, threadId, queue: true });
     } else {
       post({ agentId: m.agentId, from: 'agent', text: m.text, threadId, reminder: true });
     }
@@ -1034,7 +1034,7 @@ function chiefTools(agent: Agent, text: ToolText) {
  *  queue: a chat order waits for the current run instead of being refused (Telegram).
  *  skipIf: checked when a queued order is due; true drops it (a group turn whose round was stopped meanwhile). */
 const TZ = process.env.TZ || 'Europe/Berlin';
-/** Datum und Uhrzeit für das Modell; steht in der Nachricht statt im System-Prompt, damit der Prompt-Cache hält. */
+/** Date and time for the model; in the message instead of the system prompt so the prompt cache holds. */
 const stamp = () => `[Jetzt: ${new Date().toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ })} Uhr, ${TZ}]`;
 
 export function startRun(agentId: string, prompt: string, o: { trigger: Run['trigger']; by?: string; depth?: number; parentRunId?: string; files?: string[]; threadId?: string; queue?: boolean; tgMsg?: number; skipIf?: () => boolean; voice?: { path: string; ms: number }; context?: string; attach?: Attachment[]; reportTo?: string; reply?: Message['reply'] }): Run | null {
@@ -1042,9 +1042,9 @@ export function startRun(agentId: string, prompt: string, o: { trigger: Run['tri
   if (!agent) return null;
   const files = o.files ?? [];
   const spoken = o.voice ? `[Sprachnachricht, automatisch verschriftet. Einzelne Wörter können falsch verstanden sein.]\n${prompt}` : prompt;
-  // Antwort auf eine bestimmte Nachricht: der Agent sieht vorher, worauf sich der Satz bezieht.
+  // Reply to a specific message: the agent first sees what the sentence refers to.
   const said = o.reply ? `[Bezieht sich auf ${o.reply.who === agent.name ? 'deine Nachricht' : `die Nachricht von ${o.reply.who}`}:]\n${o.reply.text.split('\n').map((l) => '> ' + l).join('\n')}\n\n${spoken}` : spoken;
-  // context: geht an den Agenten, steht aber nicht in der Blase (z. B. ein geteilter Lauf, der als Karte erscheint).
+  // context: goes to the agent but isn't shown in the bubble (e.g. a shared run that appears as a card).
   const withCtx = o.context ? `${said}\n\n${o.context}` : said;
   const full = files.length ? `${withCtx}\n\nAngehängte Dateien in deinem Arbeitsordner:\n${files.map((f) => '- ' + f).join('\n')}` : withCtx;
   const attachments: Attachment[] = [...(o.voice ? [{ kind: 'voice' as const, ...o.voice }] : []), ...files.map((f) => ({ kind: 'file' as const, name: path.posix.basename(f), path: f })), ...(o.attach ?? [])];
@@ -1108,8 +1108,8 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     if (now - lastEmit > 70) { lastEmit = now; emit({ type: 'delta', agentId: agent.id, text: live.text }); }
     else if (!pending) pending = setTimeout(() => { pending = null; lastEmit = Date.now(); emit({ type: 'delta', agentId: agent.id, text: live.text }); }, 80);
   };
-  // ToolSearch: Werkzeuge der Verbindungen (Gmail allein ~38 Tsd. Tokens) gehen nur als Name mit und werden erst bei Bedarf geladen.
-  // Ohne ToolSearch in dieser Liste schickt Claude Code jede Beschreibung bei jeder Nachricht mit. Plush-Werkzeuge und Rechner bleiben geladen (alwaysLoad).
+  // ToolSearch: tools of the connections (Gmail alone ~38k tokens) are only sent as names and loaded when needed.
+  // Without ToolSearch in this list, Claude Code sends every description with every message. Plush tools and the computer stay loaded (alwaysLoad).
   const builtin = ['ToolSearch', ...(agent.tools.includes('web') ? ['WebSearch', 'WebFetch'] : []), ...(agent.tools.includes('files') ? ['Read', 'Write', 'Edit', 'Glob', 'Grep'] : []), ...(agent.tools.includes('shell') && !agent.tools.includes('computer') ? ['Bash'] : [])];
   const mcpServers: Record<string, any> = { team: teamTools(agent, run, depth, abort.signal) };
   // Own computer: commands and the desktop run in the agent's container, file tools stay on the host (same folder).
@@ -1117,11 +1117,11 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   const usable: string[] = [], offline: string[] = [];
   const cons: ConMap = new Map();
   // Built-in connectors ask the human themselves, with the full text on an "outward" card.
-  // strict (LinkedIn-Konto, Aktion auf „immer fragen“): wartet immer auf einen Menschen, auch bei Freier Hand.
+  // strict (LinkedIn account, action set to "immer fragen"): always waits for a human, even with Freie Hand.
   const approve = (a: { title: string; verb: string; channel: string; draft: string; strict?: boolean }) =>
     ask(agent, run, { kind: 'action', title: a.title, detail: '', verb: a.verb, channel: a.channel, draft: a.draft.slice(0, 20000), ...(a.strict ? { strict: true } : {}) }, abort.signal).then((ap) => ap.status === 'approved');
   const mails: MailMap = new Map();
-  // Eigene Adresse (Resend): vor den Verbindungen, damit eine Verbindung namens „E-Mail“ einen anderen Schlüssel bekommt.
+  // Own address (Resend): before the connections, so a connection named "E-Mail" gets a different key.
   if (agentMailOn()) {
     mcpServers[AGENT_MAIL_KEY] = agentMailServer(agent, {
       threadId: thread.id,
@@ -1152,9 +1152,9 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       usable.push(mailPromptLine(c, key));
       continue;
     }
-    // Composio zuerst: LinkedIn gibt es eingebaut und über Composio, entscheidend ist die Verbindung, nicht der Katalog.
+    // Composio first: LinkedIn exists built-in and via Composio; what matters is the connection, not the catalog.
     if (isComposio(c)) {
-      // Über Composio: die MCP-Adresse gilt nur für das Konto dieser Verbindung.
+      // Via Composio: the MCP address only applies to this connection's account.
       const m = await composioMcp(c);
       if (!m) { offline.push(c.name); continue; }
       mcpServers[key] = { type: 'http', url: m.url, headers: m.headers };
@@ -1203,7 +1203,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       const m = splitMcp(toolName), mc = m ? mails.get(m.key) : undefined;
       if (mc && m!.tool === 'send') return { behavior: 'allow', updatedInput: input };
       // The computer server is in-process too, but its tools act like Bash and go through the Freiraum (pure looking excepted, PC_SAFE).
-      // Read fresh: a „immer erlauben“ from a card earlier in this run counts right away.
+      // Read fresh: an "immer erlauben" from a card earlier in this run counts right away.
       const allow = db.agents.find((x) => x.id === agent.id)?.alwaysAllow ?? agent.alwaysAllow;
       if (!vars.length && (SAFE.has(toolName) || PC_SAFE.has(toolName) || (ctx?.mcpServer?.source === 'sdk' && !mc && !isPcTool(toolName)) || toolName.startsWith('mcp__team__') || (agentMailOn() && toolName.startsWith(`mcp__${AGENT_MAIL_KEY}__`)) || allow.includes(toolName))) return { behavior: 'allow', updatedInput: input };
       const names = [...new Set(vars.map((v) => v.name))];
@@ -1221,7 +1221,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       const info = mc ? { title: MAIL_TOOLS[m!.tool] ? t(MAIL_TOOLS[m!.tool].label) : humanize(m!.tool), description: '', readOnly: MAIL_TOOLS[m!.tool]?.effect === 'read', destructive: false }
         : m && c ? await toolInfo(c.con, c.headers, m.tool) : undefined;
       const effect = info?.readOnly ? 'read' as const : info?.destructive ? 'destructive' as const : undefined;
-      // „Immer erlauben“ for a whole connection, stored per agent (not per tool, so a new chat using another tool of it doesn't ask again).
+      // "Immer erlauben" for a whole connection, stored per agent (not per tool, so a new chat using another tool of it doesn't ask again).
       if (!vars.length && conId && conAllowed(allow, conId, effect)) return { behavior: 'allow', updatedInput: input };
       const ap = await ask(agent, run, {
         ...req,
@@ -1282,7 +1282,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         console.log(`[kontext] ${agent.name}: Verlauf zusammengefasst (${meta.trigger ?? '?'}, ${meta.pre_tokens ?? '?'} → ${meta.post_tokens ?? '?'} Tokens)`);
         post({ agentId: agent.id, threadId: thread.id, from: 'system', text: t('Älterer Verlauf zusammengefasst, damit jede Nachricht schlank bleibt. Das Wichtigste bleibt im Gedächtnis.'), runId: run.id });
       } else if (m.type === 'system' && m.subtype === 'api_retry' && AUTH_CODES.has(m.error)) {
-        // Falscher Schlüssel wird nicht besser: Claude Code würde sonst minutenlang wiederholen.
+        // A wrong key won't get better: otherwise Claude Code would retry for minutes.
         err = errText(m.error); if (modelFor(agent.model) === modelFor()) noteRun(false, m.error, err);
         authStop = true; abort.abort();
       } else if (m.type === 'stream_event' && !m.parent_tool_use_id) {
@@ -1321,7 +1321,7 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
         const u = m.usage ?? {};
         run.tokens = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0);
         if (m.session_id) thread.sessionId = m.session_id;
-        // Grundlast messen, solange die Sitzung offen ist (lokale Schätzung, kein API-Aufruf).
+        // Measure the base load while the session is open (local estimate, no API call).
         const base = await Promise.race([q.getContextUsage({ detail: 'summary' }).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
         if (base) thread.ctxBase = baseOf(base, (key) => (key === 'team' ? t('Plush-Werkzeuge') : key === PC ? t('Eigener Rechner') : key === AGENT_MAIL_KEY ? t('Eigene E-Mail') : mails.get(key)?.name ?? cons.get(key)?.con.name ?? key), (key) => key === 'team' || key === PC);
         close();
@@ -1370,23 +1370,23 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   while (!running.has(agent.id)) { const next = queues.get(agent.id)?.shift(); if (!next) break; next(); }
 }
 
-/** Feste Grundlast aus der Kontext-Aufschlüsselung von Claude Code: Systemprompt (mit Wissen), Werkzeuge und die schwersten Verbindungen. */
+/** Fixed base load from Claude Code's context breakdown: system prompt (with knowledge), tools and the heaviest connections. */
 function baseOf(u: any, label: (serverKey: string) => string, loaded: (serverKey: string) => boolean): NonNullable<Thread['ctxBase']> {
   const cat = (re: RegExp) => (u.categories ?? []).filter((c: any) => c.kind === 'used' && re.test(c.name)).reduce((n: number, c: any) => n + (c.tokens ?? 0), 0);
   const prompt = cat(/system prompt/i);
   const tools = cat(/tools/i);
   const per = new Map<string, number>();
-  // Mit ToolSearch gehen die Verbindungen nur als Name mit; dann zählen nur die immer geladenen Server (Plush, Rechner).
+  // With ToolSearch the connections only go along as names; then only the always-loaded servers count (Plush, computer).
   const deferred = (u.categories ?? []).some((c: any) => c.kind === 'deferred' && (c.tokens ?? 0) > 0);
-  // Die Antwort kommt in camelCase (mcpTools/serverName), die Typen nennen snake_case; beides lesen.
+  // The response comes in camelCase (mcpTools/serverName), the types say snake_case; read both.
   for (const t of u.mcpTools ?? u.mcp_tools ?? []) { const k = t.serverName ?? t.server_name; if (k && (!deferred || loaded(k))) per.set(k, (per.get(k) ?? 0) + (t.tokens ?? 0)); }
   const top = [...per].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => ({ name: label(k), tokens: n }));
   return { total: prompt + tools, prompt, tools, top };
 }
 
-/** Höchstens so viele Rückmeldungen von Kollegen pro Aufgabe, damit sich zwei Agenten nicht endlos Arbeit zuschieben. */
+/** At most this many reports back from colleagues per task, so two agents don't push work back and forth endlessly. */
 const MAX_ROUNDS = 12;
-/** Ein Kollege ist mit seinem Teil einer Aufgabe fertig: Sein Ergebnis geht in das Aufgaben-Gespräch zurück, und der Besitzer macht mit dem Plan weiter. */
+/** A colleague has finished its part of a task: its result goes back into the task conversation, and the owner continues with the plan. */
 function reportBack(from: Agent, run: Run, text: string, err: string | undefined, stopped: boolean) {
   const th = db.threads.find((x) => x.id === run.reportTo && x.task);
   const owner = th && db.agents.find((a) => a.id === th.agentId);
@@ -1394,11 +1394,11 @@ function reportBack(from: Agent, run: Run, text: string, err: string | undefined
   const rounds = (th.task!.rounds ?? 0) + 1;
   th.task = { ...th.task!, rounds };
   upsert('threads', th);
-  // Steht als Blase im Aufgaben-Gespräch, deshalb in der Sprache des Menschen.
+  // Shown as a bubble in the task conversation, so in the human's language.
   const body = stopped ? `${t('{name} wurde angehalten, bevor der Teil fertig war.', { name: from.name })}${text ? `\n\n${t('Bis dahin:')}\n${text}` : ''}`
     : err ? t('{name} konnte den Teil nicht abschließen: {err}', { name: from.name, err })
     : text || t('{name} ist fertig, hat aber keinen Text zurückgegeben. Dateien liegen in {name}s Arbeitsordner.', { name: from.name });
-  const by = `Übergabe von ${from.name}`; // deutsch: Oberfläche wertet m.by aus
+  const by = `Übergabe von ${from.name}`; // German: the UI evaluates m.by
   if (rounds > MAX_ROUNDS) {
     post({ agentId: owner.id, threadId: th.id, from: 'handoff', by, text: body });
     post({ agentId: owner.id, threadId: th.id, from: 'system', text: t('Schon {n} Rückmeldungen in dieser Aufgabe. {name} macht erst weiter, wenn du schreibst.', { n: MAX_ROUNDS, name: owner.name }) });

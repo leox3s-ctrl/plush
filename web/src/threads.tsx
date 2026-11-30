@@ -7,9 +7,9 @@ import { t, tn } from './i18n';
 
 /** A new conversation this browser asked for; its row unfolds gently when it shows up. */
 let expected: { agentId: string; at: number } | null = null;
-// Ein Doppelklick auf „Neues Gespräch“ legt nur eins an.
+// A double click on „Neues Gespräch“ creates only one.
 let creating = false;
-/** Ab so vielen eigenen Gesprächen klappt der Baum ein. */
+/** From this many own conversations on, the tree collapses. */
 const LIMIT = 5;
 export function newThread(agentId: string, body: { title?: string } = {}) {
   if (creating) return Promise.resolve(undefined);
@@ -18,32 +18,32 @@ export function newThread(agentId: string, body: { title?: string } = {}) {
   return act(call<ThreadT>('POST', `/agents/${agentId}/threads`, body)).then((t) => { if (t) go(`a/${agentId}/${t.id}`); else expected = null; return t; }).finally(() => { creating = false; });
 }
 
-/** Zuletzt offenes Gespräch je Agent (nur auf diesem Gerät). Tippt man einen Agenten an, geht es dorthin zurück,
- *  statt immer ins Hauptgespräch. */
+/** Last open conversation per agent (only on this device). Tapping an agent goes back there
+ *  instead of always into the main conversation. */
 const LAST_KEY = 'tw-last-thread';
 const lastMap = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(LAST_KEY) || '{}'); } catch { return {}; } };
 export function rememberThread(agentId: string, threadId: string) {
   const m = lastMap();
   if (m[agentId] === threadId) return;
   m[agentId] = threadId;
-  try { localStorage.setItem(LAST_KEY, JSON.stringify(m)); } catch { /* voll oder gesperrt: dann eben Hauptgespräch */ }
+  try { localStorage.setItem(LAST_KEY, JSON.stringify(m)); } catch { /* full or blocked: main conversation then */ }
 }
-/** Adresse des Agenten mit seinem zuletzt offenen Gespräch; gibt es das nicht mehr, das Hauptgespräch. */
+/** Address of the agent with its last open conversation; if that no longer exists, the main conversation. */
 export function agentPath(s: State, agentId: string) {
   const t = threadsOf(s, agentId).find((x) => x.id === lastMap()[agentId]);
   return t && !t.main ? `a/${agentId}/${t.id}` : `a/${agentId}`;
 }
 
 const focusField = () => setTimeout(() => document.querySelector<HTMLTextAreaElement>('.g2-composer textarea, .composer textarea')?.focus(), 60);
-/** „Neues Gespräch“: nimmt ein leeres Nebengespräch wieder auf, sonst legt es eins an; danach steht der Cursor im Eingabefeld. */
+/** „Neues Gespräch“: reuses an empty side conversation, otherwise creates one; afterwards the cursor is in the input field. */
 export function startThread(s: State, agentId: string) {
   const blank = threadsOf(s, agentId).find((t) => !t.main && !t.routineId && !t.hasSession && !s.messages.some((m) => m.agentId === agentId && threadOf(m) === t.id && m.from !== 'system'));
   if (blank) { go(`a/${agentId}/${blank.id}`); focusField(); return; }
   void newThread(agentId).then((t) => t && focusField());
 }
 
-/** Gespräche eines Agenten als Baum unter ihm in der Seitenleiste: Hauptgespräch, eigene Themen, eins je Automation.
- *  `quiet`: ohne Kopfzeile (das „+“ sitzt dann in der Agent-Zeile) und Automationen nur nach einer feinen Linie. */
+/** An agent's conversations as a tree under it in the sidebar: main conversation, own topics, one per automation.
+ *  `quiet`: without a header row (the „+“ then sits in the agent row) and automations only after a fine line. */
 export function ThreadTree({ s, agent, current, quiet }: { s: State; agent: AgentT; current: string; quiet?: boolean }) {
   const [edit, setEdit] = useState<string | null>(null);
   const [sure, setSure] = useState<string | null>(null);
@@ -66,7 +66,7 @@ export function ThreadTree({ s, agent, current, quiet }: { s: State; agent: Agen
     setFresh(added.id);
   });
   const rename = (t: ThreadT, v: string) => { setEdit(null); if (v.trim() && v.trim() !== t.title) act(call('PATCH', `/threads/${t.id}`, { title: v.trim() })); };
-  // Nebengespräche: ein Klick, weg, mit „Rückgängig“ im Hinweis. Das Hauptgespräch bleibt bestehen, nur der Verlauf wird geleert; das fragt einmal nach.
+  // Side conversations: one click, gone, with „Rückgängig“ in the notice. The main conversation stays, only its history is cleared; that asks once.
   const gone = usePending();
   const del = (th: ThreadT) => {
     if (!th.main) {
@@ -78,13 +78,13 @@ export function ThreadTree({ s, agent, current, quiet }: { s: State; agent: Agen
     act(call<{ cleared?: boolean }>('DELETE', `/threads/${th.id}`)).then((r) => { if (r) toast(t('Verlauf von „{title}“ geleert.', { title: th.title })); });
   };
   // Newest or most recently active on top, the main conversation included: a new one lands at the very top.
-  // Leere Nebengespräche bleiben unsichtbar, solange sie nicht offen sind; „Neues Gespräch“ nimmt dann so eins wieder auf, statt das nächste anzulegen.
+  // Empty side conversations stay hidden while they're not open; „Neues Gespräch“ then reuses one of those instead of creating the next.
   const empty = (t: ThreadT) => !t.main && !t.routineId && !t.hasSession && of(t).length === 0;
-  // „Neu“ legt sofort ein Gespräch an und öffnet es; der Server benennt es nach der ersten Nachricht.
+  // „Neu“ creates a conversation right away and opens it; the server names it after the first message.
   const create = () => startThread(s, agent.id);
   const mine = threads.filter((t) => !t.routineId && !gone(t.id) && (!empty(t) || t.id === current)).sort((a, b) => b.updatedAt - a.updatedAt);
   const auto = threads.filter((t) => t.routineId && !gone(t.id));
-  // Lange Listen klappen ein: die neuesten, dazu immer das offene und alles, was gerade arbeitet oder wartet.
+  // Long lists collapse: the newest, plus always the open one and everything that is working or waiting right now.
   const [all, setAll] = useState(false);
   const keep = (t: ThreadT, i: number) => i < LIMIT - 1 || t.id === current || busyIn === t.id || waitIn.has(t.id);
   const shown = all || mine.length <= LIMIT ? mine : mine.filter(keep);
@@ -127,8 +127,8 @@ export function ThreadTree({ s, agent, current, quiet }: { s: State; agent: Agen
   };
   return (
     <div className={(quiet ? 'quiet ' : '') + `ttree c-${agent.isChief ? 'chief' : agent.color}`} aria-label={t('Gespräche mit {name}', { name: agent.name })} title={t('Jedes Gespräch hat sein eigenes Gedächtnis. Das Wissen teilen alle.')}>
-      {/* Oben, damit das neue Gespräch direkt darunter auftaucht (die Liste ist nach neuestem sortiert). */}
-      {/* Kopfzeile mit Knopf, damit „Neu“ nicht wie ein Gesprächsname aussieht. */}
+      {/* At the top, so the new conversation shows up right below it (the list is sorted newest first). */}
+      {/* Header row with a button, so „Neu“ doesn't look like a conversation name. */}
       {!quiet && <div className="thr-head"><span>{t('Gespräche')}</span><button className="thr-new" onClick={create} aria-label={t('Neues Gespräch mit {name}', { name: agent.name })}><Icon n="plus" size={12} /><span>{t('Neu')}</span></button></div>}
       {shown.map(item)}
       {mine.length > LIMIT && (

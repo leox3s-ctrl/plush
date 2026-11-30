@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { calm } from './bus';
 
-/* Startseiten-Hintergrund: ein Punktraster, in dem jeder Punkt leicht schwebt.
-   Farbiges Licht (Signal, Violett, Türkis) wandert darüber, alle 7 s streicht ein Lichtband durch.
-   Hinter dem Kopf bleibt eine Lichtung frei, nach unten blendet alles aus. */
+/* Home page background: a dot grid in which every dot floats slightly.
+   Coloured light (signal, violet, turquoise) drifts across it, and every 7 s a band of light sweeps through.
+   A clearing stays free behind the header, and everything fades out towards the bottom. */
 
 const GAP = 22;
 const HERO_Y = 165;
@@ -49,14 +49,14 @@ export function HomeDots() {
         { x: w * 0.8 + w * 0.22 * Math.sin(t * 0.23 + 4), y: 260 + 130 * Math.sin(t * 0.13), r: 280, c: teal, s: 0.9 },
       ];
 
-      /* weicher Farbschleier unter den Punkten */
+      /* soft colour haze under the dots */
       for (const g of glows) {
         const gr = ctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, g.r * 1.3);
         gr.addColorStop(0, `rgba(${g.c[0]},${g.c[1]},${g.c[2]},0.11)`); gr.addColorStop(1, `rgba(${g.c[0]},${g.c[1]},${g.c[2]},0)`);
         ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
       }
 
-      /* Lichtband */
+      /* light band */
       const p = (t % 7) / 7;
       const sweepOn = p < 0.7;
       const sx = -300 + (w + 600) * (p / 0.7);
@@ -67,7 +67,7 @@ export function HomeDots() {
         for (let gx = 0; gx * GAP < w + GAP; gx++, j++) {
           const x0 = gx * GAP + 2, y0 = gy * GAP + 2;
           const ph = (j * 2654435761) % 6.283;
-          /* das Schweben: eine langsame Welle durchs Raster plus ein eigenes Zittern je Punkt */
+          /* the floating: a slow wave through the grid plus a jitter of its own for each dot */
           const x = x0 + 2.4 * Math.sin(t * 0.8 + gx * 0.35 + gy * 0.21) + 1.1 * Math.sin(t * 1.6 + ph);
           const y = y0 + 2.4 * Math.cos(t * 0.7 + gy * 0.33 - gx * 0.18) + 1.1 * Math.cos(t * 1.4 + ph * 1.7);
 
@@ -94,13 +94,13 @@ export function HomeDots() {
         }
       }
 
-      /* Ausblenden nach unten */
+      /* fade out towards the bottom */
       ctx.globalCompositeOperation = 'destination-in';
       const fade = ctx.createLinearGradient(0, 0, 0, h);
       fade.addColorStop(0, '#000'); fade.addColorStop(0.25, '#000'); fade.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = fade; ctx.fillRect(0, 0, w, h);
 
-      /* Lichtung hinter dem Kopf */
+      /* clearing behind the header */
       ctx.globalCompositeOperation = 'destination-out';
       ctx.save(); ctx.translate(w / 2, HERO_Y); ctx.scale(560 / 200, 1);
       const hole = ctx.createRadialGradient(0, 0, 0, 0, 0, 200);
@@ -111,7 +111,7 @@ export function HomeDots() {
 
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      if (now - last < 33) return; // ~30 fps reicht für sanftes Schweben
+      if (now - last < 33) return; // ~30 fps is enough for gentle floating
       last = now; draw(now / 1000);
     };
     const start = () => { cancelAnimationFrame(raf); size(); readColors(); if (calm()) draw(0); else raf = requestAnimationFrame(loop); };

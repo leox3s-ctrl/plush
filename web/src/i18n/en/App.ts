@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/App.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/App.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'per Webhook': 'via webhook',
   '{name}, Details öffnen': '{name}, open details',

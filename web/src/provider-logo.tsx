@@ -16,8 +16,8 @@ import mistral from './logos/mistral.svg?raw';
 import xai from './logos/xai.svg?raw';
 
 /**
- * Logos der Anbieter (aus @lobehub/icons-static-svg, MIT). Liegen als Dateien im Projekt, nichts wird nachgeladen.
- * Einfarbige nutzen currentColor und passen sich hellem und dunklem Theme an.
+ * Provider logos (from @lobehub/icons-static-svg, MIT). They are files in the project, nothing is loaded later.
+ * Single-colour ones use currentColor and adapt to the light and dark theme.
  */
 const LOGOS: Record<string, string> = { openrouter, vercel, opencode, deepseek, zai, kimi, minimax, qwen, ollama, claude, openai, gemini, groq, mistral, xai, openaicustom: openai };
 

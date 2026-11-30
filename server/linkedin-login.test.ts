@@ -1,6 +1,6 @@
 /**
- * Anmeldung beim LinkedIn-Konto (E-Mail, Passwort, Code) mit nachgestellten Antworten von LinkedIn.
- * Ausführen: npm test
+ * Sign-in to the LinkedIn account (e-mail, password, code) with mocked responses from LinkedIn.
+ * Run: npm test
  */
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -117,7 +117,7 @@ test('Bestätigung in der LinkedIn-App', async () => {
 });
 
 test('Gesperrt oder zu viele Versuche', async () => {
-  routes = [[/\/login$/, { status: 403 }]]; // 999 behandelt send() genauso; Response kennt den Code nicht
+  routes = [[/\/login$/, { status: 403 }]]; // send() treats 999 the same way; Response doesn't know the code
   await assert.rejects(startPasswordLogin('c6', 'a@b.de', PASSWORD), /nicht zu/);
   routes = [[/\/login$/, { status: 429 }]];
   await assert.rejects(startPasswordLogin('c6', 'a@b.de', PASSWORD), /zu viele Anmeldeversuche/);

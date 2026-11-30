@@ -1,13 +1,13 @@
 /**
- * Eingehende Agenten-Mails im Gateway (server/gateway.ts): an welches Team gehört eine Mail?
- * Eigenes Modul ohne Nebenwirkungen, damit es sich testen lässt (gateway.ts startet beim Laden Prozesse).
+ * Incoming agent mails in the gateway (server/gateway.ts): which team does a mail belong to?
+ * A separate module without side effects so it can be tested (gateway.ts starts processes on load).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 
 const MAIL_DOMAIN = (process.env.AGENT_MAIL_DOMAIN ?? '').trim().toLowerCase().replace(/^@/, '');
 const bareAddr = (s: unknown) => (String(s ?? '').match(/<([^>]+)>/)?.[1] ?? String(s ?? '')).trim().toLowerCase();
-/** Adresse → Team, frisch aus den Datenbanken (Haupt-Team: name@domain, weitere: name.kuerzel@domain). */
+/** Address → team, fresh from the databases (main team: name@domain, others: name.kuerzel@domain). */
 export function mailOwners(list: { id: string; data: string }[], domain = MAIL_DOMAIN): Map<string, string> {
   const out = new Map<string, string>();
   for (const p of list) {
@@ -19,7 +19,7 @@ export function mailOwners(list: { id: string; data: string }[], domain = MAIL_D
   }
   return out;
 }
-/** Teams, an die ein Resend-Ereignis gehört. Keins erkannt: das Haupt-Team (es protokolliert die unbekannte Adresse). */
+/** Teams a Resend event belongs to. None recognized: the main team (it logs the unknown address). */
 export function mailTargets(body: string, owners: Map<string, string>): string[] {
   let d: any;
   try { d = JSON.parse(body)?.data; } catch { return ['']; }

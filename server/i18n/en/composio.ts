@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/composio.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/composio.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Anmeldung direkt beim Dienst, ohne Passwort oder Schlüssel in Plush. Die Zugriffe laufen über den Dienst Composio (USA); Plush speichert keine Zugangsdaten.': 'Sign in directly with the service, no password or key in Plush. Access runs through Composio (USA); Plush doesn\'t store any credentials.',
   'Composio ist gerade nicht erreichbar. Versuch es gleich noch einmal.': 'Composio can\'t be reached right now. Try again in a moment.',

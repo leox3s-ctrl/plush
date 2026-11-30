@@ -5,11 +5,11 @@ import { go, act, toast } from './bus';
 import './runshare.css';
 import { t } from './i18n';
 
-/** Einen gespeicherten Lauf an einen Agenten geben: er bekommt Auftrag, Schritte und Ergebnis als Kontext in sein Hauptgespräch. */
+/** Hand a saved run to an agent: it gets the order, steps and result as context in its main conversation. */
 export function ShareRun({ s, r, close }: { s: State; r: RunT; close: () => void }) {
   const agents = s.agents;
   const chief = agents.find((a) => a.isChief);
-  // Vorauswahl: die Koordination, sonst der erste, der den Lauf nicht selbst gemacht hat.
+  // Preselection: the coordination, otherwise the first one who didn't do the run itself.
   const [to, setTo] = useState(chief && chief.id !== r.agentId ? chief.id : (agents.find((a) => a.id !== r.agentId) ?? agents[0])?.id);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -48,7 +48,7 @@ export function ShareRun({ s, r, close }: { s: State; r: RunT; close: () => void
   );
 }
 
-/** Die Karte zum geteilten Lauf unter deiner Nachricht im Chat. */
+/** The card for the shared run below your message in the chat. */
 export function SharedRunCard({ s, runId, title, agentId }: { s: State; runId: string; title: string; agentId: string }) {
   const by = s.agents.find((a) => a.id === agentId);
   const gone = !s.runs.some((x) => x.id === runId);

@@ -5,17 +5,17 @@ import { Icon } from './ui';
 import { t, locale } from './i18n';
 import { Toggle } from './settings';
 
-/** Selbst gehostet: Stand der Update-Prüfung (server/update.ts). canRun: Update per Klick möglich (Installation über install.sh). */
+/** Self-hosted: state of the update check (server/update.ts). canRun: update by click is possible (installed via install.sh). */
 export type UpdateT = {
   on: boolean; current: string; latest?: string; latestAt?: string; available: boolean; canRun?: boolean;
   run?: { step: 'pull' | 'restart' | 'error'; failed?: 'pull' | 'restart'; error?: string };
-  /** auto: spielt neue Versionen selbst ein; autoLocked: auf dem Server abgeschaltet (PLUSH_AUTO_UPDATE=0). */
+  /** auto: installs new versions by itself; autoLocked: turned off on the server (PLUSH_AUTO_UPDATE=0). */
   auto?: boolean; autoLocked?: boolean;
 };
 const CMD = 'sudo plush update';
 const KEY = 'tw-update-dismissed';
 
-/* Ein Stand für alle: Leiste, Karte und die Punkte an Plush-Menü und Einstellungen fragen nicht jede für sich nach. */
+/* One state for everyone: bar, card and the dots on the Plush menu and settings don't each ask on their own. */
 let shared: UpdateT | null = null;
 const subs = new Set<(u: UpdateT | null) => void>();
 let timer = 0;
@@ -33,20 +33,20 @@ export function useUpdate(enabled: boolean): [UpdateT | null, (u: UpdateT) => vo
   return [u, publish];
 }
 
-/** Gibt es eine Version, die man installieren kann? Für die Punkte am Plush-Menü und an „Einstellungen“. */
+/** Is there a version that can be installed? For the dots on the Plush menu and on „Einstellungen“. */
 export function useUpdateDot(s: State): boolean {
   const [u] = useUpdate(!!s.settings.selfhost && canAdmin(s));
   return !!u?.available;
 }
 
-/** Gemeinsamer Ablauf für Leiste und Einstellungen: Stand, Update anstoßen, während des Neustarts nachfragen. */
+/** Shared flow for bar and settings: state, trigger the update, poll during the restart. */
 function useUpdateRunner(s: State) {
   const [u, setU] = useUpdate(!!s.settings.selfhost && canAdmin(s));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [checking, setChecking] = useState(false);
   const from = useRef('');
-  // Während des Updates alle 2 s nachfragen. Ist der Server weg, startet er gerade neu; meldet er eine neue Version: neu laden.
+  // During the update, poll every 2 s. If the server is gone, it is restarting; if it reports a new version: reload.
   const running = busy || u?.run?.step === 'pull' || u?.run?.step === 'restart';
   useEffect(() => {
     if (!running) return;
@@ -55,7 +55,7 @@ function useUpdateRunner(s: State) {
       void fetch('/api/update', { headers: authHeader() }).then((r) => r.json()).then((r: UpdateT) => {
         if (from.current && r.current && r.current !== from.current) location.reload();
         else { setU(r); if (r.run?.step === 'error') setBusy(false); }
-      }, () => { /* startet gerade neu */ });
+      }, () => { /* restarting right now */ });
     }, 2000);
     return () => clearInterval(iv);
   }, [running, setU, u]);
@@ -76,7 +76,7 @@ function useCopy(): [boolean, () => void] {
   return [copied, () => { void navigator.clipboard?.writeText(CMD).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }); }];
 }
 
-/** Leiste „Neue Version verfügbar“ für Admins: Update per Klick, sonst Befehl zum Kopieren. Pro Version wegklickbar. */
+/** „Neue Version verfügbar“ bar for admins: update by click, otherwise a command to copy. Can be dismissed per version. */
 export function UpdateBanner({ s }: { s: State }) {
   const { u, running, step, problem, go } = useUpdateRunner(s);
   const [hidden, setHidden] = useState(() => localStorage.getItem(KEY) ?? '');
@@ -104,7 +104,7 @@ export function UpdateBanner({ s }: { s: State }) {
 const short = (v?: string) => (v ? v.slice(0, 7) : '–');
 const dayOf = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '');
 
-/** Karte „Updates“ in Einstellungen → Allgemein (Web, Mac- und iPhone-App teilen diese Seite). Nur selbst gehostet, nur Admins. */
+/** „Updates“ card in Einstellungen → Allgemein (web, Mac and iPhone app share this page). Self-hosted only, admins only. */
 export function UpdateCard({ s }: { s: State }) {
   const { u, setU, running, step, problem, go, check, checking } = useUpdateRunner(s);
   const [copied, copy] = useCopy();
@@ -139,7 +139,7 @@ export function UpdateCard({ s }: { s: State }) {
   );
 }
 
-/** Anmeldung für die Nachfragen während des Neustarts (fetch statt call: Fehler sollen hier keine Hinweise auslösen). */
+/** Login for the polls during the restart (fetch instead of call: errors shouldn't trigger notices here). */
 function authHeader(): Record<string, string> {
   try { const s = JSON.parse(localStorage.getItem('tw-auth-local') ?? 'null') as { access_token?: string } | null; return s?.access_token ? { authorization: `Bearer ${s.access_token}` } : {}; } catch { return {}; }
 }

@@ -2,10 +2,10 @@ import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { Confetti, Plushie } from './site';
 import { t, lang } from './i18n';
 
-/* Weg B beim Selbst-Hosten: Plush per Klick auf einem Hetzner-Server im Konto des Kunden anlegen.
-   Alles läuft im Browser: Die Hetzner-API erlaubt Aufrufe von useplush.com (CORS), der Token geht nie über unsere Server
-   und wird nicht gespeichert. Der Server bekommt per cloud-init install.sh (Plush ist Open Source, kein Schlüssel nötig), Hetzner rechnet direkt
-   mit dem Kunden ab. Fertig ist er, sobald https://<ip>.sslip.io/app-icon.png lädt (Bild = kein CORS nötig). */
+/* Option B for self-hosting: create Plush with one click on a Hetzner server in the customer's account.
+   Everything runs in the browser: the Hetzner API allows calls from useplush.com (CORS), the token never goes through our servers
+   and is not stored. The server gets install.sh via cloud-init (Plush is open source, no key needed), Hetzner bills the customer
+   directly. It is done as soon as https://<ip>.sslip.io/app-icon.png loads (image = no CORS needed). */
 
 const API = 'https://api.hetzner.cloud/v1';
 const SAVED = 'plush-hetzner';
@@ -13,7 +13,7 @@ const SAVED = 'plush-hetzner';
 type Loc = { name: string; city: string; country: string };
 type Type = { name: string; cores: number; memory: number; disk: number; architecture: 'x86' | 'arm'; cpu_type: string; deprecated?: boolean | null; prices: { location: string; price_monthly: { gross: string } }[] };
 type Saved = { id: number; ip: string; host: string; at: number; type: string; where?: string; ssh?: boolean };
-// Root-Passwort gibt Hetzner nur einmal zurück. Damit es ein Neuladen übersteht, bleibt es in diesem Tab (sessionStorage).
+// Hetzner returns the root password only once. So it survives a reload, it stays in this tab (sessionStorage).
 const ROOT_PW = 'plush-hz-rootpw';
 const loadPw = (id?: number) => { try { const v = JSON.parse(sessionStorage.getItem(ROOT_PW) || 'null') as { id: number; pw: string } | null; return v && v.id === id ? v.pw : ''; } catch { return ''; } };
 
@@ -36,7 +36,7 @@ const price = (ty: Type, loc: string) => ty.prices.find((p) => p.location === lo
 const hostFor = (ip: string) => `${ip.replace(/\./g, '-')}.sslip.io`;
 const load = (): Saved | null => { try { return JSON.parse(localStorage.getItem(SAVED) || 'null') as Saved | null; } catch { return null; } };
 
-/** Server-Einrichtung per cloud-init: keine Passwort-Anmeldung per SSH, dann install.sh ohne Rückfragen. */
+/** Server setup via cloud-init: no password login over SSH, then install.sh without prompts. */
 function userData() {
   return `#cloud-config
 ssh_pwauth: false
@@ -58,12 +58,12 @@ export function HetznerSetup() {
   const [err, setErr] = useState('');
   const [rootPw, setRootPw] = useState(() => loadPw(load()?.id));
 
-  // Typen, die an diesem Standort zu haben sind: mind. 2 Kerne und 4 GB, nicht abgekündigt, günstigste zuerst.
+  // Types available at this location: at least 2 cores and 4 GB, not deprecated, cheapest first.
   const fit = types.filter((ty) => ty.cores >= 2 && ty.memory >= 4 && !ty.deprecated && price(ty, loc) && ty.cpu_type === 'shared')
     .sort((a, b) => Number(price(a, loc)) - Number(price(b, loc))).slice(0, 6);
   useEffect(() => {
     if (!fit.length || fit.some((ty) => ty.name === type)) return;
-    setType((fit.find((ty) => ty.memory >= 8) || fit[0]).name); // 8 GB empfohlen, sonst der günstigste
+    setType((fit.find((ty) => ty.memory >= 8) || fit[0]).name); // 8 GB recommended, otherwise the cheapest
   }, [fit.map((ty) => ty.name).join(), type]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const check = async (e?: FormEvent) => {
@@ -92,7 +92,7 @@ export function HetznerSetup() {
     const tk = token.trim();
     setBusy(true); setErr('');
     try {
-      // Firewall: nur HTTPS (und SSH, wenn ein Schlüssel hinterlegt ist). Plush selbst hört ohnehin nur auf dem Server.
+      // Firewall: HTTPS only (and SSH if a key is set). Plush itself only listens on the server anyway.
       const any = ['0.0.0.0/0', '::/0'];
       const rules = [
         { direction: 'in', protocol: 'icmp', source_ips: any },
@@ -108,8 +108,8 @@ export function HetznerSetup() {
         name, server_type: ty, location: at, image: 'ubuntu-24.04', ssh_keys: keys, user_data: userData(),
         firewalls: [{ firewall: fw }], labels: { app: 'plush' }, public_net: { enable_ipv4: true, enable_ipv6: true },
       });
-      // Hetzner hat oft an einem Standort keinen Platz für eine Größe („error during placement“). Dann der Reihe nach:
-      // gewählte Größe an den anderen Standorten, danach ähnliche Größen (mind. so viel RAM, sonst mind. 4 GB), günstigste zuerst.
+      // Hetzner often has no room for a size at a location („error during placement“). Then, in order:
+      // the chosen size at the other locations, then similar sizes (at least as much RAM, otherwise at least 4 GB), cheapest first.
       type Res = { server: { id: number; public_net: { ipv4: { ip: string } } }; root_password: string | null };
       const want = types.find((ty) => ty.name === type)!;
       const ok = (ty: Type) => ty.cores >= 2 && ty.memory >= 4 && !ty.deprecated && ty.cpu_type === 'shared';
@@ -135,7 +135,7 @@ export function HetznerSetup() {
       const s: Saved = { id: res.server.id, ip, host: hostFor(ip), at: Date.now(), type: used[0].name, ssh: keys.length > 0, where: t('{city}, {cores} Kerne, {ram} GB, {price} im Monat', { city: where, cores: used[0].cores, ram: used[0].memory, price: eur(price(used[0], used[1])!) }) };
       localStorage.setItem(SAVED, JSON.stringify(s));
       setRootPw(res.root_password || '');
-      try { if (res.root_password) sessionStorage.setItem(ROOT_PW, JSON.stringify({ id: s.id, pw: res.root_password })); } catch { /* egal */ }
+      try { if (res.root_password) sessionStorage.setItem(ROOT_PW, JSON.stringify({ id: s.id, pw: res.root_password })); } catch { /* doesn't matter */ }
       setToken('');
       setSaved(s);
     } catch (x) { setErr((x as Error).message); }
@@ -148,7 +148,7 @@ export function HetznerSetup() {
     localStorage.setItem(SAVED, JSON.stringify(s)); setToken(''); setSaved(s);
   };
 
-  if (saved) return <Progress s={saved} rootPw={rootPw} reset={() => { localStorage.removeItem(SAVED); setSaved(null); setLocs(null); setRootPw(''); try { sessionStorage.removeItem(ROOT_PW); } catch { /* egal */ } }} />;
+  if (saved) return <Progress s={saved} rootPw={rootPw} reset={() => { localStorage.removeItem(SAVED); setSaved(null); setLocs(null); setRootPw(''); try { sessionStorage.removeItem(ROOT_PW); } catch { /* doesn't matter */ } }} />;
 
   const chosen = fit.find((ty) => ty.name === type);
   return (
@@ -199,8 +199,8 @@ export function HetznerSetup() {
   );
 }
 
-/** Nach dem Anlegen: warten, bis Plush per HTTPS antwortet. Übersteht ein Neuladen der Seite (localStorage).
-    Fortschritt ist geschätzt (Zeit seit dem Anlegen), echt ist nur „Fertig“: dann lädt das Bild vom Server. */
+/** After creating: wait until Plush answers over HTTPS. Survives a page reload (localStorage).
+    Progress is estimated (time since creation); only „Fertig“ is real: then the image loads from the server. */
 function Progress({ s, rootPw, reset }: { s: Saved; rootPw: string; reset: () => void }) {
   const url = `https://${s.host}`;
   const [ready, setReady] = useState(false);
@@ -219,7 +219,7 @@ function Progress({ s, rootPw, reset }: { s: Saved; rootPw: string; reset: () =>
   }, [url, ready]);
   const sec = (now - s.at) / 1000, min = Math.floor(sec / 60);
   const step = ready ? 3 : sec < 50 ? 0 : sec < 120 ? 1 : 2;
-  // Schnell bis ~60 %, dann immer langsamer gegen 95 %; erst die echte Antwort macht 100 %.
+  // Fast up to ~60 %, then slower and slower towards 95 %; only the real answer makes it 100 %.
   const pct = ready ? 100 : Math.min(95, 95 * (1 - Math.exp(-sec / 150)));
   const steps = [t('Server startet'), t('Docker wird installiert'), t('Plush wird geladen und bekommt HTTPS'), t('Fertig')];
   const noPw = s.ssh ? t('Root-Login: nur per SSH-Schlüssel (Hetzner vergibt dann kein Passwort).')

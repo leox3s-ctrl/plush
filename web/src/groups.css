@@ -1,4 +1,4 @@
-/* ---------- Gruppenchat ---------- */
+/* ---------- Group chat ---------- */
 .g-stack { display: inline-flex; align-items: center; flex: none; }
 .g-stack > span { display: inline-flex; border-radius: 50%; box-shadow: 0 0 0 2px var(--side); }
 .g-stack > span + span { margin-left: calc(var(--sz, 22px) * -0.42); }

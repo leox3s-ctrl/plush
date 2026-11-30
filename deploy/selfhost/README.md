@@ -1,51 +1,51 @@
-# Plush selbst hosten
+# Self-hosting Plush
 
-Plush ist Open Source (AGPL-3.0). Wer es nutzt, betreibt es selbst: auf einem eigenen Server (Ubuntu/Debian) oder auf dem Mac
-mit Docker Desktop. Es gibt nichts zu kaufen und keinen Schlüssel, jede Installation bekommt alle Updates.
-Die Anleitung steht auf https://useplush.com/install (`web/src/site.tsx`).
+Plush is open source (AGPL-3.0). Whoever uses it runs it themselves: on their own server (Ubuntu/Debian) or on a Mac
+with Docker Desktop. There's nothing to buy and no key; every installation gets all updates.
+The guide lives at https://useplush.com/install (`web/src/site.tsx`).
 
-## Bausteine
+## Building blocks
 
-| Teil | Wo |
+| Part | Where |
 |---|---|
-| Install-Skript (`curl -fsSL https://useplush.com/install.sh \| sudo bash`) | `web/public/install.sh`, liegt nach dem Vercel-Build unter useplush.com |
-| App-Image `ghcr.io/useplush/plush` | `Dockerfile`, gebaut von `.github/workflows/images.yml` |
-| Rechner-Image `ghcr.io/useplush/plush-computer` | `computer/Dockerfile`, derselbe Workflow |
-| Start im Container | `deploy/selfhost/entrypoint.sh` (startet `dist/index.js`) |
-| Gebündelter Server | esbuild im `Dockerfile`: `server/` + `scripts/passwort.ts` → `dist/*.js`, minifiziert, ohne Kommentare und Tests |
-| Eigene Konten | `server/selfhost.ts` (an mit `TEAMWERK_SELFHOST=1`, im Image voreingestellt) |
-| Hinweis „Neue Version verfügbar“ | `server/update.ts` liest jede Stunde das Label `org.opencontainers.image.revision` von `:latest` auf ghcr.io und vergleicht es mit `PLUSH_VERSION`; Leiste für Admins in `web/src/update.tsx`. Abschalten: `PLUSH_UPDATE_CHECK=0` |
-| Update per Klick | `startUpdate()` in `server/update.ts`: findet den eigenen Container über die Compose-Labels (Projekt/Dienst `plush`, Ordner der Anlage), lädt das neue Image, startet daraus den Hilfs-Container `plush-updater` mit `docker compose up -d plush`. Geht nur bei Installation per install.sh |
-| Passwort zurücksetzen | `scripts/passwort.ts`: `plush passwort name@firma.de` bzw. `docker compose exec plush npm run passwort -- name@firma.de` |
+| Install script (`curl -fsSL https://useplush.com/install.sh \| sudo bash`) | `web/public/install.sh`, served from useplush.com after the Vercel build |
+| App image `ghcr.io/useplush/plush` | `Dockerfile`, built by `.github/workflows/images.yml` |
+| Computer image `ghcr.io/useplush/plush-computer` | `computer/Dockerfile`, same workflow |
+| Container startup | `deploy/selfhost/entrypoint.sh` (starts `dist/index.js`) |
+| Bundled server | esbuild in the `Dockerfile`: `server/` + `scripts/passwort.ts` → `dist/*.js`, minified, no comments or tests |
+| Local accounts | `server/selfhost.ts` (on with `TEAMWERK_SELFHOST=1`, preset in the image) |
+| "New version available" notice | `server/update.ts` reads the `org.opencontainers.image.revision` label of `:latest` on ghcr.io every hour and compares it with `PLUSH_VERSION`; banner for admins in `web/src/update.tsx`. Turn off with `PLUSH_UPDATE_CHECK=0` |
+| One-click update | `startUpdate()` in `server/update.ts`: finds its own container via the Compose labels (project/service `plush`, install folder), pulls the new image and starts the helper container `plush-updater` from it, which runs `docker compose up -d plush`. Only works for installs done with install.sh |
+| Password reset | `scripts/passwort.ts`: `plush passwort name@company.com` or `docker compose exec plush npm run passwort -- name@company.com` |
 
-## Wie es läuft
+## How it works
 
-- **Anmeldung:** Konten in `<Daten>/accounts.json` (scrypt), Sitzung als eigenes JWT (30 Tage). Das erste Konto wird Admin,
-  danach kommt nur rein, wer unter „Mitglieder“ eingeladen ist. Kein Mailversand.
-- **Passwort vergessen:** Ohne Mailversand setzt der Betreiber auf dem Server ein neues Passwort:
-  `docker compose exec plush npm run passwort -- name@firma.de` (oder kurz `plush passwort name@firma.de`).
-  Das Skript gibt ein Zufallspasswort aus und meldet alle Geräte dieses Kontos ab.
-- **Claude:** Auf eigenen Servern ist das Claude-Abo erlaubt (`claude setup-token`), weil jeder sein eigenes nutzt.
-  Auf dem gemeinsamen Server (Gateway, weitere Teams) bleibt es beim API-Key (`server/tenant.ts`).
-- **Agenten-Rechner:** Plush startet sie über den Docker-Socket als Geschwister-Container. Deshalb liegt der Datenordner
-  im Container unter demselben Pfad wie auf dem Host, und Plush läuft auf Linux im Host-Netz (die Live-Ansicht verbindet sich
-  auf 127.0.0.1). Auf dem Mac: `TEAMWERK_VNC_HOST=host.docker.internal`.
-- **Sandbox:** Der Container läuft `privileged`, damit bubblewrap die Befehle der Agenten einsperren kann.
+- **Sign-in:** accounts in `<data>/accounts.json` (scrypt), session as its own JWT (30 days). The first account becomes admin;
+  after that only people invited under "Members" get in. No emails are sent.
+- **Forgotten password:** since no emails are sent, the operator sets a new password on the server:
+  `docker compose exec plush npm run passwort -- name@company.com` (or short: `plush passwort name@company.com`).
+  The script prints a random password and signs out all devices of that account.
+- **Claude:** on your own server a Claude subscription is allowed (`claude setup-token`), since everyone uses their own.
+  On the shared server (gateway, additional teams) it stays with the API key (`server/tenant.ts`).
+- **Agent computers:** Plush starts them as sibling containers through the Docker socket. That's why the data folder
+  sits at the same path inside the container as on the host, and on Linux Plush runs in the host network (the live view connects
+  to 127.0.0.1). On a Mac: `TEAMWERK_VNC_HOST=host.docker.internal`.
+- **Sandbox:** the container runs `privileged` so bubblewrap can confine the agents' commands.
 
 ## Optional
 
-- **Agenten-Mail:** eigenes Resend-Konto, Werte `RESEND_API_KEY`, `AGENT_MAIL_DOMAIN`, `RESEND_WEBHOOK_SECRET` in `/opt/plush/.env`
-  (install.sh legt sie leer an und reicht sie an Plush durch). Ohne alle drei bleibt sie aus. Nichts läuft über unser Resend.
-- **Anrufe:** eigenes Twilio-Konto, eingetragen in Plush selbst (Einstellungen, „Bei Freigaben anrufen“). Nur auf einem Server, nicht auf localhost.
-- **Apps:** eigener `COMPOSIO_API_KEY`.
+- **Agent mail:** your own Resend account, values `RESEND_API_KEY`, `AGENT_MAIL_DOMAIN`, `RESEND_WEBHOOK_SECRET` in `/opt/plush/.env`
+  (install.sh creates them empty and passes them on to Plush). Unless all three are set, it stays off. Nothing goes through our Resend.
+- **Calls:** your own Twilio account, entered in Plush itself (Settings, "call me for approvals"). Only on a server, not on localhost.
+- **Apps:** your own `COMPOSIO_API_KEY`.
 
-## Einmalig einzurichten
+## One-time setup
 
-1. Nach dem ersten Lauf von `images.yml`: beide Pakete auf GitHub unter Packages → Package settings → „Public“.
+1. After the first run of `images.yml`: set both packages to "Public" on GitHub under Packages → Package settings.
 
-## Lokal testen
+## Testing locally
 
 ```bash
 docker build -t plush:test .
-PLUSH_IMAGE=plush:test bash web/public/install.sh   # Mac: legt ~/plush an, läuft unter http://localhost:4321
+PLUSH_IMAGE=plush:test bash web/public/install.sh   # Mac: creates ~/plush, runs at http://localhost:4321
 ```

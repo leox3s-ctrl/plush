@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/settings.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/settings.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   "System": "System",
   "Hell": "Light",

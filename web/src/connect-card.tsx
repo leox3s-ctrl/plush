@@ -1,8 +1,8 @@
 /**
- * „Verbinden“-Karte unter einer Agentenantwort (offer_connection, server/offer.ts).
- * Ein Klick meldet den Dienst an und gibt ihn gleich für den Agenten frei, ohne Umweg über „Verbindungen“.
- * Dienste, die erst ein Formular brauchen (eigene App, Zugangsdaten, Postfach), öffnen dort genau dieses Formular.
- * Der Zustand kommt immer aus den aktuellen Verbindungen, nicht aus der Nachricht: Was inzwischen verbunden ist, steht als verbunden da.
+ * „Verbinden“ card below an agent's answer (offer_connection, server/offer.ts).
+ * One click signs in to the service and grants it to the agent right away, without a detour through „Verbindungen“.
+ * Services that need a form first (own app, credentials, mailbox) open exactly that form there.
+ * The state always comes from the current connections, not from the message: whatever has been connected since shows as connected.
  */
 import { useEffect, useRef, useState } from 'react';
 import { call, type State, type AgentT, type Attachment, type ConnectorT, type CatalogT } from './api';
@@ -29,11 +29,11 @@ function ConnectCard({ s, agent, a, last, busy, send }: { s: State; agent: Agent
   const loose = cons.find((c) => ready(c) && !agent.connectors.includes(c.id));
   const admin = s.me?.role !== 'member';
   const [wait, setWait] = useState(false);
-  /** Verbindungen vor der Anmeldung: die neue ist die, die danach dazukommt. */
+  /** Connections before signing in: the new one is the one that shows up afterwards. */
   const before = useRef<Set<string> | null>(null);
   const grant = (id: string) => act(call('PATCH', `/agents/${agent.id}`, { connectors: [...new Set([...agent.connectors, id])] }));
 
-  // Google und Composio legen die Verbindung erst im Rücksprung an; sobald sie im Stand auftaucht, für den Agenten freigeben.
+  // Google and Composio only create the connection on the redirect back; as soon as it shows up in the state, grant it to the agent.
   useEffect(() => {
     if (!before.current) return;
     const fresh = cons.find((c) => ready(c) && !before.current!.has(c.id));
@@ -42,7 +42,7 @@ function ConnectCard({ s, agent, a, last, busy, send }: { s: State; agent: Agent
     setWait(false);
     void grant(fresh.id);
   }, [s.connectors]);
-  // Popup zu ohne Anmeldung: nicht ewig „wartet“ zeigen.
+  // Popup closed without signing in: don't show „wartet“ forever.
   useEffect(() => {
     if (!wait) return;
     const t = setTimeout(() => { setWait(false); before.current = null; }, 10 * 60_000);
@@ -60,7 +60,7 @@ function ConnectCard({ s, agent, a, last, busy, send }: { s: State; agent: Agent
       setWait(true);
       return popup(() => call<{ url: string }>('POST', '/connectors', { catalogId: entry.id }));
     }
-    // oauth (Anmeldung beim Dienst) oder none (öffentlich): Verbindung anlegen, anmelden, freigeben.
+    // oauth (sign in with the service) or none (public): create the connection, sign in, grant.
     const pre = entry.auth === 'oauth' ? window.open('', 'tw-oauth', 'width=560,height=760') : null;
     setWait(true);
     try {

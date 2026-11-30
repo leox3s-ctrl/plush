@@ -69,12 +69,12 @@ async function register(as: Meta, redirectUri: string): Promise<Pick<OAuthGrant,
   throw new Error(tr('Plush konnte sich bei diesem Dienst nicht als App registrieren.'));
 }
 
-/** Öffentliche Adresse der Client-Metadaten von Plush. Nur über https und nicht lokal, denn der Dienst lädt das Dokument selbst. */
+/** Public address of Plush's client metadata. Only over https and not local, because the service loads the document itself. */
 export function clientMetadataUrl(origin: string): string | '' {
   const u = new URL(origin);
   return u.protocol === 'https:' && !/^(localhost|127\.|\[::1\])/.test(u.hostname) && !u.hostname.endsWith('.localhost') ? `${origin}/api/oauth/client-metadata` : '';
 }
-/** Das Dokument hinter clientMetadataUrl: die client_id muss genau seine eigene Adresse sein. */
+/** The document behind clientMetadataUrl: the client_id must be exactly its own address. */
 export const clientMetadata = (origin: string) => ({
   client_id: `${origin}/api/oauth/client-metadata`, client_name: 'Plush', client_uri: origin,
   redirect_uris: [`${origin}/api/oauth/callback`], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none',
@@ -117,8 +117,8 @@ export async function startLogin(con: Connector, origin: string): Promise<string
   const dynamic = g.clientId && !g.manual && !gc;
   if (dynamic && (g.redirectUri !== redirectUri || g.issuer !== d.issuer)) { delete g.clientId; delete g.clientSecret; delete g.authMethod; }
   if (!g.clientId) {
-    // Erst Selbstregistrierung; lehnt der Dienst sie ab (Vercel lässt nur geprüfte Adressen zu) oder hat keine, weist sich Plush
-    // mit seinem Metadaten-Dokument aus (Client ID Metadata Document): die client_id ist dann dessen öffentliche https-Adresse.
+    // Self-registration first; if the service refuses it (Vercel only allows verified addresses) or has none, Plush identifies
+    // itself with its metadata document (Client ID Metadata Document): the client_id is then that document's public https address.
     const cimd = d.as.client_id_metadata_document_supported === true && clientMetadataUrl(origin);
     const reg = d.as.registration_endpoint ? await register(d.as, redirectUri).catch((e: Error) => e) : null;
     if (reg && !(reg instanceof Error)) Object.assign(g, reg);
@@ -206,9 +206,9 @@ async function refresh(con: Connector): Promise<string | null> {
   }
 }
 
-/* Header, die Plush oder das MCP-Protokoll selbst setzen. Ein Token darin würde die Verbindung zerlegen. */
+/* Headers that Plush or the MCP protocol set themselves. A token in one of them would break the connection. */
 const RESERVED = new Set(['host', 'content-type', 'content-length', 'accept', 'connection', 'transfer-encoding', 'cookie', 'user-agent', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id']);
-/** Header-Name für den Token einer eigenen Verbindung. undefined = Standard (Authorization: Bearer), Text = Fehlermeldung. */
+/** Header name for the token of a custom connection. undefined = default (Authorization: Bearer), text = error message. */
 export function parseTokenHeader(v: unknown): { name?: string } | string {
   const n = String(v ?? '').trim().replace(/:$/, '');
   if (!n || n.toLowerCase() === 'authorization') return {};

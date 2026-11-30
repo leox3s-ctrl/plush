@@ -1,13 +1,13 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/ui.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/ui.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'Einstellungen von {name}': 'Settings of {name}',
   'Schließen': 'Close',
   'weniger': 'less',
   'mehr anzeigen': 'show more',
   'Suche leeren': 'Clear search',
-  // Vorlagen (TEMPLATES)
+  // Templates (TEMPLATES)
   'Assistenz': 'Assistant',
   'Bereitet deinen Tag vor und hält dir den Rücken frei.': 'Prepares your day and has your back.',
   'Du fasst zusammen, was heute ansteht, bereitest Termine mit einer kurzen Recherche vor und entwirfst Antworten auf Nachrichten, die ich dir gebe. Du verschickst nichts ohne Freigabe.': "You sum up what's on today, prepare meetings with some quick research, and draft replies to messages I give you. You send nothing without approval.",

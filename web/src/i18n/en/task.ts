@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/task.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/task.tsx. Key = the German text exactly as in the code. */
 const en: Dict = {
   '30 Bäckereien rund um Lindau mit Ansprechpartner und E-Mail, als Excel': '30 bakeries around Boston with contact person and email, as Excel',
   'Angebot für Kunde Müller als PDF, Preise wie beim letzten Mal': 'Quote for client Miller as PDF, same prices as last time',

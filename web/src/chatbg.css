@@ -1,7 +1,7 @@
-/* Chat-Hintergrund als Anzeige, nicht als Deko.
-   Oben ein Hauch der Agentenfarbe (wer spricht hier), unten am Eingabefeld ein Schein, der den Zustand zeigt:
-   Signal = arbeitet, Bernstein = wartet auf dich, nichts = untätig. Der Hintergrund des Scroll-Containers
-   scrollt nicht mit, deshalb bleiben beide Lichter an Ort und Stelle. */
+/* Chat background as a display, not decoration.
+   At the top a hint of the agent colour (who is talking here), at the bottom by the input field a glow that shows the state:
+   signal = working, amber = waiting for you, nothing = idle. The scroll container's background
+   doesn't scroll along, so both lights stay in place. */
 @property --aura { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 
 .msgs {
@@ -16,32 +16,32 @@
 .msgs[data-state='wait'] { --aura-c: var(--warn); --aura: 13%; animation: aura-wait 1.8s ease-in-out infinite; }
 @keyframes aura-work { 0%, 100% { --aura: 6%; } 50% { --aura: 14%; } }
 @keyframes aura-wait { 0%, 100% { --aura: 9%; } 50% { --aura: 18%; } }
-/* Auf hellem Grund braucht dasselbe Licht mehr Farbe, um gleich stark zu wirken. */
+/* On a light background the same light needs more colour to look equally strong. */
 :root[data-theme='light'] .msgs { --k: 1.8; }
 @media (prefers-color-scheme: light) { :root:not([data-theme]) .msgs { --k: 1.8; } }
 @media (prefers-reduced-motion: reduce) { .msgs[data-state] { animation: none; } }
 :root[data-motion='calm'] .msgs[data-state] { animation: none; }
 
-/* Zurück ans Ende: klebt unten im Verlauf, nimmt keinen Platz ein. Hervorgehoben, wenn inzwischen etwas Neues kam. */
+/* Back to the end: sticks to the bottom of the history, takes no space. Highlighted when something new has arrived since. */
 .to-end { position: sticky; bottom: 12px; z-index: 5; height: 0; margin-top: -16px; }
 .to-end button { position: absolute; bottom: 0; left: 0; right: 0; width: fit-content; margin: 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 10px; border-radius: 999px; font-size: 12.5px; color: var(--fg2); background: var(--card); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); white-space: nowrap; animation: rise 0.2s var(--ease); transition: background 0.12s, color 0.12s; }
 .to-end button:hover { background: var(--card2); color: var(--fg); }
 .to-end button .ic { transform: rotate(90deg); }
 .to-end button.on { background: var(--signal); color: var(--on-signal); border-color: transparent; }
 
-/* Lange Dateinamen im Eingabefeld kürzen statt aus dem Chip zu laufen. */
+/* Shorten long file names in the input field instead of letting them run out of the chip. */
 .up-chip .up-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .up-chip > .ic, .up-chip > button { flex: none; }
 
-/* Leistung bei langen Verläufen: Jede Nachricht brachte eigene Animationen mit (Einblenden mit Unschärfe, atmende
-   und schlafende Figur am Avatar). Bei Hunderten Nachrichten liefen so über tausend Animationen gleichzeitig, auch
-   weit außerhalb des Bildschirms; auf dem iPhone ruckelten Öffnen, Scrollen und Zurückwischen. Animiert werden
-   nur noch die letzten Nachrichten, ältere stehen still. Ausnahme: das Aufleuchten beim Springen zu einer Antwort. */
+/* Performance with long histories: every message brought its own animations (fade-in with blur, breathing
+   and sleeping figure on the avatar). With hundreds of messages, over a thousand animations ran at once, even
+   far off screen; on the iPhone, opening, scrolling and swiping back stuttered. Only the latest messages
+   are animated now, older ones stand still. Exception: the highlight when jumping to a reply. */
 .msgs-in > .msg:not(:nth-last-child(-n + 4)):not(.flash),
 .msgs-in > .msg:not(:nth-last-child(-n + 4)):not(.flash) *,
 .msgs-in > .msg:not(:nth-last-child(-n + 4)):not(.flash) *::before,
 .msgs-in > .msg:not(:nth-last-child(-n + 4)):not(.flash) *::after { animation: none !important; }
-/* Das Einblenden hält sonst Unschärfe-Filter und Verschiebung an jeder Nachricht fest (fill both). */
+/* Otherwise the fade-in keeps the blur filter and offset on every message (fill both). */
 html:root .msgs .msg { animation-fill-mode: backwards; }
-/* Fallback, falls das Nachladen beim Hochscrollen nicht greift (z. B. sehr kurze Nachrichten). */
+/* Fallback in case loading more on scroll-up doesn't kick in (e.g. very short messages). */
 .msgs-more { align-self: center; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; color: var(--g-text2, var(--fg2)); background: var(--g-surf2, var(--card2)); }

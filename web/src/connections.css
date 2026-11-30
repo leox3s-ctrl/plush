@@ -1,5 +1,5 @@
-/* Verbindungen: same language as the Modelle page. Tinted parts per area, a status strip, cards that slide in. */
-/* Katalog nutzt die ganze Breite neben der Seitenleiste statt der zentrierten 1180px der anderen Seiten. */
+/* Connections: same language as the Modelle page. Tinted parts per area, a status strip, cards that slide in. */
+/* The catalog uses the full width next to the sidebar instead of the centred 1180px of the other pages. */
 .page.cx { gap: 18px; max-width: 1600px; margin: 0; }
 .cx code { font: 12px var(--mono); color: var(--dim); }
 
@@ -108,8 +108,8 @@
 .cx-none { padding: 12px 0; }
 .dot.warn { background: var(--warn); }
 
-/* chat über Telegram */
-/* Wie die anderen Logos: helle Kachel, Zeichen in der Markenfarbe, ohne Leuchten */
+/* chat via Telegram */
+/* Like the other logos: light tile, mark in the brand colour, no glow */
 .cx-glyph.tg-glyph { color: #2a9fd8; }
 .tg-glyph svg { transform: translateX(-1px); }
 .tg-more { gap: 14px; }
@@ -142,7 +142,7 @@
 }
 @media (hover: none) { .cx-go { opacity: 1; transform: none; } }
 
-/* E-Mail-Postfach */
+/* Email mailbox */
 .cx-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--fg2); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .cx-linkbtn:hover { color: var(--fg); }
 .tg-btns { flex-wrap: wrap; max-width: none; }

@@ -13,7 +13,7 @@
   <a href="https://useplush.com">Website</a> ·
   <a href="https://useplush.com/install">Install</a> ·
   <a href="https://useplush.com/guides">Guides</a> ·
-  <a href="docs/entwicklung.md">Developer notes</a>
+  <a href="docs/development.md">Developer notes</a>
 </p>
 
 ---
@@ -97,8 +97,7 @@ computers in `computer/`, and thin native shells for Mac (`desktop/`, Tauri) and
 shell commands run in Claude Code's sandbox and only see their own folder. Data is a plain folder on disk, no
 database server.
 
-The internal name is still `teamwerk`, so you'll see it in paths and environment variables. Code comments and
-the developer notes in [docs/entwicklung.md](docs/entwicklung.md) are in German.
+The internal name is still `teamwerk`, so you'll see it in paths and environment variables. More in [docs/development.md](docs/development.md).
 
 ## Contributing
 

@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/freiraum.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/freiraum.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'Fragen': 'Ask',
   'Fragt vor jeder Änderung': 'Asks before every change',

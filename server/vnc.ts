@@ -1,10 +1,10 @@
 /**
- * Live-Ansicht: leitet den WebSocket der Oberfläche an noVNC (websockify) im Container des Agenten weiter.
+ * Live view: forwards the UI's WebSocket to noVNC (websockify) in the agent's container.
  *
- * noVNC hört im Container und ist nur an 127.0.0.1 des Hosts gebunden; nach außen gibt es ihn nur über diesen
- * Proxy, also hinter der Anmeldung. Das Token kommt wie bei EventSource als ?access_token= (ein WebSocket kann
- * keinen Header setzen). Der Origin muss zur Adresse des Servers passen, sonst könnte eine fremde Webseite im
- * Browser einen lokalen Plush ohne Anmeldung erreichen und den Rechner fernsteuern.
+ * noVNC listens in the container and is only bound to the host's 127.0.0.1; from outside it is only reachable through this
+ * proxy, so behind sign-in. As with EventSource, the token comes as ?access_token= (a WebSocket can't
+ * set a header). The Origin must match the server's address, otherwise a foreign web page in the
+ * browser could reach a local Plush without sign-in and remote-control the computer.
  */
 import net from 'node:net';
 import type { IncomingMessage } from 'node:http';
@@ -12,7 +12,7 @@ import type { Duplex } from 'node:stream';
 import { authOn, memberForToken } from './auth.ts';
 import { db } from './store.ts';
 import { status, viewing } from './computer.ts';
-/** Wo die veröffentlichten noVNC-Ports liegen. Im Docker-Image auf dem Mac: host.docker.internal (deploy/selfhost). */
+/** Where the published noVNC ports are. In the Docker image on the Mac: host.docker.internal (deploy/selfhost). */
 const VNC_HOST = process.env.TEAMWERK_VNC_HOST || '127.0.0.1';
 
 const PATH = /^\/api\/agents\/([^/]+)\/computer\/vnc$/;

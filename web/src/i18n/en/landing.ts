@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/landing.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/landing.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'Anleitungen': 'Guides',
   'Installieren': 'Install',
@@ -83,7 +83,7 @@ const en: Dict = {
   'freigegeben': 'approved',
   'geändert': 'changed',
   'abgelehnt': 'rejected',
-  /* Neue Startseite (29.11.) */
+  /* New landing page (29.11.) */
   'Beispiel aus der App, Daten sind ausgedacht.': 'Example from the app, data is made up.',
   'Ein Team, das du einarbeitest.': 'A team you train.',
   'Fußzeile': 'Footer',
@@ -96,14 +96,14 @@ const en: Dict = {
   'Ändern': 'Edit',
   'Aktion': 'Action',
   'Freiraum': 'Autonomy',
-  /* Live-Demos (29.11.) */
+  /* Live demos (29.11.) */
   'Beispiel aus der App, Daten sind ausgedacht. Ohne Klick gibt die Demo nach ein paar Sekunden selbst frei.': 'Example from the app, data is made up. Without a click, the demo approves by itself after a few seconds.',
   'Beispiel · live': 'Example · live',
   'Demo anhalten': 'Pause demo',
   'Demo fortsetzen': 'Resume demo',
   'Freitag': 'Friday',
   'erledigt': 'done',
-  /* Funktions-Karten (29.11.) */
+  /* Feature cards (29.11.) */
   'Alle Szenen mit ausgedachten Daten. Mit „bald“ markierte Funktionen sind in Arbeit.': 'All scenes use made-up data. Features marked “soon” are in progress.',
   'und noch viiiel mehr…': 'and waaay more…',
   'Als Regel merken': 'Save as rule',
@@ -140,10 +140,10 @@ const en: Dict = {
   'Über 15 KI-Anbieter, mit Abo, API-Key oder lokal': '15+ AI providers, with a plan, API key or locally',
   'Läuft mit der KI deiner Wahl': 'Runs on the AI of your choice',
   'Was kostet Plush?': 'What does Plush cost?',
-  /* App-Abschnitte Start + Datenkarte (29.11.) */
+  /* App sections Start + data card (29.11.) */
   'verbunden': 'connected',
   'Chats': 'Chats',
-  // Startseite für alle statt nur Firmen, Alltags-Demo, Anrufe, Beta-Preis (30.11.)
+  // Landing page for everyone instead of only companies, everyday demo, calls, beta price (30.11.)
   'Anruf auf dein Handy': 'Calling your phone',
   'Brauche ich dafür technisches Wissen?': 'Do I need technical knowledge?',
   'Braucht ein Agent dein Ja und du bist unterwegs, klingelt dein Handy. Plush liest dir die Sache vor, du entscheidest per Taste.': 'If an agent needs your yes while you’re out, your phone rings. Plush reads it to you and you decide with a key press.',
@@ -178,7 +178,7 @@ const en: Dict = {
   'Absenden': 'Send',
   'Danke, ist angekommen': 'Thanks, we got it',
   'Wir melden uns per E-Mail bei dir, meist innerhalb eines Werktags.': 'We’ll get back to you by email, usually within one business day.',
-  // Hero-Demo als App-Fenster (30.11.)
+  // Hero demo as an app window (30.11.)
   'Du sagst, was zu tun ist.': 'You say what needs doing.',
   'Dein Agent erledigt es.': 'Your agent gets it done.',
   'Plush gibt dir Agenten, die wie Mitarbeiter arbeiten: Sie lesen Mails, planen Termine und kümmern sich um Verträge, privat genauso wie im Job. Bevor etwas rausgeht, fragen sie dich.': 'Plush gives you agents that work like employees: they read email, plan meetings and take care of contracts, at home as well as at work. Before anything goes out, they ask you.',

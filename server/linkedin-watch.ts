@@ -1,8 +1,8 @@
 /**
- * Aufwachen bei LinkedIn-Antworten: Für jede LinkedIn-Konto-Verbindung mit eingeschaltetem „Aufwachen“ fragt
- * Plush im eingestellten Abstand das Postfach ab und startet den gewählten Agenten mit jeder neuen Nachricht,
- * in einem eigenen Gespräch pro LinkedIn-Gespräch (wie Telegram-Chats, server/telegram.ts).
- * Eine gestoppte Verbindung (Cookie abgelaufen, Sicherheitsabfrage) wird nicht abgefragt.
+ * Wake up on LinkedIn replies: for every LinkedIn account connection with "Aufwachen" switched on,
+ * Plush polls the inbox at the set interval and starts the chosen agent with every new message,
+ * in a separate conversation per LinkedIn conversation (like Telegram chats, server/telegram.ts).
+ * A stopped connection (cookie expired, security check) is not polled.
  */
 import { db, upsert, uid, mainThread, log, type Connector, type Thread } from './store.ts';
 import { startRun } from './runtime.ts';
@@ -11,7 +11,7 @@ import { incoming, liSettings, stopConnection, LiError, type Conv, type Msg } fr
 import { t, tn } from './i18n/index.ts';
 
 const busy = new Set<string>();
-// Übersetzt erst beim Abfragen (Team-Sprache).
+// Translated only when polling (team language).
 const GONE_DE = 'Der Agent, der bei Antworten aufwachen soll, existiert nicht mehr. Wähl in den Einstellungen der Verbindung einen anderen.';
 const isLinkedIn = (c: Connector) => catalogEntry(c.catalogId)?.native === 'linkedin-session';
 
@@ -43,7 +43,7 @@ export async function pollOnce(con: Connector, now = Date.now()): Promise<number
   const s = liSettings(con);
   const agent = db.agents.find((a) => a.id === s.watch.agentId);
   if (!agent) {
-    // Agent gelöscht: sichtbar machen statt jede Minute stumm zu überspringen.
+    // Agent deleted: make it visible instead of silently skipping it every minute.
     const gone = t(GONE_DE);
     if (s.pollError !== gone) { s.pollError = gone; s.lastPoll = now; upsert('connectors', con); }
     return 0;
@@ -52,7 +52,7 @@ export async function pollOnce(con: Connector, now = Date.now()): Promise<number
   try {
     const news = await incoming(con);
     s.pollError = undefined;
-    // Mehrere neue Nachrichten in einem Gespräch: ein Lauf mit allen, sonst antwortet der Agent mehrmals hintereinander.
+    // Several new messages in one conversation: one run with all of them, otherwise the agent answers several times in a row.
     const byConv = new Map<string, { conv: Conv; msgs: Msg[] }>();
     for (const { conv, msg } of news) {
       s.seen = [...(s.seen ?? []), msg.urn].slice(-300);
@@ -62,7 +62,7 @@ export async function pollOnce(con: Connector, now = Date.now()): Promise<number
     }
     for (const { conv, msgs } of byConv.values()) {
       const last = msgs[msgs.length - 1];
-      // In Gruppengesprächen schreiben mehrere Personen: dann jeden Text mit Namen, sonst gingen Absender verloren.
+      // In group conversations several people write: then each text with a name, otherwise senders would get lost.
       const from = [...new Set(msgs.map((m) => m.from))];
       const msg = msgs.length > 1
         ? { ...last, from: from.join(', '), text: msgs.map((m) => (from.length > 1 ? `${m.from}: ${m.text}` : m.text)).join('\n\n') }
@@ -76,7 +76,7 @@ export async function pollOnce(con: Connector, now = Date.now()): Promise<number
   } catch (e: any) {
     if (e instanceof LiError && e.stops) stopConnection(con, e.message);
     s.pollError = e?.message ?? String(e);
-    // Nach „zu viele Anfragen“ eine Stunde Ruhe.
+    // After "too many requests", an hour of rest.
     if (e instanceof LiError && e.kind === 'rate') s.lastPoll = now + 60 * 60_000;
     upsert('connectors', con);
     return 0;

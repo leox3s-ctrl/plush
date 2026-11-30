@@ -9,21 +9,21 @@ import { agentPath } from './threads';
 import { inDesktop, inIOS } from './desktop';
 import { t } from './i18n';
 
-/* Die Aktionsliste der breiten Ansicht: dieselbe Liste hinter „/“ im Eingabefeld und hinter ⌘K.
-   Dazu die Bereiche der Verwaltung, damit Menü, Liste und Fenster dieselben Namen benutzen. */
+/* The action list of the wide view: the same list behind „/“ in the input field and behind ⌘K.
+   Plus the admin sections, so menu, list and window use the same names. */
 
-/** Bereiche des Einstellungen-Fensters (Adresse weiter #/verwaltung/…), in der Reihenfolge der Unterleiste.
-    Was schon im Plush-Menü oben links steht (Mitglieder, Verbindungen, Tresor, Tastenkürzel), fehlt hier absichtlich. */
+/** Sections of the settings window (address still #/verwaltung/…), in the order of the sub-bar.
+    What's already in the Plush menu at the top left (members, connections, vault, keyboard shortcuts) is left out on purpose. */
 export const VW: { g: string; items: [string, string, string][] }[] = [
   { g: t('Team'), items: [['allgemein', 'board', t('Allgemein')], ['gruppen', 'chat', t('Gruppenchats')], ['modelle', 'cpu', t('Modelle')]] },
   { g: t('Regeln'), items: [['freiraum', 'shield', t('Freiraum')], ['benachrichtigungen', 'bell', t('Benachrichtigungen')], ['daten', 'runs', t('Daten & Nutzung')]] },
   { g: t('Für mich'), items: [['profil', 'user', t('Profil')], ['darstellung', 'sun', t('Darstellung')], ...(inDesktop || inIOS ? [['desktop', 'cloud', inIOS ? t('iPhone-App') : t('Mac-App')] as [string, string, string]] : []), ...(!inIOS ? [['handy', 'phone', t('Handy verbinden')] as [string, string, string]] : []), ['claude', 'link', t('Claude verbinden')]] },
 ];
-/** Bereiche, die nur übers Plush-Menü erreichbar sind, aber trotzdem im Verwaltungsfenster aufgehen. */
+/** Sections only reachable through the Plush menu, but which still open in the admin window. */
 const VW_MENU = ['mitglieder', 'verbindungen', 'tresor'];
-/** Für die Suche im Einstellungen-Fenster: Menü-Bereiche tauchen nur als Treffer auf. */
+/** For search in the settings window: menu sections only show up as results. */
 export const VW_EXTRA: [string, string, string][] = [['mitglieder', 'user', t('Mitglieder')], ['verbindungen', 'plug', t('Verbindungen')], ['tresor', 'lock', t('Tresor')]];
-/** Suchwörter pro Bereich: was darin steht, damit die Suche auch „Telegram“ oder „Updates“ findet. */
+/** Search words per section: what's in it, so the search also finds „Telegram“ or „Updates“. */
 export const VW_WORDS: Record<string, string> = {
   allgemein: t('Firma Projekt Name Teambild Logo Updates Version aktualisieren'),
   gruppen: t('Gruppen Gruppenchat Teams Leitung'),
@@ -40,15 +40,15 @@ export const VW_WORDS: Record<string, string> = {
   verbindungen: t('Verbindungen Dienste Gmail Kalender Notion Slack Composio Mail'),
   tresor: t('Tresor Logins Passwörter Schlüssel'),
 };
-/** Die Arbeit liegt in der Seitenleiste und öffnet als eigene Seite (#/arbeit/<bereich>), nicht im Verwaltungsfenster. */
+/** Work lives in the sidebar and opens as its own page (#/arbeit/<bereich>), not in the admin window. */
 export const ARBEIT: [string, string, string][] = [['postfach', 'soft-postfach', t('Postfach')], ['aufgaben', 'soft-aufgaben', t('Aufgaben')], ['laeufe', 'soft-laeufe', t('Läufe & Statistik')], ['automationen', 'soft-automationen', t('Automationen')], ['wissen', 'soft-wissen', t('Wissen')]];
-/** Aktivität steht nicht mehr in der Seitenleiste, öffnet aber weiter als Seite (Befehlspalette, alte Links). */
+/** Activity is no longer in the sidebar, but still opens as a page (command palette, old links). */
 export const ARBEIT_IDS = new Set([...ARBEIT.map((x) => x[0]), 'aktivitaet', 'freigaben']);
 export const VW_IDS = new Set([...VW.flatMap((g) => g.items.map((x) => x[0])), ...VW_MENU]);
-/** Öffnet einen Bereich: Arbeit als Seite, alles andere im Verwaltungsfenster. */
+/** Opens a section: work as a page, everything else in the admin window. */
 export const vw = (sec: string) => go((ARBEIT_IDS.has(sec.split('/')[0]) ? 'arbeit/' : 'verwaltung/') + sec);
 
-/** Frühere Adressen führen in die Verwaltung: [Bereich, Unteradresse]. */
+/** Old addresses lead into the admin window: [section, sub-address]. */
 const SETTINGS: Record<string, string> = { team: 'allgemein', profil: 'profil', darstellung: 'darstellung', modelle: 'modelle', freiraum: 'freiraum', benachrichtigungen: 'benachrichtigungen', daten: 'daten', desktop: 'desktop' };
 export function legacyRoute(route: string, arg?: string): [string, string?] | null {
   switch (route) {
@@ -69,14 +69,14 @@ export function legacyRoute(route: string, arg?: string): [string, string?] | nu
   }
 }
 
-/* Fenster und Dialoge, die die Hülle (App.tsx) aufmacht. */
+/* Windows and dialogs that the shell (App.tsx) opens. */
 export const openKeys = () => dispatchEvent(new Event('tw:keys'));
 export const openPalette = () => dispatchEvent(new Event('tw:palette'));
 export const isLight = () => document.documentElement.dataset.theme === 'light';
-/** Hell und Dunkel direkt umschalten (System bleibt in Verwaltung → Darstellung wählbar). */
+/** Toggle light and dark directly (System can still be picked under Verwaltung → Darstellung). */
 export const toggleTheme = () => setPrefs({ theme: isLight() ? 'dark' : 'light' });
 
-/** Das gerade sichtbare Eingabefeld: ⌘K kann darüber eine Sprachnachricht starten, eine Datei wählen oder Text vorgeben. */
+/** The input field currently visible: ⌘K can start a voice message, pick a file or prefill text through it. */
 export type ComposerHook = { agent: AgentT; fill: (t: string) => void; voice: () => void; pick: () => void };
 let active: ComposerHook | null = null;
 export const setActiveComposer = (c: ComposerHook | null, prev?: ComposerHook | null) => { if (c || active === prev) active = c; };
@@ -87,7 +87,7 @@ export type ActGroup = { title: string; items: Act[] };
 
 const STL = { running: t('arbeitet'), waiting: t('braucht dich'), idle: t('bereit') };
 
-/** Alle Aktionen; agent = der Agent des offenen Chats (für Vorlagen und Details), chats = auch Chats zum Hinspringen (⌘K). */
+/** All actions; agent = the agent of the open chat (for templates and details), chats = also chats to jump to (⌘K). */
 export function actionGroups(s: State, o: { agent?: AgentT; chats?: boolean } = {}): ActGroup[] {
   const open = openAsks(s).length;
   const a = o.agent ?? active?.agent;
@@ -97,7 +97,7 @@ export function actionGroups(s: State, o: { agent?: AgentT; chats?: boolean } = 
     const agents = [...(chief ? [chief] : []), ...s.agents.filter((x) => !x.isChief)];
     const items: Act[] = agents.map((x) => { const st = statusOf(s, x.id); return { id: 'a:' + x.id, agent: x, label: x.name, sub: x.isChief ? t('Koordination') : x.role, badge: st === 'idle' ? undefined : STL[st], tone: st === 'waiting' ? 'acc' : undefined, run: () => go(agentPath(s, x.id)) }; });
     for (const g of s.groups ?? []) items.push({ id: 'g:' + g.id, icon: 'chat', label: g.title, sub: t('Gruppenchat') + ' · ' + g.members.map((m) => s.agents.find((y) => y.id === m.agentId)?.name).filter(Boolean).join(', '), run: () => go('g/' + g.id) });
-    // Eigene Gespräche mit Inhalt, damit „Chats durchsuchen“ auch Themen findet.
+    // Your own conversations with content, so „Chats durchsuchen“ also finds topics.
     for (const x of agents) for (const th of threadsOf(s, x.id)) if (!th.main && !th.routineId && s.messages.some((m) => m.agentId === x.id && threadOf(m) === th.id)) items.push({ id: 't:' + th.id, agent: x, label: th.title, sub: t('Gespräch mit {name}', { name: x.name }), run: () => go(`a/${x.id}/${th.id}`) });
     out.push({ title: t('Chats'), items });
   }
@@ -140,14 +140,14 @@ export function actionGroups(s: State, o: { agent?: AgentT; chats?: boolean } = 
   return out;
 }
 
-/** Filtert nach Text (Name und Beschreibung). */
+/** Filters by text (name and description). */
 export function filterGroups(groups: ActGroup[], q: string): ActGroup[] {
   const t = q.trim().toLowerCase();
   if (!t) return groups;
   return groups.map((g) => ({ ...g, items: g.items.filter((x) => (x.label + ' ' + (x.sub ?? '')).toLowerCase().includes(t)) })).filter((g) => g.items.length);
 }
 
-/** Die Liste selbst: Gruppen mit Überschrift, eine Zeile je Aktion. idx zählt über alle Gruppen. */
+/** The list itself: groups with a heading, one row per action. idx counts across all groups. */
 export function ActionList({ groups, idx, setIdx, pick, foot }: { groups: ActGroup[]; idx: number; setIdx: (i: number) => void; pick: (a: Act) => void; foot?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { box.current?.querySelector('.g2-opt.on')?.scrollIntoView({ block: 'nearest' }); }, [idx]);

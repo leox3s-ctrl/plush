@@ -12,13 +12,13 @@ import { agentPath } from './threads';
 import { lookOf, modelName, clockS } from './shell';
 import { t, tn, locale } from './i18n';
 
-/* Das Eingabefeld als Zentrale (breite Ansicht): @ für Agenten, / für Aktionen, Büroklammer für Dateien und Dienste,
-   Chips für Empfänger, Freiraum und Modell. Arbeitet der Agent, läuft ein feiner Rand ums Feld; wartet eine Freigabe,
-   wird das Feld zur Freigabe. Gleich im Chat und auf der Startseite. */
+/* The input field as the hub (wide view): @ for agents, / for actions, paper clip for files and services,
+   chips for recipients, Freiraum and model. While the agent works, a fine border runs around the field; when an approval is waiting,
+   the field turns into the approval. Same in the chat and on the home page. */
 
 export type G2ComposerProps = {
   s: State;
-  /** Empfänger: im Chat der Agent des Chats, auf der Startseite der gewählte (Standard: Koordination). */
+  /** Recipient: in a chat the chat's agent, on the home page the chosen one (default: coordinator). */
   agent: AgentT;
   mode: 'chat' | 'home';
   busy?: boolean;
@@ -28,11 +28,11 @@ export type G2ComposerProps = {
   run?: RunT;
   api?: RefObject<ComposerApi | null>;
   onSend: (text: string, files: string[], voice?: Voice) => Promise<unknown>;
-  /** Startseite: anderer Empfänger (null = zurück zur Koordination). */
+  /** Home page: a different recipient (null = back to the coordinator). */
   onTarget?: (id: string | null) => void;
-  /** Startseite: mehrere Agenten mit @ gewählt → Gruppenchat mit ihnen anlegen. */
+  /** Home page: several agents picked with @ → create a group chat with them. */
   onGroup?: (ids: string[], text: string) => void;
-  /** Chat: vorbereitete Antwort auf eine Nachricht (steht über dem Feld, geht mit dem nächsten Senden raus). */
+  /** Chat: a prepared reply to a message (sits above the field, goes out with the next send). */
   reply?: ReplyT | null;
   clearReply?: () => void;
 };
@@ -47,7 +47,7 @@ function useTick(on: boolean) {
   return on ? n : Date.now();
 }
 
-/** Feiner Rand in der Akzentfarbe, der ums Feld läuft. Bei „Bewegung: Ruhig“ steht der Rand still. */
+/** Fine border in the accent colour that runs around the field. With „Bewegung: Ruhig“ the border stands still. */
 function Trace({ host, on }: { host: RefObject<HTMLDivElement | null>; on: boolean }) {
   const svg = useRef<SVGSVGElement>(null);
   const rect = useRef<SVGRectElement>(null);
@@ -83,13 +83,13 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   const [pop, setPop] = useState<Pop | null>(null);
   const [idx, setIdx] = useState(0);
   const [menu, setMenu] = useState<Menu>(null);
-  /* Modell-Menü in zwei Stufen: erst der Anbieter, dann seine Modelle. null = Anbieter-Liste. */
+  /* Model menu in two steps: first the provider, then its models. null = provider list. */
   const [mProv, setMProv] = useState<string | null>(null);
   useEffect(() => { if (menu !== 'model') setMProv(null); }, [menu]);
   const [live, setLive] = useState(false);
   const [askI, setAskI] = useState(0);
   const [drag, setDrag] = useState(false);
-  /** Startseite: mit @ gewählte Agenten. Einer = Empfänger, mehrere = Gruppenchat. */
+  /** Home page: agents picked with @. One = recipient, several = group chat. */
   const [tags, setTags] = useState<string[]>([]);
   const att = useAttach(agent.id);
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -97,7 +97,7 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   const wrap = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const now = useTick(busyHere && !!run);
-  // Wechselt der Empfänger, liegen hochgeladene Dateien beim alten Agenten: verwerfen.
+  // If the recipient changes, uploaded files belong to the old agent: discard them.
   const firstAgent = useRef(agent.id);
   useEffect(() => { if (firstAgent.current !== agent.id) { firstAgent.current = agent.id; att.reset(); } }, [agent.id]);
   useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = Math.min(e.scrollHeight, 200) + 'px'; } }, [text]);
@@ -107,8 +107,8 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   useEffect(() => { if (askI >= asks.length && asks.length) setAskI(asks.length - 1); }, [asks.length]);
   const working = busyHere && !!run && !ask;
 
-  /* ---------- Sprachnachricht ---------- */
-  // Zwei Bilder warten: das Feld kommt erst zurück, wenn die Aufnahmeleiste weg ist.
+  /* ---------- voice message ---------- */
+  // Wait two frames: the field only comes back once the recording bar is gone.
   const intoField = (txt: string) => { setText((x) => (x ? x.replace(/\s*$/, ' ') : '') + txt); requestAnimationFrame(() => requestAnimationFrame(() => ta.current?.focus())); };
   const voiceDone = (sendIt: boolean) => vr.finish(sendIt, async (v) => {
     if (!sendIt || !v.path) return intoField(v.text);
@@ -117,11 +117,11 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   });
   const vr = useRecorder(agent.id, () => void voiceDone(false), () => void voiceDone(!busy));
 
-  /* ---------- Senden ---------- */
+  /* ---------- sending ---------- */
   const closeAll = () => { setPop(null); setMenu(null); };
   const send = async (txt = text) => {
     const body = txt.trim();
-    // Wartet hier eine Anfrage: leer + Enter gibt frei; Text ist bei Fragen die Antwort, sonst ein Änderungswunsch.
+    // If a request is waiting here: empty + Enter approves; for questions the text is the answer, otherwise a change request.
     if (ask) {
       if (!body) { if (ask.kind !== 'question') void decideApproval(ask, 'approve'); else ta.current?.focus(); return; }
       const r = await decideApproval(ask, ask.kind === 'question' ? 'approve' : 'deny', body);
@@ -131,10 +131,10 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
     if (!body) return;
     if (home && tags.length > 1) { onGroup?.(tags, body); return; }
     if (att.loading || vr.busy) { toast(vr.busy ? t('Die Sprachnachricht wird noch verschriftet.') : t('Warte kurz, die Datei lädt noch hoch.')); return; }
-    // Arbeitet der Agent in diesem Chat: nachsteuern statt warten. Die Anweisung geht in den laufenden Auftrag.
+    // If the agent is working in this chat: steer instead of waiting. The instruction goes into the running job.
     if (busyHere) {
       if (att.files.length) { toast(t('Dateien gehen erst mit dem nächsten Auftrag mit. Schick sie, sobald er fertig ist.')); return; }
-      // Eine vorbereitete Antwort geht als Zitat mit, damit der Agent weiß, worauf sich das bezieht.
+      // A prepared reply goes along as a quote so the agent knows what it refers to.
       const r = await act(call<{ how?: string }>('POST', `/agents/${agent.id}/instruct`, { text: reply ? `${reply.who === 'Du' ? t('Zu meiner Nachricht: „{text}“', { text: reply.text }) : t('Zu deiner Nachricht: „{text}“', { text: reply.text })}\n\n${body}` : body }));
       if (r) { setText(''); clearReply?.(); toast(r.how === 'live' ? t('{name} liest es beim nächsten Schritt.', { name: agent.name }) : t('Kommt dran, sobald {name} fertig ist.', { name: agent.name })); }
       return;
@@ -145,25 +145,25 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   };
   const stop = () => act(call<{ dropped: number }>('POST', `/agents/${agent.id}/stop`)).then((r) => { if (r) toast(r.dropped ? tn(r.dropped, 'Angehalten. {n} wartender Auftrag verworfen.', 'Angehalten. {n} wartende Aufträge verworfen.') : t('{name} ist angehalten.', { name: agent.name })); });
 
-  /* ---------- Schnittstellen nach außen ---------- */
+  /* ---------- interfaces to the outside ---------- */
   if (api) (api as { current: ComposerApi | null }).current = { fill: (x) => { setText(x); ta.current?.focus(); }, send: (x) => void send(x), upload: att.upload, drag: setDrag, focus: () => ta.current?.focus() };
   const hook = useRef<ComposerHook | null>(null);
   useEffect(() => {
     const h: ComposerHook = { agent, fill: (t) => { setText(t); requestAnimationFrame(() => { const e = ta.current; if (e) { e.focus(); e.setSelectionRange(t.length, t.length); } }); }, voice: () => void vr.start(), pick: () => picker.current?.click() };
-    // Die Chatliste unter einem offenen Chat (App.tsx, .m-under) ist nicht das Feld, in das Befehle schreiben sollen.
+    // The chat list under an open chat (App.tsx, .m-under) is not the field commands should write into.
     if (wrap.current?.closest('.m-under')) return;
     setActiveComposer(h);
     const prev = hook.current; hook.current = h;
     return () => setActiveComposer(null, h ?? prev);
   });
-  // Klick daneben schließt Menüs und Listen.
+  // A click outside closes menus and lists.
   useEffect(() => {
     if (!pop && !menu) return;
     const f = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) closeAll(); };
     addEventListener('mousedown', f); return () => removeEventListener('mousedown', f);
   }, [!!pop, menu]);
 
-  /* ---------- @ und / ---------- */
+  /* ---------- @ and / ---------- */
   const scan = (v: string, caret: number) => {
     const before = v.slice(0, caret);
     const at = before.match(/(?:^|\s)@([\p{L}\p{N}_-]{0,24})$/u);
@@ -176,13 +176,13 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
     if (!pop) return;
     const caret = ta.current?.selectionStart ?? text.length;
     if (home) {
-      // Startseite: das @ verschwindet aus dem Text, der Agent wird Empfänger (mehrere = Gruppenchat).
+      // Home page: the @ disappears from the text, the agent becomes the recipient (several = group chat).
       const next = (text.slice(0, pop.start) + text.slice(caret)).replace(/\s{2,}/g, ' ');
       setText(next.trimStart());
       const list = tags.includes(a.id) ? tags : [...tags, a.id];
       setTags(list); onTarget?.(list[0]);
     } else {
-      // Im Chat: @Name holt den Kollegen dazu, wie bisher.
+      // In a chat: @Name brings the colleague in, as before.
       const ins = `@${a.name} `;
       const next = text.slice(0, pop.start) + ins + text.slice(caret);
       setText(next);
@@ -209,13 +209,13 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
     x.run();
   };
 
-  /* ---------- Büroklammer: Datei und Dienste ---------- */
+  /* ---------- paper clip: file and services ---------- */
   const admin = s.me?.role !== 'member';
   const conns = [...s.connectors].sort((a, b) => Number((a.status ?? 'ready') !== 'ready') - Number((b.status ?? 'ready') !== 'ready'));
   const toggleConn = (id: string) => act(call('PATCH', `/agents/${agent.id}`, { connectors: agent.connectors.includes(id) ? agent.connectors.filter((x) => x !== id) : [...agent.connectors, id] }));
 
-  /* ---------- Darstellung ---------- */
-  // iPhone: kurzer Platzhalter, der Rest steht in den Fenstern zu @ und /.
+  /* ---------- rendering ---------- */
+  // iPhone: short placeholder, the rest is in the @ and / windows.
   const slim = useNarrow();
   const tagged = tags.map((id) => s.agents.find((a) => a.id === id)).filter((a): a is AgentT => !!a);
   const placeholder = ask ? (ask.kind === 'question' ? (ask.options?.length ? t('Oder eigene Antwort schreiben …') : t('Antwort an {name} …', { name: agent.name })) : t('Oder sag {name}, was anders sein soll …', { name: agent.name }))
@@ -234,7 +234,7 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
   const chip = (id: Exclude<Menu, null>, body: ReactNode, title: string, disabled?: boolean) => (
     <button className={'g2-chip' + (menu === id ? ' on' : '')} title={title} disabled={disabled} aria-haspopup="menu" aria-expanded={menu === id} onClick={() => { setPop(null); setMenu(menu === id ? null : id); }}>{body}<Icon n="chev" size={12} /></button>
   );
-  // Menü an den freien Platz im Fenster anpassen: zur Seite mit mehr Platz öffnen und Höhe begrenzen.
+  // Fit the menu to the free space in the window: open towards the side with more room and limit the height.
   const fitMenu = (el: HTMLDivElement | null) => {
     const box = el?.parentElement;
     if (!el || !box) return;
@@ -243,7 +243,7 @@ export function G2Composer({ s, agent, mode, busy = false, busyHere = false, els
     const down = home ? below >= 260 || below >= above : above < 260 && below > above;
     el.style.top = down ? 'calc(100% + 8px)' : 'auto';
     el.style.bottom = down ? 'auto' : 'calc(100% + 8px)';
-    // Lange Listen (Modelle mehrerer Anbieter) dürfen den freien Platz nutzen; das Gewählte ist beim Öffnen zu sehen.
+    // Long lists (models from several providers) may use the free space; the selected item is visible on opening.
     const cap = el.classList.contains('tall') ? 640 : 420;
     el.style.maxHeight = Math.max(160, Math.min(cap, (down ? below : above) - 8)) + 'px';
     const sel = el.querySelector<HTMLElement>('.g2-mi.sel');

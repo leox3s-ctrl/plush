@@ -1,7 +1,7 @@
-/* Plush · Aurora. Fast schwarz und flach, feine Linien, Tabellen statt Karten, runde Pastell-Gesichter.
-   Farbe hat eine Bedeutung: Gelb = arbeitet, Orange = braucht dich, Rot = blockiert, Grau = bereit.
-   Die Hülle der breiten Ansicht steht jetzt in g2.css; hier bleiben Farben, Gesichter, Tabellen und Knöpfe,
-   die die Seiten (Verwaltung) und die schmale Ansicht weiter benutzen. */
+/* Plush · Aurora. Almost black and flat, fine lines, tables instead of cards, round pastel faces.
+   Colour has a meaning: yellow = working, orange = needs you, red = blocked, grey = ready.
+   The shell of the wide view now lives in g2.css; what stays here are the colours, faces, tables and buttons
+   that the pages (Verwaltung) and the narrow view still use. */
 
 :root:not([data-theme='light']) {
   --frame: #000000; --bg: #090909; --side: #000000; --card: #111111; --card2: #151515; --card3: #1c1c1c; --field: #0f0f0f;
@@ -23,7 +23,7 @@
   --num: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* ---------------- Gesichter ---------------- */
+/* ---------------- Faces ---------------- */
 .bot { --f: #b9b9b9; --f-hi: #f1f1f1; --f-lo: #7d7d7d; }
 .bot.face-sun, .bot.face-amber { --f: #f4cf5f; --f-hi: #fff4bd; --f-lo: #d39b2a; }
 .bot.face-sky, .bot.face-teal { --f: #8ccdee; --f-hi: #e3f6ff; --f-lo: #4f97c4; }
@@ -45,7 +45,7 @@
 .bot.is-chief .ball { filter: drop-shadow(0 0 calc(var(--s) * 0.12) rgba(244, 207, 95, 0.45)) drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.4)); }
 .agent:not(.msg):hover .bot .part { transform: none; }
 
-/* ---------------- Zustände ---------------- */
+/* ---------------- States ---------------- */
 .au-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); display: inline-block; flex: none; }
 .au-dot.ok { background: #6fcf97; }
 .au-dot.bad { background: var(--bad); }
@@ -73,7 +73,7 @@
 .au-link { color: var(--mut); font-size: 12.5px; }
 .au-link:hover { color: var(--fg); }
 
-/* ---------------- Seiten und Tabellen ---------------- */
+/* ---------------- Pages and tables ---------------- */
 .au-page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 30px 40px 48px; display: flex; flex-direction: column; gap: 18px; }
 .au-head { display: flex; align-items: flex-end; gap: 10px; }
 .au-head h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.025em; }
@@ -120,7 +120,7 @@
 .au-filter button:hover { color: var(--fg); }
 .au-filter button[aria-pressed='true'] { color: var(--fg); background: var(--sel); box-shadow: inset 0 0 0 1px var(--line2); }
 
-/* Buttons im ganzen Look: flach, feine helle Kante, kein Glutlicht. Der wichtigste Knopf ist hell. */
+/* Buttons across the whole look: flat, a fine light edge, no glow. The most important button is light. */
 :root:not([data-theme='light']) body .btn {
   background: var(--raised); border: 1px solid rgba(255, 255, 255, 0.11); color: var(--fg); font-weight: 500; letter-spacing: -0.01em; filter: none; transition: background 0.12s, border-color 0.12s;
 }
@@ -144,7 +144,7 @@
 @media (prefers-reduced-motion: reduce) { .au-state .au-dot { animation: none !important; } }
 :root[data-motion='calm'] .au-state .au-dot { animation: none !important; }
 
-/* Aufgaben: Löschen pro Zeile, erst beim Überfahren sichtbar */
+/* Tasks: delete per row, only visible on hover */
 .au-row-del { width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 8px; color: var(--dim); opacity: 0; transition: opacity .12s, background .12s, color .12s; }
 .au-table tr:hover .au-row-del, .au-row-del:focus-visible { opacity: 1; }
 .au-row-del:hover { background: rgba(240, 92, 92, 0.1); color: var(--bad, #e5534b); }

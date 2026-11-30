@@ -1,13 +1,13 @@
-//! Native Mitteilungen mit Knöpfen (UNUserNotificationCenter).
+//! Native notifications with buttons (UNUserNotificationCenter).
 //!
-//! Das Mitteilungs-Plugin von Tauri kann auf dem Mac keine Knöpfe, deshalb geht das hier direkt über das
-//! Framework. Es funktioniert nur in der gebauten App (.app-Bundle): Ohne Bundle wirft macOS beim Zugriff
-//! auf das Mitteilungszentrum. Dann fällt `notify` in lib.rs auf das Plugin ohne Knöpfe zurück.
+//! Tauri's notification plugin can't do buttons on the Mac, so this goes straight through the
+//! framework. It only works in the built app (.app bundle): without a bundle macOS throws when accessing
+//! the notification center. In that case `notify` in lib.rs falls back to the plugin without buttons.
 //!
-//! Ablauf: Die Seite im Menüleisten-Fenster meldet eine neue Freigabe mit Knöpfen. Klickt man einen Knopf,
-//! landet die Antwort in einer Warteschlange, und das Menüleisten-Fenster bekommt das Ereignis
-//! `tw-desk-action`. Die Seite holt die Antworten mit `take_actions` ab und schickt sie mit ihrer eigenen
-//! Anmeldung an den Server. Die App selbst kennt keine Zugangsdaten.
+//! Flow: the page in the menu bar window reports a new approval with buttons. When you click a button,
+//! the answer goes into a queue, and the menu bar window gets the event
+//! `tw-desk-action`. The page fetches the answers with `take_actions` and sends them to the server with
+//! its own sign-in. The app itself never knows any credentials.
 
 use block2::RcBlock;
 use objc2::{define_class, msg_send, rc::Retained, runtime::Bool, sel, AllocAnyThread};
@@ -26,20 +26,20 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
-/// Knöpfe einer Mitteilung, so wie die Seite sie schickt.
+/// A notification's buttons, as the page sends them.
 #[derive(Deserialize, Clone, Default, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Buttons {
-    /// Beschriftung des Ja-Knopfs (Verb der Freigabe, etwa „Freigeben“). Fehlt sie, gibt es keinen.
+    /// Label of the yes button (the approval's verb, e.g. "Freigeben"). If missing, there is no yes button.
     pub approve: Option<String>,
     pub deny: bool,
-    /// Antwortvorschläge einer Frage, je ein Knopf.
+    /// Suggested answers to a question, one button each.
     pub options: Vec<String>,
-    /// Freitext-Antwort direkt in der Mitteilung.
+    /// Free-text reply right in the notification.
     pub reply: bool,
 }
 
-/// Ein geklickter Knopf, abgeholt von der Seite mit `take_actions`.
+/// A clicked button, fetched by the page with `take_actions`.
 #[derive(Serialize, Clone)]
 pub struct Action {
     pub id: String,
@@ -50,12 +50,12 @@ pub struct Action {
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static QUEUE: Mutex<Vec<Action>> = Mutex::new(Vec::new());
-/// Alle bisher angemeldeten Knopf-Kombinationen. macOS kennt nur die ganze Liste, also wächst sie mit.
+/// All button combinations registered so far. macOS only takes the whole list, so it keeps growing.
 static CATEGORIES: Mutex<BTreeMap<String, Buttons>> = Mutex::new(BTreeMap::new());
 
 const MAX_OPTIONS: usize = 4;
 
-/// Nur in einem .app-Bundle gibt es das Mitteilungszentrum.
+/// The notification center only exists inside an .app bundle.
 pub fn available() -> bool {
     static OK: OnceLock<bool> = OnceLock::new();
     *OK.get_or_init(|| NSBundle::mainBundle().bundlePath().to_string().ends_with(".app"))
@@ -69,7 +69,7 @@ define_class!(
     unsafe impl NSObjectProtocol for Delegate {}
 
     unsafe impl UNUserNotificationCenterDelegate for Delegate {
-        /// Auch zeigen, wenn Plush gerade vorn ist.
+        /// Show it even when Plush is in front.
         #[unsafe(method(userNotificationCenter:willPresentNotification:withCompletionHandler:))]
         fn will_present(
             &self,
@@ -96,7 +96,7 @@ define_class!(
     }
 );
 
-/// Beim Start: Delegate setzen (auch für Klicks, die Plush erst starten) und um Erlaubnis bitten.
+/// On launch: set the delegate (also for clicks that launch Plush) and ask for permission.
 pub fn init(app: &AppHandle) {
     if !available() {
         return;
@@ -105,7 +105,7 @@ pub fn init(app: &AppHandle) {
     let center = UNUserNotificationCenter::currentNotificationCenter();
     let delegate: Retained<Delegate> = unsafe { msg_send![Delegate::alloc(), init] };
     center.setDelegate(Some(objc2::runtime::ProtocolObject::from_ref(&*delegate)));
-    // Die Eigenschaft ist schwach: Der Delegate muss so lange leben wie die App.
+    // The property is weak: the delegate has to live as long as the app.
     std::mem::forget(delegate);
     let opts = UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound | UNAuthorizationOptions::Badge;
     center.requestAuthorizationWithOptions_completionHandler(
@@ -149,7 +149,7 @@ fn build_category(key: &str, b: &Buttons) -> Retained<UNNotificationCategory> {
         actions.push(UNNotificationAction::actionWithIdentifier_title_options(&NSString::from_str("approve"), &NSString::from_str(a), none));
     }
     for o in &b.options {
-        // Die Antwort steckt in der Kennung, damit sie auch nach einem Neustart noch ankommt.
+        // The answer is encoded in the identifier so it still arrives after a restart.
         actions.push(UNNotificationAction::actionWithIdentifier_title_options(&NSString::from_str(&format!("opt:{o}")), &NSString::from_str(o), none));
     }
     if b.reply {
@@ -173,7 +173,7 @@ fn build_category(key: &str, b: &Buttons) -> Retained<UNNotificationCategory> {
     )
 }
 
-/// Mitteilung zeigen. `id` ist die Freigabe-ID (damit sie sich später wieder entfernen lässt).
+/// Show a notification. `id` is the approval ID (so it can be removed later).
 pub fn show(id: &str, title: &str, body: &str, buttons: Option<Buttons>) {
     let center = UNUserNotificationCenter::currentNotificationCenter();
     let content = UNMutableNotificationContent::new();
@@ -211,7 +211,7 @@ pub fn show(id: &str, title: &str, body: &str, buttons: Option<Buttons>) {
         );
     };
     if fresh {
-        // Neue Knöpfe erst anmelden lassen, sonst kommt die erste Mitteilung manchmal ohne.
+        // Let new buttons register first, otherwise the first notification sometimes arrives without them.
         let c2 = center.clone();
         center.getNotificationCategoriesWithCompletionHandler(&RcBlock::new(move |_| add(&c2, &req)));
     } else {
@@ -219,7 +219,7 @@ pub fn show(id: &str, title: &str, body: &str, buttons: Option<Buttons>) {
     }
 }
 
-/// Mitteilungen zu Freigaben entfernen, die inzwischen erledigt sind (etwa im Hauptfenster).
+/// Remove notifications for approvals that have been handled in the meantime (e.g. in the main window).
 pub fn clear(ids: &[String]) {
     if ids.is_empty() {
         return;
@@ -231,7 +231,7 @@ pub fn clear(ids: &[String]) {
     center.removePendingNotificationRequestsWithIdentifiers(&arr);
 }
 
-/// Beim Trennen: alle Mitteilungen dieses Servers weg.
+/// On disconnect: clear all notifications from this server.
 pub fn clear_all() {
     let center = UNUserNotificationCenter::currentNotificationCenter();
     center.removeAllDeliveredNotifications();
@@ -255,7 +255,7 @@ fn handle_response(r: &UNNotificationResponse) {
         "approve" => Some(("approve", None)),
         "deny" => Some(("deny", None)),
         "reply" => {
-            // UNTextInputNotificationResponse: nur dann gibt es userText.
+            // UNTextInputNotificationResponse: only then is there a userText.
             let has: bool = unsafe { msg_send![r, respondsToSelector: sel!(userText)] };
             let text = if has { unsafe { msg_send![r, userText] } } else { None::<Retained<NSString>> };
             let text = text.map(|t| t.to_string()).filter(|t| !t.trim().is_empty());
@@ -272,7 +272,7 @@ fn handle_response(r: &UNNotificationResponse) {
             let _ = w.eval("dispatchEvent(new Event('tw-desk-action'))");
         }
     } else if action == default {
-        // Klick auf die Mitteilung selbst: Menüleisten-Fenster mit der Karte öffnen.
+        // Click on the notification itself: open the menu bar window with the card.
         let h = app.clone();
         let _ = app.run_on_main_thread(move || crate::show_tray(&h));
     }

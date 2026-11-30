@@ -1,7 +1,7 @@
 import UIKit
 import UserNotifications
 
-/// Befehle der Web-App (web/src/desktop.ts). Dieselben Namen wie in der Mac-App, damit web/src/native-sync.ts für beide gilt.
+/// Commands from the web app (web/src/desktop.ts). Same names as in the Mac app, so web/src/native-sync.ts works for both.
 @MainActor
 enum Bridge {
     static func handle(_ cmd: String, _ a: [String: Any]) async throws -> Any? {
@@ -29,7 +29,7 @@ enum Bridge {
             m.setChrome(top: a["top"] as? String, bottom: a["bottom"] as? String)
             return nil
         case "haptic":
-            // Kurzes Antippen, z. B. wenn eine Nachricht weit genug zum Antworten gewischt ist (web/src/chat.tsx).
+            // Short haptic tap, e.g. when a message has been swiped far enough to reply (web/src/chat.tsx).
             let g = UIImpactFeedbackGenerator(style: (a["style"] as? String) == "light" ? .light : .medium)
             g.impactOccurred()
             return nil
@@ -37,7 +37,7 @@ enum Bridge {
             if let r = a["route"] as? String { m.web.navigate(r) }
             return nil
 
-        // Einstellungen → iPhone-App (web/src/settings.tsx, DesktopSection)
+        // Settings → iPhone app (web/src/settings.tsx, DesktopSection)
         case "get_status":
             return [
                 "server": m.server?.absoluteString as Any? ?? NSNull(),

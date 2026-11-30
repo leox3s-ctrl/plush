@@ -1,6 +1,6 @@
 import type { Dict } from '../../../web/src/i18n/core.ts';
 
-/** Englisch für Selbst-Hosten (server/selfhost.ts, Wege in server/index.ts, Update). */
+/** English for self-hosting (server/selfhost.ts, routes in server/index.ts, update). */
 const en: Dict = {
   'Diese E-Mail-Adresse wird nicht akzeptiert.': 'This email address isn’t accepted.',
   'Das Passwort braucht mindestens {n} Zeichen.': 'The password needs at least {n} characters.',

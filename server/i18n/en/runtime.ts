@@ -1,8 +1,8 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/runtime.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/runtime.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
-  // Fehler vom Modell-Anbieter (ERR)
+  // Errors from the model provider (ERR)
   'Die Anmeldung bei Claude ist fehlgeschlagen. Prüfe unter „Modelle“, ob dein Abo oder dein API-Key verbunden ist.': 'Signing in to Claude failed. Check under "Models" whether your subscription or API key is connected.',
   'Dein Konto hat kein Guthaben oder das Abo ist nicht aktiv.': 'Your account has no credit or the subscription isn\'t active.',
   'Das Nutzungslimit ist gerade erreicht. Versuch es später noch einmal.': 'The usage limit has been reached. Try again later.',
@@ -12,7 +12,7 @@ const en: Dict = {
   'Keine Antwort erhalten.': 'No response received.',
   'Keine Antwort innerhalb von {n} Sekunden. Ist der Dienst erreichbar?': 'No response within {n} seconds. Is the service reachable?',
   'Die Shell-Sandbox läuft auf diesem Rechner nicht, deshalb führt dieser Agent keine Befehle aus. Unter Linux: sudo apt install bubblewrap socat. Oder nimm dem Agenten die Shell weg.': 'The shell sandbox doesn\'t run on this machine, so this agent won\'t run commands. On Linux: sudo apt install bubblewrap socat. Or take the shell away from the agent.',
-  // Schritte
+  // Steps
   'Sucht im Web: {q}': 'Searches the web: {q}',
   'Liest {name}': 'Reads {name}',
   'Schreibt {name}': 'Writes {name}',
@@ -61,7 +61,7 @@ const en: Dict = {
   'Löscht eine geplante Nachricht': 'Deletes a scheduled message',
   'Sieht geplante Nachrichten durch': 'Looks through scheduled messages',
   'Ruft dich an': 'Calls you',
-  // Freigaben und Aktivität
+  // Approvals and activity
   'fragt: {title}': 'asks: {title}',
   'braucht ein Ja: {title}': 'needs your OK: {title}',
   'Freiraum „Freie Hand“': 'Autonomy "Free hand"',
@@ -103,7 +103,7 @@ const en: Dict = {
   '1 wartender Auftrag verworfen': '1 waiting task dropped',
   '{n} wartende Aufträge verworfen': '{n} waiting tasks dropped',
   'Senden': 'Send',
-  // Läufe
+  // Runs
   'Älterer Verlauf zusammengefasst, damit jede Nachricht schlank bleibt. Das Wichtigste bleibt im Gedächtnis.': 'Older history summarized to keep every message lean. The important parts are remembered.',
   'Fehler: {msg}': 'Error: {msg}',
   'Plush-Werkzeuge': 'Plush tools',

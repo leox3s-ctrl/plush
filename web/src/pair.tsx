@@ -1,7 +1,7 @@
 /**
- * Einstellungen → Handy verbinden: QR-Code mit Server-Adresse und Einmal-Code (server/pair.ts).
- * Die iPhone-App scannt ihn (oder die Kamera-App öffnet teamwerk://connect …), übernimmt die Adresse
- * und meldet sich mit dem Code an. Der Code gilt 5 Minuten und nur einmal; danach holt die Seite von selbst einen neuen.
+ * Settings → Connect phone: QR code with the server address and a one-time code (server/pair.ts).
+ * The iPhone app scans it (or the camera app opens teamwerk://connect …), takes over the address
+ * and signs in with the code. The code is valid for 5 minutes and only once; after that the page fetches a new one by itself.
  */
 import { useEffect, useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
@@ -12,7 +12,7 @@ import './pair.css';
 
 type Pair = { code: string; expiresAt: number; login: boolean };
 
-/** QR-Code als SVG-Pfad: ein Rechteck pro dunklem Modul, dazu 4 Module Ruhezone. */
+/** QR code as an SVG path: one rectangle per dark module, plus a 4-module quiet zone. */
 function QR({ text, size = 220 }: { text: string; size?: number }) {
   const { d, n } = useMemo(() => {
     const q = qrcode(0, 'M');
@@ -34,7 +34,7 @@ function QR({ text, size = 220 }: { text: string; size?: number }) {
 const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 
 type Device = { name: string; at: number };
-/** Text mit <b> aus dem Wörterbuch in JSX zerlegen: die Wortstellung ist je Sprache anders. */
+/** Split text with <b> from the dictionary into JSX: word order differs per language. */
 const rich = (s: string) => s.split(/(<b>.*?<\/b>)/).map((p, i) => { const m = p.match(/^<b>(.*)<\/b>$/); return m ? <b key={i}>{m[1]}</b> : p; });
 const when = (ts: number) => { const d = new Date(ts), now = new Date(); const hm = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === now.toDateString() ? t('heute {time}', { time: hm }) : `${d.toLocaleDateString(locale, { day: 'numeric', month: 'short' })}, ${hm}`; };
 
@@ -43,11 +43,11 @@ export function PairSection() {
   const [err, setErr] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [devices, setDevices] = useState<Device[]>([]);
-  /** Seit wann dieser Code gezeigt wird: verbindet sich danach ein Gerät, zeigt die Seite die Bestätigung. */
+  /** Since when this code has been shown: if a device connects after that, the page shows the confirmation. */
   const [since, setSince] = useState(Date.now());
   const [done, setDone] = useState<Device | null>(null);
   const fetchCode = () => { setErr(null); setDone(null); setSince(Date.now()); call<Pair>('POST', '/pair').then(setP, (e) => setErr(e.message)); };
-  // Solange die Seite offen ist, alle 2,5 Sekunden nachsehen, ob sich ein Handy verbunden hat.
+  // While the page is open, check every 2.5 seconds whether a phone has connected.
   useEffect(() => {
     let stop = false;
     const poll = () => call<{ devices: Device[] }>('GET', '/pairing').then((r) => { if (stop) return; setDevices(r.devices); const fresh = r.devices.find((d) => d.at >= since - 1000); if (fresh) setDone(fresh); }, () => {});
@@ -57,7 +57,7 @@ export function PairSection() {
   }, [since]);
   useEffect(fetchCode, []);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  // Abgelaufen: still einen neuen holen, solange die Seite offen ist.
+  // Expired: quietly fetch a new one while the page is open.
   useEffect(() => { if (p && !done && now > p.expiresAt) fetchCode(); }, [p, now > (p?.expiresAt ?? Infinity)]);
   const left = p ? Math.max(0, Math.round((p.expiresAt - now) / 1000)) : 0;
   const link = p ? `teamwerk://connect?server=${encodeURIComponent(location.origin)}&code=${encodeURIComponent(p.code)}` : '';

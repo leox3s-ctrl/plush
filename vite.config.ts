@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const page = (f: string) => fileURLToPath(new URL(f, import.meta.url));
 
-/** Im Vite-Dev-Server liegt die App wie in Produktion unter /app. */
+/** In the Vite dev server the app sits under /app, just like in production. */
 const appRoute = (): Plugin => ({
   name: 'teamwerk-app-route',
   configureServer(s) { s.middlewares.use((req, _res, next) => { if (req.url && /^\/app(\/|\?|#|$)/.test(req.url)) req.url = '/app.html' + req.url.replace(/^\/app\/?/, '').replace(/^(?=[^?#])/, '?'); next(); }); },
@@ -18,7 +18,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    // Zwei Seiten: die öffentliche Startseite (index.html, unter /) und die App (app.html, unter /app).
+    // Two pages: the public landing page (index.html, under /) and the app (app.html, under /app).
     rollupOptions: { input: { index: page('web/index.html'), app: page('web/app.html') } },
   },
   // ws: the live view of an agent's computer is a WebSocket under /api.

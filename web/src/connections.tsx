@@ -18,7 +18,7 @@ const AREA: Record<string, [string, string]> = {
   'Design & Video': ['violet', 'spark'], 'Website & Shop': ['teal', 'globe'], 'Meetings': ['sky', 'mic'],
   'Automatisierung': ['ember', 'shuffle'], 'Reisen & Alltag': ['teal', 'sun'], 'Gesundheit & Sport': ['lime', 'clock'],
 };
-/* Der Server liefert die Bereiche je nach Sprache deutsch oder englisch: beide Schreibweisen finden. */
+/* The server delivers the areas in German or English depending on the language: match both spellings. */
 const AREA_ANY: Record<string, [string, string]> = { ...AREA, ...Object.fromEntries(Object.entries(AREA).map(([k, v]) => [t(k), v])) };
 export const area = (cat?: string) => AREA_ANY[cat ?? ''] ?? ['slate', 'plug'];
 const initials = (n: string) => n.replace(/[^A-Za-zÄÖÜäöü0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || n.slice(0, 2);
@@ -30,15 +30,15 @@ export function Glyph({ name, tone, logo }: { name: string; tone: string; logo?:
   return <span className={`cx-glyph c-${tone}`} aria-hidden="true">{initials(name)}</span>;
 }
 const ready = (c: ConnectorT) => (c.status ?? 'ready') === 'ready';
-/** Kann die Anmeldung direkt als Popup starten? Sonst braucht sie ein Formular auf der Verbindungsseite (LinkedIn-Konto, Postfach, eigene App, Zugangsdaten). */
+/** Can the login start right away as a popup? Otherwise it needs a form on the connections page (LinkedIn account, mailbox, own app, access data). */
 export function directLogin(s: State, c: ConnectorT) {
   const entry = s.catalog.find((e) => e.id === c.catalogId);
   if (viaComposio(c, entry)) return !ready(c);
   return c.status === 'login' && entry?.native !== 'linkedin-session' && (c.kind !== 'imap' || c.mail?.oauth === 'google');
 }
-/** Über Composio: neue Verbindungen, und alte mit eigener App, deren Dienst der Katalog jetzt über Composio anbietet. Dann nie Client-ID und Secret abfragen. */
+/** Via Composio: new connections, and old ones with their own app whose service the catalog now offers through Composio. Then never ask for client ID and secret. */
 const viaComposio = (c: ConnectorT, entry?: CatalogT) => c.auth === 'composio' || (c.auth === 'app' && entry?.auth === 'composio');
-/** Bringt eine noch nicht angemeldete Verbindung zur Anmeldung: Popup, wenn es geht, sonst die Verbindungsseite mit dieser Verbindung aufgeklappt. */
+/** Takes a connection that is not logged in yet to its login: a popup if possible, otherwise the connections page with this connection expanded. */
 export function signIn(s: State, c: ConnectorT) {
   if (directLogin(s, c)) return void login(c);
   go('connections/' + c.id);
@@ -86,11 +86,11 @@ export function firstLogin(con: ConnectorT, pre?: Window | null): Promise<'ok' |
 export function Connections({ s, focus }: { s: State; focus?: string }) {
   const [q, setQ] = useState('');
   const [aud, setAud] = useState<(typeof AUD)[number][0]>('all');
-  // „neu:<Katalog-ID>“ / „neu:eigene“ kommt von der Verbinden-Karte im Chat: Formular für diesen Dienst öffnen.
+  // „neu:<Katalog-ID>“ / „neu:eigene“ comes from the connect card in the chat: open the form for this service.
   const add = focus?.startsWith('neu:') ? focus.slice(4) : undefined;
   if (add) focus = undefined;
   const [open, setOpen] = useState<string | null>(focus ?? null);
-  // Aus dem Agent-Panel hergeschickt (#/connections/<id>): diese Verbindung aufklappen und hinscrollen.
+  // Sent here from the agent panel (#/connections/<id>): expand this connection and scroll to it.
   useEffect(() => {
     if (!focus) return;
     setOpen(focus);
@@ -120,7 +120,7 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
     && (aud === 'all' || e.for.includes(aud))
     && (!n || `${e.name} ${e.short} ${e.does} ${e.cat}`.toLowerCase().includes(n))), [s.catalog, s.connectors, n, aud]);
   const groups = s.categories.map((c) => [c, list.filter((e) => e.cat === c)] as const).filter(([, l]) => l.length);
-  // Telegram und Anrufe: keine Composio-Dienste, sondern eingebaute Wege zu dir (und zu deinem Team).
+  // Telegram and calls: not Composio services, but built-in ways to reach you (and your team).
   const tg = !n || 'telegram chat bot messenger handy freigaben'.includes(n);
   const tel = !n || `twilio telefon anrufe anruf handy freigaben ${t('Anrufe über Twilio')}`.toLowerCase().includes(n);
   const chanWaiting = (tg && !s.settings.hasTelegramToken ? 1 : 0) + (tel && !phoneReady(s) ? 1 : 0);
@@ -138,7 +138,7 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
     if (e.auth === 'mailbox') { setMailNew(e); setTimeout(() => document.getElementById('cx-mailnew')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); return; }
     // Every other tile can end in the shared tw-oauth popup: while one login is open, a second must not take it over.
     if (adding) return void toast(adding === e.id ? t('{name} wird gerade verbunden.', { name: e.name }) : t('Schließ zuerst die laufende Anmeldung ab.'));
-    // Gmail per Google-Login: straight to Google; the connection appears once the login worked.
+    // Gmail via Google login: straight to Google; the connection appears once the login worked.
     if (e.auth === 'google' || e.auth === 'composio') return popup(() => call<{ url: string }>('POST', '/connectors', { catalogId: e.id }));
     // Own app or access data: open the form here first; the connection only appears once it is set up.
     if (e.auth === 'app' || e.auth === 'fields') return showSetup(e);
@@ -187,7 +187,7 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
         </section>
       )}
 
-      {/* Kanäle: eingebaute Wege zu dir und deinem Team (Telegram, Anrufe), eigener Bereich vor dem Katalog. */}
+      {/* Channels: built-in ways to reach you and your team (Telegram, calls), their own section before the catalog. */}
       {(tg || tel) && (
         <section className="cx-block">
           <div className="cx-sh">
@@ -336,14 +336,14 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
   const [hdr, setHdr] = useState(c.tokenHeader ?? '');
   const users = s.agents.filter((a) => a.connectors.includes(c.id));
   const redirect = `${location.origin}/api/oauth/callback`;
-  /** Über Composio (server/composio.ts): Anmeldung beim Dienst, kein Token. */
+  /** Via Composio (server/composio.ts): login at the service, no token. */
   const composio = viaComposio(c, entry);
   const canLogin = c.auth === 'oauth' || c.auth === 'app' || composio;
   const native = !composio && (c.url ?? '').startsWith('native:');
-  /** LinkedIn-Konto: own panel with login, rules per action and waking on replies. */
+  /** LinkedIn account: own panel with login, rules per action and waking on replies. */
   const li = entry?.native === 'linkedin-session';
   const mailbox = c.kind === 'imap';
-  /** Gmail per Google-Login: a mailbox, but it logs in at Google instead of with a password. */
+  /** Gmail via Google login: a mailbox, but it logs in at Google instead of with a password. */
   const gmail = mailbox && c.mail?.oauth === 'google';
   const [mailEdit, setMailEdit] = useState(false);
   const [testing, setTesting] = useState(false);

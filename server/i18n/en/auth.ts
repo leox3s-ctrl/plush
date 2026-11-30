@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/auth.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/auth.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Bitte melde dich an.': 'Please sign in.',
   'Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.': 'Your session has expired. Please sign in again.',

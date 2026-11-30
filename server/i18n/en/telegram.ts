@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/telegram.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/telegram.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Trag zuerst den Bot-Token ein.': 'Enter the bot token first.',
   'Diese Verbindung gibt es nicht mehr.': 'This connection no longer exists.',

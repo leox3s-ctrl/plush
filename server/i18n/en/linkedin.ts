@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/linkedin.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/linkedin.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Unbekannte Einstellung.': 'Unknown setting.',
   'Das Tageslimit muss eine Zahl ab 0 sein (0 = ohne Limit).': 'The daily limit must be a number from 0 up (0 = no limit).',

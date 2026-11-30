@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/g2.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/g2.tsx. Key = the German text exactly as in the code. */
 const en: Dict = {
   'Als Nächstes': 'Up next',
   'Nächste Automation: {name}': 'Next automation: {name}',

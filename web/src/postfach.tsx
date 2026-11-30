@@ -9,9 +9,9 @@ import { useNarrow } from './home';
 import { t, locale } from './i18n';
 import './postfach.css';
 
-/* Postfach: nur, was gerade neu ist, wie in einem Mail-Programm. Offene Freigaben und Fragen plus ungelesene Nachrichten der Agenten.
-   Erledigtes verschwindet und steht nur unter „Verlauf“. Links die Liste, rechts die geöffnete Nachricht.
-   Neue Anfragen ploppen unten rechts auf (PostfachPop), egal wo man gerade ist. */
+/* Mailbox: only what is new right now, like in a mail program. Open approvals and questions plus unread messages from the agents.
+   Done items disappear and only show under „Verlauf“. The list on the left, the opened message on the right.
+   New requests pop up in the bottom right (PostfachPop), wherever you are. */
 
 const KIND: Record<ApprovalT['kind'], string> = { tool: t('Werkzeug'), action: t('Freigabe'), question: t('Frage'), hire: t('Einstellung') };
 const SAYS: Record<ApprovalT['kind'], string> = { tool: t('möchte ein Werkzeug benutzen'), action: t('braucht dein Ja'), question: t('hat eine Frage'), hire: t('schlägt eine Einstellung vor') };
@@ -34,12 +34,12 @@ function dayLabel(ts: number) {
   if (diff === 1) return t('Gestern');
   return new Date(ts).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
 }
-/** Uhrzeit für heute, sonst das Datum, wie in einem Postfach. */
+/** Time for today, otherwise the date, like in a mailbox. */
 const stamp = (ts: number) => (new Date(ts).setHours(0, 0, 0, 0) === new Date().setHours(0, 0, 0, 0) ? clock(ts) : new Date(ts).toLocaleDateString(locale, { day: 'numeric', month: 'short' }));
-/** Eine Zeile Vorschau: Entwurf, Hintergrund oder Detail. */
+/** One line of preview: draft, background or detail. */
 const preview = (a: ApprovalT) => (a.draft || a.about || a.detail || '').replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
 
-/** Das Gespräch, in dem die Anfrage steht (für „Zum Gespräch“ und für die Frage, ob man gerade dort ist). */
+/** The conversation the request is in (for „Zum Gespräch“ and for checking whether you are there right now). */
 export function chatOf(s: State, a: ApprovalT): string {
   const r = s.runs.find((x) => x.id === a.runId);
   const threadId = r ? threadOf(r) : mainThreadId(a.agentId);
@@ -48,17 +48,17 @@ export function chatOf(s: State, a: ApprovalT): string {
   return threadId === threadsOf(s, a.agentId)[0].id ? 'a/' + a.agentId : `a/${a.agentId}/${threadId}`;
 }
 
-/* ---------------- Neue Nachrichten ---------------- */
-/** Ungelesene Antworten eines Agenten, zusammengefasst wie eine Mail. since = ab wann sie zählen. */
+/* ---------------- New messages ---------------- */
+/** Unread replies from an agent, bundled like a mail. since = from when they count. */
 export type Note = { key: string; agentId: string; msgs: MessageT[]; ts: number; unread: boolean; chat: string };
 const NOTE = 'm-';
 const isNoteMsg = (m: MessageT) => m.from === 'agent' && !m.groupId && !!m.text.trim();
-/** Wohin „Zum Gespräch“ bei einer Nachricht führt. */
+/** Where „Zum Gespräch“ leads for a message. */
 export function chatOfMsg(s: State, m: MessageT) {
   const tid = threadOf(m);
   return tid === threadsOf(s, m.agentId)[0]?.id ? 'a/' + m.agentId : `a/${m.agentId}/${tid}`;
 }
-/** keep: Agenten, deren Nachrichten du in diesem Besuch geöffnet hast; sie bleiben (grau) stehen, bis du das Postfach verlässt oder „Erledigt“ sagst. */
+/** keep: agents whose messages you opened during this visit; they stay (grey) until you leave the mailbox or say „Erledigt“. */
 export function notesOf(s: State, seen: Record<string, number>, keep: Record<string, number> = {}): Note[] {
   const out: Note[] = [];
   for (const ag of s.agents) {
@@ -71,11 +71,11 @@ export function notesOf(s: State, seen: Record<string, number>, keep: Record<str
   }
   return out.sort((x, y) => y.ts - x.ts);
 }
-/** [[Antworten: A | B]] am Ende macht der Chat zu Knöpfen; im Postfach weglassen. */
+/** [[Antworten: A | B]] at the end is turned into buttons by the chat; leave it out in the mailbox. */
 const noMarker = (x: string) => x.replace(/\[\[Antworten:[^\]]*\]\]/g, '').trim();
 const msgPreview = (m: MessageT) => noMarker(m.text).replace(/[#*_>`|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
 
-/* ---------------- Seite ---------------- */
+/* ---------------- Page ---------------- */
 type Tab = 'aktuell' | 'verlauf';
 type Item = { kind: 'ask'; key: string; a: ApprovalT } | { kind: 'note'; key: string; n: Note };
 
@@ -98,7 +98,7 @@ export function Postfach({ s, id }: { s: State; id?: string }) {
   const asItem = (a: ApprovalT): Item => ({ kind: 'ask', key: a.id, a });
   const list: Item[] = [...openShown.map(asItem), ...notesShown.map((n): Item => ({ kind: 'note', key: n.key, n })), ...doneShown.map(asItem)];
 
-  // Auswahl steht in der Adresse (#/arbeit/postfach/<id>), damit Pop-ups und Mitteilungen direkt hinführen.
+  // The selection is in the address (#/arbeit/postfach/<id>), so pop-ups and notifications lead straight to it.
   const openNote = (agentId: string) => {
     const last = s.messages.filter((m) => m.agentId === agentId && isNoteMsg(m)).reduce((t, m) => Math.max(t, m.ts), 0);
     setKeep((k) => (agentId in k ? k : { ...k, [agentId]: seenNow()[agentId] ?? last - 1 }));
@@ -108,21 +108,21 @@ export function Postfach({ s, id }: { s: State; id?: string }) {
   const selNoteId = id?.startsWith(NOTE) ? id.slice(NOTE.length) : undefined;
   const sel = s.approvals.find((a) => a.id === id);
   const selNote = selNoteId ? notes.find((n) => n.agentId === selNoteId) : undefined;
-  // Geöffnet = gelesen, wie im Mail-Programm. Die Zeile bleibt bis zum Verlassen stehen.
+  // Opened = read, like in a mail program. The row stays until you leave.
   useEffect(() => { if (selNoteId && s.agents.some((a) => a.id === selNoteId)) openNote(selNoteId); }, [selNoteId, selNote?.ts]);
-  // Im Reiter „Aktuell“ gehört Erledigtes nicht in die rechte Seite (z. B. alter Link): dann nichts zeigen.
+  // In the „Aktuell“ tab, done items don't belong on the right side (e.g. an old link): then show nothing.
   const selShown = sel && (tab === 'verlauf' || sel.status === 'open') ? sel : undefined;
   const selKey = selShown?.id ?? selNote?.key;
   const idx = list.findIndex((x) => x.key === selKey);
   const lastIdx = useRef(0);
   if (idx >= 0) lastIdx.current = idx;
-  // Breit: ohne Auswahl die neueste offene Anfrage öffnen. Nachrichten öffnest du selbst (sonst wären sie sofort gelesen).
+  // Wide: without a selection, open the newest open request. You open messages yourself (otherwise they'd be read right away).
   useEffect(() => {
     if (narrow || selKey) return;
     const first = tab === 'verlauf' ? list[0] : list.find((x) => x.kind === 'ask');
     if (first) pick(first);
   }, [narrow, !!selKey, tab, list[0]?.key]);
-  // Gerade entschieden: zur nächsten offenen springen, wie beim Abarbeiten von Mails.
+  // Just decided: jump to the next open one, like when working through mails.
   const was = useRef<string | undefined>(sel?.status);
   useEffect(() => {
     const before = was.current;
@@ -133,13 +133,13 @@ export function Postfach({ s, id }: { s: State; id?: string }) {
     else if (notesShown[0]) pick({ kind: 'note', key: notesShown[0].key, n: notesShown[0] });
   }, [sel?.status]);
 
-  // Letzte offene erledigt: kurz feiern.
+  // Last open one done: celebrate briefly.
   const had = useRef(open.length);
   const [cleared, setCleared] = useState(false);
   const calmBox = useRef<HTMLDivElement>(null);
   useEffect(() => { if (had.current > 0 && open.length === 0) { setCleared(true); if (getPrefs().confetti) requestAnimationFrame(() => confetti(calmBox.current)); } if (open.length) setCleared(false); had.current = open.length; }, [open.length]);
 
-  // J/K oder Pfeile blättern durch die Liste; A, R, N und Zahlen übernimmt die geöffnete Anfrage.
+  // J/K or arrows move through the list; A, R, N and numbers are handled by the opened request.
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
       if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || !list.length) return;
@@ -154,7 +154,7 @@ export function Postfach({ s, id }: { s: State; id?: string }) {
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => { listRef.current?.querySelector<HTMLElement>('.pf-row.on')?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }); }, [selKey]);
 
-  /** Nachricht abhaken: verschwindet aus dem Postfach. */
+  /** Tick off a message: it disappears from the mailbox. */
   const done = (n: Note) => {
     const i = list.findIndex((x) => x.key === n.key);
     markSeen(n.agentId, n.ts);
@@ -191,7 +191,7 @@ export function Postfach({ s, id }: { s: State; id?: string }) {
               <span className="pf-l2 wrap">{msgPreview(last)}</span>
             </span>
           </button>
-          {/* Direkt an der Karte, ohne sie zu öffnen: Antworten im Chat oder abhaken. */}
+          {/* Right on the card, without opening it: reply in the chat or tick off. */}
           <span className="pf-row-acts">
             <button onClick={() => go(n.chat)} title={t('Antworten')} aria-label={t('Antworten')}><Icon n="chat" size={14} /></button>
             <button onClick={() => done(n)} title={t('Erledigt')} aria-label={t('Erledigt')}><Icon n="check" size={14} /></button>
@@ -253,7 +253,7 @@ export function Postfach({ s, id }: { s: State; id?: string }) {
   return <div className="pf">{listPane}{readPane}</div>;
 }
 
-/** Neue Nachrichten eines Agenten, geöffnet: alles seit dem letzten Lesen, darunter Antworten im Gespräch oder abhaken. */
+/** An agent's new messages, opened: everything since the last read, below it reply in the conversation or tick off. */
 function NoteLetter({ s, n, done }: { s: State; n: Note; done: () => void }) {
   const ag = s.agents.find((x) => x.id === n.agentId);
   return (
@@ -276,7 +276,7 @@ function NoteLetter({ s, n, done }: { s: State; n: Note; done: () => void }) {
   );
 }
 
-/** Eine geöffnete Nachricht: offen mit allen Knöpfen, erledigt zum Nachlesen. */
+/** An opened message: open with all buttons, done for reading back. */
 function Letter({ s, a }: { s: State; a: ApprovalT }) {
   const ag = s.agents.find((x) => x.id === a.agentId);
   const toChat = <button className="btn ghost small pf-chat" onClick={() => go(chatOf(s, a))}><Icon n="chat" size={13} />{ag ? t('Zum Gespräch mit {name}', { name: ag.name }) : t('Zum Gespräch')}</button>;
@@ -303,7 +303,7 @@ function Letter({ s, a }: { s: State; a: ApprovalT }) {
   );
 }
 
-/** Leeres Postfach: das Team steht bereit. Hüpft einmal, wenn du die letzte Anfrage erledigt hast. */
+/** Empty mailbox: the team stands ready. Hops once when you have finished the last request. */
 function Calm({ s, cleared, boxRef }: { s: State; cleared: boolean; boxRef: React.RefObject<HTMLDivElement> }) {
   const crew = [...s.agents].sort((a, b) => Number(b.isChief) - Number(a.isChief)).slice(0, 7);
   const mode = s.settings.mode;
@@ -327,7 +327,7 @@ function Calm({ s, cleared, boxRef }: { s: State; cleared: boolean; boxRef: Reac
 /* ---------------- Pop-ups ---------------- */
 const SHOW_MS = 12000;
 type PopT = { kind: 'ask'; id: string } | { kind: 'msg'; id: string };
-/** Neue Freigaben, Fragen und Nachrichten ploppen unten rechts auf. Nicht, wenn man schon im Postfach oder im passenden Gespräch ist. */
+/** New approvals, questions and messages pop up in the bottom right. Not when you're already in the mailbox or in the matching conversation. */
 export function PostfachPop({ s }: { s: State }) {
   const known = useRef<Set<string> | null>(null);
   const knownMsg = useRef<Set<string> | null>(null);
@@ -349,7 +349,7 @@ export function PostfachPop({ s }: { s: State }) {
     const fresh = s.messages.filter((m) => !k.has(m.id));
     for (const m of fresh) k.add(m.id);
     const h = here();
-    // Pro Agent nur die neueste Nachricht; ersetzt ein älteres Pop-up desselben Agenten.
+    // Only the newest message per agent; replaces an older pop-up from the same agent.
     const byAgent = new Map<string, MessageT>();
     for (const m of fresh) if (isNoteMsg(m) && !h.startsWith(PATH) && h !== chatOfMsg(s, m)) byAgent.set(m.agentId, m);
     if (!byAgent.size) return;
@@ -358,13 +358,13 @@ export function PostfachPop({ s }: { s: State }) {
     setPops((p) => [...add, ...p.filter((x) => x.kind !== 'msg' || !agents.has(s.messages.find((m) => m.id === x.id)?.agentId ?? ''))].slice(0, 3));
   }, [s.messages]);
   const drop = (id: string) => setPops((p) => p.filter((x) => x.id !== id));
-  // Wer ins Postfach geht, braucht die Pop-ups nicht mehr.
+  // Whoever goes to the mailbox doesn't need the pop-ups anymore.
   useEffect(() => { const f = () => { if (location.hash.startsWith('#/' + PATH)) setPops([]); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const seen = useSeen();
   const shown = pops.flatMap((p) => {
     if (p.kind === 'ask') { const a = s.approvals.find((x) => x.id === p.id); return a?.status === 'open' ? [<Pop key={a.id} s={s} a={a} hold={hold} close={() => drop(a.id)} />] : []; }
     const m = s.messages.find((x) => x.id === p.id);
-    // Schon gelesen (z. B. im Chat oder auf einem anderen Gerät): weg damit.
+    // Already read (e.g. in the chat or on another device): away with it.
     return m && !(seen[m.agentId] >= m.ts) ? [<MsgPop key={m.id} s={s} m={m} hold={hold} close={() => drop(m.id)} />] : [];
   });
   if (!shown.length) return null;
@@ -407,7 +407,7 @@ function Pop({ s, a, hold, close }: { s: State; a: ApprovalT; hold: boolean; clo
   const ag = s.agents.find((x) => x.id === a.agentId);
   const { out, leave } = usePopLife(hold, close);
   const view = () => { go(postfachPath(a.id)); close(); };
-  // Antwortmöglichkeiten einer Frage gehen direkt; was nach außen geht, schaut man sich im Postfach an.
+  // A question's answer options go through directly; what goes out to others you look at in the mailbox.
   const quick = a.kind === 'question' && a.options?.length ? a.options.slice(0, 3) : [];
   return (
     <div className={'pf-pop' + (out ? ' out' : '') + (hold ? ' hold' : '')} role="status" style={cssVars({ '--life': SHOW_MS + 'ms' })}>

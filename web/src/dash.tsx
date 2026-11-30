@@ -8,7 +8,7 @@ import { approveNow } from './shell';
 import { useNarrow } from './home';
 import { t, tn, locale } from './i18n';
 
-/* Seiten in der Verwaltung: Aufgaben, Aktivität, Gruppenchats. Alles Tabellen im selben Raster. */
+/* Pages in the admin area: tasks, activity, group chats. All tables in the same grid. */
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
 const RUN: Record<RunT['status'], { label: string; icon: string; tone: string }> = {
@@ -25,14 +25,14 @@ const askTo = (s: State, x: ReturnType<typeof openAsks>[number]) => x.groupId ? 
 function Head({ h, p, children }: { h: string; p?: ReactNode; children?: ReactNode }) {
   return <header className="au-head"><div className="grow"><h1>{h}</h1>{p && <p>{p}</p>}</div>{children}</header>;
 }
-/** iPhone: Kopf neben dem runden Zurück-Pfeil, rechts ein Knopf (meist Plus). */
+/** iPhone: header next to the round back arrow, a button on the right (usually plus). */
 function MHead({ h, p, children }: { h: string; p?: ReactNode; children?: ReactNode }) {
   return <div className="m-tasks-head"><div className="grow"><h1>{h}</h1>{p && <p>{p}</p>}</div>{children}</div>;
 }
 
 
-/* ---------------- Aufgaben ---------------- */
-/** Eine Aufgabe = ein Gespräch, das über „Neue Aufgabe“ entstanden ist. Chats, Automationen und Postfach-Läufe stehen unter „Läufe & Statistik“. */
+/* ---------------- Tasks ---------------- */
+/** A task = a conversation that was started via „Neue Aufgabe“. Chats, automations and mailbox runs are under „Läufe & Statistik“. */
 type TaskRow = { th: ThreadT; run?: RunT; first?: RunT };
 function taskRows(s: State, gone: (id: string) => boolean): TaskRow[] {
   return (s.threads ?? []).filter((th) => th.task && !gone(th.id)).map((th) => {
@@ -51,7 +51,7 @@ function taskSteps(x: TaskRow) {
 function TaskState({ x }: { x: TaskRow }) {
   return x.run ? <RunState r={x.run} /> : <span className="au-rs t-wait"><i className="au-dot" />{t('In der Warteschlange')}</span>;
 }
-/** „Erledigte löschen“: erster Klick fragt, zweiter löscht alles, was gerade nicht läuft. */
+/** „Erledigte löschen“: first click asks, second deletes everything that isn't running right now. */
 function ClearDone({ rows, mobile }: { rows: TaskRow[]; mobile?: boolean }) {
   const [sure, setSure] = useState(false);
   const done = rows.filter((x) => !taskBusy(x));
@@ -126,9 +126,9 @@ export function TasksPage({ s }: { s: State }) {
   );
 }
 
-/** iPhone: dieselben Aufgaben als Liste im Stil der Team-Seite statt der breiten Tabelle. */
+/** iPhone: the same tasks as a list in the style of the team page instead of the wide table. */
 function TasksMobile({ s, rows, live, asks }: { s: State; rows: TaskRow[]; live: number; asks: ReturnType<typeof openAsks> }) {
-  // Wie im Team-Reiter: „läuft“ zählt nur, was gerade arbeitet; was auf dich wartet, steht extra.
+  // As in the team tab: „läuft“ only counts what is working right now; what is waiting on you is listed separately.
   const run = rows.filter((x) => x.run?.status === 'running').length, wait = live - run;
   const sub = rows.length ? [tn(rows.length, '{n} Aufgabe', '{n} Aufgaben'), run ? tn(run, '{n} läuft', '{n} laufen') : '', wait ? tn(wait, '{n} wartet auf dich', '{n} warten auf dich') : ''].filter(Boolean).join(' · ') : '';
   return (
@@ -181,9 +181,9 @@ function TasksMobile({ s, rows, live, asks }: { s: State; rows: TaskRow[]; live:
   );
 }
 
-/* ---------------- Aktivität ---------------- */
+/* ---------------- Activity ---------------- */
 type Ev = { ts: number; who: string; agent?: AgentT; text: string; to?: string };
-/** Anzeigename für dich in der Aktivität (wird auch beim Filtern verglichen). */
+/** Display name for you in the activity (also compared when filtering). */
 const YOU = t('Du');
 export function ActivityPage({ s }: { s: State }) {
   const narrow = useNarrow();
@@ -206,7 +206,7 @@ export function ActivityPage({ s }: { s: State }) {
     for (const l of s.log ?? []) out.push({ ts: l.ts, who: l.who, agent: s.agents.find((a) => a.name === l.who), text: l.what });
     return out.sort((x, y) => y.ts - x.ts);
   }, [s.runs, s.messages, s.approvals, s.log, s.agents]);
-  // Erst filtern, dann kürzen: die Suche findet auch ältere Ereignisse.
+  // Filter first, then trim: the search also finds older events.
   const shown = evs.filter((e) => (!only || (only === 'me' ? e.who === YOU : e.agent?.id === only)) && matches(q, e.who, e.text)).slice(0, 400);
   const today0 = new Date().setHours(0, 0, 0, 0);
   if (narrow) {
@@ -278,7 +278,7 @@ export function ActivityPage({ s }: { s: State }) {
   );
 }
 
-/* ---------------- Gruppenchats ---------------- */
+/* ---------------- Group chats ---------------- */
 export function GroupsPage({ s }: { s: State }) {
   const narrow = useNarrow();
   const list = [...(s.groups ?? [])].sort((x, y) => y.updatedAt - x.updatedAt);

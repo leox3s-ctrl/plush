@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Plush auf einem Ubuntu-VPS einrichten oder aktualisieren. Als root ausführen, mehrfach ausführbar.
+# Set up or update Plush on an Ubuntu VPS. Run as root; safe to run more than once.
 #
 #   TEAMWERK_DOMAIN=teamwerk.example.com bash deploy/setup.sh
 #
-# Vorher: /etc/teamwerk.env anlegen (Vorlage: .env.example, plus Werte aus auth.env).
-# Öffnet KEINE Ports. Caddy braucht 80/443 von außen; das schaltest du selbst frei (siehe Ende).
+# First: create /etc/teamwerk.env (template: .env.example, plus values from auth.env).
+# Opens NO ports. Caddy needs 80/443 from outside; you open those yourself (see the end).
 set -euo pipefail
-# Fingerabdruck der gerade laufenden Fassung, um nach dem Pull zu merken, ob sich dieses Skript geändert hat.
+# Fingerprint of the version currently running, so we can tell after the pull whether this script changed.
 SELF_SUM="$(sha256sum < "$0" 2>/dev/null || true)"
 
 DOMAIN="${TEAMWERK_DOMAIN:?TEAMWERK_DOMAIN fehlt}"
@@ -32,15 +32,15 @@ if ! command -v caddy >/dev/null; then
   apt-get update -qq && apt-get install -y -qq caddy >/dev/null
 fi
 command -v docker >/dev/null || { apt-get install -y -qq docker.io >/dev/null && systemctl enable --now docker; }
-# Ubuntu 24.04+ sperrt User-Namespaces per AppArmor; bubblewrap (Sandbox für Befehle) braucht sie.
+# Ubuntu 24.04+ blocks user namespaces via AppArmor; bubblewrap (the command sandbox) needs them.
 if [ "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ] && [ ! -f /etc/apparmor.d/bwrap ]; then
   printf 'abi <abi/4.0>,\ninclude <tunables/global>\n\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n  include if exists <local/bwrap>\n}\n' > /etc/apparmor.d/bwrap
   apparmor_parser -r /etc/apparmor.d/bwrap
 fi
 
 echo "== Sprachnachrichten (ffmpeg + whisper.cpp, läuft lokal, Audio verlässt den Server nicht)"
-# Modell: small-q8_0 (252 MB) erkennt Deutsch so gut wie small, ist etwas schneller und braucht weniger RAM.
-# base ist nochmal 3x schneller, verhört sich bei echter Sprache aber in 2-4 von 12 Wörtern (gemessen 28.11.2026).
+# Model: small-q8_0 (252 MB) recognizes German as well as small, is a bit faster and needs less RAM.
+# base is another 3x faster, but on real speech it mishears 2-4 out of 12 words (measured 28.11.2026).
 WHISPER_VERSION="${TEAMWERK_WHISPER_VERSION:-v1.9.6}"
 WHISPER_MODEL="${TEAMWERK_WHISPER_MODEL_NAME:-small-q8_0}"
 W=/opt/whisper
@@ -65,10 +65,10 @@ echo "== Benutzer und Ordner"
 id teamwerk >/dev/null 2>&1 || useradd --system --create-home --home-dir /home/teamwerk --shell /usr/sbin/nologin teamwerk
 usermod -aG docker teamwerk
 mkdir -p "$DATA" && chown teamwerk:teamwerk "$DATA" && chmod 700 "$DATA"
-# Weitere Teams (eigene Konten): je ein Ordner hier, das Gateway legt sie an (server/gateway.ts).
+# Other teams (separate accounts): one folder each here; the gateway creates them (server/gateway.ts).
 mkdir -p "$DATA-teams" && chown teamwerk:teamwerk "$DATA-teams" && chmod 700 "$DATA-teams"
 
-# Deploy-Key: nur Lesezugriff auf das private Repo.
+# Deploy key: read-only access to the private repo.
 KEY=/home/teamwerk/.ssh/id_ed25519
 if [ ! -f "$KEY" ]; then
   sudo -u teamwerk mkdir -p -m 700 /home/teamwerk/.ssh
@@ -83,16 +83,16 @@ fi
 echo "== Code"
 if [ -d "$APP/.git" ]; then sudo -u teamwerk git -C "$APP" pull --ff-only
 else mkdir -p "$APP" && chown teamwerk:teamwerk "$APP" && sudo -u teamwerk git clone "$REPO" "$APP"; fi
-# Bash liest das Skript stückweise aus der alten Datei weiter, auch wenn der Pull sie ersetzt hat.
-# Hat sich setup.sh geändert, startet es deshalb einmal neu mit der neuen Fassung, damit alles (z. B. Whisper-Modell) gleich greift.
+# Bash keeps reading the script piece by piece from the old file, even after the pull replaced it.
+# So if setup.sh changed, it restarts once with the new version so everything (e.g. the Whisper model) takes effect right away.
 if [ -z "${TEAMWERK_SETUP_RESTARTED:-}" ] && [ "$(sha256sum < "$APP/deploy/setup.sh")" != "$SELF_SUM" ]; then
   echo "== setup.sh hat sich geändert, starte mit der neuen Fassung neu"
   exec env TEAMWERK_SETUP_RESTARTED=1 bash "$APP/deploy/setup.sh" "$@"
 fi
 cd "$APP"
 sudo -u teamwerk npm ci --no-audit --no-fund
-# VITE_* werden beim Build in die Oberfläche eingebaut.
-# Die Datei gehört root (600), deshalb hier als root lesen und an den Build weiterreichen.
+# VITE_* are baked into the UI at build time.
+# The file belongs to root (600), so read it here as root and pass it on to the build.
 ( set -a; . "$ENVFILE"; set +a; sudo --preserve-env -u teamwerk npm run build )
 grep -qs supabase.co web/dist/assets/*.js || { echo "Build ohne Supabase-Werte, VITE_* in $ENVFILE prüfen."; exit 1; }
 

@@ -1,8 +1,8 @@
 import ActivityKit
 import Foundation
 
-/// Startet, aktualisiert und beendet die Live-Aktivität (Dynamic Island, Sperrbildschirm) mit dem Stand aus der Web-App.
-/// Ohne Push vom Server aktualisiert sie sich nur, solange die App läuft. Danach zeigt sie den letzten Stand mit Uhrzeit.
+/// Starts, updates and ends the Live Activity (Dynamic Island, lock screen) with the state from the web app.
+/// Without push from the server it only updates while the app is running. After that it shows the last state with a timestamp.
 @MainActor
 final class LiveActivities {
     static let shared = LiveActivities()
@@ -25,7 +25,7 @@ final class LiveActivities {
         apply(.init(online: p.online, open: p.open, top: p.top, working: p.working, sending: nil, updatedAt: .now))
     }
 
-    /// Gerade in der Dynamic Island entschieden: gleich „Wird gesendet …“ zeigen, nicht erst wenn die Seite antwortet.
+    /// Just decided in the Dynamic Island: show "Wird gesendet ..." (sending) right away, not only once the page answers.
     func markSending(id: String) {
         guard var s = last, let t = s.top, t.id == id else { return }
         s.sending = t.title
@@ -53,7 +53,7 @@ final class LiveActivities {
         do {
             _ = try Activity.request(attributes: TeamwerkAttributes(workspace: workspace), content: content, pushType: nil)
         } catch {
-            // Etwa im Hintergrund: Starten geht nur, wenn die App vorne ist. Beim nächsten Stand neuer Versuch.
+            // E.g. in the background: starting only works while the app is in front. Try again on the next update.
             print("Live-Aktivität nicht gestartet:", error)
         }
     }

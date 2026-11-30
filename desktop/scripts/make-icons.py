@@ -1,11 +1,11 @@
-"""Zeichnet das Menüleisten-Symbol der Desktop-App (Template, schwarz mit Alpha) ohne Zusatzpakete:
-die Plüsch-Figur als Kuppel, die Augen ausgestanzt. Das App-Icon selbst rendert render-app-icon.py.
-app_icon() unten ist das alte Sechseck-Icon und wird nicht mehr geschrieben."""
+"""Draws the desktop app's menu bar icon (template image, black with alpha) without extra packages:
+the plush figure as a dome with the eyes cut out. The app icon itself is rendered by render-app-icon.py.
+app_icon() below is the old hexagon icon and is no longer written."""
 import struct, zlib, os
 
 HEX = [(11, 4.5), (29, 4.5), (37.5, 20), (29, 35.5), (11, 35.5), (2.5, 20)]
 EYES = [(13.5, 14.5, 4, 9, 2), (22.5, 14.5, 4, 9, 2)]
-SUB = 4  # Unterzeilen pro Pixel für weiche Kanten
+SUB = 4  # sub-rows per pixel for smooth edges
 
 
 def poly_span(pts, y):
@@ -33,7 +33,7 @@ def rrect_span(x, y0, w, h, r, y):
 
 
 def layer(size, span):
-    """Deckung 0..1 je Pixel für eine Form, gegeben als Funktion y -> Liste von x-Intervallen."""
+    """Coverage 0..1 per pixel for a shape, given as a function y -> list of x intervals."""
     cov = [[0.0] * size for _ in range(size)]
     for py in range(size):
         row = cov[py]
@@ -74,7 +74,7 @@ def over(dst, rgb, a):
 
 
 def app_icon(size=1024):
-    pad, rad = size * 0.1, size * 0.18  # macOS-Raster: Inhalt 824 von 1024
+    pad, rad = size * 0.1, size * 0.18  # macOS grid: content 824 of 1024
     k = size * 0.58 / 40
     ox = oy = (size - 40 * k) / 2
     bg = layer(size, lambda y: rrect_span(pad, pad, size - 2 * pad, size - 2 * pad, rad, y))
@@ -85,7 +85,7 @@ def app_icon(size=1024):
         row = []
         for i in range(size):
             t = j / size
-            base = (round(0x24 - 10 * t), round(0x21 - 9 * t), round(0x1e - 8 * t))  # leichter Verlauf wie die Karten der App
+            base = (round(0x24 - 10 * t), round(0x21 - 9 * t), round(0x1e - 8 * t))  # slight gradient like the app's cards
             p = over((0, 0, 0, 0), base, min(bg[j][i], 1))
             p = over(p, (0xec, 0x5b, 0x2c), min(hx[j][i], 1) * min(bg[j][i], 1))
             p = over(p, (0x17, 0x13, 0x0f), min(ey[j][i], 1))
@@ -105,7 +105,7 @@ def ellipse_span(cx, cy, rx, ry, y, y_max=None):
 
 
 def tray_icon(size):
-    """Kuppel wie die Figur in der Kachel (oberer Teil der Fell-Ellipse), unten gerade abgeschnitten, Augen etwas größer als in der App."""
+    """Dome like the figure in the tile (upper part of the fur ellipse), cut off straight at the bottom, eyes a bit larger than in the app."""
     k = size / 40
     dome = layer(size, lambda y: ellipse_span(20 * k, 31 * k, 19 * k, 26 * k, y, 37 * k))
     ey = layer(size, lambda y: ellipse_span(14.6 * k, 20.5 * k, 3.1 * k, 4.6 * k, y) + ellipse_span(25.4 * k, 20.5 * k, 3.1 * k, 4.6 * k, y))

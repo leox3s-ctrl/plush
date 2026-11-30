@@ -1,4 +1,4 @@
-/* ---------- einstellungsgespräch: die werkbank, auf der ein neuer kollege entsteht ---------- */
+/* ---------- hiring interview: the workbench where a new colleague takes shape ---------- */
 .hd-veil { position: fixed; inset: 0; z-index: 72; display: grid; place-items: center; padding: 28px 16px; background: color-mix(in srgb, var(--frame) 72%, transparent); backdrop-filter: blur(6px) saturate(0.9); animation: veil 0.2s var(--ease); }
 .hd { position: relative; width: min(860px, 100%); max-height: calc(100vh - 56px); overflow-y: auto; overscroll-behavior: contain;
   background: var(--bg); border: 1px solid var(--line2); border-radius: 18px; box-shadow: var(--shadow-pop), 0 40px 120px -40px rgba(0, 0, 0, 0.7);
@@ -129,7 +129,7 @@
 }
 .hd-ideas.wait { opacity: 0.35; pointer-events: none; filter: saturate(0.6); transition: opacity 0.25s var(--ease); }
 
-/* ---------- auto-freigabe: dieselbe werkbank als seite ---------- */
+/* ---------- auto-approval: the same workbench as a page ---------- */
 .hd.ap { width: 100%; max-height: none; overflow: visible; animation: none; }
 .ap-figure { color: var(--signal-hi); }
 .ap-figure .ic { position: relative; z-index: 1; transition: color 0.3s var(--ease), opacity 0.3s var(--ease); }
@@ -148,7 +148,7 @@
 .ap-step small { font-size: 12px; color: var(--dim); }
 .ap-n { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 600 10.5px var(--mono); color: var(--mut); border: 1px solid var(--line2); margin-top: 1px; }
 .ap-step.done .ap-n { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
-/* Nur in den Telegram-Schritten; ohne .ap-step verbog das die Zeilen im Agent-Panel (styles.css). */
+/* Only in the Telegram steps; without .ap-step this bent the rows in the agent panel (styles.css). */
 .ap-step .ap-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .ap-step .ap-row input { flex: 1; min-width: 0; padding: 6px 8px; font-size: 13px; }
 .ap-log { display: flex; flex-direction: column; gap: 6px; }

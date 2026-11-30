@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/telegram.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/telegram.tsx. Key = the German text exactly as in the code. */
 const en: Dict = {
   '{name} ist per Telegram verbunden.': '{name} is connected via Telegram.',
   'Jemand ist per Telegram verbunden.': 'Someone is connected via Telegram.',

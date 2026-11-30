@@ -39,7 +39,7 @@ import { mountLlmProxy, opencodeModels, openaiModels } from './llmproxy.ts';
 import { mountMcp } from './mcp.ts';
 import { withLang, langFromHeader, setTeamLangSource, t as tr, currentLang } from './i18n/index.ts';
 
-/** Für KI-Entwürfe, die Menschen lesen: bei Englisch sollen die Textwerte englisch sein. Der Prompt selbst bleibt deutsch. */
+/** For AI drafts that people read: in English the text values should be English. The prompt itself stays German. */
 const inEnglish = () => (currentLang() === 'en' ? '\n\nSchreib alle Textwerte im JSON auf Englisch (US).' : '');
 
 recover();
@@ -47,14 +47,14 @@ adoptGoogleClient((id) => !!catalogEntry(id)?.google);
 warnGoogleMissing();
 const app = new Hono();
 const api = new Hono();
-/* Sprache der Anfrage (x-tw-lang aus web/src/auth.ts). Die zuletzt benutzte wird zur Sprache des Teams für
-   alles ohne Browser dahinter: Telegram, Mails, Zeitpläne, Vorschläge der Agenten. */
+/* Language of the request (x-tw-lang from web/src/auth.ts). The one used last becomes the team's language for
+   everything without a browser behind it: Telegram, mails, schedules, agent suggestions. */
 setTeamLangSource(() => db.settings.lang);
 app.use('*', async (c, next) => {
   const l = langFromHeader(c.req.header('x-tw-lang'));
   return l ? withLang(l, next) : next();
 });
-/* Unlesbarer Body oder ein Fehler im Handler: eine deutsche Meldung im gewohnten Format statt „Internal Server Error“. */
+/* Unreadable body or an error in the handler: a German message in the usual format instead of "Internal Server Error". */
 app.onError((err, c) => {
   if (err instanceof HTTPException) return err.getResponse();
   console.error(`[server] ${c.req.method} ${c.req.path}:`, err);
@@ -63,10 +63,10 @@ app.onError((err, c) => {
   return c.json({ error: tr('Da ist auf dem Server etwas schiefgelaufen. Versuch es noch einmal.') }, 500);
 });
 
-/* Rollen: Mitglieder arbeiten mit den Agenten, Admins verwalten dazu Team, Modelle, Verbindungen, Tresor und Einstellungen.
-   Ohne Anmeldung gibt es nur dich, dann greift nichts davon. */
+/* Roles: members work with the agents, admins also manage team, models, connections, vault and settings.
+   Without sign-in there is only you, and none of this applies. */
 const ADMIN_ONLY = /^\/api\/(settings|vault|connectors|telegram|notify|provider)(\/|$)/;
-/** msg: der ganze Satz, schon übersetzt. */
+/** msg: the whole sentence, already translated. */
 const adminOnly = (c: any, msg: string) => c.json({ error: msg, code: 'forbidden' }, 403);
 api.use('*', async (c, next) => {
   if (isAdmin()) return next();
@@ -99,7 +99,7 @@ api.get('/events', (c) =>
     let open = true;
     const queue: any[] = [];
     let wake: (() => void) | null = null;
-    // Persönliches (type 'mine') geht nur an Verbindungen desselben Mitglieds.
+    // Personal items (type 'mine') only go to connections of the same member.
     const who = actor()?.id ?? '';
     const off = subscribe((ev) => { if (ev.type === 'mine' && ev.member !== who) return; queue.push(ev); wake?.(); });
     stream.onAbort(() => { open = false; off(); wake?.(); });
@@ -130,7 +130,7 @@ api.patch('/agents/:id', async (c) => {
   const lists = ['tools', 'connectors', 'starters', 'alwaysAllow'] as const;
   if (lists.some((k) => b[k] !== undefined && !Array.isArray(b[k]))) return c.json({ error: tr('Ungültige Liste.') }, 400);
   if (b.mode !== undefined && b.mode !== null && !isMode(b.mode)) return c.json({ error: tr('Unbekannter Freiraum.') }, 400);
-  // Eigene E-Mail-Adresse: nur der Teil vor dem @, nur Admins (sie ist das Gesicht nach außen). Vor allen Änderungen prüfen.
+  // Own e-mail address: only the part before the @, admins only (it is the face to the outside). Check before any changes.
   const wantMail = b.mailName === undefined ? undefined : String(b.mailName ?? '').trim().toLowerCase();
   if (wantMail !== undefined && wantMail !== a.mailName) {
     if (!isAdmin()) return adminOnly(c, tr('Die E-Mail-Adresse eines Agenten dürfen nur Admins ändern. Frag jemanden mit Admin-Rechten in deinem Team.'));
@@ -138,12 +138,12 @@ api.patch('/agents/:id', async (c) => {
     if (err) return c.json({ error: err }, 400);
   }
   const oldBox = a.box;
-  // null oder ein Objekt soll nicht als „null“ bzw. „[object Object]“ im Namen oder als Team landen.
+  // null or an object should not end up as "null" or "[object Object]" in the name or as the team.
   const txt = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
   if (b.name !== undefined) a.name = txt(b.name).trim().slice(0, 40) || a.name;
   for (const k of ['role', 'instructions', 'color'] as const) if (b[k] !== undefined) a[k] = txt(b[k]);
   if (b.model !== undefined) a.model = txt(b.model).trim().slice(0, 120) || a.model;
-  // Die Koordination gehört zu keinem Team. „vertrieb“ landet wie beim Einstellen im vorhandenen Team „Vertrieb“.
+  // The coordination belongs to no team. "vertrieb" ends up in the existing team "Vertrieb", as when hiring.
   if (b.box !== undefined && !a.isChief) {
     const want = txt(b.box).trim().slice(0, 40);
     if (want) a.box = db.settings.boxes.find((x) => x.toLowerCase() === want.toLowerCase()) ?? want;
@@ -163,7 +163,7 @@ api.patch('/agents/:id', async (c) => {
     if (before !== a.mode) log('Du', tr('setzt den Freiraum von {name} auf „{mode}“', { name: a.name, mode: a.mode ? tr(MODE_LABEL[a.mode]) : tr('wie das Team') }));
   }
   if (a.box !== oldBox) {
-    // Wer das Team wechselt, nimmt die Leitung nicht mit; im alten Team leitet dann wieder der zuerst eingestellte.
+    // Whoever switches teams doesn't take the lead with them; in the old team the first one hired leads again.
     if (db.settings.leads?.[oldBox] === a.id) delete db.settings.leads[oldBox];
     if (!db.settings.boxes.includes(a.box)) db.settings.boxes.push(a.box);
     log('Du', tr('verschiebt {name} ins Team „{team}“', { name: a.name, team: a.box }));
@@ -176,7 +176,7 @@ api.delete('/agents/:id', (c) => {
   const a = db.agents.find((x) => x.id === c.req.param('id'));
   if (!a) return c.json({ error: tr('Diesen Agenten gibt es nicht mehr.') }, 404);
   if (!isAdmin()) return adminOnly(c, tr('Agenten entfernen dürfen nur Admins. Frag jemanden mit Admin-Rechten in deinem Team.'));
-  // Ohne Koordination läuft nichts: Wird sie entfernt, rückt der am längsten dabei gewesene Agent nach. Der letzte bleibt.
+  // Nothing runs without coordination: if it is removed, the agent who has been there longest takes over. The last one stays.
   const heir = a.isChief ? db.agents.filter((x) => x.id !== a.id).sort((x, y) => x.createdAt - y.createdAt)[0] : undefined;
   if (a.isChief && !heir) return c.json({ error: tr('Der letzte Agent kann nicht entfernt werden.') }, 400);
   stopRun(a.id);
@@ -185,7 +185,7 @@ api.delete('/agents/:id', (c) => {
   forgetAgentInGroups(a.id);
   forgetAgentInTelegram(a.id);
   forgetAgentMails(a.id);
-  // War er Leitung, leitet im Team wieder der zuerst eingestellte.
+  // If it was the lead, the first one hired leads the team again.
   const leads = db.settings.leads;
   if (leads) for (const k of Object.keys(leads)) if (leads[k] === a.id) delete leads[k];
   pushSettings();
@@ -225,7 +225,7 @@ api.post('/agents/:id/message', async (c) => {
   const id = c.req.param('id');
   const { text, files, threadId, voice, replyTo } = await c.req.json();
   if (threadId !== undefined && !db.threads.some((t) => t.id === threadId && t.agentId === id)) return c.json({ error: tr('Dieses Gespräch gibt es nicht mehr.') }, 404);
-  // Antwort auf eine Nachricht aus demselben Agenten-Chat; ist sie inzwischen weg, geht der Auftrag ohne Zitat raus.
+  // Reply to a message from the same agent chat; if it is gone by now, the order goes out without a quote.
   const orig = typeof replyTo === 'string' ? db.messages.find((m) => m.id === replyTo && m.agentId === id) : undefined;
   const agentName = db.agents.find((a) => a.id === id)?.name ?? 'Agent';
   const reply = orig && orig.text.trim() ? { id: orig.id, who: orig.from === 'user' ? (orig.by ?? actor()?.name ?? 'Du') : orig.from === 'agent' ? agentName : (orig.by ?? 'Plush'), text: orig.text.replace(/\n\nAngehängte Dateien[\s\S]*$/, '').replace(/\n?[ \t]*\[\[[^\]]*\]\]\s*$/, '').trim().slice(0, 1500) } : undefined;
@@ -260,8 +260,8 @@ api.post('/agents/:id/instruct', async (c) => {
   return c.json({ ok: true, how: busy ? 'queued' : 'started' });
 });
 /**
- * Einen gespeicherten Lauf an einen Agenten geben: Titel, Auftrag, Schritte und Ergebnis gehen als Kontext in dessen
- * Hauptgespräch, im Chat steht nur dein Satz mit einer Karte zum Lauf. Arbeitet der Agent gerade, kommt es danach dran.
+ * Hand a saved run to an agent: title, order, steps and result go as context into its
+ * main conversation, the chat only shows your sentence with a card for the run. If the agent is busy, it comes next.
  */
 api.post('/runs/:id/share', async (c) => {
   const r = db.runs.find((x) => x.id === c.req.param('id'));
@@ -305,7 +305,7 @@ api.post('/agents/:id/reset', (c) => {
   return c.json({ ok: true });
 });
 // ---- conversations (threads) ----
-// Neue Aufgabe: nur das Endergebnis beschreiben. Es entsteht ein eigenes Gespräch; der Agent klärt, was fehlt, und plant den Weg.
+// New task: only describe the end result. It gets its own conversation; the agent clarifies what's missing and plans the way.
 api.post('/tasks', async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const goal = String(b.goal ?? '').trim().slice(0, 4000);
@@ -414,10 +414,10 @@ Antworte nur mit JSON in dieser Form:
   } catch (e: any) { return c.json({ error: String(e?.message ?? e) }, 502); }
 });
 
-// ---- Einrichtung nach der Registrierung: Vorschlag aus den Angaben zum Business (server/onboarding.ts) ----
+// ---- Setup after registration: a proposal from the business details (server/onboarding.ts) ----
 api.post('/onboarding/plan', async (c) => {
   const b = await c.req.json().catch(() => ({}));
-  // Erste Einrichtung auf Englisch: unveränderte Start-Agenten, Regeln und leere Wissens-Seiten auf Englisch umstellen.
+  // First setup in English: switch unchanged starter agents, rules and empty knowledge pages to English.
   if (currentLang() === 'en' && b?.scope !== 'me' && isAdmin()) { localizeSeed(); pushSettings(); }
   try { const r = await plan(b); return 'error' in r ? c.json(r, 502) : c.json(r); }
   catch (e: any) { return c.json({ error: String(e?.message ?? e) }, 502); }
@@ -537,7 +537,7 @@ api.post('/agents/:id/upload', bodyLimit({ maxSize: Math.ceil(MAX_UPLOAD * 4 / 3
   }
   return c.json({ error: tr('Zu viele Dateien mit diesem Namen.') }, 409);
 });
-/** Sprachnachricht: speichert die Aufnahme als mp3 im Arbeitsordner und gibt den Text zurück. Geschickt wird sie über /message. */
+/** Voice message: saves the recording as mp3 in the working folder and returns the text. It is sent via /message. */
 api.post('/agents/:id/voice', bodyLimit({ maxSize: Math.ceil(MAX_UPLOAD * 4 / 3) + 64 * 1024, onError: (c) => c.json({ error: tr('Die Aufnahme ist zu groß.') }, 413) }), async (c) => {
   const root = wsRoot(c.req.param('id'), true);
   if (!root) return c.json({ error: tr('Nicht gefunden.') }, 404);
@@ -549,12 +549,12 @@ api.post('/agents/:id/voice', bodyLimit({ maxSize: Math.ceil(MAX_UPLOAD * 4 / 3)
   const ms = Math.round(Number(b.ms) || 0);
   if (ms > MAX_VOICE_MS + 5000) return c.json({ error: tr('Höchstens 5 Minuten pro Sprachnachricht.') }, 400);
   try {
-    // keep=false: nur diktiert, der Text landet im Eingabefeld, die Aufnahme wird nicht gebraucht.
+    // keep=false: dictation only, the text goes into the input field, the recording isn't needed.
     const v = await saveVoice(root, buf, b.keep !== false);
     return c.json({ ...v, ms });
   } catch (e: any) { return c.json({ error: String(e?.message ?? e) }, 422); }
 });
-/** Rohdaten einer Datei im Arbeitsordner: Sprachnachrichten zum Abspielen, Bilder zum Anzeigen. */
+/** Raw data of a file in the working folder: voice messages for playback, images for display. */
 api.get('/agents/:id/raw', (c) => {
   const f = wsFile(c.req.param('id'), c.req.query('path'));
   if (!f || !f.st.isFile()) return c.json({ error: tr('Datei nicht gefunden.') }, 404);
@@ -572,7 +572,7 @@ api.post('/approvals/:id', async (c) => {
   return ap ? c.json(ap) : c.json({ error: tr('Diese Anfrage ist nicht mehr offen.') }, 409);
 });
 
-// ---- members: Menschen im Team ----
+// ---- members: people in the team ----
 const ROLES = ['admin', 'member'] as const;
 const roleOk = (r: unknown): r is Member['role'] => ROLES.includes(r as any);
 const ROLE_NAME: Record<Member['role'], string> = { admin: 'Admin', member: 'Mitglied' };
@@ -591,7 +591,7 @@ api.post('/members', async (c) => {
   log('Du', tr('lädt {name} ein ({role})', { name: m.name, role: roleName(m.role) }));
   return c.json({ ...m, invite: inviteCode(m) });
 });
-/** Code für den Einladungslink einer offenen Einladung. Nur für Admins, das Token ist ein Zugangsnachweis. */
+/** Code for the invite link of an open invitation. Admins only, the token is a proof of access. */
 api.get('/members/:id/invite', (c) => {
   if (!isAdmin()) return adminOnly(c, tr('Einladungslinks sehen nur Admins.'));
   const m = db.members.find((x) => x.id === c.req.param('id'));
@@ -599,13 +599,13 @@ api.get('/members/:id/invite', (c) => {
   if (m.joinedAt) return c.json({ error: tr('{name} ist schon dabei.', { name: m.name }) }, 409);
   return c.json({ code: inviteCode(m) });
 });
-/** Ohne Anmeldung: Wer einen Einladungslink öffnet, sieht Adresse und wer eingeladen hat. */
+/** Without sign-in: whoever opens an invite link sees the address and who sent the invitation. */
 api.get('/invite/:code', (c) => {
   const m = memberForInvite(c.req.param('code'));
   if (!m) return c.json({ error: tr('Dieser Einladungslink gilt nicht mehr. Bitte die Person, die dich eingeladen hat, um einen neuen.') }, 404);
   return c.json(inviteInfo(m));
 });
-/** Ohne Anmeldung: Vorschaubild für Messenger (og:image), Teambild mit den Plüschfiguren. */
+/** Without sign-in: preview image for messengers (og:image), team picture with the plush figures. */
 api.get('/invite/:code/card.png', async (c) => {
   const m = memberForInvite(c.req.param('code'));
   if (!m) return c.json({ error: tr('Nicht gefunden.') }, 404);
@@ -620,7 +620,7 @@ api.patch('/members/:id', async (c) => {
   const self = actor()?.id === m.id;
   if (!self && !isAdmin()) return adminOnly(c, tr('Andere Mitglieder dürfen nur Admins ändern. Frag jemanden mit Admin-Rechten in deinem Team.'));
   const b = await c.req.json().catch(() => ({}));
-  // Profilbild nur für dich selbst; '' oder null entfernt es. Erst prüfen, dann ändern.
+  // Profile picture only for yourself; '' or null removes it. Check first, then change.
   if (b.avatar !== undefined) {
     if (!self) return c.json({ error: tr('Das Profilbild ändert nur die Person selbst.') }, 403);
     if (b.avatar && !(typeof b.avatar === 'string' && AVATAR_RE.test(b.avatar) && b.avatar.length <= AVATAR_MAX)) return c.json({ error: tr('Das Bild ist zu groß oder kein PNG, JPEG oder WebP.') }, 400);
@@ -652,7 +652,7 @@ api.delete('/members/:id', (c) => {
   return c.json({ ok: true });
 });
 
-/** Konto löschen: du trittst aus diesem Plush aus. Agenten, Chats und Wissen bleiben beim Team. */
+/** Delete account: you leave this Plush. Agents, chats and knowledge stay with the team. */
 api.delete('/me', async (c) => {
   const m = actor();
   if (!authOn || !m) return c.json({ error: tr('Ohne Anmeldung gibt es kein Konto zum Löschen.') }, 400);
@@ -669,8 +669,8 @@ api.delete('/me', async (c) => {
   return c.json({ ok: true, loginDeleted });
 });
 
-// ---- persönlich: Darstellung, Onboarding, Gelesen-Stand pro Mitglied (folgt dir über Browser und Mac-App) ----
-/** Dieselbe Liste wie SYNCED in web/src/sync.ts. */
+// ---- personal: appearance, onboarding, read state per member (follows you across browser and Mac app) ----
+/** The same list as SYNCED in web/src/sync.ts. */
 const PERSONAL_KEYS = new Set(['tw-prefs', 'tw-onboarding-v2', 'tw-seen', 'tw-base-ok', 'tw-act-seen', 'tw-act-open']);
 const PERSONAL_MAX = 256 * 1024;
 api.patch('/me/personal', async (c) => {
@@ -716,7 +716,7 @@ api.patch('/routines/:id', async (c) => {
   if (b.prompt !== undefined) r.prompt = String(b.prompt);
   if (b.enabled !== undefined) r.enabled = !!b.enabled;
   if (b.weekday !== undefined) r.weekday = (((Math.round(Number(b.weekday)) || 0) % 7) + 7) % 7;
-  // Leer heißt Standard, wie beim Anlegen; sonst stünde in der Übersicht „Täglich um “.
+  // Empty means default, as when creating; otherwise the overview would say "Täglich um ".
   if (b.time !== undefined) r.time = String(b.time) || '07:00';
   for (const k of ['agentId', 'kind', 'every', 'until'] as const) if (b[k] !== undefined) (r as any)[k] = b[k];
   upsert('routines', fixRoutine(r));
@@ -729,11 +729,11 @@ function fire(r: Routine, by: string, extra = ''): boolean {
   r.lastRunAt = Date.now(); upsert('routines', fixRoutine(r));
   log(by === 'Zeitplan' ? tr('Zeitplan') : by, tr('startet „{name}“ bei {agent}', { name: r.name, agent: a.name }));
   // Each automation writes into its own conversation, so the main chat stays readable.
-  // Hat die Automation den Agenten gewechselt, bekommt sie beim neuen ein eigenes Gespräch.
+  // If the automation switched agents, it gets its own conversation with the new one.
   let t = db.threads.find((x) => x.routineId === r.id && x.agentId === a.id);
   if (!t) { mainThread(a.id); const now = Date.now(); t = { id: uid('t_'), agentId: a.id, routineId: r.id, title: r.name, createdAt: now, updatedAt: now }; upsert('threads', t); }
   else if (t.title !== r.name) { t.title = r.name; upsert('threads', t); }
-  startRun(a.id, r.prompt + extra, { trigger: by === 'Webhook' ? 'webhook' : 'routine', // m.by bleibt deutsch: die Oberfläche erkennt Webhook/Automation daran.
+  startRun(a.id, r.prompt + extra, { trigger: by === 'Webhook' ? 'webhook' : 'routine', // m.by stays German: the UI recognizes webhook/automation by it.
     by: `${by === 'Webhook' ? 'Webhook' : 'Automation'} „${r.name}“`, threadId: t.id });
   return true;
 }
@@ -751,8 +751,8 @@ api.post('/hooks/:token', async (c) => {
   return c.json({ ok: true });
 });
 
-// ---- eigene E-Mail-Adressen der Agenten (Resend, server/agentmail.ts) ----
-// Öffentlich (auth.ts PUBLIC), geschützt durch die Svix-Signatur. Bei Fehlern 500, dann schickt Resend es später noch einmal.
+// ---- the agents' own e-mail addresses (Resend, server/agentmail.ts) ----
+// Public (auth.ts PUBLIC), protected by the Svix signature. On errors 500, then Resend sends it again later.
 api.post('/mail/inbound', async (c) => {
   if (!agentMailOn()) return c.json({ error: tr('Agenten-E-Mail ist nicht eingerichtet.') }, 404);
   const body = await c.req.text();
@@ -785,7 +785,7 @@ api.patch('/pages/:id', async (c) => {
   if (b.acceptNote) {
     const n = p.notes.find((x) => x.id === b.acceptNote);
     if (n) {
-      // Korrektur an ihrer Stelle einsetzen; steht die Stelle nicht mehr im Text, als neuen Absatz anhängen.
+      // Insert the correction in its place; if that passage is no longer in the text, append it as a new paragraph.
       if (n.replaces && p.body.includes(n.replaces)) p.body = p.body.replace(n.replaces, () => n.text);
       else p.body = appendNote(p.body, n.text, n.section);
       p.notes = p.notes.filter((x) => x !== n);
@@ -793,13 +793,13 @@ api.patch('/pages/:id', async (c) => {
     }
   }
   if (b.discardNote) p.notes = p.notes.filter((x) => x.id !== b.discardNote);
-  // Verwerfen ändert den Inhalt nicht, also auch nicht „zuletzt geändert“.
+  // Discarding doesn't change the content, so it doesn't change "last modified" either.
   if (b.title !== undefined || b.body !== undefined || b.acceptNote) p.updatedAt = Date.now();
   upsert('pages', p);
   return c.json(p);
 });
 api.delete('/pages/:id', (c) => { remove('pages', c.req.param('id')); return c.json({ ok: true }); });
-// Textwand → Überschriften und Stichpunkte. Speichert nichts: Die Seite übernimmt den Vorschlag und kann ihn rückgängig machen.
+// Wall of text → headings and bullet points. Saves nothing: the page takes the proposal and can undo it.
 api.post('/pages/:id/tidy', async (c) => {
   const p = db.pages.find((x) => x.id === c.req.param('id'));
   if (!p) return c.json({ error: tr('Nicht gefunden.') }, 404);
@@ -822,7 +822,7 @@ Antworte nur mit dem neuen Text, ohne Codeblock.
 ${old}
 </text>`);
     const body = raw.trim().replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/, '$1').trim();
-    // Sicherheitsnetz: Keine Zahl darf verschwinden, und der Text darf nicht stark schrumpfen.
+    // Safety net: no number may disappear, and the text must not shrink a lot.
     const nums = (t: string) => new Set(t.match(/\d+(?:[.,]\d+)?/g) ?? []);
     const after = nums(body);
     const lost = [...nums(old)].filter((n) => !after.has(n));
@@ -836,7 +836,7 @@ ${old}
 api.patch('/settings', async (c) => {
   const b = await c.req.json().catch(() => null);
   if (!b || typeof b !== 'object') return c.json({ error: tr('Ungültige Anfrage.') }, 400);
-  // Was vor einem Fehler schon übernommen wurde, bleibt gespeichert und geht an alle offenen Fenster.
+  // Whatever was applied before an error stays saved and goes to all open windows.
   const bad = (error: string) => { pushSettings(); return c.json({ error }, 400); };
   const s = secrets();
   if (b.workspace !== undefined) db.settings.workspace = String(b.workspace).trim().slice(0, 60) || db.settings.workspace;
@@ -844,7 +844,7 @@ api.patch('/settings', async (c) => {
     if (b.picture && !(typeof b.picture === 'string' && AVATAR_RE.test(b.picture) && b.picture.length <= AVATAR_MAX)) return bad(tr('Das Bild ist zu groß oder kein PNG, JPEG oder WebP.'));
     if (b.picture) db.settings.picture = b.picture; else delete db.settings.picture;
   }
-  // Weiteres Team: mit dem ersten echten Firmennamen bekommt es sein Kürzel für die Mail-Adressen.
+  // Additional team: with the first real company name it gets its code for the mail addresses.
   if (b.workspace !== undefined && agentMailOn()) teamSlug();
   if (b.provider !== undefined) {
     if (!PROVIDERS.includes(b.provider)) return bad(tr('Unbekannter Anbieter.'));
@@ -890,8 +890,8 @@ api.patch('/settings', async (c) => {
     if (b.quiet.from !== undefined) q.from = String(b.quiet.from);
     if (b.quiet.to !== undefined) q.to = String(b.quiet.to);
   }
-  // Schlüssel enthalten nie Leerraum. „claude setup-token“ bricht den Token im Terminal um, beim Kopieren kommt
-  // der Zeilenumbruch mit. Wer einen Schlüssel speichert, will ihn auch benutzen: Anbieter gleich mit umstellen.
+  // Keys never contain whitespace. "claude setup-token" wraps the token in the terminal, and copying brings
+  // the line break along. Whoever saves a key wants to use it too: switch the provider right away.
   if (b.apiKey !== undefined) { s.anthropicKey = String(b.apiKey).replace(/\s+/g, '') || undefined; saveSecrets(s); if (s.anthropicKey) db.settings.provider = 'apikey'; }
   if (b.oauthToken !== undefined && apiKeyOnly && String(b.oauthToken).trim()) return bad(tr('Ein Claude-Abo geht auf diesem Server nicht. Trag deinen API-Key von Anthropic ein.'));
   if (b.oauthToken !== undefined) { s.oauthToken = String(b.oauthToken).replace(/\s+/g, '') || undefined; saveSecrets(s); if (s.oauthToken) db.settings.provider = 'token'; }
@@ -918,7 +918,7 @@ api.patch('/settings', async (c) => {
 api.get('/export', (c) => {
   const day = new Date().toISOString().slice(0, 10);
   c.header('content-disposition', `attachment; filename="teamwerk-${day}.json"`);
-  // Persönliches anderer Mitglieder (z. B. Onboarding-Antworten) gehört nicht in die Sicherung des Teams.
+  // Other members' personal data (e.g. onboarding answers) doesn't belong in the team's backup.
   return c.json({ exportedAt: new Date().toISOString(), app: 'teamwerk', ...db, personal: undefined, mcpGrants: undefined, agents: db.agents.map(publicAgent) });
 });
 api.get('/stats', (c) => {
@@ -928,8 +928,8 @@ api.get('/stats', (c) => {
 });
 api.post('/provider/test', async (c) => c.json(await providerStatus(true)));
 
-/* ---- weitere Anbieter (settings.endpoints) ----
-   Alles mit einer Claude-kompatiblen Schnittstelle (/v1/messages): OpenRouter, DeepSeek, Ollama, LiteLLM … Schlüssel nur in secrets.json. */
+/* ---- other providers (settings.endpoints) ----
+   Anything with a Claude-compatible interface (/v1/messages): OpenRouter, DeepSeek, Ollama, LiteLLM … Keys only in secrets.json. */
 const PRIVATE_HOST = /^(localhost|.*\.localhost|.*\.local|.*\.internal|0\.0\.0\.0|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|\[?::1?\]?|\[?f[cd][0-9a-f:]*\]?)$/i;
 function endpointInput(b: any, cur?: Endpoint): Endpoint | string {
   const e: Endpoint = cur ? { ...cur, models: [...cur.models] } : { id: uid().slice(0, 8).toLowerCase().replace(/[^a-z0-9]/g, '') || 'ep', preset: 'custom', name: '', baseUrl: '', models: [], auth: 'x-api-key' };
@@ -937,13 +937,13 @@ function endpointInput(b: any, cur?: Endpoint): Endpoint | string {
   if (b.api !== undefined) { if (b.api === 'openai' || b.api === 'opencode') e.api = b.api; else delete e.api; }
   if (b.name !== undefined) e.name = String(b.name).trim().slice(0, 60);
   if (b.baseUrl !== undefined) {
-    // Claude Code hängt /v1/messages selbst an; wer die volle Adresse einfügt, bekäme sie doppelt.
-    // OpenAI-Schnittstellen behalten /v1, dort hängt der Übersetzer /chat/completions an.
+    // Claude Code appends /v1/messages itself; pasting the full address would double it.
+    // OpenAI interfaces keep /v1; the translator appends /chat/completions there.
     const raw = String(b.baseUrl).trim().replace(/\/+$/, '');
     const u = e.api === 'openai' || e.api === 'opencode' ? raw.replace(/\/(chat\/completions|responses|models)$/, '') : raw.replace(/\/v1\/messages$/, '').replace(/\/v1$/, '');
     let url: URL | null = null; try { url = new URL(u); } catch {}
     if (!url || !/^https?:$/.test(url.protocol)) return tr('Bitte gib die Adresse vollständig an, mit https:// am Anfang.');
-    // Weitere Teams dürfen nicht an Dienste dieses Servers oder seines Netzes (Ollama, Datenbank …).
+    // Additional teams must not reach services of this server or its network (Ollama, database …).
     if (apiKeyOnly && PRIVATE_HOST.test(url.hostname)) return tr('Adressen im eigenen Netz (localhost, 192.168 …) gehen auf diesem Server nicht.');
     e.baseUrl = u;
   }
@@ -960,7 +960,7 @@ function endpointInput(b: any, cur?: Endpoint): Endpoint | string {
   if (!e.name) { try { e.name = new URL(e.baseUrl).host; } catch { e.name = e.baseUrl; } }
   return e;
 }
-/** OpenCode: Schnittstelle und Adresse jedes gewählten Modells aus der Modell-Liste merken. */
+/** OpenCode: remember the interface and address of each chosen model from the model list. */
 async function fillRoutes(e: Endpoint): Promise<string | null> {
   if (e.api !== 'opencode') { delete e.routes; return null; }
   let list; try { list = await opencodeModels(); } catch (x: any) { return tr('Die Modell-Liste von OpenCode ist gerade nicht erreichbar.') + ' ' + String(x?.message ?? ''); }
@@ -969,7 +969,7 @@ async function fillRoutes(e: Endpoint): Promise<string | null> {
   e.routes = Object.fromEntries(e.models.map((m) => [m, list.find((x) => x.id === m)!.route!]));
   return null;
 }
-/** Modelle zum Auswählen: bei OpenCode aus dessen Liste, sonst GET /models der OpenAI-Schnittstelle. */
+/** Models to choose from: for OpenCode from its list, otherwise GET /models of the OpenAI interface. */
 api.post('/provider/models', async (c) => {
   const b = await c.req.json().catch(() => ({}));
   try {
@@ -1023,17 +1023,17 @@ api.delete('/provider/endpoints/:id', (c) => {
   if (!list.some((x) => x.id === id)) return c.json({ error: tr('Anbieter nicht gefunden.') }, 404);
   db.settings.endpoints = list.filter((x) => x.id !== id);
   setEndpointKey(id, '');
-  // Ohne Claude-Zugang und ohne andere Anbieter bliebe nichts übrig: zurück zum Claude-Zugang.
+  // Without Claude access and without other providers nothing would be left: back to Claude access.
   if (db.settings.provider === 'custom' && !db.settings.endpoints.some((e) => e.models.length)) db.settings.provider = apiKeyOnly ? 'apikey' : 'subscription';
   pushSettings();
   return c.json({ ok: true });
 });
-/** Prüft den Claude-Zugang (Abo, Token oder API-Key), auch wenn der Standard ein anderer Anbieter ist. */
+/** Checks Claude access (subscription, token or API key), even if the default is another provider. */
 api.post('/provider/claude/test', async (c) => {
   if (db.settings.provider === 'custom') return c.json({ error: tr('Claude ist nicht verbunden.') }, 400);
   return c.json(await testProvider(MODELS[0].id));
 });
-/** Prüft einen Anbieter mit einem kurzen Aufruf (erstes Modell oder ?model=). */
+/** Checks a provider with a short call (first model or ?model=). */
 api.post('/provider/endpoints/:id/test', async (c) => {
   const e = (db.settings.endpoints ?? []).find((x) => x.id === c.req.param('id'));
   if (!e) return c.json({ error: tr('Anbieter nicht gefunden.') }, 404);
@@ -1045,7 +1045,7 @@ api.post('/provider/endpoints/:id/test', async (c) => {
 api.get('/provider/status', async (c) => c.json(await providerStatus(c.req.query('fresh') === '1')));
 api.post('/notify/test', async (c) => c.json(await testTelegram()));
 api.post('/notify/telegram/chat', async (c) => c.json(await findTelegramChat()));
-// ---- chat über Telegram ----
+// ---- chat via Telegram ----
 api.post('/telegram/link', async (c) => { const r = await createLink(); return 'error' in r ? c.json(r, 400) : c.json(r); });
 api.patch('/telegram/links/:chatId', async (c) => {
   const b = await c.req.json().catch(() => ({}));
@@ -1076,12 +1076,12 @@ api.post('/connectors', async (c) => {
   const b = await c.req.json();
   const entry = withComposio(withGoogleClient([catalogEntry(b.catalogId)].filter((e) => !!e)))[0];
   if (entry?.soon) return c.json({ error: tr(GOOGLE_SOON) }, 400);
-  // Gmail per Google-Login: no connector yet, it is created in the callback after a working login.
+  // Gmail via Google login: no connector yet, it is created in the callback after a working login.
   if (entry?.auth === 'google') {
     try { return c.json({ url: startGoogleLogin(originOf(c.req.url, (n) => c.req.header(n))) }); }
     catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); }
   }
-  // Dienst über Composio: auch hier entsteht die Verbindung erst nach einer geklappten Anmeldung.
+  // Service via Composio: here too the connection is only created after a successful sign-in.
   if (entry?.auth === 'composio') {
     try { return c.json({ url: await startComposioLogin(originOf(c.req.url, (n) => c.req.header(n)), entry.id) }); }
     catch (e: any) { return c.json({ error: String(e.message ?? e) }, 400); }
@@ -1094,17 +1094,17 @@ api.post('/connectors', async (c) => {
   let name = String(entry?.name ?? b.name ?? tr('Verbindung')).trim().slice(0, 40) || tr('Verbindung');
   for (let i = 2; taken(name); i++) name = `${entry?.name ?? tr('Verbindung')} ${i}`;
   const auth: Connector['auth'] = token ? 'token' : entry ? entry.auth : b.oauth ? 'oauth' : 'none';
-  // Eigener Header für den Token, z. B. x-api-key (Composio). Ohne: Authorization: Bearer.
+  // Custom header for the token, e.g. x-api-key (Composio). Without it: Authorization: Bearer.
   const th = token ? parseTokenHeader(b.header) : {};
   if (typeof th === 'string') return c.json({ error: th }, 400);
-  // Eigene App bzw. Zugangsdaten kommen gleich mit, damit nichts Halbfertiges in der Liste landet.
+  // Own app or credentials come along right away, so nothing half-finished lands in the list.
   const clientId = auth === 'app' || auth === 'oauth' ? String(b.clientId ?? '').trim() : '';
   const vals = auth === 'fields' && entry?.fields ? readFields(entry, b.fields, false) : null;
   if (typeof vals === 'string') return c.json({ error: vals }, 400);
   const con: Connector = { id: uid('c_'), name, url, hasToken: !!token, ...(th.name ? { tokenHeader: th.name } : {}), catalogId: entry?.id, auth,
     status: auth === 'token' || auth === 'none' ? 'ready' : auth === 'app' ? 'app' : auth === 'fields' || auth === 'cookie' ? 'setup' : 'login', connectedAt: auth === 'token' || auth === 'none' ? Date.now() : undefined };
   if (token) { const s = secrets(); s.connectorTokens = { ...(s.connectorTokens ?? {}), [con.id]: token }; saveSecrets(s); }
-  // LinkedIn-Konto: vorsichtige Voreinstellungen; die Anmeldung kommt im nächsten Schritt.
+  // LinkedIn account: careful defaults; sign-in comes in the next step.
   if (entry?.native === 'linkedin-session') { con.hasToken = false; liSettings(con); }
   if (vals && entry) applyFields(con, entry, vals);
   else upsert('connectors', con);
@@ -1151,7 +1151,7 @@ api.post('/connectors/:id/login', async (c) => {
   try { return c.json({ url: await startLogin(con, origin) }); }
   catch (e: any) { return c.json({ error: String(e.message ?? e), status: con.status }, 400); }
 });
-/** Client-Metadaten von Plush für Dienste ohne Selbstregistrierung (z. B. Vercel). Öffentlich, der Dienst lädt sie selbst. */
+/** Plush's client metadata for services without self-registration (e.g. Vercel). Public, the service loads it itself. */
 api.get('/oauth/client-metadata', (c) => c.json(clientMetadata(originOf(c.req.url, (n) => c.req.header(n))), 200, { 'cache-control': 'public, max-age=300' }));
 /** The service sends the browser back here after the login. */
 api.get('/oauth/callback', async (c) => {
@@ -1172,9 +1172,9 @@ api.get('/oauth/callback', async (c) => {
 api.delete('/connectors/:id', async (c) => {
   const id = c.req.param('id');
   const con = db.connectors.find((x) => x.id === id);
-  // Abgebrochene Anmeldung: nur wegräumen, solange die Verbindung nie geklappt hat.
+  // Aborted sign-in: only clean up as long as the connection never worked.
   if (c.req.query('ifDraft') === '1' && (!con || con.connectedAt)) return c.json({ ok: true, kept: !!con });
-  // Google: disconnecting also revokes the access there (Gmail per Google-Login and Google's MCP services).
+  // Google: disconnecting also revokes the access there (Gmail via Google login and Google's MCP services).
   let warning: string | undefined;
   if (isGoogleMail(con)) warning = await disconnectGoogle(id);
   else if (isComposio(con)) warning = await disconnectComposio(id, con?.catalogId);
@@ -1234,7 +1234,7 @@ api.post('/connectors/:id/test', async (c) => {
   return err ? c.json({ error: err }, 400) : c.json(con);
 });
 
-// ---- LinkedIn-Konto: das Cookie geht hinein, nie heraus; gespeichert nur, wenn LinkedIn es annimmt ----
+// ---- LinkedIn account: the cookie goes in, never comes out; saved only if LinkedIn accepts it ----
 async function updateLinkedIn(c: any, con: Connector, b: any) {
   if (b.cookie && typeof b.cookie === 'object') {
     const ck = parseCookieInput(b.cookie.liAt, b.cookie.jsession);
@@ -1251,14 +1251,14 @@ async function updateLinkedIn(c: any, con: Connector, b: any) {
     if (agentId !== undefined && agentId !== '' && !db.agents.some((a) => a.id === agentId)) return c.json({ error: tr('Diesen Agenten gibt es nicht.') }, 400);
     const err = applySettings(con, b.linkedin);
     if (err) return c.json({ error: err }, 400);
-    // Wer bei Antworten geweckt wird, muss auch antworten können: bekommt die Verbindung.
+    // Whoever is woken up on replies must be able to reply too: gets the connection.
     const w = liSettings(con).watch, a = db.agents.find((x) => x.id === w.agentId);
     if (w.on && a && !a.connectors.includes(con.id)) { a.connectors = [...a.connectors, con.id]; upsert('agents', a); }
   }
   return c.json(con);
 }
 
-/** Anmeldung wie auf linkedin.com: E-Mail und Passwort, dann Code oder App. Das Passwort wird nicht gespeichert. */
+/** Sign-in as on linkedin.com: e-mail and password, then a code or the app. The password is not stored. */
 api.post('/connectors/:id/linkedin-login', async (c) => {
   const con = db.connectors.find((x) => x.id === c.req.param('id'));
   if (!con || catalogEntry(con.catalogId)?.native !== 'linkedin-session') return c.json({ error: tr('Nicht gefunden.') }, 404);
@@ -1282,7 +1282,7 @@ api.post('/connectors/:id/linkedin-login', async (c) => {
   }
 });
 
-// ---- Anrufe über Twilio (calls.ts) ----
+// ---- Calls via Twilio (calls.ts) ----
 api.patch('/settings/phone', async (c) => {
   const b = await c.req.json().catch(() => null);
   if (!b || typeof b !== 'object') return c.json({ error: tr('Ungültige Anfrage.') }, 400);
@@ -1291,7 +1291,7 @@ api.patch('/settings/phone', async (c) => {
   return err ? c.json({ error: err }, 400) : c.json(phonePublic());
 });
 api.post('/settings/phone/test', async (c) => { const err = await testCall(); return err ? c.json({ error: err }, 400) : c.json({ ok: true }); });
-// Öffentlich (auth.ts PUBLIC), geprüft über die Signatur von Twilio.
+// Public (auth.ts PUBLIC), verified by Twilio's signature.
 api.post('/calls/:key/:step', async (c) => {
   const raw = await c.req.parseBody();
   const params: Record<string, string> = {};
@@ -1301,28 +1301,28 @@ api.post('/calls/:key/:step', async (c) => {
   return c.body(xml, 200, { 'content-type': 'text/xml; charset=utf-8', 'cache-control': 'no-store' });
 });
 
-// ---- Handy per QR-Code verbinden (pair.ts) ----
+// ---- Connect a phone by QR code (pair.ts) ----
 api.post('/pair', (c) => { const m = actor(); return c.json(issuePair(m?.id ?? 'local', m?.email ?? '')); });
-// Öffentlich (auth.ts PUBLIC): der Einmal-Code ist das Geheimnis.
+// Public (auth.ts PUBLIC): the one-time code is the secret.
 api.post('/pair/:code', async (c) => { const r = await redeemPair(c.req.param('code'), c.req.header('user-agent')); return 'error' in r ? c.json(r, 400) : c.json(r); });
-// Wer ist schon verbunden? Eigene Adresse, damit sie nicht unter die öffentliche /pair/<code> fällt.
+// Who is already connected? Its own path, so it doesn't fall under the public /pair/<code>.
 api.get('/pairing', (c) => c.json({ devices: devicesOf(actor()?.id ?? 'local') }));
 
-// ---- tresor: values go in, never come out ----
+// ---- vault: values go in, never come out ----
 api.post('/vault', async (c) => { const r = createEntry(await c.req.json()); return typeof r === 'string' ? c.json({ error: r }, 400) : c.json(r); });
 api.patch('/vault/:id', async (c) => { const r = updateEntry(c.req.param('id'), await c.req.json()); return typeof r === 'string' ? c.json({ error: r }, !db.vault.some((e) => e.id === c.req.param('id')) ? 404 : 400) : c.json(r); });
 api.delete('/vault/:id', (c) => (deleteEntry(c.req.param('id')) ? c.json({ ok: true }) : c.json({ error: tr('Nicht gefunden.') }, 404)));
 
-// Übersetzer für andere Modell-Schnittstellen (server/llmproxy.ts): eigener Schlüssel, nur von diesem Rechner.
+// Translator for other model interfaces (server/llmproxy.ts): its own key, only from this machine.
 mountLlmProxy(app);
-// Claude verbinden (MCP + OAuth). Vor der Anmeldung eingehängt: /api/mcp prüft seine eigenen Tokens.
+// Connect Claude (MCP + OAuth). Mounted before sign-in: /api/mcp checks its own tokens.
 mountMcp(app, api);
 app.use('/api/*', requireAuth);
 
-// ---- Selbst gehostet: eigene Konten (selfhost.ts) ----
+// ---- Self-hosted: own accounts (selfhost.ts) ----
 if (localAuth) {
   const ipOf = (c: { req: { header: (k: string) => string | undefined } }) => (c.req.header('x-forwarded-for') ?? '').split(',')[0].trim() || 'direkt';
-  /** setup: noch kein Konto, das erste wird Admin. */
+  /** setup: no account yet, the first one becomes admin. */
   api.get('/auth/state', (c) => c.json({ mode: 'local', setup: !hasAccounts() }));
   api.post('/auth/signup', async (c) => {
     const b = await c.req.json().catch(() => ({}));
@@ -1332,7 +1332,7 @@ if (localAuth) {
     if (accountExists(email)) return c.json({ error: tr('Für diese E-Mail gibt es schon ein Konto. Melde dich an.'), code: 'user_already_exists' }, 400);
     const first = !hasAccounts();
     const invited = db.members.find((x) => x.email === email);
-    // Ohne Bestätigungsmail beweist erst der Einladungslink, dass die Adresse wirklich dieser Person gehört.
+    // Without a confirmation mail, only the invite link proves that the address really belongs to this person.
     if (!first && invited && !invited.joinedAt && !isFixed(email) && memberForInvite(b.invite)?.id !== invited.id)
       return c.json({ error: tr('Öffne bitte den Einladungslink, den du bekommen hast, und registrier dich darüber.'), code: 'invite_required' }, 403);
     if (!first && !invited && !isFixed(email)) return c.json({ error: tr('Für {who} gibt es keine Einladung. Bitte jemanden mit Admin-Rechten, dich unter „Mitglieder“ einzuladen.', { who: email }), code: 'signup_disabled' }, 403);
@@ -1351,7 +1351,7 @@ if (localAuth) {
     if (!checkPassword(email, password)) { noteFail(keys); return c.json({ error: tr('E-Mail oder Passwort stimmt nicht.'), code: 'invalid_credentials' }, 400); }
     return c.json({ session: await issueToken(email) });
   });
-  /** Passwort vergessen: Ohne Mailversand setzt der Betreiber ein neues Passwort im Terminal (scripts/passwort.ts). */
+  /** Forgot password: without mail sending, the operator sets a new password in the terminal (scripts/passwort.ts). */
   api.post('/auth/reset', (c) => c.json({ error: tr('Ein neues Passwort setzt der Betreiber im Terminal: docker compose exec plush npm run passwort -- <email>'), code: 'use_command' }, 400));
   api.post('/auth/password', async (c) => {
     const m = actor();
@@ -1364,17 +1364,17 @@ if (localAuth) {
   });
 }
 if (SELFHOST) {
-  /** Neue Version auf ghcr.io? (server/update.ts) Nur Admins sehen den Hinweis, beantwortet wird es allen. */
+  /** New version on ghcr.io? (server/update.ts) Only admins see the notice, but everyone gets an answer. */
   api.get('/update', async (c) => c.json(await updateState()));
-  /** Update per Klick (nur Admins): neues Image laden, Plush ersetzt sich selbst (server/update.ts). */
+  /** Update by click (admins only): pull the new image, Plush replaces itself (server/update.ts). */
   api.post('/update', async (c) => {
     if (authOn && !isAdmin()) return c.json({ error: tr('Aktualisieren dürfen nur Admins.'), code: 'forbidden' }, 403);
     const r = await startUpdate();
     return 'error' in r ? c.json({ error: tr(r.error) }, 400) : c.json(await updateState());
   });
-  /** Jetzt prüfen statt auf die nächste Runde zu warten. */
+  /** Check now instead of waiting for the next round. */
   api.post('/update/check', async (c) => { await checkUpdate(); return c.json(await updateState()); });
-  /** Automatisch aktualisieren an/aus (nur Admins). */
+  /** Automatic updates on/off (admins only). */
   api.post('/update/auto', async (c) => {
     if (authOn && !isAdmin()) return c.json({ error: tr('Aktualisieren dürfen nur Admins.'), code: 'forbidden' }, 403);
     const b = await c.req.json().catch(() => ({})) as { on?: boolean };
@@ -1383,34 +1383,34 @@ if (SELFHOST) {
   });
   startUpdateCheck();
 }
-// Erst nach der Anmeldung: nur Mitglieder bestimmen die Sprache des Teams.
+// Only after sign-in: only members decide the team's language.
 app.use('/api/*', async (c, next) => {
   const l = langFromHeader(c.req.header('x-tw-lang'));
-  // Öffentliche Pfade (Webhooks, OAuth) laufen ohne Mitglied durch und dürfen nichts umstellen.
+  // Public paths (webhooks, OAuth) pass without a member and must not change anything.
   if (l && db.settings.lang !== l && (!authOn || actor())) { db.settings.lang = l; save(); }
   return next();
 });
 app.route('/api', api);
-// Unbekannte Schnittstelle: JSON statt der App-Seite, sonst scheitert die Oberfläche am Parsen.
+// Unknown endpoint: JSON instead of the app page, otherwise the UI fails at parsing.
 app.all('/api/*', (c) => c.json({ error: tr('Diese Schnittstelle gibt es nicht. Lade die Seite neu, vielleicht ist Plush inzwischen aktualisiert.') }, 404));
 const dist = path.resolve('web/dist');
 /* HTML must never be cached, otherwise a browser keeps loading the old hashed CSS/JS after a rebuild. */
-/* Dateien unter /assets/ tragen einen Hash im Namen und ändern sich nie: Browser und iPhone-App dürfen sie ohne Nachfrage behalten.
-   Nicht für die App-Seite, die als Ersatz kommt, wenn eine alte Datei fehlt. */
+/* Files under /assets/ carry a hash in their name and never change: browser and iPhone app may keep them without asking.
+   Not for the app page, which is served as a fallback when an old file is missing. */
 app.use('/*', async (c, next) => { await next(); if (!c.req.path.startsWith('/assets/')) c.header('Cache-Control', 'no-cache'); else if (c.res.ok && !c.res.headers.get('content-type')?.includes('text/html')) c.header('Cache-Control', 'public, max-age=31536000, immutable'); });
-// Selbst gehostet gibt es keine Startseite: / ist die App.
+// Self-hosted there is no landing page: / is the app.
 if (SELFHOST) app.get('/', (c) => c.redirect('/app'));
 app.use('/*', async (c, next) => (c.req.path === '/app.html' ? next() : serveStatic({ root: path.relative(process.cwd(), dist) || '.' })(c, next)));
-/** Eigene Konten statt Supabase: die Oberfläche erfährt es, bevor ihr Code lädt (web/src/auth.ts). */
+/** Own accounts instead of Supabase: the UI learns this before its code loads (web/src/auth.ts). */
 const appHtml = (html: string) => (localAuth ? html.replace('<head>', '<head><script>window.__TW_AUTH="local"</script>') : html);
 setFurDir(dist);
-/** Einladungslink: Vorschau-Tags (Titel, Teambild) für Messenger, die den Link aufklappen. */
+/** Invite link: preview tags (title, team picture) for messengers that expand the link. */
 const withInviteMeta = (html: string, code: string | undefined, origin: string) => {
   const m = code ? memberForInvite(code) : undefined;
   return m ? html.replace('</head>', `${inviteMeta(m, code!, origin)}</head>`) : html;
 };
 app.get('*', (c) => {
-  const f = path.join(dist, 'app.html'); // / ist die Startseite (index.html), alles andere die App
+  const f = path.join(dist, 'app.html'); // / is the landing page (index.html), everything else is the app
   if (!fs.existsSync(f)) return c.text(tr('Oberfläche noch nicht gebaut. Führe "npm run build" aus.'), 503);
   return c.html(withInviteMeta(appHtml(fs.readFileSync(f, 'utf8')), c.req.query('einladung'), originOf(c.req.url, (k) => c.req.header(k))));
 });

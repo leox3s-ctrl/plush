@@ -1,11 +1,11 @@
-//! Plush für den Mac: ein dünner Client für den eigenen Plush-Server.
+//! Plush for the Mac: a thin client for your own Plush server.
 //!
-//! - Hauptfenster: lädt `<server>/app`, also genau die Web-App mit ihrer Anmeldung.
-//! - Menüleiste: Fenster `tray` lädt `<server>/app/tray` und bleibt versteckt offen. Es hält die
-//!   Live-Verbindung, setzt die Zahl neben dem Symbol und meldet neue Anfragen als Mitteilung.
-//! - Eigene Seiten (Ordner `ui/`): Verbinden, Einrichtung, Einstellungen, Server nicht erreichbar.
+//! - Main window: loads `<server>/app`, i.e. exactly the web app with its sign-in.
+//! - Menu bar: the `tray` window loads `<server>/app/tray` and stays open while hidden. It keeps the
+//!   live connection, sets the number next to the icon and shows new requests as notifications.
+//! - Own pages (folder `ui/`): connect, setup, settings, server unreachable.
 //!
-//! Die Agenten laufen auf dem Server. Diese App speichert nur die Server-Adresse und zwei Schalter.
+//! The agents run on the server. This app only stores the server address and two toggles.
 
 use serde::{Deserialize, Serialize};
 use std::{
@@ -33,21 +33,21 @@ const TRAY_MIN_H: f64 = 120.0;
 const TRAY_MAX_H: f64 = 720.0;
 const TRAY_ID: &str = "teamwerk";
 
-/// Protokoll nur in Debug-Builds (Konsole beim Start aus dem Terminal).
+/// Logging only in debug builds (console when started from the terminal).
 macro_rules! dlog {
     ($($t:tt)*) => { if cfg!(debug_assertions) { eprintln!("[teamwerk] {}", format!($($t)*)); } };
 }
 
-// ---------------------------------------------------------------- Sprache
+// ---------------------------------------------------------------- Language
 
-/// Deutsch, wenn die erste bevorzugte Sprache des Systems Deutsch ist, sonst Englisch (wie die Web-App).
-/// Unbekannt: Deutsch. Wird einmal pro Start bestimmt.
+/// German if the system's first preferred language is German, otherwise English (like the web app).
+/// Unknown: German. Decided once per launch.
 pub(crate) fn german() -> bool {
     static G: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *G.get_or_init(|| first_language().map(|l| l.trim().to_lowercase().starts_with("de")).unwrap_or(true))
 }
 
-/// macOS: Systemeinstellungen → Sprache & Region (aus dem Finder gestartet gibt es kein LANG).
+/// macOS: System Settings → Language & Region (when launched from Finder there is no LANG).
 #[cfg(target_os = "macos")]
 fn first_language() -> Option<String> {
     objc2_foundation::NSLocale::preferredLanguages().firstObject().map(|s| s.to_string())
@@ -58,12 +58,12 @@ fn first_language() -> Option<String> {
     ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty() && v != "C" && v != "POSIX"))
 }
 
-/// Sichtbarer Text in der Systemsprache: `l("Deutsch", "English")`.
+/// Visible text in the system language: `l("Deutsch", "English")`.
 pub(crate) fn l(de: &'static str, en: &'static str) -> &'static str {
     if german() { de } else { en }
 }
 
-/// Name der App: auf Englisch „Plush“.
+/// The app's name: "Plush" in English.
 pub(crate) fn app_name() -> &'static str {
     l("Plush", "Plush")
 }
@@ -71,7 +71,7 @@ pub(crate) fn app_name() -> &'static str {
 #[cfg(target_os = "macos")]
 mod mac_notify;
 
-/// Was die Server-Seite im Menüleisten-Fenster aufrufen darf.
+/// What the server page in the menu bar window may call.
 const TRAY_PERMISSIONS: &[&str] = &[
     "core:default",
     "allow-set-badge",
@@ -86,8 +86,8 @@ const TRAY_PERMISSIONS: &[&str] = &[
     "allow-quit",
 ];
 
-/// Was die Server-Seite im Hauptfenster aufrufen darf: Bereich „Desktop-App“ in den Einstellungen
-/// (Status und Serverliste lesen, wechseln, entfernen, trennen, die zwei Schalter).
+/// What the server page in the main window may call: the "Desktop-App" section in settings
+/// (read status and server list, switch, remove, disconnect, the two toggles).
 const MAIN_PERMISSIONS: &[&str] = &[
     "allow-get-status",
     "allow-connect-server",
@@ -100,9 +100,9 @@ const MAIN_PERMISSIONS: &[&str] = &[
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase", default)]
 struct Config {
-    /// Aktiver Server. None = getrennt.
+    /// Active server. None = disconnected.
     server: Option<String>,
-    /// Alle Server, mit denen die App schon verbunden war (zum Wechseln).
+    /// All servers the app has been connected to before (for switching).
     servers: Vec<String>,
     autostart: bool,
     keep_in_tray: bool,
@@ -117,20 +117,20 @@ impl Default for Config {
 #[derive(Default)]
 struct AppState {
     cfg: Mutex<Config>,
-    /// Origin des Servers, zu dem die Fenster gerade gehören. Nur dorthin darf navigiert werden.
+    /// Origin of the server the windows currently belong to. Navigation is only allowed there.
     origin: Mutex<Option<String>>,
-    /// Origins, für die das Menüleisten-Fenster schon Rechte hat.
+    /// Origins the menu bar window already has permissions for.
     granted: Mutex<Vec<String>>,
-    /// Unterkante Mitte des Menüleisten-Symbols beim letzten Klick (physische Pixel).
+    /// Bottom center of the menu bar icon at the last click (physical pixels).
     tray_anchor: Mutex<Option<PhysicalPosition<f64>>>,
-    /// Wann das Menüleisten-Fenster zuletzt durch Fokusverlust zuging. Der Klick aufs Symbol, der das
-    /// ausgelöst hat, soll es nicht gleich wieder öffnen.
+    /// When the menu bar window last closed because it lost focus. The click on the icon that caused
+    /// it shouldn't open it again right away.
     tray_hidden_at: Mutex<Option<Instant>>,
-    /// Status-Zeilen im App-Menü und im Menü des Symbols: mit welchem Server die App verbunden ist.
+    /// Status lines in the app menu and the icon's menu: which server the app is connected to.
     host_items: Mutex<Vec<MenuItem<Wry>>>,
-    /// „Trennen“ im App-Menü, nur aktiv mit Server.
+    /// "Disconnect" in the app menu, only enabled with a server.
     disconnect_item: Mutex<Option<MenuItem<Wry>>>,
-    /// Verbindungsstatus: None = verbindet / getrennt, Some(true) = verbunden, Some(false) = nicht erreichbar.
+    /// Connection status: None = connecting / disconnected, Some(true) = connected, Some(false) = unreachable.
     online: Mutex<Option<bool>>,
 }
 
@@ -141,7 +141,7 @@ struct ServerInfo {
     auth: bool,
 }
 
-// ---------------------------------------------------------------- Einstellungen
+// ---------------------------------------------------------------- Settings
 
 fn config_path(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_config_dir().ok().map(|d| d.join("config.json"))
@@ -158,7 +158,7 @@ fn load_config(app: &AppHandle) -> Config {
     cfg
 }
 
-/// Server vorn in die Liste der gespeicherten Server, ohne Doppelte.
+/// Puts the server at the front of the saved server list, without duplicates.
 fn remember(cfg: &mut Config, server: &str) {
     cfg.servers.retain(|x| x != server);
     cfg.servers.insert(0, server.to_string());
@@ -174,7 +174,7 @@ fn store_config(app: &AppHandle, cfg: &Config) -> Result<(), String> {
 }
 
 fn apply_autostart(app: &AppHandle, on: bool) {
-    // Im Entwicklungsmodus (tauri dev) würde sonst die Debug-Binärdatei als Anmeldeobjekt eingetragen.
+    // Otherwise in dev mode (tauri dev) the debug binary would be registered as a login item.
     if tauri::is_dev() {
         return;
     }
@@ -191,7 +191,7 @@ fn is_loopback(u: &Url) -> bool {
     matches!(u.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
 }
 
-/// Macht aus der Eingabe die Basis-Adresse des Servers (nur Schema, Host, Port).
+/// Turns the input into the server's base address (scheme, host, port only).
 fn normalize(input: &str) -> Result<Url, String> {
     let t = input.trim().trim_end_matches('/');
     if t.is_empty() {
@@ -212,7 +212,7 @@ fn origin_of(u: &Url) -> String {
     u.origin().ascii_serialization()
 }
 
-/// Prüft, ob unter der Adresse ein Plush läuft und ob die Anmeldung an ist.
+/// Checks whether Plush is running at the address and whether sign-in is enabled.
 fn probe(base: &Url) -> Result<ServerInfo, String> {
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(8)).redirects(3).build();
     let unreachable = |e: ureq::Error| match e {
@@ -221,7 +221,7 @@ fn probe(base: &Url) -> Result<ServerInfo, String> {
     };
     let page = agent.get(base.join("app").unwrap().as_str()).call().map_err(unreachable)?;
     let body = page.into_string().unwrap_or_default();
-    // Seitentitel „Plush …“ (auf Englisch ggf. „Plush …“).
+    // Page title "Plush ..." (in English possibly "Plush ..." too).
     if !body.contains("<title>Plush") && !body.contains("<title>Teamwerk") {
         return Err(l("Unter dieser Adresse läuft kein Plush.", "There's no Plush running at this address.").into());
     }
@@ -233,7 +233,7 @@ fn probe(base: &Url) -> Result<ServerInfo, String> {
     Ok(ServerInfo { url: base.as_str().trim_end_matches('/').to_string(), auth })
 }
 
-/// Adresse einer eigenen Seite der App (im Entwicklungsmodus vom Vite-Server).
+/// Address of one of the app's own pages (from the Vite server in dev mode).
 fn local_url(app: &AppHandle, query: &str) -> Url {
     let dev = if tauri::is_dev() { app.config().build.dev_url.clone() } else { None };
     let base = dev.unwrap_or_else(|| Url::parse("tauri://localhost/").unwrap());
@@ -253,7 +253,7 @@ fn enc(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
 }
 
-/// Verbindet mit dem eingetragenen Server oder zeigt Einrichtung bzw. „nicht erreichbar“.
+/// Connects to the configured server, or shows setup or "unreachable".
 fn connect(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
@@ -281,7 +281,7 @@ fn show_local(app: &AppHandle, query: &str) {
     }
 }
 
-/// Eingetragener Server ohne https:// (Port nur, wenn einer dasteht).
+/// Configured server without https:// (port only if one is given).
 fn server_host(app: &AppHandle) -> Option<String> {
     let server = app.state::<AppState>().cfg.lock().unwrap().server.clone()?;
     let u = normalize(&server).ok()?;
@@ -289,7 +289,7 @@ fn server_host(app: &AppHandle) -> Option<String> {
     Some(match u.port() { Some(p) => format!("{host}:{p}"), None => host })
 }
 
-/// Zeigt den Server im Fenstertitel, im Tooltip und im Menü des Symbols. `online`: None = verbindet gerade.
+/// Shows the server in the window title, the tooltip and the icon's menu. `online`: None = connecting.
 fn show_host(app: &AppHandle, online: Option<bool>) {
     let host = server_host(app);
     let (title, tip, item) = match (&host, online) {
@@ -318,7 +318,7 @@ fn show_host(app: &AppHandle, online: Option<bool>) {
 fn open_server(app: &AppHandle, base: &Url) {
     let origin = origin_of(base);
     *app.state::<AppState>().origin.lock().unwrap() = Some(origin.clone());
-    // Der Server hat geantwortet. Bricht die Live-Verbindung später ab, meldet das Menüleisten-Fenster es.
+    // The server answered. If the live connection drops later, the menu bar window reports it.
     *app.state::<AppState>().online.lock().unwrap() = Some(true);
     show_host(app, Some(true));
     grant(app, &origin);
@@ -331,7 +331,7 @@ fn open_server(app: &AppHandle, base: &Url) {
     ensure_tray_window(app, base);
 }
 
-/// Gibt der Server-Seite im Menüleisten-Fenster die Rechte für ihre Befehle, nur für diese Origin.
+/// Grants the server page in the menu bar window permissions for its commands, for this origin only.
 fn grant(app: &AppHandle, origin: &str) {
     let st = app.state::<AppState>();
     let mut granted = st.granted.lock().unwrap();
@@ -342,7 +342,7 @@ fn grant(app: &AppHandle, origin: &str) {
     for p in TRAY_PERMISSIONS {
         cap = cap.permission(*p);
     }
-    // Hauptfenster: Bereich „Desktop-App“ in den Einstellungen der Web-App.
+    // Main window: the "Desktop-App" section in the web app's settings.
     let mut main = CapabilityBuilder::new(format!("server-main-{}", granted.len())).remote(format!("{origin}/*")).window("main");
     for p in MAIN_PERMISSIONS {
         main = main.permission(*p);
@@ -355,7 +355,7 @@ fn grant(app: &AppHandle, origin: &str) {
 
 // ---------------------------------------------------------------- Navigation
 
-/// Fenster bleiben auf dem eigenen Server. Alles andere (Google-Anmeldung, Links) geht im Browser auf.
+/// Windows stay on our own server. Everything else (Google sign-in, links) opens in the browser.
 fn allow_nav(app: &AppHandle, u: &Url) -> bool {
     if is_local(app, u) || matches!(u.scheme(), "about" | "data" | "blob") {
         return true;
@@ -376,17 +376,17 @@ fn open_external(app: &AppHandle, u: &Url) {
     }
 }
 
-/// target=_blank und window.open: im Browser öffnen. Ein leeres Popup (about:blank) wird abgelehnt,
-/// dann leitet die App die Seite selbst weiter, und allow_nav schickt das in den Browser.
+/// target=_blank and window.open: open in the browser. An empty popup (about:blank) is rejected,
+/// then the app redirects the page itself, and allow_nav sends that to the browser.
 fn new_window(app: &AppHandle, u: Url) -> NewWindowResponse<Wry> {
     open_external(app, &u);
     NewWindowResponse::Deny
 }
 
-// ---------------------------------------------------------------- Fenster
+// ---------------------------------------------------------------- Windows
 
-/// Mikrofon für Sprachnachrichten: der verbundene Server darf es ohne WebKit-Nachfrage bei jedem Start.
-/// macOS fragt trotzdem einmal selbst (NSMicrophoneUsageDescription in Info.plist). Kamera usw. bleiben beim Standard.
+/// Microphone for voice messages: the connected server may use it on every launch without a WebKit prompt.
+/// macOS still asks once itself (NSMicrophoneUsageDescription in Info.plist). Camera etc. keep the default.
 fn media_permission(app: &AppHandle, wv: &tauri::Webview<Wry>, kind: tauri::webview::PermissionKind) -> tauri::webview::PermissionResponse {
     use tauri::webview::{PermissionKind, PermissionResponse};
     if !matches!(kind, PermissionKind::Microphone) {
@@ -403,12 +403,12 @@ fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let (h1, h2, h3, h4) = (app.clone(), app.clone(), app.clone(), app.clone());
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title(app_name())
-        // g2-Look: dunkle Titelleiste und derselbe Grund wie die App (#0f0f10), kein weißes Aufblitzen beim Laden.
+        // g2 look: dark title bar and the same background as the app (#0f0f10), no white flash while loading.
         .theme(Some(tauri::Theme::Dark))
         .background_color(tauri::window::Color(15, 15, 16, 255))
         .inner_size(1280.0, 840.0)
         .min_inner_size(820.0, 560.0)
-        // Sonst fängt Tauri hineingezogene Dateien selbst ab und die Web-App bekommt kein drop (Dateien in den Chat ziehen ginge nicht).
+        // Otherwise Tauri catches dragged-in files itself and the web app gets no drop (dragging files into the chat wouldn't work).
         .disable_drag_drop_handler()
         .on_navigation(move |u| allow_nav(&h1, u))
         .on_new_window(move |u, _| new_window(&h2, u))
@@ -450,7 +450,7 @@ fn ensure_tray_window(app: &AppHandle, base: &Url) {
         .visible_on_all_workspaces(true)
         .visible(false)
         .focused(false)
-        // Versteckt muss die Seite weiterlaufen, sonst kommen Freigaben erst beim Öffnen an.
+        // The page has to keep running while hidden, otherwise approvals only arrive once it's opened.
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .on_navigation(move |u| allow_nav(&h1, u))
         .on_new_window(move |u, _| new_window(&h2, u))
@@ -476,7 +476,7 @@ fn hide_tray_inner(app: &AppHandle) {
 
 fn toggle_tray(app: &AppHandle) {
     let Some(w) = app.get_webview_window("tray") else {
-        // Noch nicht verbunden: dann zeigt das Hauptfenster Einrichtung oder Fehler.
+        // Not connected yet: the main window then shows setup or an error.
         show_main(app, None);
         return;
     };
@@ -493,7 +493,7 @@ fn toggle_tray(app: &AppHandle) {
     let _ = w.set_focus();
 }
 
-/// Menüleisten-Fenster öffnen (nicht umschalten), etwa nach Klick auf eine Mitteilung.
+/// Open the menu bar window (not toggle), e.g. after clicking a notification.
 pub(crate) fn show_tray(app: &AppHandle) {
     let Some(w) = app.get_webview_window("tray") else {
         show_main(app, Some("inbox".into()));
@@ -504,7 +504,7 @@ pub(crate) fn show_tray(app: &AppHandle) {
     let _ = w.set_focus();
 }
 
-/// Unter das Symbol in der Menüleiste, ohne über den rechten Bildschirmrand zu ragen.
+/// Below the menu bar icon, without sticking out past the right edge of the screen.
 fn place_tray(app: &AppHandle, w: &WebviewWindow) {
     let scale = w.scale_factor().unwrap_or(2.0);
     let width = w.outer_size().map(|s| s.width as f64).unwrap_or(TRAY_W * scale);
@@ -530,7 +530,7 @@ fn show_main(app: &AppHandle, route: Option<String>) {
     let _ = w.show();
     let _ = w.set_focus();
     if let Some(r) = route {
-        // Routen der App: inbox, runs, a/<id> … Nur harmlose Zeichen, weil das als Skript läuft.
+        // App routes: inbox, runs, a/<id> ... Only harmless characters, since this runs as a script.
         let on_server = w.url().ok().map(|u| !is_local(app, &u)).unwrap_or(false);
         if on_server && r.chars().all(|c| c.is_ascii_alphanumeric() || "/_-".contains(c)) {
             let _ = w.eval(format!("location.hash = '#/{r}'"));
@@ -561,8 +561,8 @@ fn open_settings_window(app: &AppHandle) {
     }
 }
 
-/// Menüleiste oben: Plush-Menü mit Verbindungsstatus und Einstellungen (⌘,), dazu Bearbeiten
-/// (Kopieren und Einfügen in Feldern), Ansicht und Fenster.
+/// Top menu bar: Plush menu with connection status and settings (⌘,), plus Edit
+/// (copy and paste in fields), View and Window.
 fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let host = MenuItem::with_id(app, "app-host", l("Nicht verbunden", "Not connected"), true, None::<&str>)?;
     app.state::<AppState>().host_items.lock().unwrap().push(host.clone());
@@ -585,7 +585,7 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &PredefinedMenuItem::hide_others(app, Some(l("Andere ausblenden", "Hide Others")))?,
             &PredefinedMenuItem::show_all(app, Some(l("Alle einblenden", "Show All")))?,
             &PredefinedMenuItem::separator(app)?,
-            // Eigener Eintrag: Das vordefinierte Beenden würde am „in der Menüleiste bleiben“ hängen bleiben.
+            // Custom item: the predefined Quit would get stuck on "stay in the menu bar".
             &MenuItem::with_id(app, "app-quit", l("Plush beenden", "Quit Plush"), true, Some("CmdOrCtrl+Q"))?,
         ],
     )?;
@@ -617,7 +617,7 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    // Status-Zeile, Klick öffnet die Verbindungen in den Einstellungen.
+    // Status line; clicking it opens the connections in settings.
     let host = MenuItem::with_id(app, "host", l("Nicht verbunden", "Not connected"), true, None::<&str>)?;
     app.state::<AppState>().host_items.lock().unwrap().push(host.clone());
     let menu = Menu::with_items(
@@ -657,7 +657,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-// ---------------------------------------------------------------- Befehle
+// ---------------------------------------------------------------- Commands
 
 #[tauri::command]
 fn get_config(state: State<AppState>) -> Config {
@@ -670,7 +670,7 @@ async fn check_server(url: String) -> Result<ServerInfo, String> {
     tauri::async_runtime::spawn_blocking(move || probe(&base)).await.map_err(|e| e.to_string())?
 }
 
-/// Status und Einstellungen für die eigenen Seiten.
+/// Status and settings for the app's own pages.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Status {
@@ -684,7 +684,7 @@ fn get_status(state: State<AppState>) -> Status {
     Status { cfg: state.cfg.lock().unwrap().clone(), online: *state.online.lock().unwrap() }
 }
 
-/// Server prüfen, merken und verbinden (neu oder aus der Liste).
+/// Check, save and connect to a server (new or from the list).
 #[tauri::command]
 async fn connect_server(app: AppHandle, url: String) -> Result<ServerInfo, String> {
     let base = normalize(&url)?;
@@ -701,7 +701,7 @@ async fn connect_server(app: AppHandle, url: String) -> Result<ServerInfo, Strin
     Ok(info)
 }
 
-/// Trennen: Der Server bleibt in der Liste, die App zeigt wieder die Einrichtung.
+/// Disconnect: the server stays in the list, the app shows setup again.
 #[tauri::command]
 fn disconnect(app: AppHandle) -> Result<(), String> {
     disconnect_inner(&app)
@@ -729,7 +729,7 @@ fn disconnect_inner(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Server aus der Liste entfernen. Ist es der aktive, wird vorher getrennt.
+/// Remove a server from the list. If it's the active one, disconnect first.
 #[tauri::command]
 fn forget_server(app: AppHandle, url: String) -> Result<(), String> {
     let active = app.state::<AppState>().cfg.lock().unwrap().server.as_deref() == Some(url.as_str());
@@ -742,7 +742,7 @@ fn forget_server(app: AppHandle, url: String) -> Result<(), String> {
     store_config(&app, &cfg)
 }
 
-/// Die beiden Schalter, ohne neu zu verbinden.
+/// The two toggles, without reconnecting.
 #[tauri::command]
 fn save_prefs(app: AppHandle, autostart: bool, keep_in_tray: bool) -> Result<(), String> {
     let st = app.state::<AppState>();
@@ -781,7 +781,7 @@ fn set_badge(app: AppHandle, count: u32) {
 #[tauri::command]
 fn set_online(app: AppHandle, online: bool) {
     dlog!("set_online {online}");
-    // Kommt noch etwas vom Menüleisten-Fenster eines eben getrennten Servers, nicht mehr anzeigen.
+    // If something still arrives from the menu bar window of a server we just disconnected, don't show it.
     if app.state::<AppState>().origin.lock().unwrap().is_none() {
         return;
     }
@@ -789,8 +789,8 @@ fn set_online(app: AppHandle, online: bool) {
     show_host(&app, Some(online));
 }
 
-/// Mitteilung. Mit `id` und `buttons` (Freigabe) bekommt sie in der gebauten App Knöpfe wie Freigeben,
-/// Ablehnen oder Antworten. Im Entwicklungsmodus gibt es kein Bundle, dann ohne Knöpfe über das Plugin.
+/// Notification. With `id` and `buttons` (approval) it gets buttons like approve, reject or reply
+/// in the built app. In dev mode there is no bundle, so it goes through the plugin without buttons.
 #[tauri::command]
 #[allow(unused_variables)]
 fn notify(app: AppHandle, title: String, body: String, id: Option<String>, buttons: Option<serde_json::Value>) {
@@ -807,7 +807,7 @@ fn notify(app: AppHandle, title: String, body: String, id: Option<String>, butto
     }
 }
 
-/// Mitteilungen zu Freigaben entfernen, die anderswo erledigt wurden.
+/// Remove notifications for approvals that were handled elsewhere.
 #[tauri::command]
 #[allow(unused_variables)]
 fn notify_clear(ids: Vec<String>) {
@@ -817,7 +817,7 @@ fn notify_clear(ids: Vec<String>) {
     }
 }
 
-/// Geklickte Knöpfe in Mitteilungen. Die Seite schickt sie mit ihrer Anmeldung an den Server.
+/// Clicked notification buttons. The page sends them to the server with its own sign-in.
 #[tauri::command]
 fn take_actions() -> serde_json::Value {
     #[cfg(target_os = "macos")]
@@ -854,12 +854,12 @@ fn quit(app: AppHandle) {
     app.exit(0);
 }
 
-// ---------------------------------------------------------------- Start
+// ---------------------------------------------------------------- Startup
 
 pub fn run() {
     tauri::Builder::default()
-        // Zweiter Start: das laufende Plush nach vorn holen statt ein zweites zu öffnen.
-        // Mit --tray (open -a Plush --args --tray) öffnet sich das Menüleisten-Fenster, etwa für Kurzbefehle.
+        // Second launch: bring the running Plush to the front instead of opening another one.
+        // With --tray (open -a Plush --args --tray) the menu bar window opens, e.g. for Shortcuts.
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if args.iter().any(|a| a == "--tray") {
                 toggle_tray(app)
@@ -905,7 +905,7 @@ pub fn run() {
             });
             #[cfg(target_os = "macos")]
             mac_notify::init(&h);
-            // ⌥⌘T öffnet das Menüleisten-Fenster von überall.
+            // ⌥⌘T opens the menu bar window from anywhere.
             if let Err(e) = h.global_shortcut().register(Shortcut::new(Some(Modifiers::ALT | Modifiers::SUPER), Code::KeyT)) {
                 eprintln!("Kurzbefehl ⌥⌘T nicht registriert: {e}");
             }
@@ -915,10 +915,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("Plush konnte nicht starten")
         .run(|app, ev| match ev {
-            // Klick aufs Dock-Symbol bei verstecktem Fenster.
+            // Click on the Dock icon while the window is hidden.
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => show_main(app, None),
-            // Alle Fenster zu heißt nicht beenden: Plush bleibt in der Menüleiste.
+            // Closing all windows doesn't quit: Plush stays in the menu bar.
             RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
             _ => {}
         });

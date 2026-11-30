@@ -1,11 +1,11 @@
 import { useEffect, type ReactNode } from 'react';
 import { lang, locale } from './i18n';
 
-/* Blog auf useplush.com: /blog (Liste) und /blog/<slug> (Artikel). Seit 29.11.
-   Artikel stehen hier als Daten, Deutsch und Englisch nebeneinander. Neuen Artikel oben in POSTS eintragen.
-   Body-Zeilen: "## " = Zwischenüberschrift, "- " = Listenpunkt, sonst Absatz. `Code` in Backticks.
-   Ton: wie ein Mensch schreibt. Konkret, kurze und lange Sätze gemischt, ehrlich über Grenzen, keine Gedankenstriche,
-   keine Floskeln wie „In der heutigen Zeit“, keine Dreier-Aufzählungen aus Gewohnheit, kein „Fazit“. */
+/* Blog on useplush.com: /blog (list) and /blog/<slug> (article). Since 29.11.
+   Articles live here as data, German and English side by side. Add new articles at the top of POSTS.
+   Body lines: "## " = subheading, "- " = list item, anything else = paragraph. `Code` in backticks.
+   Tone: the way a person writes. Concrete, short and long sentences mixed, honest about limits, no dashes,
+   no stock phrases like „In der heutigen Zeit“, no lists of three out of habit, no „Fazit“. */
 
 type Text = { de: string; en: string };
 type Scene = 'ask' | 'server' | 'voice';
@@ -134,7 +134,7 @@ export const POSTS: Post[] = [
 const en = lang === 'en';
 const pick = (x: Text) => (en ? x.en : x.de);
 const fmt = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
-/** `code` im Fließtext */
+/** `code` in running text */
 const inline = (s: string): ReactNode[] => s.split(/(`[^`]+`)/).map((p, i) => (p.startsWith('`') ? <code key={i}>{p.slice(1, -1)}</code> : p));
 
 function Body({ lines }: { lines: string[] }) {
@@ -154,9 +154,9 @@ function Body({ lines }: { lines: string[] }) {
   return <>{out}</>;
 }
 
-/* ---------- Bilder ----------
-   Keine Fotos, keine generierten Bilder: kleine Szenen aus HTML im Stil der Startseite (Haarlinien, Off-White, eine Farbe pro Artikel).
-   Der Plüsch (Fell aus /fell + Augen wie auf der Startseite) nur im Titelbild des Artikels, nie in der Liste: höchstens einer pro Bildschirm. */
+/* ---------- Images ----------
+   No photos, no generated images: small HTML scenes in the landing page style (hairlines, off-white, one colour per article).
+   The plush (fur from /fell + eyes like on the landing page) only in the article's header image, never in the list: at most one per screen. */
 
 const EY = 22.5, EL = 15.4, ER = 24.6;
 function Plushie({ color }: { color: string }) {
@@ -215,7 +215,7 @@ function Cover({ post, big }: { post: Post; big?: boolean }) {
   );
 }
 
-/** Grafiken im Text, je mit Bildunterschrift. Beispieldaten sind als solche markiert. */
+/** Graphics in the text, each with a caption. Sample data is marked as such. */
 function Figure({ name }: { name: string }) {
   if (name === 'log') {
     const rows = en
@@ -323,7 +323,7 @@ function Article({ post }: { post: Post }) {
   );
 }
 
-/** /blog oder /blog/<slug>; unbekannter Slug zeigt die Liste. */
+/** /blog or /blog/<slug>; an unknown slug shows the list. */
 export function BlogPage({ path }: { path: string }) {
   const slug = path.replace(/^\/blog\/?/, '');
   const post = POSTS.find((p) => p.slug === slug);

@@ -1,5 +1,5 @@
-/* Plush auf dem iPhone im g2-Stil (g2-mobile.tsx). Gleiche Farben wie breit (g2.css), eigene Hülle:
-   Reiter unten, großer Titel oben, Chat im Vollbild, Agent-Details als Blatt. Kein Glas, kein Leuchten. */
+/* Plush on the iPhone in g2 style (g2-mobile.tsx). Same colours as wide (g2.css), its own shell:
+   tabs at the bottom, large title at the top, chat in full screen, agent details as a sheet. No glass, no glow. */
 
 :root.g2m, :root.g2m body { height: 100%; }
 .app.g2.g2m { flex-direction: column; height: 100%; height: 100dvh; font-size: 15px; -webkit-font-smoothing: antialiased; }
@@ -11,7 +11,7 @@
 .g2m button { -webkit-tap-highlight-color: transparent; }
 .g2m .grow { flex: 1; min-width: 0; }
 
-/* Knöpfe */
+/* Buttons */
 .m-ib { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; color: var(--g-text2); }
 .m-ib:active, .m-ib[aria-pressed='true'] { background: var(--g-hover); color: var(--g-text); }
 .m-me, .m-me.brand { flex: none; width: auto; height: auto; padding: 0; line-height: 0; border-radius: 50%; background: none; box-shadow: none; }
@@ -19,7 +19,7 @@
 .m-back { width: 44px; height: 44px; flex: none; display: grid; place-items: center; color: var(--g-text2); border-radius: 12px; }
 .m-back:active { background: var(--g-hover); }
 
-/* ---------------- Kopf der Reiter-Seiten ---------------- */
+/* ---------------- header of the tab pages ---------------- */
 .m-head { padding: 8px 16px 16px; }
 .m-head-bar { display: flex; align-items: center; gap: 2px; min-height: 44px; }
 .m-title { margin: 8px 4px 0; font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -0.03em; color: var(--g-text); }
@@ -29,7 +29,7 @@
 .m-search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; box-shadow: none; color: var(--g-text); padding: 0; }
 .m-search button { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--g-mut); }
 
-/* ---------------- Start: wartet auf dich, gerade dabei, Chats ---------------- */
+/* ---------------- home: waiting for you, in progress, chats ---------------- */
 .m-wait { margin: 0 16px 18px; border-radius: 14px; background: var(--g-surf); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g-acc) 30%, transparent); overflow: hidden; }
 .m-wait-h { display: flex; align-items: center; gap: 8px; padding: 12px 14px 6px; font-size: 13px; }
 .m-wait-h i { width: 8px; height: 8px; border-radius: 50%; background: var(--g-acc); }
@@ -70,14 +70,14 @@
 .g2m .m-group .g2-av { --dotbg: var(--g-surf); }
 .g2m .g2-av[data-st]::after { width: 10px; height: 10px; }
 
-/* Eingabefeld unten auf der Startseite: dasselbe wie breit, nur ohne Hilfezeile. */
+/* Input field at the bottom of the home page: same as wide, just without the help line. */
 .m-dock { flex: none; padding: 8px 12px 6px; border-top: 1px solid var(--g-line); background: var(--g-bg); }
 .m-dock .g2-dock { padding: 0; }
 .m-dock .g2-hint { display: none; }
 .m-dock .g2-composer { border-radius: 22px; }
 .g2m .g2-composer textarea { font-size: 16px; }
 
-/* ---------------- Reiter ---------------- */
+/* ---------------- tabs ---------------- */
 .m-tabs { flex: none; display: flex; justify-content: space-around; padding: 6px 12px calc(4px + env(safe-area-inset-bottom)); background: var(--g-bg); border-top: 1px solid var(--g-line); }
 .m-home + .m-tabs, .with-tabs .m-home ~ .m-tabs { border-top: 0; }
 .m-tab { width: 88px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 0; font-size: 11px; font-weight: 500; color: var(--g-mut); }
@@ -85,7 +85,7 @@
 .m-tab-ic { position: relative; line-height: 0; }
 .m-tab-n { position: absolute; top: -4px; left: 15px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; display: grid; place-items: center; background: var(--g-acc); color: var(--g-acc-ink); font: 700 11px var(--ui); font-style: normal; }
 
-/* ---------------- Team ---------------- */
+/* ---------------- team ---------------- */
 .m-group { margin: 0 16px; border-radius: 14px; background: var(--g-surf); overflow: hidden; }
 .m-group-solo { margin-top: 16px; margin-bottom: 28px; }
 .m-gh { padding: 22px 20px 6px; font-size: 13px; font-weight: 600; color: var(--g-mut); }
@@ -118,10 +118,10 @@
 :root.g2m .g2-chatbox .g2-dock { padding: 0 10px 8px; }
 :root.g2m .g2-group .composer { padding: 0 10px 8px; }
 :root.g2m .g2-group .g-cast { padding: 0 12px; }
-/* Fenster des Eingabefelds (/, @, Büroklammer) nutzen die volle Breite. */
+/* Input field popups (/, @, paper clip) use the full width. */
 :root.g2m .g2-pop, :root.g2m .g2-menu { max-width: calc(100vw - 20px); }
 
-/* ---------------- Agent-Details als Blatt ---------------- */
+/* ---------------- agent details as a sheet ---------------- */
 .m-sheet-veil { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; background: rgba(0, 0, 0, 0.5); animation: m-fade 0.2s ease both; }
 .m-sheet { width: 100%; height: calc(100% - 44px); display: flex; flex-direction: column; border-radius: 14px 14px 0 0; background: var(--g-bg); box-shadow: 0 -1px 0 var(--g-line2); animation: m-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 .m-sheet-top { position: relative; flex: none; height: 44px; }
@@ -132,39 +132,39 @@
 @keyframes m-up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes m-fade { from { opacity: 0; } to { opacity: 1; } }
 
-/* ---------------- Eingebettete Seiten (Postfach, Arbeit, Einstellungen) ---------------- */
+/* ---------------- embedded pages (inbox, work, settings) ---------------- */
 .m-float { position: absolute; top: 12px; left: 12px; z-index: 6; }
 .m-float .m-back { width: 38px; height: 38px; border-radius: 50%; background: var(--g-surf); }
 :root.g2m .m-page .page { max-width: none; padding: 12px 16px 40px; }
 :root.g2m .m-page .page > .title, :root.g2m .m-page .page > header.title { padding-left: 50px; }
 :root.g2m .m-page .page > .title h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
-/* Seiten mit eigenem Zurück-Link oben (z. B. eine Aufgabe): schmal reicht der runde Pfeil, der Link wäre doppelt. */
+/* Pages with their own back link at the top (e.g. a task): when narrow the round arrow is enough, the link would be duplicated. */
 :root.g2m .m-page .page > a.back { display: none; }
 :root.g2m .m-page .page > a.back + * { margin-top: 48px; }
-/* Köpfe eingebetteter Seiten rücken neben den runden Zurück-Pfeil (Einstellungen, Läufe & Statistik). */
+/* Headers of embedded pages move next to the round back arrow (settings, runs & stats). */
 :root.g2m .m-page .settings .set-back { display: none; }
 :root.g2m .m-page .page > .set-head, :root.g2m .m-page .settings .set-body > .set-head { padding: 6px 0 6px 50px; min-height: 44px; }
 :root.g2m .m-page .act-head { padding-left: 50px; }
 :root.g2m .m-page .act-head h1 { font-size: 24px; line-height: 38px; }
-/* Wissensseite: der Pfeil ersetzt „‹ Wissen“, rechts bleibt Löschen. */
+/* Knowledge page: the arrow replaces „‹ Wissen“, delete stays on the right. */
 :root.g2m .m-page .wk-back { visibility: hidden; }
-/* Postfach-Brief: Abstand zum Rand wie die Liste. */
+/* Inbox letter: same edge spacing as the list. */
 :root.g2m .pf-narrow .pf-read { padding-inline: 16px; }
-/* Daten & Nutzung: Angaben über dem Knopf statt daneben gequetscht. */
+/* Data & usage: details above the button instead of squeezed next to it. */
 :root.g2m .data-row { flex-direction: column; align-items: stretch; gap: 10px; }
 :root.g2m .data-row > .btn { align-self: flex-start; }
-/* Eingabefeld: zu lange Namen enden mit „…“ statt mitten im Wort abgeschnitten. */
+/* Input field: names that are too long end with „…“ instead of being cut off mid-word. */
 :root.g2m .g2-chip .g2-chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* Freiraum schmal nur als Schild (steht ausgeschrieben im Agent-Blatt), damit der Agentenname Platz hat. */
+/* When narrow, Freiraum only as a badge (it is spelled out in the agent sheet), so the agent name has room. */
 :root.g2m .g2-modewrap .g2-chip-t { display: none; }
 :root.g2m .g2-modewrap { flex: none; }
-/* Aktivität als Liste. */
+/* Activity as a list. */
 .m-act-tools { padding: 10px 16px 0; }
 .m-act-tools .au-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
 .m-act-tools .au-filter > button { flex: none; }
 .m-task .m-grow-t b.m-act-t { font-weight: 400; font-size: 14.5px; }
 .m-act-empty { margin: 24px 20px; }
-/* Aufgaben als Liste (dash.tsx TasksMobile). */
+/* Tasks as a list (dash.tsx TasksMobile). */
 .m-tasks { padding-bottom: 40px; }
 .m-tasks-head { display: flex; align-items: flex-start; gap: 8px; padding: 12px 12px 4px 66px; min-height: 62px; }
 .m-tasks-head h1 { margin: 0; font-size: 24px; line-height: 38px; font-weight: 600; letter-spacing: -0.02em; color: var(--g-text); }
@@ -179,24 +179,24 @@
 .m-task-st.t-wait { color: var(--g-acc); }
 .m-task-st.t-err { color: var(--g-bad); }
 .m-tasks .au-none { margin: 24px 16px; }
-/* Postfach hat seinen eigenen Kopf mit Suche; der Profilknopf steht links davor. */
+/* The inbox has its own header with search; the profile button sits to the left of it. */
 :root.g2m .m-page.has-tab .pf { padding-top: 6px; }
 
 @media (prefers-reduced-motion: reduce) { .m-live-bar::after { animation: none; left: 0; width: 60%; } .m-sheet, .m-sheet-veil { animation: none; } }
 
-/* Eingabefeld schmal: Modell steht in den Agent-Details, die Fenster von @, / und Büroklammer öffnen nach oben. */
+/* Narrow input field: the model is in the agent details, the @, / and paper clip popups open upwards. */
 :root.g2m .g2-modelchip { display: none; }
 :root.g2m .m-dock :is(.g2-pop, .g2-menu).below { top: auto; bottom: calc(100% + 8px); }
 :root.g2m .g2-bar { flex-wrap: nowrap; min-width: 0; }
 :root.g2m .g2-bar .g2-chipwrap { min-width: 0; flex: 0 1 auto; }
 :root.g2m .g2-bar > :is(.g2-ib, .g2-send) { flex: none; }
 :root.g2m .g2-chip { max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; }
-/* Im Blatt schließt „Fertig“ oben rechts; das kleine X des Panels wäre doppelt. */
+/* In the sheet, „Fertig“ at the top right closes it; the panel's small X would be duplicated. */
 :root.g2m .m-sheet-body .apanel [aria-label='Details schließen'] { display: none; }
 
-/* ---------------- Seitenwechsel wie in iOS (View Transitions, gesetzt in App.tsx useRoute) ----------------
-   push: neue Seite schiebt von rechts herein, die alte rückt leicht nach links und dunkelt ab.
-   pop: umgekehrt. fade: zwischen Reitern und Gesprächen kurz überblenden. */
+/* ---------------- page transitions like in iOS (View Transitions, set in App.tsx useRoute) ----------------
+   push: the new page slides in from the right, the old one moves slightly left and dims.
+   pop: the reverse. fade: a short crossfade between tabs and conversations. */
 :root[data-nav]::view-transition-old(root), :root[data-nav]::view-transition-new(root) { mix-blend-mode: normal; animation-duration: 0.36s; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); animation-fill-mode: both; }
 :root[data-nav='push']::view-transition-old(root) { animation-name: m-vt-back; }
 :root[data-nav='push']::view-transition-new(root) { animation-name: m-vt-in; box-shadow: -10px 0 30px rgba(0, 0, 0, 0.35); }
@@ -209,20 +209,20 @@
 @keyframes m-vt-fadeout { to { opacity: 0; } }
 @keyframes m-vt-fadein { from { opacity: 0; } }
 
-/* ---------------- Vom linken Rand zurückwischen (useSwipeBack) ----------------
-   Oben die aktuelle Seite, die dem Finger folgt; darunter die Seite, zu der es zurückgeht. */
+/* ---------------- swipe back from the left edge (useSwipeBack) ----------------
+   On top the current page, which follows the finger; below it the page you go back to. */
 .m-top { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; z-index: 1; background: var(--g-bg); will-change: auto; }
 .m-top.dragging { will-change: transform; box-shadow: -10px 0 30px rgba(0, 0, 0, 0.35); }
 .m-base { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
-/* Unterlage: bleibt gebaut, ist aber unsichtbar, bis der Finger am Rand aufsetzt (.show). */
+/* Underlay: stays mounted but is invisible until the finger touches down at the edge (.show). */
 .m-under { position: absolute; inset: 0; z-index: 0; display: flex; flex-direction: column; background: var(--g-bg); pointer-events: none; transform: translate3d(-28%, 0, 0); contain: layout paint; visibility: hidden; }
 .m-under.show { visibility: visible; will-change: transform; }
-/* Abdunkeln über eine eigene Ebene mit opacity statt filter: brightness, das müsste jedes Bild neu gezeichnet werden. */
+/* Dim with a separate layer using opacity instead of filter: brightness, which would have to redraw every frame. */
 .m-shade { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, 0.4); will-change: opacity; }
-/* Die Unterlage ist dieselbe Seite wie nach dem Zurückwischen: Animationen laufen normal weiter, sonst sprängen sie danach. */
+/* The underlay is the same page as after swiping back: animations keep running normally, otherwise they would jump afterwards. */
 .m-under .m-dock { pointer-events: none; }
 
-/* ---------------- Zeile seitlich wischen (SwipeRow) ---------------- */
+/* ---------------- swipe a row sideways (SwipeRow) ---------------- */
 .m-swipe { position: relative; overflow: hidden; }
 .m-swipe-face { position: relative; z-index: 1; background: var(--g-bg); touch-action: pan-y; }
 .m-group .m-swipe-face { background: var(--g-surf); }
@@ -231,23 +231,23 @@
 .m-swipe-act { width: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 600; background: var(--g-surf3); color: var(--g-text); }
 .m-swipe-act.acc { background: var(--g-acc); color: var(--g-acc-ink); }
 .m-swipe-act.bad { background: #c4473b; color: #fff; }
-/* Ganz durchgewischt: die letzte (rote) Aktion füllt den frei gewordenen Platz. */
+/* Swiped all the way: the last (red) action fills the freed space. */
 .m-swipe-act.last { transition: width 0.18s ease; }
 .m-swipe.full .m-swipe-act:not(.last) { width: 0; padding: 0; overflow: hidden; }
 .m-swipe.full .m-swipe-act.last { width: 100vw; align-items: flex-end; padding-right: 26px; }
-/* Trennlinien: die letzte Zeile einer Gruppe bleibt ohne. */
+/* Dividers: the last row of a group has none. */
 .m-group > .m-swipe:last-child .m-grow { border-bottom: 0; }
 .m-list .m-swipe:last-child .m-row-t { border-bottom-color: transparent; }
-/* Hinweis mit „Rückgängig“ über der Reiterleiste. */
+/* Notice with „Rückgängig“ above the tab bar. */
 .g2m.with-tabs .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
 
-/* iPhone: Effekte ruhig stellen, die bei jedem Bild große Flächen neu malen (animierte Farbverläufe auf dem ganzen Chat,
-   umlaufende Ränder). Sie bleiben sichtbar, pulsieren aber nicht mehr; das Telefon hat dann Luft für Scrollen und Streaming. */
+/* iPhone: calm down effects that repaint large areas every frame (animated gradients across the whole chat,
+   running borders). They stay visible but no longer pulse; that leaves the phone room for scrolling and streaming. */
 .g2m .msgs[data-state] { animation: none; }
 .g2m .pchip.warn, .g2m .approval.active { animation: none; }
 
-/* Freiraum-Hinweis im leeren Postfach: Als Pille brach er auf dem iPhone zweizeilig um. Schmal deshalb eine
-   Karte mit zwei geordneten Zeilen (Stufe oben, Erklärung darunter), Pfeil rechts. */
+/* Freiraum notice in the empty inbox: as a pill it wrapped onto two lines on the iPhone. So when narrow it is a
+   card with two tidy lines (level on top, explanation below), arrow on the right. */
 .g2m .ib-auto { display: grid; grid-template-columns: auto 1fr auto; column-gap: 8px; row-gap: 2px; align-items: center; width: 100%; padding: 10px 12px; border-radius: 12px; text-align: left; }
 .g2m .ib-auto .dot { grid-row: 1; }
 .g2m .ib-auto .faint { grid-column: 2; grid-row: 2; }
@@ -256,6 +256,6 @@
 .m-sheet:focus, .convo-sheet:focus { outline: none; }
 
 .m-ib.warn { color: var(--warn, #f0a23b); }
-/* Neue Plush-Version: Punkt am Profilbild (update.tsx useUpdateDot). */
+/* New Plush version: dot on the profile picture (update.tsx useUpdateDot). */
 .m-me { position: relative; }
 .m-upd { position: absolute; top: 0; right: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--g-acc); box-shadow: 0 0 0 2px var(--g-bg, #000); }

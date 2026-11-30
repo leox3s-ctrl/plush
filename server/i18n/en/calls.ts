@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/calls.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/calls.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'möchte ein Werkzeug benutzen': 'wants to use a tool',
   'braucht dein Ja': 'needs your OK',
@@ -20,7 +20,7 @@ const en: Dict = {
   'Twilio lehnt die Zugangsdaten ab. Prüf Account SID und Auth Token.': 'Twilio rejects the credentials. Check the Account SID and Auth Token.',
   'Twilio hat den Anruf abgelehnt: {msg}': 'Twilio rejected the call: {msg}',
   'Twilio ist gerade nicht erreichbar: {msg}': 'Twilio can\'t be reached right now: {msg}',
-  // Gesprochen
+  // Spoken
   'Das ist ein Testanruf von Plush. Wenn du das hörst, funktioniert alles. Tschüss.': 'This is a test call from Plush. If you can hear this, everything works. Bye.',
   'Ein Agent': 'An agent',
   'Dieser Anruf ist abgelaufen. Tschüss.': 'This call has expired. Bye.',

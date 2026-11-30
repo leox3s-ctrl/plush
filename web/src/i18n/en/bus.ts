@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/bus.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/bus.ts. Key = German text exactly as in the code. */
 const en: Dict = {
   "eigener Endpunkt": "custom endpoint",
   "Eigener Endpunkt": "Custom endpoint",

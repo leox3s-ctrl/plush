@@ -1,16 +1,16 @@
 /**
- * Der eigene Rechner eines Agenten: ein Docker-Container mit Bildschirm, Browser und Shell (Image aus computer/).
+ * An agent's own computer: a Docker container with a screen, browser and shell (image from computer/).
  *
- * Nur die Werkzeuge laufen im Container. Modell-Schleife, Schlüssel, Freiraum und Tresor bleiben auf dem Host,
- * deshalb kommt kein Claude-Login und kein Plush-Geheimnis in den Container. Eingehängt ist nur der eigene
- * Arbeitsordner (data/workspaces/<id> → /home/agent/work), also dieselben Dateien wie für die Datei-Werkzeuge.
+ * Only the tools run in the container. Model loop, keys, Freiraum and vault stay on the host,
+ * so no Claude login and no Plush secret gets into the container. The only mount is the agent's own
+ * working folder (data/workspaces/<id> → /home/agent/work), so the same files as for the file tools.
  *
- * Ein Container startet beim ersten Werkzeugaufruf und hält nach TEAMWERK_COMPUTER_IDLE_MIN Minuten ohne Aufruf an.
- * Das Home (/home/agent: Browser-Profil mit Logins, mit pip --user installierte Programme) liegt dauerhaft auf dem Host
- * unter data/computers/<id>/home und übersteht so auch ein neues Image. Erst das Löschen des Agenten entfernt es.
+ * A container starts on the first tool call and stops after TEAMWERK_COMPUTER_IDLE_MIN minutes without a call.
+ * The home (/home/agent: browser profile with logins, programs installed with pip --user) lives permanently on the host
+ * under data/computers/<id>/home and so also survives a new image. Only deleting the agent removes it.
  *
- * Den Browser bedient der Agent auf zwei Wegen: über Pixel (screenshot, click, …) oder über die Seitenstruktur
- * (browser_*, computer/pw.cjs per CDP im Container). Beides wirkt auf dasselbe sichtbare Chromium.
+ * The agent operates the browser in two ways: by pixels (screenshot, click, …) or by page structure
+ * (browser_*, computer/pw.cjs via CDP in the container). Both act on the same visible Chromium.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -36,7 +36,7 @@ export const PC_SAFE = new Set(['screenshot', 'zoom', 'wait', 'browser_read', 'b
 export const isPcTool = (name: string) => name.startsWith(`mcp__${PC}__`);
 
 const safeId = (agentId: string) => agentId.replace(/[^a-zA-Z0-9_.-]/g, '');
-// Weitere Teams auf demselben Server: Kennung im Namen und als Label, damit kein Team die Rechner eines anderen anfasst.
+// Other teams on the same server: ID in the name and as a label, so no team touches another team's computers.
 const nameOf = (agentId: string) => 'teamwerk-' + (TENANT ? TENANT + '-' : '') + safeId(agentId);
 /** The agent's persistent home on the host (logins, installed programs). */
 const homeOf = (agentId: string) => path.join(DATA, 'computers', safeId(agentId), 'home');
@@ -178,7 +178,7 @@ export async function remove(agentId: string) {
 /** After a server restart: computers still running are unknown to the idle timer. Count them as just used. */
 export async function adoptRunning() {
   try {
-    // Nur die eigenen: Rechner ohne Team-Label gehören dem Haupt-Team.
+    // Only our own: computers without a team label belong to the main team.
     const r = await docker(['ps', '--filter', 'label=teamwerk.agent', '--format', '{{.Label "teamwerk.agent"}} {{.Label "teamwerk.tenant"}}']);
     const ids = r.stdout.toString().split('\n').map((x) => x.trim().split(' ')).filter(([id, t]) => id && (t ?? '') === TENANT).map(([id]) => id);
     for (const id of ids) if (!lastUsed.has(id)) lastUsed.set(id, Date.now());

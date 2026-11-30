@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/mcp.ts. Schlüssel = deutscher Text genau wie im Code. Werkzeugbeschreibungen bleiben deutsch. */
+/** English for server/mcp.ts. Keys = German text exactly as in the code. Tool descriptions stay German. */
 const en: Dict = {
   'Programm auf deinem Rechner': 'Program on your computer',
   'Unbekannt': 'Unknown',

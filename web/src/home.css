@@ -1,4 +1,4 @@
-/* Startseite fürs iPhone (home.tsx): nur Chats, nach dem Vorbild der Rerun-App, im Glut-Look. */
+/* Start page for the iPhone (home.tsx): only chats, modelled on the Rerun app, in the Glut look. */
 .home { position: relative; min-height: 100%; display: flex; flex-direction: column; background: var(--bg); padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 
 .home-top { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
@@ -31,7 +31,7 @@
 .home-row.unread .home-l1 b { font-weight: 600; }
 .home-empty { padding: 28px 16px; text-align: center; color: var(--mut); font-size: 15px; }
 
-/* Suche unten wie in der Rerun-App: schwebende Pille über der Home-Leiste. */
+/* Search at the bottom like in the Rerun app: floating pill above the home bar. */
 .home-search { position: fixed; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 20; display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 16px 0 18px; border-radius: 27px; background: color-mix(in srgb, var(--card3) 82%, transparent); backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2); box-shadow: inset 0 0 0 1px var(--line2), 0 10px 30px -12px rgba(0, 0, 0, 0.8); color: var(--mut); }
 .home-search input { flex: 1; min-width: 0; height: 100%; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; font-size: 17px !important; color: var(--fg); outline: none; }
 .home-search input::placeholder { color: var(--mut); }

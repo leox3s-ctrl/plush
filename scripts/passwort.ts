@@ -1,8 +1,8 @@
 /**
- * Passwort zurücksetzen (selbst gehostet, eigene Konten aus server/selfhost.ts):
+ * Reset a password (self-hosted, own accounts from server/selfhost.ts):
  *   docker compose exec plush npm run passwort -- name@firma.de
- * Setzt ein neues Zufallspasswort, meldet alle Geräte dieses Kontos ab und gibt das Passwort aus.
- * Neue Konten legt es nicht an: Das erste Konto entsteht in Plush selbst (wird Admin), weitere per Einladung.
+ * Sets a new random password, signs out every device of this account and prints the password.
+ * It does not create new accounts: the first account is created in Plush itself (becomes admin), more by invitation.
  */
 import { randomBytes } from 'node:crypto';
 import { accountExists, setPassword } from '../server/selfhost.ts';

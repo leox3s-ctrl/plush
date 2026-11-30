@@ -1,4 +1,4 @@
-/* ---------- Aktivität ---------- */
+/* ---------- Activity ---------- */
 .act { gap: 16px; }
 .act-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .act-head h1 { font-size: 30px; letter-spacing: -0.035em; }
@@ -160,7 +160,7 @@ button.hm-cell:focus-visible { outline: 2px solid var(--signal); outline-offset:
 }
 
 
-/* Läufe eines Agenten als Fenster */
+/* An agent's runs as a window */
 .rw { width: min(1000px, 100%); max-height: min(780px, 100%); background: var(--g-bg, var(--bg)); border: 1px solid var(--g-line, var(--line)); border-radius: 20px; display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--g-shadow); }
 .rw-head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 14px 20px; border-bottom: 1px solid var(--g-line, var(--line)); }
 .rw-head b { display: block; font-weight: 600; font-size: 15px; }

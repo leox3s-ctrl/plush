@@ -192,7 +192,7 @@ function RoutineCard({ s, a, self, ts }: { s: State; a: Att<'routine'>; self: st
   const other = who && who !== self ? s.agents.find((x) => x.id === who) : undefined;
   const owner = s.agents.find((x) => x.id === (who ?? self));
   const st = r && !r.enabled ? t('pausiert') : !r && a.id ? t('gelöscht') : '';
-  // Gerade eben angelegt: die Karte kommt herein und die Uhr dreht sich auf den nächsten Lauf. Ältere stehen still.
+  // Just created: the card comes in and the clock turns to the next run. Older ones stand still.
   const [fresh] = useState(() => !calm() && Date.now() - ts < 90e3);
   const [now, setNow] = useState(Date.now);
   useEffect(() => { if (!next) return; const tm = setInterval(() => setNow(Date.now()), 30e3); return () => clearInterval(tm); }, [next]);
@@ -307,7 +307,7 @@ export function LiveCards({ run, hold }: { run: RunT; hold: boolean }) {
 type Shown = { key: string; label: string; icon: string };
 /** The one line that says what the agent is doing right now. A new step slides in from below, the old one leaves upwards. */
 export function LiveNow({ steps, waiting, elapsed, since }: { steps: Step[]; waiting?: string; elapsed: string; since?: number }) {
-  // Mit since läuft die Zeit selbst weiter, auch wenn ein Schritt lange dauert und sonst nichts neu zeichnet.
+  // With since the time keeps running on its own, even if a step takes long and nothing else redraws.
   const [, tick] = useState(0);
   useEffect(() => { if (since == null) return; const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [since]);
   const ms = since != null ? Date.now() - since : 0;
@@ -327,7 +327,7 @@ export function LiveNow({ steps, waiting, elapsed, since }: { steps: Step[]; wai
   );
   return (
     <div className="live-now">
-      {/* Nur der Schritt wird vorgelesen, nicht jede Sekunde der Uhr. */}
+      {/* Only the step is read aloud, not every second of the clock. */}
       <span className="ln-stage" aria-live="polite">{prev && line(prev, 'gone')}{line(now, 'cur')}</span>
       <time>{steps.length ? t('Schritt {n}', { n: steps.length }) + ' · ' : ''}{time}</time>
     </div>

@@ -28,7 +28,7 @@ export type ConnectorT = { id: string; name: string; url: string; hasToken: bool
   kind?: 'mcp' | 'imap'; mail?: MailT; linkedin?: LiSettingsT };
 export type LiActionT = 'inbox' | 'search' | 'profile' | 'message' | 'invite' | 'comment' | 'react' | 'post';
 export type LiModeT = 'ask' | 'auto' | 'off';
-/** LinkedIn-Konto (server/linkedin.ts): Regeln pro Aktion, Aufwachen bei Antworten, Verbrauch heute. */
+/** LinkedIn account (server/linkedin.ts): rules per action, waking up on replies, today's usage. */
 export type LiSettingsT = { actions: Record<LiActionT, { mode: LiModeT; limit: number }>; watch: { on: boolean; agentId: string; minutes: number }; usage: { day: string; counts: Partial<Record<LiActionT, number>> }; me?: { name: string; publicId: string; id: string; headline?: string }; cookieTail?: string; lastPoll?: number; pollError?: string };
 export type MailT = { host: string; port: number; user: string; smtpHost?: string; smtpPort?: number; from?: string; oauth?: 'google' };
 export type CatalogT = { id: string; name: string; cat: string; url: string; auth: 'oauth' | 'app' | 'none' | 'fields' | 'mailbox' | 'google' | 'composio' | 'cookie'; google?: boolean; soon?: boolean; native?: 'linkedin' | 'whatsapp' | 'linkedin-session'; logo?: string; fields?: { key: string; label: string; secret?: boolean; optional?: boolean }[]; short: string; does: string; for: ('business' | 'creator' | 'life')[]; note?: string; setup?: string };
@@ -39,7 +39,7 @@ export const suggestKey = (name: string) =>
 export type ProviderT = 'subscription' | 'token' | 'apikey' | 'custom';
 export type CustomT = { baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer' };
 export type EndpointT = { id: string; preset: string; name: string; baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer'; api?: 'anthropic' | 'openai' | 'opencode' };
-export type SettingsT = { workspace: string; /** Teambild (data:-URL) für Einladungen, '' = keins */ picture?: string; provider: ProviderT; apiKeyOnly?: boolean; /** Selbst gehostet (server/selfhost.ts) */ selfhost?: boolean; defaultModel: string; custom?: CustomT; endpoints?: EndpointT[]; endpointKeys?: Record<string, string>; mode: ModeT; rules: string; boxes: string[]; leads?: Record<string, string>; hasApiKey: boolean; apiKeyTail: string; hasToken: boolean; tokenTail: string; notify?: { telegram: boolean; chatId: string }; quiet?: { on: boolean; from: string; to: string }; hasTelegramToken?: boolean; telegramTokenTail?: string; telegramConflict?: number; telegramChat?: { on: boolean; links: TgLinkT[] }; agentMailDomain?: string; agentMailSuffix?: string };
+export type SettingsT = { workspace: string; /** Team picture (data: URL) for invitations, '' = none */ picture?: string; provider: ProviderT; apiKeyOnly?: boolean; /** Self-hosted (server/selfhost.ts) */ selfhost?: boolean; defaultModel: string; custom?: CustomT; endpoints?: EndpointT[]; endpointKeys?: Record<string, string>; mode: ModeT; rules: string; boxes: string[]; leads?: Record<string, string>; hasApiKey: boolean; apiKeyTail: string; hasToken: boolean; tokenTail: string; notify?: { telegram: boolean; chatId: string }; quiet?: { on: boolean; from: string; to: string }; hasTelegramToken?: boolean; telegramTokenTail?: string; telegramConflict?: number; telegramChat?: { on: boolean; links: TgLinkT[] }; agentMailDomain?: string; agentMailSuffix?: string };
 export type TgLinkT = { chatId: string; name: string; username?: string; agentId: string; linkedAt: number; lastAt?: number };
 export type LogT = { id: string; ts: number; who: string; what: string };
 export type GroupMemberT = { agentId: string; role: string; brief: string };
@@ -51,7 +51,7 @@ export type State = {
   settings: SettingsT; models: { id: string; label: string; hint: string }[]; agents: AgentT[]; messages: MessageT[]; runs: RunT[];
   approvals: ApprovalT[]; routines: RoutineT[]; pages: PageT[]; connectors: ConnectorT[]; catalog: CatalogT[]; categories: string[]; vault: VaultT[]; threads: ThreadT[]; groups: GroupT[]; log: LogT[]; live: Record<string, string>;
   members: MemberT[]; fixedIds: string[]; authOn: boolean; me: MeT;
-  /** Eigenes Persönliches (nur beim Laden; Änderungen laufen über sync.ts). */
+  /** Your own personal data (only on load; changes go through sync.ts). */
   mine?: Record<string, unknown>;
 };
 
@@ -63,9 +63,9 @@ const subscribe = (f: () => void) => { subs.add(f); return () => subs.delete(f);
 export const useStore = () => useSyncExternalStore(subscribe, () => state);
 
 /*
- * Mitlaufender Text der Agenten (Streaming) liegt bewusst außerhalb von state: Jedes Stück würde sonst die ganze App
- * neu zeichnen (auf dem iPhone spürbar). state.live sagt nur, wer gerade arbeitet: '' = noch kein Text, '…' = Text da.
- * Den Text selbst lesen nur die Blasen, die ihn zeigen (useLiveText), höchstens einmal pro Bild.
+ * The agents' streaming text deliberately lives outside of state: otherwise every chunk would redraw the whole app
+ * (noticeable on the iPhone). state.live only says who is working right now: '' = no text yet, '…' = text is there.
+ * Only the bubbles that show the text read it (useLiveText), at most once per frame.
  */
 let liveText: Record<string, string> = {};
 const liveSubs = new Set<() => void>();
@@ -73,21 +73,21 @@ let liveFrame = 0;
 const notifyLive = () => {
   if (liveFrame) return;
   const run = () => { liveFrame = 0; liveSubs.forEach((f) => f()); };
-  // Im Hintergrund gibt es kein requestAnimationFrame; dann eben per Timer.
+  // In the background there is no requestAnimationFrame; use a timer instead.
   liveFrame = document.hidden ? (setTimeout(run, 100) as unknown as number) : requestAnimationFrame(run);
 };
 const subscribeLive = (f: () => void) => { liveSubs.add(f); return () => liveSubs.delete(f); };
 export const useLiveText = (agentId?: string) => useSyncExternalStore(subscribeLive, () => (agentId ? liveText[agentId] : undefined));
-/** Aktueller Text ohne Abo (für Stellen, die ohnehin bei jeder Zustandsänderung neu rechnen). */
+/** Current text without subscribing (for places that recompute on every state change anyway). */
 export const liveTextOf = (agentId: string) => liveText[agentId];
 const liveMark = (t: string) => (t ? '…' : '');
-/** Text aus dem Server-Zustand in den eigenen Speicher übernehmen, state.live behält nur die Markierung. */
+/** Move text from the server state into our own store; state.live keeps only the marker. */
 function splitLive(live: Record<string, string> | undefined) {
   liveText = { ...(live ?? {}) };
   notifyLive();
   return Object.fromEntries(Object.entries(liveText).map(([k, v]) => [k, liveMark(v)]));
 }
-/** Aussehen eines Agenten; die Figur rendert nur neu, wenn sich genau dieses Aussehen ändert. */
+/** An agent's look; the figure only re-renders when exactly this look changes. */
 export const useLook = (id?: string) => useSyncExternalStore(subscribe, () => (id ? state?.agents.find((a) => a.id === id)?.look : undefined));
 export const useOffline = () => useSyncExternalStore(subscribe, () => offline);
 
@@ -106,7 +106,7 @@ function apply(ev: any) {
   } else if (ev.type === 'delta') {
     if (ev.text === null) { const { [ev.agentId]: _, ...rest } = liveText; liveText = rest; } else liveText = { ...liveText, [ev.agentId]: ev.text };
     notifyLive();
-    // Nur wenn sich ändert, ob jemand arbeitet oder ob schon Text da ist, braucht die übrige App ein neues Bild.
+    // The rest of the app only needs a new frame when it changes whether someone is working or whether text has arrived.
     const was = state.live[ev.agentId], now = ev.text === null ? undefined : liveMark(ev.text);
     if (was === now) return;
     const live = { ...state.live };
@@ -118,32 +118,32 @@ function apply(ev: any) {
   notify();
 }
 
-/** Server lehnt die Anmeldung ab (401/403): Text für den Hinweis, sonst null. */
+/** Server rejects the login (401/403): text for the notice, otherwise null. */
 let denied: string | null = null;
-/** Grund dazu: 'not_allowed' (nicht freigeschaltet) oder 'auth' (Anmeldung fehlt oder ist abgelaufen). */
+/** The reason: 'not_allowed' (not approved) or 'auth' (login missing or expired). */
 let deniedCode: 'not_allowed' | 'auth' | null = null;
 export const useDenied = () => useSyncExternalStore(subscribe, () => denied);
 export const useDeniedCode = () => useSyncExternalStore(subscribe, () => deniedCode);
 const checkAuth = async (r: Response) => {
   if (r.status !== 401 && r.status !== 403) return;
   const j = await r.clone().json().catch(() => ({}));
-  // 403 „forbidden“ heißt nur: deine Rolle darf das nicht. Das ist ein normaler Fehler, kein Rauswurf.
+  // 403 „forbidden“ only means your role may not do this. That's a normal error, not being kicked out.
   if (j.code === 'forbidden') return;
   const text = j.error || t('Kein Zugang.');
   if (denied !== text) { denied = text; deniedCode = r.status === 401 ? 'auth' : 'not_allowed'; notify(); void clearSnapshot(); }
   throw new Error(denied!);
 };
-/** Netzwerkfehler (Server weg, offline) mit verständlichem Text statt „Failed to fetch“. */
+/** Network error (server gone, offline) with readable text instead of „Failed to fetch“. */
 const net = async (url: string, init?: RequestInit) => {
   try { return await fetch(url, init); } catch { throw new Error(t('Der Server ist gerade nicht erreichbar. Prüf deine Verbindung.')); }
 };
 
-/** Ein älterer Server (noch nicht neu gestartet) kennt Mitglieder noch nicht. Dann gilt: nur du, als Admin. */
+/** An older server (not restarted yet) doesn't know about members. Then: only you, as admin. */
 const withDefaults = (j: any): State => ({ ...j, members: j.members ?? [], fixedIds: j.fixedIds ?? [], authOn: !!j.authOn, me: j.me ?? { id: '', email: '', name: 'Du', role: 'admin' } });
 async function load() {
   const r = await fetch('/api/state', { headers: await authHeaders() });
   await checkAuth(r);
-  // Ein Fehler (z. B. 500 mit { error }) darf den Zustand nicht durch ein halbes Objekt ersetzen.
+  // An error (e.g. 500 with { error }) must not replace the state with half an object.
   if (!r.ok) throw new Error('state ' + r.status);
   const j = withDefaults(await r.json());
   state = { ...j, live: splitLive(j.live) };
@@ -151,27 +151,27 @@ async function load() {
   notify();
 }
 let booted = false;
-/** Stand kommt schon vom Server (nicht nur aus dem Gerätespeicher): erst dann wird er wieder gespeichert. */
+/** The state came from the server (not just from device storage): only then is it saved again. */
 let fresh = false;
 export function boot() {
   if (booted) return;
   booted = true;
   const user = userIdNow();
-  // Sofort den letzten Stand vom Gerät zeigen; /api/state ersetzt ihn, sobald es da ist.
+  // Show the last state from the device right away; /api/state replaces it as soon as it arrives.
   void readSnapshot(user).then((snap) => {
     if (state || denied || !snap) return;
     const j = withDefaults(snap);
     state = { ...j, live: {}, mine: undefined };
     notify();
   });
-  // Nach jeder Änderung (gebündelt) und beim Wegwechseln speichern. Ohne live (gleich veraltet) und mine (läuft über sync.ts).
+  // Save after every change (batched) and when switching away. Without live (stale right away) and mine (goes through sync.ts).
   let saveT: ReturnType<typeof setTimeout> | null = null;
   const save = () => { saveT = null; if (fresh && state && !denied) { const { live: _l, mine: _m, ...rest } = state; void writeSnapshot(user, rest); } };
   subs.add(() => { if (fresh && !saveT) saveT = setTimeout(save, 3000); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveT) { clearTimeout(saveT); save(); } });
 
-  // „Verbindung unterbrochen“ erst nach einer Weile zeigen: Beim Zurückholen der iPhone-App aus dem Hintergrund
-  // bricht die Live-Verbindung jedes Mal kurz ab und steht nach einem Augenblick wieder.
+  // Only show „Verbindung unterbrochen“ after a while: when the iPhone app comes back from the background
+  // the live connection drops briefly every time and is back a moment later.
   let lost = false;
   let showT: ReturnType<typeof setTimeout> | null = null;
   const setLost = () => {
@@ -194,7 +194,7 @@ export function boot() {
     es = new EventSource(withToken('/api/events'));
     es.onopen = () => { retry = 0; };
     es.onmessage = (e) => {
-      // Nach einer Unterbrechung im Hintergrund alles neu laden; scheitert das, bleibt der Hinweis stehen und der nächste Ping versucht es wieder.
+      // After an interruption in the background, reload everything; if that fails, the notice stays and the next ping tries again.
       if (lost) { setBack(); void reload(); }
       let ev: any;
       try { ev = JSON.parse(e.data); } catch { return; }
@@ -202,13 +202,13 @@ export function boot() {
     };
     es.onerror = () => {
       if (!denied) setLost();
-      // Bei 401/403 oder falscher Antwort gibt EventSource auf; dann selbst neu verbinden (mit frischem Token).
+      // On 401/403 or a bad response EventSource gives up; then reconnect ourselves (with a fresh token).
       if (es?.readyState === EventSource.CLOSED && !denied && !timer) timer = setTimeout(connect, Math.min(30000, 2000 * 2 ** retry++));
     };
   };
   connect();
   onTokenRefresh(connect);
-  // Netz wieder da oder App wieder im Vordergrund: nicht erst auf den nächsten Versuch nach bis zu 30 s warten.
+  // Network back or app back in the foreground: don't wait up to 30 s for the next attempt.
   const kick = () => { if (!denied && es?.readyState !== EventSource.OPEN) { retry = 0; connect(); } };
   addEventListener('online', kick);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kick(); });
@@ -222,7 +222,7 @@ export async function call<T = any>(method: string, url: string, body?: unknown)
   return j;
 }
 
-/** Wie call('POST', …), aber über XHR, damit der Fortschritt des Hochladens sichtbar wird (fetch kann das nicht). onProgress bekommt 0…1. */
+/** Like call('POST', …), but over XHR so upload progress is visible (fetch can't do that). onProgress gets 0…1. */
 export async function callWithProgress<T = any>(url: string, body: unknown, onProgress: (p: number) => void, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { 'content-type': 'application/json', ...(await authHeaders()) };
   const r = await new Promise<Response>((done, fail) => {
@@ -243,7 +243,7 @@ export async function callWithProgress<T = any>(url: string, body: unknown, onPr
 }
 
 export const clock = (ts: number) => new Date(ts).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-/** Wie lange her: „vor 5 Min.“. bare = ohne „vor“/„ago“ („5 Min.“), für enge Spalten. */
+/** How long ago: „vor 5 Min.“. bare = without „vor“/„ago“ („5 Min.“), for narrow columns. */
 export function ago(ts: number, bare = false) {
   const m = Math.round((Date.now() - ts) / 60000);
   if (m < 1) return t('gerade eben');
@@ -252,7 +252,7 @@ export function ago(ts: number, bare = false) {
   const d = new Date(ts);
   return d.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
 }
-/** ago() ohne „vor“: statt ago(x).replace('vor ', ''), das auf Englisch nicht greift. */
+/** ago() without „vor“: instead of ago(x).replace('vor ', ''), which doesn't work in English. */
 export const agoShort = (ts: number) => ago(ts, true);
 export function when(ts: number) {
   const c = new Date(ts), n = new Date();
@@ -261,7 +261,7 @@ export function when(ts: number) {
   const z = clock(ts);
   return dd === 0 ? t('heute {time}', { time: z }) : dd === 1 ? t('morgen {time}', { time: z }) : dd === -1 ? t('gestern {time}', { time: z }) : `${c.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'numeric' })} ${z}`;
 }
-/** Dauer: erst auf ganze Sekunden runden (sonst „1 min 60 s“), ab einer Stunde in h und min. */
+/** Duration: first round to whole seconds (otherwise „1 min 60 s“), from one hour on in h and min. */
 export const dur = (ms: number) => {
   const s = Math.max(1, Math.round(ms / 1000));
   return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
@@ -269,7 +269,7 @@ export const dur = (ms: number) => {
 export const DAYS = [t('Sonntag'), t('Montag'), t('Dienstag'), t('Mittwoch'), t('Donnerstag'), t('Freitag'), t('Samstag')];
 /** Hours between runs of an hourly routine (1 = every full hour). */
 export const everyOf = (r: { every?: number }) => Math.min(12, Math.max(1, Math.round(Number(r.every) || 1)));
-/** Mögliche letzte Starts einer hourly-Reihe: genau die Laufzeiten ab time im Abstand von every Stunden. */
+/** Possible last starts of an hourly series: exactly the run times from time onward, every `every` hours. */
 export function lastStarts(time: string, every: number): string[] {
   const [hh, mm] = (time || '07:00').split(':').map(Number);
   const out: string[] = [];
@@ -293,7 +293,7 @@ export function currentStep(s: State, agentId: string) {
 /** Messages without threadId belong to the agent's main thread. */
 export const mainThreadId = (agentId: string) => 't_' + agentId;
 export const threadOf = (m: { agentId: string; threadId?: string }) => m.threadId ?? mainThreadId(m.agentId);
-/** Offene Freigaben und Fragen mit ihrem Gespräch: dort zeigt der Chat die Karte, dort hängt das Badge in der Seitenleiste. Älteste zuerst. */
+/** Open approvals and questions with their conversation: that's where the chat shows the card and where the sidebar badge goes. Oldest first. */
 export function openAsks(s: State): { a: ApprovalT; threadId: string; groupId?: string }[] {
   return s.approvals.filter((a) => a.status === 'open').sort((x, y) => x.ts - y.ts).map((a) => {
     const r = s.runs.find((x) => x.id === a.runId);

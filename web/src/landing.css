@@ -1,6 +1,6 @@
-/* Startseite (seit 29.11.): heller, ruhiger Stil mit Haarlinien quer über die Seite und kleinen Kreuzen,
-   wo sie auf den Rahmen treffen. Überschriften in EB Garamond, Text in Geist. Beide Schriften liegen lokal
-   (fontsource), kein Google-Fonts-Abruf. Zwei Plüsch-Agenten aus /fell schauen über bzw. neben Karten hervor. */
+/* Home page (since 29.11.): light, calm style with hairlines across the page and small crosses
+   where they meet the frame. Headings in EB Garamond, text in Geist. Both fonts are local
+   (fontsource), no Google Fonts request. Two plush agents from /fell peek over or next to cards. */
 
 :root {
   --bg: #fbfbfa;
@@ -10,18 +10,18 @@
   --cross: #cfcbc4;
   --ink: #161616;
   --ink-2: #3b3b3b;
-  --muted: #6b6863;          /* 5,0:1 auf --panel, 5,4:1 auf --bg */
-  --brand: #fc964c;          /* Plush-Orange aus dem Logo, nur Fläche, nie Text */
-  --brand-ink: #8a3d0c;      /* Orange als Text: 6,7:1 auf --brand-soft */
+  --muted: #6b6863;          /* 5.0:1 on --panel, 5.4:1 on --bg */
+  --brand: #fc964c;          /* Plush orange from the logo, only for surfaces, never text */
+  --brand-ink: #8a3d0c;      /* Orange as text: 6.7:1 on --brand-soft */
   --brand-soft: #fbeee6;
   --ok: #1d6b3a;
   --ok-soft: #e6f3ea;
   --serif: 'EB Garamond Variable', 'EB Garamond', Georgia, serif;
   --sans: 'Geist Variable', Geist, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --r-sm: 6px;   /* Badges */
-  --r-md: 10px;  /* Knöpfe, Eingaben */
-  --r-lg: 16px;  /* Karten */
-  --r-xl: 22px;  /* große Bühnenkarten */
+  --r-md: 10px;  /* Buttons, inputs */
+  --r-lg: 16px;  /* Cards */
+  --r-xl: 22px;  /* large stage cards */
   --max: 1180px;
   --pad: clamp(20px, 4vw, 56px);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -44,7 +44,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .kicker { font-size: 14px; font-weight: 500; color: var(--brand-ink); margin-bottom: 14px !important; }
 .note { font-size: 14px; color: var(--muted); max-width: 65ch; }
 
-/* ---------- Knöpfe ---------- */
+/* ---------- Buttons ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 18px; border-radius: var(--r-md);
   border: 1px solid transparent; font: 500 15px/1 var(--sans); text-decoration: none; cursor: pointer; white-space: nowrap;
   transition: background-color 150ms, border-color 150ms, box-shadow 150ms; }
@@ -58,7 +58,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .btn.ghost:hover { background: var(--panel); }
 .tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: var(--r-sm); background: var(--brand-soft); color: var(--brand-ink); font-size: 12px; font-weight: 500; line-height: 1.6; vertical-align: 1px; }
 
-/* ---------- Kopfzeile: fest, voll deckend, Haarlinie unten ---------- */
+/* ---------- Header: fixed, fully opaque, hairline at the bottom ---------- */
 .top { position: sticky; top: 0; z-index: 50; background: var(--bg); border-bottom: 1px solid var(--line); }
 .top-in { max-width: var(--max); margin: 0 auto; padding: 0 var(--pad); height: 60px; display: flex; align-items: center; gap: 28px; }
 .brand { display: inline-flex; align-items: center; gap: 9px; font: 600 18px/1 var(--sans); letter-spacing: -0.02em; text-decoration: none; }
@@ -69,13 +69,13 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .top nav a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .top-cta { margin-left: auto; display: flex; gap: 8px; }
 @media (max-width: 860px) { .top nav { display: none; } }
-@media (max-width: 420px) { .top-cta .btn.dark { display: none; } .top-cta .gh span { display: none; } } /* Installieren steht direkt im Hero; GitHub bleibt oben, schmal nur als Zeichen */
-/* GitHub-Knopf: Zeichen + Text, schlicht */
+@media (max-width: 420px) { .top-cta .btn.dark { display: none; } .top-cta .gh span { display: none; } } /* Install sits right in the hero; GitHub stays at the top, on narrow screens just as an icon */
+/* GitHub button: icon + text, plain */
 .btn.gh .gh-mark { flex: none; }
 .plan-main .btn + .btn { margin-top: 10px; }
 .foot-brand a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
-/* ---------- Bänder und Rahmen: Haarlinie über die ganze Breite, Rahmen links/rechts, Kreuz am Treffpunkt ---------- */
+/* ---------- Bands and frames: hairline across the full width, frame left/right, cross where they meet ---------- */
 .band { border-top: 1px solid var(--line); }
 .band.hero { border-top: 0; }
 .band.panel { background: var(--panel); }
@@ -93,13 +93,13 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .hero h1 { font-size: clamp(42px, 6.2vw, 72px); line-height: 1.03; letter-spacing: -0.025em; }
 .lede { margin: 24px auto 0 !important; max-width: 56ch; font-size: clamp(16px, 2vw, 18px); color: var(--ink-2); }
 .cta { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 32px; }
-/* Leicht gewölbte, leicht glänzende Kachel: oben heller als unten, feine Lichtkante oben, dunkle Kante unten, weicher Schatten;
-   darüber ein Glanz, der in der oberen Hälfte ausläuft. */
+/* Slightly domed, slightly glossy tile: lighter at the top than at the bottom, fine light edge on top, dark edge at the bottom, soft shadow;
+   on top a sheen that fades out in the upper half. */
 .logo-tile { position: relative; flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px;
   background: radial-gradient(120% 90% at 50% 0%, #fff 0%, #fbfaf7 55%, #efece5 100%);
   box-shadow: inset 0 1px 0 #fff, inset 0 -3px 5px rgba(30, 24, 16, 0.07), inset 0 0 0 1px rgba(30, 24, 16, 0.07), 0 1px 2px rgba(30, 24, 16, 0.08), 0 8px 14px -8px rgba(30, 24, 16, 0.28); }
 .logo-tile::after { content: ''; position: absolute; inset: 1px 1px 50% 1px; border-radius: 17px 17px 60% 60% / 17px 17px 22% 22%; background: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0)); pointer-events: none; }
-/* Zeiger auf einer Kachel: nur sie bleibt scharf und hebt sich leicht, die anderen werden unscharf und blasser */
+/* Pointer on a tile: only that one stays sharp and lifts slightly, the others turn blurry and paler */
 .logo-tile { transition: filter 200ms var(--ease-out), opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
 @media (hover: hover) {
   .logo-tile:hover { transform: translateY(-2px) scale(1.08); }
@@ -111,7 +111,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .facts { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; margin: 26px 0 0; padding: 0; font-size: 14px; color: var(--ink-2); }
 .facts li { position: relative; padding-left: 20px; }
 .facts li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 8px; height: 4px; border-left: 1.5px solid var(--ok); border-bottom: 1.5px solid var(--ok); transform: rotate(-45deg); }
-/* Breit: links die Aussage, rechts die Demo. Der Plüsch schaut weiter oben über die Karte, deshalb unten bündig. */
+/* Wide: the message on the left, the demo on the right. The plush peeks over the card further up, hence aligned at the bottom. */
 @media (min-width: 1200px) {
   .hero .frame { max-width: 1300px; padding-top: 40px; padding-bottom: 56px; }
   .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 600px); gap: 48px; align-items: end; }
@@ -123,20 +123,20 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
   .hero .stage { --s: 150px; max-width: none; margin: calc(var(--s) * 0.55 + 16px) 0 0; }
 }
 
-/* Bühne: Agent hinter der Karte, Pfoten auf der Kante, Karte dazwischen */
+/* Stage: agent behind the card, paws on the edge, card in between */
 .stage { --s: clamp(150px, 20vw, 210px); position: relative; max-width: 760px; margin: calc(var(--s) * 0.55 + 24px) auto 0; }
 .demo-toggle { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); color: var(--ink-2); cursor: pointer; transition: background-color 150ms, border-color 150ms; }
 .demo-toggle:hover { background: var(--panel); border-color: #d6d2cb; }
 .demo-toggle svg { width: 12px; height: 12px; fill: currentColor; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .sample { white-space: nowrap; padding: 1px 8px; border-radius: var(--r-sm); border: 1px dashed var(--cross); font-size: 12px; }
-/* Was der Agent gefunden hat: drei Zeilen, die nacheinander erscheinen */
+/* What the agent found: three lines that appear one after another */
 @keyframes nw-fade { from { opacity: 0; transform: translateY(4px); } }
-/* Freigeben-Knopf lädt ein, solange der Agent wartet; die Demo drückt ihn sichtbar selbst */
+/* The approve button invites a click while the agent waits; the demo visibly presses it itself */
 @keyframes nw-call { 50% { box-shadow: 0 0 0 5px rgba(252, 150, 76, 0.35); } }
 .cap { margin-top: 12px !important; font-size: 12px; color: var(--muted); }
 
-/* ---------- Hero-Demo als Plush-Fenster (seit 30.11.): Agenten links, Chat rechts ----------
-   Das Fenster liegt über dem Plüsch (z-index 1), die Titelleiste ist deckend, damit der Agent dahinter verschwindet. */
+/* ---------- Hero demo as a Plush window (since 30.11.): agents on the left, chat on the right ----------
+   The window sits above the plush (z-index 1), the title bar is opaque so the agent disappears behind it. */
 .aw { position: relative; z-index: 1; margin: 0; background: var(--card); border-radius: var(--r-xl); overflow: hidden;
   box-shadow: 0 0 0 1px var(--line), 0 24px 48px -16px rgba(30, 24, 16, 0.16), 0 2px 8px rgba(0, 0, 0, 0.04); text-align: left; }
 .aw-bar { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 10px 0 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -190,7 +190,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .aw-ask .btn.pressed { background: #3a3a3a; box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35); animation: none; }
 .aw-ask.sent { padding: 12px 14px; background: var(--ok-soft); box-shadow: none; color: var(--ok); font-size: 14px; font-weight: 500; }
 .aw-ask.sent.edit { background: var(--panel); color: var(--ink-2); }
-/* Plüsch über der Fenstermitte, damit er „Beispiel · live“ rechts oben nicht verdeckt */
+/* Plush above the middle of the window, so it doesn't cover „Beispiel · live“ in the top right */
 .hero .peek-top { left: 54%; }
 .hero .paw-l { left: calc(54% - var(--s) * 0.27 - 17px); }
 .hero .paw-r { left: calc(54% + var(--s) * 0.27 - 17px); }
@@ -202,13 +202,13 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
   .aw-ask { flex-wrap: wrap; } .aw-ask .q { flex-basis: 100%; }
 }
 
-/* ---------- Plüsch-Agent, der hervorschaut ----------
-   Das Fellbild (256 px, unten abgeschnitten) und die Augen teilen sich dieselbe 40er-Box wie in der App (ui.tsx). */
+/* ---------- Plush agent peeking out ----------
+   The fur image (256 px, cut off at the bottom) and the eyes share the same 40-unit box as in the app (ui.tsx). */
 .stage { --fur: url('/fell/teal-fluffy.webp'); }
 .peek { position: absolute; z-index: 0; width: var(--s); height: var(--s); pointer-events: none; }
 .peek-fig { position: absolute; inset: 0; transform-origin: 50% 100%; }
 .peek-fur, .peek-face { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
-.peek-fur { /* Das Bild ist seitlich hart beschnitten: weiche Ellipse als Maske, Kante wirkt wie Fell */
+.peek-fur { /* The image is hard-cropped at the sides: a soft ellipse as a mask makes the edge look like fur */
   -webkit-mask-image: radial-gradient(ellipse 47% 56% at 50% 72%, #000 86%, transparent 100%);
   mask-image: radial-gradient(ellipse 47% 56% at 50% 72%, #000 86%, transparent 100%); }
 .peek-face .gaze { transform: translate(calc(var(--ex, 0) * 1px), calc(var(--ey, 0) * 1px)); transition: transform 150ms var(--ease-out); }
@@ -223,7 +223,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .peek[data-mood='happy'] .eyes-happy, .peek[data-mood='sad'] .eyes-sad { opacity: 1; }
 .peek[data-mood='happy'] .cheeks ellipse { opacity: 0.6; }
 
-/* Atmen: nur der Körper, damit Auftauchen/Hüpfen (auf .peek-fig) unabhängig bleiben */
+/* Breathing: only the body, so appearing/hopping (on .peek-fig) stay independent */
 .peek-body { position: absolute; inset: 0; transform-origin: 50% 100%; animation: nw-breathe 4.8s ease-in-out infinite; }
 .peek-side .peek-body { animation-duration: 5.6s; animation-delay: -1.7s; }
 .peek[data-mood='busy'] .peek-body { animation: nw-busy 1.6s ease-in-out infinite; }
@@ -232,7 +232,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 @keyframes nw-breathe { 50% { transform: scale(0.99, 1.025); } }
 @keyframes nw-busy { 0%, 100% { transform: rotate(-1.6deg) scale(1, 1.01); } 50% { transform: rotate(1.6deg) scale(0.995, 1.025); } }
 
-/* Oben: Kante der Karte schneidet die Figur knapp unter den Augen ab (Augen sitzen bei 56 %) */
+/* Top: the card's edge cuts the figure off just below the eyes (eyes sit at 56 %) */
 .peek-top { left: 70%; top: calc(var(--s) * -0.74); transform: translateX(-50%); }
 .paw { position: absolute; z-index: 2; top: -13px; width: 34px; height: 30px; border-radius: 50% 50% 46% 46%;
   background: var(--fur) 50% 42% / 900% no-repeat; filter: drop-shadow(0 2px 2px rgba(30, 24, 16, 0.25));
@@ -240,20 +240,20 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .paw-l { left: calc(70% - var(--s) * 0.27 - 17px); }
 .paw-r { left: calc(70% + var(--s) * 0.27 - 17px); }
 
-/* Seite: Figur um 90° gedreht, Kopf schaut rechts hinter der Abschlusskarte hervor */
-.peek-side .peek-face { transform: rotate(-90deg); } /* Augen bleiben waagrecht, Kopf schaut zur Seite */
+/* Side: figure rotated by 90°, the head peeks out on the right from behind the closing card */
+.peek-side .peek-face { transform: rotate(-90deg); } /* Eyes stay level, the head looks to the side */
 .peek-side { --s: clamp(130px, 16vw, 170px); right: calc(var(--s) * -0.74); top: 50%; transform: translateY(-50%) rotate(90deg); }
 
-/* Auftauchen beim Hineinscrollen (Eintritt 250 ms), Blinzeln nur beim Hero-Agenten (einzige Dauerbewegung) */
+/* Appear when scrolled into view (entry 250 ms), blinking only for the hero agent (the only continuous motion) */
 .peek .peek-fig { transform: translateY(42%); transition: transform 250ms var(--ease-out); }
 .peek.seen .peek-fig { transform: none; }
 .paw { opacity: 0; transition: opacity 200ms 120ms; }
-.stage:has(.peek.seen) .paw { opacity: 1; } /* :has statt Klasse: React setzt className der Bühne neu */
+.stage:has(.peek.seen) .paw { opacity: 1; } /* :has instead of a class: React resets the stage's className */
 .peek.hop .peek-fig { animation: nw-hop 240ms var(--ease-out); }
-/* Abtauchen beim Wechsel zum nächsten Agenten, Pfoten verschwinden mit */
+/* Dive down when switching to the next agent, the paws disappear too */
 .peek.seen[data-ducked] .peek-fig { transform: translateY(46%); transition-duration: 220ms; }
 .stage.ducked .paw { opacity: 0; transition-delay: 0ms; }
-/* Tippen: Pfoten klopfen abwechselnd auf die Kante, solange der Agent schreibt */
+/* Typing: paws tap the edge in turn while the agent writes */
 .stage.typing .paw-l { animation: nw-tap 0.32s ease-in-out infinite alternate; }
 .stage.typing .paw-r { animation: nw-tap 0.32s ease-in-out 0.16s infinite alternate; }
 @keyframes nw-tap { to { transform: translateY(-5px); } }
@@ -267,20 +267,20 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
   .peek-face .gaze { transition: none; }
   .btn, .top nav a, .modal, .auth { transition: none; animation: none; }
 }
-/* Gleiches für „Ruhig“ aus den App-Einstellungen (data-motion="calm") */
+/* Same for „Ruhig“ from the app settings (data-motion="calm") */
 :root[data-motion='calm'] { scroll-behavior: auto; }
 :root[data-motion='calm'] :is(.peek .peek-fig, .peek.seen .peek-fig) { transform: none; transition: none; animation: none !important; }
 :root[data-motion='calm'] .paw { opacity: 1; transition: none; }
 :root[data-motion='calm'] :is(.peek-body, .paw, .aw *) { animation: none !important; }
 
-/* ---------- 2 · Warum: nur ein Satz, groß; ein Plüsch schaut unten aus der Kante hoch ---------- */
+/* ---------- 2 · Why: just one sentence, large; a plush looks up from the bottom edge ---------- */
 .why-one .frame { padding-bottom: 0; text-align: center; }
 .why-one h2 { font-size: clamp(40px, 6.4vw, 88px); line-height: 1.02; letter-spacing: -0.03em; }
 .why-peek { --s: clamp(220px, 24vw, 320px); position: relative; height: var(--s); margin-top: 24px; overflow: hidden; }
 .why-peek .peek { left: 50%; top: auto; bottom: 0; transform: translateX(-50%); }
-.peek-whole .peek-fur { -webkit-mask-image: none; mask-image: none; } /* ganze Kugel: keine harte Seitenkante, die man verstecken müsste */
+.peek-whole .peek-fur { -webkit-mask-image: none; mask-image: none; } /* whole ball: no hard side edge that would need hiding */
 
-/* ---------- 7 · Open Source (früher Preise; Klassen price/plan bleiben) ---------- */
+/* ---------- 7 · Open source (formerly pricing; classes price/plan stay) ---------- */
 .price-head { display: flex; align-items: end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 36px; }
 .bill { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); }
 .bill button { height: 34px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; font: 500 14px/1 var(--sans); color: var(--ink-2); cursor: pointer; transition: background-color 150ms, color 150ms; }
@@ -293,8 +293,8 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .amt { margin-top: 18px !important; font: 500 34px/1 var(--serif); }
 .amt b { font-weight: 500; }
 .amt span { font: 400 14px/1 var(--sans); color: var(--muted); }
-/* Badge (früher Beta-Preis, seit 30.11. „AGPL-3.0“) in Lila (bewusst nicht Orange, hebt sich von der Marke ab): pulsierender Punkt wie „live“,
-   alle 4,5 s ein Lichtstreif mit kurzem Leuchten. Farbe über --b (RGB) und --b-ink tauschbar, z. B. Grün: 22 163 74 / #14532d. Ruhig-Modus: steht still. */
+/* Badge (formerly beta price, since 30.11. „AGPL-3.0“) in purple (deliberately not orange, stands apart from the brand): pulsing dot like „live“,
+   every 4.5 s a streak of light with a short glow. Colour can be swapped via --b (RGB) and --b-ink, e.g. green: 22 163 74 / #14532d. Calm mode: stands still. */
 .amt .beta { --b: 139 92 246; --b-ink: #5b21b6; --b-bg1: #f6f2ff; --b-bg2: #ebe3ff; position: relative; isolation: isolate; overflow: hidden; display: inline-flex; align-items: center; gap: 6px; vertical-align: 0.45em; margin-left: 6px; padding: 5px 9px 5px 8px; border-radius: var(--r-sm); font: 500 12px/1 var(--sans); letter-spacing: 0.01em; color: var(--b-ink); background: linear-gradient(180deg, var(--b-bg1), var(--b-bg2)); box-shadow: inset 0 0 0 1px rgb(var(--b) / 0.38), 0 1px 2px rgb(var(--b) / 0.12); animation: beta-glow 4.5s ease-in-out 1.2s infinite; }
 .amt .beta::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--b)); animation: beta-ping 2.4s var(--ease-out) infinite; }
 .amt .beta::after { content: ''; position: absolute; inset: -2px -40%; z-index: -1; background: linear-gradient(105deg, transparent 32%, rgb(var(--b) / 0.45) 43%, #fff 50%, rgb(var(--b) / 0.45) 57%, transparent 68%); transform: translateX(-100%); animation: beta-sheen 4.5s cubic-bezier(0.45, 0, 0.2, 1) 1.2s infinite; }
@@ -311,20 +311,20 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .hot-tag { align-self: flex-start; margin-bottom: 12px !important; padding: 2px 8px; border-radius: var(--r-sm); background: var(--brand-soft); color: var(--brand-ink); font-size: 12px; font-weight: 500; }
 .price .note { margin-top: 18px !important; }
 .plans.one { grid-template-columns: minmax(0, 760px); justify-content: center; }
-/* Preis in der Mitte: Überschrift, Karte und Hinweis mittig */
+/* Price in the middle: heading, card and note centred */
 .price .price-head { justify-content: center; text-align: center; margin-bottom: 40px; }
 .price .note { margin-inline: auto; text-align: center; }
 .price-stage { position: relative; }
 .price-stage .plan { position: relative; z-index: 1; height: 100%; }
-/* Open-Source-Karte zart rosa statt reinweiß (TINT rose #f6d8e0 aus landing.tsx). */
+/* Open source card in a soft pink instead of pure white (TINT rose #f6d8e0 from landing.tsx). */
 .price-stage .plan { --line: #f0d6dd; background: #fdf5f7; border-color: #ecc9d2; box-shadow: 0 18px 40px -22px rgba(120, 30, 60, 0.28); }
 .price-stage .plan-incl { background: #f9e8ed; }
 .price-stage .btn.light { background: #fffafb; border-color: #efd3da; }
-/* AGPL-Abzeichen in der Karte: kräftiges Rosa wie das Fell, weiße Schrift, weißer Live-Punkt. */
+/* AGPL badge in the card: strong pink like the fur, white text, white live dot. */
 .price-stage .amt .beta { --b: 214 84 122; --b-ink: #fff; --b-bg1: #e2789a; --b-bg2: #c94e74; }
 .price-stage .amt .beta::before { background: #fff; }
-/* Installieren-Knopf in der Karte: Rosa wie das Abzeichen, alle 4,5 s ein Lichtstreif mit kurzem Leuchten (gleicher Takt wie .beta).
-   Ruhig-Modus und reduzierte Bewegung: steht still. */
+/* Install button in the card: pink like the badge, every 4.5 s a streak of light with a short glow (same rhythm as .beta).
+   Calm mode and reduced motion: stands still. */
 .price-stage .btn.dark { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(180deg, #e2789a, #c94e74);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 6px 16px -8px rgb(201 78 116 / 0.7); animation: btn-glow 4.5s ease-in-out 1.2s infinite; transition: transform 150ms, filter 150ms; }
 .price-stage .btn.dark:hover { filter: brightness(1.06); transform: translateY(-1px); }
@@ -353,7 +353,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 @media (max-width: 1080px) { .plans:not(.one) { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .plans { grid-template-columns: 1fr; } }
 
-/* ---------- 8 · FAQ: schmale Spalte ---------- */
+/* ---------- 8 · FAQ: narrow column ---------- */
 .faq { display: grid; grid-template-columns: 1fr 2fr; gap: clamp(24px, 5vw, 72px); padding-top: 72px; padding-bottom: 72px; }
 .faq-list { max-width: 720px; }
 .faq details { border-top: 1px solid var(--line); }
@@ -366,7 +366,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .faq details p { padding: 0 0 18px; color: var(--ink-2); max-width: 65ch; }
 @media (max-width: 760px) { .faq { grid-template-columns: 1fr; } }
 
-/* ---------- 9 · Abschluss ---------- */
+/* ---------- 9 · Closing ---------- */
 .end .frame { padding-top: 56px; padding-bottom: 96px; }
 .end-stage { position: relative; max-width: 860px; margin: 0 auto 0 0; }
 .end-card { position: relative; z-index: 1; background: var(--ink); color: #fff; border-radius: var(--r-xl); padding: clamp(32px, 5vw, 56px); }
@@ -375,26 +375,26 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .end-card p { margin-top: 16px !important; max-width: 52ch; color: #d9d4cc; }
 .end-card .btn { margin-top: 28px; background: #fff; color: var(--ink); }
 .end-card .btn:hover { background: #ece9e4; }
-/* Schmal: kein Platz neben der Karte, also schaut er wie oben über die Kante */
+/* Narrow: no room next to the card, so it peeks over the edge like at the top */
 @media (max-width: 640px) {
   .end-stage { margin-top: 84px; }
   .peek-side { --s: 120px; right: auto; left: 72%; top: calc(var(--s) * -0.74); transform: translateX(-50%); }
   .peek-side .peek-face { transform: none; }
 }
 
-/* ---------- Fußzeile ---------- */
+/* ---------- Footer ---------- */
 .foot { border-top: 1px solid var(--line); }
 .foot-in { max-width: var(--max); margin: 0 auto; padding: 28px var(--pad); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
 .foot nav { display: flex; gap: 20px; }
 .foot a, .foot-link { text-decoration: none; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .foot :is(a, .foot-link):hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 
-/* Grid-Spalten dürfen schmaler werden als ihr breitester Inhalt (Tabellen scrollen in ihrer Karte) */
+/* Grid columns may get narrower than their widest content (tables scroll inside their card) */
 :is(.why, .faq, .plans) > * { min-width: 0; }
 
-/* ---------- Funktionen: Karten mit Szene ----------
-   Ruhiger Aufbau: heller Grundton je Agentenfarbe, Fell nur als weiche Struktur. Jede Szene läuft im 9-s-Takt, ihre Teile
-   kommen nacheinander herein und bleiben stehen; am Ende blendet die ganze Szene weich aus und beginnt neu. */
+/* ---------- Features: cards with a scene ----------
+   Calm layout: light base tone per agent colour, fur only as a soft texture. Each scene runs on a 9 s cycle, its parts
+   come in one after another and stay; at the end the whole scene fades out softly and starts over. */
 .sec-head { max-width: 640px; }
 .feat-sec .sec-head { margin-bottom: 32px; }
 .feats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
@@ -422,22 +422,22 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .feat:nth-child(-n+2) .feat-art { height: 292px; }
 .scene { position: absolute; inset: 0; display: grid; place-items: center; padding: 18px; }
 .scene :is(p, span, b, small) { font-family: var(--sans); }
-/* Gemeinsame Oberfläche der kleinen App-Teile */
+/* Shared surface of the small app parts */
 .win, .said, .draft, .msg > span:not(.mini-fur), .note-in, .sc-week, .watch { background: var(--card); box-shadow: 0 1px 2px rgba(30, 24, 16, 0.06), 0 14px 32px -16px rgba(30, 24, 16, 0.3); }
 
-/* Takt: nur mit .play in Bewegung, beim Drüberfahren angehalten */
+/* Cycle: only moves with .play, paused on hover */
 .feat .scene, .feat .scene * { animation-duration: 9s; animation-iteration-count: infinite; animation-fill-mode: both; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); animation-play-state: paused; }
 .feat .scene { animation-name: nw-scene; animation-timing-function: ease-in-out; }
 .feat.play .scene, .feat.play .scene * { animation-play-state: running; }
 .feat.play:hover .scene, .feat.play:hover .scene * { animation-play-state: paused; }
 @keyframes nw-scene { 0% { opacity: 0; } 4%, 93% { opacity: 1; } 98%, 100% { opacity: 0; } }
 
-/* Mini-Plüsch als Avatar: Fell-Kreis mit zwei Augen */
+/* Mini plush as an avatar: fur circle with two eyes */
 .mini-fur { position: relative; flex: none; width: 26px; height: 26px; border-radius: 50%; background: 50% 96% / 230% no-repeat; }
 .mini-fur::before, .mini-fur::after { content: ''; position: absolute; top: 40%; width: 3.4px; height: 5px; border-radius: 50%; background: #f6f2ea; }
 .mini-fur::before { left: 33%; } .mini-fur::after { right: 33%; }
 
-/* Rechner */
+/* Computer */
 .sc-pc { width: 100%; max-width: 620px; display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: end; padding-top: 52px; }
 .pc-stage { position: relative; --s: 84px; }
 .pc-stage .peek-top { left: auto; right: 16%; transform: none; top: calc(var(--s) * -0.72); }
@@ -465,7 +465,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .grab { padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; }
 @media (max-width: 620px) { .sc-pc { grid-template-columns: 1fr; } .watch { display: none; } }
 
-/* Sprachnachricht: feine Wellenform, danach kommt der erkannte Satz als Ganzes */
+/* Voice message: fine waveform, then the recognised sentence arrives as a whole */
 .sc-voice { width: 100%; max-width: 300px; display: grid; gap: 10px; }
 .pill-rec { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 16px; border-radius: 22px; background: #1b1b1b; color: #fff; box-shadow: 0 14px 30px -14px rgba(0, 0, 0, 0.5); }
 .rec { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #ef4444; }
@@ -479,7 +479,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .said { border-radius: 14px 14px 14px 4px; padding: 10px 12px; font-size: 13.5px; line-height: 1.45; animation-name: nw-said; }
 .said span { animation-name: nw-word; animation-delay: calc(var(--k) * 0.05s); }
 
-/* Korrektur wird Regel: Frage und Bestätigung teilen sich einen Platz unter dem Entwurf */
+/* A correction becomes a rule: question and confirmation share one spot below the draft */
 .sc-rule { width: 100%; max-width: 300px; display: grid; gap: 10px; }
 .draft { border-radius: 10px; padding: 12px 14px 14px; font-size: 13.5px; }
 .d-k { font-size: 11.5px; color: var(--muted); margin-bottom: 6px !important; }
@@ -510,7 +510,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .reply { display: flex; gap: 8px; align-items: flex-start; justify-self: end; max-width: 92%; animation-name: nw-reply; }
 .reply p { background: #1b1b1b; color: #fff; border-radius: 12px 4px 12px 12px; padding: 7px 10px; font-size: 12.5px; line-height: 1.4; box-shadow: 0 12px 26px -14px rgba(0, 0, 0, 0.45); }
 
-/* Anruf: Plush klingelt, liest vor, du drückst 1 */
+/* Call: Plush rings, reads aloud, you press 1 */
 .sc-call { width: 100%; max-width: 420px; display: grid; gap: 10px; }
 .call-bar { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border-radius: 14px; background: #1b1b1b; color: #fff; box-shadow: 0 16px 32px -16px rgba(0, 0, 0, 0.5); animation-name: nw-drop; }
 .ring { position: relative; flex: none; display: grid; }
@@ -530,7 +530,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .keys i.hit { animation-name: nw-hit; }
 .call-ok { font-size: 12.5px; font-weight: 500; color: var(--ok); background: var(--card); border-radius: 10px; padding: 6px 10px; box-shadow: 0 1px 2px rgba(30, 24, 16, 0.06), 0 14px 32px -16px rgba(30, 24, 16, 0.3); animation-name: nw-toast; }
 
-/* Wochenzeugnis */
+/* Weekly report */
 @property --n { syntax: '<integer>'; inherits: false; initial-value: 17; }
 .sc-week { width: 100%; max-width: 460px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 6px 22px; align-items: end; border-radius: 12px; padding: 16px 18px; }
 .wk-num { display: flex; align-items: baseline; gap: 6px; }
@@ -582,7 +582,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 @media (prefers-reduced-motion: reduce) { .feat .scene, .feat .scene *, .feat .scene *::before { animation: none !important; } }
 :root[data-motion='calm'] :is(.feat .scene, .feat .scene *, .feat .scene *::before) { animation: none !important; }
 
-/* ---------- Sprachwahl im Kopf ---------- */
+/* ---------- Language picker in the header ---------- */
 .lang { display: flex; align-items: center; font-size: 12px; letter-spacing: 0.04em; color: var(--muted); margin-right: 6px; }
 .lang i { font-style: normal; padding: 0 1px; }
 .lang button { padding: 6px 4px; border: 0; background: none; font: inherit; color: var(--muted); cursor: pointer; transition: color 150ms; }
@@ -590,7 +590,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .lang button.on { font-weight: 500; }
 @media (max-width: 520px) { .lang { display: none; } }
 
-/* ---------- Anmelden / Registrieren (Dialog) ---------- */
+/* ---------- Sign in / sign up (dialog) ---------- */
 .modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: rgba(22, 22, 22, 0.42);
   opacity: 0; pointer-events: none; transition: opacity 200ms var(--ease-out); }
 .modal.open { opacity: 1; pointer-events: auto; }
@@ -642,9 +642,9 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .auth .arrow { display: inline-block; }
 @media (max-width: 520px) { .auth { padding: 24px 20px; } .auth .row2 { grid-template-columns: 1fr; } }
 
-/* ---------- Warum: Logos schweben schwerelos um den Satz ----------
-   Außen: Platz + Größe. Mitte: langsames Treiben (eigene Dauer/Phase je Kachel), dazu leichtes Drehen.
-   Kleine Kacheln liegen „weiter hinten“: blasser und leicht unscharf. Der Satz liegt immer darüber. */
+/* ---------- Why: logos float weightlessly around the sentence ----------
+   Outer: position + size. Middle: slow drifting (own duration/phase per tile), plus a slight rotation.
+   Small tiles sit „further back“: paler and slightly blurred. The sentence always stays on top. */
 .why-one .frame { position: relative; }
 .why-one .frame > :not(.float-logos) { position: relative; z-index: 1; }
 .float-logos { position: absolute; inset: 0 0 18% 0; pointer-events: none; z-index: 0; }
@@ -668,7 +668,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 @media (prefers-reduced-motion: reduce) { .float-drift { animation: none; } }
 :root[data-motion='calm'] .float-drift { animation: none; }
 
-/* ---------- Selbst hosten: /install, „Verbinden“ (site.tsx) ---------- */
+/* ---------- Self-hosting: /install, „Verbinden“ (site.tsx) ---------- */
 .band.doc { border-top: 0; }
 .doc-in { max-width: 820px; padding-top: 64px; }
 .doc-in h1 { font-size: clamp(36px, 5vw, 56px); line-height: 1.05; }
@@ -702,7 +702,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .auth .recent button:hover { border-color: #d6d2cb; }
 .auth .alt a { color: var(--ink); font-weight: 500; }
 
-/* ---------- Hilfe: Knopf unten rechts + Formular im vorhandenen Modal ---------- */
+/* ---------- Help: button in the bottom right + form in the existing modal ---------- */
 .help-fab { position: fixed; right: 20px; bottom: 20px; z-index: 90; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 8px;
   border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: 500 14px/1 var(--sans); cursor: pointer;
   box-shadow: 0 1px 2px rgba(30, 24, 16, 0.06), 0 12px 28px -12px rgba(30, 24, 16, 0.35);
@@ -723,7 +723,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .help-err { margin: 0 0 12px !important; font-size: 13px; color: #b42318; }
 @media (max-width: 480px) { .auth.help .row2 { grid-template-columns: 1fr; gap: 0; } }
 
-/* ---------- Kleines Plüsch (site.tsx Plushie): atmet, blinzelt, rechte Pfote winkt ---------- */
+/* ---------- Small plush (site.tsx Plushie): breathes, blinks, right paw waves ---------- */
 .plushie { position: relative; display: inline-block; flex: none; width: var(--size); height: var(--size); vertical-align: middle; }
 .pl-body { position: absolute; inset: 0; transform-origin: 50% 100%; animation: pl-bob 2.8s ease-in-out infinite; }
 .pl-body img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none;
@@ -748,10 +748,10 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 @media (prefers-reduced-motion: reduce) { .pl-body, .pl-open, .plushie.waving .pl-paw-r { animation: none; } }
 :root[data-motion='calm'] :is(.pl-body, .pl-open, .pl-paw-r) { animation: none !important; }
 
-/* Konfetti über allem (Hetzner-Server fertig) */
+/* Confetti over everything (Hetzner server done) */
 .confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 200; pointer-events: none; }
 
-/* Rechtliche Seiten (legal.tsx) */
+/* Legal pages (legal.tsx) */
 .legal h2 { font-size: clamp(22px, 2.4vw, 26px); margin: 36px 0 10px; }
 .legal > p, .legal > .doc-list { color: var(--ink-2); max-width: 70ch; margin-top: 10px; }
 .legal > p a, .lic-terms a { color: var(--brand-ink); }
@@ -761,7 +761,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .legal-stand { margin-top: 40px !important; }
 .lic-terms { margin-top: 6px !important; }
 
-/* Hetzner per Klick (hetzner.tsx) */
+/* Hetzner with one click (hetzner.tsx) */
 .hz { margin-top: 14px; max-width: 68ch; }
 .hz .doc-list { margin-top: 8px; }
 .hz-form, .hz-box { margin-top: 16px; }
@@ -789,7 +789,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .linkish { border: 0; background: none; padding: 0; color: var(--muted); text-decoration: underline; font: inherit; cursor: pointer; }
 .linkish:hover { color: var(--ink); }
 
-/* ---------- /install (install-page.tsx): Terminal, Wege, Zeitstrahl, Extras ---------- */
+/* ---------- /install (install-page.tsx): terminal, options, timeline, extras ---------- */
 .ip .frame.ip-sec { padding-top: 72px; padding-bottom: 72px; }
 .ip .sec-head { margin-bottom: 32px; }
 .ip-hero { border-top: 0; }
@@ -800,7 +800,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .ip-hero-copy .cta { justify-content: flex-start; align-items: flex-start; margin-top: 28px; }
 .ip-rise { animation: lic-rise 700ms var(--ease-out) both; animation-delay: calc(var(--i) * 100ms); }
 
-/* KI-Knopf: Funkeln, Glanz, nach dem Kopieren grün */
+/* AI button: sparkle, sheen, green after copying */
 .ip-ai-wrap { display: inline-flex; flex-direction: column; gap: 8px; max-width: 320px; }
 .ip-ai { position: relative; overflow: hidden; gap: 9px; }
 .ip-ai.big { height: 48px; padding: 0 22px; font-size: 15.5px; }
@@ -834,11 +834,11 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 @keyframes ip-blink { 50% { opacity: 1; } }
 @keyframes ip-line-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
-/* Einblenden beim Scrollen */
+/* Fade in on scroll */
 .ip-reveal { opacity: 0; transform: translateY(18px); transition: opacity 650ms var(--ease-out) var(--d, 0ms), transform 650ms var(--ease-out) var(--d, 0ms); }
 .ip-reveal.in { opacity: 1; transform: none; }
 
-/* Drei Schritte */
+/* Three steps */
 .ip-flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; position: relative; }
 .ip-flow::before { content: ''; position: absolute; top: 62px; left: 12%; right: 12%; height: 2px; background: repeating-linear-gradient(90deg, var(--cross) 0 8px, transparent 8px 16px); }
 .ip-flow-card { position: relative; height: 100%; padding: 24px 22px 22px; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--line); text-align: center; transition: transform 250ms var(--ease-out), box-shadow 250ms; }
@@ -851,7 +851,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .ip-need { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 22px; font-size: 14px; color: var(--ink-2); }
 .ip-need span { padding: 5px 11px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); }
 
-/* Wege */
+/* Options */
 .ip-path-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .ip-path { display: flex; align-items: flex-start; gap: 12px; padding: 16px; text-align: left; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--card); font: inherit; color: inherit; cursor: pointer; transition: border-color 200ms, box-shadow 200ms, transform 200ms var(--ease-out); }
 .ip-path:hover { transform: translateY(-2px); border-color: #d6d2cb; }
@@ -866,7 +866,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .ip-checks li { padding-left: 26px; position: relative; }
 .ip-checks li::before { content: '✓'; position: absolute; left: 0; top: 0; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--ok-soft); color: var(--ok); font-size: 11px; font-weight: 700; margin-top: 3px; }
 
-/* Zeitstrahl */
+/* Timeline */
 .ip-timeline { list-style: none; margin: 0; padding: 0 0 0 4px; display: grid; gap: 14px; position: relative; max-width: 720px; }
 .ip-timeline::before { content: ''; position: absolute; left: 18px; top: 18px; bottom: 18px; width: 2px; background: var(--line); }
 .ip-timeline .ip-reveal { display: flex; align-items: flex-start; gap: 16px; }
@@ -877,7 +877,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .ip-claude h3 { font-size: 24px; }
 .ip-claude p { margin-top: 8px !important; color: var(--ink-2); }
 .ip-claude .note { margin-top: 10px !important; color: var(--muted); }
-/* Plüsch + Claude als Duo rechts in der Karte */
+/* Plush + Claude as a duo on the right of the card */
 .ip-claude-duo { position: relative; flex: none; width: 176px; height: 132px; margin-top: 4px; }
 .ip-duo-plush { position: absolute; left: 0; top: 6px; z-index: 2; animation: ip-duo-bob 3.4s ease-in-out infinite; }
 .ip-duo-claude { position: absolute; right: 4px; top: 18px; width: 72px; height: 72px; display: grid; place-items: center; border-radius: 20px; background: #fff; border: 1px solid var(--line); box-shadow: 0 10px 24px -12px rgba(120, 60, 20, 0.35); transform: rotate(6deg); animation: ip-duo-lean 3.4s ease-in-out infinite; }
@@ -906,7 +906,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .ip-extra-body { padding: 0 16px 18px; color: var(--ink-2); font-size: 14.5px; animation: ip-panel 350ms var(--ease-out) both; }
 .ip-extra-body > p + p, .ip-extra-body > .note { margin-top: 10px !important; }
 
-/* Befehle und Hilfe */
+/* Commands and help */
 .ip-sub { color: var(--ink-2); margin-bottom: 14px !important; }
 .ip-cmds { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
 .ip-cmd-card { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--r-md); background: #161616; color: #e9e7e3; }
@@ -933,7 +933,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
   .ip-reveal { opacity: 1; transform: none; transition: none; }
 }
 
-/* Blog (blog.tsx): /blog und /blog/<slug> */
+/* Blog (blog.tsx): /blog and /blog/<slug> */
 .blog { max-width: 760px; }
 .blog time { display: block; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .blog-list { list-style: none; margin: 40px 0 0; padding: 0; border-top: 1px solid var(--line); }
@@ -958,7 +958,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .blog-next { margin-top: 24px; font-size: 15px; color: var(--muted); }
 .blog-next a { color: var(--brand-ink); }
 
-/* Blog-Bilder: Titelbild mit Szene (blog.tsx Cover), Plüsch nur im Artikel, Grafiken im Text */
+/* Blog images: cover image with a scene (blog.tsx Cover), plush only in the article, graphics in the text */
 .bp-cover { --tint: #eef0ee; --tint-ink: #2f5d57; position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: 12px; border: 1px solid var(--line);
   background-image: linear-gradient(rgba(0,0,0,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,.035) 1px, transparent 1px);
   background-size: 28px 28px; background-color: var(--tint); display: grid; place-items: center; container-type: inline-size; }
@@ -983,7 +983,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 @media (prefers-reduced-motion: reduce) { .bp-plush { animation: none; } }
 :root[data-motion='calm'] .bp-plush { animation: none; }
 
-/* Szenen */
+/* Scenes */
 .bs-card { background: #fff; border: 1px solid rgba(0,0,0,.07); border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 12px 32px -12px rgba(0,0,0,.14); }
 .bs-ask { padding: 16px 18px; }
 .bs-meta { display: flex; align-items: center; gap: 7px; margin: 0 !important; font-size: 12px; font-weight: 500; color: var(--tint-ink); }
@@ -1009,7 +1009,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .bs-time { font-size: 12px; color: rgba(255,255,255,.7); font-variant-numeric: tabular-nums; }
 .bs-text { max-width: 88%; background: #fff; color: var(--ink-2); font-size: 13px; line-height: 1.4; border: 1px solid rgba(0,0,0,.07); border-radius: 16px 4px 16px 16px; box-shadow: 0 8px 24px -14px rgba(0,0,0,.2); }
 
-/* Grafiken im Text */
+/* Graphics in the text */
 .bf { margin: 28px 0 8px; }
 .bf figcaption { margin-top: 10px; font-size: 13.5px; color: var(--muted); }
 .bf-panel { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 6px 18px; }
@@ -1047,7 +1047,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .bf-key i:nth-of-type(2) { margin-left: 12px; }
 @media (max-width: 520px) { .bf-srow { grid-template-columns: 96px 1fr 40px; font-size: 13px; } }
 
-/* Hetzner: Fortschritt lebendig (Plüsch hüpft, Balken mit Glanz, Schritte gleiten herein, Haken beim Fertigwerden) */
+/* Hetzner: lively progress (plush hops, bar with sheen, steps glide in, check mark when done) */
 .hz-run { position: relative; overflow: hidden; }
 .hz-head { display: flex; align-items: center; gap: 14px; }
 .hz-head b { display: block; font-size: 17px; font-weight: 600; color: var(--ink); }
@@ -1071,7 +1071,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 @media (prefers-reduced-motion: reduce) { .hz-run *, .hz-run *::before, .hz-run *::after { animation: none !important; transition: none !important; } }
 .hz-run .cta { justify-content: flex-start; margin-top: 4px; }
 
-/* Anleitungen (guides.tsx): /guides und /guides/<slug>. Farbflächen tint-* teilt es mit dem Blog. */
+/* Guides (guides.tsx): /guides and /guides/<slug>. It shares the tint-* colour areas with the blog. */
 .tint-sky    { --tint: #e5eef8; --tint-ink: #2b5a8a; }
 .tint-lime   { --tint: #edf3dc; --tint-ink: #4d6a12; }
 .tint-violet { --tint: #eee9f8; --tint-ink: #5b3f9a; }
@@ -1124,13 +1124,13 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .ip-guide-link { margin-top: 14px !important; font-size: 14.5px; }
 .ip-guide-link a { color: var(--brand-ink); font-weight: 500; }
 
-/* /install: Karten zu den Anleitungen (wie .ip-extra, aber Link mit Pfeil) */
+/* /install: cards for the guides (like .ip-extra, but a link with an arrow) */
 .ip-guide { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: inherit; text-decoration: none; }
 .ip-guide .plushie { transition: transform 250ms var(--ease-out); }
 .ip-go { color: var(--muted); font-size: 17px; transition: translate 200ms var(--ease-out), color 200ms; }
 @media (hover: hover) { .ip-guide:hover { border-color: #d6d2cb; box-shadow: 0 10px 26px -20px rgba(0,0,0,.35); } .ip-guide:hover .plushie { transform: rotate(-8deg) translateY(-2px); } .ip-guide:hover .ip-go { translate: 4px 0; color: var(--ink); } }
 
-/* ---------- Anleitungen: Bewegung ---------- */
+/* ---------- Guides: motion ---------- */
 .gd [data-reveal] { opacity: 0; translate: 0 14px; transition: opacity 600ms var(--ease-out) var(--d, 0ms), translate 600ms var(--ease-out) var(--d, 0ms); }
 .gd [data-reveal].in { opacity: 1; translate: 0 0; }
 .gd-step .gd-num { background: var(--bg); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); transition: background 400ms var(--ease-out) 250ms, color 400ms var(--ease-out) 250ms, scale 400ms var(--ease-out) 250ms; }
@@ -1139,7 +1139,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .gd-step.in::before { scale: 1 1; }
 @media (prefers-reduced-motion: reduce) { .gd [data-reveal], .gd-step .gd-num, .gd-step::before { transition: none !important; } }
 
-/* Szene oben in jeder Anleitung */
+/* Scene at the top of each guide */
 .gd-cover { aspect-ratio: 16 / 8; margin-top: 30px; border-radius: 16px; }
 @media (max-width: 640px) { .gd-cover { aspect-ratio: 5 / 4; } }
 .gd-cover-note { position: absolute; right: 12px; bottom: 10px; font-size: 11.5px; color: color-mix(in srgb, var(--tint-ink) 70%, transparent); }
@@ -1151,7 +1151,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 @keyframes gs-press { 40% { scale: .92; } 100% { scale: 1; } }
 .gs svg[width="13"] { vertical-align: -2px; margin-right: 5px; }
 
-/* Anruf */
+/* Call */
 .gs-call { display: flex; align-items: center; gap: 14px; padding: 14px 20px 14px 14px; min-width: 250px; }
 .gs-call b { display: block; font-size: 15px; } .gs-call small { color: var(--muted); font-size: 12.5px; }
 .gs-ring { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #3fb27f; color: #fff; }

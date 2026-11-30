@@ -23,7 +23,7 @@ export function nativeServer(kind: NativeKind, con: Connector, approve: Approve)
   return tools ? createSdkMcpServer({ name: kind, version: '1.0.0', tools }) : null;
 }
 export function nativeTools(kind: NativeKind, con: Connector, approve: Approve) {
-  // LinkedIn-Konto: dein eigenes Konto per Sitzungs-Cookie, nicht die offizielle API (server/linkedin.ts).
+  // LinkedIn account: your own account via session cookie, not the official API (server/linkedin.ts).
   if (kind === 'linkedin-session') return linkedinSessionTools(con, approve);
   return kind === 'linkedin' ? linkedin(con, approve) : whatsapp(con, approve);
 }

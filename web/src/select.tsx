@@ -2,7 +2,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type Key
 import './select.css';
 import { ProviderLogo } from './provider-logo';
 
-/** groupLogo: Logo vor der Gruppen-Überschrift (Anbieter, siehe provider-logo.tsx). */
+/** groupLogo: logo in front of the group heading (provider, see provider-logo.tsx). */
 export type Opt = { value: string; label: string; hint?: string; group?: string; groupLogo?: string };
 type Props = {
   value: string;

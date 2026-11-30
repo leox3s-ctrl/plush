@@ -1,6 +1,6 @@
-# Plush hinter HTTPS. Caddy holt das Zertifikat selbst (Let's Encrypt, braucht Port 80 und 443).
-# Domain kommt aus /etc/default/caddy: TEAMWERK_DOMAIN=teamwerk.example.com
-# WebSockets (Live-Ansicht) und Server-Sent Events (/api/events) reicht reverse_proxy ohne Zusatz durch.
+# Plush behind HTTPS. Caddy gets the certificate itself (Let's Encrypt, needs ports 80 and 443).
+# The domain comes from /etc/default/caddy: TEAMWERK_DOMAIN=teamwerk.example.com
+# reverse_proxy passes WebSockets (live view) and server-sent events (/api/events) through without extra config.
 {$TEAMWERK_DOMAIN} {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:4321

@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/linkedin.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/linkedin.tsx. Key = the German text exactly as in the code. */
 const en: Dict = {
   'Nachrichten lesen': 'Read messages',
   'Gespräche und Nachrichten im Postfach': 'Conversations and messages in the inbox',

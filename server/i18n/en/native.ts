@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/native.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/native.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'LinkedIn-Anmeldung abgelaufen (gilt 60 Tage). Bitte neu anmelden.': 'LinkedIn sign-in expired (valid for 60 days). Please sign in again.',
   'LinkedIn-Anmeldung ungültig. Bitte neu anmelden.': 'LinkedIn sign-in is invalid. Please sign in again.',

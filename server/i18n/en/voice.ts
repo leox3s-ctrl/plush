@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/voice.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/voice.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Das Whisper-Modell fehlt ({model}).': 'The Whisper model is missing ({model}).',
   'Sprachnachrichten sind auf diesem Server noch nicht eingerichtet. {missing} Einrichten mit deploy/setup.sh.': 'Voice messages aren\'t set up on this server yet. {missing} Set them up with deploy/setup.sh.',

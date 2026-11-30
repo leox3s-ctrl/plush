@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/gateway.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/gateway.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Zu groß.': 'Too large.',
   'Gerade sind alle Plätze für neue Teams belegt. Versuch es später noch einmal.': 'All spots for new teams are taken right now. Try again later.',

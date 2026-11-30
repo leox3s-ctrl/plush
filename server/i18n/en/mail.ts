@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/mail.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/mail.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Für dieses Postfach ist kein Passwort hinterlegt. Der Mensch muss es unter „Verbindungen“ eintragen.': 'No password is saved for this mailbox. The human needs to enter it under "Connections".',
   'Der IMAP-Server fehlt oder ist ungültig, z. B. imap.gmx.net.': 'The IMAP server is missing or invalid, e.g. imap.gmail.com.',
@@ -19,7 +19,7 @@ const en: Dict = {
   'Unbekannter Fehler.': 'Unknown error.',
   'Der Server lehnt die Anmeldung mit dem Google-Zugriff ab.': 'The server refuses sign-in with the Google access.',
   'Gmail lehnt den Google-Zugriff ab. Der Mensch muss sich unter „Verbindungen“ neu bei Google anmelden.': 'Gmail refuses the Google access. The human needs to sign in to Google again under "Connections".',
-  // Schritte und Freigabe-Karten (MAIL_TOOLS)
+  // Steps and approval cards (MAIL_TOOLS)
   'Ordner ansehen': 'View folders',
   'Postfach durchsuchen': 'Search mailbox',
   'E-Mail lesen': 'Read email',
@@ -28,7 +28,7 @@ const en: Dict = {
   'E-Mails verschieben': 'Move emails',
   'Entwurf anlegen': 'Create draft',
   'E-Mail senden': 'Send email',
-  // Entwurf auf der Freigabe-Karte
+  // Draft on the approval card
   'Von:': 'From:',
   'An:': 'To:',
   'Betreff:': 'Subject:',

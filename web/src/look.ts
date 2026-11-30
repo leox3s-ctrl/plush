@@ -1,4 +1,4 @@
-/** Aussehen der Plüsch-Figur. Die Werte gehören zu LOOK_OPTS in server/store.ts; der erste Wert jeder Liste ist der Standard. */
+/** Looks of the plush figure. The values belong to LOOK_OPTS in server/store.ts; the first value of each list is the default. */
 import { t } from './i18n';
 
 export const LOOK_OPTS = {
@@ -17,13 +17,13 @@ export const LOOK_NAMES: Record<LookKey, { title: string; names: Record<string, 
   fur: { title: t('Fell'), names: { fluffy: t('Flauschig'), smooth: t('Kurz'), shaggy: t('Zottelig') } },
 };
 
-/** Fehlende Teile mit Standard auffüllen. */
+/** Fill in missing parts with defaults. */
 export const fullLook = (l?: Look) => ({
   eyes: l?.eyes ?? 'oval', mouth: l?.mouth ?? 'none', extra: l?.extra ?? 'none', fur: l?.fur ?? 'fluffy', cheeks: !!l?.cheeks,
 });
 
 const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
-/** Zufällig, aber eher süß als wild: Accessoire und Mund nicht immer, Bäckchen oft. */
+/** Random, but cute rather than wild: accessory and mouth not always, cheeks often. */
 export function randomLook(): Look {
   return {
     eyes: pick(LOOK_OPTS.eyes),

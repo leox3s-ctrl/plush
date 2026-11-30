@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/sparkle.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/sparkle.ts. Key = the German text exactly as in the code. */
 const en: Dict = {
 };
 export default en;

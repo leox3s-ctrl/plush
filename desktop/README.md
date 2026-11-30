@@ -1,36 +1,36 @@
-# Plush für den Mac
+# Plush for the Mac
 
-Dünner Client (Tauri 2) für einen laufenden Plush-Server. Die Agenten bleiben auf dem Server, die App ist nur das Fenster dorthin.
+A thin client (Tauri 2) for a running Plush server. The agents stay on the server; the app is just a window onto it.
 
-- **Hauptfenster:** lädt `<server>/app`, also die normale Web-App mit ihrer Anmeldung.
-- **Menüleiste:** Klick aufs Symbol (oder ⌥⌘T) öffnet `<server>/app/tray` (`web/src/tray.tsx`): wer gerade arbeitet, die neueste offene Freigabe als echte Karte, schneller Auftrag an die Teamleitung. Das Fenster bleibt versteckt offen, hält die Live-Verbindung, setzt die Zahl offener Freigaben neben das Symbol und aufs Dock-Symbol und schickt bei neuen Anfragen eine Mitteilung.
-- **Eigene Seiten** (`ui/`): Einrichtung, Einstellungen (Rechtsklick aufs Symbol), „Server nicht erreichbar“ mit automatischem neuen Versuch.
-- **Mitteilungen mit Knöpfen:** Freigaben haben direkt in der Mitteilung ihr Verb (etwa „Senden“) und „Ablehnen“, Fragen ihre Antwortvorschläge und ein Antwortfeld. Die Antwort schickt das Menüleisten-Fenster mit seiner Anmeldung an den Server, die App kennt keine Zugangsdaten. Löscht oder überschreibt eine Freigabe etwas, gibt es dort nur „Ablehnen“: Freigeben erst nach dem Ansehen. Wird eine Freigabe anderswo erledigt, verschwindet ihre Mitteilung. Die Knöpfe gibt es nur in der gebauten App (`src-tauri/src/mac_notify.rs`), im Entwicklungsmodus kommen Mitteilungen ohne Knöpfe. Bei Bannern erscheinen sie beim Darüberfahren. Sollen sie stehen bleiben: Systemeinstellungen → Mitteilungen → Plush → Stil „Hinweise“.
-- **Verbindungen** (in Plush unter Einstellungen → Desktop-App, ohne Server über Menü Plush → Einstellungen ⌘,): Status (verbunden, verbindet, nicht erreichbar), Trennen, gespeicherte Server zum Wechseln oder Entfernen, neuen Server hinzufügen. Der verbundene Server steht außerdem im Fenstertitel, im Tooltip und im Menüleisten-Fenster unter dem Workspace-Namen.
-- Schließen versteckt das Fenster (abschaltbar). Autostart beim Anmelden am Mac (abschaltbar, nur in der gebauten App).
-- Links nach außen und die Google-Anmeldung gehen im Standardbrowser auf. Das klappt, weil der Server die Tokens selbst speichert.
+- **Main window:** loads `<server>/app`, i.e. the regular web app with its sign-in.
+- **Menu bar:** clicking the icon (or ⌥⌘T) opens `<server>/app/tray` (`web/src/tray.tsx`): who is working right now, the newest open approval as a real card, and a quick task for the team lead. The window stays open while hidden, keeps the live connection, puts the number of open approvals next to the menu bar icon and on the Dock icon, and sends a notification for new requests.
+- **Own pages** (`ui/`): setup, settings (right-click the icon), and "server unreachable" with automatic retry.
+- **Notifications with buttons:** approvals show their verb (e.g. "Send") and "Reject" right in the notification; questions show their suggested answers and a reply field. The menu bar window sends the answer to the server with its own sign-in; the app never knows any credentials. If an approval deletes or overwrites something, the notification only offers "Reject": approving happens only after you've looked at it. When an approval is handled elsewhere, its notification disappears. The buttons only exist in the built app (`src-tauri/src/mac_notify.rs`); in dev mode notifications come without buttons. With banners, the buttons appear on hover. To keep them on screen: System Settings → Notifications → Plush → style "Alerts".
+- **Connections** (in Plush under Settings → Desktop app; without a server, via the Plush menu → Settings ⌘,): status (connected, connecting, unreachable), disconnect, saved servers to switch to or remove, add a new server. The connected server is also shown in the window title, the tooltip and the menu bar window below the workspace name.
+- Closing hides the window (can be turned off). Launch at login on the Mac (can be turned off, built app only).
+- External links and Google sign-in open in the default browser. That works because the server stores the tokens itself.
 
-Gespeichert wird nur `~/Library/Application Support/app.teamwerk.desktop/config.json` (aktiver Server, Liste gespeicherter Server, zwei Schalter).
+The only thing stored locally is `~/Library/Application Support/app.teamwerk.desktop/config.json` (active server, list of saved servers, two toggles).
 
-## Sicherheit
+## Security
 
-Die Server-Seite darf nur im Menüleisten-Fenster und nur für die eingetragene Adresse Befehle der App aufrufen (Zahl setzen, Mitteilung, Fenster öffnen/schließen). Das Hauptfenster darf nur, was der Bereich „Desktop-App“ in den Einstellungen braucht: Status und Serverliste lesen, Server wechseln oder entfernen, trennen, die zwei Schalter (`MAIN_PERMISSIONS`). Eine Server-Seite kann die App damit nur zu einem anderen Plush-Server schicken, nicht zu beliebigen Seiten. Siehe `TRAY_PERMISSIONS` in `src-tauri/src/lib.rs` und `src-tauri/build.rs`. Andere Adressen öffnet die App nicht in ihren Fenstern.
+The server page may only call the app's commands from the menu bar window and only for the configured address (set the number, notify, open/close windows). The main window may only do what the "Desktop app" section in settings needs: read status and server list, switch or remove servers, disconnect, and the two toggles (`MAIN_PERMISSIONS`). So a server page can at most send the app to another Plush server, not to arbitrary pages. See `TRAY_PERMISSIONS` in `src-tauri/src/lib.rs` and `src-tauri/build.rs`. The app doesn't open other addresses in its windows.
 
-## Bauen
+## Building
 
-Voraussetzungen: Rust (rustup), Xcode Command Line Tools, `npm install` im Ordner darüber (Plush) und hier.
+Requirements: Rust (rustup), Xcode Command Line Tools, `npm install` in the parent folder (Plush) and here.
 
 ```bash
 npm install
-npm run dev      # Entwicklung, eigene Seiten mit Hot Reload
-npm run build    # Plush.app und .dmg unter src-tauri/target/release/bundle/
-npm run icons    # Icons neu zeichnen (scripts/make-icons.py)
+npm run dev      # development, own pages with hot reload
+npm run build    # Plush.app and .dmg under src-tauri/target/release/bundle/
+npm run icons    # redraw the icons (scripts/make-icons.py)
 ```
 
-Der Server muss den Stand mit `web/src/tray.tsx` haben (`/app/tray`). Sonst zeigt das Menüleisten-Fenster die ganze App.
+The server needs a version that includes `web/src/tray.tsx` (`/app/tray`). Otherwise the menu bar window shows the whole app.
 
-Läuft Plush schon, öffnet ein zweiter Start mit `--tray` das Menüleisten-Fenster und mit `--settings` die Einstellungen (etwa aus Kurzbefehlen oder Raycast: `/Applications/Plush.app/Contents/MacOS/teamwerk-desktop --settings`).
+If Plush is already running, a second launch with `--tray` opens the menu bar window and with `--settings` opens settings (e.g. from Shortcuts or Raycast: `/Applications/Plush.app/Contents/MacOS/teamwerk-desktop --settings`).
 
-## Weitergeben
+## Distributing
 
-Ohne Apple-Developer-Konto ist die App nur ad hoc signiert (`signingIdentity: "-"`, nötig für Mitteilungen): Auf einem anderen Mac beim ersten Start Rechtsklick → Öffnen. Für die Weitergabe an Kunden: Developer ID signieren und notarisieren (`APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` beim Build setzen). Mitteilungen brauchen beim ersten Mal die Erlaubnis in den Systemeinstellungen.
+Without an Apple Developer account the app is only ad hoc signed (`signingIdentity: "-"`, needed for notifications): on another Mac, right-click → Open on first launch. To hand it out to customers: sign with a Developer ID and notarize (set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` at build time). Notifications need permission in System Settings the first time.

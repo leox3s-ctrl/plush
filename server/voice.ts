@@ -1,11 +1,11 @@
 /**
- * Sprachnachrichten: Audio aus dem Browser (webm/opus oder mp4/aac) wird mit ffmpeg zu mp3 (zum Abspielen überall)
- * und 16-kHz-WAV (für Whisper) umgewandelt und lokal mit whisper.cpp verschriftet. Das Audio verlässt den Server nicht.
+ * Voice messages: audio from the browser (webm/opus or mp4/aac) is converted with ffmpeg to mp3 (for playback everywhere)
+ * and 16 kHz WAV (for Whisper) and transcribed locally with whisper.cpp. The audio doesn't leave the server.
  *
- * Eingerichtet von deploy/setup.sh unter /opt/whisper. Für andere Orte:
- * TEAMWERK_WHISPER_BIN    whisper-cli (Standard: /opt/whisper/bin/whisper-cli, sonst aus dem PATH)
- * TEAMWERK_WHISPER_MODEL  ggml-Modell (Standard: /opt/whisper/models/current.bin)
- * TEAMWERK_WHISPER_LANG   Sprache, z. B. de, en oder auto (Standard: Sprache der Anfrage bzw. des Teams)
+ * Set up by deploy/setup.sh under /opt/whisper. For other locations:
+ * TEAMWERK_WHISPER_BIN    whisper-cli (default: /opt/whisper/bin/whisper-cli, otherwise from the PATH)
+ * TEAMWERK_WHISPER_MODEL  ggml model (default: /opt/whisper/models/current.bin)
+ * TEAMWERK_WHISPER_LANG   language, e.g. de, en or auto (default: language of the request or the team)
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,10 +17,10 @@ import { t, currentLang } from './i18n/index.ts';
 const OPT = '/opt/whisper';
 const BIN = process.env.TEAMWERK_WHISPER_BIN || (fs.existsSync(`${OPT}/bin/whisper-cli`) ? `${OPT}/bin/whisper-cli` : 'whisper-cli');
 const MODEL = process.env.TEAMWERK_WHISPER_MODEL || `${OPT}/models/current.bin`;
-/** Ohne TEAMWERK_WHISPER_LANG die Sprache der Anfrage bzw. des Teams. */
+/** Without TEAMWERK_WHISPER_LANG, the language of the request or the team. */
 const whisperLang = () => process.env.TEAMWERK_WHISPER_LANG?.trim() || currentLang();
 const THREADS = String(Math.max(1, Math.min(8, os.cpus().length)));
-/** Längste Aufnahme, die angenommen wird. Die Oberfläche hört vorher auf. */
+/** Longest recording that is accepted. The UI stops before that. */
 export const MAX_VOICE_MS = 5 * 60_000;
 
 const run = (cmd: string, args: string[], timeout: number) => new Promise<string>((ok, fail) => {
@@ -32,31 +32,31 @@ const run = (cmd: string, args: string[], timeout: number) => new Promise<string
   });
 });
 
-/** Was fehlt, damit Sprachnachrichten gehen. null = alles da. */
+/** What is missing for voice messages to work. null = everything there. */
 export function voiceMissing(): string | null {
   if (!fs.existsSync(MODEL)) return t('Das Whisper-Modell fehlt ({model}).', { model: MODEL });
   return null;
 }
 
-/* Whisper belegt alle Kerne. Mehrere Nachrichten gleichzeitig werden nacheinander verschriftet. */
+/* Whisper uses all cores. Several messages at the same time are transcribed one after another. */
 let chain: Promise<unknown> = Promise.resolve();
 const queued = <T>(f: () => Promise<T>): Promise<T> => { const p = chain.then(f, f); chain = p.catch(() => {}); return p; };
 
 /**
- * Tempo: Greedy statt Beam-Suche (-bs 1 -bo 1) und bei kurzen Aufnahmen ein kleineres Audiofenster (-ac).
- * Whisper rechnet sonst immer ein volles 30-s-Fenster (1500 Schritte), auch für 5 s Sprache.
- * Gemessen auf dem VPS (4 vCPU): 5-s-Nachricht 6,4 s → 1,8 s, 20 s → 10,7 s → 5 s, Text gleich.
- * Über 28 s bleibt das Fenster voll, weil -ac für jedes 30-s-Stück gilt.
+ * Speed: greedy instead of beam search (-bs 1 -bo 1) and a smaller audio window (-ac) for short recordings.
+ * Otherwise Whisper always computes a full 30 s window (1500 steps), even for 5 s of speech.
+ * Measured on the VPS (4 vCPU): 5 s message 6.4 s → 1.8 s, 20 s → 10.7 s → 5 s, same text.
+ * Above 28 s the window stays full, because -ac applies to every 30 s chunk.
  */
 function speedArgs(wav: string): string[] {
   const args = ['-bs', '1', '-bo', '1'];
   let sec = Infinity;
-  try { sec = (fs.statSync(wav).size - 44) / 32_000; } catch { /* volles Fenster */ } // 16 kHz, 16 bit, mono
+  try { sec = (fs.statSync(wav).size - 44) / 32_000; } catch { /* full window */ } // 16 kHz, 16 bit, mono
   if (sec + 2 < 30) args.push('-ac', String(Math.max(256, Math.ceil(((sec + 2) / 30) * 1500 / 64) * 64)));
   return args;
 }
 
-/** Wandelt input in out (mp3) um und gibt den Text zurück. Wirft mit einer Meldung für die Oberfläche. */
+/** Converts input into out (mp3) and returns the text. Throws with a message for the UI. */
 export async function transcribe(input: string, out: string): Promise<string> {
   const missing = voiceMissing();
   if (missing) throw new Error(t('Sprachnachrichten sind auf diesem Server noch nicht eingerichtet. {missing} Einrichten mit deploy/setup.sh.', { missing }));
@@ -77,7 +77,7 @@ export async function transcribe(input: string, out: string): Promise<string> {
       const m = String(e.message);
       throw new Error(m.startsWith('ENOENT') ? t('whisper.cpp fehlt auf dem Server. Einrichten mit deploy/setup.sh.') : m === 'timeout' ? t('Das Verschriften hat zu lange gedauert.') : t('Das Verschriften hat nicht geklappt.'));
     }
-    // Whisper markiert Stille und Geräusche mit [BLANK_AUDIO], (Musik) usw.
+    // Whisper marks silence and noises with [BLANK_AUDIO], (Musik) etc.
     const text = txt.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
     if (!text) throw new Error(t('In der Aufnahme war nichts zu verstehen.'));
     return text;
@@ -87,8 +87,8 @@ export async function transcribe(input: string, out: string): Promise<string> {
 }
 
 /**
- * Legt die Aufnahme als uploads/sprachnachricht-….mp3 im Arbeitsordner ab und verschriftet sie.
- * keep=false: nur der Text wird gebraucht, die mp3 wird gleich wieder gelöscht. Wirft mit einer Meldung für Menschen.
+ * Stores the recording as uploads/sprachnachricht-….mp3 in the working folder and transcribes it.
+ * keep=false: only the text is needed, the mp3 gets deleted right away. Throws with a message for humans.
  */
 export async function saveVoice(workspace: string, buf: Buffer, keep = true): Promise<{ path?: string; name?: string; text: string }> {
   let dir: string, name: string;

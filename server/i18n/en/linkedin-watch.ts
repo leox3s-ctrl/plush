@@ -1,6 +1,6 @@
 import type { Dict } from "../../../web/src/i18n/core.ts";
 
-/** Englisch für server/linkedin-watch.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for server/linkedin-watch.ts. Keys = German text exactly as in the code. */
 const en: Dict = {
   'Der Agent, der bei Antworten aufwachen soll, existiert nicht mehr. Wähl in den Einstellungen der Verbindung einen anderen.': "The agent that should wake up on replies no longer exists. Pick another one in the connection's settings.",
   'Gespräch': 'Conversation',

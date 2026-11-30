@@ -1,12 +1,12 @@
 import UIKit
 
-/// Wählbare App-Symbole. Bilder zeichnet scripts/make-icon.swift, die Namen stehen auch in project.yml
-/// (ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES). Die Vorschau in den Einstellungen zeichnet die Web-App selbst (settings.tsx).
+/// Selectable app icons. The images are drawn by scripts/make-icon.swift; the names are also listed in project.yml
+/// (ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES). The web app draws the preview in settings itself (settings.tsx).
 @MainActor
 enum AppIcons {
-    /// id → Name im Asset-Katalog (nil = Haupt-Icon)
+    /// id → name in the asset catalog (nil = main icon)
     static let all: [(id: String, label: String, asset: String?)] = [
-        ("werkstueck", L("Plüsch", "Plush"), nil), // id bleibt, damit gespeicherte Auswahl gilt
+        ("werkstueck", L("Plüsch", "Plush"), nil), // id stays the same so a saved choice still applies
         ("hell", L("Hell", "Light"), "AppIcon-Hell"),
         ("glut", L("Glut", "Ember"), "AppIcon-Glut"),
         ("team", "Team", "AppIcon-Team"),

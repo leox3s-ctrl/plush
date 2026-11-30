@@ -1,7 +1,7 @@
 /**
- * Anrufe (server/calls.ts): Plush ruft dich über Twilio an, wenn eine Freigabe wartet. Du gibst deinen PIN ein und
- * entscheidest per Taste. Agenten können dich auch selbst anrufen (Werkzeug call_me).
- * Alles an einem Ort: Verbindungen → Kanäle → Telefon (PhoneCard), Twilio-Zugang, Testanruf und Regeln.
+ * Calls (server/calls.ts): Plush calls you through Twilio when an approval is waiting. You enter your PIN and
+ * decide by pressing a key. Agents can also call you themselves (tool call_me).
+ * Everything in one place: Verbindungen → Kanäle → Telefon (PhoneCard), Twilio access, test call and rules.
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { call, type State } from './api';
@@ -16,24 +16,24 @@ import './phone.css';
 type Phone = { on: boolean; to: string; mode: 'immediate' | 'delay' | 'agent'; delayMin: number; maxPerHour: number; sid: string; from: string; base?: string; hasToken: boolean; hasPin: boolean; missing: string[] };
 const DEF: Phone = { on: false, to: '', mode: 'delay', delayMin: 10, maxPerHour: 3, sid: '', from: '', hasToken: false, hasPin: false, missing: [] };
 const phoneOf = (s: State): Phone => ({ ...DEF, ...(s.settings as { phone?: Phone }).phone });
-/** Twilio-Zugang komplett: SID, Token, Nummer und die Adresse, unter der Twilio diesen Server erreicht. */
+/** Twilio access complete: SID, token, number and the address at which Twilio reaches this server. */
 const twilioReady = (p: Phone) => !!p.sid && p.hasToken && !!p.from && !!p.base;
-/** Für die Kopfzeile „Kanäle“ in den Verbindungen: Twilio-Zugang vollständig? */
+/** For the „Kanäle“ header in the connections: Twilio access complete? */
 export const phoneReady = (s: State) => twilioReady(phoneOf(s));
 const savePhone = (b: Record<string, unknown>, ok?: string) => call<Phone>('PATCH', '/settings/phone', b).then(() => { if (ok) toast(ok); return true; }, (e) => { toast(e.message); return false; });
 
-/** Link aus einer Einstellung zu dem, was erst eingerichtet werden muss: Verbindungen, Eintrag aufgeklappt. */
+/** Link from a setting to what needs to be set up first: connections, with the entry expanded. */
 export function SetupLink({ to }: { to: 'telefon' | 'telegram' }) {
   return <button type="button" className="btn ghost small set-link" onClick={() => go('connections/' + to)}><Icon n="plug" size={13} />{t('In Verbindungen einrichten')}</button>;
 }
 
-/** Verbindungen → Telefon: Twilio-Zugang eintragen und Testanruf. */
+/** Verbindungen → Telefon: enter Twilio access and make a test call. */
 export function PhoneCard({ s, focus }: { s: State; focus?: boolean }) {
   const p = phoneOf(s);
   const admin = canAdmin(s);
   const [open, setOpen] = useState(!!focus);
   useEffect(() => { if (focus) setOpen(true); }, [focus]);
-  // Eigene Kopie der Felder, damit nichts beim Tippen zurückspringt; der Token wird nie angezeigt.
+  // Our own copy of the fields so nothing jumps back while typing; the token is never shown.
   const [f, setF] = useState({ sid: p.sid, from: p.from, token: '' });
   useEffect(() => setF((x) => ({ ...x, sid: p.sid, from: p.from })), [p.sid, p.from]);
   const [busy, setBusy] = useState('');
@@ -86,11 +86,11 @@ export function PhoneCard({ s, focus }: { s: State; focus?: boolean }) {
   );
 }
 
-/** Regeln in der Telefon-Karte: an/aus, wann und wie oft Plush anruft, Handynummer und PIN. */
+/** Rules in the phone card: on/off, when and how often Plush calls, mobile number and PIN. */
 function PhoneRules({ s }: { s: State }) {
   const p = phoneOf(s);
   const admin = canAdmin(s);
-  // Eigene Kopie der Felder, damit nichts beim Tippen zurückspringt; der PIN wird nie angezeigt.
+  // Our own copy of the fields so nothing jumps back while typing; the PIN is never shown.
   const [f, setF] = useState({ to: p.to, pin: '', delayMin: String(p.delayMin), maxPerHour: String(p.maxPerHour) });
   useEffect(() => setF((x) => ({ ...x, to: p.to, delayMin: String(p.delayMin), maxPerHour: String(p.maxPerHour) })), [p.to, p.delayMin, p.maxPerHour]);
   const [busy, setBusy] = useState(false);

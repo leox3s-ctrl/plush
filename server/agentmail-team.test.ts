@@ -1,6 +1,6 @@
 /**
- * Agenten-Mail in einem weiteren Team (TEAMWERK_TENANT) und die Verteilung im Gateway (server/mailroute.ts).
- * Ausführen: npm test   (bzw. npx tsx --test server/agentmail-team.test.ts)
+ * Agent mail in an additional team (TEAMWERK_TENANT) and the routing in the gateway (server/mailroute.ts).
+ * Run: npm test   (or npx tsx --test server/agentmail-team.test.ts)
  */
 import { test, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';

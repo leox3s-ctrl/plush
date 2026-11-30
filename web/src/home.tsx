@@ -1,7 +1,7 @@
 /**
- * Startseite auf dem iPhone (und in jedem schmalen Fenster), nach dem Vorbild der Rerun-App:
- * nur die Chats. Oben dein Profilbild (Menü mit Profil und Plush), die Glocke (Postfach) und „+“,
- * unten die Suche, die die Liste filtert. Alles andere steht im Profilmenü.
+ * Start page on the iPhone (and in any narrow window), modelled on the Rerun app:
+ * only the chats. At the top your profile picture (menu with profile and Plush), the bell (inbox) and „+“,
+ * at the bottom the search that filters the list. Everything else is in the profile menu.
  */
 import { useEffect, useRef, useState } from 'react';
 import { ago, agoShort, currentStep, openAsks, statusOf, type AgentT, type GroupT, type State } from './api';
@@ -14,7 +14,7 @@ import { agentPath } from './threads';
 import './home.css';
 import { t } from './i18n';
 
-/** Schmal genug für die Handy-Ansicht (wie die Media-Queries in mobile.css). */
+/** Narrow enough for the phone view (like the media queries in mobile.css). */
 export const NARROW = '(max-width: 860px)';
 export function useNarrow() {
   const [n, setN] = useState(() => matchMedia(NARROW).matches);
@@ -30,8 +30,8 @@ function agentRow(s: State, seen: Record<string, number>, a: AgentT): Row {
   const st = statusOf(s, a.id);
   const last = [...s.messages].reverse().find((m) => m.agentId === a.id && m.from !== 'system' && !m.groupId);
   const mine = openAsks(s).filter((x) => !x.groupId && x.a.agentId === a.id);
-  // Wartet eine Freigabe oder Frage, führt der Tipp in das Gespräch, in dem sie steht.
-  // Sonst zurück ins zuletzt offene Gespräch (threads.tsx), nicht immer ins Hauptgespräch.
+  // If an approval or question is waiting, the tap leads into the conversation it is in.
+  // Otherwise back into the last open conversation (threads.tsx), not always the main conversation.
   const to = mine.length ? (!(s.threads ?? []).find((t) => t.id === mine[0].threadId)?.main ? `a/${a.id}/${mine[0].threadId}` : 'a/' + a.id) : agentPath(s, a.id);
   const sub = st === 'running' ? currentStep(s, a.id) ?? t('arbeitet …') : st === 'waiting' ? t('wartet auf dich') : last ? (last.from === 'user' ? t('Du') + ': ' : '') + short(last.text) : a.role;
   return { key: a.id, to, name: a.name, sub, live: st !== 'idle', ts: st === 'idle' ? last?.ts : undefined, asks: mine.length, unread: unreadOf(s, seen, a.id), av: <Bot color={a.color} seed={a.id} status={st} size={46} />, tone: a.color };

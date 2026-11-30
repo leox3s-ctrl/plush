@@ -1,8 +1,8 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/groups.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/groups.tsx. Key = the German text exactly as in the code. */
 const en: Dict = {
-  // Rollen (gespeichert bleibt der deutsche Name, das hier ist nur die Anzeige)
+  // Roles (the German name is what gets stored; this is only for display)
   'Moderation': 'Moderator',
   'Fachperspektive': 'Expert view',
   'Ideen': 'Ideas',

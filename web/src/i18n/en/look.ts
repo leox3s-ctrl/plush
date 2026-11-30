@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/look.ts. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/look.ts. Key = German text exactly as in the code. */
 const en: Dict = {
   "Augen": "Eyes",
   "Oval": "Oval",

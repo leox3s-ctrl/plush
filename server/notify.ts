@@ -1,7 +1,7 @@
 /**
  * Telegram notifications for approvals, with approve/deny buttons.
  * Outbound only: replies arrive by long polling (getUpdates), no webhook, no open port.
- * The same poller feeds the chat über Telegram (telegram.ts).
+ * The same poller feeds the chat via Telegram (telegram.ts).
  */
 import { db, upsert, log, secrets, quietNow, type Approval } from './store.ts';
 import { decide } from './runtime.ts';
@@ -24,8 +24,8 @@ export class TgError extends Error {
   constructor(public code: number, public description: string) { super(`Telegram ${code}: ${description}`); }
 }
 
-/** Lokal (ohne NODE_ENV=production) bleibt Telegram aus: Ein zweiter Server mit demselben Bot-Token würde dem
- *  Live-Server Nachrichten wegschnappen (409) und Freigaben doppelt aufs Handy schicken. Zum Testen: TEAMWERK_TELEGRAM=1. */
+/** Locally (without NODE_ENV=production) Telegram stays off: a second server with the same bot token would snatch
+ *  messages away from the live server (409) and send approvals to the phone twice. For testing: TEAMWERK_TELEGRAM=1. */
 export const TELEGRAM_OFF = process.env.NODE_ENV !== 'production' && process.env.TEAMWERK_TELEGRAM !== '1';
 const offMsg = () => t('Telegram ist auf diesem lokalen Plush aus, damit es dem Live-Server nicht in die Quere kommt. Zum Testen mit TEAMWERK_TELEGRAM=1 starten, am besten mit einem eigenen Test-Bot.');
 
@@ -89,7 +89,7 @@ export async function sendTelegram(text: string, buttons?: Button[] | Button[][]
 
 const enabled = () => !TELEGRAM_OFF && config().telegram && !!token() && !!config().chatId;
 
-/** Nach dem Agentennamen. Eine Funktion: Die Sprache steht erst beim Senden fest. */
+/** After the agent's name. A function: the language is only known at send time. */
 const kindText = (k: Approval['kind']): string | undefined => ({
   action: t('braucht ein Ja'), question: t('hat eine Frage'), tool: t('möchte ein Werkzeug benutzen'), hire: t('schlägt eine Einstellung vor'),
 } as Record<string, string>)[k];
@@ -107,7 +107,7 @@ function approvalText(ap: Approval): string {
 }
 
 function outcomeLine(ap: Approval): string {
-  // 'Autopilot' und 'Du' sind feste Kennungen, nur die Anzeige wird übersetzt.
+  // 'Autopilot' and 'Du' are fixed identifiers, only the display is translated.
   const who = esc(ap.decidedBy === 'Autopilot' ? t('Prüfer') : !ap.decidedBy || ap.decidedBy === 'Du' ? t('Du') : ap.decidedBy);
   if (ap.status === 'approved') return `✓ ${t('Freigegeben ({who})', { who })}`;
   if (ap.status === 'denied') return ap.kind === 'question' ? `– ${t('Übersprungen ({who})', { who })}` : `✗ ${t('Abgelehnt ({who})', { who })}`;
@@ -163,7 +163,7 @@ export async function testTelegram(): Promise<{ ok: boolean; error?: string }> {
 
 let lastPrivateChat: { chatId: string; name: string } | null = null;
 let poll: { token: string; abort: AbortController } | null = null;
-/** Seit wann Telegram meldet, dass ein anderes Programm denselben Bot abfragt (409). 0 = kein Konflikt. */
+/** Since when Telegram reports that another program is polling the same bot (409). 0 = no conflict. */
 let conflictSince = 0;
 let onConflict: () => void = () => {};
 export const telegramConflict = () => conflictSince;

@@ -6,25 +6,25 @@ import { t } from './i18n/index.ts';
 import { SELFHOST, verifyLocalToken, deleteAccount } from './selfhost.ts';
 
 /**
- * Login über Supabase Auth. Die Oberfläche meldet sich bei Supabase an und schickt das
- * Access-Token mit; hier wird es geprüft (JWKS, bei Altprojekten optional HS256-Secret).
- * Ohne SUPABASE_URL ist die Anmeldung aus, dann darf der Server nur an localhost binden.
+ * Login via Supabase Auth. The UI signs in with Supabase and sends the
+ * access token along; it is verified here (JWKS, for legacy projects optionally an HS256 secret).
+ * Without SUPABASE_URL sign-in is off, and then the server may only bind to localhost.
  */
 const BASE = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
 const SECRET = process.env.SUPABASE_JWT_SECRET?.trim();
-/** Optional: Service-Role-Key, damit „Konto löschen“ auch das Login bei Supabase entfernt (QR-Anmeldung: pair.ts). Nie an die Oberfläche. */
+/** Optional: service role key, so "Konto löschen" also removes the login at Supabase (QR sign-in: pair.ts). Never sent to the UI. */
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 const ALLOWED = (process.env.TEAMWERK_ALLOWED_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-/** Selbst gehostet: eigene Konten im Datenordner (selfhost.ts) statt Supabase. */
+/** Self-hosted: own accounts in the data folder (selfhost.ts) instead of Supabase. */
 export const localAuth = SELFHOST && !BASE;
 export const authOn = !!BASE || localAuth;
-/** Fest eingetragene Admins aus der Umgebung. Sie kommen immer rein, auch wenn die Mitgliederliste leer ist. */
+/** Admins fixed in the environment. They always get in, even if the member list is empty. */
 export const fixedEmails = ALLOWED;
 export const isFixed = (email: string) => ALLOWED.includes(email.toLowerCase());
 export const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 export const nameFrom = (email: string) => { const n = email.split('@')[0].split(/[._-]+/)[0] ?? ''; return n ? n[0].toUpperCase() + n.slice(1) : email; };
 
-/** Mitglied zur Anmeldung. Feste Admins werden beim ersten Mal angelegt. Merkt sich erste und letzte Anmeldung. */
+/** Member for a sign-in. Fixed admins are created the first time. Records the first and last sign-in. */
 function memberFor(email: string, meta: Record<string, unknown>): Member | undefined {
   let m = db.members.find((x) => x.email === email);
   const fixed = isFixed(email);
@@ -49,13 +49,13 @@ const keyFor: JWTVerifyGetKey = async (header, token) => {
   return jwks!(header, token);
 };
 
-/** Aufrufe von außen, die ihr eigenes Geheimnis mitbringen (Webhook-Token, OAuth-state). */
+/** Requests from outside that bring their own secret (webhook token, OAuth state). */
 const PUBLIC = [/^\/api\/auth\/(state|login|signup|reset)$/, /^\/api\/hooks\/[^/]+$/, /^\/api\/pair\/[^/]+$/, /^\/api\/invite\/[^/]+(\/card\.png)?$/, /^\/api\/calls\/[^/]+\/[a-z]+$/, /^\/api\/mail\/inbound$/, /^\/api\/oauth\/callback$/, /^\/api\/oauth\/client-metadata$/, /^\/api\/mcp(\/token|\/register)?$/];
 
 export const requireAuth: MiddlewareHandler = async (c, next) => {
   if (!authOn || PUBLIC.some((r) => r.test(c.req.path))) return next();
   const h = c.req.header('authorization');
-  // EventSource und Download-Links können keinen Header setzen, deshalb bei GET auch ?access_token=.
+  // EventSource and download links cannot set a header, so for GET also accept ?access_token=.
   const token = h?.startsWith('Bearer ') ? h.slice(7) : c.req.method === 'GET' ? c.req.query('access_token') : undefined;
   if (!token) return c.json({ error: t('Bitte melde dich an.') }, 401);
   let email = '';
@@ -75,7 +75,7 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
   return actorStore.run(m, () => next());
 };
 
-/** Für Verbindungen außerhalb von Hono (WebSocket der Live-Ansicht): das Mitglied hinter einem Access-Token. */
+/** For connections outside Hono (WebSocket of the live view): the member behind an access token. */
 export async function memberForToken(token: string | null | undefined): Promise<Member | undefined> {
   if (!authOn || !token) return undefined;
   if (localAuth) { const email = await verifyLocalToken(token); return email ? memberFor(email, {}) : undefined; }
@@ -89,7 +89,7 @@ export async function memberForToken(token: string | null | undefined): Promise<
 }
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
-/** Ohne Anmeldung nie offen ins Netz. */
+/** Never open to the network without sign-in. */
 export function assertSafeBind(hostname: string) {
   if (authOn) {
     if (localAuth) return;
@@ -102,7 +102,7 @@ export function assertSafeBind(hostname: string) {
   }
 }
 
-/** Löscht das Login bei Supabase zum (schon geprüften) Token der Anfrage. false: kein Service-Role-Key oder Supabase lehnt ab. */
+/** Deletes the login at Supabase for the request's (already verified) token. false: no service role key or Supabase refuses. */
 export async function deleteAuthUser(authorization: string | undefined, email?: string): Promise<boolean> {
   if (localAuth) return !!email && deleteAccount(email);
   if (!BASE || !SERVICE_KEY || !authorization?.startsWith('Bearer ')) return false;

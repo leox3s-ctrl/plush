@@ -1,12 +1,12 @@
 /**
- * Letzter Stand der App auf dem Gerät (IndexedDB). Beim Start zeigt Plush ihn sofort an, statt auf /api/state
- * zu warten; der frische Stand vom Server ersetzt ihn, sobald er da ist. Gehört immer zu einer Anmeldung:
- * Ein anderer Login auf demselben Gerät sieht nie die Daten der vorigen Person.
+ * Last state of the app on the device (IndexedDB). On start Plush shows it right away instead of waiting
+ * for /api/state; the fresh state from the server replaces it as soon as it arrives. Always tied to one login:
+ * another login on the same device never sees the previous person's data.
  */
 const DB = 'tw-cache';
 const STORE = 'kv';
 const KEY = 'state';
-/** Erhöhen, wenn sich die Form von State so ändert, dass ein alter Stand die App stören würde. */
+/** Bump this when the shape of State changes so that an old saved state would break the app. */
 const VERSION = 1;
 const MAX_AGE = 7 * 24 * 3600e3;
 
@@ -37,7 +37,7 @@ async function tx<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequ
   });
 }
 
-/** Gespeicherter Stand für diese Anmeldung, sonst null. Hängt IndexedDB (kommt in WebViews vor), nach 400 ms null. */
+/** Saved state for this login, otherwise null. If IndexedDB hangs (happens in WebViews), null after 400 ms. */
 export async function readSnapshot(user: string): Promise<unknown | null> {
   try {
     const got = await Promise.race([
@@ -50,7 +50,7 @@ export async function readSnapshot(user: string): Promise<unknown | null> {
 }
 
 export async function writeSnapshot(user: string, state: unknown) {
-  try { await tx('readwrite', (s) => { s.put({ v: VERSION, at: Date.now(), user, state } satisfies Snap, KEY); }); } catch { /* voll oder privat: dann eben ohne */ }
+  try { await tx('readwrite', (s) => { s.put({ v: VERSION, at: Date.now(), user, state } satisfies Snap, KEY); }); } catch { /* full or private: then do without */ }
 }
 
 export async function clearSnapshot() {

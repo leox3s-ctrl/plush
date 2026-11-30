@@ -1,7 +1,7 @@
-/* Plush · Glut. Fast schwarz, Inter eng gesetzt, dunkle Buttons mit warmer Lichtkante.
-   Licht hat eine Bedeutung: Orange (--warn) = wartet auf dich, Weiß (--signal) = arbeitet gerade.
-   Liegt über styles.css und den Seiten-Styles (Import in main.tsx nach App). Hell bleibt als ausdrückliche
-   Wahl in den Einstellungen im alten Look; „System“ zeigt Glut auch bei hellem Betriebssystem. */
+/* Plush · Glut. Almost black, Inter set tight, dark buttons with a warm light edge.
+   Light has a meaning: orange (--warn) = waiting for you, white (--signal) = working right now.
+   Sits on top of styles.css and the page styles (imported in main.tsx after App). Light stays as an explicit
+   choice in the settings with the old look; „System“ shows Glut even when the OS is light. */
 
 @property --gx { syntax: '<percentage>'; inherits: false; initial-value: 50%; }
 @property --gy { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
@@ -14,7 +14,7 @@
   --ease-glut: cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
-/* Dunkle Werte: Standard, und auch wenn das System hell ist (siehe styles.css, dort derselbe Selektor). */
+/* Dark values: the default, and also when the system is light (see styles.css, same selector there). */
 :root, :root:not([data-theme]) {
   --bg: #080808; --frame: #050505; --side: transparent; --card: #0d0d0d; --card2: #121212; --card3: #1a1a1a; --field: #0f0f0f;
   --line: rgba(255, 255, 255, 0.06); --line2: rgba(255, 255, 255, 0.1); --hover: rgba(255, 255, 255, 0.04); --sel: rgba(255, 255, 255, 0.07);
@@ -49,7 +49,7 @@
   :root:not([data-theme]) .msgs { --k: 1; }
 }
 
-/* ---------- Schrift ---------- */
+/* ---------- Type ---------- */
 body { letter-spacing: -0.011em; font-feature-settings: 'cv11', 'ss03'; }
 code, pre, .md pre, .fp-pre, .detail code { font-family: var(--code); letter-spacing: 0; }
 time, kbd, .num, .meta, .stat b, .rec-time, .vn-time { font-variant-numeric: tabular-nums; }
@@ -58,21 +58,21 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 .empty h2 { font-size: 26px; letter-spacing: -0.04em; }
 .stat b { font-weight: 500; letter-spacing: -0.04em; }
 
-/* Alles, was vorher Mono in Großbuchstaben war, wird ein leises graues Label. */
+/* Everything that used to be uppercase mono becomes a quiet grey label. */
 :root:not([data-theme='light']) :is(.label.sub, .side .label.sec, .brand small, .ap-box, .ap-field > small, .sg-head, .tb-count, .ap-tile small, .wsm-stats b) {
   font-family: var(--ui); font-size: 12px; font-weight: 500; letter-spacing: -0.01em; text-transform: none;
 }
 :root:not([data-theme='light']) :is(.label.sub, .side .label.sec, .sg-head) { color: var(--mut); }
 :root:not([data-theme='light']) ::selection { background: rgba(252, 150, 76, 0.28); }
 
-/* ---------- Rahmen ---------- */
+/* ---------- Borders ---------- */
 :root:not([data-theme='light']) .main {
   background: radial-gradient(38% 360px at 100% 0%, rgba(245, 51, 17, 0.09), rgba(8, 8, 8, 0) 70%), var(--bg);
   border-color: var(--line); box-shadow: 0 30px 60px -40px rgba(0, 0, 0, 0.9);
 }
 :root:not([data-theme='light']) .agent-head { background: transparent; }
 
-/* ---------- Buttons: dunkle Fläche, 1 px helle Kante, warmes Licht an der Unterkante, das beim Hover wandert ---------- */
+/* ---------- Buttons: dark surface, 1 px light edge, warm light along the bottom edge that moves on hover ---------- */
 :root:not([data-theme='light']) .btn {
   border: 1px solid transparent; padding: 7px 13px; font-weight: 500; letter-spacing: -0.02em;
   color: var(--fg);
@@ -92,7 +92,7 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 }
 :root:not([data-theme='light']) .btn:disabled { filter: none; }
 
-/* Der eine wichtige Knopf (Senden, Einstellen, Freigeben): Lichtkante ringsum, Glut von unten. Kein Lichtlauf mehr. */
+/* The one important button (send, hire, approve): light edge all around, glow from below. No running light anymore. */
 :root:not([data-theme='light']) .relief:not(:disabled) {
   border: 1px solid transparent !important; color: #fff !important;
   background: radial-gradient(90% 140% at 50% 135%, color-mix(in srgb, var(--tone, var(--glut)) 38%, transparent) 0%, #141414 70%) padding-box,
@@ -112,7 +112,7 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 :root:not([data-theme='light']) .round:disabled { background: var(--card2); border-color: var(--line); color: var(--dim); }
 :root:not([data-theme='light']) .round.stop { background: linear-gradient(#141414, #141414) padding-box, linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.2)) border-box; color: #fff; }
 
-/* ---------- Felder ---------- */
+/* ---------- Fields ---------- */
 :root:not([data-theme='light']) :is(input, textarea, select) { background: var(--field); border-color: rgba(255, 255, 255, 0.07); }
 :root:not([data-theme='light']) :is(input, textarea, select):focus,
 :root:not([data-theme='light']) :is(.input:has(textarea:focus), .ask:has(input:focus), .input.drag) {
@@ -122,7 +122,7 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 :root:not([data-theme='light']) input[type='checkbox'] { accent-color: var(--tone, var(--glut)); }
 :root:not([data-theme='light']) :focus-visible { outline-color: var(--tone, var(--glut)); }
 
-/* ---------- Karten, Chips, Pillen ---------- */
+/* ---------- Cards, chips, pills ---------- */
 :root:not([data-theme='light']) :is(.card, .bub, .team-block, .file-card, .ap-tile, .ap-rows, .ap-screen, .ap-sw, .ap-field, .opt, .fp-doc) { border-color: var(--line); }
 :root:not([data-theme='light']) .chip { border-radius: 6px; background: var(--field); border-color: rgba(255, 255, 255, 0.07); }
 :root:not([data-theme='light']) .chip:hover { background: #141414; }
@@ -147,9 +147,9 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 :root:not([data-theme='light']) .hint { box-shadow: inset 0 0 0 1px rgba(252, 150, 76, 0.25); }
 :root:not([data-theme='light']) .stats { background: var(--line); border-color: var(--line); }
 
-/* ---------- Agenten-Themes: jeder Agent färbt seine Ansicht ----------
-   --tone ist die Farbe für Licht, Fokus und Schein. In der Agent-Ansicht und im Panel ist es die Agentenfarbe,
-   sonst Glut. „Wartet auf dich“ bleibt überall Orange (--warn). */
+/* ---------- Agent themes: each agent tints its own view ----------
+   --tone is the colour for light, focus and glow. In the agent view and the panel it is the agent's colour,
+   otherwise Glut. „Wartet auf dich“ stays orange everywhere (--warn). */
 :root:not([data-theme='light']) :is(.agent-view, .apanel)[class*='c-'] { --tone: var(--c); }
 :root:not([data-theme='light']) .main:has(> .agent-view[class*='c-']) { background: var(--bg); }
 :root:not([data-theme='light']) .agent-view[class*='c-'] {
@@ -161,7 +161,7 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 :root:not([data-theme='light']) .agent-view[class*='c-'] .by.live, :root:not([data-theme='light']) .agent-view[class*='c-'] .live-steps li.cur { color: color-mix(in srgb, var(--c) 45%, #fff); }
 :root:not([data-theme='light']) .bot .ring { filter: drop-shadow(0 0 3px var(--glut)); }
 
-/* Seitenleiste: der offene Agent leuchtet in seiner Farbe, die Kante glüht mit. */
+/* Sidebar: the open agent lights up in its colour, the edge glows along. */
 :root:not([data-theme='light']) .agent-row.tint .agent.on::before { box-shadow: 0 0 10px var(--c); }
 :root:not([data-theme='light']) .av-badge { border-radius: 5px; }
 :root:not([data-theme='light']) .av-badge.ask { background: var(--glut); color: #1a0c03; box-shadow: 0 0 0 2px var(--frame), 0 0 10px rgba(252, 150, 76, 0.6); }
@@ -183,7 +183,7 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 :root:not([data-theme='light']) .vn-fill i, :root:not([data-theme='light']) .rec-wave i, :root:not([data-theme='light']) .vn-head { background: linear-gradient(180deg, #ffe3cf, var(--glut)); }
 :root:not([data-theme='light']) .to-end button.on { background: #141414; color: #fff; border-color: rgba(252, 150, 76, 0.55); }
 
-/* Was auf dich wartet: Kante von oben links in Glut, warmer Schein in der Ecke. Ruhig statt umlaufend. */
+/* What is waiting for you: an edge in Glut from the top left, a warm glow in the corner. Calm instead of running around. */
 :root:not([data-theme='light']) .approval { border-color: rgba(252, 150, 76, 0.3); animation: glut-in 0.5s var(--ease-glut) both; }
 :root:not([data-theme='light']) .approval.active,
 :root:not([data-theme='light']) .pchip.warn {
@@ -194,12 +194,12 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 :root:not([data-theme='light']) .approval h3 { font-weight: 500; letter-spacing: -0.03em; font-size: 18px; }
 :root:not([data-theme='light']) .ap-effect.destructive { color: var(--glut); }
 
-/* ---------- Agent-Panel rechts ---------- */
+/* ---------- Agent panel on the right ---------- */
 :root:not([data-theme='light']) .ap-name { font-weight: 500; letter-spacing: -0.04em; font-size: 20px; }
 :root:not([data-theme='light']) .ap-sw.on { border-color: rgba(255, 255, 255, 0.14); }
 :root:not([data-theme='light']) .ap-sw.on .ap-ic { background: rgba(255, 255, 255, 0.08); color: #fff; }
 
-/* ---------- Icon-Kacheln: dunkel, helle Kante, weißes Icon. Aktiv: Schein in der eigenen Farbe von unten ---------- */
+/* ---------- Icon tiles: dark, light edge, white icon. Active: a glow in its own colour from below ---------- */
 :root:not([data-theme='light']) :is(.kb-ic, .kb-badge, .ob-ic, .ob-pv-ic, .ob-made-ic, .ap-ic, .prow-main > .prow-ic, .dconn-ic, .wg-ic, .pal-ic, .sg-ic) {
   background: #0f0f0f; color: var(--fg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09); border: 0;
 }
@@ -214,7 +214,7 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 :root:not([data-theme='light']) .ob-made-ic { color: #fff; }
 :root:not([data-theme='light']) .ap-sw.on .ap-ic { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
 
-/* Wissen: ausgewählte Seite hell statt eingefärbt, Kopfzeilen als leise Labels, Vorschläge ohne Seitenstrich. */
+/* Knowledge: selected page light instead of tinted, headers as quiet labels, suggestions without a side bar. */
 :root:not([data-theme='light']) .kb-item.on { background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
 :root:not([data-theme='light']) .kb-item.on::before { box-shadow: 0 0 10px var(--c); }
 :root:not([data-theme='light']) :is(.kb-cap, .kb-notes h3) { font: 500 12px var(--ui); text-transform: none; letter-spacing: -0.01em; color: var(--mut); }
@@ -228,8 +228,8 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 :root:not([data-theme='light']) .kb-empty { background: radial-gradient(75% 90% at 0% 0%, color-mix(in srgb, var(--c) 9%, transparent), var(--card) 100%); border-color: rgba(255, 255, 255, 0.07); }
 :root:not([data-theme='light']) .kb-chip { border-radius: 6px; background: var(--field); }
 
-/* ---------- Wissen als Notion-Seite: kein Kasten, Icon über dem Titel, Eigenschaften als Zeilen, Text ohne Rahmen ----------
-   Gilt in beiden Themes (Aufbau, nicht Farbe). */
+/* ---------- Knowledge as a Notion page: no box, icon above the title, properties as rows, text without a frame ----------
+   Applies in both themes (structure, not colour). */
 .kb-page .brain { grid-template-columns: 232px minmax(0, 1fr); gap: 40px; }
 .kb-page .kb-item { padding: 5px 8px; gap: 10px; }
 .kb-page .kb-item .kb-ic { width: 26px; height: 26px; border-radius: 7px; }
@@ -242,14 +242,14 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 .kb-page .kb-badge .ic { width: 32px; height: 32px; }
 .kb-page .kb-del { grid-column: 2; grid-row: 1; align-self: start; }
 .kb-page .kb-title, .kb-page .kb-title:focus { grid-column: 1 / -1; grid-row: 2; font-size: 40px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.15; border: 0 !important; box-shadow: none !important; background: transparent !important; }
-/* Steckbrief: ein ruhiger Satz unter dem Titel. */
+/* Profile: one calm sentence under the title. */
 .kb-brief { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 12px 0 30px; font-size: 14px; color: var(--mut); }
 .kb-brief .sep { color: var(--dim); opacity: 0.7; }
 .kb-brief .kb-readers { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--mut); }
 .kb-brief .kb-stack .bot + .bot { margin-left: -4px; }
 .kb-brief .kb-open { color: var(--warn); font-weight: 500; }
 
-/* Vorschläge im Text: alte Stelle leise durchgestrichen, neuer Wortlaut warm hinterlegt; Antworten beim Überfahren. */
+/* Suggestions in the text: the old passage quietly struck through, the new wording on a warm background; replies on hover. */
 .kb-sug { position: relative; display: inline; cursor: default; }
 .kb-sug del { color: var(--mut); text-decoration-color: color-mix(in srgb, var(--warn) 70%, transparent); text-decoration-thickness: 1.5px; margin-right: 4px; }
 .kb-sug ins { text-decoration: none; color: var(--fg); padding: 1px 4px; margin: 0 -1px; border-radius: 4px; outline: none;
@@ -283,12 +283,12 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 .kb-page .kb-empty { border-radius: 8px; padding: 14px 16px; }
 .kb-page .kb-notes { margin-top: 36px; }
 
-/* ---------- Koordination: Stern, weißes Licht, Kopfkarte, Leitstand ---------- */
+/* ---------- Coordination: star, white light, header card, control room ---------- */
 .c-chief { --c: #8a8a8a; }
 :root:not([data-theme='light']) .c-chief { --c: #ececec; }
 .bot.is-chief { --c: #dcdcdc; --c-hi: #ffffff; --c-lo: #8d8d8d; --c-rim-hi: #f2f2f2; --c-rim-lo: #5c5c5c; --eye: #121212; }
 .bot.is-chief .face { stroke: #fff; stroke-opacity: 0.6; }
-/* Umlaufbahn nur an den großen Auftritten; sie läuft nur, während die Koordination verteilt. */
+/* Orbit only on the big appearances; it only moves while the coordination is handing out work. */
 :is(.chief-card, .agent-head, .ap-id) .bot.is-chief::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); pointer-events: none; }
 :is(.chief-card, .agent-head, .ap-id) .bot.is-chief.s-running::before {
   box-shadow: none; padding: 1.5px; background: conic-gradient(from var(--run-a), transparent 0deg, transparent 250deg, #fff 360deg);
@@ -329,9 +329,9 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 .crew-m.s-running { color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3), 0 0 16px -8px #fff; }
 .crew-m.s-waiting { color: var(--fg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 55%, transparent), 0 0 16px -8px var(--warn); }
 :root[data-theme='light'] .crew-m.s-running { color: var(--fg); box-shadow: inset 0 0 0 1px var(--line2); }
-/* Der offene Agent in der Team-Leiste: in seiner Farbe markiert (--c kommt von .agent-view). */
+/* The open agent in the team bar: marked in its colour (--c comes from .agent-view). */
 .crew-m.on { color: var(--fg); background: color-mix(in srgb, var(--c, #fff) 12%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, #fff) 45%, transparent); cursor: default; }
-/* Schmal (iPhone): Kopf darf umbrechen, das Team läuft als eigene Zeile über die volle Breite und scrollt seitlich. */
+/* Narrow (iPhone): the header may wrap, the team runs as its own full-width row and scrolls sideways. */
 @media (max-width: 860px) {
   .agent-head:has(> .crew) { flex-wrap: wrap; row-gap: 10px; }
   .crew { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 0 -62px; padding: 2px 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
@@ -340,7 +340,7 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
   .crew-m { flex: none; }
 }
 
-/* ---------- Seitenleiste aufgeräumt: Teamnamen als leise Überschrift ohne Zähler und Linie ---------- */
+/* ---------- Sidebar tidied up: team names as a quiet heading without counter or line ---------- */
 .side .label.sec { min-height: 0; padding: 16px 10px 4px; gap: 6px; font-size: 12px; color: var(--dim); }
 .side .label.sec > small { display: none; }
 .side .label.sec > i { height: 0; background: none; }
@@ -354,7 +354,7 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 .side-add:hover { color: var(--fg2); background: var(--hover); }
 .g-nav .side-add { margin-top: 0; }
 .chief-card + .ttree { margin-top: 2px; }
-/* Gesprächsbaum: oben eine leise Kopfzeile, „Neu“ als kleiner Knopf rechts statt als Zeile zwischen den Gesprächen. */
+/* Conversation tree: a quiet header on top, „Neu“ as a small button on the right instead of a row between the conversations. */
 .thr-head { display: flex; align-items: center; justify-content: space-between; min-height: 28px; padding: 0 2px 0 8px; font-size: 11.5px; color: var(--dim); }
 .ttree .thr-new { position: static; display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 8px 0 6px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--mut); background: var(--field); box-shadow: inset 0 0 0 1px var(--line2); }
 .ttree .thr-new > .ic { position: static; transform: none; background: none; color: inherit; border-radius: 0; }
@@ -368,10 +368,10 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
   :root:not([data-theme='light']) :is(.btn, .round) { transition: none; }
 }
 
-/* ---------- Chat: wer spricht, sieht man sofort ----------
-   Deine Nachrichten tragen den Glut-Ton. Agenten antworten ohne Kasten, frei auf dem Grund;
-   ihre Farbe zeigt sich an einer feinen Linie, am Namen und am Symbol. Orange bleibt sonst „wartet auf dich“,
-   dazu der Senden-Knopf, sobald etwas zum Abschicken da ist. */
+/* ---------- Chat: you see right away who is speaking ----------
+   Your messages carry the Glut tone. Agents answer without a box, freely on the background;
+   their colour shows in a fine line, the name and the icon. Otherwise orange still means „wartet auf dich“,
+   plus the send button as soon as there is something to send. */
 :root:not([data-theme='light']) .msgs.c-chief { --c: #dcdcdc; }
 :root:not([data-theme='light']) .msg.me .bub {
   background: rgba(252, 150, 76, 0.12); box-shadow: inset 0 0 0 1px rgba(252, 150, 76, 0.32); color: #fff; border-bottom-right-radius: 4px; }
@@ -382,16 +382,16 @@ h2, h3 { font-weight: 500; letter-spacing: -0.02em; }
 :root:not([data-theme='light']) .msg.agent > .bub { background: transparent; border-color: transparent; box-shadow: none; padding: 2px 0 0; color: var(--fg2); font-size: var(--msg-fs); line-height: 1.65; }
 :root:not([data-theme='light']) .msg.agent > .bub .md :is(strong, b, h1, h2, h3, h4) { color: #fff; }
 :root:not([data-theme='light']) .msg.agent .who-line b { color: color-mix(in srgb, var(--c) 55%, #fff); }
-/* .relief setzt Hintergrund und Schatten mit !important, deshalb hier ebenso. */
+/* .relief sets background and shadow with !important, so we do the same here. */
 :root:not([data-theme='light']) .composer .round.relief:not(:disabled) { background: var(--glut) !important; border-color: transparent !important; color: #1c0b04 !important; box-shadow: 0 6px 18px -8px rgba(252, 150, 76, 0.7) !important; }
 :root:not([data-theme='light']) .composer .round.relief:not(:disabled):hover { background: var(--glut-hi) !important; filter: none; }
 
-/* ---------- Schalter ----------
-   An: weiße Bahn, dunkler Knopf. Aus: dunkle Bahn mit feinem Rand, grauer Knopf. Sonst verschwindet der weiße Knopf
-   auf der hellen Bahn (--ok ist im Glut-Theme fast weiß). Gilt auch für die Schalter der Einrichtung (.su-sw). */
+/* ---------- Switches ----------
+   On: white track, dark knob. Off: dark track with a fine border, grey knob. Otherwise the white knob disappears
+   on the light track (--ok is almost white in the Glut theme). Also applies to the setup switches (.su-sw). */
 :root:not([data-theme='light']) :is(.switch, .su-sw) { background: #1c1c1c; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
 :root:not([data-theme='light']) :is(.switch, .su-sw)::after { background: #8a8a8a; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
 :root:not([data-theme='light']) :is(.switch.on, .su-tg.on .su-sw) { background: #f2f2f2; box-shadow: none; }
 :root:not([data-theme='light']) :is(.switch.on, .su-tg.on .su-sw)::after { background: #0a0a0a; box-shadow: none; }
-/* iPhone-App: kein ⌘K-Hinweis ohne Tastatur. */
+/* iPhone app: no ⌘K hint without a keyboard. */
 .tw-ios .nav.search kbd { display: none; }

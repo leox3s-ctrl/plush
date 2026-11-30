@@ -1,9 +1,9 @@
-"""Färbt die Graustufen-Fell-Renders (scripts/render-fell.py) pro Agentenfarbe ein.
+"""Colors the grayscale fur renders (scripts/render-fell.py) for each agent color.
 
-Aufruf:  python scripts/faerbe-fell.py [--roh scripts/fell-roh] [--out web/public/fell] [--size 256] [--vorschau /tmp/fell.png]
-        fürs App-Icon:  python scripts/faerbe-fell.py --roh scripts/fell-roh/icon --icon desktop/scripts/icon-fell.webp
-Braucht numpy und Pillow. Helligkeit wird per Verlauf lo → p → hi abgebildet, so trifft jede Figur
-genau die Farbe aus web/src/pluesch.css (die Liste hier muss dazu passen).
+Usage:   python scripts/faerbe-fell.py [--roh scripts/fell-roh] [--out web/public/fell] [--size 256] [--vorschau /tmp/fell.png]
+        for the app icon:  python scripts/faerbe-fell.py --roh scripts/fell-roh/icon --icon desktop/scripts/icon-fell.webp
+Needs numpy and Pillow. Brightness is mapped along a gradient lo → p → hi, so every figure hits
+exactly the color from web/src/pluesch.css (the list here has to match it).
 """
 import sys, os
 import numpy as np
@@ -17,9 +17,9 @@ ROH = arg('--roh', 'scripts/fell-roh')
 OUT = arg('--out', 'web/public/fell')
 SIZE = int(arg('--size', '256'))
 PREVIEW = arg('--vorschau', None)
-ICON = arg('--icon', None)  # z. B. --icon desktop/scripts/icon-fell.webp: nur Gelb/flauschig in voller Größe (fürs App-Icon)
+ICON = arg('--icon', None)  # e.g. --icon desktop/scripts/icon-fell.webp: only yellow/fluffy at full size (for the app icon)
 
-# --p, --p-hi, --p-lo aus pluesch.css
+# --p, --p-hi, --p-lo from pluesch.css
 COLORS = {
     'sun':    ('#e8b23c', '#ffe39a', '#94660e'),
     'amber':  ('#e9a23a', '#ffd38f', '#8f5a0c'),
@@ -51,12 +51,12 @@ def colorize(L, name):
 def load(kind):
     im = np.asarray(Image.open(os.path.join(ROH, f'grau-{kind}.png')).convert('RGBA'), dtype=np.float64) / 255
     a = im[..., 3]
-    # vorgemultipliziert? Blender speichert gerade (straight) Alpha.
+    # premultiplied? Blender saves straight alpha.
     L = im[..., :3].mean(-1)
     m = a > 0.5
     lo, hi = np.percentile(L[m], 1.5), np.percentile(L[m], 99.3)
     L = np.clip((L - lo) / (hi - lo), 0, 1)
-    # Mittlere Helligkeit bei allen Fellarten gleich, sonst wirkt langes Fell ausgewaschen
+    # Same mean brightness for all fur types, otherwise long fur looks washed out
     L = L ** (np.log(0.48) / np.log(max(np.median(L[m]), 1e-3)))
     return L, a
 

@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/claude.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/claude.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'deine Agenten sehen und ihnen Nachrichten und Aufgaben geben': 'see your agents and give them messages and tasks',
   'Gespräche lesen und den Stand ihrer Arbeit abfragen': 'read conversations and check on their work',

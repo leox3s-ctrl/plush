@@ -28,21 +28,21 @@ import lg_opencode from './logos/opencode.svg?raw';
 import lg_ollama from './logos/ollama.svg?raw';
 import { Datenschutz, Impressum, Lizenzbedingungen, legalReady } from './legal';
 
-/* Öffentliche Startseite (seit 29.11. heller Stil mit Haarlinien und Kreuzen, EB Garamond + Geist, beide lokal):
-   Freigabe-Karte mit Plüsch-Agent, Warum, Freiraum, Abläufe, Start, Datenschutz, Open Source, FAQ.
-   Seit 30.11. ist Plush Open Source (AGPL-3.0) und kostenlos: „Installieren“ führt zur Anleitung (/install),
-   „Code auf GitHub“ zum Repo, „Verbinden“ (Fußzeile) zum eigenen Server. Kein Kauf, keine Lizenz, keine Anmeldung auf useplush.com. */
+/* Public home page (since 29.11. a light style with hairlines and crosses, EB Garamond + Geist, both local):
+   approval card with a plush agent, Why, Freiraum, workflows, start, privacy, open source, FAQ.
+   Since 30.11. Plush is open source (AGPL-3.0) and free: „Installieren“ leads to the guide (/install),
+   „Code auf GitHub“ to the repo, „Verbinden“ (footer) to your own server. No purchase, no license, no sign-in on useplush.com. */
 
 
 
-/* ---------- Inhalte ---------- */
+/* ---------- Content ---------- */
 
 
 
-/** Harte Fakten unter dem Hero statt Kundenlogos (noch keine zahlenden Kunden, also nichts erfinden). */
+/** Hard facts below the hero instead of customer logos (no paying customers yet, so don't make anything up). */
 const FACTS = [t('Läuft auf deinem eigenen Server'), t('Freigabe pro Aktion'), t('Mit Claude, GPT, Gemini und mehr'), t('Open Source und kostenlos')];
 
-/** Was man bekommt: alles, kostenlos, Code offen (AGPL-3.0). */
+/** What you get: everything, free, open code (AGPL-3.0). */
 const OPEN_ITEMS = [t('Läuft auf deinem Server oder Mac'), t('Alle Funktionen, kein Abo'), t('Updates kostenlos'), t('Über 15 KI-Anbieter, mit Abo, API-Key oder lokal'), t('Code offen auf GitHub')];
 
 const FAQ = [
@@ -56,24 +56,24 @@ const FAQ = [
 ];
 
 
-/* ---------- Marke, Sprache ---------- */
+/* ---------- Brand, language ---------- */
 
 function Mark({ size = 22 }: { size?: number }) {
   return <img className="mark" src="/app-icon.png" width={size} height={size} alt="" aria-hidden="true" draggable={false} style={{ borderRadius: Math.round(size * 0.24) }} />;
 }
-/* ---------- Schwebende Logos um den Warum-Satz: wie in der Schwerelosigkeit ----------
-   Jede Kachel hat Platz (x/y in % des Abschnitts), Größe, Tiefe (klein = weiter weg = leicht unscharf) und eigene Dauer,
-   damit sich nichts im Gleichtakt bewegt. Die Mitte bleibt für den Satz frei. */
+/* ---------- Floating logos around the Why sentence: as if weightless ----------
+   Each tile has a position (x/y in % of the section), size, depth (small = further away = slightly blurred) and its own duration,
+   so nothing moves in lockstep. The middle stays free for the sentence. */
 const FLOAT: [string, number, number, number, number][] = [
-  // Datei, x %, y %, Größe (1 = 64 px), Dauer s
+  // File, x %, y %, size (1 = 64 px), duration s
   ['gmail.png', 7, 20, 1.05, 19], ['notion.png', 20, 10, 0.72, 23], ['slack.png', 4, 52, 0.85, 21], ['gcal.png', 15, 78, 0.62, 26],
   ['stripe.png', 26, 92, 0.9, 24], ['linkedin.png', 92, 17, 0.95, 22], ['hubspot.svg', 78, 9, 0.6, 27], ['github.svg', 95, 46, 0.7, 20],
   ['whatsapp.png', 91, 80, 1.0, 25], ['figma.svg', 73, 93, 0.66, 18], ['gdrive.png', 33, 30, 0.5, 29], ['trello.png', 67, 28, 0.52, 28],
 ];
 function FloatingLogos() {
   const root = useRef<HTMLDivElement>(null);
-  // Mit dem Zeiger wegschieben: jede Kachel hat eine Masse (größer = schwerer), wird vom Zeiger weggedrückt,
-  // gleitet träge weiter und federt langsam an ihren Platz zurück. Das Treiben per CSS läuft darin weiter.
+  // Push away with the pointer: each tile has a mass (bigger = heavier), gets pushed away by the pointer,
+  // keeps gliding sluggishly and slowly springs back to its place. The CSS drifting keeps running inside it.
   useEffect(() => {
     const el = root.current;
     if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'calm') return;
@@ -119,7 +119,7 @@ function FloatingLogos() {
   );
 }
 
-/** GitHub-Zeichen als Inline-SVG (keine Abhängigkeit, färbt sich mit dem Text). */
+/** GitHub mark as inline SVG (no dependency, takes the text colour). */
 const GitHubMark = () => (
   <svg className="gh-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor">
     <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
@@ -127,11 +127,11 @@ const GitHubMark = () => (
 );
 const Brand = () => <span className="brand"><Mark />{'plush'}</span>;
 
-/** Sprachwahl auf der Startseite. Ohne Anmeldung gibt es nichts zu synchronisieren: nur tw-prefs ergänzen und neu laden
- *  (prefs.ts zöge api.ts mit auf die Startseite). */
+/** Language picker on the home page. Without sign-in there is nothing to sync: just update tw-prefs and reload
+ *  (prefs.ts would pull api.ts onto the home page). */
 function pickLang(l: Lang) {
   if (l === lang) return;
-  try { const p = JSON.parse(localStorage.getItem('tw-prefs') || '{}'); localStorage.setItem('tw-prefs', JSON.stringify({ ...p, lang: l })); } catch { /* privat-modus */ }
+  try { const p = JSON.parse(localStorage.getItem('tw-prefs') || '{}'); localStorage.setItem('tw-prefs', JSON.stringify({ ...p, lang: l })); } catch { /* private mode */ }
   const u = new URL(location.href); u.searchParams.delete('lang');
   location.replace(u.toString());
 }
@@ -141,16 +141,16 @@ const LangSwitch = () => (
   </div>
 );
 
-/* ---------- Plüsch-Agent, der hinter einer Karte hervorschaut ----------
-   Fell = gerendertes Bild aus /fell (wie Bot in ui.tsx), Augen als SVG in derselben 40er-Box.
-   Lebendig (29.11.): atmet, blinzelt unregelmäßig, schaut umher, wenn der Zeiger ruht, und schaut bei der Arbeit
-   auf die Karte (data-look). Stimmung und Abtauchen als data-Attribute, weil usePeeks Klassen (seen, blink, hop) selbst setzt
-   und React sie sonst beim nächsten Rendern überschreiben würde. Stimmungen: happy (Augen zu Bögen), sad (Lider halb zu), busy (atmet schneller, tippt). */
+/* ---------- Plush agent peeking out from behind a card ----------
+   Fur = rendered image from /fell (like Bot in ui.tsx), eyes as SVG in the same 40-unit box.
+   Lively (29.11.): breathes, blinks irregularly, looks around when the pointer rests, and looks at the card
+   while working (data-look). Mood and diving down as data attributes, because usePeeks sets classes (seen, blink, hop) itself
+   and React would otherwise overwrite them on the next render. Moods: happy (eyes as arcs), sad (lids half closed), busy (breathes faster, types). */
 
 const EY = 22.5, EL = 15.4, ER = 24.6;
 type Mood = 'idle' | 'happy' | 'sad' | 'busy';
 function Peek({ color, side, mood = 'idle', look, ducked, whole }: { color: string; side?: boolean; mood?: Mood; look?: string; ducked?: boolean; whole?: boolean }) {
-  // whole: ganze Kugel (render-fell.py --ganz, größerer Rahmen); die viewBox rückt das Gesicht an dieselbe Stelle
+  // whole: whole ball (render-fell.py --ganz, larger frame); the viewBox moves the face to the same spot
   return (
     <div className={(side ? 'peek peek-side' : 'peek peek-top') + (whole ? ' peek-whole' : '')} data-mood={mood} data-ducked={ducked ? '' : undefined} data-look={look} aria-hidden="true">
       <div className="peek-fig">
@@ -173,8 +173,8 @@ function Peek({ color, side, mood = 'idle', look, ducked, whole }: { color: stri
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'calm';
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
-/** Auftauchen beim Hineinscrollen, Blick (Zeiger > Ziel aus data-look > Umherschauen), unregelmäßiges Blinzeln.
- *  Bei reduzierter Bewegung tauchen die Agenten nur auf und bleiben sonst still. */
+/** Appear when scrolled into view, gaze (pointer > target from data-look > looking around), irregular blinking.
+ *  With reduced motion the agents only appear and otherwise stay still. */
 function usePeeks() {
   useEffect(() => {
     const peeks = [...document.querySelectorAll<HTMLElement>('.peek')];
@@ -199,7 +199,7 @@ function usePeeks() {
     };
     const move = (e: PointerEvent) => { mx = e.clientX; my = e.clientY; moved = performance.now(); if (!queued) { queued = true; requestAnimationFrame(follow); } };
     addEventListener('pointermove', move, { passive: true });
-    // Ruht der Zeiger: auf das Ziel schauen (data-look), sonst ab und zu woanders hin
+    // When the pointer rests: look at the target (data-look), otherwise glance elsewhere now and then
     const idle = setInterval(() => {
       if (performance.now() - moved < 2500 || document.hidden) return;
       for (const p of peeks) {
@@ -219,10 +219,10 @@ function usePeeks() {
   }, []);
 }
 
-/* ---------- Live-Demo im Hero: das Plush-Fenster, in dem Agenten Aufträge erledigen ----------
-   Seit 30.11. statt der Freigabe-Karte: Links die Agenten mit Status, rechts der Chat. Du gibst einen Auftrag,
-   der Agent hakt seine Schritte ab und fragt am Ende einmal nach. Ohne Klick gibt die Demo selbst frei.
-   Alltägliche Abläufe, Daten sind ausgedacht. */
+/* ---------- Live demo in the hero: the Plush window in which agents get jobs done ----------
+   Since 30.11. instead of the approval card: agents with status on the left, the chat on the right. You give a job,
+   the agent ticks off its steps and asks once at the end. Without a click the demo approves by itself.
+   Everyday workflows, the data is made up. */
 
 type Scene = { agent: string; ask: string; voice?: boolean; steps: [string, string][]; q: string; preview: string; go: string; done: string };
 const AGENTS = [
@@ -315,10 +315,10 @@ function AppDemo() {
   const calm = useRef(still()).current;
   const [i, setI] = useState(0);
   const [phase, setPhase] = useState<Phase>(calm ? 'wait' : 'ask');
-  const [n, setN] = useState(calm ? 3 : 0);          // fertige Schritte
+  const [n, setN] = useState(calm ? 3 : 0);          // finished steps
   const [result, setResult] = useState<'ok' | 'edit' | null>(null);
   const [paused, setPaused] = useState(false);
-  const [hold, setHold] = useState(false);           // Zeiger/Fokus im Fenster: nicht von selbst freigeben
+  const [hold, setHold] = useState(false);           // Pointer/focus in the window: don't approve by itself
   const [hover, setHover] = useState(false);
   const [ducked, setDucked] = useState(false);
   const [hop, setHop] = useState(0);
@@ -411,14 +411,14 @@ function AppDemo() {
   );
 }
 
-/* ---------- Funktionen: Karten mit kleiner Szene aus der App, die in Schleife läuft ----------
-   Hintergrund = stark verschwommenes Plüsch-Fell in einer Agentenfarbe. Die Szenen sind reines CSS (Keyframes mit
-   gemeinsamem 9-s-Takt) und laufen nur, solange die Karte zu sehen ist (.play). Bei reduzierter Bewegung zeigen sie
-   ihr Endbild. Daten sind ausgedacht. */
+/* ---------- Features: cards with a small scene from the app that runs in a loop ----------
+   Background = heavily blurred plush fur in an agent colour. The scenes are pure CSS (keyframes with
+   a shared 9 s cycle) and only run while the card is visible (.play). With reduced motion they show
+   their final frame. The data is made up. */
 
-/** Heller Grundton je Fellfarbe: die Fläche bleibt ruhig, das Fell gibt nur Struktur. */
+/** Light base tone per fur colour: the surface stays calm, the fur only adds texture. */
 const TINT: Record<string, string> = { sky: '#d6e7f7', mint: '#d3efe2', clay: '#f4ddd2', amber: '#f7e5c6', rose: '#f6d8e0', teal: '#cfece8', lime: '#e3efca' };
-/** Versatz pro Balken der Wellenform, damit sie nicht gleichförmig pumpt. */
+/** Offset per bar of the waveform, so it doesn't pump uniformly. */
 const WAVE = [-0.1, -0.5, -0.2, -0.8, -0.35, -0.65, -0.05, -0.45, -0.9, -0.25, -0.7, -0.15, -0.55, -0.85, -0.3, -0.6, -0.1, -0.75, -0.4, -0.95];
 const furBg = (c: string) => ({ ['--art' as string]: `url(/fell/${c}-fluffy.webp)`, ['--tint' as string]: TINT[c] ?? '#ece9e4' });
 const MiniFur = ({ c }: { c: string }) => <span className="mini-fur" style={{ backgroundImage: `url(/fell/${c}-fluffy.webp)` }} aria-hidden="true" />;
@@ -437,7 +437,7 @@ function Features() {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const cards = [...(box.current?.querySelectorAll<HTMLElement>('.feat') ?? [])];
-    if (still()) return; // CSS zeigt dann das Endbild
+    if (still()) return; // CSS then shows the final frame
     if (!('IntersectionObserver' in window)) { cards.forEach((c) => c.classList.add('play')); return; }
     const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('play', e.isIntersecting)), { threshold: 0.3 });
     cards.forEach((c) => io.observe(c));
@@ -526,10 +526,10 @@ function Features() {
   );
 }
 
-/* ---------- Seite ---------- */
+/* ---------- Page ---------- */
 
-/* ---------- Hilfe: runder Knopf unten rechts, öffnet ein kurzes Formular ----------
-   Anfragen landen in Supabase (Tabelle help_requests, öffentlich nur Einfügen, kein Lesen). Ein verstecktes Feld fängt Bots ab. */
+/* ---------- Help: round button in the bottom right, opens a short form ----------
+   Requests land in Supabase (table help_requests, public can only insert, not read). A hidden field catches bots. */
 function Help({ close, brand }: { close: () => void; brand: ReactNode }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -596,7 +596,7 @@ function Landing() {
   const [endHappy, setEndHappy] = useState(false);
 
   useEffect(() => {
-    if (!/^\/(blog|guides)/.test(page)) document.title = `Plush · ${t('KI-Mitarbeiter für Alltag und Arbeit')}`; // Blog setzt Titel selbst
+    if (!/^\/(blog|guides)/.test(page)) document.title = `Plush · ${t('KI-Mitarbeiter für Alltag und Arbeit')}`; // The blog sets its own title
     const h = location.hash;
     if (h === '#login' || h === '#connect') connect();
     if (h === '#signup') location.replace('/install');
@@ -634,7 +634,7 @@ function Landing() {
       {page === '/blog' || page.startsWith('/blog/') ? <main id="content"><BlogPage path={page} /></main> : page === '/guides' || page.startsWith('/guides/') ? <main id="content"><GuidesPage path={page} /></main> : page === '/install' || page === '/imprint' || page === '/privacy' || page === '/terms' ? <main id="content">{page === '/install' ? <InstallPage /> : page === '/imprint' ? <Impressum /> : page === '/privacy' ? <Datenschutz /> : <Lizenzbedingungen />}</main> : <main id="content">
         <section className="band hero" aria-labelledby="h-hero">
           <div className="frame">
-            {/* Breit: Aussage links, Live-Demo rechts, beides im ersten Bildschirm. Schmal: untereinander. */}
+            {/* Wide: message on the left, live demo on the right, both on the first screen. Narrow: stacked. */}
             <div className="hero-grid">
               <div className="hero-head">
                 <p className="kicker">{t('Open Source · auf deinem eigenen Server')}</p>
@@ -663,7 +663,7 @@ function Landing() {
             </div>
             <Features />
             <p className="note">{t('Alle Szenen mit ausgedachten Daten. Mit „bald“ markierte Funktionen sind in Arbeit.')}</p>
-            {/* Verspielter Verweis auf die optionalen Extras der Installationsseite */}
+            {/* Playful pointer to the optional extras on the install page */}
             <a className="way-more" href="/install#more">{t('und noch viiiel mehr…')}<span aria-hidden="true">→</span></a>
           </div>
         </section>
@@ -673,7 +673,7 @@ function Landing() {
             <FloatingLogos />
             <p className="kicker">{t('Warum Plush')}</p>
             <h2 id="h-why">{t('Kein Werkzeugkasten.')}<br /><em>{t('Ein Team, das du einarbeitest.')}</em></h2>
-            {/* Plüsch steht ganz über der Kante des Abschnitts, Augen folgen dem Zeiger */}
+            {/* Plush stands right over the section's edge, eyes follow the pointer */}
             <div className="why-peek"><Peek color="rose" look="0,-1.2" whole /></div>
           </div>
         </section>
@@ -753,7 +753,7 @@ function Landing() {
   );
 }
 
-/** Seit 30.11. sind alle Anker englisch. Alte Links (Mails, Lesezeichen, install.sh) auf den neuen Anker umlenken. */
+/** Since 30.11. all anchors are English. Redirect old links (mails, bookmarks, install.sh) to the new anchor. */
 const OLD_HASH: Record<string, string> = {
   funktionen: 'features', preise: 'open-source', pricing: 'open-source', warum: 'why', inhalt: 'content', anmelden: 'login', verbinden: 'connect', registrieren: 'signup',
   wege: 'paths', einrichten: 'setup', bedienen: 'updates', 'update-jahr': 'open-source', 'update-year': 'open-source', 'apps-mobil': 'phone-and-mac',
@@ -765,7 +765,7 @@ const OLD_GUIDE_HASH: Record<string, string> = { apps: 'connect-apps', mail: 'ag
   const n = OLD_HASH[h];
   if (!n) return;
   history.replaceState(null, '', location.pathname + location.search + '#' + n);
-  // Inhalt entsteht erst mit React: danach zum Anker scrollen.
+  // Content only appears with React: scroll to the anchor afterwards.
   setTimeout(() => document.getElementById(n)?.scrollIntoView(), 300);
 })();
 

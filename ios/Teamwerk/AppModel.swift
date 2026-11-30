@@ -6,21 +6,21 @@ struct AppError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// Server-Verbindung und was die Oberfläche drumherum braucht.
-/// Gespeichert wird nur in UserDefaults: aktiver Server und Liste gespeicherter Server. Zugangsdaten kennt die App nicht,
-/// die Anmeldung liegt im Speicher der WebView wie in einem Browser.
+/// Server connection and whatever the surrounding UI needs.
+/// Only UserDefaults is used for storage: the active server and the list of saved servers. The app never knows credentials;
+/// the sign-in lives in the WebView's storage, like in a browser.
 @MainActor
 final class AppModel: ObservableObject {
     static let shared = AppModel()
 
     @Published private(set) var server: URL?
     @Published private(set) var servers: [URL]
-    /// Live-Verbindung der Seite (set_online). nil = noch unbekannt.
+    /// The page's live connection (set_online). nil = not known yet.
     @Published var online: Bool?
-    /// Seite lädt nicht (Server weg, kein Netz).
+    /// Page doesn't load (server gone, no network).
     @Published var loadError: String?
     @Published var chrome = Chrome()
-    /// Fehler beim Verbinden per QR-Code (Hinweis in der Einrichtung bzw. als Meldung über der Seite).
+    /// Error while connecting via QR code (shown in setup or as a notice above the page).
     @Published var pairError: String?
 
     let web = WebController()
@@ -43,9 +43,9 @@ final class AppModel: ObservableObject {
         d.set(servers.map(\.absoluteString), forKey: "servers")
     }
 
-    // MARK: Adresse prüfen
+    // MARK: Address check
 
-    /// Wie normalize() in desktop/src-tauri/src/lib.rs: nur https, ohne Verschlüsselung nur localhost. Ergebnis ist der Ursprung ohne Pfad.
+    /// Like normalize() in desktop/src-tauri/src/lib.rs: https only, unencrypted only for localhost. The result is the origin without a path.
     nonisolated static func normalize(_ input: String) throws -> URL {
         var t = input.trimmingCharacters(in: .whitespacesAndNewlines)
         while t.hasSuffix("/") { t.removeLast() }
@@ -73,7 +73,7 @@ final class AppModel: ObservableObject {
         return url
     }
 
-    /// Läuft unter der Adresse ein Plush? Wie probe() in der Mac-App.
+    /// Is Plush running at this address? Like probe() in the Mac app.
     nonisolated static func probe(_ base: URL) async throws {
         var req = URLRequest(url: base.appendingPathComponent("app"), timeoutInterval: 8)
         req.cachePolicy = .reloadIgnoringLocalCacheData
@@ -82,14 +82,14 @@ final class AppModel: ObservableObject {
         catch { throw AppError(L("Der Server antwortet nicht. Läuft er, und stimmt die Adresse?", "The server isn't responding. Is it running, and is the address right?")) }
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else { throw AppError(L("Der Server antwortet mit Fehler \(code).", "The server responded with error \(code).")) }
-        // Seitentitel „Plush …“ (auf Englisch ggf. „Plush …“).
+        // Page title "Plush ..." (in English possibly "Plush ..." too).
         let html = String(decoding: data, as: UTF8.self)
         guard html.contains("<title>Plush") || html.contains("<title>Teamwerk") else {
             throw AppError(L("Unter dieser Adresse läuft kein Plush.", "There's no Plush running at this address."))
         }
     }
 
-    // MARK: Verbinden
+    // MARK: Connect
 
     @discardableResult
     func connect(_ input: String, pair: String? = nil) async throws -> URL {
@@ -107,7 +107,7 @@ final class AppModel: ObservableObject {
         return base
     }
 
-    /// Zurück zur Einrichtung. Die Anmeldung beim Server bleibt im Speicher der WebView.
+    /// Back to setup. The sign-in to the server stays in the WebView's storage.
     func disconnect() {
         server = nil
         online = nil
@@ -124,7 +124,7 @@ final class AppModel: ObservableObject {
         save()
     }
 
-    /// Farben aus der Seite ("rgb(…)"), für die Flächen hinter Statusleiste und Home-Leiste.
+    /// Colors from the page ("rgb(...)"), for the areas behind the status bar and home indicator.
     func setChrome(top: String?, bottom: String?) {
         var c = chrome
         if let t = top.flatMap(Self.cssColor) { c.top = t }
@@ -138,10 +138,10 @@ final class AppModel: ObservableObject {
         return Color(red: nums[0] / 255, green: nums[1] / 255, blue: nums[2] / 255)
     }
 
-    // MARK: Links in die App
+    // MARK: Links into the app
 
-    /// teamwerk://<route> öffnet die Route der Web-App, etwa teamwerk://inbox, teamwerk://a/<agent>, teamwerk://settings/desktop.
-    /// teamwerk://open öffnet nur die App (Live-Aktivität ohne bestimmtes Ziel).
+    /// teamwerk://<route> opens that route of the web app, e.g. teamwerk://inbox, teamwerk://a/<agent>, teamwerk://settings/desktop.
+    /// teamwerk://open just opens the app (Live Activity without a specific target).
     func open(url: URL) {
         guard url.scheme == "teamwerk" else { return }
         if url.host == "connect" { pair(url); return }
@@ -149,9 +149,9 @@ final class AppModel: ObservableObject {
         web.navigate(([host] + url.pathComponents.filter { $0 != "/" }).joined(separator: "/"))
     }
 
-    // MARK: QR-Code vom PC
+    // MARK: QR code from the computer
 
-    /// Ist das ein Plush-QR-Code? teamwerk://connect?server=<Adresse>&code=<Einmal-Code>
+    /// Is this a Plush QR code? teamwerk://connect?server=<address>&code=<one-time code>
     nonisolated static func pairLink(_ text: String) -> (server: String, code: String?)? {
         guard let c = URLComponents(string: text.trimmingCharacters(in: .whitespacesAndNewlines)), c.scheme == "teamwerk", c.host == "connect",
               let server = c.queryItems?.first(where: { $0.name == "server" })?.value, !server.isEmpty else { return nil }
@@ -159,7 +159,7 @@ final class AppModel: ObservableObject {
         return (server, code.flatMap { $0.range(of: "^[A-Za-z0-9._-]{16,120}$", options: .regularExpression) != nil ? $0 : nil })
     }
 
-    /// Aus der Kamera-App (Link) oder dem Scanner in der Einrichtung: Server übernehmen und mit dem Code anmelden.
+    /// From the Camera app (link) or the scanner in setup: take over the server and sign in with the code.
     func pair(_ url: URL) {
         guard let p = Self.pairLink(url.absoluteString) else { pairError = L("Das ist kein QR-Code von Plush.", "That's not a Plush QR code."); return }
         Task {

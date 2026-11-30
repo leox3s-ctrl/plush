@@ -1,43 +1,43 @@
-/* Plush auf dem iPhone (und jedem schmalen Fenster). Wird als letztes Stylesheet geladen (main.tsx),
-   damit spätere Desktop-Regeln aus glut.css & Co. die Handy-Ansicht nicht mehr überschreiben.
-   Ziel: alles passt in die Breite, nichts muss seitlich gewischt werden, es fühlt sich wie eine App an. */
+/* Plush on the iPhone (and any narrow window). Loaded as the last stylesheet (main.tsx)
+   so later desktop rules from glut.css & co. no longer override the phone view.
+   Goal: everything fits the width, nothing needs a sideways swipe, it feels like an app. */
 
-/* ---------- Finger statt Maus: keine Tastenkürzel-Hinweise, kein Antipp-Blitz, kein Zoom beim Tippen ---------- */
+/* ---------- finger instead of mouse: no shortcut hints, no tap flash, no zoom when typing ---------- */
 @media (hover: none) and (pointer: coarse) {
   html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   kbd, .keys, .set-nav .set-keys { display: none !important; }
   button, .nav, .btn, .tabs, .crew-m, .side a, .side button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  /* iOS wertet den ersten Tipp als „Hover“, wenn dabei etwas erscheint, und schluckt den Klick.
-     Darum ändern sich Gesprächszeilen beim Antippen nicht: Umbenennen/Löschen steht fest am offenen Gespräch. */
+  /* iOS treats the first tap as „hover“ if something appears on it, and swallows the click.
+     That's why conversation rows don't change on tap: rename/delete sit fixed on the open conversation. */
   .thr .thr-act, .thr:hover .thr-act, .thr:focus-within .thr-act { display: none; }
   .thr.on .thr-act, .thr.on:hover .thr-act, .thr.on:focus-within .thr-act { display: flex; }
-  /* Fokusrahmen nur für Tastatur: beim Antippen bleibt sonst ein oranger Rahmen stehen. */
+  /* Focus ring for keyboard only: otherwise an orange ring stays after tapping. */
   .wsm :focus-visible, .side :focus-visible, .set-nav :focus-visible { outline: none; box-shadow: none; }
-  /* iOS zoomt in jedes Feld mit weniger als 16 px Schrift. */
+  /* iOS zooms into every field with a font smaller than 16 px. */
   input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select, [contenteditable='true'] { font-size: max(16px, 1em) !important; }
 }
 
-/* Die iPhone-App (ios/) setzt .tw-ios: nichts darf seitlich wegrutschen oder nachfedern. */
+/* The iPhone app (ios/) sets .tw-ios: nothing may slide sideways or bounce. */
 .tw-ios, .tw-ios body { overflow-x: hidden; overscroll-behavior: none; }
 
 @media (max-width: 860px) {
-  /* ---------- Gerüst: Seitentitel sitzt in derselben Zeile wie der Menüknopf ---------- */
+  /* ---------- layout: page title sits on the same line as the menu button ---------- */
   .main { overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
-  /* Menüknopf scrollt mit dem Titel weg (wie eine Navigationsleiste); die Seitenleiste öffnet auch per Wisch vom linken Rand. */
+  /* The menu button scrolls away with the title (like a navigation bar); the sidebar also opens with a swipe from the left edge. */
   .menu { top: 12px; left: 12px; }
-  /* Schmal gibt es keine Seitenleiste: der Knopf führt als „‹“ zurück zur Chatliste (home.tsx). */
+  /* Narrow has no sidebar: the button acts as „‹“ back to the chat list (home.tsx). */
   .menu.back .ic { transform: rotate(180deg); }
   .menu.back { border-radius: 50%; }
   .page { padding: 12px 16px 48px; gap: 16px; }
   .page > .title, .page > header.title { padding-left: 50px; min-height: 38px; flex-wrap: wrap; row-gap: 10px; }
   .page > .title > .grow { flex: 1 1 100%; flex-direction: column; align-items: flex-start; gap: 3px; }
   .page > .title h1 { font-size: 23px; line-height: 38px; }
-  /* Unterzeile und Knöpfe des Titels laufen unter dem Menüknopf über die volle Breite. */
+  /* The title's subline and buttons run below the menu button across the full width. */
   .page > .title > .grow > p { margin-left: -50px; width: calc(100% + 50px); }
   .page > .title > :not(.grow) { margin-left: -50px; }
   .page > .title > :not(.grow) ~ :not(.grow) { margin-left: 0; }
 
-  /* ---------- Einstellungen: Liste wie in der iOS-Einstellungen-App, ein Abschnitt pro Seite ---------- */
+  /* ---------- settings: list like the iOS Settings app, one section per page ---------- */
   .settings .set-grid { display: block; }
   .settings .set-nav { position: static; flex-direction: column; overflow: visible; gap: 0; background: var(--card); border-radius: var(--r-panel); box-shadow: inset 0 0 0 1px var(--line); padding: 4px 0; }
   .settings .set-nav-label { display: block; padding: 14px 16px 6px; }
@@ -53,31 +53,31 @@
   .settings .set-back > span { display: inline-flex; transform: rotate(180deg); }
   .settings .set-head h2 { font-size: 23px; letter-spacing: -0.03em; }
   .settings .set-body { max-width: none; }
-  /* Zeilen mit Auswahl (Design, Dichte, Akzentfarbe …): Text oben in voller Breite, Bedienelement darunter.
-     Schalter (Toggle) bleiben rechts, wie in der iOS-Einstellungen-App. */
+  /* Rows with a choice (design, density, accent colour …): text on top in full width, control below.
+     Switches (toggles) stay on the right, like in the iOS Settings app. */
   .prow-main.static { flex-wrap: wrap; row-gap: 10px; }
   .prow-main.static > .grow { flex: 1 1 100%; min-width: 0; }
   .prow-main.static > .seg { width: 100%; }
   .prow-main.static > .sel, .prow-main.static > select, .prow-main.static > input { width: 100%; flex: 1 1 100%; }
   .prow-main > .grow small { display: block; }
-  /* Kartentitel mit Zusatz („Pro Agent  Ohne eigene Wahl …“): Zusatz in eigene Zeile. */
+  /* Card title with an extra („Pro Agent  Ohne eigene Wahl …“): extra on its own line. */
   .card > h3:has(> small) { flex-wrap: wrap; row-gap: 2px; }
   .card > h3 > small { flex-basis: 100%; margin: 0; }
-  /* Freiraum pro Agent: Name in voller Breite, Auswahl darunter. */
+  /* Freiraum per agent: name in full width, choice below. */
   .fr-row { flex-wrap: wrap; row-gap: 8px; padding: 12px 0; }
   .fr-row > .grow { flex: 1 1 0; }
   .fr-row .sel, .fr-row .fr-ro { flex: 1 1 100%; margin-left: 37px; }
 
-  /* ---------- Wissen: Seiten als Leiste oben, die Seite darunter in voller Breite ---------- */
+  /* ---------- knowledge: pages as a strip on top, the page below in full width ---------- */
   .brain, .kb-page .brain { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .kb-list { position: static; flex-direction: row; overflow-x: auto; gap: 6px; margin: 0 -16px; padding: 0 16px 2px; scrollbar-width: none; }
   .kb-list::-webkit-scrollbar { display: none; }
   .kb-item { flex: none; width: auto; max-width: 220px; }
 
-  /* ---------- Agent-Panel (Einstellungen eines Agenten): ganzer Bildschirm wie eine eigene Seite ---------- */
+  /* ---------- agent panel (an agent's settings): full screen like its own page ---------- */
   .apanel { width: 100vw; border-left: 0; z-index: 70; }
 
-  /* ---------- Inbox: große Daumen-Knöpfe, Filter passen in die Breite ---------- */
+  /* ---------- inbox: big thumb buttons, filters fit the width ---------- */
   .approval .actions { flex-wrap: wrap; }
   .approval .actions > .btn { flex: 1 1 0; justify-content: center; min-height: 44px; }
   .approval .answer { flex-wrap: wrap; }
@@ -88,41 +88,41 @@
   .ib-log-head .seg button { justify-content: center; padding-inline: 4px; font-size: 13px; }
   .ib-log-head .seg em { display: none; }
 
-  /* ---------- Profil- und Plush-Menü: fast volle Breite, alles darin passt ---------- */
+  /* ---------- profile and Plush menu: almost full width, everything in it fits ---------- */
   .wsm { left: 10px; right: 10px; width: auto; max-height: calc(100dvh - 80px); overscroll-behavior: contain; }
   .wsm-look { flex-wrap: wrap; gap: 10px; }
   .wsm-look .seg { flex: 1 1 auto; }
   .wsm-item, .wsm-row, .wsm-head { min-height: 44px; }
 
-  /* ---------- Verbindungen: Suche über die volle Breite, „Anmelden“ rutscht in die zweite Zeile ---------- */
+  /* ---------- connections: search across the full width, „Anmelden“ drops to the second line ---------- */
   .cx-search { width: 100%; flex: 1 1 100%; }
   .cx-line { flex-wrap: wrap; row-gap: 8px; }
   .cx-name { flex: 1 1 0; }
   .cx-line > .btn.small { order: 9; margin-left: 52px; }
 
-  /* ---------- Aktivität: Agenten-Symbol in der Heatmap bleibt sichtbar, „Jetzt“ überdeckt kein Datum ---------- */
+  /* ---------- activity: agent icon in the heatmap stays visible, „Jetzt“ doesn't cover a date ---------- */
   .hm-row .tl-name > span.bot { display: inline-block; }
   .hm-row .tl-name { justify-content: center; padding: 0; }
   .hm-now-lbl { display: none; }
 
-  /* ---------- Unterseiten mit „‹ Zurück“ (Lauf, Automation …): Link neben dem Menüknopf, Kopf bricht um ---------- */
+  /* ---------- sub-pages with „‹ Zurück“ (run, automation …): link next to the menu button, header wraps ---------- */
   .page > .back { align-self: flex-start; display: inline-flex; align-items: center; min-height: 38px; margin: 0 0 -6px 50px; font-size: 15px; }
   .run-head { flex-wrap: wrap; row-gap: 10px; }
   .run-head > .grow { flex: 1 1 calc(100% - 60px); min-width: 0; }
   .run-head h1 { font-size: 22px; }
   .run-head > .pill, .run-head > [class*='pill'] { margin-left: 50px; }
 
-  /* ---------- Hinweis „Dieses Gespräch ist lang geworden“: Text in voller Breite, Knöpfe darunter ---------- */
+  /* ---------- notice „Dieses Gespräch ist lang geworden“: text in full width, buttons below ---------- */
   .long-ctx { width: calc(100% - 32px); flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 12px 12px 12px 14px; font-size: 13.5px; }
   .long-ctx > .ic { margin-top: 3px; }
   .long-ctx > .grow { flex: 1 1 calc(100% - 30px); min-width: 0; }
   .long-ctx .btn { flex: 1 1 0; justify-content: center; min-height: 40px; }
 
-  /* ---------- Toasts und Knöpfe unten nicht unter der Home-Leiste ---------- */
+  /* ---------- toasts and buttons at the bottom not under the home bar ---------- */
   .toast { bottom: calc(16px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); }
 }
 
-/* Breite Desktop-Dinge, die im iPhone-Fenster keinen Sinn haben. */
+/* Wide desktop things that make no sense in the iPhone window. */
 @media (max-width: 860px) {
   .settings .set-back { display: inline-flex; }
 }
@@ -130,7 +130,7 @@
   .settings .set-back, .settings .set-nav .set-chev { display: none; }
 }
 
-/* ---------- Gespräche im Chat (iPhone): Knopf im Kopf, Blatt von unten mit „Neues Gespräch“ und der Liste ---------- */
+/* ---------- conversations in the chat (iPhone): button in the header, sheet from the bottom with „Neues Gespräch“ and the list ---------- */
 .convo-btn { position: relative; flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 1px var(--line2); color: var(--fg2); }
 .convo-btn em { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; display: grid; place-items: center; border-radius: 9px; background: var(--card3); color: var(--fg2); font: 600 10.5px var(--ui); font-style: normal; box-shadow: 0 0 0 2px var(--bg); }
 .convo-veil { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; background: color-mix(in srgb, #000 55%, transparent); animation: veil 0.2s var(--ease); }

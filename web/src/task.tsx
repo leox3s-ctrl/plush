@@ -5,15 +5,15 @@ import { go, act } from './bus';
 import { t } from './i18n';
 import './task.css';
 
-/* „Neue Aufgabe“: Du beschreibst nur das Endergebnis. Der Agent klärt, was ihm fehlt (vor allem woher Daten kommen),
-   plant den Weg und arbeitet ihn ab. Öffnen geht von überall über openTask(). */
+/* „Neue Aufgabe“: you only describe the end result. The agent clarifies what it's missing (above all where data comes from),
+   plans the way and works through it. It can be opened from anywhere via openTask(). */
 const OPEN = 'tw-task-open';
 export const openTask = () => window.dispatchEvent(new Event(OPEN));
 
-/** Hängt einmal in der App und zeigt den Dialog, sobald jemand openTask() ruft. */
+/** Mounted once in the app and shows the dialog as soon as someone calls openTask(). */
 export function TaskHost({ s }: { s: State }) {
   const [open, setOpen] = useState(false);
-  // Das neue Gespräch erst öffnen, wenn es im Zustand angekommen ist; sonst springt die Ansicht ins Hauptgespräch zurück.
+  // Only open the new conversation once it has arrived in the state; otherwise the view jumps back to the main conversation.
   const [pending, setPending] = useState<ThreadT | null>(null);
   useEffect(() => { const f = () => setOpen(true); window.addEventListener(OPEN, f); return () => window.removeEventListener(OPEN, f); }, []);
   useEffect(() => {
@@ -26,7 +26,7 @@ export function TaskHost({ s }: { s: State }) {
   return open ? <TaskDialog s={s} close={() => setOpen(false)} started={setPending} /> : null;
 }
 
-// Kurz genug für eine Zeile, damit die Beispiele als gleichmäßige Liste stehen.
+// Short enough for one line, so the examples form an even list.
 const EXAMPLES = [
   t('30 Bäckereien rund um Lindau mit Ansprechpartner und E-Mail, als Excel'),
   t('Angebot für Kunde Müller als PDF, Preise wie beim letzten Mal'),
@@ -83,14 +83,14 @@ function TaskDialog({ s, close, started }: { s: State; close: () => void; starte
 
 const ST_LABEL: Record<PlanStepT['status'], string> = { todo: t('offen'), doing: t('läuft'), done: t('erledigt'), skip: t('fällt weg') };
 
-/** Ziel und Plan oben im Aufgaben-Gespräch. Vor dem Plan: der Agent klärt noch, was fehlt. */
+/** Goal and plan at the top of the task conversation. Before the plan: the agent is still clarifying what's missing. */
 export function TaskPlan({ s, thread, busy, waiting }: { s: State; thread: ThreadT; busy: boolean; waiting: boolean }) {
   const task = thread.task!;
   const plan = task.plan ?? [];
   const done = plan.filter((p) => p.status === 'done' || p.status === 'skip').length;
   const finished = plan.length > 0 && done === plan.length;
   const [open, setOpen] = useState(!finished);
-  // Arbeitet gerade ein Kollege an einem übergebenen Schritt, steht die Aufgabe nicht still, auch wenn der Besitzer frei ist.
+  // If a colleague is working on a handed-off step, the task isn't stalled, even if the owner is free.
   const away = plan.find((p) => p.status === 'doing' && p.who);
   const state = finished ? t('Fertig') : waiting ? t('Wartet auf dich') : !plan.length ? (busy ? t('Klärt, was fehlt …') : t('Noch kein Plan')) : busy ? t('Arbeitet') : away ? t('Bei {name}', { name: away.who }) : t('Offen');
   return (

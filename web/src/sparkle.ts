@@ -1,16 +1,16 @@
 import './sparkle.css';
 
-/* Funkeln beim Einschalten: Schalter in den Agenten-Einstellungen (.ap-sw) leuchten kurz in der Farbe des Agenten
-   auf, ein Stern blitzt am Knopf und kleine Funken fliegen heraus und verglühen.
-   Läuft über die Web Animations API statt über Klassen: React setzt className beim nächsten Neuzeichnen
-   (z. B. wenn der Server antwortet) neu und würde eine Klassen-Animation mittendrin abschneiden.
-   Hört nur auf aria-checked aus → an, deshalb funkelt nichts beim bloßen Öffnen. Bei „Bewegung: Ruhig“ still. */
+/* Sparkle when switching on: switches in the agent settings (.ap-sw) light up briefly in the agent's colour,
+   a star flashes at the knob and small sparks fly out and burn out.
+   Runs through the Web Animations API instead of classes: React resets className on the next render
+   (e.g. when the server answers) and would cut a class animation off halfway.
+   Only reacts to aria-checked off → on, so nothing sparkles when merely opening. Silent with „Bewegung: Ruhig“. */
 
 const SEL = '.ap-sw';
 const calm = () => document.documentElement.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const colorOf = (el: Element) => getComputedStyle(el).getPropertyValue('--c').trim() || '#f2f2f2';
 const mix = (c: string, p: number) => `color-mix(in srgb, ${c} ${p}%, transparent)`;
-/** Weich auslaufen: schnell los, lange sanft aus. */
+/** Ease out softly: fast start, long gentle finish. */
 const OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const SOFT = 'cubic-bezier(0.45, 0, 0.55, 1)';
 
@@ -19,14 +19,14 @@ function burst(btn: HTMLElement) {
   const c = colorOf(sw);
   const all: Animation[] = [];
 
-  // Bahn: Schein in Agentenfarbe, der nach außen wegatmet.
+  // Track: glow in the agent's colour that breathes outwards.
   all.push(sw.animate([
     { boxShadow: `0 0 0 0 ${mix(c, 0)}, 0 0 0 0 ${mix(c, 0)}` },
     { boxShadow: `0 0 0 2.5px ${mix(c, 50)}, 0 0 18px 2px ${mix(c, 45)}`, offset: 0.28 },
     { boxShadow: `0 0 0 7px ${mix(c, 0)}, 0 0 26px 6px ${mix(c, 0)}` },
   ], { duration: 1100, easing: SOFT, delay: 90 }));
 
-  // Der Knopf gleitet in ~180 ms nach rechts; Stern und Funken entstehen dort, wo er ankommt.
+  // The knob glides to the right in ~180 ms; star and sparks appear where it lands.
   const r = sw.getBoundingClientRect();
   const fx = document.createElement('span');
   fx.className = 'tw-burst';
@@ -42,7 +42,7 @@ function burst(btn: HTMLElement) {
   const opt = (duration: number, delay: number, easing = OUT): KeyframeAnimationOptions => ({ duration, delay, easing, fill: 'both' });
 
   all.push(glow.animate([{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 0.9, transform: 'scale(1)', offset: 0.25 }, { opacity: 0, transform: 'scale(1.6)' }], opt(1000, 120, SOFT)));
-  // Startet unsichtbar: mit fill 'both' stünde sonst schon vor dem Einsatz ein kleiner Ring am Knopf.
+  // Starts invisible: with fill 'both' a small ring would otherwise already sit at the knob before it starts.
   all.push(ring.animate([{ opacity: 0, transform: 'scale(0.25)' }, { opacity: 0.85, transform: 'scale(0.4)', offset: 0.1 }, { opacity: 0, transform: 'scale(1.15)' }], opt(900, 150)));
   all.push(star.animate([
     { opacity: 0, transform: 'scale(0) rotate(-40deg)' },
@@ -50,7 +50,7 @@ function burst(btn: HTMLElement) {
     { opacity: 0, transform: 'scale(0) rotate(30deg)' },
   ], opt(1050, 130, SOFT)));
 
-  // Funken: fliegen heraus, werden dabei kleiner und verglühen, statt einfach zu verschwinden.
+  // Sparks: fly out, get smaller and burn out instead of simply vanishing.
   const n = 12;
   for (let i = 0; i < n; i++) {
     const s = document.createElement('i');

@@ -114,7 +114,7 @@ time { font-size: 11.5px; letter-spacing: -0.01em; }
 .brand b { display: block; font-size: 14.5px; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .brand small { display: block; font: 500 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
 .navs { display: flex; flex-direction: column; gap: 1px; }
-/* Erste Schritte sitzt unten in der Seitenleiste, solange sie nicht erledigt sind. */
+/* Getting started sits at the bottom of the sidebar until it is done. */
 .side-foot { margin-top: auto; display: flex; flex-direction: column; }
 .side-foot:empty { display: none; }
 .nav { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border-radius: var(--r-ctl); color: var(--fg2); min-width: 0; transition: background 0.12s; }
@@ -188,7 +188,7 @@ time { font-size: 11.5px; letter-spacing: -0.01em; }
 .pill.waiting { background: var(--warn-soft); color: var(--warn); }
 .pill.ok { background: var(--ok-soft); color: var(--ok); }
 .pill.bad { background: var(--bad-soft); color: var(--bad); }
-/* Agent-Status: Farbe und Bewegung überall (siehe „Lebendige Badges & Pillen“ unten), Ruhe-Atmen nur im Kopf */
+/* Agent status: colour and motion everywhere (see "Lively badges & pills" below), idle breathing only in the header */
 .pill.idle, .pill.running, .pill.waiting { transition: background-color 0.3s var(--ease), color 0.3s var(--ease); }
 .pill.idle { background: var(--ok-soft); color: var(--ok); }
 .pill.idle::before, .pill.waiting::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -225,7 +225,7 @@ input[type='time'] { font-family: var(--mono); }
 .form label > *, .lbl > *, .field > .sel { font-size: 14px; color: var(--fg); }
 .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-/* ---------- Auftragszeile und Kennzahlen (Menüleiste, Lauf-Detail) ---------- */
+/* ---------- Task line and key figures (menu bar, run detail) ---------- */
 .ask { margin-top: 12px; display: flex; align-items: center; gap: 10px; padding: 7px 7px 7px 12px; border-radius: var(--r-panel); background: var(--card); border: 1px solid var(--line2); max-width: 760px; transition: border-color 0.12s, box-shadow 0.12s; }
 .ask:has(input:focus) { border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal-soft); }
 .ask input { flex: 1; border: 0; background: transparent; padding: 8px 4px; font-size: 15px; box-shadow: none !important; }
@@ -258,7 +258,7 @@ button.stat:hover { background: var(--card2); }
 .msg { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-width: 100%; min-width: 0; animation: rise 0.22s var(--ease); }
 .msg.me { align-items: flex-end; }
 .bub { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 11px 15px; max-width: min(100%, 680px); overflow-wrap: anywhere; min-width: 0; }
-/* Textgröße der Nachrichten: einstellbar unter Darstellung (data-text). */
+/* Message text size: adjustable under Darstellung (data-text). */
 :root { --msg-fs: 15.5px; }
 :root[data-text='s'] { --msg-fs: 14px; }
 :root[data-text='l'] { --msg-fs: 17px; }
@@ -282,10 +282,10 @@ button.stat:hover { background: var(--card2); }
 .composer { padding: 6px 24px 20px; }
 .composer-in { max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 .starters { display: flex; flex-wrap: wrap; gap: 7px; }
-/* Vorschläge im leeren Chat: mittig unter der Begrüßung, kommen nacheinander herein und heben sich beim Hover leicht. */
+/* Suggestions in the empty chat: centred under the greeting, arrive one after another and lift slightly on hover. */
 .empty:has(.empty-starters) { max-width: 66ch; }
 .empty-starters { justify-content: center; margin-top: 14px; }
-/* Einblenden über `translate` (eigene Eigenschaft) und nur „backwards“: nichts bleibt danach hängen, das Hover-`transform` greift sauber. */
+/* Fade in via `translate` (its own property) and only "backwards": nothing sticks around afterwards, so the hover `transform` works cleanly. */
 .empty-starters .chip { animation: chip-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(0.18s + var(--i, 0) * 0.07s); transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s, background 0.2s, color 0.2s, box-shadow 0.2s; }
 .empty-starters .chip:hover { transform: translateY(-1px); border-color: color-mix(in oklab, var(--signal) 40%, var(--line2)); box-shadow: 0 6px 16px -10px color-mix(in oklab, var(--signal) 60%, transparent); }
 .empty-starters .chip:active { transform: translateY(0) scale(0.98); transition-duration: 0.08s; }
@@ -343,16 +343,16 @@ button.stat:hover { background: var(--card2); }
 /* The card is already highlighted, so its fields focus quietly: a lighter border, no orange glow. */
 .approval input:focus { border-color: color-mix(in srgb, var(--fg) 32%, transparent); box-shadow: none; }
 .tick { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--mut); margin-left: 4px; }
-/* „Immer erlauben“: wie weit die Erlaubnis reicht (nur dieser Schritt, alles Lesen, alles außer Löschen). */
+/* „Immer erlauben“: how far the permission reaches (just this step, all reading, everything except deleting). */
 .ap-scope { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ap-scope .chip.on { border-color: color-mix(in srgb, var(--accent, var(--fg)) 55%, transparent); color: var(--fg); background: color-mix(in srgb, var(--accent, var(--fg)) 14%, transparent); }
 
-/* ---------- automationen, wissen, aktivität, modelle ---------- */
+/* ---------- automations, knowledge, activity, models ---------- */
 .routine p { overflow-wrap: anywhere; }
 .hook { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--field); border: 1px solid var(--line); border-radius: var(--r-ctl); color: var(--mut); min-width: 0; }
 .hook code { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
 .brain { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 28px; align-items: start; }
-/* Seitenliste: Titel plus erste Zeile, damit man sieht, was drinsteht */
+/* Page list: title plus first line, so you can see what is in it */
 .kb-list { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 20px; }
 .kb-cap { display: flex; justify-content: space-between; align-items: baseline; padding: 0 10px 8px; font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); }
 .kb-cap .num { text-transform: none; letter-spacing: -0.01em; }
@@ -473,7 +473,7 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 13.5px; min-widt
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
-/* ---------- lauf-detail ---------- */
+/* ---------- run detail ---------- */
 .back { display: inline-flex; align-items: center; gap: 4px; color: var(--mut); font-size: 13px; align-self: flex-start; }
 .back .ic { transform: rotate(180deg); }
 .back:hover { color: var(--fg); text-decoration: none; }
@@ -501,7 +501,7 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 13.5px; min-widt
 .trace .bub { max-width: 100%; }
 .runs tbody tr:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
 
-/* ---------- inbox: tastatur und stempel ---------- */
+/* ---------- inbox: keyboard and stamp ---------- */
 .keys { font-size: 12.5px; color: var(--dim); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: -6px; }
 kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 4px; font: 500 10.5px var(--mono); background: var(--hover); box-shadow: inset 0 0 0 1px var(--line2); color: var(--mut); }
 .btn kbd { background: color-mix(in srgb, currentColor 12%, transparent); box-shadow: none; color: inherit; opacity: 0.7; margin-left: 2px; }
@@ -517,7 +517,7 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 .meta a { color: var(--dim); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 2px; }
 .meta a:hover { color: var(--fg2); }
 
-/* ---------- auto-freigabe ---------- */
+/* ---------- auto-approval ---------- */
 .limit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .limit-grid > div { background: var(--card2); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 12px 14px; }
 .limit-grid ul { margin: 6px 0 0; padding-left: 18px; color: var(--fg2); font-size: 13.5px; display: grid; gap: 3px; }
@@ -631,7 +631,7 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
   .tpl-go { opacity: 1; transform: none; }
 }
 
-/* ---------- fensterrahmen & das eine taktile element ---------- */
+/* ---------- window frame & the one tactile element ---------- */
 :root { --relief-bg: linear-gradient(180deg, #ffffff, #e7e3dd); --relief-fg: #141210;
   --relief: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0, 0, 0, 0.14), inset 0 -10px 14px -10px rgba(0, 0, 0, 0.22), inset 0 8px 10px -8px rgba(255, 255, 255, 0.9), 0 1px 2px rgba(0, 0, 0, 0.55), 0 8px 18px -8px rgba(0, 0, 0, 0.7); }
 :root[data-theme='light'] { --relief-bg: linear-gradient(180deg, #34302b, #15130f); --relief-fg: #f6f4f0;
@@ -645,7 +645,7 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 @media (max-width: 860px) { .main { margin: 0; border: 0; border-radius: 0; box-shadow: none; } .agent-head { border-radius: 0; } body { background: var(--bg); } }
 @media (max-width: 860px) { .side { background: var(--frame); } }
 
-/* ---------- chat: die arbeit erscheint im gespräch ---------- */
+/* ---------- chat: the work shows up in the conversation ---------- */
 .msg.agent { gap: 7px; }
 .who-line { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--mut); flex-wrap: wrap; min-height: 22px; }
 .who-line b { color: var(--fg); font-weight: 600; font-size: 13px; }
@@ -756,8 +756,8 @@ button.ev-line:hover .ev-tx { color: var(--fg); }
 .up-chip button { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--mut); }
 .up-chip button:hover { background: var(--hover); color: var(--fg); }
 .up-chip.loading { color: var(--mut); padding-right: 9px; }
-/* Sprachnachrichten */
-/* Aufnahme: die Leiste wächst aus dem Mikrofonknopf (rechts), der Lichtpunkt atmet mit der Stimme (--lvl 0…1). */
+/* Voice messages */
+/* Recording: the bar grows out of the mic button (right), the light dot breathes with the voice (--lvl 0…1). */
 .mic-btn { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; position: relative; }
 .mic-btn.starting { color: var(--bad); }
 .mic-btn.starting::after { content: ''; position: absolute; inset: 3px; border-radius: inherit; box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 50%, transparent); animation: mic-wait 1s ease-out infinite; pointer-events: none; }
@@ -775,21 +775,21 @@ button.ev-line:hover .ev-tx { color: var(--fg); }
 .rec-time.warn { color: var(--warn); animation: pulse 1s ease-in-out infinite; }
 .rec-wave { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; justify-content: flex-end; gap: 2px; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%); mask-image: linear-gradient(90deg, transparent, #000 22%); position: relative; }
 .rec-wave i { flex: 0 0 3px; height: 100%; border-radius: 2px; background: var(--signal); opacity: 0.9; transform: scaleY(0.1); transition: transform 0.08s linear; }
-/* Verschriften: Wellenform friert ein, ein Lichtstreifen läuft drüber. */
+/* Transcribing: the waveform freezes, a light streak runs across it. */
 .rec-bar.sending .rec-wave i { opacity: 0.45; transition: opacity 0.3s; }
 .rec-bar.sending .rec-wave::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--signal) 40%, transparent) 50%, transparent 100%); background-size: 40% 100%; background-repeat: no-repeat; animation: rec-sweep 1.15s ease-in-out infinite; mix-blend-mode: screen; }
 @keyframes rec-sweep { from { background-position: -60% 0; } to { background-position: 160% 0; } }
 .rec-note { font-size: 13px; color: var(--fg2); white-space: nowrap; animation: rise 0.2s var(--ease); padding-right: 6px; }
 .rec-send { animation: rec-pop 0.3s var(--ease) 0.08s both; }
 @keyframes rec-pop { from { transform: scale(0.6); opacity: 0; } }
-/* Gedrückt halten: die Leiste folgt dem Finger nach links, der Papierkorb wird rot, je näher das Verwerfen kommt. */
+/* Press and hold: the bar follows the finger to the left, the bin turns red the closer the discard gets. */
 .rec-bar.hold > :not(.rec-holdmic):not(.rec-trash) { transform: translateX(calc(var(--dx) * 0.55)); transition: transform 0.05s linear; }
 .rec-bar.hold .rec-trash { color: color-mix(in srgb, var(--bad) calc(var(--pull) * 100%), var(--mut)); background: color-mix(in srgb, var(--bad-soft) calc(var(--pull) * 100%), transparent); transform: scale(calc(1 + var(--pull) * 0.25)); }
 .rec-hint { display: inline-flex; align-items: center; gap: 2px; margin-right: 12px; font-size: 13px; color: var(--mut); white-space: nowrap; opacity: calc(1 - var(--pull) * 0.7); animation: rec-nudge 1.4s ease-in-out infinite; }
 @keyframes rec-nudge { 0%, 100% { translate: 0; } 50% { translate: -4px; } }
 .rec-holdmic { width: 46px; height: 46px; margin: -6px -4px -6px 0; flex: none; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--bad); box-shadow: 0 0 0 calc(4px + var(--lvl) * 14px) color-mix(in srgb, var(--bad) 20%, transparent); transform: scale(calc(1.05 + var(--lvl) * 0.12)); transition: box-shadow 0.06s linear, transform 0.06s linear; animation: rec-pop 0.25s var(--ease) both; }
 .bub.voice { white-space: normal; padding: 9px 13px 10px; min-width: min(100%, 260px); }
-/* Abspielen: flüssiger Fortschritt als zweite, abgeschnittene Balkenreihe; ziehen springt. */
+/* Playback: smooth progress as a second, clipped row of bars; dragging jumps. */
 .voice-note { display: flex; align-items: center; gap: 10px; }
 .vn-play { position: relative; width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--signal); color: var(--on-signal); transition: transform 0.12s var(--ease); }
 .vn-play:active { transform: scale(0.9); }
@@ -830,23 +830,23 @@ button.ev-line:hover .ev-tx { color: var(--fg); }
 /* unread */
 .av-wrap { position: relative; display: inline-flex; flex: none; }
 .av-badge { position: absolute; right: -5px; bottom: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--fg); color: var(--bg); font: 600 10.5px/17px var(--mono); font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--frame); animation: pop 0.2s var(--ease); }
-/* Freigabe oder Frage wartet: Warnfarbe statt neutral. */
+/* An approval or question is waiting: warning colour instead of neutral. */
 .av-badge.ask { background: var(--warn); color: #1a1205; }
 .agent.unread .agent-t b { font-weight: 700; }
 .agent.unread .agent-t small { color: var(--fg2); }
 .ask input, .ask input:focus { border-color: transparent !important; box-shadow: none !important; }
 
-/* ---------- laufende hervorhebung: nur dort, wo etwas wichtig ist ----------
-   1. Lichtlauf über Haupt-Buttons (.relief, .shine)
-   2. Shimmer auf Live-Text (was gerade läuft)
-   3. Umlaufender Rand für "arbeitet" und "braucht dich" */
+/* ---------- running highlights: only where something matters ----------
+   1. Running light over main buttons (.relief, .shine)
+   2. Shimmer on live text (what is running right now)
+   3. Running border for "working" and "needs you" */
 @property --run-a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 @keyframes run-border { to { --run-a: 360deg; } }
 @keyframes shine-sweep { 0% { transform: translateX(-120%) skewX(-18deg); } 28%, 100% { transform: translateX(220%) skewX(-18deg); } }
 @keyframes text-run { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @keyframes ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
 
-/* 1. Lichtlauf */
+/* 1. Running light */
 :root { --sheen: rgba(255, 140, 90, 0.32); }
 :root[data-theme='light'] { --sheen: rgba(255, 255, 255, 0.28); }
 @media (prefers-color-scheme: light) { :root:not([data-theme]) { --sheen: rgba(255, 255, 255, 0.28); } }
@@ -859,7 +859,7 @@ button.ev-line:hover .ev-tx { color: var(--fg); }
 .relief:hover:not(:disabled)::after, .shine:hover:not(:disabled)::after { animation-duration: 1.6s; }
 .shine { --sheen: color-mix(in srgb, var(--on-btn) 22%, transparent); }
 
-/* 2. Shimmer auf Live-Text */
+/* 2. Shimmer on live text */
 .agent-t small.live, .tb-row.s-running small, .live-steps li.cur span, .by.live, .run-text {
   background: linear-gradient(90deg, currentColor 0 35%, color-mix(in srgb, currentColor 40%, var(--fg)) 50%, currentColor 65% 100%);
   background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
@@ -867,7 +867,7 @@ button.ev-line:hover .ev-tx { color: var(--fg); }
 }
 .by.live .spin { -webkit-text-fill-color: initial; }
 
-/* … Dinge, die auf dich warten */
+/* … things waiting for you */
 .pchip.warn, .approval.active { border-color: transparent;
   background: linear-gradient(var(--warn-soft), var(--warn-soft)) padding-box, linear-gradient(var(--card), var(--card)) padding-box,
     conic-gradient(from var(--run-a), color-mix(in srgb, var(--warn) 30%, transparent), var(--warn) 12%, color-mix(in srgb, var(--warn) 30%, transparent) 30%, color-mix(in srgb, var(--warn) 30%, transparent)) border-box;
@@ -906,7 +906,7 @@ button.ev-line:hover .ev-tx { color: var(--fg); }
 @keyframes snooze { 0% { opacity: 0; transform: translate(0, 4px) scale(0.7); } 30% { opacity: 0.85; } 100% { opacity: 0; transform: translate(5px, -8px) scale(1.1); } }
 
 /* Brand as menu trigger */
-/* Kopf der Seitenleiste: Team-Knopf (mit deinem Gesicht als Plakette) und direkt darunter die Suche, als ein Block. */
+/* Sidebar header: team button (with your face as a badge) and the search right below it, as one block. */
 .side-top { display: flex; flex-direction: column; gap: 6px; }
 .side-top .nav.search { margin-bottom: 0; }
 .brand-mark { position: relative; flex: none; display: grid; }
@@ -964,7 +964,7 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 .set-nav .set-keys kbd { min-width: 20px; height: 20px; display: inline-grid; place-items: center; border-radius: 5px; background: var(--card2); border: 1px solid var(--line2); }
 .set-nav-label { padding: 12px 10px 4px; font: 500 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
 .set-nav-label:first-child { padding-top: 0; }
-/* Profil */
+/* Profile */
 .prof-pic { display: flex; align-items: center; gap: 18px; padding-top: 6px; }
 .prof-pic .mut { margin: 0 0 10px; }
 .prof-face { position: relative; flex: none; border-radius: 22px; padding: 0; }
@@ -972,7 +972,7 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 .prof-edit { position: absolute; right: -4px; bottom: -4px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--card); color: var(--fg2); box-shadow: 0 0 0 1px var(--line2), var(--shadow-pop); transition: transform 0.15s var(--ease); }
 .prof-face:hover .prof-edit { transform: scale(1.08); }
 .prof-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-/* Menü oben links: Abschnitte Profil und Plush */
+/* Top-left menu: sections Profile and Plush */
 .wsm-sec { padding: 8px 10px 2px; font: 500 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
 .wsm-sec-team { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
 .wsm .wsm-me { border-top: 0; padding-top: 0; }
@@ -989,7 +989,7 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 .prow-main:hover > .prow-ic:not(.on) { color: var(--fg2); }
 .prow-main:has(.prow-ic) { gap: 12px; }
 .prow-main:has(.prow-ic) > .switch { margin-left: 4px; }
-/* Agenten-Figur als Link zu den Einstellungen */
+/* Agent figure as a link to the settings */
 .bot-link { display: inline-flex; flex: none; border-radius: 10px; text-decoration: none !important; }
 .bot-link:hover .bot .part { transform: translateY(-1.5px) rotate(-6deg); }
 .bot-link:focus-visible { outline-offset: 3px; }
@@ -1034,7 +1034,7 @@ button.brand.on > .ic { transform: rotate(-90deg); }
   .bar { grid-template-columns: 110px 1fr auto; }
 }
 
-/* ---------- tresor ---------- */
+/* ---------- vault ---------- */
 
 
 
@@ -1061,7 +1061,7 @@ button.brand.on > .ic { transform: rotate(-90deg); }
   .vault-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   .vault-used { display: none; }
 }
-/* tresor-dialog: dieselbe werkbank wie beim einstellen */
+/* vault dialog: the same workbench as when hiring */
 .vd-safe { --s: 64px; width: var(--s); height: var(--s); flex: none; display: grid; place-items: center; border-radius: calc(var(--s) * 0.28); color: var(--on-signal);
   background: linear-gradient(155deg, var(--signal-hi), var(--signal) 55%, color-mix(in oklab, var(--signal), #000 30%));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.25), 0 6px 16px -8px color-mix(in srgb, var(--signal) 70%, transparent);
@@ -1121,7 +1121,7 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 .aset-colors button.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--c); }
 .aset-card { gap: 2px; padding: 16px 20px 6px; }
 .aset-card .prow { padding: 9px 0; }
-/* Werkzeuge als Kacheln: nutzt die Breite statt einer langen Liste */
+/* Tools as tiles: uses the width instead of a long list */
 .aset-sub { font: 500 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); margin: 10px 0 6px; }
 .aset-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin: 0 0 6px; }
 .tchip { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--card2); box-shadow: inset 0 0 0 1px var(--line); color: var(--dim); text-align: left; transition: box-shadow 0.15s, color 0.15s; }
@@ -1159,17 +1159,17 @@ button.brand.on > .ic { transform: rotate(-90deg); }
   .aset-colors { flex-wrap: wrap; height: auto; }
 }
 
-/* ---------- lebendiges Punktraster (HomeDots, Startseite unter /) ---------- */
-/* Das Raster: feine Punkte wie auf der Werkbank, über die langsam farbiges Licht wandert. */
+/* ---------- living dot grid (HomeDots, home page under /) ---------- */
+/* The grid: fine dots like on the workbench, with coloured light slowly drifting across. */
 .home-bg { position: absolute; inset: 0 0 auto 0; width: 100%; height: 820px; z-index: 0; pointer-events: none; display: block; }
 
-/* ---------- agent: chat, Gesprächsbaum links, Detail-Panel rechts ---------- */
+/* ---------- agent: chat, conversation tree on the left, detail panel on the right ---------- */
 .agent-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .agent-body.with-panel { grid-template-columns: minmax(0, 1fr) 360px; }
 .agent-chat { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
-/* Gespräche als Strang unter dem offenen Agenten: jedes Gespräch ein Knoten auf einer Linie in der Agentenfarbe.
-   Hohl = Gespräch, gefüllt mit Ring = offen, pulsierend = arbeitet, gelb = wartet auf Freigabe. */
+/* Conversations as a strand under the open agent: each conversation a node on a line in the agent's colour.
+   Hollow = conversation, filled with ring = open, pulsing = working, yellow = waiting for approval. */
 .ttree { --node: color-mix(in srgb, var(--c, var(--fg)) 55%, var(--line2)); position: relative; display: flex; flex-direction: column; margin: 2px 0 8px 25px; padding-left: 12px; animation: rise 0.18s var(--ease); }
 .ttree::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 1px; background: color-mix(in srgb, var(--c, var(--fg)) 30%, transparent); }
 .thr { position: relative; display: flex; align-items: center; min-height: 28px; border-radius: var(--r-ctl); transition: background 0.12s; }
@@ -1197,7 +1197,7 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 .thr-act .mini.danger { width: auto; padding: 0 6px; color: var(--bad); background: var(--bad-soft); }
 .thr-act .mini.danger small { color: inherit; font-size: 11px; font-weight: 600; }
 .thr-edit { margin: 2px 3px; padding: 4px 7px; font-size: 13px; }
-/* „Neues Gespräch“ ist der Anfang des Strangs: das Plus sitzt als Knoten auf der Linie. */
+/* „Neues Gespräch“ is the start of the strand: the plus sits as a node on the line. */
 .thr-new { position: relative; display: flex; align-items: center; min-height: 28px; padding: 0 8px; border-radius: var(--r-ctl); font-size: 12.5px; color: var(--dim); text-align: left; transition: color 0.12s, background 0.12s; }
 .thr-new > .ic { position: absolute; left: -17px; top: 50%; transform: translateY(-50%); border-radius: 50%; background: var(--frame); color: var(--node); transition: color 0.12s; }
 .thr-new:hover { color: var(--fg); background: var(--hover); }
@@ -1205,10 +1205,10 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 .thr-more { position: relative; display: flex; align-items: center; min-height: 26px; padding: 0 8px; border-radius: var(--r-ctl); font: 500 11px var(--mono); color: var(--dim); text-align: left; transition: color 0.12s, background 0.12s; }
 .thr-more::before { content: ''; position: absolute; left: -13px; top: 50%; width: 3px; height: 3px; border-radius: 50%; transform: translateY(-50%); background: var(--node); box-shadow: 0 -5px 0 var(--node), 0 5px 0 var(--node); }
 .thr-more:hover { color: var(--fg2); background: var(--hover); }
-/* „Automationen“ als kleine Marke in der Agentenfarbe, damit der Abschnitt sich klar von den Gesprächen abhebt. */
+/* „Automationen“ as a small tag in the agent's colour, so the section stands out clearly from the conversations. */
 .thr-sub { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 5px; width: fit-content; margin: 10px 0 4px 6px; padding: 2px 7px; border: 1px solid color-mix(in oklab, var(--c, var(--fg)) 45%, transparent); border-radius: 999px; background: color-mix(in oklab, var(--c, var(--fg)) 12%, transparent); font: 600 10px var(--mono); letter-spacing: 0.07em; text-transform: uppercase; color: color-mix(in oklab, var(--c, var(--fg)) 75%, var(--fg)); }
-/* Glanz: ein Lichtstreif läuft alle paar Sekunden durch, die Umrandung leuchtet in der Agentenfarbe auf, das Symbol zuckt mit.
-   Genutzt von der Marke „Automationen“ und von der Recherche-Karte, solange ein Bot sucht (.wg.searching). */
+/* Shine: a light streak passes through every few seconds, the border lights up in the agent's colour, the icon twitches along.
+   Used by the „Automationen“ tag and by the research card while a bot is searching (.wg.searching). */
 .thr-sub, .wg.searching { position: relative; overflow: hidden; animation: glint-glow 4.5s var(--ease) infinite; }
 .thr-sub::after, .wg.searching::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in oklab, color-mix(in oklab, var(--c, var(--fg)) 35%, white) 55%, transparent) 50%, transparent 70%); transform: translateX(-120%); animation: glint-shine 4.5s var(--ease) infinite; pointer-events: none; }
 .thr-sub > .ic, .wg.searching .wg-ic > .ic { animation: glint-tick 4.5s var(--ease) infinite; }
@@ -1218,14 +1218,14 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 :root[data-motion='calm'] :is(.thr-sub, .wg.searching), :root[data-motion='calm'] :is(.thr-sub, .wg.searching)::after, :root[data-motion='calm'] :is(.thr-sub > .ic, .wg.searching .wg-ic > .ic) { animation: none; }
 :root[data-motion='calm'] :is(.thr-sub, .wg.searching)::after { display: none; }
 @media (prefers-reduced-motion: reduce) { .thr-sub, .wg.searching, .thr-sub::after, .wg.searching::after, .thr-sub > .ic, .wg.searching .wg-ic > .ic { animation: none; } .thr-sub::after, .wg.searching::after { display: none; } }
-/* Während der Suche trägt die Karte die Agentenfarbe: Rand und Lupe leicht getönt. */
+/* While searching, the card carries the agent's colour: border and magnifier slightly tinted. */
 .wg.searching { border-color: color-mix(in oklab, var(--c, var(--fg)) 40%, var(--line2)); }
 .wg.searching .wg-ic { background: color-mix(in oklab, var(--c, var(--fg)) 16%, transparent); color: color-mix(in oklab, var(--c, var(--fg)) 80%, var(--fg)); }
-/* Neues Gespräch klappt ruhig auf: Platz öffnet sich, die Zeile blendet ein, der Rest rutscht mit. */
+/* A new conversation unfolds calmly: space opens up, the row fades in, the rest slides along. */
 .thr.in { overflow: hidden; animation: thr-in 0.26s var(--ease) both; }
 @keyframes thr-in { from { max-height: 0; opacity: 0; transform: translateY(-3px); } 60% { opacity: 1; } to { max-height: 34px; opacity: 1; transform: none; } }
 
-/* Detail-Panel rechts (Vorbild Rerun) */
+/* Detail panel on the right (modelled on Rerun) */
 .apanel { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--bg); animation: ap-in 0.2s var(--ease); }
 @keyframes ap-in { from { opacity: 0; transform: translateX(12px); } }
 .ap-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); min-height: 50px; }
@@ -1248,7 +1248,7 @@ button.brand.on > .ic { transform: rotate(-90deg); }
 .ap-tile b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .ap-tile small { font: 500 10.5px var(--mono); color: var(--dim); }
 .ap-rows { display: flex; flex-direction: column; border-radius: var(--r-card); background: var(--card); border: 1px solid var(--line); }
-/* Ohne overflow: hidden, sonst schneidet die Liste aufklappende Auswahlmenüs (Freiraum, Modell) ab; die Ecken runden die Zeilen selbst. */
+/* No overflow: hidden, otherwise the list clips dropdowns that open (Freiraum, model); the rows round the corners themselves. */
 .ap-rows > :first-child { border-top-left-radius: inherit; border-top-right-radius: inherit; }
 .ap-rows > :last-child { border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
 .ap-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 44px; text-align: left; font-size: 13.5px; }
@@ -1285,7 +1285,7 @@ button.ap-row:hover { background: var(--hover); }
 .ap-ic { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--card2); color: var(--fg2); }
 .ap-sw.on .ap-ic { background: color-mix(in oklab, var(--ok) 16%, transparent); color: var(--ok); }
 .ap-more { align-self: flex-start; margin-top: 4px; }
-/* Verbindungen im Agent-Panel: echtes Dienst-Logo statt Platzhalter-Icon, ausgeschaltet entsättigt */
+/* Connections in the agent panel: the real service logo instead of a placeholder icon, desaturated when switched off */
 .ap-sw .cx-glyph { --g: 30px; border-radius: 8px; font-size: 11px; transition: filter 0.2s var(--ease), opacity 0.2s var(--ease); }
 .ap-sw .cx-glyph.logo { padding: 5px; }
 .ap-sw:not(.on) .cx-glyph { filter: grayscale(1); opacity: 0.5; }
@@ -1312,7 +1312,7 @@ button.ap-row:hover { background: var(--hover); }
 .long-ctx .btn { flex: none; }
 @media (max-width: 640px) { .long-ctx { flex-wrap: wrap; } }
 
-/* ---------- inbox: werkbank-stimmung, team auf dem regal, verlauf als zeitleiste ---------- */
+/* ---------- inbox: workbench mood, team on the shelf, history as a timeline ---------- */
 @property --lx { syntax: '<percentage>'; initial-value: 50%; inherits: false; }
 .page.inbox { position: relative; }
 .page.inbox > :not(.ib-glow) { position: relative; z-index: 1; }
@@ -1332,12 +1332,12 @@ button.ap-row:hover { background: var(--hover); }
 @keyframes ib-tick { from { transform: translateY(-60%); opacity: 0; } }
 @keyframes ib-in { from { opacity: 0; transform: translateY(8px); filter: blur(3px); } }
 
-/* Offene Anfragen kommen nacheinander rein und gehen nach dem Stempel seitlich raus. */
+/* Open requests come in one after another and leave sideways after the stamp. */
 .ib-open { animation: ib-in 0.45s var(--ease) both; animation-delay: calc(min(var(--i), 6) * 70ms + 80ms); }
 .inbox .approval.stamped, .inbox .approval.active.stamped { animation: ib-leave 0.4s 0.55s cubic-bezier(.5, 0, .75, 0) forwards; }
 @keyframes ib-leave { to { opacity: 0; transform: translateX(28px) scale(0.98); filter: blur(2px); } }
 
-/* Leerer Zustand */
+/* Empty state */
 .ib-calm { position: relative; overflow: hidden; isolation: isolate; display: grid; justify-items: center; gap: 8px; text-align: center; padding: 42px 24px 26px;
   border: 1px solid var(--line); border-radius: var(--r-panel);
   background: linear-gradient(180deg, var(--card), color-mix(in srgb, var(--card) 35%, var(--bg)));
@@ -1379,7 +1379,7 @@ button.ap-row:hover { background: var(--hover); }
 .ib-auto:hover .ic { transform: translateX(2px); }
 .ib-auto .dot { animation: pulse 2.4s ease-in-out infinite; }
 
-/* Verlauf */
+/* History */
 .ib-log { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 14px 16px 10px; animation: ib-in 0.5s 0.16s var(--ease) both; }
 .ib-log-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .ib-log-head h3 { font-size: 15px; letter-spacing: -0.01em; }
@@ -1425,8 +1425,8 @@ button.ap-row:hover { background: var(--hover); }
   .ib-crew { gap: 10px; }
 }
 
-/* Lebendige Badges & Pillen: Bewegung nur, wo sie etwas bedeutet.
-   läuft = Lichtstreif + Puls · wartet = Ping · lauscht = Sonar · Zahlen rollen bei Änderung neu ein. */
+/* Lively badges & pills: motion only where it means something.
+   running = light streak + pulse · waiting = ping · listening = sonar · numbers roll in again when they change. */
 .pill.running { background-image: linear-gradient(100deg, transparent 25%, color-mix(in srgb, var(--signal) 26%, transparent) 50%, transparent 75%); background-size: 260% 100%; background-repeat: no-repeat; animation: pill-sheen 2.4s linear infinite; }
 .pill.running::before { animation: pill-ping-signal 1.6s ease-out infinite; }
 .pill.waiting::before { animation: pill-ping-warn 1.8s ease-out infinite; }
@@ -1434,30 +1434,30 @@ button.ap-row:hover { background: var(--hover); }
 @keyframes pill-sheen { from { background-position: 160% 0; } to { background-position: -160% 0; } }
 @keyframes pill-ping-signal { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 65%, transparent); } 70%, 100% { box-shadow: 0 0 0 5px transparent; } }
 @keyframes pill-sonar { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent), 0 0 0 0 color-mix(in srgb, var(--ok) 35%, transparent); } 60% { box-shadow: 0 0 0 4px transparent, 0 0 0 0 color-mix(in srgb, var(--ok) 35%, transparent); } 100% { box-shadow: 0 0 0 4px transparent, 0 0 0 7px transparent; } }
-/* Statuswechsel: Pille springt kurz an (key={st} remountet sie) */
+/* Status change: the pill jumps briefly (key={st} remounts it) */
 .agent-head > .pill { animation: pill-in 0.34s cubic-bezier(.3, 1.5, .5, 1); }
 .agent-head > .pill.running { animation: pill-in 0.34s cubic-bezier(.3, 1.5, .5, 1), pill-sheen 2.4s linear infinite; }
 @keyframes pill-in { from { opacity: 0; transform: scale(0.82); } }
 
-/* Zähl-Badges: ploppen bei neuem Wert, Warn-Badge klingelt leise */
+/* Count badges: pop on a new value, the warning badge rings softly */
 .badge.warn { animation: badge-pop 0.4s cubic-bezier(.3, 1.6, .5, 1), badge-ring 2.4s var(--ease) 0.4s infinite; }
 .av-badge { animation: badge-pop 0.4s cubic-bezier(.3, 1.6, .5, 1), badge-ring-fg 1.2s var(--ease) 0.4s 2; }
 @keyframes badge-pop { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.18); opacity: 1; } 100% { transform: none; } }
 @keyframes badge-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
 @keyframes badge-ring-fg { 0% { box-shadow: 0 0 0 2px var(--frame), 0 0 0 2px color-mix(in srgb, var(--fg) 50%, transparent); } 100% { box-shadow: 0 0 0 2px var(--frame), 0 0 0 7px transparent; } }
 
-/* Kurzüberblick: wartende Freigaben pingen, Zahlen rollen neu ein */
+/* Quick overview: waiting approvals ping, numbers roll in again */
 .pchip.warn::before { content: ''; width: 6px; height: 6px; margin-right: 2px; border-radius: 50%; background: var(--warn); animation: pill-ping-warn 1.8s ease-out infinite; }
 .pchip b, .tb-count { display: inline-block; animation: num-roll 0.36s var(--ease); }
 @keyframes num-roll { from { opacity: 0; transform: translateY(55%); filter: blur(1.5px); } }
 
-/* iOS Safari zoomt beim Antippen in jedes Feld unter 16px hinein und bleibt dann gezoomt.
-   Auf Touch-Geräten deshalb alle Eingaben mindestens 16px (große Titel-Felder bleiben, wie sie sind). */
+/* iOS Safari zooms into any field under 16px on tap and then stays zoomed.
+   So on touch devices all inputs are at least 16px (large title fields stay as they are). */
 @media (pointer: coarse) {
   input:not(.aset-name):not(.kb-title), textarea, select { font-size: 16px !important; }
 }
 
-/* ---------- Seitenleiste: Agentenfarbe, Abschnittsköpfe, Gesprächsbaum, Puls ---------- */
+/* ---------- Sidebar: agent colour, section headers, conversation tree, pulse ---------- */
 .side .label.sec { justify-content: flex-start; gap: 7px; min-height: 30px; padding: 10px 4px 3px 10px; font: 500 10.5px var(--mono); letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
 .side .label.sec > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .side .label.sec > small { flex: none; font: inherit; letter-spacing: 0; color: color-mix(in srgb, var(--dim) 70%, transparent); }
@@ -1465,13 +1465,13 @@ button.ap-row:hover { background: var(--hover); }
 .side .label.sec > .mini { margin: -4px 0; }
 .side .team > .label.sec:first-child { padding-top: 4px; }
 
-/* Der offene Agent leuchtet in seiner eigenen Farbe statt im neutralen Grau. */
+/* The open agent lights up in its own colour instead of neutral grey. */
 .agent-row.tint .agent { position: relative; }
 .agent-row.tint .agent.on { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 20%, transparent), color-mix(in srgb, var(--c) 4%, transparent) 85%); }
 .agent-row.tint:hover .agent.on { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 27%, transparent), color-mix(in srgb, var(--c) 7%, transparent) 85%); }
 .agent-row.tint .agent.on::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c); animation: fade 0.2s var(--ease); }
 
-/* Team-Puls ganz unten; der Fuß bleibt stehen, auch wenn die Liste scrollt. */
+/* Team pulse at the very bottom; the footer stays put even when the list scrolls. */
 .side-foot { position: sticky; bottom: -10px; z-index: 2; margin-bottom: -10px; padding-bottom: 10px; background: var(--frame); }
 .side-pulse { display: flex; align-items: center; gap: 9px; width: 100%; margin-top: 8px; padding: 11px 10px 3px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--mut); text-align: left; transition: color 0.12s; }
 .side-pulse:hover { color: var(--fg); }
@@ -1482,7 +1482,7 @@ button.ap-row:hover { background: var(--hover); }
 .side-pulse.warn { color: var(--fg2); }
 .side-pulse.warn .dot { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
 
-/* ---------- Chat: Auslöser einer Automation als Trennlinie ---------- */
+/* ---------- Chat: an automation's trigger as a divider ---------- */
 .msg.trig { align-items: stretch; gap: 8px; margin-top: 8px; }
 .trig-line { display: flex; align-items: center; gap: 10px; width: 100%; font-size: 12px; color: var(--dim); }
 .trig-line > i { flex: 1; min-width: 16px; height: 1px; background: var(--line); }
@@ -1496,7 +1496,7 @@ button.ap-row:hover { background: var(--hover); }
 .trig-line:hover .trig-chip, .trig-line.open .trig-chip { color: var(--fg2); background: var(--sel); }
 .trig-body { align-self: center; width: min(100%, 640px); padding: 10px 14px; border: 1px dashed var(--line2); border-radius: var(--r-card); font-size: 13px; color: var(--mut); white-space: pre-wrap; overflow-wrap: anywhere; animation: rise 0.18s var(--ease); }
 
-/* Direktzugriff oben in der Seitenleiste: Verbindungen, Automationen, Einstellungen als kleine Kacheln. */
+/* Quick access at the top of the sidebar: connections, automations, settings as small tiles. */
 .side-tiles { container-type: inline-size; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .side-tile { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; height: 28px; padding: 0 6px; border-radius: var(--r-ctl); background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--mut); transition: background 0.12s, color 0.12s, box-shadow 0.12s; }
 .side-tile > svg { flex: none; }
@@ -1505,15 +1505,15 @@ button.ap-row:hover { background: var(--hover); }
 .side-tile.on { background: var(--sel); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line2); }
 .side-tile > .dot, .side-tile > .tile-n { position: absolute; top: -4px; right: -4px; }
 .side-tile > .tile-n { min-width: 14px; height: 14px; padding: 0 3px; border-radius: 4px; background: var(--card3); color: var(--fg2); font: 600 9px/14px var(--mono); font-style: normal; text-align: center; }
-/* Schmale Seitenleiste: nur die Symbole, der Name steht im Tooltip. */
+/* Narrow sidebar: only the icons, the name is in the tooltip. */
 @container (max-width: 320px) { .side-tile > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-/* Konto löschen: was weg ist, was bleibt */
+/* Delete account: what is gone, what stays */
 .del-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--fg2); }
 .del-list li { display: flex; align-items: flex-start; gap: 8px; }
 .del-list li .ic { margin-top: 2px; flex: none; color: var(--ok); }
 .del-list li:first-child .ic { color: var(--bad); }
 
-/* Suchfeld auf Listenseiten (Freigaben, Aktivität) */
+/* Search field on list pages (approvals, activity) */
 .pg-search { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 11px; border-radius: 9px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line); color: var(--mut); transition: box-shadow 0.15s; }
 .pg-search:focus-within { box-shadow: inset 0 0 0 1px var(--line2); color: var(--fg2); }
 .pg-search input { flex: 1; min-width: 0; height: 100%; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; font-size: 13.5px !important; color: var(--fg); outline: none; }

@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/members.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/members.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'Admin': 'Admin',
   'Admins': 'Admins',
@@ -12,7 +12,7 @@ const en: Dict = {
   'Gibt den Agenten Aufträge, entscheidet Freigaben und pflegt Wissen und Automationen. Schlüssel und Rechte bleiben tabu.': 'Gives agents tasks, decides approvals, and maintains Knowledge and automations. Keys and permissions are off-limits.',
   'Nur Admins können {what} ändern.': 'Only admins can change {what}.',
   'Du siehst hier, was gerade gilt.': 'You can see what currently applies.',
-  // what-Texte für AdminOnly (aus mehreren Dateien)
+  // what texts for AdminOnly (from several files)
   'den Namen': 'the name',
   'Telegram': 'Telegram',
   'die Ruhezeiten': "the quiet hours",

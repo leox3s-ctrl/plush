@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/runshare.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/runshare.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   "{name} arbeitet gerade und schaut sich den Lauf danach an.": "{name} is busy right now and will look at the run afterwards.",
   "An {name} gegeben.": "Handed to {name}.",

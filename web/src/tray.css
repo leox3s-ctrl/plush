@@ -1,5 +1,5 @@
-/* Menüleisten-Fenster der Desktop-App (/app/tray) im g2-Stil (g2.css). Das Fenster ist durchsichtig,
-   die Karte zeichnet Rand und Ecken selbst. Gleiche Teile wie auf dem iPhone: wartet auf dich, gerade dabei, Eingabefeld. */
+/* Menu bar window of the desktop app (/app/tray) in the g2 style (g2.css). The window is transparent,
+   the card draws its own border and corners. Same parts as on the iPhone: waiting for you, in progress, input field. */
 html.tw-tray, html.tw-tray body, html.tw-tray #root { height: auto; min-height: 0; background: transparent; overflow: hidden; }
 .tr { display: flex; flex-direction: column; max-height: 100vh; overflow-y: auto; overscroll-behavior: contain; font: 13.5px/1.4 var(--ui);
   border-radius: 14px; background: var(--g-bg); color: var(--g-text); border: 1px solid var(--g-line2); }
@@ -7,7 +7,7 @@ html.tw-tray, html.tw-tray body, html.tw-tray #root { height: auto; min-height: 
 .tr > section:first-child { border-top: 0; }
 .tr .grow { flex: 1; min-width: 0; }
 
-/* Kopf: Zeichen, Arbeitsbereich, Server, Zustand */
+/* Header: logo, workspace, server, state */
 .tr-head { flex-direction: row !important; align-items: center; gap: 10px !important; }
 .tr-head .grow { display: flex; flex-direction: column; }
 .tr-head b { font-size: 14px; font-weight: 600; }
@@ -17,7 +17,7 @@ html.tw-tray, html.tw-tray body, html.tw-tray #root { height: auto; min-height: 
 .tr-state.off { color: var(--g-acc); }
 .tr-state.off i { background: var(--g-acc); }
 
-/* Wartet auf dich */
+/* Waiting for you */
 .tr-wait-h { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
 .tr-wait-h i { width: 7px; height: 7px; border-radius: 50%; background: var(--g-acc); }
 .tr-wait-h b { font-weight: 600; color: var(--g-acc); }
@@ -44,7 +44,7 @@ html.tw-tray, html.tw-tray body, html.tw-tray #root { height: auto; min-height: 
 .tr-more:hover { color: var(--g-text); }
 .tr-quiet { margin: 0; font-size: 13px; color: var(--g-mut); }
 
-/* Eingabefeld wie .g2-composer, einzeilig */
+/* Input field like .g2-composer, single line */
 .tr-ask { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; border-radius: 20px; background: var(--g-surf); border: 1px solid var(--g-line); transition: border-color 0.15s; }
 .tr-ask:focus-within { border-color: var(--g-line2); }
 .tr-ask input { flex: 1; min-width: 0; background: none !important; border: 0 !important; box-shadow: none !important; outline: 0; padding: 4px 0; font: 13.5px var(--ui); color: var(--g-text); }
@@ -55,7 +55,7 @@ html.tw-tray, html.tw-tray body, html.tw-tray #root { height: auto; min-height: 
 
 .tr-foot { flex-direction: row !important; align-items: center; gap: 4px !important; padding: 10px 12px !important; }
 
-/* Hinweise ohne Verbindung oder Anmeldung */
+/* Notices without a connection or login */
 .tr-msg { align-items: center; text-align: center; gap: 10px !important; padding: 26px 22px !important; color: var(--g-mut); font-size: 13.5px; }
 .tr-msg b { color: var(--g-text); font-size: 15px; font-weight: 600; }
 .tr-mark { width: 30px; height: 30px; border-radius: 8px; }

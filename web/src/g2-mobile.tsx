@@ -1,8 +1,8 @@
 /**
- * Plush auf dem iPhone (und in jedem schmalen Fenster) im g2-Stil, nach dem Mockup „Plush iPhone · g2“.
- * Am Mac zeigt die Seitenleiste alles auf einmal; dafür fehlt hier der Platz. Darum drei Reiter unten:
- * Chats (Start), Postfach, Team. Profil und Einstellungen liegen hinter dem Bild oben links.
- * Chat, Eingabefeld (mit @, /, Büroklammer, Freigabe im Feld) und Agent-Details sind dieselben Bausteine wie breit.
+ * Plush on the iPhone (and in any narrow window) in g2 style, based on the mockup „Plush iPhone · g2“.
+ * On the Mac the sidebar shows everything at once; there is no room for that here. Hence three tabs at the bottom:
+ * Chats (start), inbox, team. Profile and settings sit behind the picture at the top left.
+ * Chat, input field (with @, /, paper clip, approval in the field) and agent details are the same building blocks as on wide screens.
  */
 import { useUpdateDot } from './update';
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -31,7 +31,7 @@ function Av({ a, look, size }: { a: AgentT; look?: Look; size: number }) {
 }
 const hello = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? t('Guten Morgen') : h >= 11 && h < 18 ? t('Guten Tag') : t('Guten Abend'); };
 const short = (x: string) => plain(x).replace(/\[\[Antworten:[^\]]*\]\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
-/** Uhrzeit heute, sonst Wochentag oder Datum, wie in Nachrichten-Apps. */
+/** Time of day for today, otherwise weekday or date, like in messaging apps. */
 function when(ts: number) {
   const d = new Date(ts), now = new Date();
   if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
@@ -45,7 +45,7 @@ function dayOf(ts: number) {
   return n <= 0 ? t('Heute') : n === 1 ? t('Gestern') : n < 7 ? t('Diese Woche') : t('Früher');
 }
 
-/* ---------------- Reiter unten ---------------- */
+/* ---------------- Tabs at the bottom ---------------- */
 export type MTab = 'chats' | 'postfach' | 'team';
 export function MTabs({ s, tab }: { s: State; tab: MTab }) {
   const seen = useSeen();
@@ -65,7 +65,7 @@ export function MTabs({ s, tab }: { s: State; tab: MTab }) {
   );
 }
 
-/** Kopf der Reiter-Seiten: dein Bild (Profil, Einstellungen) links, Knöpfe rechts, großer Titel darunter. */
+/** Header of the tab pages: your picture (profile, settings) on the left, buttons on the right, large title below. */
 function MHead({ s, onMenu, menu, title, sub, right }: { s: State; onMenu: () => void; menu: boolean; title: string; sub?: ReactNode; right?: ReactNode }) {
   const me = useMe(s);
   const upd = useUpdateDot(s);
@@ -82,13 +82,13 @@ function MHead({ s, onMenu, menu, title, sub, right }: { s: State; onMenu: () =>
   );
 }
 
-/* ---------------- Start: Chats ---------------- */
+/* ---------------- Start: chats ---------------- */
 type Row = { key: string; to: string; title: string; preview: string; ts: number; av: ReactNode; asks: number; unread: number; live: boolean; acts: SwipeAct[] };
 
 function chatRows(s: State, seen: Record<string, number>, gone: (id: string) => boolean, admin: boolean): Row[] {
   const asks = openAsks(s);
   const rows: Row[] = [];
-  // Ein Eintrag pro Agent, wie die Seitenleiste am Mac. Seine Gespräche erreicht man im Chat über den Stift oben rechts.
+  // One entry per agent, like the sidebar on the Mac. Its conversations are reached in the chat via the pencil at the top right.
   for (const a of s.agents) {
     if (gone(a.id)) continue;
     const look = lookOf(s, a);
@@ -97,7 +97,7 @@ function chatRows(s: State, seen: Record<string, number>, gone: (id: string) => 
     const last = [...s.messages].reverse().find((m) => m.agentId === a.id && !m.groupId && m.from !== 'system' && threads.some((t) => t.id === tid(m)));
     const lastThread = last ? threads.find((t) => t.id === tid(last)) : undefined;
     const mine = asks.filter((x) => !x.groupId && x.a.agentId === a.id);
-    // Wartet eine Anfrage, führt der Tipp in das Gespräch, in dem sie steht, sonst ins zuletzt offene.
+    // If a request is waiting, the tap leads into the conversation it is in, otherwise into the last one open.
     const askThread = mine.length ? threads.find((t) => t.id === mine[0].threadId) : undefined;
     const to = askThread ? (askThread.main ? 'a/' + a.id : `a/${a.id}/${askThread.id}`) : agentPath(s, a.id);
     const running = look === 'running';
@@ -145,7 +145,7 @@ export function MHome({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
   const days: [string, Row[]][] = [];
   for (const r of shown) { const d = needle ? t('Treffer') : dayOf(r.ts); const last = days[days.length - 1]; if (last && last[0] === d) last[1].push(r); else days.push([d, [r]]); }
 
-  // Begrüßung sagt in einem Satz, was los ist.
+  // The greeting says in one sentence what is going on.
   const bits: string[] = [];
   if (working.length) bits.push(working.length === 1 ? t('{name} arbeitet', { name: working[0].name }) : t('{n} Agenten arbeiten', { n: working.length }));
   if (asks.length) bits.push(asks.length === 1 ? t('eine Sache wartet auf dich') : t('{n} Sachen warten auf dich', { n: asks.length === 2 ? t('zwei') : asks.length === 3 ? t('drei') : asks.length }));
@@ -229,7 +229,7 @@ export function MHome({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
   );
 }
 
-/* ---------------- Team und Arbeit ---------------- */
+/* ---------------- Team and work ---------------- */
 export function MTeam({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: () => void }) {
   const gone = usePending();
   const chief = s.agents.find((a) => a.isChief);
@@ -298,7 +298,7 @@ export function MTeam({ s, menu, onMenu }: { s: State; menu: boolean; onMenu: ()
   );
 }
 
-/* ---------------- Chat mit einem Agenten ---------------- */
+/* ---------------- Chat with an agent ---------------- */
 function Back({ to = 'chats', label = t('Zurück') }: { to?: string; label?: string }) {
   return <button className="m-back" onClick={() => go(to)} aria-label={label}><Icon n="chevl" size={22} /></button>;
 }
@@ -355,8 +355,8 @@ export function MAgentView({ s, agent, rest }: { s: State; agent: AgentT; rest: 
 }
 
 /**
- * Blatt als echtes Modal: Fokus hinein, alles dahinter inert (auch für VoiceOver nicht erreichbar),
- * Escape schließt, danach Fokus zurück auf den Auslöser.
+ * Sheet as a real modal: focus moves in, everything behind it is inert (also unreachable for VoiceOver),
+ * Escape closes, then focus returns to the trigger.
  */
 function useModal(ref: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
   const closeRef = useRef(close);
@@ -378,7 +378,7 @@ function useModal(ref: RefObject<HTMLElement | null>, open: boolean, close: () =
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/* ---------------- Gruppenchat ---------------- */
+/* ---------------- Group chat ---------------- */
 export function MGroupView({ s, g }: { s: State; g: GroupT }) {
   const [edit, setEdit] = useState(false);
   const n = g.members.filter((m) => s.agents.some((a) => a.id === m.agentId)).length;
@@ -399,8 +399,8 @@ export function MGroupView({ s, g }: { s: State; g: GroupT }) {
   );
 }
 
-/* ---------------- Alle übrigen Seiten (Postfach, Arbeit, Einstellungen …) ---------------- */
-/** Bettet eine bestehende Seite ein. Mit Reiter (Postfach) ohne Zurück, sonst mit Zurück-Pfeil oben links. */
+/* ---------------- All other pages (inbox, work, settings …) ---------------- */
+/** Embeds an existing page. With a tab (inbox) there is no back button, otherwise a back arrow at the top left. */
 export function MPage({ s, tab, back, menu, onMenu, children }: { s: State; tab?: MTab; back?: string; menu: boolean; onMenu: () => void; children: ReactNode }) {
   const me = useMe(s);
   const upd = useUpdateDot(s);
@@ -415,8 +415,8 @@ export function MPage({ s, tab, back, menu, onMenu, children }: { s: State; tab?
   );
 }
 
-/** Zurück-Ziel einer schmalen Seite. Ein Lauf geht dahin zurück, woher man kam (Aufgaben, Chat, Aktivität …);
- *  Unterseiten (eine Wissensseite, ein Einstellungsbereich) zu ihrer Liste; Arbeit gehört zum Team, der Rest zu den Chats. */
+/** Back target of a narrow page. A run goes back to where you came from (tasks, chat, activity …);
+ *  sub-pages (a knowledge page, a settings section) go to their list; work belongs to the team, the rest to the chats. */
 export const backOf = (route: string, arg?: string, sub?: string, prev?: string) => {
   if (route === 'runs') return arg && arg !== 'statistik' ? (prev && !prev.startsWith('runs') ? prev : 'arbeit/laeufe') : 'team';
   if (route === 'arbeit') return arg === 'postfach' ? 'chats' : sub ? 'arbeit/' + arg : 'team';
@@ -426,35 +426,35 @@ export const backOf = (route: string, arg?: string, sub?: string, prev?: string)
 };
 export const tabOf = (route: string, arg?: string): MTab | undefined => (route === 'chats' || route === 'home' ? 'chats' : route === 'team' ? 'team' : route === 'arbeit' && (arg === 'postfach' || arg === 'freigaben') ? 'postfach' : undefined);
 
-/* ---------------- Übergänge zwischen Seiten (wie in iOS) ---------------- */
-/** Art des Seitenwechsels: tiefer hinein schiebt von rechts, zurück schiebt nach rechts weg, zwischen Reitern blendet über. */
+/* ---------------- Transitions between pages (like in iOS) ---------------- */
+/** Kind of page change: going deeper slides in from the right, going back slides away to the right, switching tabs crossfades. */
 export type NavKind = 'push' | 'pop' | 'fade' | null;
 const isTab = (r: string[]) => !r[0] || r[0] === 'chats' || r[0] === 'home' || r[0] === 'team' || (r[0] === 'arbeit' && (r[1] === 'postfach' || r[1] === 'freigaben'));
-/** Seite ohne Blätter und Dialoge: a/<id>/setup ist das Agent-Blatt über demselben Chat. */
+/** Page without sheets and dialogs: a/<id>/setup is the agent sheet over the same chat. */
 const screenOf = (r: string[]) => (r[0] === 'a' ? ['a', r[1], r[2] === 'setup' || r[2] === 'screen' ? '' : r[2] ?? ''].join('/') : r.slice(0, 3).join('/'));
 export function navKind(prev: string[], next: string[]): NavKind {
-  // Dialoge (Agent einstellen, Gruppenchat anlegen) haben eigene Animationen; der erste Sprung von „#/“ auch nicht.
+  // Dialogs (agent settings, creating a group chat) have their own animations; the first jump from „#/“ gets none either.
   if (!prev[0] || next[0] === 'hire' || prev[0] === 'hire' || (next[0] === 'g' && next[1] === 'new') || (prev[0] === 'g' && prev[1] === 'new')) return null;
   if (screenOf(prev) === screenOf(next)) return null;
   const dp = isTab(prev) ? 0 : 1, dn = isTab(next) ? 0 : 1;
   if (dn > dp) return 'push';
   if (dn < dp) return 'pop';
-  // Gleiche Ebene: anderes Gespräch, anderer Agent oder anderer Reiter.
+  // Same level: different conversation, different agent or different tab.
   return 'fade';
 }
 
-/* ---------------- Vom linken Rand zurückwischen (wie in iOS) ---------------- */
-/** Nächster Seitenwechsel ohne View Transition: Das Wischen hat die Seite schon selbst weggeschoben. */
+/* ---------------- Swipe back from the left edge (like in iOS) ---------------- */
+/** Next page change without a view transition: the swipe has already pushed the page away itself. */
 let quiet = false;
 export const takeQuiet = () => { const q = quiet; quiet = false; return q; };
 
 /**
- * Wisch vom linken Rand: Die Seite folgt dem Finger, darunter liegt schon die vorige Seite (leicht versetzt und abgedunkelt,
- * wird beim Ziehen heller). Loslassen nach gut einem Drittel oder mit Schwung führt zurück, sonst federt sie zurück.
- * Die Bewegung läuft direkt am DOM (Refs), damit beim Ziehen nichts neu gerendert wird. Nur transform und opacity
- * ändern sich, das schafft der Compositor ohne Neuzeichnen (filter würde jedes Bild neu malen).
- * routeKey: aktuelle Adresse. Nach dem Zurückwischen bleibt die alte Seite draußen liegen, bis die neue gerendert ist,
- * sonst springt der Chat für einen Moment zurück ins Bild.
+ * Swipe from the left edge: the page follows the finger, the previous page already lies underneath (slightly offset and dimmed,
+ * getting brighter while dragging). Letting go after a good third or with momentum goes back, otherwise it springs back.
+ * The motion runs directly on the DOM (refs), so nothing re-renders while dragging. Only transform and opacity
+ * change, which the compositor handles without repainting (filter would repaint every frame).
+ * routeKey: current address. After swiping back, the old page stays off screen until the new one has rendered,
+ * otherwise the chat jumps back into view for a moment.
  */
 export function useSwipeBack(enabled: boolean, back: string, routeKey: string) {
   const top = useRef<HTMLDivElement>(null);
@@ -463,18 +463,18 @@ export function useSwipeBack(enabled: boolean, back: string, routeKey: string) {
   const live = useRef({ enabled, back });
   live.current = { enabled, back };
   const leaving = useRef(false);
-  // Zeigen und Verstecken der Unterlage läuft direkt über Klassen, nicht über React-State: Sonst zeichnete schon
-  // das Aufsetzen des Fingers die ganze App neu.
+  // Showing and hiding the underlay runs directly through classes, not React state: otherwise just
+  // touching down with a finger would redraw the whole app.
   const setShown = (on: boolean) => {
     if (on) nodes.current = [top.current, under.current, shade.current];
     const [t, u] = on ? [top.current, under.current] : nodes.current;
     t?.classList.toggle('dragging', on); u?.classList.toggle('show', on);
   };
   const clear = (el: HTMLElement | null) => { if (el) { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; } };
-  // Die Knoten vom Beginn der Geste merken: Nach dem Zurückwischen ist die Unterlage die Seite selbst und hängt nicht mehr an under.
+  // Remember the nodes from the start of the gesture: after swiping back the underlay is the page itself and no longer hangs on under.
   const nodes = useRef<(HTMLElement | null)[]>([]);
   const clearTop = () => { for (const el of [top.current, under.current, shade.current, ...nodes.current]) clear(el); };
-  // Neue Seite ist da: alte Verschiebung weg und die Unterlage abbauen, noch bevor der Browser malt.
+  // New page is here: drop the old offset and tear down the underlay before the browser paints.
   useLayoutEffect(() => {
     if (!leaving.current) return;
     leaving.current = false;
@@ -494,12 +494,12 @@ export function useSwipeBack(enabled: boolean, back: string, routeKey: string) {
     const start = (e: TouchEvent) => {
       x0 = -1;
       if (busy || !live.current.enabled || e.touches.length !== 1) return;
-      // Offene Blätter und Dialoge haben Vorrang.
+      // Open sheets and dialogs take priority.
       if (document.querySelector('.m-sheet-veil, .convo-veil, .sheet-veil, .hd-veil, .g2-palette, .wsm')) return;
       const t = e.touches[0];
       if (t.clientX > 24) return;
       x0 = t.clientX; y0 = t.clientY; dx = 0; on = false; lastX = x0; lastT = e.timeStamp; v = 0;
-      // Die Seite darunter schon beim Aufsetzen bauen, nicht erst beim ersten Ziehen: Das Rendern kostet sonst die ersten Bilder.
+      // Build the page underneath on touch-down, not on the first drag: otherwise rendering costs the first frames.
       setShown(true);
     };
     const move = (e: TouchEvent) => {
@@ -515,13 +515,13 @@ export function useSwipeBack(enabled: boolean, back: string, routeKey: string) {
       const dt = e.timeStamp - lastT;
       if (dt > 0) v = (t.clientX - lastX) / dt;
       lastX = t.clientX; lastT = e.timeStamp;
-      // Ein Bild pro Frame, egal wie viele Touch-Ereignisse kommen.
+      // One frame per animation frame, no matter how many touch events come in.
       if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(dx, false); });
     };
     const end = () => {
       if (x0 < 0) return;
       x0 = -1;
-      // Ein noch ausstehendes Bild würde sonst die Loslass-Animation überschreiben.
+      // Otherwise a pending frame would overwrite the release animation.
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       if (!on) { setShown(false); return; }
       on = false;
@@ -536,11 +536,11 @@ export function useSwipeBack(enabled: boolean, back: string, routeKey: string) {
         el?.removeEventListener('transitionend', onEnd);
         busy = false;
         if (back_) {
-          // Alte Seite bleibt außerhalb des Bildschirms, bis die neue Adresse gerendert ist (useLayoutEffect oben).
+          // The old page stays off screen until the new address has rendered (useLayoutEffect above).
           leaving.current = true;
           quiet = true;
           go(live.current.back);
-          // Falls sich die Adresse doch nicht ändert: nicht für immer verschoben lassen.
+          // In case the address doesn't change after all: don't leave it shifted forever.
           setTimeout(() => { if (leaving.current) { leaving.current = false; quiet = false; clearTop(); setShown(false); } }, 600);
         } else { clearTop(); setShown(false); }
       };
@@ -557,14 +557,14 @@ export function useSwipeBack(enabled: boolean, back: string, routeKey: string) {
   return { top, under, shade };
 }
 
-/* ---------------- Zeile seitlich wischen (wie in iOS-Mail) ---------------- */
+/* ---------------- Swipe a row sideways (like in iOS Mail) ---------------- */
 export type SwipeAct = { label: string; icon: string; tone?: 'bad' | 'acc'; run: () => void };
-/** Es ist immer höchstens eine Zeile offen. */
+/** At most one row is open at a time. */
 let closeOpen: (() => void) | null = null;
 
 /**
- * Nach links wischen zeigt die Aktionen rechts, ganz durchwischen führt die letzte (rote) direkt aus.
- * Antippen einer offenen Zeile schließt sie nur. Bewegung direkt am DOM, damit beim Ziehen nichts neu rendert.
+ * Swiping left reveals the actions on the right, swiping all the way runs the last (red) one directly.
+ * Tapping an open row only closes it. Motion runs directly on the DOM so nothing re-renders while dragging.
  */
 export function SwipeRow({ acts, children }: { acts: SwipeAct[]; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
@@ -582,12 +582,12 @@ export function SwipeRow({ acts, children }: { acts: SwipeAct[]; children: React
       f.style.transition = anim ? 'transform 0.28s cubic-bezier(0.32, 0.72, 0, 1)' : 'none';
       f.style.transform = x ? `translate3d(${x}px, 0, 0)` : '';
       el.classList.toggle('swiping', x !== 0);
-      // Ganz durchgewischt: die rote Aktion wächst über die ganze Breite.
+      // Swiped all the way: the red action grows across the full width.
       el.classList.toggle('full', -x > el.offsetWidth * 0.62);
     };
     const close = () => { open.current = false; set(0, true); if (closeOpen === close) closeOpen = null; };
     const start = (e: TouchEvent) => {
-      if (e.touches.length !== 1 || e.touches[0].clientX < 24) { x0 = -1; return; } // Rand gehört dem Zurückwischen
+      if (e.touches.length !== 1 || e.touches[0].clientX < 24) { x0 = -1; return; } // The edge belongs to swipe-back
       if (closeOpen && closeOpen !== close) closeOpen();
       x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; on = false; base = open.current ? -reveal() : 0;
     };
@@ -602,7 +602,7 @@ export function SwipeRow({ acts, children }: { acts: SwipeAct[]; children: React
       }
       e.preventDefault();
       let x = Math.min(0, base + dx);
-      // Über die Aktionen hinaus gebremst, außer man zieht weit (Durchwischen).
+      // Damped beyond the actions, unless you pull far (full swipe).
       const r = reveal();
       if (-x > r && -x < el.offsetWidth * 0.5) x = -(r + (-x - r) * 0.6);
       requestAnimationFrame(() => set(x, false));
@@ -621,7 +621,7 @@ export function SwipeRow({ acts, children }: { acts: SwipeAct[]; children: React
       }
       if (-x > r / 2) { open.current = true; set(-r, true); closeOpen = close; } else close();
     };
-    // Klick auf eine offene Zeile schließt sie, statt den Chat zu öffnen.
+    // A click on an open row closes it instead of opening the chat.
     const click = (e: MouseEvent) => { if (open.current && f.contains(e.target as Node)) { e.preventDefault(); e.stopPropagation(); close(); } };
     el.addEventListener('touchstart', start, { passive: true });
     el.addEventListener('touchmove', move, { passive: false });
@@ -645,7 +645,7 @@ export function SwipeRow({ acts, children }: { acts: SwipeAct[]; children: React
   );
 }
 
-/** Wischaktionen für einen Agenten: Anheften und Entlassen (mit Rückgängig). Koordination und Nicht-Admins: nichts. */
+/** Swipe actions for an agent: pin and dismiss (with undo). Coordination and non-admins: nothing. */
 export function agentActs(a: AgentT, admin: boolean): SwipeAct[] {
   if (a.isChief || !admin) return [];
   return [

@@ -1,18 +1,18 @@
 /**
- * Claude mit Plush verbinden: ein MCP-Server unter /api/mcp (Streamable HTTP, zustandslos, Antworten als JSON).
+ * Connect Claude to Plush: an MCP server at /api/mcp (Streamable HTTP, stateless, responses as JSON).
  *
- * Anmeldung per OAuth 2.1 wie von der MCP-Spezifikation verlangt, damit claude.ai, die Claude-App und Claude Code
- * ihn als eigenen Konnektor einbinden können:
- * - /.well-known/oauth-protected-resource(/api/mcp) und /.well-known/oauth-authorization-server beschreiben den Weg.
- * - POST /api/mcp/register: dynamische Registrierung. Speichert nichts; erlaubt sind nur Rückwege zu Claude
- *   (claude.ai, claude.com) und zu Programmen auf dem eigenen Rechner (localhost), siehe allowedRedirect().
- * - /oauth/authorize ist eine Seite der Oberfläche (web/src/claude.tsx): Man meldet sich wie gewohnt an und
- *   erlaubt den Zugriff. Die Seite holt dann über POST /api/mcp/authorize (angemeldet) einen Einmal-Code.
- * - POST /api/mcp/token tauscht Code (mit PKCE) bzw. Refresh-Token gegen ein Zugangs-Token.
+ * Sign-in via OAuth 2.1 as the MCP specification requires, so claude.ai, the Claude app and Claude Code
+ * can add it as a custom connector:
+ * - /.well-known/oauth-protected-resource(/api/mcp) and /.well-known/oauth-authorization-server describe the way.
+ * - POST /api/mcp/register: dynamic registration. Stores nothing; only redirects back to Claude
+ *   (claude.ai, claude.com) and to programs on your own machine (localhost) are allowed, see allowedRedirect().
+ * - /oauth/authorize is a page of the UI (web/src/claude.tsx): you sign in as usual and
+ *   allow access. The page then fetches a one-time code via POST /api/mcp/authorize (signed in).
+ * - POST /api/mcp/token exchanges a code (with PKCE) or refresh token for an access token.
  *
- * Codes und Tokens tragen die Team-Kennung vorn (tenant.ts), damit das Gateway sie ohne Supabase-Anmeldung dem
- * richtigen Team zuordnet. Gespeichert werden nur SHA-256-Hashes (db.mcpGrants). Claude handelt immer als das
- * Mitglied, das den Zugriff erlaubt hat, mit dessen Rechten. Getrennt wird unter Einstellungen → Claude verbinden.
+ * Codes and tokens carry the team ID at the front (tenant.ts), so the gateway can route them to the right team
+ * without a Supabase sign-in. Only SHA-256 hashes are stored (db.mcpGrants). Claude always acts as the
+ * member who allowed access, with that member's rights. Disconnect under Einstellungen → Claude verbinden.
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Context, Hono } from 'hono';
@@ -35,9 +35,9 @@ const fresh = (kind: string) => scoped(`${kind}_${randomBytes(32).toString('base
 const origin = (c: Context) => originOf(c.req.url, (n) => c.req.header(n));
 const grants = () => (db.mcpGrants ??= []);
 
-/* ---------------- Rückwege ---------------- */
+/* ---------------- Redirects ---------------- */
 const EXTRA_HOSTS = (process.env.TEAMWERK_MCP_REDIRECT_HOSTS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-/** Nur Claude selbst und Programme auf dem eigenen Rechner. Sonst könnte eine fremde Seite sich als „Claude“ ausgeben. */
+/** Only Claude itself and programs on your own machine. Otherwise a foreign site could pose as "Claude". */
 export function allowedRedirect(uri: string): boolean {
   let u: URL;
   try { u = new URL(uri); } catch { return false; }
@@ -46,7 +46,7 @@ export function allowedRedirect(uri: string): boolean {
   if (u.protocol !== 'https:') return false;
   return ['claude.ai', 'claude.com'].includes(u.hostname) || EXTRA_HOSTS.includes(u.hostname);
 }
-/** Name für die Zustimmungsseite und die Liste der Verbindungen. */
+/** Name for the consent page and the list of connections. */
 export function clientLabel(redirectUri: string, name?: string): string {
   try {
     const h = new URL(redirectUri).hostname;
@@ -56,25 +56,25 @@ export function clientLabel(redirectUri: string, name?: string): string {
   } catch { return tr('Unbekannt'); }
 }
 
-/* ---------------- Codes (nur im Speicher, 5 Minuten, einmal) ---------------- */
+/* ---------------- Codes (memory only, 5 minutes, single use) ---------------- */
 type Code = { memberId: string; clientId: string; redirectUri: string; challenge: string; client: string; exp: number };
 const codes = new Map<string, Code>();
 const sweep = () => { const now = Date.now(); for (const [k, v] of codes) if (v.exp < now) codes.delete(k); };
 const unscope = (s: string) => (TENANT && s.startsWith(TENANT + '.') ? s.slice(TENANT.length + 1) : s);
 
-/** Mitglied hinter einem Zugangs-Token. undefined = ungültig. Ohne Anmeldung (lokal) gibt es kein Mitglied, dann null. */
+/** Member behind an access token. undefined = invalid. Without sign-in (local) there is no member, then null. */
 function grantFor(token: string): { g: McpGrant; m: Member | null } | undefined {
   const h = hash(token);
   const now = Date.now();
   const g = grants().find((x) => sameHash(x.access, h));
   if (!g || g.accessExp < now) return undefined;
   const m = db.members.find((x) => x.id === g.memberId) ?? null;
-  if (authOn && !m) return undefined; // Aus dem Team entfernt.
+  if (authOn && !m) return undefined; // Removed from the team.
   if (!g.lastUsedAt || now - g.lastUsedAt > 5 * 60_000) { g.lastUsedAt = now; save(); }
   return { g, m };
 }
 
-/* ---------------- Werkzeuge ---------------- */
+/* ---------------- Tools ---------------- */
 type Args = Record<string, unknown>;
 type Tool = { name: string; title: string; description: string; inputSchema: object; readOnly?: boolean; destructive?: boolean; run: (a: Args) => Promise<string> | string };
 class UserError extends Error {}
@@ -82,7 +82,7 @@ class UserError extends Error {}
 const str = (v: unknown, max = 8000) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const when = (ts: number) => new Date(ts).toLocaleString('de-DE', { timeZone: process.env.TZ || 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const by = () => `${actor()?.name ?? 'Du'} über Claude`; // m.by bleibt deutsch
+const by = () => `${actor()?.name ?? 'Du'} über Claude`; // m.by stays German
 
 function findAgent(ref: unknown) {
   const r = str(ref, 200).toLowerCase();
@@ -123,7 +123,7 @@ function inboxLine(a: (typeof db.approvals)[number]) {
   return parts.join('\n');
 }
 
-/** Wartet, bis der Lauf nicht mehr arbeitet oder die Zeit um ist. */
+/** Waits until the run is no longer working or the time is up. */
 async function settle(find: () => Run | undefined, ms: number): Promise<Run | undefined> {
   const until = Date.now() + ms;
   let r = find();
@@ -317,7 +317,7 @@ const err = (id: Rpc['id'], code: number, message: string) => ({ jsonrpc: '2.0',
 async function handle(msg: Rpc): Promise<object | null> {
   if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return err(msg?.id, -32600, 'Ungültige Anfrage');
   const isNote = msg.id === undefined || msg.id === null;
-  if (isNote) return null; // notifications/initialized, cancelled …: nichts zu tun.
+  if (isNote) return null; // notifications/initialized, cancelled …: nothing to do.
   switch (msg.method) {
     case 'initialize': {
       const want = String(msg.params?.protocolVersion ?? '');
@@ -355,7 +355,7 @@ const noStore = { 'cache-control': 'no-store' };
 const metaUrl = (c: Context) => `${origin(c)}/.well-known/oauth-protected-resource/api/mcp`;
 const oauthErr = (c: Context, error: string, description: string, status: 400 | 401 = 400) => c.json({ error, error_description: description }, status, noStore);
 
-/** Routen auf der App (außerhalb von /api: Metadaten) und auf der API (/api/mcp…). */
+/** Routes on the app (outside /api: metadata) and on the API (/api/mcp…). */
 export function mountMcp(app: Hono, api: Hono) {
   const resourceMeta = (c: Context) => c.json({
     resource: `${origin(c)}/api/mcp`, authorization_servers: [origin(c)], scopes_supported: [SCOPE],
@@ -375,7 +375,7 @@ export function mountMcp(app: Hono, api: Hono) {
   app.get('/.well-known/oauth-authorization-server/api/mcp', serverMeta);
   app.get('/.well-known/openid-configuration', serverMeta);
 
-  // Dynamische Registrierung: nichts speichern, nur den Rückweg prüfen.
+  // Dynamic registration: store nothing, only check the redirect.
   api.post('/mcp/register', async (c) => {
     const b = await c.req.json().catch(() => null);
     const uris = Array.isArray(b?.redirect_uris) ? b.redirect_uris.map(String) : [];
@@ -389,7 +389,7 @@ export function mountMcp(app: Hono, api: Hono) {
     }, 201, noStore);
   });
 
-  // Die Zustimmungsseite (angemeldet) holt hier den Code.
+  // The consent page (signed in) fetches the code here.
   api.post('/mcp/authorize', async (c) => {
     const b = await c.req.json().catch(() => ({}));
     const redirectUri = String(b.redirect_uri ?? '');
@@ -448,7 +448,7 @@ export function mountMcp(app: Hono, api: Hono) {
     return oauthErr(c, 'unsupported_grant_type', 'Nur authorization_code und refresh_token.');
   });
 
-  // Eigene Verbindungen ansehen und trennen (Einstellungen → Claude verbinden). Admins sehen alle im Team.
+  // View and disconnect your own connections (Einstellungen → Claude verbinden). Admins see all in the team.
   api.get('/mcp/grants', (c) => {
     const me = actor()?.id ?? '';
     const list = grants().filter((g) => isAdmin() || g.memberId === me).filter((g) => g.refreshExp > Date.now());
@@ -463,7 +463,7 @@ export function mountMcp(app: Hono, api: Hono) {
     return c.json({ ok: true });
   });
 
-  // Der MCP-Endpunkt selbst.
+  // The MCP endpoint itself.
   const challenge = (c: Context, why: string) => {
     c.header('WWW-Authenticate', `Bearer resource_metadata="${metaUrl(c)}"${why ? `, error="invalid_token", error_description="${why}"` : ''}`);
     return c.json({ error: why || 'Anmeldung nötig.' }, 401, noStore);

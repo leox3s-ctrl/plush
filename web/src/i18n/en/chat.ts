@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/chat.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/chat.tsx. Key = the German text exactly as in the code. */
 const en: Dict = {
   'Kopiert.': 'Copied.',
   'Kopieren hat nicht geklappt.': "Couldn't copy.",

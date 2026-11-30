@@ -1,31 +1,31 @@
-/* Das offene Gespräch in der Seitenleiste: farbig hinterlegt mit Kante in der Agentenfarbe, nicht nur ein Punkt. */
+/* The open conversation in the sidebar: tinted background with an edge in the agent colour, not just a dot. */
 .ttree .thr.on { background: linear-gradient(90deg, color-mix(in srgb, var(--c, var(--fg)) 18%, transparent), color-mix(in srgb, var(--c, var(--fg)) 5%, transparent) 90%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--fg)) 16%, transparent); }
 .ttree .thr.on:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--c, var(--fg)) 24%, transparent), color-mix(in srgb, var(--c, var(--fg)) 8%, transparent) 90%); }
 .ttree .thr.on::after { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; border-radius: 0 2px 2px 0; background: var(--c, var(--fg)); animation: fade 0.2s var(--ease); }
 .ttree .thr.on .thr-main small { color: var(--mut); }
-/* Ist ein Gesprächsbaum offen, trägt das Gespräch die Markierung; der Agent darüber bleibt nur leicht getönt. */
+/* When a conversation tree is open, the conversation carries the highlight; the agent above stays only lightly tinted. */
 .agent-row.tint:has(+ .ttree) .agent.on { background: color-mix(in srgb, var(--c) 9%, transparent); }
 .agent-row.tint:has(+ .ttree) .agent.on::before { opacity: 0.45; }
-/* Die Koordination: offene Karte bekommt dieselbe Hinterlegung wie ein offener Agent. */
+/* The coordinator: an open card gets the same background as an open agent. */
 .chief-card.on .cc-main { background: color-mix(in srgb, var(--fg) 7%, transparent); }
 
-/* Kopieren als Icon unter jeder Nachricht, eigene und Antworten der Agenten. */
+/* Copy as an icon below every message, your own and the agents' replies. */
 .meta .msg-copy { display: inline-grid; place-items: center; width: 24px; height: 22px; margin-left: -4px; border-radius: 6px; color: var(--mut); text-decoration: none; transition: color 0.12s, background 0.12s; }
 .meta .msg-copy:hover { color: var(--fg); background: var(--hover); }
 .meta .msg-copy.done { color: var(--ok, var(--fg)); }
 .msg.me > .meta { padding: 0 2px 0 0; justify-content: flex-end; }
 .msg.me > .meta .msg-copy { margin: 0 -4px 0 0; }
 
-/* ---------- Hover über Nachrichten: leise Fläche mit Luft, Aktionen blenden weich ein ---------- */
+/* ---------- Hover over messages: quiet surface with some room, actions fade in softly ---------- */
 .msg[data-mid] { position: relative; isolation: isolate; }
-/* .agent (Agenten-Zeile in der Seitenleiste, styles.css) trifft auch .msg.agent: grauer Kasten beim Überfahren und
-   Innenabstand rechts. Für Nachrichten zurücknehmen. */
+/* .agent (agent row in the sidebar, styles.css) also matches .msg.agent: grey box on hover and
+   right padding. Undo that for messages. */
 .msgs .msg.agent { padding-right: 0; border-radius: 0; }
 .msgs .msg.agent:hover { background: transparent; }
-/* Statt Kasten: ein Hauch der Agentenfarbe, der nach rechts ausläuft, mit feiner Kante links. Die Fläche liegt
-   hinter der Nachricht und ragt etwas über sie hinaus, damit nichts verrutscht. */
+/* Instead of a box: a hint of the agent colour that fades out to the right, with a fine edge on the left. The surface sits
+   behind the message and extends a little beyond it, so nothing shifts. */
 .msg[data-reply]:not(.me)::after { content: ''; position: absolute; inset: -8px -16px -4px -14px; border-radius: 4px 14px 14px 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--c, var(--g-text, #fff)) 9%, transparent), color-mix(in srgb, var(--c, var(--g-text, #fff)) 2.5%, transparent) 55%, transparent); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--c, var(--g-text, #fff)) 55%, transparent); opacity: 0; transition: opacity 0.25s ease; pointer-events: none; z-index: -1; }
-/* Agenten-Nachrichten haben oben und unten schon 7 px Innenabstand (aus .agent). */
+/* Agent messages already have 7 px padding top and bottom (from .agent). */
 .msgs .msg.agent[data-reply]::after { top: -2px; bottom: 2px; }
 @media (hover: hover) { .msg[data-reply]:not(.me):hover::after { opacity: 1; } }
 .msgs .meta { transform: translateY(-2px); transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -34,21 +34,21 @@
 .meta .msg-copy:active { transform: scale(0.9); }
 .meta .msg-copy { transition: color 0.15s, background-color 0.15s, transform 0.1s; }
 
-/* Zitierte Nachricht springt ins Bild und leuchtet kurz auf. */
+/* A quoted message jumps into view and lights up briefly. */
 .msg.flash::after { opacity: 1 !important; background: var(--g-acc-soft, color-mix(in srgb, var(--signal) 14%, transparent)) !important; animation: msg-flash 1.6s ease forwards; }
 .msg.me.flash > .bub { animation: bub-flash 1.6s ease; }
 .msg.me.flash::after { content: ''; position: absolute; inset: -6px -10px; border-radius: 16px; z-index: -1; pointer-events: none; }
 @keyframes msg-flash { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes bub-flash { 0%, 35% { box-shadow: 0 0 0 2px var(--g-acc, var(--signal)); } 100% { box-shadow: 0 0 0 2px transparent; } }
 
-/* ---------- Antworten ---------- */
-/* Zitat über der eigenen Blase. */
+/* ---------- Replies ---------- */
+/* Quote above your own bubble. */
 .msg-quote { display: grid; gap: 1px; max-width: min(75%, 520px); padding: 6px 12px 6px 11px; border-radius: 12px; background: color-mix(in srgb, var(--g-surf2, var(--card)) 55%, transparent); box-shadow: inset 2px 0 0 var(--g-acc, var(--signal)); text-align: left; font-size: 12.5px; line-height: 1.35; color: var(--g-mut, var(--mut)); transition: background-color 0.15s; margin-bottom: -2px; }
 .msg-quote:hover { background: var(--g-surf2, var(--card2)); }
 .msg-quote b { font-weight: 600; color: var(--g-acc, var(--signal-hi)); font-size: 12px; }
 .msg-quote span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 
-/* Leiste über dem Eingabefeld, solange eine Antwort vorbereitet ist. */
+/* Bar above the input field while a reply is being prepared. */
 .reply-bar { display: flex; align-items: center; gap: 10px; margin: 2px 2px 6px; padding: 7px 8px 7px 10px; border-radius: 12px; background: var(--g-surf2, var(--card2)); box-shadow: inset 2px 0 0 var(--g-acc, var(--signal)); animation: rb-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .reply-bar .rb-ic { color: var(--g-acc, var(--signal)); display: grid; place-items: center; flex: none; }
 .reply-bar .rb-tx { flex: 1; min-width: 0; display: grid; gap: 1px; line-height: 1.3; }
@@ -58,11 +58,11 @@
 .reply-bar .rb-x:hover { background: var(--g-hover, var(--hover)); color: var(--g-text, var(--fg)); }
 @keyframes rb-in { from { opacity: 0; transform: translateY(6px); } }
 
-/* Wischen zum Antworten (Handy): Pfeil links neben der Nachricht wird mit dem Finger sichtbar. */
+/* Swipe to reply (phone): an arrow left of the message becomes visible with the finger. */
 .msg[data-reply] { transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15); touch-action: pan-y; }
-/* Die verschobene Nachricht soll keinen waagerechten Scrollbalken auslösen. */
+/* The shifted message shouldn't cause a horizontal scrollbar. */
 .msgs { overflow-x: hidden; }
-/* Das Einblenden (glut-in, fill both) hielte sonst transform fest und die Nachricht ließe sich nicht verschieben. */
+/* Otherwise the fade-in (glut-in, fill both) would hold on to transform and the message couldn't be moved. */
 :root .msgs .msg[data-reply] { animation-fill-mode: backwards; }
 .msg[data-reply].swiping { transition: none; }
 .msg[data-reply].swiping::after { opacity: 0 !important; }

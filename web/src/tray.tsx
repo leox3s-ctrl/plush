@@ -1,7 +1,7 @@
 /**
- * Menüleisten-Fenster der Desktop-App unter /app/tray. Läuft versteckt weiter, solange die App offen ist:
- * Es hält die Live-Verbindung, setzt die Zahl neben dem Menüleisten-Symbol und schickt Mitteilungen.
- * Anmeldung teilt es mit dem Hauptfenster (gleiche Adresse, gleicher Speicher).
+ * Menu bar window of the desktop app under /app/tray. Keeps running hidden as long as the app is open:
+ * it holds the live connection, sets the number next to the menu bar icon and sends notifications.
+ * It shares the login with the main window (same address, same storage).
  */
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { boot, call, currentStep, useDenied, useLiveText, useOffline, useStore, type State } from './api';
@@ -17,7 +17,7 @@ import './tray.css';
 
 const openMain = (route?: string) => desk('open_main', { route: route ?? null });
 
-/** Meldet der App die Höhe, damit das Fenster genau so groß ist wie der Inhalt. */
+/** Reports the height to the app, so the window is exactly as big as its content. */
 function useFit(ref: React.RefObject<HTMLElement>) {
   useLayoutEffect(() => {
     const el = ref.current;
@@ -44,7 +44,7 @@ export function TrayRoot() {
   const denied = useDenied();
   const signedIn = !authEnabled || !!a.session;
   useEffect(() => { if (signedIn) boot(); }, [signedIn]);
-  // Die Anmeldung passiert im Hauptfenster. Danach liegt die Sitzung im gemeinsamen Speicher: beim nächsten Öffnen neu laden.
+  // Login happens in the main window. Afterwards the session is in the shared storage: reload on the next open.
   useEffect(() => {
     if (signedIn) return;
     const f = () => location.reload();
@@ -131,7 +131,7 @@ function Tray() {
   );
 }
 
-/** Auftrag an die Teamleitung, mit @Name an jemand anderen. */
+/** Task for the team lead, or for someone else with @Name. */
 function Ask({ s, onSent }: { s: State; onSent: (t: string) => void }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -157,7 +157,7 @@ function Ask({ s, onSent }: { s: State; onSent: (t: string) => void }) {
   );
 }
 
-/** Mitlaufender Text, falls der Agent noch keinen Schritt gemeldet hat. Eigenes Abo, damit nicht das ganze Fenster pro Stück neu zeichnet. */
+/** Streaming text in case the agent has not reported a step yet. Its own subscription, so the whole window doesn't redraw for every piece. */
 function TrayLive({ id }: { id: string }) {
   const live = useLiveText(id);
   return <>{live?.slice(0, 80) || t('arbeitet …')}</>;

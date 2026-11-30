@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/install-page.tsx (/install). */
+/** English for web/src/install-page.tsx (/install). */
 const en: Dict = {
   'Bei Freigaben klingelt dein Handy, über dein Twilio-Konto': 'Your phone rings when an approval waits, through your Twilio account',
   'Jede Karte führt zu einer Anleitung Schritt für Schritt.': 'Each card opens a step-by-step guide.',

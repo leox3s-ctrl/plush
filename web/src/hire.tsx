@@ -4,7 +4,7 @@ import { Bot, Icon, TEMPLATES, shapeOf, fitPop } from './ui';
 import { go, act, calm, toast } from './bus';
 import { t } from './i18n';
 
-/* Einstellungsgespräch: describe the job in a sentence, the new colleague takes shape while you type,
+/* Hiring interview: describe the job in a sentence, the new colleague takes shape while you type,
    Plush drafts a job profile you can still edit, and a stamp seals the hire. */
 
 type Kind = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
@@ -35,7 +35,7 @@ const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.char
 /** A free colour for the newcomer, chosen from the text so it stays put while you type. */
 const colorFor = (seed: string, taken: string[]) => { const free = COLORS.filter((c) => !taken.includes(c)); const pool = free.length ? free : COLORS; return pool[hash(seed) % pool.length]; };
 
-/** team: aus #/hire/<Team>, steht dann im Stellenprofil schon drin. */
+/** team: from #/hire/<Team>, then it is already filled in in the job profile. */
 export function HireDialog({ s, close, team }: { s: State; close: () => void; team?: string }) {
   const [text, setText] = useState('');
   const [name, setName] = useState('');
@@ -93,7 +93,7 @@ export function HireDialog({ s, close, team }: { s: State; close: () => void; te
     });
   };
 
-  /** Schützt vor Doppelklicks: jeder Klick würde sonst einen weiteren Agenten anlegen. */
+  /** Guards against double clicks: each click would otherwise create another agent. */
   const [hiring, setHiring] = useState(false);
   const hire = async (t: Partial<AgentT> & { name: string }, prompt?: string) => {
     if (hiring) return;

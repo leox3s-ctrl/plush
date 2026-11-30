@@ -5,10 +5,10 @@ import { go, act } from './bus';
 import './quick.css';
 import { t } from './i18n';
 
-/** Ein Ziel für die Schnell-Eingabe: ein Gespräch mit einem Agenten oder ein Gruppenchat. */
+/** A target for quick input: a conversation with an agent or a group chat. */
 type Target = { key: string; to: string; label: string; sub: string; agent?: AgentT; agentId?: string; threadId?: string; groupId?: string };
 
-/** Die Chats, in die du zuletzt geschrieben hast, neueste zuerst. Ohne Verlauf: das Hauptgespräch der Koordination. */
+/** The chats you last wrote in, newest first. Without history: the coordination's main conversation. */
 export function recentChats(s: State, max = 5): Target[] {
   const out: Target[] = [];
   const seen = new Set<string>();
@@ -35,8 +35,8 @@ export function recentChats(s: State, max = 5): Target[] {
   return out;
 }
 
-/** Schnell-Eingabe wie eine Befehlspalette: tippen, Enter, und der Text geht in den zuletzt benutzten Chat.
-    Mit ↑ und ↓ wählst du einen anderen der letzten Chats. */
+/** Quick input like a command palette: type, Enter, and the text goes to the chat you used last.
+    Use ↑ and ↓ to pick another of the recent chats. */
 export function QuickSend({ s, close }: { s: State; close: () => void }) {
   const [text, setText] = useState('');
   const [i, setI] = useState(0);

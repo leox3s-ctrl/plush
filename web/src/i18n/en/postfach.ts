@@ -1,6 +1,6 @@
 import type { Dict } from "../core";
 
-/** Englisch für web/src/postfach.tsx. Schlüssel = deutscher Text genau wie im Code. */
+/** English for web/src/postfach.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
   'Werkzeug': 'Tool',
   'Freigabe': 'Approval',

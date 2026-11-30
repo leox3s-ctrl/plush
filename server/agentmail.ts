@@ -8,19 +8,19 @@ import { TENANT } from './tenant.ts';
 import { t } from './i18n/index.ts';
 
 /**
- * Eigene E-Mail-Adresse für jeden Agenten (lisa@agents.example.de), über Resend.
+ * An e-mail address of its own for every agent (lisa@agents.example.de), via Resend.
  *
- * Eingang: Resend nimmt jede Mail an die Domain an und ruft POST /api/mail/inbound auf (signiert per Svix).
- * Plush ordnet sie nach Empfänger einem Agenten zu, holt Text und Anhänge per API und weckt den Agenten
- * in einem eigenen Gespräch pro Mail-Verlauf (wie Telegram und LinkedIn).
- * Ausgang: Werkzeug senden, immer mit Freigabe-Karte (wie send bei IMAP-Postfächern).
+ * Inbound: Resend accepts every mail to the domain and calls POST /api/mail/inbound (signed via Svix).
+ * Plush assigns it to an agent by recipient, fetches text and attachments via the API and wakes the agent
+ * in a separate conversation per mail thread (like Telegram and LinkedIn).
+ * Outbound: the send tool, always with an approval card (like send for IMAP mailboxes).
  *
- * Eingerichtet ist das nur mit allen drei Werten in der Env: RESEND_API_KEY, AGENT_MAIL_DOMAIN, RESEND_WEBHOOK_SECRET.
+ * This is only set up when all three values are in the env: RESEND_API_KEY, AGENT_MAIL_DOMAIN, RESEND_WEBHOOK_SECRET.
  *
- * Mehrere Teams (server/gateway.ts) teilen sich die Domain: Das Haupt-Team hat lisa@domain, jedes weitere Team
- * ein Kürzel aus seinem Firmennamen, lisa.baeckerei-mayer@domain (settings.mailTeam). Das Gateway liest die
- * Adressen aus den Datenbanken der Teams und reicht jede eingehende Mail an das Team weiter, dem sie gehört.
- * Die Mails liegen in DATA/agentmail.json, nicht in db.json, damit der große Text nicht bei jedem save mitgeschrieben wird.
+ * Several teams (server/gateway.ts) share the domain: the main team has lisa@domain, every additional team
+ * gets a short code from its company name, lisa.baeckerei-mayer@domain (settings.mailTeam). The gateway reads the
+ * addresses from the teams' databases and passes every incoming mail on to the team it belongs to.
+ * The mails live in DATA/agentmail.json, not in db.json, so the large text is not written along with every save.
  */
 
 const cfg = () => ({
@@ -30,7 +30,7 @@ const cfg = () => ({
 });
 export const agentMailOn = () => { const c = cfg(); return !!(c.key && c.domain && c.secret); };
 export const agentMailDomain = () => (agentMailOn() ? cfg().domain : undefined);
-/** Was hinter dem Teil vor dem @ steht: „@domain“ im Haupt-Team, „.kuerzel@domain“ in weiteren Teams. Leer = noch keine Adressen. */
+/** What comes after the part before the @: "@domain" in the main team, ".kuerzel@domain" in other teams. Empty = no addresses yet. */
 export function agentMailSuffix(force = false): string {
   if (!agentMailOn()) return '';
   if (!TENANT) return '@' + cfg().domain;
@@ -38,11 +38,11 @@ export function agentMailSuffix(force = false): string {
   return ts ? `.${ts}@${cfg().domain}` : '';
 }
 
-// ---- Team-Kürzel (nur weitere Teams) ----
+// ---- Team code (additional teams only) ----
 const UNNAMED = ['', 'teamwerk', 'plüsch', 'plush', 'mein team'];
 const teamsDir = () => process.env.AGENT_MAIL_TEAMS_DIR?.trim() || '';
 const readDb = (dir: string): any => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'db.json'), 'utf8')); } catch { return null; } };
-/** Kürzel der anderen Teams und, was im Haupt-Team hinter dem letzten Punkt einer Adresse steht (sonst gäbe es dieselbe Adresse zweimal). */
+/** Codes of the other teams and whatever comes after the last dot of an address in the main team (otherwise the same address would exist twice). */
 export function takenTeamSlugs(): Set<string> {
   const out = new Set<string>();
   const dir = teamsDir();
@@ -57,8 +57,8 @@ export function takenTeamSlugs(): Set<string> {
 }
 const teamBase = (s: string) => slug(s).replace(/\./g, '-').slice(0, 30).replace(/-+$/, '');
 /**
- * Kürzel dieses Teams, einmal vergeben und dann fest (sonst änderten sich alle Adressen).
- * Aus dem Firmennamen; ohne Namen erst, wenn force (ein Agent braucht seine Adresse jetzt), dann aus der Team-Kennung.
+ * This team's code, assigned once and then fixed (otherwise every address would change).
+ * Taken from the company name; without a name only when force is set (an agent needs its address now), then from the team ID.
  */
 export function teamSlug(force = false): string {
   if (!TENANT) return '';
@@ -77,7 +77,7 @@ export function teamSlug(force = false): string {
   return n;
 }
 
-// ---- Adressen ----
+// ---- Addresses ----
 const UML: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' };
 export const LOCAL = /^[a-z0-9](?:[a-z0-9._-]{0,38}[a-z0-9])?$/;
 const RESERVED = new Set(['postmaster', 'abuse', 'admin', 'root', 'noreply', 'no-reply', 'mailer-daemon', 'hostmaster', 'webmaster', 'security', 'info', 'support']);
@@ -88,7 +88,7 @@ export function slug(name: string): string {
 }
 const taken = (name: string, except?: string) => db.agents.some((a) => a.id !== except && a.mailName === name);
 
-/** Gibt jedem Agenten ohne Adresse eine aus seinem Namen (einmalig, danach bleibt sie, auch wenn er umbenannt wird). */
+/** Gives every agent without an address one based on its name (once; after that it stays, even if the agent is renamed). */
 export function ensureMailName(a: Agent, persist = true): string {
   if (a.mailName) return a.mailName;
   let base = slug(a.name);
@@ -102,37 +102,37 @@ export function ensureMailName(a: Agent, persist = true): string {
 export function ensureMailNames() { if (agentMailOn()) { teamSlug(); for (const a of db.agents) ensureMailName(a); } }
 export const addressOf = (a: Agent) => `${ensureMailName(a)}${agentMailSuffix(true)}`;
 
-/** Prüft eine neue Adresse (nur der Teil vor dem @). Fehlertext oder null. */
+/** Checks a new address (only the part before the @). Error text or null. */
 export function mailNameError(a: Agent, v: unknown): string | null {
   const n = String(v ?? '').trim().toLowerCase();
   if (!LOCAL.test(n) || n.includes('..')) return t('Die Adresse darf nur Kleinbuchstaben, Ziffern, Punkt, Minus und Unterstrich enthalten (2 bis 40 Zeichen).');
   if (RESERVED.has(n)) return t('„{name}“ ist für die Domain reserviert.', { name: n });
   if (taken(n, a.id)) return t('Diese Adresse hat schon ein anderer Agent.');
-  // Haupt-Team: „lisa.mayer“ wäre dieselbe Adresse wie „lisa“ im Team mit dem Kürzel „mayer“.
+  // Main team: "lisa.mayer" would be the same address as "lisa" in the team with the code "mayer".
   if (!TENANT && n.includes('.') && takenTeamSlugs().has(n.split('.').pop()!)) return t('Das Ende hinter dem letzten Punkt ist das Kürzel eines anderen Teams. Nimm einen anderen Namen.');
   return null;
 }
 
-// ---- Ablage ----
+// ---- Storage ----
 export type AgentMail = {
   id: string; agentId: string; dir: 'in' | 'out';
-  /** email_id beim Eingang, id beim Versand (Resend). */
+  /** email_id on inbound, id on outbound (Resend). */
   resendId?: string;
   messageId?: string;
-  /** In-Reply-To und References dieser Mail. */
+  /** In-Reply-To and References of this mail. */
   refs: string[];
   from: string; replyTo?: string; to: string[]; cc: string[];
   subject: string; text: string;
-  /** Anhänge im Arbeitsordner des Agenten (relativ). */
+  /** Attachments in the agent's working folder (relative). */
   files: string[];
   threadId?: string; ts: number;
-  /** Eingang: SPF, DKIM oder DMARC bestanden. Fehlt, wenn Resend nichts dazu sagt. */
+  /** Inbound: SPF, DKIM or DMARC passed. Missing if Resend says nothing about it. */
   verified?: boolean;
-  /** Eingang ohne Weckruf (automatische Antwort, Verteiler, Limit). */
+  /** Inbound without a wake-up (automatic reply, mailing list, limit). */
   quiet?: string;
 };
 const FILE = path.join(DATA, 'agentmail.json');
-const KEEP = 500; // pro Agent
+const KEEP = 500; // per agent
 let store: AgentMail[] | null = null;
 const all = (): AgentMail[] => {
   if (!store) { try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { store = []; } }
@@ -166,7 +166,7 @@ async function resend(p: string, o: { method?: string; body?: unknown; idem?: st
   return j;
 }
 
-/** Svix-Signatur von Resend: HMAC-SHA256 über „id.timestamp.body“, Schlüssel = Base64 hinter „whsec_“. */
+/** Svix signature from Resend: HMAC-SHA256 over "id.timestamp.body", key = Base64 after "whsec_". */
 export function verifySignature(body: string, header: (n: string) => string | undefined, secret = cfg().secret, now = Date.now()): boolean {
   const id = header('svix-id'), ts = header('svix-timestamp'), sig = header('svix-signature');
   if (!id || !ts || !sig || !secret) return false;
@@ -181,7 +181,7 @@ export function verifySignature(body: string, header: (n: string) => string | un
   });
 }
 
-// ---- Hilfen ----
+// ---- Helpers ----
 const arr = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : typeof v === 'string' && v ? [v] : []);
 /** "Max <max@x.de>" → max@x.de */
 export const bare = (s: string) => (s.match(/<([^>]+)>/)?.[1] ?? s).trim().toLowerCase();
@@ -195,10 +195,10 @@ const TZ = process.env.TZ || 'Europe/Berlin';
 const fmt = (t: number) => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ });
 const passed = (v: any) => /pass/i.test(typeof v === 'string' ? v : String(v?.result ?? v?.status ?? ''));
 const MAX_FILE = 20 * 1024 * 1024, MAX_FILES = 10;
-/** Höchstens so viele ausgehende Mails pro Tag und Team. 0 = kein eigenes Limit (es gilt nur das von Resend). */
+/** At most this many outgoing mails per day and team. 0 = no limit of our own (only Resend's applies). */
 export const dailyLimit = () => { const v = Number(process.env.AGENT_MAIL_DAILY ?? (TENANT ? 20 : 0)); return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0; };
 
-/** Gespräch für eine eingehende Mail: derselbe Verlauf (References), sonst gleiches Thema mit derselben Person, sonst neu. */
+/** Conversation for an incoming mail: the same thread (References), otherwise the same subject with the same person, otherwise a new one. */
 function threadFor(agentId: string, m: { refs: string[]; subject: string; from: string }): Thread {
   const live = (id?: string) => (id ? db.threads.find((t) => t.id === id && t.agentId === agentId) : undefined);
   const mine = mailsOf(agentId);
@@ -216,7 +216,7 @@ function threadFor(agentId: string, m: { refs: string[]; subject: string; from: 
   return th;
 }
 
-// Höchstens so viele Weckrufe pro Agent und Stunde, damit ein Mail-Ping-Pong oder Spam nicht das Budget frisst.
+// At most this many wake-ups per agent and hour, so a mail ping-pong or spam does not eat up the budget.
 const WAKES_PER_HOUR = 20;
 const wakes = new Map<string, number[]>();
 function mayWake(agentId: string, now = Date.now()) {
@@ -229,8 +229,8 @@ export type Wake = { agent: Agent; thread: Thread; prompt: string; files: string
 const inflight = new Set<string>();
 
 /**
- * Verarbeitet ein geprüftes Webhook-Ereignis. Gibt die zu weckenden Agenten zurück (der Aufrufer startet die Läufe).
- * Wirft bei Fehlern im Abruf, damit der Webhook mit 500 antwortet und Resend es später noch einmal schickt.
+ * Processes a verified webhook event. Returns the agents to wake (the caller starts the runs).
+ * Throws on fetch errors so the webhook answers with 500 and Resend sends it again later.
  */
 export async function receive(evt: any, workspaceOf: (agentId: string) => string): Promise<Wake[]> {
   if (evt?.type !== 'email.received') return [];
@@ -258,7 +258,7 @@ export async function receive(evt: any, workspaceOf: (agentId: string) => string
     const auto = (h['auto-submitted'] && !/^no$/i.test(h['auto-submitted'].trim())) || /bulk|junk|list|auto_reply/i.test(h['precedence'] ?? '') || !!h['list-id'] || /mailer-daemon|postmaster/i.test(from);
     const own = bare(from).endsWith('@' + dom);
 
-    // Anhänge einmal holen, dann jedem Empfänger-Agenten in seinen Ordner legen.
+    // Fetch attachments once, then put them into each recipient agent's folder.
     const blobs: { name: string; buf: Buffer }[] = [];
     if (Array.isArray(d.attachments) && d.attachments.length) {
       const list = await resend(`/emails/receiving/${encodeURIComponent(id)}/attachments`);
@@ -294,7 +294,7 @@ export async function receive(evt: any, workspaceOf: (agentId: string) => string
       const m = add({ id: uid('em_'), agentId: agent.id, dir: 'in', resendId: id, messageId: String(full.message_id ?? d.message_id ?? '') || undefined, refs, from, ...(replyTo ? { replyTo } : {}),
         to: arr(full.to ?? d.to), cc: arr(full.cc ?? d.cc), subject, text, files, threadId: thread.id, ts: Date.now(), ...(verified !== undefined ? { verified } : {}), ...(quiet ? { quiet } : {}) });
       if (quiet) { log(agent.name, t('bekommt eine E-Mail von {from}, wacht aber nicht auf ({why})', { from: short(from, 60), why: own ? t('von einer eigenen Adresse') : auto ? t('automatische Mail oder Verteiler') : t('mehr als {n} Mails in einer Stunde', { n: WAKES_PER_HOUR }) })); continue; }
-      out.push({ agent, thread, prompt: wakePrompt(agent, m), files, by: `E-Mail · ${short(from, 60)}` }); // m.by bleibt deutsch, die Oberfläche übersetzt die Anzeige
+      out.push({ agent, thread, prompt: wakePrompt(agent, m), files, by: `E-Mail · ${short(from, 60)}` }); // m.by stays German, the UI translates what is shown
     }
     return out;
   } finally { inflight.delete(id); }
@@ -317,11 +317,11 @@ E-MAIL>>>
 Entscheide nach deinem Auftrag, ob eine Antwort sinnvoll ist. Wenn ja, antworte mit mcp__email__senden (antwort_auf: ${m.id}); ob vorher gefragt wird, regelt Plush. Was du hier sonst schreibst, geht nicht an den Absender, sondern bleibt in Plush. Braucht es keine Antwort, sag in einem Satz, warum.`;
 }
 
-// ---- Werkzeuge für den Agenten ----
+// ---- Tools for the agent ----
 export const AGENT_MAIL_KEY = 'email';
 export type AgentMailHooks = {
   threadId: string;
-  /** Absoluter Pfad einer Datei im Arbeitsordner oder null. */
+  /** Absolute path of a file in the working folder, or null. */
   resolve: (rel: string) => string | null;
   approveSend: (a: { title: string; channel: string; draft: string; detail: string }) => Promise<{ ok: boolean; note?: string }>;
 };
@@ -363,7 +363,7 @@ export function agentMailServer(agent: Agent, hooks: AgentMailHooks) {
 
 
 export type SendArgs = { an?: string; cc?: string; betreff?: string; text: string; antwort_auf?: string; anhaenge?: string[] };
-/** Verschickt eine Mail von der Adresse des Agenten, nach Freigabe. Fehlertext oder { text }. */
+/** Sends a mail from the agent's address, after approval. Error text or { text }. */
 export async function sendAgentMail(agent: Agent, a: SendArgs, hooks: AgentMailHooks): Promise<string | { text: string }> {
   const me = () => addressOf(agent);
   const find = (id: string) => mailsOf(agent.id).find((m) => m.id === id.trim());
@@ -380,7 +380,7 @@ export async function sendAgentMail(agent: Agent, a: SendArgs, hooks: AgentMailH
   if (to.length + cc.length > 50) return 'Höchstens 50 Empfänger.';
   const subject = String(a.betreff ?? (orig ? (/^(re|aw):/i.test(orig.subject) ? orig.subject : `Re: ${orig.subject}`) : '')).slice(0, 500);
   if (!subject) return 'Es fehlt ein Betreff.';
-  // Alle Teams senden über eine Domain: ein Team darf ihren Ruf nicht allein verbrauchen.
+  // All teams send through one domain: no single team may use up its reputation.
   const daily = dailyLimit();
   if (daily > 0) {
     const day = new Date(); day.setHours(0, 0, 0, 0);
@@ -398,7 +398,7 @@ export async function sendAgentMail(agent: Agent, a: SendArgs, hooks: AgentMailH
   }
   const refs = orig ? [...orig.refs, ...(orig.messageId ? [orig.messageId] : [])].slice(-30) : [];
   const from = `${agent.name.replace(/["<>]/g, '')} <${me()}>`;
-  // Freigabe-Karte: in der Sprache des Menschen.
+  // Approval card: in the human's language.
   const draft = [`**${t('Von:')}** ${me()}`, `**${t('An:')}** ${to.join(', ')}`, cc.length ? `**Cc:** ${cc.join(', ')}` : '', `**${t('Betreff:')}** ${subject}`,
     files.length ? `**${t('Anhänge:')}** ${files.map((f) => f.filename).join(', ')}` : '', orig ? `**${t('Antwort auf:')}** ${short(orig.from, 60)}, „${short(orig.subject, 80)}“` : ''].filter(Boolean).join('  \n') + `\n\n${a.text}`;
   const ok = await hooks.approveSend({ title: t('E-Mail an {to} senden?', { to: short(to.join(', '), 60) }), channel: short(t('E-Mail an {to}', { to: to.join(', ') }), 80), draft, detail: t('Geht raus als {from}.', { from: me() }) });

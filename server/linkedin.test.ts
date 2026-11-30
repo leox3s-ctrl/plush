@@ -1,6 +1,6 @@
 /**
- * LinkedIn-Konto mit nachgestellten Antworten von LinkedIn (kein echter Netzverkehr).
- * Ausführen: npm test   (bzw. npx tsx --test server/linkedin.test.ts)
+ * LinkedIn account with mocked responses from LinkedIn (no real network traffic).
+ * Run: npm test   (or npx tsx --test server/linkedin.test.ts)
  */
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-li-'));
 process.env.TEAMWERK_DATA = DIR;
 const realFetch = globalThis.fetch;
 
-// Erst nach TEAMWERK_DATA laden, sonst nähme store.ts den echten Datenordner.
+// Load only after TEAMWERK_DATA, otherwise store.ts would use the real data folder.
 const store = await import('./store.ts');
 const li = await import('./linkedin.ts');
 const { routeOf } = await import('./runtime.ts');
@@ -39,7 +39,7 @@ function mockFetch() {
     const h = new Headers(r.headers ?? { 'content-type': 'application/json' });
     for (const ck of r.cookies ?? []) h.append('set-cookie', ck);
     const body = r.text ?? (r.json !== undefined ? JSON.stringify(r.json) : '');
-    // LinkedIns 999 liegt außerhalb dessen, was Response erlaubt.
+    // LinkedIn's 999 is outside what Response allows.
     if ((r.status ?? 200) > 599) return { status: r.status, ok: false, headers: h, text: async () => body } as any;
     return new Response(body, { status: r.status ?? 200, headers: h });
   }) as any;
@@ -98,7 +98,7 @@ test('Verbinden: prüft bei LinkedIn, speichert nur in secrets.json, Oberfläche
   assert.equal(con.status, 'ready');
   assert.equal(con.linkedin?.cookieTail, '…ab12');
   assert.deepEqual(secrets().linkedinCookies?.[con.id], { liAt: LI_AT, jsession: 'ajax:5555555555555555555' });
-  // Die Anfrage an /me trägt Cookie und passendes csrf-token, ohne Umleitungen zu folgen.
+  // The request to /me carries the cookie and a matching csrf-token, without following redirects.
   const meCall = calls.find((c) => c.url.endsWith('/me'))!;
   assert.match(meCall.headers.cookie, /li_at=AQEDAR.*JSESSIONID="ajax:5555555555555555555"/);
   assert.equal(meCall.headers['csrf-token'], 'ajax:5555555555555555555');
