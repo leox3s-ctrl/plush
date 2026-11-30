@@ -18,38 +18,32 @@
 
 ---
 
-Plush gives you a small team of AI agents that live on a server you control. You write what you need in one
-input box. A coordinator splits it into steps and hands them to the right agent: one researches, one writes,
-one handles outreach. Before anything leaves the building, like an email, a post or a payment, the agent stops
-and asks you.
-
-It runs on your own Claude subscription or an API key from one of about 20 providers. Your data, keys and
-conversations stay on your server.
+You write what you need in one box. Plush figures out who on the team should do it, makes a plan and gets
+going. One agent digs through pricing pages, another turns the findings into a one-pager, a third drafts the
+email. You can watch every step or go make coffee.
 
 <p align="center">
   <img src="docs/images/peek.jpg" alt="Research agent comparing competitor pricing, with a five-step plan and live sources" width="90%">
 </p>
 
-## What it does
-
-- **One input box for everything.** Type the job. Plush picks the agent, writes a plan and shows each step as it
-  happens. You can keep writing while it works.
-- **Asks before it acts.** Sending mail, posting, calling or spending money goes through an approval. You see the
-  draft and decide: send, edit or decline. Approvals also arrive on your phone, in the Mac menu bar or via Telegram.
-- **Each agent has its own computer.** A Linux desktop in a Docker container with a browser, Python and Node. You
-  can watch it live and take over the mouse when you need to log in somewhere yourself.
-- **Connects to your tools.** Gmail, Google Calendar and Drive, Outlook, Slack, HubSpot and around 170 more
-  services through Composio, plus any MCP server you add.
-- **Its own email address and phone line.** Each agent can get an address (via Resend) and call you about
-  urgent approvals (via Twilio). Both are optional and use your own accounts.
-- **Remembers what matters.** A shared knowledge base, notes per agent, and feedback that shapes the next run.
-- **Runs on a schedule.** Automations for daily reports, inbox triage or anything that should happen without you.
-- **Talk to it.** Voice messages are transcribed on your server with whisper.cpp. Nothing goes to a third party.
-- **Use it from Claude.** Plush exposes an MCP server, so Claude (or any MCP client) can hand jobs to your team.
+The part we care about most: nothing leaves without you. When an agent wants to send an email, post something
+or call someone, it stops and shows you the draft. You send it, change it or tell it what's off.
 
 <p align="center">
   <img src="docs/images/approval.jpg" alt="The Content agent waits for approval before sending a launch email to 214 beta testers" width="90%">
 </p>
+
+Each agent gets its own little Linux computer with a browser, so it can actually click through websites
+instead of guessing. You can watch it live and grab the mouse when something needs your login. Plush talks to
+your mail, calendar and the tools your team already uses, and it runs on your own Claude subscription or an API
+key. Everything stays on your server.
+
+<p align="center">
+  <img src="docs/images/apps-coming.svg" alt="Plush for Mac and iPhone, TestFlight beta in a few days" width="100%">
+</p>
+
+The Mac app (approvals right in the menu bar) and the iPhone app are almost ready. The TestFlight beta opens in
+the next few days. Watch this repo to get notified.
 
 ## Install
 
@@ -96,23 +90,15 @@ To give agents their own computer locally, build the sandbox image once:
 docker build -t teamwerk-computer computer/
 ```
 
-## How it's built
+## Under the hood
 
-| Part | Where |
-|---|---|
-| Server (Hono, Claude Agent SDK) | `server/` |
-| Web app and website (React, Vite) | `web/src/` |
-| Agent computers (Linux desktop, noVNC) | `computer/` |
-| Mac app (Tauri) | `desktop/` |
-| iPhone app (SwiftUI) | `ios/` |
-| Docker image and installer | `Dockerfile`, `web/public/install.sh`, `deploy/selfhost/` |
+A Node server (Hono and the Claude Agent SDK) in `server/`, the React app and website in `web/src/`, the agent
+computers in `computer/`, and thin native shells for Mac (`desktop/`, Tauri) and iPhone (`ios/`, SwiftUI). Agent
+shell commands run in Claude Code's sandbox and only see their own folder. Data is a plain folder on disk, no
+database server.
 
-Agent runs use the Claude Agent SDK. Shell commands run inside Claude Code's sandbox (Seatbelt on macOS,
-bubblewrap on Linux) and only see the agent's own workspace. Data lives in a plain folder on disk, no database
-server needed.
-
-The internal name is still `teamwerk`, which is why you'll see it in paths and environment variables. Code
-comments and developer notes are in German. More detail in [docs/entwicklung.md](docs/entwicklung.md).
+The internal name is still `teamwerk`, so you'll see it in paths and environment variables. Code comments and
+the developer notes in [docs/entwicklung.md](docs/entwicklung.md) are in German.
 
 ## Contributing
 
