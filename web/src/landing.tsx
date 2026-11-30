@@ -39,9 +39,6 @@ import { Datenschutz, Impressum, Lizenzbedingungen, legalReady } from './legal';
 
 
 
-/** Hard facts below the hero instead of customer logos (no paying customers yet, so don't make anything up). */
-const FACTS = [t('Läuft auf deinem eigenen Server'), t('Freigabe pro Aktion'), t('Mit Claude, GPT, Gemini und mehr'), t('Open Source und kostenlos')];
-
 /** What you get: everything, free, open code (AGPL-3.0). */
 const OPEN_ITEMS = [t('Läuft auf deinem Server oder Mac'), t('Alle Funktionen, kein Abo'), t('Updates kostenlos'), t('Über 15 KI-Anbieter, mit Abo, API-Key oder lokal'), t('Code offen auf GitHub')];
 
@@ -648,9 +645,6 @@ function Landing() {
                   <a className="btn dark" href="/install">{t('Installieren')}</a>
                   <a className="btn light gh" href={REPO} target="_blank" rel="noopener"><GitHubMark />{t('Code auf GitHub')}</a>
                 </div>
-                <ul className="facts" aria-label={t('Auf einen Blick')}>
-                  {FACTS.map((f) => <li key={f}>{f}</li>)}
-                </ul>
               </div>
               <AppDemo />
             </div>

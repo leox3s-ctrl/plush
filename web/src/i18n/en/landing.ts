@@ -4,8 +4,6 @@ import type { Dict } from "../core";
 const en: Dict = {
   'Anleitungen': 'Guides',
   'Installieren': 'Install',
-  'Auf einen Blick': 'At a glance',
-  'Freigabe pro Aktion': 'Approval per action',
   'Drin ist': 'Included',
   'Google Kalender': 'Google Calendar',
   'Korrekturen werden zu Regeln': 'Corrections become rules',
@@ -225,7 +223,6 @@ const en: Dict = {
   'Beispiel aus der App': 'Example from the app',
   'Du überarbeitest den Entwurf, der Agent lernt daraus.': 'You edit the draft, and the agent learns from it.',
   // Open Source (30.11.)
-  'Open Source und kostenlos': 'Open source and free',
   'Alle Funktionen, kein Abo': 'Every feature, no subscription',
   'Updates kostenlos': 'Free updates',
   'Code offen auf GitHub': 'Code open on GitHub',
