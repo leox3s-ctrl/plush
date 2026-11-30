@@ -5,7 +5,8 @@
 #   Mac (with Docker Desktop): curl -fsSL https://useplush.com/install.sh | bash
 #
 # Optionally set first: PLUSH_DOMAIN=plush.firma.de (otherwise <IP>.sslip.io)
-# Then: open the address, create the first account (becomes admin), connect Claude.
+#                       PLUSH_SETUP_CODE=… (otherwise a random one; "Hetzner per Klick" passes its own)
+# Then: open the link with the setup code printed at the end, create the first account (becomes admin), connect Claude.
 # Guide: https://useplush.com/install
 set -euo pipefail
 
@@ -46,6 +47,20 @@ docker compose version >/dev/null 2>&1 || fail "docker compose fehlt. Unter Linu
 mkdir -p "$DIR" "$DATA"
 chmod 700 "$DATA"
 cd "$DIR"
+
+# One-time setup code: the address is public right away, so only whoever has the code creates the first account (admin).
+# Plush reads it from the data folder and deletes it after the first account (server/selfhost.ts).
+SETUP_CODE=""
+if [ ! -s "$DATA/accounts.json" ] || ! grep -q '"email"' "$DATA/accounts.json" 2>/dev/null; then
+  if [ -n "${PLUSH_SETUP_CODE:-}" ]; then SETUP_CODE="$PLUSH_SETUP_CODE"
+  elif [ -s "$DATA/setup-code" ]; then SETUP_CODE="$(tr -d '[:space:]' < "$DATA/setup-code")"
+  else
+    SETUP_CODE="$(LC_ALL=C tr -dc 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' < /dev/urandom 2>/dev/null | head -c 24 || true)"
+    SETUP_CODE="$(printf '%s' "$SETUP_CODE" | sed 's/..../&-/g; s/-$//')"
+  fi
+  [ ${#SETUP_CODE} -ge 16 ] || fail "Konnte keinen Einrichtungs-Code erzeugen."
+  ( umask 077; printf '%s\n' "$SETUP_CODE" > "$DATA/setup-code" )
+fi
 
 # Keep existing settings (second run = update).
 [ -f .env ] && . ./.env || true
@@ -129,6 +144,8 @@ YML
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
 		-Server
 	}
 }
@@ -200,8 +217,13 @@ echo
 [ "${OK:-}" = 1 ] || fail "Plush ist nicht gestartet. Log ansehen: cd $DIR && docker compose logs plush"
 
 say "Fertig. Plush läuft unter $URL"
+if [ -n "$SETUP_CODE" ]; then
+  printf '\n  Einrichtungs-Code: \033[1m%s\033[0m\n  Direkt-Link:       \033[1m%s/app?setup=%s\033[0m\n' "$SETUP_CODE" "$URL" "$SETUP_CODE"
+  echo "  Nur wer den Code hat, kann das erste Konto (Admin) anlegen. Gut aufheben, bis du es angelegt hast."
+  echo "  Vergessen? Er steht auch im Log: $( [ "$MODE" = server ] && echo "plush" || echo "$DIR/plush" ) logs"
+fi
 cat <<TXT
-  1. Adresse öffnen und das erste Konto anlegen (es wird Admin).
+  1. Den Direkt-Link öffnen und das erste Konto anlegen (es wird Admin).
   2. Claude verbinden: auf deinem Rechner "claude setup-token" ausführen und den Token einfügen.
 
   Mac- und iPhone-App: beim ersten Start diese Adresse eintragen ($URL).

@@ -598,8 +598,10 @@ export function remove(coll: 'agents' | 'routines' | 'pages' | 'connectors' | 'v
 /** Who is making the current request (only with sign-in). Runs it starts inherit that. */
 export const actorStore = new AsyncLocalStorage<Member>();
 export const actor = () => actorStore.getStore();
-/** Without sign-in there is only you, and you may do everything. */
-export const isAdmin = () => (actor()?.role ?? 'admin') === 'admin';
+/** Set by auth.ts at startup. Default on: if nobody says otherwise, missing sign-in never means admin rights. */
+export const authMode = { on: true };
+/** Without sign-in there is only you, and you may do everything. With sign-in only a member with the admin role. */
+export const isAdmin = () => { const a = actor(); return a ? a.role === 'admin' : !authMode.on; };
 /** With sign-in "Du" becomes the name, so the team can see who did what. */
 export const me = () => actor()?.name ?? 'Du';
 

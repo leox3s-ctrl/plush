@@ -2,7 +2,7 @@
  * Self-hosted Plush (TEAMWERK_SELFHOST=1, which is how the Docker image starts).
  *
  * - Sign-in without Supabase: accounts live in the data folder (accounts.json, password via scrypt), the session is
- *   our own JWT (HS256, key in auth-secret). The first account becomes admin, after that only people an admin
+ *   our own JWT (HS256, key in auth-secret). The first account becomes admin (only with the setup code, see below), after that only people an admin
  *   invited under "Mitglieder" get in. There is no mail sending: the operator handles forgotten passwords with
  *   `npm run passwort -- <email>` (or `docker compose exec plush npm run passwort -- <email>`).
  * - Plush is open source (AGPL-3.0). Self-hosted, everything runs without a key and gets every update.
@@ -95,13 +95,72 @@ export function deleteAccount(email: string) {
   return true;
 }
 
-// Simple brake against password guessing: 10 failed attempts per address or IP in 15 minutes.
-const tries = new Map<string, number[]>();
-export function tooMany(keys: string[]) {
-  const now = Date.now();
-  return keys.some((k) => (tries.get(k) ?? []).filter((t) => now - t < 15 * 60_000).length >= 10);
+// ---------- Setup code for the first account ----------
+/* Right after install.sh the instance is public (<ip>.sslip.io shows up in certificate logs). So the first account
+   (becomes admin) needs a one-time code: install.sh writes it to DATA/setup-code (or TEAMWERK_SETUP_CODE is set),
+   prints it and the ready link /app?setup=<code>. Older installations without a code get one on the first start
+   without accounts, written to the container log (docker logs), so nobody is locked out. */
+const SETUP_FILE = path.join(DATA, 'setup-code');
+const SETUP_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+/** 24 easily readable characters in groups of four (no 0/O, 1/I/L). */
+export function newSetupCode() {
+  let out = '';
+  while (out.length < 24) for (const b of randomBytes(32)) if (b < 248 && out.length < 24) out += SETUP_ABC[b % SETUP_ABC.length];
+  return out.match(/.{4}/g)!.join('-');
 }
-export function noteFail(keys: string[]) {
+/** Comparison ignores case, spaces and dashes (typed by hand). */
+const normCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '');
+let setupCache: string | undefined;
+/** The current setup code; created (and logged) if accounts are missing and there is none yet. */
+export function setupCode(): string {
+  if (setupCache) return setupCache;
+  const env = process.env.TEAMWERK_SETUP_CODE?.trim();
+  let code = env && normCode(env).length >= 16 ? env : '';
+  if (!code) try { code = fs.readFileSync(SETUP_FILE, 'utf8').trim(); } catch { /* not there yet */ }
+  if (!code || normCode(code).length < 16) {
+    code = newSetupCode();
+    fs.mkdirSync(DATA, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(SETUP_FILE, code + '\n', { mode: 0o600 });
+  }
+  return (setupCache = code);
+}
+export function checkSetupCode(given: unknown) {
+  const a = Buffer.from(normCode(String(given ?? '')));
+  const b = Buffer.from(normCode(setupCode()));
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+/** After the first account the code is used up. */
+export function dropSetupCode() {
+  setupCache = undefined;
+  try { fs.unlinkSync(SETUP_FILE); } catch { /* already gone */ }
+}
+/** On start, while there is no account: code and link into the log, for whoever has access to the server. */
+export function announceSetup(origin?: string) {
+  if (hasAccounts()) { if (fs.existsSync(SETUP_FILE)) dropSetupCode(); return; }
+  const code = setupCode();
+  const link = origin ? `${origin.replace(/\/+$/, '')}/app?setup=${code}` : `/app?setup=${code}`;
+  console.log(`\n  Einrichtungs-Code für das erste Konto (wird Admin): ${code}\n  Link: ${link}\n`);
+}
+
+// ---------- Brake against password guessing ----------
+/* Per (IP, address) 10 failed attempts in 15 minutes, per IP 50. Not per address alone: otherwise anyone could lock
+   the admin out by typing wrong passwords. The map is capped so it can't grow without limit. */
+const WINDOW = 15 * 60_000;
+const MAX_KEYS = 20_000;
+const tries = new Map<string, number[]>();
+export type Brake = { key: string; max: number };
+export const brakeKeys = (ip: string, email: string): Brake[] => [{ key: `ie:${ip}|${email}`, max: 10 }, { key: `ip:${ip}`, max: 50 }];
+const recent = (k: string, now: number) => (tries.get(k) ?? []).filter((t) => now - t < WINDOW);
+export function tooMany(keys: Brake[]) {
   const now = Date.now();
-  for (const k of keys) tries.set(k, [...(tries.get(k) ?? []).filter((t) => now - t < 15 * 60_000), now]);
+  return keys.some((k) => recent(k.key, now).length >= k.max);
+}
+export function noteFail(keys: Brake[]) {
+  const now = Date.now();
+  for (const k of keys) { const list = recent(k.key, now); list.push(now); tries.delete(k.key); tries.set(k.key, list.slice(-k.max)); }
+  if (tries.size > MAX_KEYS) {
+    for (const [k, v] of tries) if (!v.some((t) => now - t < WINDOW)) tries.delete(k);
+    // Still too many: drop the oldest entries (a Map keeps insertion order, updated keys move to the end).
+    for (const k of tries.keys()) { if (tries.size <= MAX_KEYS) break; tries.delete(k); }
+  }
 }

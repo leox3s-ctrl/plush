@@ -677,7 +677,9 @@ function Routines({ s }: { s: State }) {
             </div>
           )}
           <div className="rt-sec"><span>{t('Auftrag')}</span><blockquote className="rt-prompt">{r.prompt}</blockquote></div>
-          {r.kind === 'webhook' && <div className="rt-sec"><span>{t('Adresse')}</span><button className="hook" title={t('Adresse kopieren')} onClick={() => copyHook(url)}><code>POST {url}</code><Icon n="copy" size={14} /></button></div>}
+          {r.kind === 'webhook' && <div className="rt-sec"><span>{t('Adresse')}</span>{r.token
+            ? <button className="hook" title={t('Adresse kopieren')} onClick={() => copyHook(url)}><code>POST {url}</code><Icon n="copy" size={14} /></button>
+            : <small>{t('Die Webhook-Adresse sehen nur Admins.')}</small>}</div>}
           <footer className="rt-foot">
             <span className="rt-last">{r.lastRunAt ? t('zuletzt {ago}', { ago: ago(r.lastRunAt) }) : t('noch nie gelaufen')}</span>
             <button className="btn ghost small rt-del" onClick={() => { setOpenId(null); softDelete(r.id, `/routines/${r.id}`, `„${r.name}“`); }}><Icon n="trash" size={13} />{t('Löschen')}</button>

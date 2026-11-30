@@ -39,7 +39,7 @@ function localClient() {
   return {
     auth: {
       signInWithPassword: (c: { email: string; password: string }) => withSession(post('login', c), 'SIGNED_IN'),
-      signUp: (c: { email: string; password: string; options?: { invite?: string } }) => withSession(post('signup', { email: c.email, password: c.password, invite: c.options?.invite }), 'SIGNED_IN'),
+      signUp: (c: { email: string; password: string; options?: { invite?: string; setup?: string } }) => withSession(post('signup', { email: c.email, password: c.password, invite: c.options?.invite, setup: c.options?.setup }), 'SIGNED_IN'),
       updateUser: (c: { password?: string }) => withSession(post('password', { password: c.password }, true), 'USER_UPDATED'),
       resetPasswordForEmail: noMail,
       resend: noMail,
@@ -80,7 +80,7 @@ export async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await sb.auth.getSession();
   return data.session ? { ...l, authorization: `Bearer ${data.session.access_token}` } : l;
 }
-/** Appends ?access_token= (GET only, for EventSource and downloads). */
+/** Appends ?access_token= (GET only; the server accepts it only for the live stream /api/events and the backup /api/export, server/auth.ts). */
 export const withToken = (url: string) => {
   const t = tokenNow();
   return t ? `${url}${url.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(t)}` : url;

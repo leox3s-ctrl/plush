@@ -2,6 +2,11 @@ import type { Dict } from "../core";
 
 /** English for Plush with one click at Hetzner: web/src/hetzner.tsx and the section in /install. */
 const en: Dict = {
+  'Einrichtungs-Code für das erste Konto:': 'Setup code for the first account:',
+  'Direkt-Link zum Einrichten:': 'Direct setup link:',
+  'Erste Schritte: Direkt-Link öffnen, erstes Konto anlegen (wird Admin), Claude verbinden.': 'First steps: open the direct link, create the first account (becomes admin), connect Claude.',
+  'Einrichtungs-Code für das erste Konto (steckt schon im Link oben und in der Datei):': 'Setup code for the first account (already in the link above and in the file):',
+  'Öffne Plush über den Knopf (der Link enthält deinen Einrichtungs-Code), leg das erste Konto an (es wird Admin) und verbinde deine KI. Heb die Zugangsdaten gut auf. Passwort vergessen? Auf dem Server setzt du es mit „sudo plush passwort <E-Mail>“ zurück.': 'Open Plush with the button (the link contains your setup code), create the first account (it becomes admin) and connect your AI. Keep your access details somewhere safe. Forgot your password? Reset it on the server with “sudo plush passwort <email>”.',
   'Plush legt in deinem Hetzner-Konto einen Server an und richtet alles ein. Du brauchst nur einen API-Token von Hetzner.': 'Plush creates a server in your Hetzner account and sets everything up. All you need is a Hetzner API token.',
   'Hetzner ist gerade nicht erreichbar. Prüf deine Verbindung und versuch es noch einmal.': 'Hetzner can’t be reached right now. Check your connection and try again.',
   'Hetzner kennt diesen Token nicht. Kopier ihn noch einmal vollständig.': 'Hetzner doesn’t recognise this token. Copy it again in full.',

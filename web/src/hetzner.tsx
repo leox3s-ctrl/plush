@@ -12,7 +12,8 @@ const SAVED = 'plush-hetzner';
 
 type Loc = { name: string; city: string; country: string };
 type Type = { name: string; cores: number; memory: number; disk: number; architecture: 'x86' | 'arm'; cpu_type: string; deprecated?: boolean | null; prices: { location: string; price_monthly: { gross: string } }[] };
-type Saved = { id: number; ip: string; host: string; at: number; type: string; where?: string; ssh?: boolean };
+/** code: one-time setup code for the first account (admin). Made here in the browser and handed to install.sh, so only you can set Plush up. */
+type Saved = { id: number; ip: string; host: string; at: number; type: string; where?: string; ssh?: boolean; code?: string };
 // Hetzner returns the root password only once. So it survives a reload, it stays in this tab (sessionStorage).
 const ROOT_PW = 'plush-hz-rootpw';
 const loadPw = (id?: number) => { try { const v = JSON.parse(sessionStorage.getItem(ROOT_PW) || 'null') as { id: number; pw: string } | null; return v && v.id === id ? v.pw : ''; } catch { return ''; } };
@@ -36,12 +37,22 @@ const price = (ty: Type, loc: string) => ty.prices.find((p) => p.location === lo
 const hostFor = (ip: string) => `${ip.replace(/\./g, '-')}.sslip.io`;
 const load = (): Saved | null => { try { return JSON.parse(localStorage.getItem(SAVED) || 'null') as Saved | null; } catch { return null; } };
 
-/** Server setup via cloud-init: no password login over SSH, then install.sh without prompts. */
-function userData() {
+/** Setup code like install.sh makes it: 24 easily readable characters in groups of four (server/selfhost.ts). */
+const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function newSetupCode() {
+  let out = '';
+  while (out.length < 24) for (const b of crypto.getRandomValues(new Uint8Array(32))) if (b < 248 && out.length < 24) out += CODE_ABC[b % CODE_ABC.length];
+  return out.match(/.{4}/g)!.join('-');
+}
+const setupLink = (s: Saved) => `https://${s.host}/app${s.code ? `?setup=${s.code}` : ''}`;
+
+/** Server setup via cloud-init: no password login over SSH, then install.sh without prompts, with our setup code. */
+function userData(code: string) {
+  if (!/^[A-Z0-9-]+$/.test(code)) throw new Error('setup code');
   return `#cloud-config
 ssh_pwauth: false
 runcmd:
-  - [bash, -c, "curl -fsSL https://useplush.com/install.sh | bash > /var/log/plush-install.log 2>&1"]
+  - [bash, -c, "curl -fsSL https://useplush.com/install.sh | PLUSH_SETUP_CODE=${code} bash > /var/log/plush-install.log 2>&1"]
 `;
 }
 
@@ -104,8 +115,9 @@ export function HetznerSetup() {
       const fws = await hz<{ firewalls: { id: number }[] }>(tk, `/firewalls?name=${fwName}`);
       const fw = fws.firewalls[0]?.id ?? (await hz<{ firewall: { id: number } }>(tk, '/firewalls', { name: fwName, labels: { app: 'plush' }, rules })).firewall.id;
 
+      const code = newSetupCode();
       const body = (name: string, ty: string, at: string) => ({
-        name, server_type: ty, location: at, image: 'ubuntu-24.04', ssh_keys: keys, user_data: userData(),
+        name, server_type: ty, location: at, image: 'ubuntu-24.04', ssh_keys: keys, user_data: userData(code),
         firewalls: [{ firewall: fw }], labels: { app: 'plush' }, public_net: { enable_ipv4: true, enable_ipv6: true },
       });
       // Hetzner often has no room for a size at a location („error during placement“). Then, in order:
@@ -132,7 +144,7 @@ export function HetznerSetup() {
 
       const ip = res.server.public_net.ipv4.ip;
       const where = (locs || []).find((x) => x.name === used[1])?.city || used[1];
-      const s: Saved = { id: res.server.id, ip, host: hostFor(ip), at: Date.now(), type: used[0].name, ssh: keys.length > 0, where: t('{city}, {cores} Kerne, {ram} GB, {price} im Monat', { city: where, cores: used[0].cores, ram: used[0].memory, price: eur(price(used[0], used[1])!) }) };
+      const s: Saved = { id: res.server.id, ip, host: hostFor(ip), at: Date.now(), type: used[0].name, ssh: keys.length > 0, code, where: t('{city}, {cores} Kerne, {ram} GB, {price} im Monat', { city: where, cores: used[0].cores, ram: used[0].memory, price: eur(price(used[0], used[1])!) }) };
       localStorage.setItem(SAVED, JSON.stringify(s));
       setRootPw(res.root_password || '');
       try { if (res.root_password) sessionStorage.setItem(ROOT_PW, JSON.stringify({ id: s.id, pw: res.root_password })); } catch { /* doesn't matter */ }
@@ -228,10 +240,11 @@ function Progress({ s, rootPw, reset }: { s: Saved; rootPw: string; reset: () =>
     const lines = [
       t('Dein Plush bei Hetzner'), '',
       `${t('Adresse:')} ${url}`, `${t('IP:')} ${s.ip}`,
+      ...(s.code ? [`${t('Einrichtungs-Code für das erste Konto:')} ${s.code}`, `${t('Direkt-Link zum Einrichten:')} ${setupLink(s)}`] : []),
       ...(s.where ? [`${t('Server:')} ${s.where}`] : []),
       `${t('Hetzner-Server-ID:')} ${s.id}`,
       rootPw ? `${t('Root-Passwort (nur für die Hetzner-Konsole):')} ${rootPw}` : noPw,
-      '', t('Erste Schritte: Adresse öffnen, erstes Konto anlegen (wird Admin), Claude verbinden.'),
+      '', s.code ? t('Erste Schritte: Direkt-Link öffnen, erstes Konto anlegen (wird Admin), Claude verbinden.') : t('Erste Schritte: Adresse öffnen, erstes Konto anlegen (wird Admin), Claude verbinden.'),
       t('Server verwalten oder löschen: https://console.hetzner.cloud'),
       t('Anleitung: {url}', { url: 'https://useplush.com/install' }), '',
     ];
@@ -254,13 +267,15 @@ function Progress({ s, rootPw, reset }: { s: Saved; rootPw: string; reset: () =>
       <ol className="hz-steps">{steps.map((x, i) => <li key={x} style={{ '--i': i } as CSSProperties} data-state={i < step || ready ? 'done' : i === step ? 'now' : 'next'}>{x}</li>)}</ol>
       {!ready && <p className="note">{t('Das dauert meist 3 bis 6 Minuten. Du kannst die Seite offen lassen oder später wiederkommen.')}</p>}
       {!ready && min >= 15 && <p className="note err-text">{t('Das dauert ungewöhnlich lange. In der Hetzner-Konsole zeigt /var/log/plush-install.log, woran es hängt.')}</p>}
-      {ready && <p className="hz-done">{t('Öffne die Adresse, leg das erste Konto an (es wird Admin) und verbinde deine KI. Heb die Adresse gut auf. Passwort vergessen? Auf dem Server setzt du es mit „sudo plush passwort <E-Mail>“ zurück.')}</p>}
+      {ready && s.code && <p className="hz-done">{t('Öffne Plush über den Knopf (der Link enthält deinen Einrichtungs-Code), leg das erste Konto an (es wird Admin) und verbinde deine KI. Heb die Zugangsdaten gut auf. Passwort vergessen? Auf dem Server setzt du es mit „sudo plush passwort <E-Mail>“ zurück.')}</p>}
+      {ready && !s.code && <p className="hz-done">{t('Öffne die Adresse, leg das erste Konto an (es wird Admin) und verbinde deine KI. Heb die Adresse gut auf. Passwort vergessen? Auf dem Server setzt du es mit „sudo plush passwort <E-Mail>“ zurück.')}</p>}
       <div className="cta">
-        {ready && <a className="btn dark" href={url} target="_blank" rel="noreferrer">{t('Plush öffnen')} <span className="arrow">→</span></a>}
+        {ready && <a className="btn dark" href={setupLink(s)} target="_blank" rel="noreferrer">{t('Plush öffnen')} <span className="arrow">→</span></a>}
         <button type="button" className="btn light" onClick={save}>{t('Zugangsdaten speichern')}</button>
       </div>
       {s.where && <p className="note">{t('Server:')} {s.where}</p>}
       <p className="note">{t('Adresse:')} <a href={url} target="_blank" rel="noreferrer">{s.host}</a> · {t('IP:')} {s.ip}</p>
+      {s.code && <p className="note">{t('Einrichtungs-Code für das erste Konto (steckt schon im Link oben und in der Datei):')} <code>{s.code}</code></p>}
       {rootPw && <p className="note">{t('Root-Passwort für die Hetzner-Konsole (wird nur jetzt angezeigt, steckt auch in der Datei):')} <code>{rootPw}</code></p>}
       {!rootPw && <p className="note">{noPw}</p>}
       <p className="note"><button type="button" className="linkish" onClick={reset}>{t('Einen anderen Server einrichten')}</button></p>

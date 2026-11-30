@@ -78,7 +78,9 @@ const en: Dict = {
   // login.tsx, license.tsx, auth.ts, tray.tsx
   'Plush einrichten': 'Set up Plush',
   'deine@adresse.de': 'you@example.com',
-  'Leg das erste Konto an. Es bekommt Admin-Rechte, weitere Leute lädst du danach unter „Mitglieder“ ein.': 'Create the first account. It gets admin rights; you invite more people afterwards under “Members”.',
+  'Leg das erste Konto an. Es bekommt Admin-Rechte, weitere Leute lädst du danach unter „Mitglieder“ ein. Dafür brauchst du den Einrichtungs-Code vom Ende der Installation.': 'Create the first account. It gets admin rights; you invite more people afterwards under “Members”. You need the setup code shown at the end of the installation.',
+  'Einrichtungs-Code': 'Setup code',
+  'Steht am Ende der Installation. Vergessen? Auf dem Server: plush logs': 'Shown at the end of the installation. Forgot it? On the server: plush logs',
   'Leg dein Konto mit der Adresse an, an die die Einladung ging.': 'Create your account with the address the invitation went to.',
   'Da ist etwas schiefgelaufen.': 'Something went wrong.',
   'Dieses Plush verschickt keine Mails. Bitte die Person, die es betreibt, dein Passwort zurückzusetzen (Befehl: npm run passwort -- deine@adresse).': 'This Plush doesn’t send emails. Ask the person who runs it to reset your password (command: npm run passwort -- you@example.com).',

@@ -217,13 +217,16 @@ async function inboundMail(req: http.IncomingMessage, res: http.ServerResponse) 
 }
 
 type Target = { proc: Proc; email?: string } | { error: string; status: number };
+class BadPath extends Error {}
+/** decodeURIComponent throws on broken escapes (%E0): then 400 instead of an unhandled error. */
+const decodeSeg = (s: string) => { try { return decodeURIComponent(s); } catch { throw new BadPath(); } };
 async function route(req: http.IncomingMessage): Promise<Target> {
   const url = new URL(req.url ?? '/', 'http://gateway');
   const p = url.pathname;
-  if (p.startsWith('/api/hooks/')) return { proc: procs.get(byPrefix(decodeURIComponent(p.slice('/api/hooks/'.length))))! };
-  if (p.startsWith('/api/calls/')) return { proc: procs.get(byPrefix(decodeURIComponent(p.slice('/api/calls/'.length).split('/')[0])))! };
-  if (p.startsWith('/api/pair/')) return { proc: procs.get(byPrefix(decodeURIComponent(p.slice('/api/pair/'.length))))! };
-  if (p.startsWith('/api/invite/')) return { proc: procs.get(byPrefix(decodeURIComponent(p.slice('/api/invite/'.length))))! };
+  if (p.startsWith('/api/hooks/')) return { proc: procs.get(byPrefix(decodeSeg(p.slice('/api/hooks/'.length))))! };
+  if (p.startsWith('/api/calls/')) return { proc: procs.get(byPrefix(decodeSeg(p.slice('/api/calls/'.length).split('/')[0])))! };
+  if (p.startsWith('/api/pair/')) return { proc: procs.get(byPrefix(decodeSeg(p.slice('/api/pair/'.length))))! };
+  if (p.startsWith('/api/invite/')) return { proc: procs.get(byPrefix(decodeSeg(p.slice('/api/invite/'.length))))! };
   if (p === '/api/oauth/callback') return { proc: procs.get(byPrefix(url.searchParams.get('state')))! };
   // Invite link /app?einladung=<team>.<code>: the team serves the page with its preview tags (messengers).
   if (url.searchParams.has('einladung') && !p.startsWith('/api/')) return { proc: procs.get(byPrefix(url.searchParams.get('einladung')))! };
@@ -241,6 +244,15 @@ async function route(req: http.IncomingMessage): Promise<Target> {
     if (e instanceof Full) return { status: 503, error: tr(req, 'Gerade sind alle Plätze für neue Teams belegt. Versuch es später noch einmal.') };
     fail('Team nicht gefunden:', (e as Error).message);
     return { status: 502, error: tr(req, 'Dein Team konnte nicht geöffnet werden. Versuch es in ein paar Sekunden noch einmal.') };
+  }
+}
+
+/** route() without throwing: broken addresses get 400, anything else 502 (instead of taking the gateway down). */
+async function safeRoute(req: http.IncomingMessage): Promise<Target> {
+  try { return await route(req); } catch (e) {
+    if (e instanceof BadPath || e instanceof TypeError) return { status: 400, error: tr(req, 'Die Adresse ist ungültig.') };
+    fail('Weiterleiten fehlgeschlagen:', (e as Error).message);
+    return { status: 502, error: tr(req, 'Fehler beim Weiterreichen.') };
   }
 }
 
@@ -280,10 +292,10 @@ async function mcpToken(req: http.IncomingMessage, res: http.ServerResponse) {
 }
 
 // ---------- Forwarding ----------
-const server = http.createServer(async (req, res) => {
+async function forward(req: http.IncomingMessage, res: http.ServerResponse) {
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/mail/inbound') return void inboundMail(req, res).catch(() => sendJson(res, 502, tr(req, 'Fehler beim Weiterreichen.')));
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/mcp/token') return void mcpToken(req, res).catch(() => sendJson(res, 502, tr(req, 'Fehler beim Weiterreichen.')));
-  const tg = await route(req);
+  const tg = await safeRoute(req);
   if ('error' in tg) { req.resume(); return sendJson(res, tg.status, tg.error); }
   try { await start(tg.proc); } catch { req.resume(); return sendJson(res, 503, tr(req, 'Dein Team startet gerade. Versuch es in ein paar Sekunden noch einmal.')); }
   const up = http.request({ host: '127.0.0.1', port: tg.proc.port, method: req.method, path: req.url, headers: req.headers }, (r) => {
@@ -295,11 +307,17 @@ const server = http.createServer(async (req, res) => {
   up.on('error', () => sendJson(res, 502, tr(req, 'Dein Team startet gerade neu. Versuch es in ein paar Sekunden noch einmal.')));
   res.on('close', () => up.destroy());
   req.pipe(up);
+}
+const server = http.createServer((req, res) => {
+  forward(req, res).catch((e) => { fail('Weiterleiten fehlgeschlagen:', (e as Error).message); sendJson(res, 502, tr(req, 'Fehler beim Weiterreichen.')); });
 });
 
-server.on('upgrade', async (req, socket, head) => {
+server.on('upgrade', (req, socket, head) => {
+  upgrade(req, socket, head).catch((e) => { fail('WebSocket fehlgeschlagen:', (e as Error).message); socket.destroy(); });
+});
+async function upgrade(req: http.IncomingMessage, socket: import('node:stream').Duplex, head: Buffer) {
   socket.on('error', () => socket.destroy());
-  const tg = await route(req);
+  const tg = await safeRoute(req);
   if ('error' in tg) return socket.destroy();
   try { await start(tg.proc); } catch { return socket.destroy(); }
   const up = net.connect(tg.proc.port, '127.0.0.1', () => {
@@ -311,7 +329,7 @@ server.on('upgrade', async (req, socket, head) => {
   });
   up.on('error', () => socket.destroy());
   socket.on('close', () => up.destroy());
-});
+}
 
 // All teams run permanently: automations, Telegram and LinkedIn polling need the process even without an open browser.
 for (const p of procs.values()) void start(p).catch((e) => { fail(`${p.id || 'Haupt-Team'} startet nicht:`, e.message); });
@@ -332,4 +350,6 @@ const shutdown = () => {
   setTimeout(() => { for (const c of kids) c.kill('SIGKILL'); done(); }, 8000).unref();
 };
 process.on('SIGTERM', shutdown);
+// One bad request must never take all teams down with it: log and carry on.
+process.on('unhandledRejection', (e) => fail('Unbehandelter Fehler:', e instanceof Error ? e.stack ?? e.message : e));
 process.on('SIGINT', shutdown);

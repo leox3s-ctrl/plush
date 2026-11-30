@@ -2,6 +2,7 @@ import type { Dict } from "../core";
 
 /** English for web/src/App.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
+  'Die Webhook-Adresse sehen nur Admins.': 'Only admins can see the webhook address.',
   'per Webhook': 'via webhook',
   '{name}, Details öffnen': '{name}, open details',
   'läuft gerade …': 'running …',

@@ -6,7 +6,8 @@ import { issuePair, redeemPair, devicesOf } from './pair.ts';
 import { savePhone, phonePublic, testCall, hookAllowed, callHook } from './calls.ts';
 import { requireAuth, assertSafeBind, authOn, localAuth, isFixed, emailOk, nameFrom, deleteAuthUser } from './auth.ts';
 import { startUpdateCheck, updateState, startUpdate, checkUpdate, setAutoUpdate } from './update.ts';
-import { SELFHOST, hasAccounts, accountExists, createAccount, checkPassword, setPassword, issueToken, tooMany, noteFail, MIN_PASSWORD } from './selfhost.ts';
+import { SELFHOST, hasAccounts, accountExists, createAccount, checkPassword, setPassword, issueToken, tooMany, noteFail, brakeKeys, checkSetupCode, dropSetupCode, announceSetup, MIN_PASSWORD } from './selfhost.ts';
+import { getConnInfo } from '@hono/node-server/conninfo';
 import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
@@ -47,6 +48,15 @@ adoptGoogleClient((id) => !!catalogEntry(id)?.google);
 warnGoogleMissing();
 const app = new Hono();
 const api = new Hono();
+/* Not framable (clickjacking), no plugins, no foreign <base>. Also set by Caddy; here for the Mac install without Caddy.
+   No strict script-src: app.html/index.html have small inline scripts, and the server injects one (window.__TW_AUTH). */
+const SECURITY_HEADERS: [string, string][] = [['X-Frame-Options', 'DENY'], ['Content-Security-Policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"],
+  ['X-Content-Type-Options', 'nosniff'], ['Referrer-Policy', 'strict-origin-when-cross-origin']];
+app.use('*', async (c, next) => {
+  await next();
+  // Passed-through responses (fetch) have read-only headers: then leave them as they are.
+  try { for (const [k, v] of SECURITY_HEADERS) if (!c.res.headers.has(k)) c.res.headers.set(k, v); } catch { /* immutable */ }
+});
 /* Language of the request (x-tw-lang from web/src/auth.ts). The one used last becomes the team's language for
    everything without a browser behind it: Telegram, mails, schedules, agent suggestions. */
 setTeamLangSource(() => db.settings.lang);
@@ -81,10 +91,12 @@ const publicSettings = () => {
   return { ...db.settings, ...(apiKeyOnly ? { apiKeyOnly: true } : {}), ...(SELFHOST ? { selfhost: true } : {}), hasApiKey: !!s.anthropicKey, apiKeyTail: tail(s.anthropicKey), hasToken: !!s.oauthToken, tokenTail: tail(s.oauthToken),
     hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, endpointKeys: Object.fromEntries((db.settings.endpoints ?? []).map((e) => [e.id, tail(s.endpointKeys?.[e.id])])), agentMailDomain: agentMailDomain(), agentMailSuffix: agentMailSuffix() || undefined, phone: phonePublic(), picture: db.settings.picture ?? '' };
 };
+/** Webhook addresses are a secret that starts runs from outside: only admins see them (members still see the automation). */
+const publicRoutine = (r: Routine, admin = isAdmin()) => { if (admin) return r; const { token, ...rest } = r; return rest; };
 const state = () => ({
   settings: publicSettings(), models: MODELS.map((m) => ({ ...m, hint: tr(m.hint) })),
   agents: db.agents.map(publicAgent), messages: db.messages.slice(-1500), runs: db.runs.slice(-200),
-  approvals: db.approvals.slice(-200), routines: db.routines, pages: db.pages, connectors: db.connectors, catalog: localizeCatalog(withComposio(withGoogleClient(CATALOG))), categories: CATEGORIES, vault: db.vault, threads: db.threads.map(publicThread), groups: db.groups,
+  approvals: db.approvals.slice(-200), routines: db.routines.map((r) => publicRoutine(r)), pages: db.pages, connectors: db.connectors, catalog: localizeCatalog(withComposio(withGoogleClient(CATALOG))), categories: CATEGORIES, vault: db.vault, threads: db.threads.map(publicThread), groups: db.groups,
   log: db.log.slice(-300), live: liveText(),
   members: db.members, fixedIds: db.members.filter((m) => isFixed(m.email)).map((m) => m.id), authOn, me: whoAmI(),
   mine: db.personal[actor()?.id ?? ''] ?? {},
@@ -101,7 +113,13 @@ api.get('/events', (c) =>
     let wake: (() => void) | null = null;
     // Personal items (type 'mine') only go to connections of the same member.
     const who = actor()?.id ?? '';
-    const off = subscribe((ev) => { if (ev.type === 'mine' && ev.member !== who) return; queue.push(ev); wake?.(); });
+    // Decide here: subscribe() calls back in the context of whoever changed something, not of this connection.
+    const admin = isAdmin();
+    const off = subscribe((ev) => {
+      if (ev.type === 'mine' && ev.member !== who) return;
+      if (!admin && ev.type === 'upsert' && ev.coll === 'routines' && ev.item) ev = { ...ev, item: publicRoutine(ev.item as Routine, false) };
+      queue.push(ev); wake?.();
+    });
     stream.onAbort(() => { open = false; off(); wake?.(); });
     await stream.writeSSE({ data: JSON.stringify({ type: 'hello' }) });
     while (open) {
@@ -116,9 +134,10 @@ api.get('/events', (c) =>
 
 // ---- agents ----
 api.post('/agents', async (c) => {
-  const b = await c.req.json();
-  // Handing a connection to an agent is an admin decision, same as in PATCH.
-  if (!isAdmin()) delete b.connectors;
+  const b = await c.req.json().catch(() => null);
+  if (!b || typeof b !== 'object') return c.json({ error: tr('Ungültige Anfrage.') }, 400);
+  // Free rein, tools and connections are admin decisions, same as in PATCH: members get createAgent's defaults.
+  if (!isAdmin()) for (const k of ['connectors', 'tools', 'mode', 'alwaysAllow']) delete b[k];
   return c.json(publicAgent(createAgent(b)));
 });
 api.patch('/agents/:id', async (c) => {
@@ -703,7 +722,7 @@ api.post('/routines', async (c) => {
   const b = await c.req.json().catch(() => null);
   if (!b || typeof b !== 'object') return c.json({ error: tr('Ungültige Anfrage.') }, 400);
   const err = b.agentId === undefined ? tr('Wähl einen Agenten für die Automation.') : routineError(b);
-  return err ? c.json({ error: err }, 400) : c.json(createRoutine({ ...b, createdBy: undefined }, 'Du'));
+  return err ? c.json({ error: err }, 400) : c.json(publicRoutine(createRoutine({ ...b, createdBy: undefined }, 'Du')));
 });
 api.patch('/routines/:id', async (c) => {
   const r = db.routines.find((x) => x.id === c.req.param('id'));
@@ -720,7 +739,7 @@ api.patch('/routines/:id', async (c) => {
   if (b.time !== undefined) r.time = String(b.time) || '07:00';
   for (const k of ['agentId', 'kind', 'every', 'until'] as const) if (b[k] !== undefined) (r as any)[k] = b[k];
   upsert('routines', fixRoutine(r));
-  return c.json(r);
+  return c.json(publicRoutine(r));
 });
 api.delete('/routines/:id', (c) => { remove('routines', c.req.param('id')); return c.json({ ok: true }); });
 function fire(r: Routine, by: string, extra = ''): boolean {
@@ -1321,9 +1340,17 @@ app.use('/api/*', requireAuth);
 
 // ---- Self-hosted: own accounts (selfhost.ts) ----
 if (localAuth) {
-  const ipOf = (c: { req: { header: (k: string) => string | undefined } }) => (c.req.header('x-forwarded-for') ?? '').split(',')[0].trim() || 'direkt';
-  /** setup: no account yet, the first one becomes admin. */
-  api.get('/auth/state', (c) => c.json({ mode: 'local', setup: !hasAccounts() }));
+  /** Client IP. X-Forwarded-For only counts if the connection comes from Caddy on this machine; otherwise anyone could fake it.
+      Caddy appends the real address at the end. */
+  const ipOf = (c: Parameters<typeof getConnInfo>[0]) => {
+    let remote = '';
+    try { remote = getConnInfo(c).remote.address ?? ''; } catch { /* not via @hono/node-server */ }
+    const local = remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
+    const xff = local ? (c.req.header('x-forwarded-for') ?? '').split(',').map((x) => x.trim()).filter(Boolean).pop() : '';
+    return xff || remote || 'direkt';
+  };
+  /** setup: no account yet, the first one becomes admin, and only with the setup code (selfhost.ts). */
+  api.get('/auth/state', (c) => { const setup = !hasAccounts(); return c.json({ mode: 'local', setup, ...(setup ? { needsCode: true } : {}) }); });
   api.post('/auth/signup', async (c) => {
     const b = await c.req.json().catch(() => ({}));
     const email = String(b.email ?? '').trim().toLowerCase(), password = String(b.password ?? '');
@@ -1331,22 +1358,37 @@ if (localAuth) {
     if (password.length < MIN_PASSWORD) return c.json({ error: tr('Das Passwort braucht mindestens {n} Zeichen.', { n: MIN_PASSWORD }), code: 'weak_password' }, 400);
     if (accountExists(email)) return c.json({ error: tr('Für diese E-Mail gibt es schon ein Konto. Melde dich an.'), code: 'user_already_exists' }, 400);
     const first = !hasAccounts();
+    if (first) {
+      // Guessing the code: same brake as for passwords.
+      const keys = brakeKeys(ipOf(c), 'setup');
+      if (tooMany(keys)) return c.json({ error: tr('Zu viele Versuche. Warte kurz und versuch es dann noch einmal.'), code: 'over_request_rate_limit' }, 429);
+      if (!checkSetupCode(b.setup)) {
+        noteFail(keys);
+        return c.json({ error: b.setup ? tr('Der Einrichtungs-Code stimmt nicht.') : tr('Für das erste Konto brauchst du den Einrichtungs-Code. Er steht am Ende der Installation und im Log: plush logs'), code: 'setup_code_required' }, 403);
+      }
+    }
     const invited = db.members.find((x) => x.email === email);
     // Without a confirmation mail, only the invite link proves that the address really belongs to this person.
-    if (!first && invited && !invited.joinedAt && !isFixed(email) && memberForInvite(b.invite)?.id !== invited.id)
+    // Also for members who already joined but have no account here: otherwise anyone could take over that membership.
+    if (!first && invited && invited.joinedAt && !isFixed(email))
+      return c.json({ error: tr('{who} ist schon im Team, hat hier aber kein Konto. Bitte jemanden mit Admin-Rechten, dich unter „Mitglieder“ zu entfernen und neu einzuladen.', { who: email }), code: 'invite_required' }, 403);
+    if (!first && invited && !isFixed(email) && memberForInvite(b.invite)?.id !== invited.id)
       return c.json({ error: tr('Öffne bitte den Einladungslink, den du bekommen hast, und registrier dich darüber.'), code: 'invite_required' }, 403);
     if (!first && !invited && !isFixed(email)) return c.json({ error: tr('Für {who} gibt es keine Einladung. Bitte jemanden mit Admin-Rechten, dich unter „Mitglieder“ einzuladen.', { who: email }), code: 'signup_disabled' }, 403);
     createAccount(email, password);
+    if (first) dropSetupCode();
     if (first && !invited) {
       const now = Date.now();
       upsert('members', { id: uid('m_'), email, name: nameFrom(email), role: 'admin', invitedAt: now, joinedAt: now, lastSeenAt: now } as Member);
     }
     return c.json({ session: await issueToken(email) });
   });
+  // No account yet: setup code and link into the log (docker logs / plush logs), see selfhost.ts.
+  announceSetup(process.env.PLUSH_DOMAIN ? `https://${process.env.PLUSH_DOMAIN}` : undefined);
   api.post('/auth/login', async (c) => {
     const b = await c.req.json().catch(() => ({}));
     const email = String(b.email ?? '').trim().toLowerCase(), password = String(b.password ?? '');
-    const keys = [`e:${email}`, `ip:${ipOf(c)}`];
+    const keys = brakeKeys(ipOf(c), email);
     if (tooMany(keys)) return c.json({ error: tr('Zu viele Versuche. Warte kurz und versuch es dann noch einmal.'), code: 'over_request_rate_limit' }, 429);
     if (!checkPassword(email, password)) { noteFail(keys); return c.json({ error: tr('E-Mail oder Passwort stimmt nicht.'), code: 'invalid_credentials' }, 400); }
     return c.json({ session: await issueToken(email) });
@@ -1431,5 +1473,9 @@ const hostname = process.env.HOST ?? '127.0.0.1';
 assertSafeBind(hostname);
 const server = serve({ fetch: app.fetch, port, hostname }, () => console.log(`Plush läuft auf http://${hostname}:${port}`));
 // Live view of an agent's computer: WebSocket proxy to noVNC in its container (server/vnc.ts).
-server.on('upgrade', (req, socket, head) => { if (!handleUpgrade(req, socket, head)) socket.destroy(); });
+server.on('upgrade', (req, socket, head) => {
+  try { if (!handleUpgrade(req, socket, head)) socket.destroy(); } catch (e) { console.error('[server] WebSocket:', (e as Error).message); socket.destroy(); }
+});
+// A forgotten await somewhere must not take the whole team down (all agents, schedules, Telegram): log instead.
+process.on('unhandledRejection', (e) => console.error('[server] Unbehandelter Fehler:', e instanceof Error ? e.stack ?? e.message : e));
 startAutobuild();

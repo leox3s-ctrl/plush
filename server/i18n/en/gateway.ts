@@ -11,5 +11,6 @@ const en: Dict = {
   'Dein Team startet gerade. Versuch es in ein paar Sekunden noch einmal.': 'Your team is starting. Try again in a few seconds.',
   'Dein Team startet gerade neu. Versuch es in ein paar Sekunden noch einmal.': 'Your team is restarting. Try again in a few seconds.',
   'Bitte melde dich an.': 'Please sign in.',
+  'Die Adresse ist ungültig.': 'This address is invalid.',
 };
 export default en;

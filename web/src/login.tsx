@@ -141,6 +141,13 @@ const invitedEmail = invite && emailOk(invite) ? invite.trim() : '';
 if (invite !== null) history.replaceState(null, '', location.pathname + location.hash);
 try { if (inviteCode) sessionStorage.setItem(INVITE_KEY, inviteCode); } catch { /* private mode */ }
 
+/** Setup code for the first account (self-hosted): install.sh prints the link /app?setup=<code>. Kept for this tab, then the address is cleaned. */
+const SETUP_KEY = 'tw-setup';
+const setupParam = new URLSearchParams(location.search).get('setup');
+const setupFromUrl = setupParam?.trim() || (() => { try { return sessionStorage.getItem(SETUP_KEY) ?? ''; } catch { return ''; } })();
+if (setupParam !== null) { const q = new URLSearchParams(location.search); q.delete('setup'); history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash); }
+try { if (setupParam) sessionStorage.setItem(SETUP_KEY, setupParam.trim()); } catch { /* private mode */ }
+
 /** What /api/invite/<code> reveals about the invite (server/invitecard.ts). */
 type InviteInfo = { email: string; by?: string; team?: string; picture?: string; plush?: { color: string; fur: string; cheeks: boolean }[] };
 
@@ -199,8 +206,9 @@ function AuthScreens({ notice }: { notice?: Notice }) {
       }, () => {});
   }, []);
 
-  /** Self-hosted and no account yet: the first account becomes admin. */
+  /** Self-hosted and no account yet: the first account becomes admin, with the setup code. */
   const [setup, setSetup] = useState(false);
+  const [setupCode, setSetupCode] = useState(setupFromUrl);
   useEffect(() => { if (localAuth) void fetch('/api/auth/state').then((r) => r.json()).then((j: { setup?: boolean }) => { if (j.setup) { setSetup(true); setView('register'); } }, () => {}); }, []);
   const go = (v: View) => { setView(v); setMsg(null); setUnconfirmed(false); setNotice(undefined); };
   const run = async (f: () => Promise<void>) => { setBusy(true); setMsg(null); setNotice(undefined); try { await f(); } finally { setBusy(false); } };
@@ -222,8 +230,9 @@ function AuthScreens({ notice }: { notice?: Notice }) {
   const register = (e: FormEvent) => { e.preventDefault();
     if (pw.length < MIN) return setMsg({ kind: 'err', text: t('Das Passwort braucht mindestens {n} Zeichen.', { n: MIN }) });
     void run(async () => {
-      const { data, error } = await sb!.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: redirectTo('signup'), ...(localAuth && inviteCode ? { invite: inviteCode } : {}) } });
+      const { data, error } = await sb!.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: redirectTo('signup'), ...(localAuth && inviteCode ? { invite: inviteCode } : {}), ...(localAuth && setup ? { setup: setupCode.trim() } : {}) } });
       if (error) return setMsg({ kind: 'err', text: authMessage(error) });
+      if (setup) try { sessionStorage.removeItem(SETUP_KEY); } catch { /* private mode */ }
       if (data.session) return; // Confirmation is off in the project: signed in directly.
       setPw(''); setSent({ email: email.trim(), kind: 'signup' }); startWait(); setView('sent');
     });
@@ -305,16 +314,22 @@ function AuthScreens({ notice }: { notice?: Notice }) {
   if (view === 'register') return (
     <Shell banner={!setup && info ? <InviteBanner info={info} /> : undefined}
       title={setup ? t('Plush einrichten') : invited ? (by && info?.team ? t('{name} lädt dich zu {team} ein', { name: by, team: info.team }) : by ? t('{name} hat dich eingeladen', { name: by }) : t('Du bist eingeladen')) : t('Konto anlegen')}
-      sub={setup ? t('Leg das erste Konto an. Es bekommt Admin-Rechte, weitere Leute lädst du danach unter „Mitglieder“ ein.')
+      sub={setup ? t('Leg das erste Konto an. Es bekommt Admin-Rechte, weitere Leute lädst du danach unter „Mitglieder“ ein. Dafür brauchst du den Einrichtungs-Code vom Ende der Installation.')
         : localAuth ? t('Leg dein Konto mit der Adresse an, an die die Einladung ging.')
         : invited ? t('Leg dein Konto mit der Adresse an, an die die Einladung ging. Danach bestätigst du sie über einen Link.') : t('Danach bestätigst du deine E-Mail-Adresse über einen Link.')}
       foot={setup ? undefined : <>{t('Schon ein Konto?')} <button className="auth-link" onClick={() => go('login')}>{t('Anmelden')}</button></>}>
       <form className="form auth-form" onSubmit={register}>
         {top}
+        {setup && (
+          <label>{t('Einrichtungs-Code')}
+            <input name="setup" value={setupCode} onChange={(e) => setSetupCode(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" required autoFocus={!setupCode} />
+          </label>
+        )}
+        {setup && !setupFromUrl && <small className="auth-hint">{t('Steht am Ende der Installation. Vergessen? Auf dem Server: plush logs')}</small>}
         {emailField}
         <Password value={pw} set={setPw} auto="new-password" />
         <small className="auth-hint">{t('Mindestens {n} Zeichen.', { n: MIN })}</small>
-        <button className="btn auth-wide" disabled={busy || !emailOk(email) || !pw}>{busy ? t('Wird angelegt …') : t('Konto anlegen')}</button>
+        <button className="btn auth-wide" disabled={busy || !emailOk(email) || !pw || (setup && !setupCode.trim())}>{busy ? t('Wird angelegt …') : t('Konto anlegen')}</button>
       </form>
     </Shell>
   );

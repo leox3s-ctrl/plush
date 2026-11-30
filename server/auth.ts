@@ -1,6 +1,6 @@
 import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import type { MiddlewareHandler } from 'hono';
-import { db, upsert, uid, actorStore, type Member } from './store.ts';
+import { db, upsert, uid, actorStore, authMode, type Member } from './store.ts';
 import { dropInvite } from './invite.ts';
 import { t } from './i18n/index.ts';
 import { SELFHOST, verifyLocalToken, deleteAccount } from './selfhost.ts';
@@ -18,6 +18,8 @@ const ALLOWED = (process.env.TEAMWERK_ALLOWED_EMAILS ?? '').split(',').map((s) =
 /** Self-hosted: own accounts in the data folder (selfhost.ts) instead of Supabase. */
 export const localAuth = SELFHOST && !BASE;
 export const authOn = !!BASE || localAuth;
+// Without sign-in there is only you (admin); with sign-in, no member = no admin rights (store.ts isAdmin).
+authMode.on = authOn;
 /** Admins fixed in the environment. They always get in, even if the member list is empty. */
 export const fixedEmails = ALLOWED;
 export const isFixed = (email: string) => ALLOWED.includes(email.toLowerCase());
@@ -52,11 +54,14 @@ const keyFor: JWTVerifyGetKey = async (header, token) => {
 /** Requests from outside that bring their own secret (webhook token, OAuth state). */
 const PUBLIC = [/^\/api\/auth\/(state|login|signup|reset)$/, /^\/api\/hooks\/[^/]+$/, /^\/api\/pair\/[^/]+$/, /^\/api\/invite\/[^/]+(\/card\.png)?$/, /^\/api\/calls\/[^/]+\/[a-z]+$/, /^\/api\/mail\/inbound$/, /^\/api\/oauth\/callback$/, /^\/api\/oauth\/client-metadata$/, /^\/api\/mcp(\/token|\/register)?$/];
 
+/** Only these can't set a header: the live stream (EventSource) and the backup download link. The live view's
+    WebSocket checks ?access_token= itself (vnc.ts). Everywhere else a token in the address would end up in logs and history. */
+const QUERY_TOKEN = /^\/api\/(events|export)$/;
+
 export const requireAuth: MiddlewareHandler = async (c, next) => {
   if (!authOn || PUBLIC.some((r) => r.test(c.req.path))) return next();
   const h = c.req.header('authorization');
-  // EventSource and download links cannot set a header, so for GET also accept ?access_token=.
-  const token = h?.startsWith('Bearer ') ? h.slice(7) : c.req.method === 'GET' ? c.req.query('access_token') : undefined;
+  const token = h?.startsWith('Bearer ') ? h.slice(7) : c.req.method === 'GET' && QUERY_TOKEN.test(c.req.path) ? c.req.query('access_token') : undefined;
   if (!token) return c.json({ error: t('Bitte melde dich an.') }, 401);
   let email = '';
   let meta: Record<string, unknown> = {};
