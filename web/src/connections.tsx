@@ -5,6 +5,7 @@ import { act, go, toast } from './bus';
 import { TelegramCard } from './telegram';
 import { PhoneCard, phoneReady } from './phone';
 import { MailForm } from './mailbox';
+import { QuietSection } from './settings';
 import { LinkedInPanel } from './linkedin';
 import { t, tn } from './i18n';
 import './connections.css';
@@ -197,6 +198,7 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
             {tg && <TelegramCard s={s} focus={focus === 'telegram'} />}
             {tel && <PhoneCard s={s} focus={focus === 'telefon'} />}
           </div>
+          <QuietSection s={s} />
         </section>
       )}
 

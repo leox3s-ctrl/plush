@@ -1,4 +1,4 @@
-/* Anrufe (phone.tsx): Regeln unter Einstellungen → Benachrichtigungen (.phone), Twilio-Zugang in den Verbindungen (.phone-card) */
+/* Anrufe (phone.tsx): alles in der Telefon-Karte der Verbindungen (.phone-card), Regeln darin als .phone */
 .phone .ph-form, .phone-card .ph-form { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
 .phone .ph-grid, .phone-card .ph-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .phone .ph-grid label, .phone-card .ph-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--mut); }
@@ -26,3 +26,5 @@
 /* Einstellung, die erst in den Verbindungen eingerichtet werden muss (auch Telegram in settings.tsx) */
 .set-need { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 2px; }
 .set-link { display: inline-flex; align-items: center; gap: 6px; }
+
+.phone-card .ph-rules-box { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }

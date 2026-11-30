@@ -1,8 +1,7 @@
 /**
  * Anrufe (server/calls.ts): Plush ruft dich über Twilio an, wenn eine Freigabe wartet. Du gibst deinen PIN ein und
  * entscheidest per Taste. Agenten können dich auch selbst anrufen (Werkzeug call_me).
- * Zwei Orte: Twilio-Zugang und Testanruf stehen in den Verbindungen (PhoneCard), die Regeln unter
- * Einstellungen → Benachrichtigungen (PhoneSection).
+ * Alles an einem Ort: Verbindungen → Kanäle → Telefon (PhoneCard), Twilio-Zugang, Testanruf und Regeln.
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { call, type State } from './api';
@@ -48,8 +47,6 @@ export function PhoneCard({ s, focus }: { s: State; focus?: boolean }) {
   };
   const test = () => { setBusy('test'); call<{ ok: boolean }>('POST', '/settings/phone/test').then(() => toast(t('Testanruf ist unterwegs. Halte deinen PIN bereit.')), (e) => toast(e.message)).finally(() => setBusy('')); };
   const ok = twilioReady(p);
-  /** Für den Testanruf fehlen noch Handynummer oder PIN: die stehen bei den Regeln. */
-  const rules = !p.to || !p.hasPin;
 
   return (
     <section id="cx-telefon" className="card cx-mine phone-card">
@@ -79,14 +76,9 @@ export function PhoneCard({ s, focus }: { s: State; focus?: boolean }) {
                   <button type="button" className="btn ghost small" disabled={!!p.missing.length || busy !== ''} onClick={test} title={p.missing.length ? t('Es fehlt: {list}.', { list: p.missing.join(', ') }) : undefined}><Icon n="phone" size={13} />{busy === 'test' ? t('Ruft an …') : t('Testanruf')}</button>
                   {p.base && <span className="mut small ph-base"><Icon n="globe" size={12} />{t('Twilio erreicht Plush unter {host}', { host: p.base.replace(/^https?:\/\//, '') })}</span>}
                 </div>
-                {rules && (
-                  <p className="cx-hint ph-rules">
-                    {t('Für den Testanruf fehlen noch deine Handynummer und der PIN. Die trägst du bei den Regeln unter Benachrichtigungen ein.')}{' '}
-                    <button type="button" className="ph-link" onClick={() => go('settings/benachrichtigungen')}>{t('Zu den Benachrichtigungen')}</button>
-                  </p>
-                )}
               </form>
             )}
+            <PhoneRules s={s} />
           </div>
         )}
       </div>
@@ -94,8 +86,8 @@ export function PhoneCard({ s, focus }: { s: State; focus?: boolean }) {
   );
 }
 
-/** Einstellungen → Benachrichtigungen: wann und wie oft Plush anruft. Der Twilio-Zugang steht in den Verbindungen. */
-export function PhoneSection({ s }: { s: State }) {
+/** Regeln in der Telefon-Karte: an/aus, wann und wie oft Plush anruft, Handynummer und PIN. */
+function PhoneRules({ s }: { s: State }) {
   const p = phoneOf(s);
   const admin = canAdmin(s);
   // Eigene Kopie der Felder, damit nichts beim Tippen zurückspringt; der PIN wird nie angezeigt.
@@ -110,16 +102,12 @@ export function PhoneSection({ s }: { s: State }) {
     void save(b, t('Anrufe gespeichert.')).then((ok) => { if (ok) setF((x) => ({ ...x, pin: '' })); });
   };
   const ready = !p.missing.length;
-  const twilio = twilioReady(p);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
   return (
-    <section className="card phone">
-      <h3 className="ph-h"><Icon n="phone" size={16} />{t('Anrufe aufs Handy')}</h3>
-      <AdminOnly s={s} what="die Anrufe" />
+    <div className="phone ph-rules-box">
       <Toggle icon="bell" on={p.on && ready} disabled={!admin || (!ready && !p.on)} title={t('Bei Freigaben anrufen')} onClick={() => void save({ on: !p.on })}
         sub={ready ? t('Du gibst deinen PIN ein und entscheidest per Taste: 1 Ja, 2 Nein, 3 Wiederholen, 0 Später. Nie in den Ruhezeiten.') : t('Erst einrichten. Es fehlt: {list}.', { list: p.missing.join(', ') })} />
-      {!twilio && <div className="set-need"><SetupLink to="telefon" /></div>}
 
       {admin && (
         <form className="ph-form" onSubmit={submit}>
@@ -142,6 +130,6 @@ export function PhoneSection({ s }: { s: State }) {
           </div>
         </form>
       )}
-    </section>
+    </div>
   );
 }

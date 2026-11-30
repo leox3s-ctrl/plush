@@ -1,6 +1,6 @@
 import { PairSection } from './pair';
 import { ClaudeSection } from './claude';
-import { PhoneSection, SetupLink } from './phone';
+import { SetupLink } from './phone';
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { call, useOffline, type State } from './api';
 import { deskTry, inDesktop, inIOS } from './desktop';
@@ -216,7 +216,7 @@ export function Settings({ s, section, onKeys, models, freiraum, bare }: { s: St
       {cur.id === 'modelle' && models}
       {cur.id === 'freiraum' && freiraum}
       {cur.id === 'darstellung' && <LookSection />}
-      {cur.id === 'benachrichtigungen' && <><AlertsSection /><TelegramApprovals s={s} /><PhoneSection s={s} /><QuietSection s={s} /></>}
+      {cur.id === 'benachrichtigungen' && <><AlertsSection /><TelegramApprovals s={s} /></>}
       {cur.id === 'daten' && <DataSection s={s} />}
       {cur.id === 'desktop' && <DesktopSection />}
       {cur.id === 'handy' && <PairSection />}
@@ -590,7 +590,7 @@ export function TelegramApprovals({ s }: { s: State }) {
   );
 }
 
-function QuietSection({ s }: { s: State }) {
+export function QuietSection({ s }: { s: State }) {
   const q = s.settings.quiet ?? { on: false, from: '22:00', to: '07:00' };
   const tg = !!s.settings.hasTelegramToken && !!s.settings.notify?.chatId;
   const admin = canAdmin(s);
@@ -609,7 +609,7 @@ function QuietSection({ s }: { s: State }) {
       <h3>{t('Ruhezeiten für Telegram und Anrufe')}</h3>
       <AdminOnly s={s} what="die Ruhezeiten" />
       <Toggle on={q.on} title={t('Nachts stumm')} disabled={!admin} onClick={() => set({ on: !q.on })}
-        sub={!tg ? t('Gilt für Freigaben per Telegram und für Anrufe. Eingerichtet wird beides unter Verbindungen.') : t('Freigaben warten im Postfach und kommen gesammelt aufs Handy, sobald die Ruhezeit endet. Angerufen wird in der Ruhezeit nie.')}>
+        sub={!tg ? t('Gilt für Freigaben per Telegram und für Anrufe.') : t('Freigaben warten im Postfach und kommen gesammelt aufs Handy, sobald die Ruhezeit endet. Angerufen wird in der Ruhezeit nie.')}>
         <div className="times">
           <label>{t('von')}<input type="time" value={ft.from} disabled={!admin} onChange={(e) => time('from', e.target.value)} /></label>
           <label>{t('bis')}<input type="time" value={ft.to} disabled={!admin} onChange={(e) => time('to', e.target.value)} /></label>
