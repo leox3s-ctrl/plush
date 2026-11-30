@@ -327,6 +327,9 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .price-stage .plan { --line: #f0d6dd; background: #fdf5f7; border-color: #ecc9d2; box-shadow: 0 18px 40px -22px rgba(120, 30, 60, 0.28); }
 .price-stage .plan-incl { background: #f9e8ed; }
 .price-stage .btn.light { background: #fffafb; border-color: #efd3da; }
+/* AGPL-Abzeichen in der Karte: kräftiges Rosa wie das Fell, weiße Schrift, weißer Live-Punkt. */
+.price-stage .amt .beta { --b: 214 84 122; --b-ink: #fff; --b-bg1: #e2789a; --b-bg2: #c94e74; }
+.price-stage .amt .beta::before { background: #fff; }
 .plans.one .plan { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 0; }
 .plan-main { display: flex; flex-direction: column; padding: 28px 28px 24px; }
 .plan-main .btn { margin-top: auto; }
