@@ -271,14 +271,18 @@ function ModelBand() {
     };
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let raf = 0, last = performance.now(), shift = 0, speed = SPEED, want = SPEED, seen = true;
+    let lit = -1; // das Logo, das gerade unter der Überschrift steht, ist farbig
     const place = () => {
+      let best = -1, bestD = Infinity;
       for (let i = 0; i < items.length; i++) {
         const w = widths[i];
         let x = (offs[i] - shift) % loop; if (x < -w) x += loop;
         const u = Math.max(-1.2, Math.min(1.2, ((x + w / 2) / W) * 2 - 1)); // -1 left, 0 middle, 1 right
         const y = LIFT * u * u, sc = 1 - 0.14 * u * u;
         items[i].style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${u * TILT}deg) scale(${sc})`;
+        if (Math.abs(u) < bestD) { bestD = Math.abs(u); best = i; }
       }
+      if (best !== lit) { items[lit]?.classList.remove('lit'); items[best]?.classList.add('lit'); lit = best; }
     };
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -302,7 +306,7 @@ function ModelBand() {
         <div className="models-track" ref={track}>
           {all.map(([name, svg], i) => (
             <span className="model" key={i} aria-hidden={i >= MODELS.length || undefined}>
-              <span className="model-logo" dangerouslySetInnerHTML={{ __html: svg }} />{name}
+              <span className="model-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />{name}
             </span>
           ))}
         </div>
