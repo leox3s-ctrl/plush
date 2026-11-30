@@ -251,13 +251,17 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'answer_inbox', title: 'Postfach beantworten', destructive: true,
-    description: 'Gibt eine Freigabe frei oder lehnt sie ab, oder beantwortet eine Frage eines Agenten. Freigeben lässt den Agenten die Aktion wirklich ausführen (z. B. eine Mail senden). Frag den Menschen vorher, wenn du nicht sicher bist.',
+    description: 'Gibt eine Freigabe frei oder lehnt sie ab, oder beantwortet eine Frage eines Agenten. Freigeben lässt den Agenten die Aktion wirklich ausführen (z. B. eine Mail senden). Was etwas löscht oder überschreibt, kann nur in Plush freigegeben werden, hier nur abgelehnt. Frag den Menschen vorher, wenn du nicht sicher bist.',
     inputSchema: { type: 'object', properties: {
       id: { type: 'string', description: 'ID aus list_inbox' },
       decision: { type: 'string', enum: ['approve', 'deny'], description: 'approve = freigeben bzw. antworten, deny = ablehnen bzw. überspringen' },
       answer: { type: 'string', description: 'Bei Fragen: die Antwort. Bei Freigaben optional ein Hinweis.' },
     }, required: ['id', 'decision'] },
     run: (a) => {
+      // Deleting or overwriting is approved only in Plush itself (same as Telegram and the phone); declining works here.
+      const pending = db.approvals.find((x) => x.id === str(a.id, 80));
+      if (a.decision === 'approve' && pending?.status === 'open' && pending.kind !== 'question' && pending.effect === 'destructive')
+        throw new UserError('Dabei wird etwas gelöscht oder überschrieben. Das kann der Mensch nur in Plush freigeben, nicht über Claude. Ablehnen geht hier (decision: deny).');
       const ap = decide(str(a.id, 80), a.decision === 'approve' ? 'approve' : 'deny', { answer: str(a.answer, 4000) || undefined, by: by() });
       if (!ap) throw new UserError('Diese Anfrage ist nicht mehr offen.');
       return `Erledigt: ${ap.title} (${ap.status === 'approved' ? 'freigegeben' : ap.status === 'answered' ? 'beantwortet' : 'abgelehnt'}).`;
