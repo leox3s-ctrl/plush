@@ -249,10 +249,10 @@ type Phase = 'ask' | 'work' | 'wait' | 'done';
 const PAUSE = 'M8 5v14M16 5v14', PLAY = 'M8 5v14l11-7z';
 const Fur = ({ c, lg }: { c: string; lg?: boolean }) => <span className={lg ? 'aw-fur lg' : 'aw-fur'} style={{ backgroundImage: `url(/fell/${c}-fluffy.webp)` }} aria-hidden="true" />;
 
-/* ---------- KI-Anbieter als Band unter dem Einstieg ----------
-   Die Logos laufen langsam nach links über einen flachen Bogen: in der Mitte oben und voll groß, zu den Rändern
-   leicht abgesenkt, kleiner und gekippt, wie auf einer gewölbten Fläche. Eine Schleife aus zwei Kopien,
-   Position pro Bild aus der Zeit berechnet (kein Ruckeln beim Umbruch). Ohne Bewegungswunsch: steht still. */
+/* ---------- AI providers as a band below the intro ----------
+   The logos drift slowly to the left over a flat arc: at the top and full size in the middle, slightly lower,
+   smaller and tilted towards the edges, as if on a curved surface. One loop made of two copies,
+   position per image computed from time (no jump at the wrap). With reduced motion: stands still. */
 const MODELS: [string, string][] = [
   ['Claude', lg_claude], ['OpenAI', lg_openai], ['Gemini', lg_gemini], ['Grok', lg_xai], ['Mistral', lg_mistral],
   ['DeepSeek', lg_deepseek], ['GLM', lg_zai], ['Kimi', lg_kimi], ['MiniMax', lg_minimax], ['Qwen', lg_qwen],
@@ -263,7 +263,7 @@ function ModelBand() {
   useEffect(() => {
     const el = track.current; if (!el) return;
     const items = Array.from(el.children) as HTMLElement[];
-    const GAP = 56, SPEED = 26, LIFT = 22, TILT = 7; // px, px/s, Bogenhöhe px, Kippen am Rand in Grad
+    const GAP = 56, SPEED = 26, LIFT = 22, TILT = 7; // px, px/s, arc height px, tilt at the edge in degrees
     let widths: number[] = [], offs: number[] = [], loop = 1, W = 1;
     const measure = () => {
       W = el.clientWidth; widths = items.map((it) => it.offsetWidth);
@@ -275,7 +275,7 @@ function ModelBand() {
       for (let i = 0; i < items.length; i++) {
         const w = widths[i];
         let x = (offs[i] - shift) % loop; if (x < -w) x += loop;
-        const u = Math.max(-1.2, Math.min(1.2, ((x + w / 2) / W) * 2 - 1)); // -1 links, 0 Mitte, 1 rechts
+        const u = Math.max(-1.2, Math.min(1.2, ((x + w / 2) / W) * 2 - 1)); // -1 left, 0 middle, 1 right
         const y = LIFT * u * u, sc = 1 - 0.14 * u * u;
         items[i].style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${u * TILT}deg) scale(${sc})`;
       }

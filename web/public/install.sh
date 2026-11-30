@@ -176,7 +176,7 @@ case "\${1:-}" in
     docker compose up -d && echo "Plush läuft jetzt mit Version \$2." ;;
   logs) docker compose logs -f --tail 200 plush ;;
   status) docker compose ps ;;
-  # restart baut neu auf: ein reines \`docker compose restart\` übernimmt geänderte Werte aus .env nicht.
+  # restart rebuilds: a plain \`docker compose restart\` does not pick up changed values from .env.
   restart) docker compose up -d --force-recreate ;;
   stop|start) docker compose "\$1" ;;
   passwort) shift; docker compose exec plush npm run --silent passwort -- "\$@" ;;

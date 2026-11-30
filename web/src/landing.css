@@ -1226,7 +1226,7 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 @media (prefers-reduced-motion: reduce) { .gs *, .gs-type.on { animation: none !important; transition: none !important; } }
 :root[data-motion='calm'] .gs * { animation: none !important; transition: none !important; }
 
-/* KI-Anbieter-Band unter dem Einstieg: flacher Bogen, Ränder weich ausgeblendet, Logos grau, beim Zeigen farbig */
+/* AI provider band below the intro: flat arc, edges faded out softly, logos grey, in colour on hover */
 .models .frame { padding-top: 40px; padding-bottom: 34px; overflow: hidden; }
 .models-h { margin: 0 0 18px; text-align: center; font-size: 13px; color: var(--muted); }
 .models-track { position: relative; height: 72px;

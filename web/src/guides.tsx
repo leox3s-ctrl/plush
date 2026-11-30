@@ -15,8 +15,8 @@ type Entry = { slug: string; color: string; icon: keyof typeof ICONS; de: Guide;
 
 const ENV = 'sudo nano /opt/plush/.env';
 const RESTART = 'sudo plush restart';
-/* Vor dem 1.12.2026 legte install.sh ein plush-Skript an, dessen restart nur `docker compose restart` war und geänderte .env-Werte
-   nicht übernahm. Für solche Installationen der Umweg (oder install.sh einmal neu ausführen, das schreibt das Skript neu). */
+/* Before 1.12.2026, install.sh created a plush script whose restart was only `docker compose restart` and did not pick up
+   changed .env values. For those installs this is the workaround (or run install.sh once more, which rewrites the script). */
 const OLD_DE = 'Plush ist schon länger installiert, und plush restart nimmt die Änderung nicht mit. Dann einmal cd /opt/plush && sudo docker compose up -d ausführen.';
 const OLD_EN = 'Plush was installed a while ago, and plush restart doesn’t pick up the change. Then run cd /opt/plush && sudo docker compose up -d once.';
 
