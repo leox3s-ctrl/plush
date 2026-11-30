@@ -1,3 +1,4 @@
+import { startFreshCheck } from './fresh';
 import { Component, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/schibsted-grotesk';
@@ -38,6 +39,8 @@ class Crash extends Component<{ children: ReactNode }, { err: Error | null }> {
 }
 
 void initAuth();
+// Neuer Build auf dem Server: offene Fenster laden ihn selbst, sobald es nicht stört (fresh.ts).
+startFreshCheck();
 // /app/tray ist das Menüleisten-Fenster der Desktop-App (desktop/), alles andere die App.
 const tray = location.pathname.startsWith('/app/tray');
 if (tray) document.documentElement.classList.add('tw-tray');
