@@ -13,7 +13,7 @@ const BOTFATHER = { bf: <code>@BotFather</code>, nb: <code>/newbot</code> };
 type Invite = { bot: string; code: string; expiresAt: number };
 
 const Plane = () => (
-  <span className="cx-glyph tg-glyph" aria-hidden="true">
+  <span className="cx-glyph logo tg-glyph" aria-hidden="true">
     <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M20.6 4.3 3.5 10.9c-1.2.5-1.1 1.1-.2 1.4l4.4 1.4 1.7 5.1c.2.6.4.8.9.8s.6-.2.9-.5l2.1-2 4.4 3.2c.8.5 1.4.2 1.6-.8l2.9-13.5c.3-1.2-.4-1.7-1.6-1.4ZM9.4 13.4l8.2-5.2c.4-.2.7-.1.4.2l-6.8 6.1-.3 3Z" /></svg>
   </span>
 );

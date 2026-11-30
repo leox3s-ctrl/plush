@@ -102,7 +102,8 @@
 .dot.warn { background: var(--warn); }
 
 /* chat über Telegram */
-.tg-glyph { color: #fff; background: linear-gradient(140deg, #3fbcf7, #1f8fd0); box-shadow: 0 6px 14px -6px rgba(42, 171, 238, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+/* Wie die anderen Logos: helle Kachel, Zeichen in der Markenfarbe, ohne Leuchten */
+.cx-glyph.tg-glyph { color: #2a9fd8; }
 .tg-glyph svg { transform: translateX(-1px); }
 .tg-more { gap: 14px; }
 .tg-step { display: flex; flex-direction: column; gap: 6px; }

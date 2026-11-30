@@ -17,7 +17,8 @@
 .phone .ph-base, .phone-card .ph-base { display: inline-flex; align-items: center; gap: 5px; }
 
 /* Verbindungen → Anrufe über Twilio */
-.cx-glyph.ph-glyph { color: #fff; background: linear-gradient(140deg, #f5606f, #d9283b); box-shadow: 0 6px 14px -6px rgba(242, 47, 70, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+/* Wie die anderen Logos: helle Kachel, Twilio-Zeichen in gedecktem Rot, ohne Leuchten */
+.cx-glyph.ph-glyph { color: #d8394b; }
 .phone-card .ph-form > .cx-hint { margin: 0; }
 .ph-link { border: 0; background: none; padding: 0; font: inherit; color: var(--fg); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .ph-link:hover { color: var(--signal); }

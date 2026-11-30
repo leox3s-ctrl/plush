@@ -53,7 +53,7 @@ export function PhoneCard({ s, focus }: { s: State; focus?: boolean }) {
     <section id="cx-telefon" className="card cx-mine phone-card">
       <div className={'cx-row' + (open ? ' open' : '')}>
         <div className="cx-line">
-          <span className="cx-glyph ph-glyph" aria-hidden="true"><Icon n="phone" size={16} /></span>
+          <span className="cx-glyph logo ph-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" strokeWidth="2.2" /><circle cx="9.2" cy="9.2" r="1.9" fill="currentColor" /><circle cx="14.8" cy="9.2" r="1.9" fill="currentColor" /><circle cx="9.2" cy="14.8" r="1.9" fill="currentColor" /><circle cx="14.8" cy="14.8" r="1.9" fill="currentColor" /></svg></span>
           <button className="grow cx-name" onClick={() => setOpen(!open)} aria-expanded={open}>
             <b>{t('Anrufe über Twilio')}</b>
             <small className="faint">{ok ? (p.on ? t('Ruft dich bei Freigaben an') : t('Eingerichtet, Anrufe aus')) : t('Plush ruft dich an, wenn eine Freigabe wartet')}</small>
