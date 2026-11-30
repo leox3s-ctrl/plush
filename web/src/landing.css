@@ -1227,8 +1227,8 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 :root[data-motion='calm'] .gs * { animation: none !important; transition: none !important; }
 
 /* AI provider band below the intro: flat arc, edges faded out softly, logos grey, in colour on hover */
-.models .frame { padding-top: 40px; padding-bottom: 34px; overflow: hidden; }
-.models-h { margin: 0 0 18px; text-align: center; font-size: 13px; color: var(--muted); }
+.models .frame { padding-top: 26px; padding-bottom: 34px; overflow: hidden; }
+.models-h { margin: 0 0 32px; text-align: center; font-size: 13px; color: var(--muted); }
 .models-track { position: relative; height: 72px;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
           mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
