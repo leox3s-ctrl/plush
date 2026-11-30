@@ -100,17 +100,19 @@ test('Eingang: automatische Antworten und unbekannte Adressen wecken niemanden',
   assert.equal(calls.filter((c) => c.url.includes('/receiving/m5')).length, 0, 'fremde Adresse: Inhalt wird gar nicht erst geholt');
 });
 
-test('Eingang: Anhänge landen im Arbeitsordner, ungeprüfter Absender wird markiert', async () => {
+test('Eingang: Anhänge landen im Arbeitsordner, ungeprüfter Absender weckt niemanden', async () => {
   routes = [
     [/\/receiving\/m6$/, () => ({ json: content({ message_id: '<anh@kunde.de>', authentication: { spf: 'fail', dkim: 'fail', dmarc: 'fail' } }) })],
     [/\/receiving\/m6\/attachments/, () => ({ json: { object: 'list', data: [{ id: 'f1', filename: '../preis liste.pdf', size: 5, download_url: 'https://cdn.resend.test/f1' }] } })],
     [/cdn\.resend\.test\/f1/, () => ({ bytes: Buffer.from('%PDF-') })],
   ];
-  const [w] = await am.receive(evt('m6', { attachments: [{ id: 'f1', filename: 'preis liste.pdf' }] }), ws);
-  assert.equal(w.files.length, 1);
-  assert.match(w.files[0], /^mail\/\d{4}-\d{2}-\d{2} angebot\/preis liste\.pdf$/);
-  assert.equal(fs.readFileSync(path.join(ws('a_lisa'), w.files[0]), 'utf8'), '%PDF-');
-  assert.match(w.prompt, /nicht bestätigt/);
+  assert.equal((await am.receive(evt('m6', { attachments: [{ id: 'f1', filename: 'preis liste.pdf' }] }), ws)).length, 0, 'gefälschter Absender ist kein Auftrag');
+  const m = am.mailsOf('a_lisa').find((x) => x.resendId === 'm6')!;
+  assert.equal(m.verified, false);
+  assert.ok(m.quiet, 'liegt nur im Posteingang');
+  assert.equal(m.files.length, 1);
+  assert.match(m.files[0], /^mail\/\d{4}-\d{2}-\d{2} angebot\/preis liste\.pdf$/);
+  assert.equal(fs.readFileSync(path.join(ws('a_lisa'), m.files[0]), 'utf8'), '%PDF-');
 });
 
 test('Eingang: Fehler beim Abholen wirft, damit Resend es noch einmal schickt', async () => {

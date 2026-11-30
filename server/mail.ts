@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { secrets, saveSecrets, type Connector, type MailSettings } from './store.ts';
 import { googleAccessToken } from './google.ts';
 import { t } from './i18n/index.ts';
+import { checkHost } from './netguard.ts';
 
 /**
  * E-mail mailbox via IMAP (read, sort, drafts) and optionally SMTP (send).
@@ -95,9 +96,20 @@ export function mailError(e: any): string {
   return short(e?.responseText || e?.response || e?.message || String(e), 200) || t('Unbekannter Fehler.');
 }
 
+/**
+ * Not into the server's own network (netguard.ts). If the host was checked, connect to the checked address
+ * (no second DNS answer in between) and verify the certificate against the name.
+ */
+async function pinned(host: string): Promise<{ host: string; servername?: string }> {
+  const r = await checkHost(host);
+  if (!r.ok) throw readable(r.error);
+  return r.addresses.length ? { host: r.addresses[0], servername: host } : { host };
+}
+
 async function withImap<T>(m: MailSettings, cred: MailAuth, fn: (c: ImapFlow) => Promise<T>): Promise<T> {
+  const target = await pinned(m.host);
   const c = new ImapFlow({
-    host: m.host, port: m.port, secure: m.port === 993, ...(m.port === 993 ? {} : { doSTARTTLS: true }),
+    ...target, port: m.port, secure: m.port === 993, ...(m.port === 993 ? {} : { doSTARTTLS: true }),
     auth: 'pass' in cred ? { user: m.user, pass: cred.pass } : { user: m.user, accessToken: cred.accessToken }, logger: false, emitLogs: false, disableAutoIdle: true, ...TIMEOUTS,
   });
   c.on('error', () => {}); // a dropped socket must not crash the server; the pending call rejects on its own
@@ -106,10 +118,10 @@ async function withImap<T>(m: MailSettings, cred: MailAuth, fn: (c: ImapFlow) =>
   finally { await c.logout().catch(() => c.close()); }
 }
 
-const smtp = (m: MailSettings, cred: MailAuth) => nodemailer.createTransport({
-  host: m.smtpHost, port: m.smtpPort, secure: m.smtpPort === 465, requireTLS: m.smtpPort !== 465,
+const smtp = async (m: MailSettings, cred: MailAuth) => { const target = await pinned(m.smtpHost!); return nodemailer.createTransport({
+  host: target.host, ...(target.servername ? { servername: target.servername, tls: { servername: target.servername } } : {}), port: m.smtpPort, secure: m.smtpPort === 465, requireTLS: m.smtpPort !== 465,
   auth: 'pass' in cred ? { user: m.user, pass: cred.pass } : { type: 'OAuth2', user: m.user, accessToken: cred.accessToken }, logger: false, connectionTimeout: 20_000, greetingTimeout: 15_000, socketTimeout: 60_000,
-});
+}); };
 
 /** Logs in once (IMAP and, if set, SMTP). null = works. */
 export async function testMail(m: MailSettings, login: string | MailAuth): Promise<string | null> {
@@ -117,9 +129,10 @@ export async function testMail(m: MailSettings, login: string | MailAuth): Promi
   // With a token there is no password to get wrong: a refusal means the account doesn't allow IMAP/SMTP for it.
   const why = (e: any) => ('accessToken' in pass && authFailed(e) ? t('Der Server lehnt die Anmeldung mit dem Google-Zugriff ab.') : mailError(e));
   try { await withImap(m, pass, async (c) => { await c.list(); }); }
-  catch (e) { return 'IMAP: ' + why(e); }
+  catch (e: any) { return 'IMAP: ' + (e?.readable ? e.message : why(e)); }
   if (m.smtpHost) {
-    const tr = smtp(m, pass);
+    let tr: Awaited<ReturnType<typeof smtp>>;
+    try { tr = await smtp(m, pass); } catch (e: any) { return 'SMTP: ' + (e?.readable ? e.message : why(e)); }
     try { await tr.verify(); } catch (e) { return 'SMTP: ' + why(e); } finally { tr.close(); }
   }
   return null;
@@ -369,7 +382,7 @@ export function mailTools(con: Connector, hooks: MailHooks) {
         });
         if (!ok.ok) return fail(`Nicht freigegeben, nichts verschickt.${ok.note ? ' Hinweis: ' + ok.note : ''}`);
         const pass = await mailAuth(con);
-        const tr = smtp(m, pass);
+        const tr = await smtp(m, pass);
         try { await tr.sendMail(r.opts); } finally { tr.close(); }
         // Copy to "Gesendet"; Gmail and Microsoft do that themselves, a second copy would be a duplicate.
         let extra = '';

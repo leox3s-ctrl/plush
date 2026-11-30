@@ -26,5 +26,7 @@ const en: Dict = {
   'Liest eine E-Mail': 'Reads an email',
   'Schreibt eine E-Mail an {to}': 'Writes an email to {to}',
   'Schreibt eine E-Mail': 'Writes an email',
+  "Absender nicht bestätigt": "sender not verified",
+  "mehr als {n} Weckrufe heute": "more than {n} wake-ups today",
 };
 export default en;

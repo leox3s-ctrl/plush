@@ -168,5 +168,6 @@ const en: Dict = {
   'Dieser Einladungslink gilt nicht mehr. Bitte die Person, die dich eingeladen hat, um einen neuen.': 'This invite link is no longer valid. Ask the person who invited you for a new one.',
   'Öffne bitte den Einladungslink, den du bekommen hast, und registrier dich darüber.': 'Please open the invite link you received and sign up through it.',
   'Das Bild ließ sich nicht malen.': 'The picture could not be drawn.',
+  "Zu viele Aufrufe. Versuch es in einer Minute noch einmal.": "Too many calls. Try again in a minute.",
 };
 export default en;

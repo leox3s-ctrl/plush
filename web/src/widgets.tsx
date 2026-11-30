@@ -142,7 +142,7 @@ function Research({ steps, live }: { steps: Step[]; live?: boolean }) {
       {src.length > 0 && (
         <ul className="wg-src">
           {shown.map((l) => (
-            <li key={l.url} className={live ? 'wg-rise' : undefined} style={live ? rise(l.k) : undefined}><a href={l.url} target="_blank" rel="noreferrer noopener" title={l.url}><span className="t">{l.title}</span><span className="h">{host(l.url)}</span>{l.read && <span className="r">{t('gelesen')}</span>}</a></li>
+            <li key={l.url} className={live ? 'wg-rise' : undefined} style={live ? rise(l.k) : undefined}><a href={/^https?:\/\//i.test(l.url) ? l.url : undefined} target="_blank" rel="noreferrer noopener" title={l.url}><span className="t">{l.title}</span><span className="h">{host(l.url)}</span>{l.read && <span className="r">{t('gelesen')}</span>}</a></li>
           ))}
         </ul>
       )}

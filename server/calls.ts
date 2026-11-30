@@ -10,7 +10,7 @@
  * agent asks for it). Never during quiet hours, at most maxPerHour calls per hour, each approval at most once.
  * Anything that deletes or overwrites (effect destructive) can only be declined on the phone, as in Telegram and on the iPhone.
  *
- * Security: Twilio's callbacks are public (auth.ts PUBLIC) and are verified by their signature (test accounts without a signature: see hookAllowed)
+ * Security: Twilio's callbacks are public (auth.ts PUBLIC) and are verified by their signature (required, see hookAllowed)
  * (X-Twilio-Signature, HMAC-SHA1 with the auth token). The call ID is random, valid for 15 minutes and carries the
  * team ID at the front (tenant.ts) so the gateway can route it. Auth token and PIN live in secrets.json.
  */
@@ -170,13 +170,16 @@ export function signatureOk(path: string, params: Record<string, string>, sig: s
 }
 
 /**
- * May this callback pass? With X-Twilio-Signature only the signature counts. Twilio test accounts send no
- * signature; then the random call ID from the address must be known (18 bytes, valid for 15 minutes), the
- * Account SID must match and the Call SID must belong to the call Plush started. If the callback arrived before
- * Twilio's response, Plush remembers the first Call SID. After that the PIN still protects it.
+ * May this callback pass? Twilio signs every callback with the auth token (X-Twilio-Signature), and Plush always has
+ * the token (phoneMissing), so the signature is required: a missing header is refused, because the call ID and the
+ * Account SID alone can leak (logs, proxies).
+ * Fallback only with TWILIO_ALLOW_UNSIGNED=1 (e.g. a proxy that changes the address, so the signature can't match):
+ * then the random call ID from the address must be known (18 bytes, valid for 15 minutes), the Account SID must match
+ * and the Call SID must belong to the call Plush started. After that the PIN still protects it.
  */
 export function hookAllowed(rawKey: string, path: string, params: Record<string, string>, sig: string | undefined): boolean {
   if (sig) return signatureOk(path, params, sig);
+  if (secrets().twilioToken && process.env.TWILIO_ALLOW_UNSIGNED !== '1') return false;
   const key = TENANT && rawKey.startsWith(TENANT + '.') ? rawKey.slice(TENANT.length + 1) : rawKey;
   const c = calls.get(key);
   if (!c || Date.now() - c.created > TTL) return false;

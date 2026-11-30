@@ -6,5 +6,6 @@ const en: Dict = {
   'Gespräch': 'Conversation',
   '{n} neue Nachricht für {name}': '{n} new message for {name}',
   '{n} neue Nachrichten für {name}': '{n} new messages for {name}',
+  "{name} wacht für {n} Gespräche nicht auf: zu viele Nachrichten in kurzer Zeit. Sie liegen in LinkedIn.": "{name} isn't woken for {n} conversations: too many messages in a short time. They're waiting in LinkedIn.",
 };
 export default en;

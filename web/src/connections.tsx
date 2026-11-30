@@ -46,11 +46,19 @@ export function signIn(s: State, c: ConnectorT) {
 /** Google tiles while the server has no Google client: same wording as GOOGLE_SOON in server/google.ts. */
 const SOON = t('Die Anmeldung mit Google ist hier noch nicht freigeschaltet. Bis dahin klappt Gmail über „E-Mail-Postfach“ mit einem App-Passwort.');
 
+/** Login addresses come from foreign metadata: only https (http only for localhost), never javascript: or data:. Throws otherwise. */
+export function safeLoginUrl(url: unknown): string {
+  let u: URL | null = null;
+  try { u = new URL(String(url)); } catch { /* invalid */ }
+  if (u && (u.protocol === 'https:' || (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)))) return u.toString();
+  throw new Error(t('Der Dienst nennt eine unsichere Anmeldeadresse (nur https ist erlaubt).'));
+}
+
 /** Opens the service's login in a popup. The popup is opened synchronously so blockers let it through. */
 export async function popup(getUrl: () => Promise<{ url: string }>) {
   const w = window.open('', 'tw-oauth', 'width=560,height=760');
   try {
-    const { url } = await getUrl();
+    const url = safeLoginUrl((await getUrl()).url);
     if (w) w.location.href = url; else location.href = url;
   } catch (e: any) { w?.close(); toast(e.message); }
 }
@@ -72,7 +80,8 @@ export function firstLogin(con: ConnectorT, pre?: Window | null): Promise<'ok' |
     addEventListener('message', onMsg);
     // The callback page reports success before it closes; a popup closed without that report was cancelled.
     const t = setInterval(() => { if (w?.closed) setTimeout(() => finish('off'), 400); }, 500);
-    call<{ url: string }>('POST', `/connectors/${con.id}/login`).then(({ url }) => {
+    call<{ url: string }>('POST', `/connectors/${con.id}/login`).then((r) => {
+      const url = safeLoginUrl(r.url);
       if (w) w.location.href = url;
       else { done = true; clearInterval(t); removeEventListener('message', onMsg); location.href = url; }
     }).catch((e: any) => {

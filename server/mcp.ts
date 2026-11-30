@@ -4,8 +4,9 @@
  * Sign-in via OAuth 2.1 as the MCP specification requires, so claude.ai, the Claude app and Claude Code
  * can add it as a custom connector:
  * - /.well-known/oauth-protected-resource(/api/mcp) and /.well-known/oauth-authorization-server describe the way.
- * - POST /api/mcp/register: dynamic registration. Stores nothing; only redirects back to Claude
- *   (claude.ai, claude.com) and to programs on your own machine (localhost) are allowed, see allowedRedirect().
+ * - POST /api/mcp/register: dynamic registration. Stores nothing; only redirects back to Claude's callback
+ *   (https://claude.ai/api/mcp/auth_callback, same on claude.com) and to programs on your own machine (localhost)
+ *   are allowed, see allowedRedirect().
  * - /oauth/authorize is a page of the UI (web/src/claude.tsx): you sign in as usual and
  *   allow access. The page then fetches a one-time code via POST /api/mcp/authorize (signed in).
  * - POST /api/mcp/token exchanges a code (with PKCE) or refresh token for an access token.
@@ -24,6 +25,7 @@ import { scoped, TENANT } from './tenant.ts';
 import { t as tr } from './i18n/index.ts';
 
 const ACCESS_TTL = 8 * 3600_000;
+/** Absolute lifetime of an access grant from the moment it was allowed. A refresh doesn't extend it; after that, connect again in Claude. */
 const REFRESH_TTL = 90 * 86400_000;
 const CODE_TTL = 5 * 60_000;
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -37,14 +39,21 @@ const grants = () => (db.mcpGrants ??= []);
 
 /* ---------------- Redirects ---------------- */
 const EXTRA_HOSTS = (process.env.TEAMWERK_MCP_REDIRECT_HOSTS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-/** Only Claude itself and programs on your own machine. Otherwise a foreign site could pose as "Claude". */
+/** Claude's OAuth callback for custom connectors (claude.ai, the apps, and the same path on claude.com). */
+const CLAUDE_CALLBACKS = ['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback'];
+/**
+ * Only Claude's callback and programs on your own machine (Claude Code listens on http://localhost:<port>/…).
+ * Any other path on claude.ai would be enough for a code to end up somewhere it doesn't belong.
+ * TEAMWERK_MCP_REDIRECT_HOSTS: further hosts (https) for your own clients.
+ */
 export function allowedRedirect(uri: string): boolean {
   let u: URL;
   try { u = new URL(uri); } catch { return false; }
-  if (u.hash) return false;
+  if (u.hash || u.username || u.password) return false;
   if (u.protocol === 'http:') return ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
   if (u.protocol !== 'https:') return false;
-  return ['claude.ai', 'claude.com'].includes(u.hostname) || EXTRA_HOSTS.includes(u.hostname);
+  if (EXTRA_HOSTS.includes(u.hostname)) return true;
+  return !u.search && CLAUDE_CALLBACKS.includes(`${u.origin}${u.pathname}`);
 }
 /** Name for the consent page and the list of connections. */
 export function clientLabel(redirectUri: string, name?: string): string {
@@ -389,6 +398,12 @@ export function mountMcp(app: Hono, api: Hono) {
     }, 201, noStore);
   });
 
+  // What the consent page shows: which account and which team access is given for.
+  api.get('/mcp/consent', (c) => {
+    const m = actor();
+    return c.json({ team: db.settings.workspace || 'Plush', name: m?.name, email: m?.email, days: REFRESH_TTL / 86400_000 }, 200, noStore);
+  });
+
   // The consent page (signed in) fetches the code here.
   api.post('/mcp/authorize', async (c) => {
     const b = await c.req.json().catch(() => ({}));
@@ -418,10 +433,13 @@ export function mountMcp(app: Hono, api: Hono) {
     const f = (k: string) => String((raw as any)[k] ?? '');
     const issue = (g: McpGrant) => {
       const access = fresh('twa'), refresh = fresh('twr');
-      g.access = hash(access); g.accessExp = Date.now() + ACCESS_TTL;
-      g.refresh = hash(refresh); g.refreshExp = Date.now() + REFRESH_TTL;
+      const now = Date.now();
+      // Fixed end from the moment access was allowed: refreshing rotates the tokens but never moves the end.
+      const end = g.createdAt + REFRESH_TTL;
+      g.access = hash(access); g.accessExp = Math.min(now + ACCESS_TTL, end);
+      g.refresh = hash(refresh); g.refreshExp = end;
       save();
-      return c.json({ access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL / 1000, refresh_token: refresh, scope: SCOPE }, 200, noStore);
+      return c.json({ access_token: access, token_type: 'Bearer', expires_in: Math.max(1, Math.floor((g.accessExp - now) / 1000)), refresh_token: refresh, scope: SCOPE }, 200, noStore);
     };
     if (f('grant_type') === 'authorization_code') {
       sweep();
@@ -441,7 +459,7 @@ export function mountMcp(app: Hono, api: Hono) {
     if (f('grant_type') === 'refresh_token') {
       const h = hash(f('refresh_token'));
       const g = grants().find((x) => sameHash(x.refresh, h));
-      if (!g || g.refreshExp < Date.now()) return oauthErr(c, 'invalid_grant', 'Die Verbindung ist abgelaufen oder wurde getrennt. Verbinde Plush in Claude neu.');
+      if (!g || Math.min(g.refreshExp, g.createdAt + REFRESH_TTL) < Date.now()) return oauthErr(c, 'invalid_grant', 'Die Verbindung ist abgelaufen oder wurde getrennt. Verbinde Plush in Claude neu.');
       if (authOn && !db.members.some((m) => m.id === g.memberId)) return oauthErr(c, 'invalid_grant', 'Das Konto gibt es in diesem Team nicht mehr.');
       return issue(g);
     }

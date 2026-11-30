@@ -4,7 +4,6 @@ import type { Dict } from "../core";
 const en: Dict = {
   'deine Agenten sehen und ihnen Nachrichten und Aufgaben geben': 'see your agents and give them messages and tasks',
   'Gespräche lesen und den Stand ihrer Arbeit abfragen': 'read conversations and check on their work',
-  'das Postfach ansehen und beantworten': 'view and answer the Inbox',
   'das Wissen lesen und schreiben': 'read and write Knowledge',
   'ein Programm auf deinem Rechner': 'an app on your computer',
   'Plush': 'Plush',
@@ -14,7 +13,6 @@ const en: Dict = {
   '{name} handelt dann als <b>{email}</b>, mit deinen Rechten.': '{name} will then act as <b>{email}</b>, with your permissions.',
   '{name} bekommt Zugriff auf dieses Plush.': '{name} gets access to this Plush.',
   '{name} darf dann': '{name} will be able to',
-  'Was deine Agenten nur mit Freigabe tun dürfen, braucht auch dann deine Freigabe. Trennen kannst du jederzeit unter Einstellungen → Claude verbinden.': 'Anything your agents may only do with approval still needs your approval. You can disconnect anytime under Settings → Connect Claude.',
   'Wird verbunden …': 'Connecting …',
   'Erlauben': 'Allow',
   'Ablehnen': "Decline",
@@ -40,5 +38,10 @@ const en: Dict = {
   'zuletzt {when}': "last used {when}",
   'verbunden {when}': 'connected {when}',
   'Trennen': 'Disconnect',
+  "das Postfach ansehen und Freigaben in deinem Namen erteilen oder ablehnen": "view the inbox and grant or decline approvals on your behalf",
+  "Dieser Zugriff kommt nicht von Claude.": "This access request doesn't come from Claude.",
+  "Team: <b>{team}</b>": "Team: <b>{team}</b>",
+  "Nur erlauben, wenn du das gerade selbst in Claude eingerichtet hast. Hat dir jemand diesen Link geschickt, tippe auf „Ablehnen“.": "Only allow this if you just set it up yourself in Claude. If someone sent you this link, tap “Decline”.",
+  "{name} kann damit deine Daten in Plush lesen und Freigaben deiner Agenten beantworten, also auch Aktionen erlauben, die sonst auf dein Ja warten. Der Zugriff endet nach {days} Tagen. Trennen kannst du jederzeit unter Einstellungen → Claude verbinden.": "{name} can then read your data in Plush and answer your agents' approvals, including allowing actions that would otherwise wait for your yes. Access ends after {days} days. You can disconnect at any time under Settings → Connect Claude.",
 };
 export default en;

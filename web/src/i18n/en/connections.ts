@@ -104,5 +104,6 @@ const en: Dict = {
   'Wirklich?': 'Sure?',
   'Entfernen': 'Remove',
   'Kanäle': 'Channels',
+  "Der Dienst nennt eine unsichere Anmeldeadresse (nur https ist erlaubt).": "The service names an unsafe sign-in address (only https is allowed).",
 };
 export default en;

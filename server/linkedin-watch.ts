@@ -15,6 +15,20 @@ const busy = new Set<string>();
 const GONE_DE = 'Der Agent, der bei Antworten aufwachen soll, existiert nicht mehr. Wähl in den Einstellungen der Verbindung einen anderen.';
 const isLinkedIn = (c: Connector) => catalogEntry(c.catalogId)?.native === 'linkedin-session';
 
+/* Wake-up limit per connection, so a flood of messages (spam, a bot writing in a loop) doesn't eat up the budget.
+   LINKEDIN_WAKES_HOURLY / LINKEDIN_WAKES_DAILY, 0 = no limit. */
+const envLimit = (name: string, fallback: number) => { const v = Number(process.env[name] ?? fallback); return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0; };
+const wakes = new Map<string, number[]>();
+export function mayWake(conId: string, now = Date.now()): boolean {
+  const hourly = envLimit('LINKEDIN_WAKES_HOURLY', 20), daily = envLimit('LINKEDIN_WAKES_DAILY', 100);
+  const recent = (wakes.get(conId) ?? []).filter((x) => x > now - 86400_000);
+  wakes.set(conId, recent);
+  if (daily && recent.length >= daily) return false;
+  if (hourly && recent.filter((x) => x > now - 3600_000).length >= hourly) return false;
+  recent.push(now);
+  return true;
+}
+
 function threadFor(agentId: string, conv: Conv): Thread {
   const found = db.threads.find((x) => x.liConv === conv.urn && x.agentId === agentId);
   if (found) return found;
@@ -60,6 +74,7 @@ export async function pollOnce(con: Connector, now = Date.now()): Promise<number
       const g = byConv.get(conv.urn) ?? { conv, msgs: [] };
       g.msgs.push(msg); byConv.set(conv.urn, g);
     }
+    let skipped = 0;
     for (const { conv, msgs } of byConv.values()) {
       const last = msgs[msgs.length - 1];
       // In group conversations several people write: then each text with a name, otherwise senders would get lost.
@@ -67,10 +82,12 @@ export async function pollOnce(con: Connector, now = Date.now()): Promise<number
       const msg = msgs.length > 1
         ? { ...last, from: from.join(', '), text: msgs.map((m) => (from.length > 1 ? `${m.from}: ${m.text}` : m.text)).join('\n\n') }
         : last;
+      if (!mayWake(con.id, now)) { skipped++; continue; }
       const thread = threadFor(agent.id, conv);
       startRun(agent.id, wakePrompt(con, conv, msg), { trigger: 'webhook', by: `LinkedIn · ${msg.from}`, threadId: thread.id });
     }
     if (news.length) log('LinkedIn', tn(news.length, '{n} neue Nachricht für {name}', '{n} neue Nachrichten für {name}', { name: agent.name }));
+    if (skipped) log('LinkedIn', t('{name} wacht für {n} Gespräche nicht auf: zu viele Nachrichten in kurzer Zeit. Sie liegen in LinkedIn.', { name: agent.name, n: skipped }));
     upsert('connectors', con);
     return news.length;
   } catch (e: any) {

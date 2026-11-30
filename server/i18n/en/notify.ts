@@ -40,5 +40,8 @@ const en: Dict = {
   'Freigegeben': 'Approved',
   'Abgelehnt': "Declined",
   'Schreib deinem Bot in Telegram eine Nachricht und versuch es dann noch einmal.': 'Send your bot a message in Telegram, then try again.',
+  "Weil dabei etwas gelöscht oder überschrieben wird, kannst du das nur in Plush freigeben. Hier kannst du es ablehnen.": "Because this deletes or overwrites something, you can only approve it in Plush. You can decline it here.",
+  "In dieser Gruppe kann Plush nicht erkennen, wer tippt. Bitte in Plush freigeben.": "In this group Plush can't tell who is tapping. Please approve in Plush.",
+  "Das kannst du nur in Plush freigeben.": "You can only approve this in Plush.",
 };
 export default en;

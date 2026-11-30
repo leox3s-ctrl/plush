@@ -14,9 +14,18 @@ import './claude.css';
 const CAN = [
   t('deine Agenten sehen und ihnen Nachrichten und Aufgaben geben'),
   t('Gespräche lesen und den Stand ihrer Arbeit abfragen'),
-  t('das Postfach ansehen und beantworten'),
+  t('das Postfach ansehen und Freigaben in deinem Namen erteilen oder ablehnen'),
   t('das Wissen lesen und schreiben'),
 ];
+
+/** The server only hands out redirects to Claude or localhost; checked here again before the browser goes there. */
+function safeRedirect(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.protocol === 'https:' || (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname))) return u.toString();
+  } catch { /* invalid */ }
+  return null;
+}
 
 /** Who wants in? Only for display; the server checks the redirect itself. */
 function clientOf(redirect: string) {
@@ -35,14 +44,18 @@ export function ClaudeConsent() {
   const client = clientOf(p.redirect_uri);
   const [busy, setBusy] = useState<'' | 'yes' | 'no'>('');
   const [err, setErr] = useState('');
+  const [info, setInfo] = useState<{ team: string; name?: string; email?: string; days: number } | null>(null);
+  useEffect(() => { void call<{ team: string; name?: string; email?: string; days: number }>('GET', '/mcp/consent').then(setInfo, () => {}); }, []);
   const go = async (deny: boolean) => {
     setBusy(deny ? 'no' : 'yes'); setErr('');
     try {
       const r = await call<{ redirect: string }>('POST', '/mcp/authorize', { ...p, deny });
-      location.replace(r.redirect);
+      const to = safeRedirect(r.redirect);
+      if (!to) throw new Error(t('Dieser Zugriff kommt nicht von Claude.'));
+      location.replace(to);
     } catch (e) { setErr((e as Error).message); setBusy(''); }
   };
-  const email = a.session?.user.email;
+  const email = info?.email || a.session?.user.email;
   return (
     <main className="auth">
       <div className="auth-card claude-consent">
@@ -54,11 +67,13 @@ export function ClaudeConsent() {
             <div className="auth-head">
               <h1>{t('{name} mit Plush verbinden?', { name: client.name })}</h1>
               <p>{email ? rich(t('{name} handelt dann als <b>{email}</b>, mit deinen Rechten.', { name: client.name, email })) : t('{name} bekommt Zugriff auf dieses Plush.', { name: client.name })}</p>
+              {info?.team && <p>{rich(t('Team: <b>{team}</b>', { team: info.team }))}</p>}
             </div>
+            <div className="auth-note err" role="note"><Icon n="alert" size={15} /><span>{t('Nur erlauben, wenn du das gerade selbst in Claude eingerichtet hast. Hat dir jemand diesen Link geschickt, tippe auf „Ablehnen“.')}</span></div>
             <div className="claude-can">
               <span className="claude-can-h">{t('{name} darf dann', { name: client.name })}</span>
               <ul>{CAN.map((c) => <li key={c}><Icon n="check" size={14} />{c}</li>)}</ul>
-              <p className="claude-can-note">{t('Was deine Agenten nur mit Freigabe tun dürfen, braucht auch dann deine Freigabe. Trennen kannst du jederzeit unter Einstellungen → Claude verbinden.')}</p>
+              <p className="claude-can-note">{t('{name} kann damit deine Daten in Plush lesen und Freigaben deiner Agenten beantworten, also auch Aktionen erlauben, die sonst auf dein Ja warten. Der Zugriff endet nach {days} Tagen. Trennen kannst du jederzeit unter Einstellungen → Claude verbinden.', { name: client.name, days: info?.days ?? 90 })}</p>
             </div>
             {err && <div className="auth-note err" role="alert"><Icon n="x" size={15} /><span>{err}</span></div>}
             <button className="btn auth-wide" disabled={!!busy} onClick={() => void go(false)}>{busy === 'yes' ? t('Wird verbunden …') : t('Erlauben')}</button>

@@ -56,20 +56,27 @@ function speedArgs(wav: string): string[] {
   return args;
 }
 
-/** Converts input into out (mp3) and returns the text. Throws with a message for the UI. */
-export async function transcribe(input: string, out: string): Promise<string> {
+/** Real length of a 16 kHz, 16 bit mono WAV in ms (from its size, not from what the browser claims). */
+export const wavMs = (bytes: number) => Math.max(0, Math.round(((bytes - 44) / 32_000) * 1000));
+
+/** Converts input into out (mp3) and returns the text and the real length. Throws with a message for the UI. */
+export async function transcribe(input: string, out: string): Promise<{ text: string; ms: number }> {
   const missing = voiceMissing();
   if (missing) throw new Error(t('Sprachnachrichten sind auf diesem Server noch nicht eingerichtet. {missing} Einrichten mit deploy/setup.sh.', { missing }));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-voice-'));
   const wav = path.join(tmp, randomBytes(6).toString('hex') + '.wav');
   try {
     try {
-      await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', input,
+      // -t: ffmpeg reads at most a little more than the limit, however long the file claims to be.
+      await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-t', String(MAX_VOICE_MS / 1000 + 2), '-i', input,
         '-map', '0:a:0', '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '64k', out,
         '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wav], 60_000);
     } catch (e: any) {
       throw new Error(String(e.message).startsWith('ENOENT') ? t('ffmpeg fehlt auf dem Server. Einrichten mit deploy/setup.sh.') : t('Die Aufnahme ließ sich nicht lesen.'));
     }
+    let ms = 0;
+    try { ms = wavMs(fs.statSync(wav).size); } catch { /* checked below */ }
+    if (ms > MAX_VOICE_MS + 1000) throw new Error(t('Höchstens {n} Minuten pro Sprachnachricht.', { n: MAX_VOICE_MS / 60_000 }));
     let txt: string;
     try {
       txt = await queued(() => run(BIN, ['-m', MODEL, '-f', wav, '-l', whisperLang(), '-t', THREADS, '-nt', '-np', ...speedArgs(wav)], 5 * 60_000));
@@ -80,7 +87,7 @@ export async function transcribe(input: string, out: string): Promise<string> {
     // Whisper marks silence and noises with [BLANK_AUDIO], (Musik) etc.
     const text = txt.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
     if (!text) throw new Error(t('In der Aufnahme war nichts zu verstehen.'));
-    return text;
+    return { text, ms };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -90,7 +97,7 @@ export async function transcribe(input: string, out: string): Promise<string> {
  * Stores the recording as uploads/sprachnachricht-….mp3 in the working folder and transcribes it.
  * keep=false: only the text is needed, the mp3 gets deleted right away. Throws with a message for humans.
  */
-export async function saveVoice(workspace: string, buf: Buffer, keep = true): Promise<{ path?: string; name?: string; text: string }> {
+export async function saveVoice(workspace: string, buf: Buffer, keep = true): Promise<{ path?: string; name?: string; text: string; ms: number }> {
   let dir: string, name: string;
   try {
     fs.mkdirSync(path.join(workspace, 'uploads'), { recursive: true });
@@ -108,9 +115,9 @@ export async function saveVoice(workspace: string, buf: Buffer, keep = true): Pr
   }
   const out = path.join(dir, name), raw = path.join(dir, `.${name}.in`);
   try {
-    const text = await transcribe(raw, out);
-    if (!keep) { fs.rmSync(out, { force: true }); return { text }; }
-    return { path: `uploads/${name}`, name, text };
+    const { text, ms } = await transcribe(raw, out);
+    if (!keep) { fs.rmSync(out, { force: true }); return { text, ms }; }
+    return { path: `uploads/${name}`, name, text, ms };
   } catch (e) {
     fs.rmSync(out, { force: true });
     throw e;

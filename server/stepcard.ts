@@ -70,7 +70,8 @@ export function finishCard(card: StepCard | undefined, content: unknown, isError
   if (card.kind === 'search' && ok) {
     const links: { title: string; url: string }[] = [];
     const m = text.match(/Links:\s*(\[[\s\S]*?\])\s*(?:\n|$)/);
-    if (m) { try { for (const l of JSON.parse(m[1])) if (l?.url) links.push({ title: cut(l.title || host(l.url), 120), url: String(l.url).slice(0, 500) }); } catch {} }
+    // Only http/https: the links land in href (javascript: would run under Plush's origin).
+    if (m) { try { for (const l of JSON.parse(m[1])) if (typeof l?.url === 'string' && /^https?:\/\//i.test(l.url)) links.push({ title: cut(l.title || host(l.url), 120), url: String(l.url).slice(0, 500) }); } catch {} }
     if (!links.length) for (const u of new Set(text.match(/https?:\/\/[^\s"'<>)\]]+/g) ?? [])) links.push({ title: host(u), url: u.slice(0, 500) });
     const seen = new Set<string>();
     const uniq = links.filter((l) => !seen.has(l.url) && seen.add(l.url)).slice(0, 8);

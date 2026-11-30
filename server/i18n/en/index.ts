@@ -19,6 +19,7 @@ import mail from "./mail.ts";
 import mailroute from "./mailroute.ts";
 import mcp from "./mcp.ts";
 import native from "./native.ts";
+import netguard from "./netguard.ts";
 import notify from "./notify.ts";
 import oauth from "./oauth.ts";
 import offer from "./offer.ts";
@@ -35,4 +36,4 @@ import vault from "./vault.ts";
 import vnc from "./vnc.ts";
 import voice from "./voice.ts";
 
-export const EN: Dict = Object.assign({}, agentmail, auth, autobuild, calls, catalog, composio, computer, env, gateway, google, groups, invitecard, server_index, linkedin_login, linkedin_watch, linkedin, mail, mailroute, mcp, native, notify, oauth, offer, onboarding, pair, runtime, selfhost, stepcard, store, telegram, tenant, toolinfo, vault, vnc, voice);
+export const EN: Dict = Object.assign({}, agentmail, auth, autobuild, calls, catalog, composio, computer, env, gateway, google, groups, invitecard, server_index, linkedin_login, linkedin_watch, linkedin, mail, mailroute, mcp, native, netguard, notify, oauth, offer, onboarding, pair, runtime, selfhost, stepcard, store, telegram, tenant, toolinfo, vault, vnc, voice);

@@ -10,6 +10,7 @@ import { catalogEntry } from './catalog.ts';
 import { googleClient } from './google.ts';
 import { scoped } from './tenant.ts';
 import { t as tr } from './i18n/index.ts';
+import { guardedFetch, blockPrivate } from './netguard.ts';
 
 const UA = { 'user-agent': 'Plush' };
 const TIMEOUT = 15000;
@@ -19,9 +20,25 @@ const pending = new Map<string, Pending>();
 const refreshing = new Map<string, Promise<string | null>>();
 
 const b64url = (b: Buffer) => b.toString('base64url');
+
+/**
+ * Addresses from foreign metadata (authorization/token/registration endpoint, issuer, resource_metadata) end up in the
+ * browser's location bar and in our own requests. Only https; http only for localhost when private addresses are allowed
+ * (self-hosted development). Anything else (javascript:, data:, file: …) would be XSS under Plush's origin.
+ */
+export function safeEndpoint(v: unknown): string | null {
+  if (typeof v !== 'string' || v.length > 2000) return null;
+  let u: URL;
+  try { u = new URL(v); } catch { return null; }
+  if (u.username || u.password) return null;
+  if (u.protocol === 'https:') return u.toString();
+  if (u.protocol === 'http:' && !blockPrivate() && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)) return u.toString();
+  return null;
+}
+
 async function getJson(url: string, retry = true): Promise<Meta | null> {
   try {
-    const r = await fetch(url, { headers: { accept: 'application/json', ...UA }, signal: AbortSignal.timeout(TIMEOUT) });
+    const r = await guardedFetch(url, { headers: { accept: 'application/json', ...UA }, signal: AbortSignal.timeout(TIMEOUT) });
     if (r.status >= 500 && retry) return getJson(url, false);
     if (!r.ok) return null;
     const j = await r.json();
@@ -34,30 +51,35 @@ export async function discover(mcpUrl: string) {
   const u = new URL(mcpUrl);
   let hinted = '';
   try {
-    const r = await fetch(mcpUrl, {
+    const r = await guardedFetch(mcpUrl, {
       method: 'POST', signal: AbortSignal.timeout(TIMEOUT),
       headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...UA },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Plush', version: '1' } } }),
     });
     hinted = r.headers.get('www-authenticate')?.match(/resource_metadata="([^"]+)"/)?.[1] ?? '';
     await r.body?.cancel().catch(() => {});
-  } catch { throw new Error(tr('Der Dienst antwortet nicht. Stimmt die Adresse?')); }
+  } catch (e: any) { throw new Error(e?.readable ? e.message : tr('Der Dienst antwortet nicht. Stimmt die Adresse?')); }
+  hinted = safeEndpoint(hinted) ?? '';
   const path = u.pathname.replace(/\/$/, '');
   let prm: Meta | null = null;
   for (const c of [hinted, `${u.origin}/.well-known/oauth-protected-resource${path}`, `${u.origin}/.well-known/oauth-protected-resource`]) if (c && (prm = await getJson(c))) break;
-  const issuer: string = prm?.authorization_servers?.[0] ?? u.origin;
+  const issuer: string = safeEndpoint(prm?.authorization_servers?.[0]) ?? u.origin;
   const a = new URL(issuer);
   const ap = a.pathname.replace(/\/$/, '');
   let as: Meta | null = null;
   for (const c of [`${a.origin}/.well-known/oauth-authorization-server${ap}`, `${a.origin}/.well-known/openid-configuration${ap}`, ap ? `${a.origin}${ap}/.well-known/openid-configuration` : '']) if (c && (as = await getJson(c))) break;
   if (!as?.authorization_endpoint || !as?.token_endpoint) throw new Error(tr('Dieser Dienst bietet keine Anmeldung per OAuth an. Trag stattdessen einen Token ein.'));
+  // Never pass on foreign addresses unchecked: authorization_endpoint is opened in the browser.
+  const authorize = safeEndpoint(as.authorization_endpoint), token = safeEndpoint(as.token_endpoint);
+  if (!authorize || !token) throw new Error(tr('Der Dienst nennt eine unsichere Anmeldeadresse (nur https ist erlaubt).'));
+  as = { ...as, authorization_endpoint: authorize, token_endpoint: token, registration_endpoint: safeEndpoint(as.registration_endpoint) ?? undefined };
   return { resource: String(prm?.resource ?? mcpUrl), scopes: (prm?.scopes_supported ?? []) as string[], issuer, as };
 }
 
 async function register(as: Meta, redirectUri: string): Promise<Pick<OAuthGrant, 'clientId' | 'clientSecret' | 'authMethod'>> {
   for (const method of ['none', 'client_secret_post']) {
     try {
-      const r = await fetch(as.registration_endpoint, {
+      const r = await guardedFetch(as.registration_endpoint, {
         method: 'POST', signal: AbortSignal.timeout(TIMEOUT), headers: { 'content-type': 'application/json', accept: 'application/json', ...UA },
         body: JSON.stringify({ client_name: 'Plush', redirect_uris: [redirectUri], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: method }),
       });
@@ -90,7 +112,7 @@ function clientAuth(form: URLSearchParams, g: { clientId: string; clientSecret?:
 }
 
 async function tokenRequest(endpoint: string, form: URLSearchParams, headers: Record<string, string>) {
-  const r = await fetch(endpoint, { method: 'POST', signal: AbortSignal.timeout(TIMEOUT), headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json', ...UA, ...headers }, body: form });
+  const r = await guardedFetch(endpoint, { method: 'POST', signal: AbortSignal.timeout(TIMEOUT), headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json', ...UA, ...headers }, body: form });
   const text = await r.text();
   let j: any = {};
   try { j = JSON.parse(text); } catch { j = Object.fromEntries(new URLSearchParams(text)); }
@@ -144,7 +166,9 @@ export async function startLogin(con: Connector, origin: string): Promise<string
   const state = scoped(b64url(randomBytes(24)));
   for (const [k, p] of pending) if (Date.now() - p.at > 15 * 60_000) pending.delete(k);
   pending.set(state, { connectorId: con.id, verifier, pkce, redirectUri, resource: d.resource, tokenEndpoint: d.as.token_endpoint, clientId: g.clientId!, clientSecret: g.clientSecret, authMethod: g.authMethod, issuer: d.issuer, at: Date.now() });
-  const q = new URL(d.as.authorization_endpoint);
+  const authUrl = safeEndpoint(d.as.authorization_endpoint);
+  if (!authUrl) throw new Error(tr('Der Dienst nennt eine unsichere Anmeldeadresse (nur https ist erlaubt).'));
+  const q = new URL(authUrl);
   const scopes = entry?.scopes ?? d.scopes;
   const params: Record<string, string> = {
     response_type: 'code', client_id: g.clientId!, redirect_uri: redirectUri, state,

@@ -3,7 +3,7 @@
  * Outbound only: replies arrive by long polling (getUpdates), no webhook, no open port.
  * The same poller feeds the chat via Telegram (telegram.ts).
  */
-import { db, upsert, log, secrets, quietNow, type Approval } from './store.ts';
+import { db, save, upsert, log, secrets, quietNow, type Approval } from './store.ts';
 import { decide } from './runtime.ts';
 import { onTgMessage, onTgCallback, chatApproval, ensureCommands } from './telegram.ts';
 import { t } from './i18n/index.ts';
@@ -18,7 +18,18 @@ export const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replac
 export const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n).trimEnd() + ' …' : s);
 const token = () => secrets().telegramToken?.trim() || '';
 export const botToken = token;
-const config = () => db.settings.notify ?? { telegram: false, chatId: '' };
+/** userId: Telegram ID of the person who connected (from their private chat). Needed when approvals go to a group. */
+type NotifyCfg = { telegram: boolean; chatId: string; userId?: string };
+const config = (): NotifyCfg => db.settings.notify ?? { telegram: false, chatId: '' };
+/** Private chats have a positive ID, which is the person's user ID too; groups are negative. */
+const isPrivateId = (id: string) => /^\d+$/.test(id.trim());
+/** Remember who connected while the chat is a private one, so a later switch to a group still knows the person. */
+function rememberOwner() {
+  const n = db.settings.notify as NotifyCfg | undefined;
+  if (n && isPrivateId(n.chatId) && n.userId !== n.chatId.trim()) { n.userId = n.chatId.trim(); save(); }
+}
+/** Deleting or overwriting is approved only in Plush itself, never by a button (same as on the phone, calls.ts). */
+const appOnly = (ap: Approval) => ap.effect === 'destructive';
 
 export class TgError extends Error {
   constructor(public code: number, public description: string) { super(`Telegram ${code}: ${description}`); }
@@ -103,6 +114,7 @@ function approvalText(ap: Approval): string {
   if (detail) out += ap.kind === 'tool' ? `\n\n<pre>${esc(detail)}</pre>` : `\n\n${esc(detail)}`;
   if (draft) out += `\n\n<blockquote>${esc(draft)}</blockquote>`;
   if (ap.kind === 'question') out += '\n\n' + (ap.options?.length ? t('Tipp auf eine Antwort oder antworte in Plush.') : t('Antworte in Plush.'));
+  else if (appOnly(ap) && ap.status === 'open') out += '\n\n' + t('Weil dabei etwas gelöscht oder überschrieben wird, kannst du das nur in Plush freigeben. Hier kannst du es ablehnen.');
   return out;
 }
 
@@ -122,12 +134,13 @@ export async function notifyApproval(ap: Approval): Promise<void> {
     // A question from a Telegram chat is asked and answered in that chat.
     if (ap.status === 'open' && chatApproval(ap)) return;
     if (!enabled() || ap.status !== 'open' || ap.tgMessageId) return;
+    rememberOwner();
     if (quietNow()) { if (!ap.tgHeld) { ap.tgHeld = true; upsert('approvals', ap); } return; }
     if (ap.tgHeld) { ap.tgHeld = false; upsert('approvals', ap); }
     const buttons: Button[] | Button[][] | undefined = ap.kind === 'question'
       ? ap.options?.length ? ap.options.slice(0, 4).map((o, i) => [{ text: cut(o, 60), data: `ap:${ap.id}:o${i}` }]) : undefined
       : [
-        { text: ap.kind === 'hire' ? t('Einstellen') : ap.verb || t('Freigeben'), data: `ap:${ap.id}:approve` },
+        ...(appOnly(ap) ? [] : [{ text: ap.kind === 'hire' ? t('Einstellen') : ap.verb || t('Freigeben'), data: `ap:${ap.id}:approve` }]),
         { text: t('Ablehnen'), data: `ap:${ap.id}:deny` },
       ];
     ap.tgMessageId = await sendTelegram(approvalText(ap), buttons);
@@ -191,13 +204,22 @@ async function answer(cqId: string, text: string) {
 }
 
 async function onCallback(cq: any) {
-  const want = config().chatId.trim();
+  rememberOwner();
+  const cfg = config();
+  const want = cfg.chatId.trim();
   const chat = cq.message?.chat;
+  const from = String(cq.from?.id ?? '');
   const chatOk = !!want && chat && String(chat.id) === want;
-  const fromOk = chat?.type !== 'private' || String(cq.from?.id ?? '') === want;
-  if (!chatOk || !fromOk) {
+  // In a private chat the sender is the chat. In a group only the person who connected may decide;
+  // a group connected before Plush remembered that person: decide in Plush.
+  const fromOk = chat?.type === 'private' ? from === want : !!cfg.userId && from === cfg.userId;
+  if (!chatOk) {
     console.warn('[telegram] Button von fremdem Chat ignoriert:', chat?.id, cq.from?.id);
     return answer(cq.id, t('Nicht erlaubt.'));
+  }
+  if (!fromOk) {
+    console.warn('[telegram] Button von fremder Person in der Gruppe ignoriert:', chat?.id, cq.from?.id);
+    return answer(cq.id, cfg.userId ? t('Nicht erlaubt.') : t('In dieser Gruppe kann Plush nicht erkennen, wer tippt. Bitte in Plush freigeben.'));
   }
   const m = /^ap:([A-Za-z0-9_]+):(approve|deny|o[0-3])$/.exec(String(cq.data ?? ''));
   const ap = m ? db.approvals.find((x) => x.id === m[1]) : undefined;
@@ -211,6 +233,7 @@ async function onCallback(cq: any) {
     return answer(cq.id, done ? t('Beantwortet') : t('Nicht mehr offen'));
   }
   if (ap.kind === 'question') return answer(cq.id, t('Antworte in Plush.'));
+  if (m[2] === 'approve' && appOnly(ap)) return answer(cq.id, t('Das kannst du nur in Plush freigeben.'));
   const done = decide(ap.id, m[2] as 'approve' | 'deny');
   if (done) log('Telegram', m[2] === 'approve' ? t('Freigabe per Telegram: {title}', { title: ap.title }) : t('Ablehnung per Telegram: {title}', { title: ap.title }));
   return answer(cq.id, !done ? t('Nicht mehr offen') : m[2] === 'approve' ? t('Freigegeben') : t('Abgelehnt'));

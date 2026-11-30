@@ -11,5 +11,6 @@ const en: Dict = {
   'Das Verschriften hat nicht geklappt.': 'Transcribing didn\'t work.',
   'In der Aufnahme war nichts zu verstehen.': 'Couldn\'t make out anything in the recording.',
   'Die Sprachnachricht konnte nicht gespeichert werden.': 'Couldn\'t save the voice message.',
+  "Höchstens {n} Minuten pro Sprachnachricht.": "At most {n} minutes per voice message.",
 };
 export default en;
