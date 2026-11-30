@@ -111,9 +111,9 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 /* Wide: the message on the left, the demo on the right. The plush peeks over the card further up, hence aligned at the bottom. */
 @media (min-width: 1200px) {
   .hero .frame { max-width: 1300px; padding-top: 40px; padding-bottom: 56px; }
-  .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 600px); gap: 48px; align-items: end; }
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 540px); gap: 40px; align-items: end; }
   .hero-head { text-align: left; margin: 0; padding-bottom: 40px; }
-  .hero h1 { font-size: clamp(52px, 4.4vw, 64px); }
+  .hero h1 { font-size: clamp(50px, 4vw, 60px); }
   .hero .lede { margin-left: 0 !important; font-size: 20px; line-height: 1.55; }
   .hero .kicker { font-size: 15px; margin-bottom: 18px !important; }
   .hero .cta { margin-top: 36px; }
