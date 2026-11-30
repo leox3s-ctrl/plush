@@ -31,5 +31,16 @@ const en: Dict = {
   'Ruft an …': 'Calling …',
   'Testanruf': 'Test call',
   'Twilio erreicht Plush unter {host}': 'Twilio reaches Plush at {host}',
+  'In Verbindungen einrichten': 'Set up in Connections',
+  'Twilio-Zugang gespeichert.': 'Twilio access saved.',
+  'Anrufe über Twilio': 'Calls via Twilio',
+  'Ruft dich bei Freigaben an': 'Calls you for approvals',
+  'Eingerichtet, Anrufe aus': 'Set up, calls off',
+  'Plush ruft dich an, wenn eine Freigabe wartet': 'Plush calls you when an approval is waiting',
+  'Einrichtung fehlt': 'Needs setup',
+  'Anrufe Details': 'Call details',
+  'Es fehlt: {list}.': 'Missing: {list}.',
+  'Für den Testanruf fehlen noch deine Handynummer und der PIN. Die trägst du bei den Regeln unter Benachrichtigungen ein.': 'The test call still needs your mobile number and PIN. Add them to the rules under Notifications.',
+  'Zu den Benachrichtigungen': 'Go to Notifications',
 };
 export default en;

@@ -34,7 +34,6 @@ const en: Dict = {
   'Für wen': 'For whom',
   'E-Mail-Postfach verbinden': 'Connect email mailbox',
   '{name} einrichten': 'Set up {name}',
-  'Chat-Kanäle': 'Chat channels',
   'Bald verfügbar': 'Coming soon',
   'Braucht eine eigene OAuth-App.': 'Needs your own OAuth app.',
   'Braucht Zugangsdaten aus dem Entwicklerportal.': 'Needs credentials from the developer portal.',
@@ -104,5 +103,6 @@ const en: Dict = {
   'Entferne…': 'Removing…',
   'Wirklich?': 'Sure?',
   'Entfernen': 'Remove',
+  'Telegram & Anrufe': 'Telegram & calls',
 };
 export default en;

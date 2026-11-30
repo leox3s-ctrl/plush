@@ -30,12 +30,12 @@ export const GUIDES: Entry[] = [
         { h: 'Twilio-Konto anlegen', p: ['Registrier dich auf twilio.com. Dabei bestätigst du deine Handynummer per SMS. Merk dir das, im Testkonto darf Twilio nur bestätigte Nummern anrufen.'] },
         { h: 'Zugangsdaten kopieren', p: ['Auf der Startseite der Twilio Console stehen Account SID und Auth Token. Die SID beginnt mit AC und hat 34 Zeichen, der Token hat 32. Beides kommt gleich in Plush.'] },
         { h: 'Eine Nummer holen', p: ['In der Console unter Phone Numbers holst du dir eine Nummer. Das Testkonto bringt eine mit. Notier sie mit + und Ländervorwahl, also etwa +1 415 … oder +49 30 ….'] },
-        { h: 'In Plush eintragen', p: ['Öffne Plush mit der Adresse deines Servers, nicht über localhost. Geh zu Einstellungen → Benachrichtigungen → Anrufe aufs Handy und füll aus: deine Handynummer, einen PIN mit 4 bis 8 Ziffern, Account SID, Auth Token und die Twilio-Nummer. Dann Speichern.', 'Beim Speichern merkt sich Plush auch die Adresse, unter der Twilio deinen Server erreicht. Deshalb ist die richtige Adresse in diesem Schritt wichtig.'] },
+        { h: 'In Plush eintragen', p: ['Öffne Plush mit der Adresse deines Servers, nicht über localhost. Geh zu Verbindungen → Anrufe über Twilio und trag Account SID, Auth Token und die Twilio-Nummer ein. Dann Speichern. Unter Einstellungen → Benachrichtigungen → Anrufe aufs Handy kommen deine Handynummer und ein PIN mit 4 bis 8 Ziffern dazu.', 'Beim Speichern merkt sich Plush auch die Adresse, unter der Twilio deinen Server erreicht. Deshalb ist die richtige Adresse in diesem Schritt wichtig.'] },
         { h: 'Einschalten und Zeitpunkt wählen', p: ['Schalt „Bei Freigaben anrufen“ ein. Unter „Wann anrufen“ hast du drei Möglichkeiten: „Wenn ich nicht reagiere“ (erst die Mitteilung, nach der Wartezeit der Anruf), „Sofort bei jeder Freigabe“ oder „Nur wenn ein Agent es für nötig hält“. Mit der letzten kannst du einem Agenten auch sagen: „Ruf mich an, wenn …“.'] },
       ],
       test: 'Tipp auf „Testanruf“. Im Testkonto kommt zuerst eine kurze Ansage von Twilio, dann drückst du eine Taste. Danach fragt Plush nach deinem PIN und liest die offenen Freigaben vor: 1 Ja, 2 Nein, 3 Wiederholen, 0 Später in der App.',
       trouble: [
-        'Plush zeigt „Es fehlt noch: Server-Adresse“: Öffne Plush über die echte Adresse deines Servers und speichere die Anruf-Einstellungen noch einmal.',
+        'Plush zeigt „Es fehlt noch: Server-Adresse“: Öffne Plush über die echte Adresse deines Servers und speichere den Twilio-Zugang unter Verbindungen noch einmal.',
         'Der Testanruf kommt nicht: Im Testkonto muss deine Handynummer unter Phone Numbers → Verified Caller IDs stehen.',
         'Es klingelt nachts nicht: Absicht. In den Ruhezeiten ruft Plush nie an, und höchstens so oft pro Stunde, wie du eingestellt hast.',
         'Eine Freigabe lässt sich am Telefon nur ablehnen: Was etwas löscht oder überschreibt, gibst du nur in der App frei.',
@@ -51,12 +51,12 @@ export const GUIDES: Entry[] = [
         { h: 'Create a Twilio account', p: ['Sign up at twilio.com. You’ll confirm your mobile number by SMS. Keep that in mind: on a trial account, Twilio can only call verified numbers.'] },
         { h: 'Copy your credentials', p: ['The Twilio Console home page shows your Account SID and Auth Token. The SID starts with AC and is 34 characters long, the token is 32. Both go into Plush in a moment.'] },
         { h: 'Get a number', p: ['Under Phone Numbers in the Console, get a number. The trial comes with one. Write it down with + and the country code, e.g. +1 415 … or +49 30 ….'] },
-        { h: 'Enter it in Plush', p: ['Open Plush at your server’s address, not via localhost. Go to Settings → Notifications → Phone calls and fill in your mobile number, a PIN with 4 to 8 digits, the Account SID, the Auth Token, and the Twilio number. Then Save.', 'When you save, Plush also remembers the address Twilio uses to reach your server. That’s why the right address matters here.'] },
+        { h: 'Enter it in Plush', p: ['Open Plush at your server’s address, not via localhost. Go to Connections → Calls via Twilio and enter the Account SID, the Auth Token, and the Twilio number. Then Save. Under Settings → Notifications → Phone calls, add your mobile number and a PIN with 4 to 8 digits.', 'When you save, Plush also remembers the address Twilio uses to reach your server. That’s why the right address matters here.'] },
         { h: 'Turn it on and pick when', p: ['Turn on “Call me for approvals”. Under “When to call” you have three choices: “If I don’t respond” (notification first, call after the waiting time), “Right away for every approval”, or “Only when an agent thinks it’s needed”. With the last one you can also tell an agent: “Call me when …”.'] },
       ],
       test: 'Tap “Test call”. On a trial account you first hear a short Twilio message, then press a key. After that Plush asks for your PIN and reads out the open approvals: 1 yes, 2 no, 3 repeat, 0 later in the app.',
       trouble: [
-        'Plush says the server address is missing: open Plush at your server’s real address and save the call settings again.',
+        'Plush says the server address is missing: open Plush at your server’s real address and save your Twilio access under Connections again.',
         'The test call never arrives: on a trial account your mobile number has to be listed under Phone Numbers → Verified Caller IDs.',
         'It doesn’t ring at night: on purpose. Plush never calls during quiet hours, and no more often per hour than you set.',
         'You can only reject an approval by phone: anything that deletes or overwrites something can only be approved in the app.',
@@ -163,9 +163,9 @@ export const GUIDES: Entry[] = [
       need: ['Telegram auf dem Handy oder Rechner', 'Admin-Rechte in Plush'],
       steps: [
         { h: 'Bot anlegen', p: ['Schreib in Telegram @BotFather an und schick ihm /newbot. Er fragt nach einem Namen und einem Benutzernamen, der auf „bot“ endet. Danach bekommst du einen Token, der etwa so aussieht: 123456:ABC….'] },
-        { h: 'Token in Plush eintragen', p: ['In Plush auf Verbindungen, bei Chat-Kanäle die Telegram-Karte öffnen, den Token eintragen und speichern. Dann „Chat über Telegram“ einschalten.'] },
+        { h: 'Token in Plush eintragen', p: ['In Plush auf Verbindungen, bei Telegram & Anrufe die Telegram-Karte öffnen, den Token eintragen und speichern. Dann „Chat über Telegram“ einschalten.'] },
         { h: 'Dich selbst verbinden', p: ['Unter „Person verbinden“ erzeugt Plush einen Befehl. Such in Telegram deinen Bot und schick ihm genau diese Nachricht. Der Befehl gilt nur kurz und nur einmal. Für jede weitere Person erzeugst du einen neuen.', 'Nur verbundene Personen können dem Bot schreiben, alle anderen weist er ab.'] },
-        { h: 'Freigaben aufs Handy', p: ['Unter Einstellungen → Benachrichtigungen „Freigaben per Telegram“ einschalten. Dann kommen Ja und Nein direkt in Telegram. In Gruppen kann jedes Mitglied freigeben.'] },
+        { h: 'Freigaben aufs Handy', p: ['In der Telegram-Karte unter „Freigaben aufs Handy“ dem Bot schreiben und „Chat finden“. Dann unter Einstellungen → Benachrichtigungen „Freigaben per Telegram“ einschalten. Ja und Nein kommen dann direkt in Telegram. In Gruppen kann jedes Mitglied freigeben.'] },
       ],
       test: 'Schick dem Bot eine kurze Nachricht oder eine Sprachnachricht. Der Agent antwortet im selben Chat. Die Sprachnachricht wird auf deinem Server in Text umgewandelt.',
       trouble: [
@@ -181,9 +181,9 @@ export const GUIDES: Entry[] = [
       need: ['Telegram on your phone or computer', 'Admin rights in Plush'],
       steps: [
         { h: 'Create a bot', p: ['Message @BotFather in Telegram and send /newbot. It asks for a name and a username ending in “bot”. Then you get a token that looks like 123456:ABC….'] },
-        { h: 'Add the token in Plush', p: ['In Plush, open Connections, find the Telegram card under Chat channels, paste the token, and save. Then turn on “Chat via Telegram”.'] },
+        { h: 'Add the token in Plush', p: ['In Plush, open Connections, find the Telegram card under Telegram & calls, paste the token, and save. Then turn on “Chat via Telegram”.'] },
         { h: 'Connect yourself', p: ['Under “Connect a person”, Plush generates a command. Find your bot in Telegram and send it exactly that message. The command works only briefly and only once. Generate a new one for each person.', 'Only connected people can message the bot, everyone else is turned away.'] },
-        { h: 'Approvals on your phone', p: ['Under Settings → Notifications, turn on “Approvals via Telegram”. Yes and no then come straight to Telegram. In groups, any member can approve.'] },
+        { h: 'Approvals on your phone', p: ['In the Telegram card under “Approvals on your phone”, message the bot and click “Find chat”. Then turn on “Approvals via Telegram” under Settings → Notifications. Yes and no then come straight to Telegram. In groups, any member can approve.'] },
       ],
       test: 'Send the bot a short message or a voice message. The agent replies in the same chat. Voice messages are transcribed on your server.',
       trouble: [

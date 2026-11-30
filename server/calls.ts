@@ -38,7 +38,7 @@ export function phoneMissing(p = phone()): string[] {
   if (!E164.test(p.from)) miss.push(t('Twilio-Nummer'));
   if (!E164.test(p.to)) miss.push(t('deine Handynummer'));
   if (!s.phonePin) miss.push('PIN');
-  if (!p.base) miss.push(t('Server-Adresse (einmal in den Einstellungen speichern)'));
+  if (!p.base) miss.push(t('Server-Adresse (einmal in den Verbindungen speichern)'));
   return miss;
 }
 const ready = () => phone().on && !phoneMissing().length;

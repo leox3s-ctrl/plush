@@ -1,6 +1,6 @@
 import { PairSection } from './pair';
 import { ClaudeSection } from './claude';
-import { PhoneSection } from './phone';
+import { PhoneSection, SetupLink } from './phone';
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { call, useOffline, type State } from './api';
 import { deskTry, inDesktop, inIOS } from './desktop';
@@ -534,41 +534,19 @@ function AlertsSection() {
   );
 }
 
-/** Freigaben aufs Handy: Ja/Nein direkt in Telegram. Steht unter Einstellungen → Benachrichtigungen. */
+/** Freigaben aufs Handy: Ja/Nein direkt in Telegram. Hier nur ein und aus; Bot und Chat verbindet man in den Verbindungen (telegram.tsx). */
 export function TelegramApprovals({ s }: { s: State }) {
   const n = s.settings.notify ?? { telegram: false, chatId: '' };
   const has = !!s.settings.hasTelegramToken;
   const admin = canAdmin(s);
-  const [tok, setTok] = useState('');
-  const [busy, setBusy] = useState('');
-  const [found, setFound] = useState<{ chatId: string; name: string } | null>(null);
-  const set = (b: any) => act(call('PATCH', '/settings', b));
-  const findChat = () => { setBusy('chat'); setFound(null); call<{ chatId?: string; name?: string; error?: string }>('POST', '/notify/telegram/chat').then((r) => { if (r.chatId) setFound({ chatId: r.chatId, name: r.name || t('Unbekannt') }); else toast(r.error || t('Kein Chat gefunden.')); }, (e) => toast(e.message)).finally(() => setBusy('')); };
-  const test = () => { setBusy('test'); call<{ ok: boolean; error?: string }>('POST', '/notify/test').then((r) => toast(r.ok ? t('Testnachricht gesendet.') : r.error || t('Das hat nicht geklappt.')), (e) => toast(e.message)).finally(() => setBusy('')); };
   const ready = has && !!n.chatId;
   return (
     <section className="card tg-ap">
       <h3>{t('Freigaben per Telegram')}</h3>
       <AdminOnly s={s} what="Telegram" />
-      <Toggle on={ready && n.telegram} disabled={!ready || !admin} title={t('Freigaben aufs Handy')} onClick={() => set({ notify: { telegram: !n.telegram } })}
-        sub={ready ? t('Ja und Nein direkt in Telegram. In Gruppen kann jedes Mitglied freigeben.') : t('Erst Bot und Chat verbinden.')} />
-      {admin && (<>
-        <div className={'ap-step' + (has ? ' done' : '')}>
-          <span className="ap-n">{has ? <Icon n="check" size={11} /> : 1}</span>
-          <div className="grow"><b>{t('Bot-Token')}</b><small>{t('von')} <code>@BotFather</code> → <code>/newbot</code></small>
-            <form className="ap-row" onSubmit={(e) => { e.preventDefault(); if (tok.trim()) set({ telegramToken: tok.trim() }).then((r) => { if (r) { setTok(''); toast(t('Bot-Token gespeichert.')); } }); }}>
-              <input type="password" autoComplete="off" value={tok} onChange={(e) => setTok(e.target.value)} placeholder={has ? t('Gespeichert {tail}', { tail: s.settings.telegramTokenTail ?? '' }) : '123456:ABC…'} aria-label={t('Telegram-Bot-Token')} /><button className="btn small" disabled={!tok.trim()}>{t('Speichern')}</button>
-            </form>
-          </div>
-        </div>
-        <div className={'ap-step' + (n.chatId ? ' done' : '')}>
-          <span className="ap-n">{n.chatId ? <Icon n="check" size={11} /> : 2}</span>
-          <div className="grow"><b>Chat</b><small>{n.chatId ? t('Verbunden') : t('Bot anschreiben, dann suchen')}</small>
-            {found ? <div className="ap-row"><span className="grow"><b>{found.name}</b>{t(', bist du das?')}</span><button className="btn small" onClick={() => set({ notify: { chatId: found.chatId } }).then((r) => { if (r) { setFound(null); toast(t('Chat verbunden.')); } })}>{t('Ja')}</button><button className="btn ghost small" onClick={() => setFound(null)}>{t('Nein')}</button></div>
-              : <div className="ap-row"><button className="btn ghost small" disabled={!has || busy === 'chat'} onClick={findChat}>{busy === 'chat' ? t('Sucht …') : n.chatId ? t('Neu verbinden') : t('Chat finden')}</button><button className="btn ghost small" disabled={!ready || busy === 'test'} onClick={test}>{busy === 'test' ? t('Sendet …') : t('Test senden')}</button></div>}
-          </div>
-        </div>
-      </>)}
+      <Toggle on={ready && n.telegram} disabled={!ready || !admin} title={t('Freigaben aufs Handy')} onClick={() => act(call('PATCH', '/settings', { notify: { telegram: !n.telegram } }))}
+        sub={ready ? t('Ja und Nein direkt in Telegram. In Gruppen kann jedes Mitglied freigeben.') : has ? t('Erst deinen Chat mit dem Bot verbinden.') : t('Erst den Telegram-Bot und deinen Chat verbinden.')} />
+      {!ready && <div className="set-need"><SetupLink to="telegram" /></div>}
     </section>
   );
 }
@@ -592,7 +570,7 @@ function QuietSection({ s }: { s: State }) {
       <h3>{t('Ruhezeiten für Telegram und Anrufe')}</h3>
       <AdminOnly s={s} what="die Ruhezeiten" />
       <Toggle on={q.on} title={t('Nachts stumm')} disabled={!admin} onClick={() => set({ on: !q.on })}
-        sub={!tg ? t('Gilt für Freigaben per Telegram. Verbinde dafür oben den Bot.') : t('Freigaben warten im Postfach und kommen gesammelt aufs Handy, sobald die Ruhezeit endet. Angerufen wird in der Ruhezeit nie.')}>
+        sub={!tg ? t('Gilt für Freigaben per Telegram und für Anrufe. Eingerichtet wird beides unter Verbindungen.') : t('Freigaben warten im Postfach und kommen gesammelt aufs Handy, sobald die Ruhezeit endet. Angerufen wird in der Ruhezeit nie.')}>
         <div className="times">
           <label>{t('von')}<input type="time" value={ft.from} disabled={!admin} onChange={(e) => time('from', e.target.value)} /></label>
           <label>{t('bis')}<input type="time" value={ft.to} disabled={!admin} onChange={(e) => time('to', e.target.value)} /></label>

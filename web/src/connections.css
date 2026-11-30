@@ -137,3 +137,5 @@
 /* E-Mail-Postfach */
 .cx-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--fg2); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .cx-linkbtn:hover { color: var(--fg); }
+.tg-btns { flex-wrap: wrap; max-width: none; }
+.cx-own-list { display: flex; flex-direction: column; gap: 10px; }

@@ -28,7 +28,6 @@ const en: Dict = {
   'Meist ist es ein zweites Plush mit demselben Bot-Token, etwa lokal auf deinem Rechner. Stopp es oder gib ihm einen eigenen Bot (bei {bf} mit {nb}).': 'Usually it’s a second Plush with the same bot token, for example running locally on your computer. Stop it or give it its own bot (via {bf} with {nb}).',
   'Erkannt {when}': 'Detected {when}',
   'Bot': 'Bot',
-  'Leg in Telegram bei {bf} mit {nb} einen Bot an und trag den Token hier ein. Derselbe Bot schickt auch Freigaben aufs Handy.': 'In Telegram, create a bot via {bf} with {nb} and enter the token here. The same bot also sends approvals to your phone.',
   'Gespeichert {tail}': 'Saved {tail}',
   'Bot-Token, z. B. 123456:ABC…': 'Bot token, e.g. 123456:ABC…',
   'Telegram-Bot-Token': 'Telegram bot token',
@@ -50,5 +49,10 @@ const en: Dict = {
   '{name} getrennt.': '{name} disconnected.',
   'Wirklich?': 'Sure?',
   'Trennen': 'Disconnect',
+  'Leg in Telegram bei {bf} mit {nb} einen Bot an und trag den Token hier ein. Derselbe Bot schickt dir auf Wunsch auch Freigaben aufs Handy.': 'In Telegram, create a bot via {bf} with {nb} and enter the token here. If you like, the same bot also sends approvals to your phone.',
+  'Dein Chat ist verbunden, Freigaben kommen per Telegram.': 'Your chat is connected, approvals arrive via Telegram.',
+  'Dein Chat ist verbunden. Einschalten kannst du die Freigaben unter Benachrichtigungen.': 'Your chat is connected. Turn approvals on under Notifications.',
+  'Schreib dem Bot in Telegram irgendetwas und such dann deinen Chat. Dorthin schickt Plush die Freigaben.': 'Send the bot anything in Telegram, then find your chat. That’s where Plush sends approvals.',
+  'Erst den Bot oben eintragen.': 'Add the bot above first.',
 };
 export default en;

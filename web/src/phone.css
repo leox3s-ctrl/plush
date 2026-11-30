@@ -1,17 +1,27 @@
-/* Einstellungen → Benachrichtigungen → Anrufe (phone.tsx) */
-.phone .ph-form { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
-.phone .ph-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-.phone .ph-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--mut); }
+/* Anrufe (phone.tsx): Regeln unter Einstellungen → Benachrichtigungen (.phone), Twilio-Zugang in den Verbindungen (.phone-card) */
+.phone .ph-form, .phone-card .ph-form { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
+.phone .ph-grid, .phone-card .ph-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.phone .ph-grid label, .phone-card .ph-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--mut); }
 .phone .ph-grid .ph-wide { grid-column: 1 / -1; }
 .phone .ph-sub { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--fg); margin-top: 6px; }
 .phone .ph-sub .ic { color: var(--mut); }
 .phone .ph-form > p { margin: -6px 0 0; }
-.phone .ph-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.phone .ph-actions .mut { margin-left: auto; }
+.phone .ph-actions, .phone-card .ph-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.phone .ph-actions .mut, .phone-card .ph-actions .mut { margin-left: auto; }
 
 .phone > .ph-h { display: flex; align-items: center; gap: 8px; }
 .phone > .ph-h .ic { color: var(--mut); }
-.phone .ph-l { display: inline-flex; align-items: center; gap: 6px; }
-.phone .ph-l .ic { opacity: .75; flex: none; }
-.phone .ph-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
-.phone .ph-base { display: inline-flex; align-items: center; gap: 5px; }
+.phone .ph-l, .phone-card .ph-l { display: inline-flex; align-items: center; gap: 6px; }
+.phone .ph-l .ic, .phone-card .ph-l .ic { opacity: .75; flex: none; }
+.phone .ph-actions .btn, .phone-card .ph-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.phone .ph-base, .phone-card .ph-base { display: inline-flex; align-items: center; gap: 5px; }
+
+/* Verbindungen → Anrufe über Twilio */
+.cx-glyph.ph-glyph { color: #fff; background: linear-gradient(140deg, #f5606f, #d9283b); box-shadow: 0 6px 14px -6px rgba(242, 47, 70, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.phone-card .ph-form > .cx-hint { margin: 0; }
+.ph-link { border: 0; background: none; padding: 0; font: inherit; color: var(--fg); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.ph-link:hover { color: var(--signal); }
+
+/* Einstellung, die erst in den Verbindungen eingerichtet werden muss (auch Telegram in settings.tsx) */
+.set-need { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 2px; }
+.set-link { display: inline-flex; align-items: center; gap: 6px; }

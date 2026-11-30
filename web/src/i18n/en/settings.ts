@@ -173,7 +173,6 @@ const en: Dict = {
   "Freigaben per Telegram": "Approvals via Telegram",
   "Freigaben aufs Handy": "Approvals on your phone",
   "Ja und Nein direkt in Telegram. In Gruppen kann jedes Mitglied freigeben.": "Yes and No right in Telegram. In groups, any member can approve.",
-  "Erst Bot und Chat verbinden.": "Connect the bot and chat first.",
   "Bot-Token": "Bot token",
   "von": "from",
   "Bot-Token gespeichert.": "Bot token saved.",
@@ -181,7 +180,6 @@ const en: Dict = {
   "Telegram-Bot-Token": "Telegram bot token",
   "Speichern": "Save",
   "Verbunden": "Connected",
-  "Bot anschreiben, dann suchen": "Message the bot, then search",
   ", bist du das?": ", is that you?",
   "Chat verbunden.": "Chat connected.",
   "Ja": "Yes",
@@ -193,7 +191,6 @@ const en: Dict = {
   "Test senden": "Send test",
   "Ruhezeiten für Telegram und Anrufe": "Quiet hours for Telegram and calls",
   "Nachts stumm": "Silent at night",
-  "Gilt für Freigaben per Telegram. Verbinde dafür oben den Bot.": "Applies to approvals via Telegram. Connect the bot above first.",
   "Freigaben warten im Postfach und kommen gesammelt aufs Handy, sobald die Ruhezeit endet. Angerufen wird in der Ruhezeit nie.": "Approvals wait in the Inbox and arrive on your phone all at once when quiet hours end. There are never calls during quiet hours.",
   "bis": "to",
   "gerade Ruhezeit": "quiet hours now",
@@ -212,5 +209,8 @@ const en: Dict = {
   "Sicherung herunterladen": "Download backup",
   "Die Sicherung enthält Agenten, Gespräche, Automationen und Wissen. Schlüssel und Token bleiben in dieser Datei:": "The backup contains agents, conversations, automations and Knowledge. Keys and tokens stay in this file:",
   "Sicherungen laden nur Admins herunter.": "Only admins can download backups.",
+  "Erst deinen Chat mit dem Bot verbinden.": "Connect your chat with the bot first.",
+  "Erst den Telegram-Bot und deinen Chat verbinden.": "Connect the Telegram bot and your chat first.",
+  "Gilt für Freigaben per Telegram und für Anrufe. Eingerichtet wird beides unter Verbindungen.": "Applies to approvals via Telegram and to calls. Both are set up in Connections.",
 };
 export default en;

@@ -8,7 +8,7 @@ const en: Dict = {
   'schlägt eine Einstellung vor': 'suggests a hire',
   'Twilio-Nummer': 'Twilio number',
   'deine Handynummer': 'your cell number',
-  'Server-Adresse (einmal in den Einstellungen speichern)': 'server address (save once in Settings)',
+  'Server-Adresse (einmal in den Verbindungen speichern)': 'server address (save once in Connections)',
   'Gib deine Handynummer mit Ländervorwahl an, z. B. +49 170 1234567.': 'Enter your cell number with country code, e.g. +1 415 555 0123.',
   'Die Twilio-Nummer muss mit + und Ländervorwahl beginnen, z. B. +49 30 1234567.': 'The Twilio number has to start with + and the country code, e.g. +1 415 555 0123.',
   'Die Account SID beginnt mit AC und hat 34 Zeichen. Du findest sie in der Twilio Console.': 'The Account SID starts with AC and has 34 characters. You\'ll find it in the Twilio Console.',

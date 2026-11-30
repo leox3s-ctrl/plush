@@ -3,6 +3,7 @@ import { call, type State, type ConnectorT, type CatalogT } from './api';
 import { Bot, Icon } from './ui';
 import { act, go, toast } from './bus';
 import { TelegramCard } from './telegram';
+import { PhoneCard } from './phone';
 import { MailForm } from './mailbox';
 import { LinkedInPanel } from './linkedin';
 import { t, tn } from './i18n';
@@ -118,7 +119,9 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
     && (aud === 'all' || e.for.includes(aud))
     && (!n || `${e.name} ${e.short} ${e.does} ${e.cat}`.toLowerCase().includes(n))), [s.catalog, s.connectors, n, aud]);
   const groups = s.categories.map((c) => [c, list.filter((e) => e.cat === c)] as const).filter(([, l]) => l.length);
-  const tg = !n || 'telegram chat bot messenger handy'.includes(n);
+  // Telegram und Anrufe: keine Composio-Dienste, sondern eingebaute Wege zu dir (und zu deinem Team).
+  const tg = !n || 'telegram chat bot messenger handy freigaben'.includes(n);
+  const tel = !n || `twilio telefon anrufe anruf handy freigaben ${t('Anrufe über Twilio')}`.toLowerCase().includes(n);
 
   useEffect(() => {
     if (!add) return;
@@ -204,10 +207,13 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
           </section>
         )}
 
-        {tg && (
+        {(tg || tel) && (
           <section className="cx-group">
-            <h3 className="cx-gh"><span className="cx-ghic c-sky"><Icon n="chat" size={13} /></span>{t('Chat-Kanäle')}</h3>
-            <TelegramCard s={s} />
+            <h3 className="cx-gh"><span className="cx-ghic c-sky"><Icon n="phone" size={13} /></span>{t('Telegram & Anrufe')}</h3>
+            <div className="cx-own-list">
+              {tg && <TelegramCard s={s} focus={focus === 'telegram'} />}
+              {tel && <PhoneCard s={s} focus={focus === 'telefon'} />}
+            </div>
           </section>
         )}
 
@@ -237,7 +243,7 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
             </section>
           );
         })}
-        {!groups.length && !(n && tg) && <p className="mut cx-none">{n ? `${connected.length ? t('Im Katalog nichts weiter gefunden.') : t('Nichts gefunden.')} ${t('Probier Zapier oder trag unten eine eigene Adresse ein.')}` : t('Alles aus dieser Auswahl ist schon verbunden.')}</p>}
+        {!groups.length && !(n && (tg || tel)) && <p className="mut cx-none">{n ? `${connected.length ? t('Im Katalog nichts weiter gefunden.') : t('Nichts gefunden.')} ${t('Probier Zapier oder trag unten eine eigene Adresse ein.')}` : t('Alles aus dieser Auswahl ist schon verbunden.')}</p>}
       </section>
 
       <section className="cx-group">

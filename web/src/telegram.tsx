@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode }
 import { call, ago, type State, type TgLinkT } from './api';
 import { Icon } from './ui';
 import { Select } from './select';
-import { act, toast } from './bus';
+import { act, go, toast } from './bus';
 import { AdminOnly, canAdmin } from './members';
 import { t, tn, locale } from './i18n';
 
@@ -18,15 +18,17 @@ const Plane = () => (
   </span>
 );
 
-/** Chat über Telegram: one bot, linked people write to it, an agent answers. Lives on the Verbindungen page. */
-export function TelegramCard({ s }: { s: State }) {
+/** Chat über Telegram: one bot, linked people write to it, an agent answers. Lives on the Verbindungen page.
+ *  Also holds the setup for approvals by Telegram (your chat); the on/off rule stays under Einstellungen → Benachrichtigungen. */
+export function TelegramCard({ s, focus }: { s: State; focus?: boolean }) {
   const st = s.settings;
   const chat = st.telegramChat ?? { on: false, links: [] };
   const has = !!st.hasTelegramToken;
   const live = has && chat.on;
   /** Ein anderes Plush (oder Programm) fragt denselben Bot ab und bekommt die Nachrichten. */
   const clash = live && !!st.telegramConflict;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!focus);
+  useEffect(() => { if (focus) setOpen(true); }, [focus]);
   const [tok, setTok] = useState('');
   const [invite, setInvite] = useState<Invite | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,7 +53,7 @@ export function TelegramCard({ s }: { s: State }) {
   const makeLink = () => { setBusy(true); act(call<Invite>('POST', '/telegram/link')).then((r) => r && setInvite(r)).finally(() => setBusy(false)); };
 
   return (
-    <section className="card cx-mine tg-card">
+    <section id="cx-telegram" className="card cx-mine tg-card">
       <div className={'cx-row' + (open ? ' open' : '')}>
         <div className="cx-line">
           <Plane />
@@ -79,12 +81,14 @@ export function TelegramCard({ s }: { s: State }) {
             <AdminOnly s={s} what="den Telegram-Chat" />
             {admin && <div className="tg-step">
               <b>{t('Bot')}</b>
-              <small>{rich(t('Leg in Telegram bei {bf} mit {nb} einen Bot an und trag den Token hier ein. Derselbe Bot schickt auch Freigaben aufs Handy.'), BOTFATHER)}</small>
+              <small>{rich(t('Leg in Telegram bei {bf} mit {nb} einen Bot an und trag den Token hier ein. Derselbe Bot schickt dir auf Wunsch auch Freigaben aufs Handy.'), BOTFATHER)}</small>
               <form className="tg-row" onSubmit={saveTok}>
                 <input type="password" autoComplete="off" value={tok} onChange={(e) => setTok(e.target.value)} placeholder={has ? t('Gespeichert {tail}', { tail: st.telegramTokenTail ?? '' }) : t('Bot-Token, z. B. 123456:ABC…')} aria-label={t('Telegram-Bot-Token')} />
                 <button className="btn small ghost" disabled={!tok.trim()}>{t('Speichern')}</button>
               </form>
             </div>}
+
+            {admin && <ApprovalChat s={s} />}
 
             {count > 0 && (
               <ul className="tg-people">
@@ -111,6 +115,34 @@ export function TelegramCard({ s }: { s: State }) {
         )}
       </div>
     </section>
+  );
+}
+
+/** Freigaben per Telegram einrichten: dein Chat mit dem Bot. Ein- und ausgeschaltet wird unter Einstellungen → Benachrichtigungen. */
+function ApprovalChat({ s }: { s: State }) {
+  const n = s.settings.notify ?? { telegram: false, chatId: '' };
+  const has = !!s.settings.hasTelegramToken;
+  const [busy, setBusy] = useState('');
+  const [found, setFound] = useState<{ chatId: string; name: string } | null>(null);
+  const findChat = () => { setBusy('chat'); setFound(null); call<{ chatId?: string; name?: string; error?: string }>('POST', '/notify/telegram/chat').then((r) => { if (r.chatId) setFound({ chatId: r.chatId, name: r.name || t('Unbekannt') }); else toast(r.error || t('Kein Chat gefunden.')); }, (e) => toast(e.message)).finally(() => setBusy('')); };
+  const test = () => { setBusy('test'); call<{ ok: boolean; error?: string }>('POST', '/notify/test').then((r) => toast(r.ok ? t('Testnachricht gesendet.') : r.error || t('Das hat nicht geklappt.')), (e) => toast(e.message)).finally(() => setBusy('')); };
+  const link = (chatId: string) => act(call('PATCH', '/settings', { notify: { chatId } })).then((r) => { if (r) { setFound(null); toast(t('Chat verbunden.')); } });
+  return (
+    <div className="tg-step">
+      <b>{t('Freigaben aufs Handy')}</b>
+      <small>{n.chatId
+        ? (n.telegram ? t('Dein Chat ist verbunden, Freigaben kommen per Telegram.') : t('Dein Chat ist verbunden. Einschalten kannst du die Freigaben unter Benachrichtigungen.'))
+        : has ? t('Schreib dem Bot in Telegram irgendetwas und such dann deinen Chat. Dorthin schickt Plush die Freigaben.') : t('Erst den Bot oben eintragen.')}</small>
+      {found ? (
+        <div className="tg-row"><span className="grow"><b>{found.name}</b>{t(', bist du das?')}</span><button className="btn small" onClick={() => link(found.chatId)}>{t('Ja')}</button><button className="btn ghost small" onClick={() => setFound(null)}>{t('Nein')}</button></div>
+      ) : (
+        <div className="tg-row tg-btns">
+          <button className="btn ghost small" disabled={!has || busy === 'chat'} onClick={findChat}>{busy === 'chat' ? t('Sucht …') : n.chatId ? t('Neu verbinden') : t('Chat finden')}</button>
+          <button className="btn ghost small" disabled={!has || !n.chatId || busy === 'test'} onClick={test}>{busy === 'test' ? t('Sendet …') : t('Test senden')}</button>
+          {n.chatId && !n.telegram && <button className="btn ghost small" onClick={() => go('settings/benachrichtigungen')}>{t('Zu den Benachrichtigungen')}</button>}
+        </div>
+      )}
+    </div>
   );
 }
 
