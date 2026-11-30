@@ -15,6 +15,10 @@ type Entry = { slug: string; color: string; icon: keyof typeof ICONS; de: Guide;
 
 const ENV = 'sudo nano /opt/plush/.env';
 const RESTART = 'sudo plush restart';
+/* Vor dem 1.12.2026 legte install.sh ein plush-Skript an, dessen restart nur `docker compose restart` war und geänderte .env-Werte
+   nicht übernahm. Für solche Installationen der Umweg (oder install.sh einmal neu ausführen, das schreibt das Skript neu). */
+const OLD_DE = 'Plush ist schon länger installiert, und plush restart nimmt die Änderung nicht mit. Dann einmal cd /opt/plush && sudo docker compose up -d ausführen.';
+const OLD_EN = 'Plush was installed a while ago, and plush restart doesn’t pick up the change. Then run cd /opt/plush && sudo docker compose up -d once.';
 
 export const GUIDES: Entry[] = [
   {
@@ -84,6 +88,7 @@ export const GUIDES: Entry[] = [
       ],
       test: 'Öffne einen Agenten. Seine Adresse steht jetzt in seinem Profil. Schick von deinem normalen Postfach eine Mail an ihn. Er bekommt ein eigenes Gespräch für den Mail-Verlauf, und wenn er antworten will, siehst du vorher eine Freigabe-Karte.',
       trouble: [
+        OLD_DE,
         'Beim Agenten steht keine Adresse: Einer der drei Werte fehlt oder Plush wurde nicht neu gestartet. Fehlt einer, bleibt die Agenten-Mail einfach aus.',
         'Mails kommen nicht an: In Resend prüfen, ob die Domain bestätigt ist und der Webhook Fehler zeigt. Meist ist die Adresse falsch oder der Server nicht erreichbar.',
         'Du willst lieber dein Gmail benutzen: Das geht unabhängig davon unter Verbindungen als Postfach.',
@@ -105,6 +110,7 @@ export const GUIDES: Entry[] = [
       ],
       test: 'Open an agent. Its address now shows in its profile. Send it an email from your usual inbox. It gets its own conversation for the thread, and before it replies you’ll see an approval card.',
       trouble: [
+        OLD_EN,
         'The agent has no address: one of the three values is missing or Plush wasn’t restarted. If any is missing, agent email simply stays off.',
         'Mail doesn’t arrive: check in Resend whether the domain is verified and whether the webhook shows errors. Usually the URL is wrong or the server isn’t reachable.',
         'You’d rather use your Gmail: that works separately under Connections as a mailbox.',
@@ -129,6 +135,7 @@ export const GUIDES: Entry[] = [
       ],
       test: 'Bitte den Agenten um etwas Kleines, zum Beispiel: „Welche Termine habe ich morgen?“ Was nach außen geht oder etwas ändert, legt er dir wie gewohnt zur Freigabe vor.',
       trouble: [
+        OLD_DE,
         'Die Dienste fehlen in der Liste oder verlangen Client-ID und Secret: Der Key ist nicht gesetzt oder Plush wurde nicht neu gestartet.',
         'Gut zu wissen: Die Zugriffe laufen über Composio in den USA. Wer das nicht will, verbindet Postfächer direkt per IMAP unter Verbindungen, ganz ohne Composio.',
       ],
@@ -147,6 +154,7 @@ export const GUIDES: Entry[] = [
       ],
       test: 'Ask the agent something small, like “What’s on my calendar tomorrow?” Anything that leaves your account or changes something still comes to you for approval.',
       trouble: [
+        OLD_EN,
         'Services are missing or ask for a client ID and secret: the key isn’t set or Plush wasn’t restarted.',
         'Good to know: access runs through Composio in the US. If you don’t want that, connect mailboxes directly via IMAP under Connections, no Composio involved.',
       ],
@@ -417,13 +425,13 @@ export const GUIDES: Entry[] = [
       steps: [
         { h: 'DNS-Eintrag setzen', p: ['Bei deinem Domain-Anbieter einen A-Eintrag anlegen: Name plush (oder was du willst), Ziel die IP-Adresse deines Servers. Bis er überall gilt, dauert es meist ein paar Minuten, selten länger.'] },
         { h: 'Adresse in Plush eintragen', p: ['Auf dem Server die Datei öffnen und PLUSH_DOMAIN auf die neue Adresse setzen, ohne https://, also etwa PLUSH_DOMAIN=plush.deinefirma.de.'], cmd: [ENV] },
-        { h: 'Neu starten', p: ['Ein einfacher Neustart übernimmt die neue Adresse nicht. Dieser Befehl baut die Dienste mit der geänderten Datei neu auf:'], cmd: ['cd /opt/plush && sudo docker compose up -d'] },
+        { h: 'Neu starten', p: ['Dieser Befehl baut die Dienste mit der geänderten Datei neu auf:'], cmd: [RESTART] },
         { h: 'Überall die neue Adresse nehmen', p: ['Beim ersten Aufruf holt Plush das Zertifikat, das kann eine halbe Minute dauern. Danach überall die neue Adresse benutzen: in der Mac- und iPhone-App, in Claude und in Webhooks. Bei Twilio den Zugang unter Verbindungen einmal neu speichern, damit Plush die neue Adresse kennt.'] },
       ],
       test: 'Öffne https://plush.deinefirma.de. Du siehst die Anmeldung mit Schloss in der Adresszeile.',
       trouble: [
         'Zertifikatsfehler oder keine Verbindung: Der DNS-Eintrag zeigt noch nicht auf den Server, oder die Ports 80 und 443 sind in der Firewall deines Anbieters zu.',
-        'Es lädt noch die alte Adresse: Du hast nur neu gestartet. Den docker-compose-Befehl oben ausführen.',
+        `Es lädt noch die alte Adresse: ${OLD_DE}`,
       ],
     },
     en: {
@@ -435,13 +443,13 @@ export const GUIDES: Entry[] = [
       steps: [
         { h: 'Add a DNS record', p: ['At your domain provider, create an A record: name plush (or whatever you like), pointing to your server’s IP address. It usually takes a few minutes to spread, rarely longer.'] },
         { h: 'Set the address in Plush', p: ['On the server, open the file and set PLUSH_DOMAIN to the new address without https://, e.g. PLUSH_DOMAIN=plush.yourcompany.com.'], cmd: [ENV] },
-        { h: 'Restart', p: ['A plain restart doesn’t pick up the new address. This command rebuilds the services with the changed file:'], cmd: ['cd /opt/plush && sudo docker compose up -d'] },
+        { h: 'Restart', p: ['This command rebuilds the services with the changed file:'], cmd: [RESTART] },
         { h: 'Use the new address everywhere', p: ['On the first visit Plush fetches the certificate, which can take half a minute. After that, use the new address everywhere: in the Mac and iPhone app, in Claude, and in webhooks. For Twilio, save your access under Connections once more so Plush knows the new address.'] },
       ],
       test: 'Open https://plush.yourcompany.com. You see the sign-in with a lock in the address bar.',
       trouble: [
         'Certificate error or no connection: the DNS record doesn’t point to the server yet, or ports 80 and 443 are closed in your provider’s firewall.',
-        'The old address still loads: you only restarted. Run the docker compose command above.',
+        `The old address still loads: ${OLD_EN}`,
       ],
     },
   },

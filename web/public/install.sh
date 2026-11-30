@@ -69,7 +69,7 @@ else
 fi
 
 cat > .env <<ENV
-# Von install.sh angelegt. Änderungen hier, danach: ./plush restart
+# Von install.sh angelegt. Nach Änderungen hier: plush restart (baut die Dienste mit dieser Datei neu auf)
 PLUSH_IMAGE=$IMAGE
 PLUSH_DATA=$DATA
 PLUSH_DOMAIN=${PLUSH_DOMAIN:-}
@@ -176,7 +176,9 @@ case "\${1:-}" in
     docker compose up -d && echo "Plush läuft jetzt mit Version \$2." ;;
   logs) docker compose logs -f --tail 200 plush ;;
   status) docker compose ps ;;
-  restart|stop|start) docker compose "\$1" ;;
+  # restart baut neu auf: ein reines \`docker compose restart\` übernimmt geänderte Werte aus .env nicht.
+  restart) docker compose up -d --force-recreate ;;
+  stop|start) docker compose "\$1" ;;
   passwort) shift; docker compose exec plush npm run --silent passwort -- "\$@" ;;
   *) echo "Aufruf: ./plush update | version <commit> | logs | status | restart | stop | start | passwort name@firma.de" ;;
 esac
