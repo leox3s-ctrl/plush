@@ -70,6 +70,13 @@ const en: Dict = {
   'Auf eine bestimmte Version wechseln, z. B. zurück, wenn ein Update hakt': 'Switch to a specific version, e.g. back if an update misbehaves',
   'Open Source und Lizenz': 'Open source and license',
   'Plush steht unter der AGPL-3.0. Du darfst es kostenlos nutzen, anpassen und weitergeben, auch in deiner Firma. Bietest du eine veränderte Fassung anderen über das Netz an, legst du deinen Code ebenfalls offen. Updates sind kostenlos, so lange es Plush gibt.': 'Plush is licensed under the AGPL-3.0. You may use, change and share it for free, including at your company. If you offer a modified version to others over a network, you publish your code too. Updates are free for as long as Plush exists.',
+  'OpenRouter, Gemini, DeepSeek & Co. oder kostenlos lokal mit Ollama': 'OpenRouter, Gemini, DeepSeek and more, or free and local with Ollama',
+  'Agenten lesen und beantworten dein Postfach per IMAP': 'Agents read and answer your mailbox over IMAP',
+  'Mitglieder und Admins, mit Teambild in der Einladung': 'Members and admins, with your team picture in the invite',
+  'Zapier, Make, n8n oder dein Formular geben Aufträge': 'Zapier, Make, n8n, or your form hand out tasks',
+  'plush.deinefirma.de statt sslip.io, mit HTTPS': 'plush.yourcompany.com instead of sslip.io, with HTTPS',
+  'Schlüssel und Logins, die Agenten nie zu sehen bekommen': 'Keys and logins agents never get to see',
+  'Linux mit Browser, du schaust live zu': 'Linux with a browser, and you watch live',
 };
 
 export default en;

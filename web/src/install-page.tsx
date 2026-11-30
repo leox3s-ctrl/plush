@@ -117,6 +117,13 @@ const GUIDE_SUB: Record<string, string> = {
   'connect-apps': t('Gmail, Notion, Slack und rund 170 weitere über Composio'),
   telegram: t('Aufträge und Freigaben per Telegram, mit eigenem Bot'),
   'connect-claude': t('Plush aus claude.ai oder Claude Code steuern'),
+  'other-models': t('OpenRouter, Gemini, DeepSeek & Co. oder kostenlos lokal mit Ollama'),
+  'own-mailbox': t('Agenten lesen und beantworten dein Postfach per IMAP'),
+  'invite-team': t('Mitglieder und Admins, mit Teambild in der Einladung'),
+  webhooks: t('Zapier, Make, n8n oder dein Formular geben Aufträge'),
+  'own-domain': t('plush.deinefirma.de statt sslip.io, mit HTTPS'),
+  vault: t('Schlüssel und Logins, die Agenten nie zu sehen bekommen'),
+  'agent-computer': t('Linux mit Browser, du schaust live zu'),
 };
 
 function Extra({ id, color, title, text, children }: { id: string; color: string; title: string; text: string; children: ReactNode }) {

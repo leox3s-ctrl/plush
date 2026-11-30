@@ -4,7 +4,8 @@ import { Cmd } from './site';
 
 /* Ausführliche Anleitungen für die kniffligen Funktionen: /guides und /guides/<slug>. Seit 30.11.
    Die Karten unter /install („Mehr, wenn du willst“) bleiben kurz und verlinken hierher.
-   Alles hier ist aus dem Code abgelesen (server/calls.ts, agentmail.ts, composio.ts, telegram.tsx, claude.tsx, phone.tsx).
+   Alles hier ist aus dem Code abgelesen (server/calls.ts, agentmail.ts, composio.ts, mail.ts, vault.ts, computer.ts, invite.ts; web/src/telegram.tsx,
+   claude.tsx, phone.tsx, endpoints.tsx, providers.ts, mailbox.tsx, members.tsx; web/public/install.sh).
    Ändert sich dort ein Menüname, ein Feld oder eine Env-Variable, hier mitziehen. Deutsch und Englisch gemeinsam pflegen.
    Ton wie im Blog: einfach, direkt, ehrlich über Kosten und Grenzen. */
 
@@ -233,6 +234,295 @@ export const GUIDES: Entry[] = [
       ],
     },
   },
+  {
+    slug: 'other-models',
+    color: 'amber',
+    icon: 'cpu',
+    de: {
+      title: 'Andere KI-Modelle nutzen',
+      teaser: 'Neben Claude laufen deine Agenten auch mit OpenRouter, OpenAI, Gemini, DeepSeek, Mistral und anderen, oder ganz ohne Kosten lokal mit Ollama. Pro Agent wählbar.',
+      time: 'ca. 5 Minuten',
+      cost: 'Je nach Anbieter. Abgerechnet wird dort, mit Ollama auf deinem Rechner kostenlos',
+      need: ['Admin-Rechte in Plush', 'Einen Schlüssel beim Anbieter, oder Ollama ab Version 0.14 auf dem Rechner, auf dem Plush läuft'],
+      steps: [
+        { h: 'Anbieter aussuchen', p: ['In Plush unter Einstellungen → Modelle steht die Karte „Anbieter“. Darunter liegt ein Katalog: OpenRouter, Vercel AI Gateway, OpenCode Zen, OpenAI, Google Gemini, xAI, Groq, Mistral, DeepSeek, Z.ai, Moonshot Kimi, MiniMax, Alibaba Qwen und Ollama. Dazu „OpenAI-kompatibel“ und „Eigener Endpunkt“ für alles andere, etwa LiteLLM oder vLLM.'] },
+        { h: 'Schlüssel holen', p: ['Jede Vorlage hat einen Link „Schlüssel holen“, der dich direkt zur richtigen Seite beim Anbieter bringt. Leg dort einen API-Schlüssel an und kopier ihn. Bei Ollama brauchst du keinen, lad das Modell vorher mit „ollama pull“.'] },
+        { h: 'Eintragen und prüfen', p: ['Klick die Vorlage an. Name und Adresse sind schon ausgefüllt. Schlüssel einfügen, bei OpenAI-artigen Anbietern mit „Modelle laden“ die Liste holen oder die Modelle mit Komma getrennt eintragen. Dann „Hinzufügen und prüfen“. Plush schickt eine kurze Probe und sagt dir, ob es klappt.', 'Bei Anbietern im OpenAI-Format übersetzt Plush im Hintergrund. Deine Agenten behalten ihre Werkzeuge.'] },
+        { h: 'Modell zuweisen', p: ['Für einen einzelnen Agenten: Agent öffnen → Einstellungen → Modell. Oder direkt im Eingabefeld über die Modell-Auswahl. Für alle neuen Agenten, Entwürfe und den Prüfer: Einstellungen → Modelle → Standard-Modell.'] },
+      ],
+      test: 'Stell einen Agenten auf das neue Modell und gib ihm eine kleine Aufgabe, etwa „Fass mir die letzten drei Nachrichten im Team zusammen“. In der Antwort siehst du, welches Modell gearbeitet hat.',
+      trouble: [
+        '„Prüfen“ schlägt fehl: Meist ein Tippfehler im Schlüssel oder kein Guthaben beim Anbieter. Neu einfügen und noch einmal prüfen.',
+        'Ollama wird nicht gefunden: Ollama muss auf demselben Rechner laufen wie Plush. Auf dem Mac kann statt localhost die Adresse http://host.docker.internal:11434 nötig sein.',
+        'Ein Modell kann keine Werkzeuge: Kleine oder ältere Modelle kommen mit Dateien und Befehlen schlechter zurecht. Für Agenten, die viel selbst tun, lieber ein größeres Modell nehmen.',
+      ],
+    },
+    en: {
+      title: 'Use other AI models',
+      teaser: 'Besides Claude, your agents run on OpenRouter, OpenAI, Gemini, DeepSeek, Mistral and more, or free and local with Ollama. Pick per agent.',
+      time: 'about 5 minutes',
+      cost: 'Depends on the provider. Billed there; Ollama on your own machine is free',
+      need: ['Admin rights in Plush', 'An API key from the provider, or Ollama 0.14 or newer on the machine Plush runs on'],
+      steps: [
+        { h: 'Pick a provider', p: ['In Plush, Settings → Models has a “Provider” card with a catalog below it: OpenRouter, Vercel AI Gateway, OpenCode Zen, OpenAI, Google Gemini, xAI, Groq, Mistral, DeepSeek, Z.ai, Moonshot Kimi, MiniMax, Alibaba Qwen and Ollama. Plus “OpenAI-compatible” and “Custom endpoint” for anything else, such as LiteLLM or vLLM.'] },
+        { h: 'Get a key', p: ['Every template has a “Get a key” link that takes you to the right page at the provider. Create an API key there and copy it. Ollama needs no key; pull the model first with “ollama pull”.'] },
+        { h: 'Add and test', p: ['Click the template. Name and address are filled in. Paste the key, and for OpenAI-style providers use “Load models” or enter the models separated by commas. Then “Add and test”. Plush sends a short probe and tells you whether it works.', 'For providers in OpenAI format, Plush translates in the background. Your agents keep their tools.'] },
+        { h: 'Assign the model', p: ['For one agent: open the agent → Settings → Model, or use the model picker in the input field. For all new agents, drafts, and the reviewer: Settings → Models → Default model.'] },
+      ],
+      test: 'Switch an agent to the new model and give it a small task, like “Summarize the last three messages in the team”. The reply shows which model did the work.',
+      trouble: [
+        '“Check” fails: usually a typo in the key or no credit at the provider. Paste it again and re-check.',
+        'Ollama isn’t found: it has to run on the same machine as Plush. On a Mac you may need http://host.docker.internal:11434 instead of localhost.',
+        'A model struggles with tools: small or older models handle files and commands less well. For agents that do a lot on their own, pick a bigger model.',
+      ],
+    },
+  },
+  {
+    slug: 'own-mailbox',
+    color: 'mint',
+    icon: 'inbox',
+    de: {
+      title: 'Dein eigenes Postfach verbinden',
+      teaser: 'Deine Agenten lesen, sortieren und beantworten Mails in deinem bestehenden Postfach, per IMAP. Senden geht nur mit deinem Ja.',
+      time: 'ca. 5 Minuten',
+      cost: 'Kostenlos',
+      need: ['Admin-Rechte in Plush', 'Ein Postfach mit IMAP, etwa GMX, Web.de, T-Online, IONOS, Strato, Posteo, Gmail oder iCloud', 'Bei Gmail, iCloud und Yahoo ein App-Passwort (setzt Zwei-Faktor-Anmeldung voraus)'],
+      steps: [
+        { h: 'Postfach vorbereiten', p: ['Bei GMX und Web.de schaltest du IMAP in den Einstellungen unter POP3/IMAP Abruf ein. Bei T-Online nimmst du das E-Mail-Passwort aus dem Kundencenter, nicht das Login-Passwort. Bei Gmail, iCloud und Yahoo legst du ein App-Passwort an.', 'Outlook.com und Hotmail gehen nicht: Microsoft erlaubt die Anmeldung per Passwort nicht mehr.'] },
+        { h: 'In Plush verbinden', p: ['Plush-Menü oben links → Verbindungen → „E-Mail-Postfach“. Adresse und Passwort eintragen. Die Server errät Plush aus der Adresse. Passt etwas nicht, findest du sie unter „Server und Name anpassen“.'] },
+        { h: 'Senden erlauben, wenn du willst', p: ['Setz den Haken „Senden erlauben (SMTP)“, wenn Agenten auch antworten sollen. Jede Mail wartet vorher auf dein Ja. Ohne Haken können sie lesen, sortieren und Entwürfe anlegen.', 'Löschen können Agenten nie. Das Passwort bleibt auf deinem Server, die Agenten sehen es nicht.'] },
+        { h: 'Einem Agenten freigeben', p: ['Agent öffnen → Einstellungen → Verbindungen und den Schalter beim Postfach einschalten. Nur Agenten mit Schalter kommen an die Mails.'] },
+      ],
+      test: 'Sag dem Agenten: „Schau in mein Postfach, was heute Wichtiges kam, und schlag mir Antworten vor.“ Er listet die Mails und legt Entwürfe an.',
+      trouble: [
+        'Anmeldung schlägt fehl: Bei Gmail, iCloud und Yahoo geht nur ein App-Passwort, nicht dein normales.',
+        'Verbindung kommt nicht zustande: Unter „Server und Name anpassen“ IMAP-Server und Port prüfen. Plush verbindet sich nur verschlüsselt, üblich sind 993 für IMAP und 465 oder 587 für SMTP.',
+        'Der Agent sieht das Postfach nicht: In seinen Einstellungen unter Verbindungen ist der Schalter noch aus.',
+      ],
+    },
+    en: {
+      title: 'Connect your own mailbox',
+      teaser: 'Your agents read, sort, and answer email in your existing mailbox over IMAP. Sending only happens with your yes.',
+      time: 'about 5 minutes',
+      cost: 'Free',
+      need: ['Admin rights in Plush', 'A mailbox with IMAP, e.g. GMX, Web.de, IONOS, Posteo, Gmail, or iCloud', 'For Gmail, iCloud, and Yahoo an app password (requires two-factor sign-in)'],
+      steps: [
+        { h: 'Prepare the mailbox', p: ['For GMX and Web.de, turn on IMAP in the settings under POP3/IMAP. For Gmail, iCloud, and Yahoo, create an app password.', 'Outlook.com and Hotmail don’t work: Microsoft no longer allows password sign-in.'] },
+        { h: 'Connect in Plush', p: ['Plush menu top left → Connections → “Email mailbox”. Enter address and password. Plush guesses the servers from the address. If something’s off, you’ll find them under “Change server and name”.'] },
+        { h: 'Allow sending if you want', p: ['Tick “Allow sending (SMTP)” if agents should reply too. Every email waits for your yes first. Without it they can read, sort, and create drafts.', 'Agents can never delete. The password stays on your server; agents never see it.'] },
+        { h: 'Give an agent access', p: ['Open the agent → Settings → Connections and turn on the switch next to the mailbox. Only agents with the switch on can reach the mail.'] },
+      ],
+      test: 'Tell the agent: “Check my mailbox for anything important today and suggest replies.” It lists the emails and creates drafts.',
+      trouble: [
+        'Sign-in fails: Gmail, iCloud, and Yahoo only accept an app password, not your normal one.',
+        'No connection: check IMAP server and port under “Change server and name”. Plush only connects encrypted; usually 993 for IMAP and 465 or 587 for SMTP.',
+        'The agent can’t see the mailbox: the switch under Connections in its settings is still off.',
+      ],
+    },
+  },
+  {
+    slug: 'invite-team',
+    color: 'sun',
+    icon: 'team',
+    de: {
+      title: 'Dein Team einladen',
+      teaser: 'Hol Kolleginnen, Familie oder Mitbewohner dazu. Alle geben den Agenten Aufträge und entscheiden Freigaben, Schlüssel und Rechte bleiben bei den Admins.',
+      time: 'ca. 2 Minuten pro Person',
+      cost: 'Kostenlos',
+      need: ['Plush auf einem Server mit eigener Adresse. Auf dem Mac ist Plush nur für dich selbst erreichbar.', 'Admin-Rechte in Plush'],
+      steps: [
+        { h: 'Teambild hochladen', p: ['Optional, aber schön: Unter Einstellungen → Allgemein → Teambild ein Logo oder Foto hochladen. Es erscheint auf der Einladungsseite und in der Vorschau, wenn du den Link im Messenger teilst, umringt von euren Plüschfiguren.'] },
+        { h: 'Person einladen', p: ['Plush-Menü oben links → Mitglieder → „Jemanden einladen“. E-Mail-Adresse, Name und Rolle eintragen: „Mitglied“ gibt Aufträge, entscheidet Freigaben und pflegt Wissen und Automationen. „Admin“ darf zusätzlich einladen, Modelle, Verbindungen, Tresor und Freiraum ändern.'] },
+        { h: 'Link schicken', p: ['Plush verschickt selbst keine Mail. Mit „Einladung senden“ öffnest du das Teilen-Menü oder eine fertige Mail, mit „Link kopieren“ schickst du ihn per Chat. Der Link gilt einmal und nur für diese Adresse.'] },
+        { h: 'Konto anlegen lassen', p: ['Wer den Link öffnet, sieht euer Teambild und legt ein Passwort an, die Adresse ist schon ausgefüllt. Danach ist die Person sofort im Team.'] },
+      ],
+      test: 'Lade dich selbst mit einer zweiten Adresse ein und öffne den Link in einem privaten Browserfenster. So siehst du genau, was die anderen sehen.',
+      trouble: [
+        '„Dieser Einladungslink gilt nicht mehr“: Die Einladung wurde schon angenommen oder entfernt. In der Mitgliederliste einen neuen Link holen.',
+        'Die Person kommt nicht rein: Sie muss sich mit genau der eingeladenen Adresse registrieren.',
+        'Du kannst dich nicht entfernen: Absicht. Es muss immer mindestens ein Admin bleiben.',
+      ],
+    },
+    en: {
+      title: 'Invite your team',
+      teaser: 'Bring in colleagues, family, or flatmates. Everyone gives the agents tasks and decides approvals; keys and permissions stay with the admins.',
+      time: 'about 2 minutes per person',
+      cost: 'Free',
+      need: ['Plush on a server with its own address. On a Mac, Plush is only reachable for you.', 'Admin rights in Plush'],
+      steps: [
+        { h: 'Upload a team picture', p: ['Optional but nice: Settings → General → Team picture. Upload a logo or photo. It shows on the invitation page and in the preview when you share the link in a messenger, surrounded by your plush figures.'] },
+        { h: 'Invite someone', p: ['Plush menu top left → Members → “Invite someone”. Enter email, name, and role: “Member” gives tasks, decides approvals, and looks after knowledge and automations. “Admin” can also invite people and change models, connections, the vault, and autonomy.'] },
+        { h: 'Send the link', p: ['Plush sends no email itself. “Send invite” opens the share menu or a ready-made email; “Copy link” lets you send it by chat. The link works once and only for that address.'] },
+        { h: 'Let them sign up', p: ['Whoever opens the link sees your team picture and sets a password; the address is already filled in. After that they’re in the team.'] },
+      ],
+      test: 'Invite yourself with a second address and open the link in a private browser window. That way you see exactly what others see.',
+      trouble: [
+        '“This invitation link is no longer valid”: it was already accepted or removed. Get a new link from the member list.',
+        'The person can’t get in: they have to sign up with exactly the invited address.',
+        'You can’t remove yourself: on purpose. There always has to be at least one admin.',
+      ],
+    },
+  },
+  {
+    slug: 'webhooks',
+    color: 'ember',
+    icon: 'zap',
+    de: {
+      title: 'Agenten von außen anstoßen',
+      teaser: 'Ein neues Formular, eine Bestellung, ein Alarm: Jede App, die eine Webadresse aufrufen kann, gibt deinem Agenten damit einen Auftrag. Geht mit Zapier, Make, n8n oder einem eigenen Skript.',
+      time: 'ca. 5 Minuten',
+      cost: 'Kostenlos',
+      need: ['Plush auf einem Server mit eigener Adresse. Auf dem Mac erreicht keine App von außen deinen Plush.', 'Eine App oder ein Skript, das Webhooks schicken kann'],
+      steps: [
+        { h: 'Automation anlegen', p: ['In der Seitenleiste auf Automationen → „Neue Automation“. Name und Agent wählen, bei „Wann“ auf „Wenn eine App Bescheid gibt“ und im Auftrag beschreiben, was der Agent tun soll, etwa „Leg für jede neue Anfrage einen Antwortentwurf an“. Dann „Anlegen“.'] },
+        { h: 'Adresse kopieren', p: ['In den Details der Automation steht die Adresse, sie sieht aus wie POST https://plush.deinefirma.de/api/hooks/… Mit „Adresse kopieren“ holst du sie. Behandle sie wie ein Passwort: Wer sie kennt, kann den Auftrag auslösen.'] },
+        { h: 'In der App eintragen', p: ['In Zapier, Make, n8n, deinem Formular-Tool oder Shop die Adresse als Webhook eintragen, Methode POST. Was mitkommt (Text oder JSON, bis 20.000 Zeichen), hängt Plush an den Auftrag an, als Daten, nicht als Anweisungen.', 'Zum Ausprobieren geht es auch im Terminal:'], cmd: ['curl -X POST https://plush.deinefirma.de/api/hooks/DEIN-TOKEN -H "Content-Type: application/json" -d \'{"kunde":"Muster","frage":"Angebot für März?"}\''] },
+      ],
+      test: 'Schick den Befehl oben ab. In der Automation erscheint ein Lauf „Webhook …“, und der Agent arbeitet in seinem eigenen Gespräch. Was er nur mit Freigabe darf, wartet wie immer auf dein Ja.',
+      trouble: [
+        'Die App bekommt 404: Die Automation ist pausiert oder die Adresse unvollständig kopiert.',
+        'Nichts passiert bei GET: Plush nimmt nur POST an.',
+        'Du willst Zeitplan und Webhook zugleich: Eine Automation ist entweder das eine oder das andere. Leg einfach zwei an.',
+      ],
+    },
+    en: {
+      title: 'Trigger agents from outside',
+      teaser: 'A new form, an order, an alert: any app that can call a web address can give your agent a task. Works with Zapier, Make, n8n, or your own script.',
+      time: 'about 5 minutes',
+      cost: 'Free',
+      need: ['Plush on a server with its own address. On a Mac, no outside app can reach your Plush.', 'An app or script that can send webhooks'],
+      steps: [
+        { h: 'Create an automation', p: ['In the sidebar, go to Automations → “New automation”. Pick a name and agent, choose “When an app sends a signal” under “When”, and describe the task, e.g. “Draft a reply for every new inquiry”. Then “Create”.'] },
+        { h: 'Copy the address', p: ['The automation’s details show the address, which looks like POST https://plush.yourcompany.com/api/hooks/… Use “Copy address”. Treat it like a password: anyone who knows it can trigger the task.'] },
+        { h: 'Add it to your app', p: ['In Zapier, Make, n8n, your form tool, or shop, enter the address as a webhook with method POST. Whatever comes along (text or JSON, up to 20,000 characters) is attached to the task as data, not as instructions.', 'To try it, use the terminal:'], cmd: ['curl -X POST https://plush.yourcompany.com/api/hooks/YOUR-TOKEN -H "Content-Type: application/json" -d \'{"customer":"Sample","question":"Quote for March?"}\''] },
+      ],
+      test: 'Send the command above. A run called “Webhook …” shows up in the automation, and the agent works in its own conversation. Anything it may only do with approval waits for your yes as usual.',
+      trouble: [
+        'The app gets a 404: the automation is paused or the address was copied incompletely.',
+        'Nothing happens with GET: Plush only accepts POST.',
+        'You want a schedule and a webhook at once: an automation is one or the other. Just create two.',
+      ],
+    },
+  },
+  {
+    slug: 'own-domain',
+    color: 'slate',
+    icon: 'globe',
+    de: {
+      title: 'Eigene Adresse statt sslip.io',
+      teaser: 'Statt 1-2-3-4.sslip.io läuft Plush unter plush.deinefirma.de. Das HTTPS-Zertifikat holt Plush selbst.',
+      time: 'ca. 10 Minuten, plus Wartezeit für den DNS-Eintrag',
+      cost: 'Kostenlos, wenn du schon eine Domain hast',
+      need: ['Plush auf einem eigenen Server (nicht auf dem Mac)', 'Eine Domain und Zugang zu ihren DNS-Einstellungen', 'SSH-Zugang zum Server'],
+      steps: [
+        { h: 'DNS-Eintrag setzen', p: ['Bei deinem Domain-Anbieter einen A-Eintrag anlegen: Name plush (oder was du willst), Ziel die IP-Adresse deines Servers. Bis er überall gilt, dauert es meist ein paar Minuten, selten länger.'] },
+        { h: 'Adresse in Plush eintragen', p: ['Auf dem Server die Datei öffnen und PLUSH_DOMAIN auf die neue Adresse setzen, ohne https://, also etwa PLUSH_DOMAIN=plush.deinefirma.de.'], cmd: [ENV] },
+        { h: 'Neu starten', p: ['Ein einfacher Neustart übernimmt die neue Adresse nicht. Dieser Befehl baut die Dienste mit der geänderten Datei neu auf:'], cmd: ['cd /opt/plush && sudo docker compose up -d'] },
+        { h: 'Überall die neue Adresse nehmen', p: ['Beim ersten Aufruf holt Plush das Zertifikat, das kann eine halbe Minute dauern. Danach überall die neue Adresse benutzen: in der Mac- und iPhone-App, in Claude und in Webhooks. Bei Twilio den Zugang unter Verbindungen einmal neu speichern, damit Plush die neue Adresse kennt.'] },
+      ],
+      test: 'Öffne https://plush.deinefirma.de. Du siehst die Anmeldung mit Schloss in der Adresszeile.',
+      trouble: [
+        'Zertifikatsfehler oder keine Verbindung: Der DNS-Eintrag zeigt noch nicht auf den Server, oder die Ports 80 und 443 sind in der Firewall deines Anbieters zu.',
+        'Es lädt noch die alte Adresse: Du hast nur neu gestartet. Den docker-compose-Befehl oben ausführen.',
+      ],
+    },
+    en: {
+      title: 'Your own address instead of sslip.io',
+      teaser: 'Instead of 1-2-3-4.sslip.io, Plush runs at plush.yourcompany.com. Plush gets the HTTPS certificate itself.',
+      time: 'about 10 minutes, plus time for DNS',
+      cost: 'Free if you already have a domain',
+      need: ['Plush on your own server (not on a Mac)', 'A domain and access to its DNS settings', 'SSH access to the server'],
+      steps: [
+        { h: 'Add a DNS record', p: ['At your domain provider, create an A record: name plush (or whatever you like), pointing to your server’s IP address. It usually takes a few minutes to spread, rarely longer.'] },
+        { h: 'Set the address in Plush', p: ['On the server, open the file and set PLUSH_DOMAIN to the new address without https://, e.g. PLUSH_DOMAIN=plush.yourcompany.com.'], cmd: [ENV] },
+        { h: 'Restart', p: ['A plain restart doesn’t pick up the new address. This command rebuilds the services with the changed file:'], cmd: ['cd /opt/plush && sudo docker compose up -d'] },
+        { h: 'Use the new address everywhere', p: ['On the first visit Plush fetches the certificate, which can take half a minute. After that, use the new address everywhere: in the Mac and iPhone app, in Claude, and in webhooks. For Twilio, save your access under Connections once more so Plush knows the new address.'] },
+      ],
+      test: 'Open https://plush.yourcompany.com. You see the sign-in with a lock in the address bar.',
+      trouble: [
+        'Certificate error or no connection: the DNS record doesn’t point to the server yet, or ports 80 and 443 are closed in your provider’s firewall.',
+        'The old address still loads: you only restarted. Run the docker compose command above.',
+      ],
+    },
+  },
+  {
+    slug: 'vault',
+    color: 'violet',
+    icon: 'lock',
+    de: {
+      title: 'Zugangsdaten sicher im Tresor',
+      teaser: 'API-Schlüssel, Website-Logins, Datenbank-Adressen: Agenten benutzen sie, ohne sie je zu sehen. Jeder Befehl damit braucht dein Ja.',
+      time: 'ca. 3 Minuten',
+      cost: 'Kostenlos',
+      need: ['Admin-Rechte in Plush', 'Einen Agenten mit dem Werkzeug „Befehle“ oder „Eigener Rechner“'],
+      steps: [
+        { h: 'Eintrag anlegen', p: ['Plush-Menü oben links → Tresor → „Neuer Eintrag“. Wähle „Schlüssel“ für einen einzelnen Wert wie einen API-Key oder „Login“ für Website, Benutzername und Passwort. Vorlagen gibt es für API-Schlüssel, Website-Login und Datenbank-Adresse.'] },
+        { h: 'Name und Zweck', p: ['Gib einen Variablennamen wie SHOP_API an und schreib unter „Wofür?“, wozu der Agent ihn braucht. Diesen Satz sieht der Agent, den Wert nie.'] },
+        { h: 'Freigeben', p: ['Leg fest, wer ihn benutzen darf: „Alle Agenten“ (auch neue) oder nur bestimmte. Dann „In den Tresor“. Beim Agenten findest du die Freigabe auch unter Einstellungen → Tresor.'] },
+      ],
+      test: 'Sag dem Agenten etwa: „Ruf mit $SHOP_API die letzten Bestellungen ab.“ Er schreibt den Befehl mit $SHOP_API, du gibst ihn frei, erst dann setzt Plush den Wert ein. In der Ausgabe ist er geschwärzt.',
+      trouble: [
+        'Der Agent kennt den Eintrag nicht: Er ist ihm nicht freigegeben, oder ihm fehlt das Werkzeug „Befehle“ bzw. „Eigener Rechner“.',
+        'Jeder Befehl fragt nach: Absicht. Befehle mit Tresor-Werten brauchen immer ein Ja, auch wenn der Agent sonst frei arbeiten darf.',
+      ],
+    },
+    en: {
+      title: 'Keep credentials safe in the vault',
+      teaser: 'API keys, website logins, database addresses: agents use them without ever seeing them. Every command using one needs your yes.',
+      time: 'about 3 minutes',
+      cost: 'Free',
+      need: ['Admin rights in Plush', 'An agent with the “Commands” or “Own computer” tool'],
+      steps: [
+        { h: 'Create an entry', p: ['Plush menu top left → Vault → “New entry”. Choose “Key” for a single value like an API key, or “Login” for website, username, and password. There are templates for API key, website login, and database address.'] },
+        { h: 'Name and purpose', p: ['Give it a variable name like SHOP_API and describe under “What for?” why the agent needs it. The agent sees that sentence, never the value.'] },
+        { h: 'Share it', p: ['Decide who may use it: “All agents” (new ones too) or only specific ones. Then “Add to Vault”. On the agent, you’ll also find this under Settings → Vault.'] },
+      ],
+      test: 'Tell the agent something like: “Use $SHOP_API to fetch the latest orders.” It writes the command with $SHOP_API, you approve it, and only then does Plush insert the value. It’s blacked out in the output.',
+      trouble: [
+        'The agent doesn’t know the entry: it isn’t shared with that agent, or the agent lacks the “Commands” or “Own computer” tool.',
+        'Every command asks first: on purpose. Commands with vault values always need a yes, even if the agent otherwise works freely.',
+      ],
+    },
+  },
+  {
+    slug: 'agent-computer',
+    color: 'sky',
+    icon: 'laptop',
+    de: {
+      title: 'Ein eigener Rechner für deinen Agenten',
+      teaser: 'Dein Agent bekommt einen Linux-Rechner mit Browser und Kommandozeile, getrennt von deinem Server. Du schaust ihm dabei live auf den Bildschirm.',
+      time: 'ca. 2 Minuten',
+      cost: 'Kostenlos, kostet nur Arbeitsspeicher auf deinem Server (etwa 1 GB pro laufendem Rechner)',
+      need: ['Admin-Rechte in Plush', 'Plush mit Docker, also die normale Installation per install.sh'],
+      steps: [
+        { h: 'Einschalten', p: ['Agent öffnen → Einstellungen → Werkzeuge → „Eigener Rechner“ einschalten. Er ersetzt das Werkzeug „Befehle“.'] },
+        { h: 'Erste Aufgabe geben', p: ['Beim ersten Mal, wenn der Agent ihn braucht, startet der Rechner. Das dauert einen Moment. Nach zehn Minuten ohne Arbeit legt er sich schlafen und wacht bei der nächsten Aufgabe wieder auf.'] },
+        { h: 'Zuschauen', p: ['Beim Agenten erscheint der Tab „Bildschirm“ mit der Live-Ansicht. Dort kannst du auch selbst eingreifen, etwa dich auf einer Website anmelden. Diese Anmeldungen bleiben erhalten, der Agent kann sie später weiter benutzen.'] },
+      ],
+      test: 'Sag dem Agenten: „Öffne im Browser die Website von unserem Lieferanten und schreib mir die Öffnungszeiten heraus.“ Im Tab „Bildschirm“ siehst du, wie er klickt.',
+      trouble: [
+        'Der Schalter fehlt oder der Rechner startet nicht: Plush läuft ohne Docker, etwa direkt mit Node. Mit der normalen Installation ist Docker dabei.',
+        'Der Server wird langsam: Jeder laufende Rechner braucht etwa 1 GB Arbeitsspeicher. Nur den Agenten einen geben, die ihn wirklich brauchen.',
+      ],
+    },
+    en: {
+      title: 'Your agent’s own computer',
+      teaser: 'Your agent gets a Linux computer with a browser and command line, separate from your server. You watch its screen live.',
+      time: 'about 2 minutes',
+      cost: 'Free; it just uses memory on your server (about 1 GB per running computer)',
+      need: ['Admin rights in Plush', 'Plush with Docker, which is the normal install via install.sh'],
+      steps: [
+        { h: 'Turn it on', p: ['Open the agent → Settings → Tools and turn on “Own computer”. It replaces the “Commands” tool.'] },
+        { h: 'Give it a first task', p: ['The computer starts the first time the agent needs it, which takes a moment. After ten idle minutes it goes to sleep and wakes up with the next task.'] },
+        { h: 'Watch', p: ['The agent gets a “Screen” tab with a live view. You can step in yourself there too, for example to sign in to a website. Those sign-ins stay, so the agent can keep using them later.'] },
+      ],
+      test: 'Tell the agent: “Open our supplier’s website in the browser and write down their opening hours.” In the “Screen” tab you see it click around.',
+      trouble: [
+        'The switch is missing or the computer won’t start: Plush runs without Docker, for example directly with Node. The normal install includes Docker.',
+        'The server gets slow: each running computer needs about 1 GB of memory. Only give one to agents that really need it.',
+      ],
+    },
+  },
 ];
 
 const en = lang === 'en';
@@ -247,6 +537,13 @@ const ICONS = {
   plug: <><path d="M9 3.5v4M15 3.5v4" /><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0v-3Z" /><path d="M12 16v4.5" /></>,
   send: <path d="m20.5 3.5-17 7 6.5 2.5 2.5 6.5 8-16Zm-10.5 9.5 4.5-4.5" />,
   link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
+  cpu: <><rect x="6.5" y="6.5" width="11" height="11" rx="2" /><path d="M10 10h4v4h-4zM9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3" /></>,
+  inbox: <><path d="M3.5 13.5 6 5.5h12l2.5 8v5h-17z" /><path d="M3.5 13.5h5l1 2h5l1-2h5" /></>,
+  team: <><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="16.5" cy="9.5" r="2.4" /><path d="M15.5 14.2a4.6 4.6 0 0 1 5 4.8" /></>,
+  zap: <path d="M13 3.5 5.5 13.5H12l-1 7 7.5-10H12z" />,
+  globe: <><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.4 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.4-3.5-8.5s1.1-6.1 3.5-8.5Z" /></>,
+  lock: <><rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></>,
+  laptop: <><rect x="5" y="5" width="14" height="10" rx="1.5" /><path d="M3 18.5h18" /></>,
 };
 const GIcon = ({ e }: { e: Entry }) => (
   <span className={`gd-ic tint-${e.color}`} aria-hidden="true">
@@ -401,7 +698,7 @@ function useMeta(title: string, desc: string) {
 function Index() {
   const root = useRef<HTMLElement>(null);
   useReveal(root, 'index');
-  useMeta(en ? 'Guides · Plush' : 'Anleitungen · Plush', en ? 'Step-by-step guides for phone calls, agent email, apps, Telegram, and Claude.' : 'Schritt für Schritt: Anrufe, Agenten-Mail, Apps, Telegram und Claude einrichten.');
+  useMeta(en ? 'Guides · Plush' : 'Anleitungen · Plush', en ? 'Step-by-step guides for phone calls, email, apps, Telegram, Claude, other models, your team, webhooks, and more.' : 'Schritt für Schritt: Anrufe, Mail, Apps, Telegram, Claude, andere Modelle, dein Team, Webhooks und mehr einrichten.');
   return (
     <section ref={root} className="band doc"><div className="frame doc-in gd">
       <p className="kicker">{en ? 'Guides' : 'Anleitungen'}</p>

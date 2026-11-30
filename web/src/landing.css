@@ -964,6 +964,10 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
   background-size: 28px 28px; background-color: var(--tint); display: grid; place-items: center; container-type: inline-size; }
 .tint-teal { --tint: #e4f1ee; --tint-ink: #1f6a60; }
 .tint-sun  { --tint: #fbf0d8; --tint-ink: #8a5a0c; }
+.tint-amber { --tint: #fbecd9; --tint-ink: #8a4f0c; }
+.tint-ember { --tint: #fbe3d8; --tint-ink: #9a3a12; }
+.tint-mint { --tint: #e2f3ea; --tint-ink: #1d6b45; }
+.tint-slate { --tint: #e8eaee; --tint-ink: #3d4757; }
 .tint-rose { --tint: #f8e7eb; --tint-ink: #9a3550; }
 .bp-scene { width: 300px; flex: none; zoom: .66; transition: translate 300ms var(--ease-out); }
 @media (hover: hover) { .blog-list a:hover .bp-scene { translate: 0 -3px; } }
