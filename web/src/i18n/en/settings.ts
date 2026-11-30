@@ -212,5 +212,12 @@ const en: Dict = {
   "Erst deinen Chat mit dem Bot verbinden.": "Connect your chat with the bot first.",
   "Erst den Telegram-Bot und deinen Chat verbinden.": "Connect the Telegram bot and your chat first.",
   "Gilt für Freigaben per Telegram und für Anrufe. Eingerichtet wird beides unter Verbindungen.": "Applies to approvals via Telegram and to calls. Both are set up in Connections.",
+  "Teambild": "Team picture",
+  "Teambild ändern": "Change team picture",
+  "Teambild gespeichert.": "Team picture saved.",
+  "Teambild entfernt.": "Team picture removed.",
+  "Steht in jeder Einladung: auf der Seite hinter dem Link und als Vorschau im Messenger, umringt von euren Plüschfiguren.": "Shown in every invitation: on the page behind the link and in the messenger preview, surrounded by your plush figures.",
+  "Ohne Teambild zeigen Einladungen die Koordination. Ein Logo oder Teamfoto macht sie persönlicher.": "Without a team picture, invitations show the Coordinator. A logo or team photo makes them more personal.",
+  "das Teambild": "the team picture",
 };
 export default en;

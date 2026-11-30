@@ -480,9 +480,48 @@ function TeamSection({ s }: { s: State }) {
         <label>{t('Firma oder Projekt')}<input key={s.settings.workspace} defaultValue={s.settings.workspace} placeholder={t('z. B. Beispiel GmbH')} maxLength={60} disabled={!admin} onBlur={(e) => saveWorkspace(e.target)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
       </div>
     </section>
+    <TeamPicture s={s} />
     <LicenseCard />
     <UpdateCard s={s} />
     </>
+  );
+}
+
+/* Teambild: steht in Einladungen, auf der Seite hinter dem Link und in der Vorschau im Messenger (server/invitecard.ts). */
+function TeamPicture({ s }: { s: State }) {
+  const admin = canAdmin(s);
+  const pic = s.settings.picture || '';
+  const file = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async (picture: string, ok: string) => {
+    setBusy(true);
+    const r = await act(call('PATCH', '/settings', { picture }));
+    setBusy(false);
+    if (r) toast(ok);
+  };
+  const pick = async (f?: File) => {
+    if (!f) return;
+    try { await save(await squareImage(f, 320), t('Teambild gespeichert.')); } catch (e) { toast((e as Error).message); setBusy(false); }
+  };
+  return (
+    <section className="card prof">
+      <h3>{t('Teambild')}</h3>
+      <AdminOnly s={s} what="das Teambild" />
+      <div className="prof-pic">
+        <button className="prof-face" onClick={() => file.current?.click()} disabled={busy || !admin} aria-label={t('Teambild ändern')} title={admin ? t('Teambild ändern') : undefined}>
+          {pic ? <Face m={{ name: s.settings.workspace, email: '', avatar: pic }} size={72} /> : <Bot color="sun" seed="chief" size={72} />}
+          {admin && <span className="prof-edit"><Icon n="edit" size={14} /></span>}
+        </button>
+        <div className="grow">
+          <p className="mut">{pic ? t('Steht in jeder Einladung: auf der Seite hinter dem Link und als Vorschau im Messenger, umringt von euren Plüschfiguren.') : t('Ohne Teambild zeigen Einladungen die Koordination. Ein Logo oder Teamfoto macht sie persönlicher.')}</p>
+          {admin && <div className="prof-actions">
+            <button className="btn" onClick={() => file.current?.click()} disabled={busy}><Icon n="plus" size={14} />{pic ? t('Anderes Bild') : t('Bild hochladen')}</button>
+            {pic && <button className="btn ghost" disabled={busy} onClick={() => void save('', t('Teambild entfernt.'))}>{t('Entfernen')}</button>}
+          </div>}
+        </div>
+        <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
+      </div>
+    </section>
   );
 }
 

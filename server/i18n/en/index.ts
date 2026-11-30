@@ -10,6 +10,7 @@ import env from "./env.ts";
 import gateway from "./gateway.ts";
 import google from "./google.ts";
 import groups from "./groups.ts";
+import invitecard from "./invitecard.ts";
 import server_index from "./server-index.ts";
 import linkedin_login from "./linkedin-login.ts";
 import linkedin_watch from "./linkedin-watch.ts";
@@ -34,4 +35,4 @@ import vault from "./vault.ts";
 import vnc from "./vnc.ts";
 import voice from "./voice.ts";
 
-export const EN: Dict = Object.assign({}, agentmail, auth, autobuild, calls, catalog, composio, computer, env, gateway, google, groups, server_index, linkedin_login, linkedin_watch, linkedin, mail, mailroute, mcp, native, notify, oauth, offer, onboarding, pair, runtime, selfhost, stepcard, store, telegram, tenant, toolinfo, vault, vnc, voice);
+export const EN: Dict = Object.assign({}, agentmail, auth, autobuild, calls, catalog, composio, computer, env, gateway, google, groups, invitecard, server_index, linkedin_login, linkedin_watch, linkedin, mail, mailroute, mcp, native, notify, oauth, offer, onboarding, pair, runtime, selfhost, stepcard, store, telegram, tenant, toolinfo, vault, vnc, voice);

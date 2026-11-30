@@ -35,6 +35,7 @@ import { startPasswordLogin, submitLoginCode, confirmAppLogin, cancelLogin, Logi
 import { startGoogleLogin, finishGoogleLogin, isGoogleState, isGoogleMail, disconnectGoogle, withGoogleClient, adoptGoogleClient, warnGoogleMissing, GOOGLE_SOON, revoke as revokeGoogle } from './google.ts';
 import { apiKeyOnly } from './tenant.ts';
 import { inviteCode, memberForInvite, dropInvite } from './invite.ts';
+import { inviteInfo, inviteCard, inviteMeta, setFurDir } from './invitecard.ts';
 import { mountLlmProxy, opencodeModels, openaiModels } from './llmproxy.ts';
 import { mountMcp } from './mcp.ts';
 import { withLang, langFromHeader, setTeamLangSource, t as tr, currentLang } from './i18n/index.ts';
@@ -79,7 +80,7 @@ api.use('*', async (c, next) => {
 const publicSettings = () => {
   const s = secrets();
   return { ...db.settings, ...(apiKeyOnly ? { apiKeyOnly: true } : {}), ...(SELFHOST ? { selfhost: true } : {}), hasApiKey: !!s.anthropicKey, apiKeyTail: tail(s.anthropicKey), hasToken: !!s.oauthToken, tokenTail: tail(s.oauthToken),
-    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, endpointKeys: Object.fromEntries((db.settings.endpoints ?? []).map((e) => [e.id, tail(s.endpointKeys?.[e.id])])), agentMailDomain: agentMailDomain(), agentMailSuffix: agentMailSuffix() || undefined, phone: phonePublic() };
+    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, endpointKeys: Object.fromEntries((db.settings.endpoints ?? []).map((e) => [e.id, tail(s.endpointKeys?.[e.id])])), agentMailDomain: agentMailDomain(), agentMailSuffix: agentMailSuffix() || undefined, phone: phonePublic(), picture: db.settings.picture ?? '' };
 };
 const state = () => ({
   settings: publicSettings(), models: MODELS.map((m) => ({ ...m, hint: tr(m.hint) })),
@@ -603,7 +604,16 @@ api.get('/members/:id/invite', (c) => {
 api.get('/invite/:code', (c) => {
   const m = memberForInvite(c.req.param('code'));
   if (!m) return c.json({ error: tr('Dieser Einladungslink gilt nicht mehr. Bitte die Person, die dich eingeladen hat, um einen neuen.') }, 404);
-  return c.json({ email: m.email, by: m.invitedBy });
+  return c.json(inviteInfo(m));
+});
+/** Ohne Anmeldung: Vorschaubild für Messenger (og:image), Teambild mit den Plüschfiguren. */
+api.get('/invite/:code/card.png', async (c) => {
+  const m = memberForInvite(c.req.param('code'));
+  if (!m) return c.json({ error: tr('Nicht gefunden.') }, 404);
+  try {
+    const png = await inviteCard(inviteInfo(m));
+    return c.body(new Uint8Array(png), 200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' });
+  } catch (e) { console.error('Einladungsbild:', (e as Error).message); return c.json({ error: tr('Das Bild ließ sich nicht malen.') }, 500); }
 });
 api.patch('/members/:id', async (c) => {
   const m = db.members.find((x) => x.id === c.req.param('id'));
@@ -831,6 +841,10 @@ api.patch('/settings', async (c) => {
   const bad = (error: string) => { pushSettings(); return c.json({ error }, 400); };
   const s = secrets();
   if (b.workspace !== undefined) db.settings.workspace = String(b.workspace).trim().slice(0, 60) || db.settings.workspace;
+  if (b.picture !== undefined) {
+    if (b.picture && !(typeof b.picture === 'string' && AVATAR_RE.test(b.picture) && b.picture.length <= AVATAR_MAX)) return bad(tr('Das Bild ist zu groß oder kein PNG, JPEG oder WebP.'));
+    if (b.picture) db.settings.picture = b.picture; else delete db.settings.picture;
+  }
   // Weiteres Team: mit dem ersten echten Firmennamen bekommt es sein Kürzel für die Mail-Adressen.
   if (b.workspace !== undefined && agentMailOn()) teamSlug();
   if (b.provider !== undefined) {
@@ -1392,7 +1406,7 @@ if (SELFHOST) {
   });
   // Ohne Lizenz geht nur Anmelden (samt Einladungslink) und Schlüssel eintragen. Webhooks und Co. ruhen ebenfalls.
   app.use('/api/*', async (c, next) => {
-    if (!needsLicense() || /^\/api\/(auth\/|invite\/[^/]+$|license(\/key)?$|me$)/.test(c.req.path)) return next();
+    if (!needsLicense() || /^\/api\/(auth\/|invite\/[^/]+(\/card\.png)?$|license(\/key)?$|me$)/.test(c.req.path)) return next();
     const msg = currentLicense() ? 'Diese Plush-Version ist nach deinem Update-Jahr erschienen.' : 'Für dieses Plush fehlt noch der Lizenzschlüssel.';
     return c.json({ error: tr(msg), code: 'license', license: licenseInfo() }, 402);
   });
@@ -1417,9 +1431,16 @@ if (SELFHOST) app.get('/', (c) => c.redirect('/app'));
 app.use('/*', async (c, next) => (c.req.path === '/app.html' ? next() : serveStatic({ root: path.relative(process.cwd(), dist) || '.' })(c, next)));
 /** Eigene Konten statt Supabase: die Oberfläche erfährt es, bevor ihr Code lädt (web/src/auth.ts). */
 const appHtml = (html: string) => (localAuth ? html.replace('<head>', '<head><script>window.__TW_AUTH="local"</script>') : html);
+setFurDir(dist);
+/** Einladungslink: Vorschau-Tags (Titel, Teambild) für Messenger, die den Link aufklappen. */
+const withInviteMeta = (html: string, code: string | undefined, origin: string) => {
+  const m = code ? memberForInvite(code) : undefined;
+  return m ? html.replace('</head>', `${inviteMeta(m, code!, origin)}</head>`) : html;
+};
 app.get('*', (c) => {
   const f = path.join(dist, 'app.html'); // / ist die Startseite (index.html), alles andere die App
-  return fs.existsSync(f) ? c.html(appHtml(fs.readFileSync(f, 'utf8'))) : c.text(tr('Oberfläche noch nicht gebaut. Führe "npm run build" aus.'), 503);
+  if (!fs.existsSync(f)) return c.text(tr('Oberfläche noch nicht gebaut. Führe "npm run build" aus.'), 503);
+  return c.html(withInviteMeta(appHtml(fs.readFileSync(f, 'utf8')), c.req.query('einladung'), originOf(c.req.url, (k) => c.req.header(k))));
 });
 
 syncTelegram();

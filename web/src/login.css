@@ -50,3 +50,27 @@
 .auth-server b { color: var(--fg); font-weight: 500; }
 .auth-server i { font-style: normal; opacity: .6; }
 .auth-server button { padding: 4px 2px; color: var(--fg); background: none; border: 0; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Einladung: Kopf mit Teambild und Plüschfiguren (InviteBanner), gleiches Motiv wie das Vorschaubild im Messenger. */
+.auth-card.has-banner { padding-top: 0; overflow: hidden; }
+.ib { position: relative; height: 168px; margin: 0 -28px; overflow: hidden;
+  background: radial-gradient(60% 90% at 50% 40%, #f7e5c6 0%, transparent 70%), radial-gradient(45% 80% at 8% 85%, #f6d8e0 0%, transparent 70%), radial-gradient(45% 80% at 95% 15%, #d6e7f7 0%, transparent 70%), #fbf7f2;
+  border-bottom: 1px solid var(--line); }
+.ib-pic { position: absolute; left: 50%; top: 22px; width: 96px; height: 96px; translate: -50% 0; border-radius: 50%; border: 5px solid #fff; background: #f7e5c6; overflow: hidden; display: grid; place-items: center; box-shadow: 0 10px 26px -12px rgba(40, 28, 16, 0.45); z-index: 1;
+  animation: ib-pop 0.5s cubic-bezier(.3, 1.5, .5, 1) both; }
+.ib-pic > img { width: 100%; height: 100%; object-fit: cover; }
+.ib-chief { position: absolute; inset: 0; }
+.ib-chief .ib-plush { bottom: -14px; animation: none; }
+.ib-plush { position: absolute; bottom: calc(var(--s) * -0.1); left: var(--x); width: var(--s); height: var(--s); translate: -50% 0; z-index: 2;
+  /* Die Renders sind seitlich gerade angeschnitten: weiche Kuppel als Maske. */
+  -webkit-mask-image: radial-gradient(46% 64% at 50% 66%, #000 88%, transparent 100%); mask-image: radial-gradient(46% 64% at 50% 66%, #000 88%, transparent 100%);
+  animation: ib-peek 0.6s cubic-bezier(.3, 1.4, .5, 1) calc(0.12s + var(--i) * 0.09s) both, ib-bob 3.6s ease-in-out calc(0.8s + var(--i) * 0.45s) infinite; }
+.ib-plush > img, .ib-plush > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ib-eyes { fill: #fff; }
+.ib-cheeks { fill: #ff8fa3; opacity: 0.55; }
+@keyframes ib-peek { from { transform: translateY(70%); } }
+@keyframes ib-bob { 50% { transform: translateY(-4px); } }
+@keyframes ib-pop { from { scale: 0.6; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ib-pic, .ib-plush { animation: none; } }
+:root[data-motion="calm"] .ib-pic, :root[data-motion="calm"] .ib-plush { animation: none; }
+@media (max-width: 420px) { .ib { margin: 0 -18px; } }

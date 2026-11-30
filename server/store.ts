@@ -188,6 +188,8 @@ export type Connector = {
 export type MailSettings = { host: string; port: number; user: string; smtpHost?: string; smtpPort?: number; from?: string; oauth?: 'google' };
 export type Settings = {
   workspace: string; provider: Provider; defaultModel: string;
+  /** Teambild als data:-URL (vom Browser auf 320 px verkleinert), für Einladungen (server/invitecard.ts). Fehlt = Koordination. */
+  picture?: string;
   /** Sprache des Teams für alles ohne Browser dahinter (server/i18n). Fehlt = Deutsch. */
   lang?: 'de' | 'en';
   /** Kürzel in den Mail-Adressen der Agenten eines weiteren Teams (server/agentmail.ts), einmal vergeben. */

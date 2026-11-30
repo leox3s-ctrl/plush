@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { authEnabled, authMessage, localAuth, redirectTo, resetWithLicense, sb, setMode, setNotice, signOut, useAuth, type Notice } from './auth';
 import { boot, useDenied, useDeniedCode, useLicenseLock, type LicenseT } from './api';
 import { BUY_URL, buyLicense, date, priceText, sendLicenseKey, useLicense } from './license';
@@ -48,11 +48,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-function Shell({ title, sub, children, foot }: { title: string; sub?: ReactNode; children: ReactNode; foot?: ReactNode }) {
+function Shell({ title, sub, children, foot, banner }: { title: string; sub?: ReactNode; children: ReactNode; foot?: ReactNode; banner?: ReactNode }) {
   return (
     <main className="auth">
-      <div className="auth-card">
-        <div className="auth-brand"><AppMark size={40} /><span>{t('Plush')}</span></div>
+      <div className={banner ? 'auth-card has-banner' : 'auth-card'}>
+        {banner ?? <div className="auth-brand"><AppMark size={40} /><span>{t('Plush')}</span></div>}
         <div className="auth-head"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
         {children}
       </div>
@@ -126,6 +126,42 @@ const invitedEmail = invite && emailOk(invite) ? invite.trim() : '';
 if (invite !== null) history.replaceState(null, '', location.pathname + location.hash);
 try { if (inviteCode) sessionStorage.setItem(INVITE_KEY, inviteCode); } catch { /* privater Modus */ }
 
+/** Was /api/invite/<code> über die Einladung verrät (server/invitecard.ts). */
+type InviteInfo = { email: string; by?: string; team?: string; picture?: string; plush?: { color: string; fur: string; cheeks: boolean }[] };
+
+/** Plüschfigur wie auf der Startseite: Fell-Render, darüber Augen (und Bäckchen) als SVG. */
+function InvitePlush({ p, size, x, i }: { p: { color: string; fur: string; cheeks: boolean }; size: number; x: string; i: number }) {
+  return (
+    <span className="ib-plush" style={{ '--s': `${size}px`, '--x': x, '--i': i } as CSSProperties} aria-hidden="true">
+      <img src={`/fell/${p.color}-${p.fur}.webp`} onError={(e) => { const img = e.currentTarget; if (!img.src.includes('-fluffy.')) img.src = `/fell/${p.color}-fluffy.webp`; }} alt="" draggable={false} />
+      <svg viewBox="0 0 40 40">
+        {p.cheeks && <g className="ib-cheeks"><ellipse cx="10.8" cy="26.4" rx="2.6" ry="1.6" /><ellipse cx="29.2" cy="26.4" rx="2.6" ry="1.6" /></g>}
+        <g className="ib-eyes"><ellipse cx="15.4" cy="21" rx="2.5" ry="3.6" /><ellipse cx="24.6" cy="21" rx="2.5" ry="3.6" /></g>
+      </svg>
+    </span>
+  );
+}
+
+/** Kopf der Einladungsseite: Teambild in der Mitte, die Plüschfiguren des Teams gucken vom unteren Rand hoch.
+ *  Dasselbe Motiv wie das Vorschaubild im Messenger (server/invitecard.ts). Ohne Teambild steht die Koordination im Kreis. */
+const SPOT: Record<string, { x: string; s: number }> = { ll: { x: '8%', s: 62 }, l: { x: '24%', s: 80 }, m: { x: '50%', s: 50 }, r: { x: '76%', s: 80 }, rr: { x: '92%', s: 62 } };
+const LAYOUT = [[], ['m'], ['l', 'r'], ['l', 'm', 'r'], ['ll', 'l', 'r', 'rr'], ['ll', 'l', 'm', 'r', 'rr']];
+function InviteBanner({ info }: { info: InviteInfo }) {
+  const plush = info.plush ?? [];
+  const chief = info.picture ? undefined : plush[0];
+  const around = (info.picture ? plush : plush.slice(1)).slice(0, 5);
+  return (
+    <div className="ib" aria-hidden="true">
+      <div className="ib-pic">
+        {info.picture ? <img src={info.picture} alt="" draggable={false} />
+          : chief ? <span className={`ib-chief c-${chief.color}`}><InvitePlush p={chief} size={92} x="50%" i={0} /></span>
+          : <AppMark size={56} />}
+      </div>
+      {around.map((p, k) => { const sp = SPOT[LAYOUT[around.length][k]]; return <InvitePlush key={k} p={p} size={sp.s} x={sp.x} i={k + 1} />; })}
+    </div>
+  );
+}
+
 function AuthScreens({ notice }: { notice?: Notice }) {
   const [view, setView] = useState<View>(invited ? 'register' : 'login');
   const [email, setEmail] = useState(invitedEmail);
@@ -136,14 +172,15 @@ function AuthScreens({ notice }: { notice?: Notice }) {
   const [sent, setSent] = useState<Sent | null>(null);
   const [wait, startWait] = useCooldown();
   const [lic, setLic] = useState('');
-  /** Wer eingeladen hat (aus dem Einladungslink). */
-  const [by, setBy] = useState('');
+  /** Wer eingeladen hat, Team, Teambild und Figuren (aus dem Einladungslink). */
+  const [info, setInfo] = useState<InviteInfo | null>(null);
+  const by = info?.by ?? '';
   useEffect(() => {
     if (!inviteCode) return;
     void fetch(`/api/invite/${encodeURIComponent(inviteCode)}`, { headers: { 'x-tw-lang': lang } })
       .then(async (r) => {
-        const j = (await r.json().catch(() => ({}))) as { email?: string; by?: string; error?: string };
-        if (r.ok && j.email) { setEmail((e) => e || j.email!); setBy(j.by ?? ''); }
+        const j = (await r.json().catch(() => ({}))) as InviteInfo & { error?: string };
+        if (r.ok && j.email) { setEmail((e) => e || j.email); setInfo(j); }
         else { try { sessionStorage.removeItem(INVITE_KEY); } catch {} if (j.error) setMsg({ kind: 'err', text: j.error }); }
       }, () => {});
   }, []);
@@ -267,7 +304,8 @@ function AuthScreens({ notice }: { notice?: Notice }) {
   );
 
   if (view === 'register') return (
-    <Shell title={setup ? t('Plush einrichten') : invited ? (by ? t('{name} hat dich eingeladen', { name: by }) : t('Du bist eingeladen')) : t('Konto anlegen')}
+    <Shell banner={!setup && info ? <InviteBanner info={info} /> : undefined}
+      title={setup ? t('Plush einrichten') : invited ? (by && info?.team ? t('{name} lädt dich zu {team} ein', { name: by, team: info.team }) : by ? t('{name} hat dich eingeladen', { name: by }) : t('Du bist eingeladen')) : t('Konto anlegen')}
       sub={setup ? t('Leg das erste Konto an. Es bekommt Admin-Rechte, weitere Leute lädst du danach unter „Mitglieder“ ein.')
         : localAuth ? t('Leg dein Konto mit der Adresse an, an die die Einladung ging.')
         : invited ? t('Leg dein Konto mit der Adresse an, an die die Einladung ging. Danach bestätigst du sie über einen Link.') : t('Danach bestätigst du deine E-Mail-Adresse über einen Link.')}

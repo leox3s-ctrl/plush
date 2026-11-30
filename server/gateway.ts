@@ -234,6 +234,8 @@ async function route(req: http.IncomingMessage): Promise<Target> {
   if (p.startsWith('/api/pair/')) return { proc: procs.get(byPrefix(decodeURIComponent(p.slice('/api/pair/'.length))))! };
   if (p.startsWith('/api/invite/')) return { proc: procs.get(byPrefix(decodeURIComponent(p.slice('/api/invite/'.length))))! };
   if (p === '/api/oauth/callback') return { proc: procs.get(byPrefix(url.searchParams.get('state')))! };
+  // Einladungslink /app?einladung=<team>.<code>: Das Team liefert die Seite mit seinen Vorschau-Tags (Messenger).
+  if (url.searchParams.has('einladung') && !p.startsWith('/api/')) return { proc: procs.get(byPrefix(url.searchParams.get('einladung')))! };
   const isApi = p.startsWith('/api/') || req.headers.upgrade?.toLowerCase() === 'websocket';
   if (!isApi) return { proc: main };
   const h = req.headers.authorization;

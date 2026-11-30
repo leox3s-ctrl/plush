@@ -86,5 +86,6 @@ const en: Dict = {
   'Erneut versuchen': 'Try again',
   'Mit anderem Konto anmelden': 'Sign in with a different account',
   '{name} hat dich eingeladen': '{name} invited you',
+  '{name} lädt dich zu {team} ein': '{name} invites you to {team}',
 };
 export default en;
