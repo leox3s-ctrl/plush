@@ -89,5 +89,8 @@ const en: Dict = {
   'Neu im Postfach: offene Anfragen und ungelesene Nachrichten': 'New in your inbox: open requests and unread messages',
   'Einsetzen': 'Use',
   'In das Eingabefeld übernehmen': 'Put into the input field',
+  'Einstellungen durchsuchen': 'Search settings',
+  'Plush-Menü': 'Plush menu',
+  'Nichts gefunden.': 'Nothing found.',
 };
 export default en;

@@ -609,3 +609,10 @@
 .g2-side.col .g2-upd { display: none; }
 .dot.upd { background: var(--g-acc); }
 .g2-brand { min-width: 0; } .g2-brand-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
+/* Suche in der Unterleiste des Einstellungen-Fensters */
+.g2-vw-search { padding: 0 2px var(--s1); }
+.g2-vw-search .pg-search { height: 32px; background: var(--g-surf); box-shadow: inset 0 0 0 1px var(--g-line); }
+.g2-vw-none { padding: var(--s3) 10px; color: var(--g-faint); font-size: 13px; margin: 0; }
+/* Der ×-Knopf im Suchfeld ist kein Bereich: die Knopf-Regel der Unterleiste (volle Breite) gilt für ihn nicht. */
+.g2-vw-nav .pg-search button { flex: none; width: 20px; height: 20px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--g-hover); color: var(--g-mut); }
+.g2-vw-nav .pg-search button:hover { color: var(--g-text); }

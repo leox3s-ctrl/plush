@@ -21,6 +21,25 @@ export const VW: { g: string; items: [string, string, string][] }[] = [
 ];
 /** Bereiche, die nur übers Plush-Menü erreichbar sind, aber trotzdem im Verwaltungsfenster aufgehen. */
 const VW_MENU = ['mitglieder', 'verbindungen', 'tresor'];
+/** Für die Suche im Einstellungen-Fenster: Menü-Bereiche tauchen nur als Treffer auf. */
+export const VW_EXTRA: [string, string, string][] = [['mitglieder', 'user', t('Mitglieder')], ['verbindungen', 'plug', t('Verbindungen')], ['tresor', 'lock', t('Tresor')]];
+/** Suchwörter pro Bereich: was darin steht, damit die Suche auch „Telegram“ oder „Lizenz“ findet. */
+export const VW_WORDS: Record<string, string> = {
+  allgemein: t('Firma Projekt Name Teambild Logo Lizenz Lizenzschlüssel Updates Version aktualisieren'),
+  gruppen: t('Gruppen Gruppenchat Teams Leitung'),
+  modelle: t('Modell Anbieter Claude Abo API-Key Schlüssel Anthropic OpenAI OpenRouter Ollama Endpunkt'),
+  freiraum: t('Freiraum Autonomie Freigabe erlauben Regeln Prüfer automatisch'),
+  benachrichtigungen: t('Benachrichtigungen Ton Konfetti Browser Telegram Anruf Telefon Twilio Ruhezeiten'),
+  daten: t('Daten Nutzung Verbrauch Kosten Speicher Sicherung Backup Export löschen'),
+  profil: t('Profil Name Profilbild Foto Passwort Abmelden Konto'),
+  darstellung: t('Darstellung Sprache Deutsch Englisch Design hell dunkel Akzentfarbe Bewegung'),
+  desktop: t('App Server Autostart Symbol Menüleiste'),
+  handy: t('Handy iPhone QR-Code App verbinden'),
+  claude: t('Claude MCP Konnektor claude.ai Claude Code'),
+  mitglieder: t('Mitglieder einladen Einladung Rollen Admin Team'),
+  verbindungen: t('Verbindungen Dienste Gmail Kalender Notion Slack Composio Mail'),
+  tresor: t('Tresor Logins Passwörter Schlüssel'),
+};
 /** Die Arbeit liegt in der Seitenleiste und öffnet als eigene Seite (#/arbeit/<bereich>), nicht im Verwaltungsfenster. */
 export const ARBEIT: [string, string, string][] = [['postfach', 'soft-postfach', t('Postfach')], ['aufgaben', 'soft-aufgaben', t('Aufgaben')], ['laeufe', 'soft-laeufe', t('Läufe & Statistik')], ['automationen', 'soft-automationen', t('Automationen')], ['wissen', 'soft-wissen', t('Wissen')]];
 /** Aktivität steht nicht mehr in der Seitenleiste, öffnet aber weiter als Seite (Befehlspalette, alte Links). */

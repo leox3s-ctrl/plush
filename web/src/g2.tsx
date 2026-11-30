@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { call, openAsks, when, threadsOf, type State, type AgentT, type GroupT, type ThreadT } from './api';
-import { Bot, Icon } from './ui';
+import { Bot, Icon, SearchField, matches } from './ui';
 import { go, act, useSeen, unreadOf, markSeen, seenNow } from './bus';
 import { notesOf } from './postfach';
 import { usePrefs } from './prefs';
@@ -14,7 +14,7 @@ import { lookOf, shortRole, type Look } from './shell';
 import { softDelete, usePending } from './softdel';
 import { useUpdateDot } from './update';
 import { t, tn, locale } from './i18n';
-import { VW, ARBEIT, actionGroups, filterGroups, flat, ActionList, toggleTheme, isLight, vw, type Act } from './g2-actions';
+import { VW, VW_EXTRA, VW_WORDS, ARBEIT, actionGroups, filterGroups, flat, ActionList, toggleTheme, isLight, vw, type Act } from './g2-actions';
 
 // noVNC lädt erst, wenn jemand den Rechner eines Agenten öffnet.
 const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })));
@@ -390,12 +390,21 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
   }, []);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => { body.current?.scrollTo(0, 0); }, [sec]);
+  /* Suche: filtert die Unterleiste nach Namen und Suchwörtern (VW_WORDS); Menü-Bereiche erscheinen nur als Treffer. Enter öffnet den ersten. */
+  const [q, setQ] = useState('');
+  const hit = ([id, , label]: [string, string, string]) => matches(q, label, VW_WORDS[id]);
+  const groups = q.trim() ? [...VW.map((g) => ({ g: g.g, items: g.items.filter(hit) })), { g: t('Plush-Menü'), items: VW_EXTRA.filter(hit) }].filter((g) => g.items.length) : VW;
+  const first = groups[0]?.items[0]?.[0];
   return (
     <div className="g2-veil vw" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="g2-vw" role="dialog" aria-modal="true" aria-label={t('Einstellungen')}>
         <nav className="g2-vw-nav" aria-label={t('Bereiche')}>
           <div className="g2-vw-title">{t('Einstellungen')}</div>
-          {VW.map((g) => (
+          <form className="g2-vw-search" role="search" onSubmit={(e) => { e.preventDefault(); if (first) { vw(first); setQ(''); } }}>
+            <SearchField q={q} setQ={setQ} label={t('Einstellungen durchsuchen')} />
+          </form>
+          {q.trim() && !groups.length && <p className="g2-vw-none">{t('Nichts gefunden.')}</p>}
+          {groups.map((g) => (
             <Fragment key={g.g}>
               <div className="g2-vw-g">{g.g}</div>
               {g.items.map(([id, ic, label]) => (
