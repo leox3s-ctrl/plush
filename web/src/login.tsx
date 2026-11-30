@@ -4,7 +4,8 @@ import { boot, useDenied, useDeniedCode } from './api';
 import { toast } from './bus';
 import { Icon, AppMark } from './ui';
 import { setLang } from './prefs';
-import { t, lang, LANGS } from './i18n';
+import { t, lang } from './i18n';
+import { LangMenu } from './lang-menu';
 import { inDesktop, inIOS, deskTry } from './desktop';
 import './login.css';
 
@@ -73,11 +74,7 @@ function ServerLine() {
 
 /** Language picker below the sign-in (you aren't in the settings yet at this point). */
 function LangSwitch() {
-  return (
-    <div className="auth-lang" role="group" aria-label={t('Sprache')}>
-      {LANGS.map((l, i) => <span key={l.id}>{i > 0 && <i aria-hidden="true">·</i>}<button type="button" className={l.id === lang ? 'on' : ''} aria-pressed={l.id === lang} title={l.label} onClick={() => setLang(l.id)}>{l.id.toUpperCase()}</button></span>)}
-    </div>
-  );
+  return <LangMenu className="auth-lang" up onPick={setLang} />;
 }
 
 /** Split text with <b> from the dictionary into JSX: word order differs per language. */

@@ -1,0 +1,18 @@
+/* Language dropdown with flags (landing header + sign-in page). Colours fall back from the landing tokens to the app tokens. */
+.lm { position: relative; --lm-fg: var(--ink, var(--fg)); --lm-mut: var(--muted, var(--mut)); --lm-bg: var(--card, #fff); --lm-line: var(--line, rgba(0,0,0,0.1)); --lm-hover: var(--panel, var(--hover)); }
+.lm-btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 9px 0 8px; border: 1px solid transparent; border-radius: 8px; background: none; font: inherit; font-size: 12px; letter-spacing: 0.04em; color: var(--lm-mut); cursor: pointer; transition: color 150ms, background 150ms, border-color 150ms; }
+.lm-btn:hover, .lm-btn[aria-expanded="true"] { color: var(--lm-fg); background: var(--lm-hover); }
+.lm-btn:focus-visible { outline: 2px solid var(--lm-fg); outline-offset: 2px; }
+.lm-flag { display: inline-flex; width: 18px; height: 12px; border-radius: 2px; overflow: hidden; flex: none; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.18); }
+.lm-flag svg { width: 100%; height: 100%; display: block; }
+.lm-code { font-weight: 500; }
+.lm-chev { width: 9px; height: 6px; opacity: 0.7; transition: transform 150ms; }
+.lm-btn[aria-expanded="true"] .lm-chev { transform: rotate(180deg); }
+.lm-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; min-width: 156px; padding: 4px; background: var(--lm-bg); border: 1px solid var(--lm-line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); display: flex; flex-direction: column; animation: lm-in 120ms ease-out; }
+.lm-up .lm-list { top: auto; bottom: calc(100% + 6px); right: 50%; transform: translateX(50%); animation: none; }
+.lm-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 7px; background: none; font: inherit; font-size: 13.5px; color: var(--lm-fg); text-align: left; cursor: pointer; }
+.lm-item:hover, .lm-item:focus-visible { background: var(--lm-hover); outline: none; }
+.lm-item > span:not(.lm-flag) { flex: 1; }
+.lm-check { width: 12px; height: 10px; color: var(--lm-mut); }
+@keyframes lm-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .lm-list { animation: none; } .lm-chev { transition: none; } }

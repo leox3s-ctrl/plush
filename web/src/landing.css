@@ -582,11 +582,6 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 :root[data-motion='calm'] :is(.feat .scene, .feat .scene *, .feat .scene *::before) { animation: none !important; }
 
 /* ---------- Language picker in the header ---------- */
-.lang { display: flex; align-items: center; font-size: 12px; letter-spacing: 0.04em; color: var(--muted); margin-right: 6px; }
-.lang i { font-style: normal; padding: 0 1px; }
-.lang button { padding: 6px 4px; border: 0; background: none; font: inherit; color: var(--muted); cursor: pointer; transition: color 150ms; }
-.lang button:hover, .lang button.on { color: var(--ink); }
-.lang button.on { font-weight: 500; }
 @media (max-width: 520px) { .lang { display: none; } }
 
 /* ---------- Sign in / sign up (dialog) ---------- */

@@ -22,10 +22,6 @@
 .auth-card > .auth-hint { margin-top: 0; color: var(--mut); }
 .auth-foot { color: var(--mut); font-size: 13.5px; }
 /* Language switch DE · EN below the card, quiet on purpose */
-.auth-lang { display: flex; align-items: center; font-size: 12px; letter-spacing: 0.04em; color: var(--mut); opacity: 0.8; }
-.auth-lang i { font-style: normal; padding: 0 1px; }
-.auth-lang button { padding: 4px; color: inherit; background: none; border: 0; font: inherit; letter-spacing: inherit; cursor: pointer; }
-.auth-lang button:hover, .auth-lang button.on { color: var(--fg); }
 .auth-note { display: flex; gap: 9px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-ctl); font-size: 13.5px; line-height: 1.45; }
 .auth-note svg { flex: none; margin-top: 2px; }
 .auth-note.err { background: var(--bad-soft); color: var(--bad); }

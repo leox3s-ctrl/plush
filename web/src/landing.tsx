@@ -6,11 +6,12 @@ import '@fontsource-variable/caveat';
 import './landing.css';
 import './analytics';
 import { sb } from './auth';
-import { t, lang, locale, LANGS, type Lang } from './i18n';
+import { t, lang, locale, type Lang } from './i18n';
 import { Connect, REPO } from './site';
 import { InstallPage } from './install-page';
 import { BlogPage } from './blog';
 import { GuidesPage } from './guides';
+import { LangMenu } from './lang-menu';
 import lg_claude from './logos/claude.svg?raw';
 import lg_openai from './logos/openai.svg?raw';
 import lg_gemini from './logos/gemini.svg?raw';
@@ -132,11 +133,7 @@ function pickLang(l: Lang) {
   const u = new URL(location.href); u.searchParams.delete('lang');
   location.replace(u.toString());
 }
-const LangSwitch = () => (
-  <div className="lang" role="group" aria-label={t('Sprache')}>
-    {LANGS.map((l, i) => <span key={l.id}>{i > 0 && <i aria-hidden="true">·</i>}<button className={l.id === lang ? 'on' : ''} aria-pressed={l.id === lang} title={l.label} onClick={() => pickLang(l.id)}>{l.id.toUpperCase()}</button></span>)}
-  </div>
-);
+const LangSwitch = () => <LangMenu className="lang" onPick={pickLang} />;
 
 /* ---------- Plush agent peeking out from behind a card ----------
    Fur = rendered image from /fell (like Bot in ui.tsx), eyes as SVG in the same 40-unit box.
