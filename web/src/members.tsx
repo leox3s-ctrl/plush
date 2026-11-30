@@ -70,14 +70,14 @@ const day = (ts: number) => new Date(ts).toLocaleDateString(locale, { day: 'nume
 
 const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const colorOf = (m: Pick<MemberT, 'email'>) => COLORS[hash(m.email) % COLORS.length];
-const initials = (name: string, email: string) => {
-  const parts = (name || email).replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
-};
-/** Kachel mit Initialen, in den Farben der Agenten. */
+/** Profilbild der Person, sonst ein schlichtes Standardbild (Kopf und Schultern). */
 export function Face({ m, size = 32 }: { m: Pick<MemberT, 'name' | 'email'> & { avatar?: string }; size?: number }) {
   if (m.avatar) return <img className="face pic" src={m.avatar} alt="" style={{ ['--s' as any]: size + 'px' }} aria-hidden="true" draggable={false} />;
-  return <span className={`face c-${colorOf(m)}`} style={{ ['--s' as any]: size + 'px' }} aria-hidden="true">{initials(m.name, m.email)}</span>;
+  return (
+    <span className="face std" style={{ ['--s' as any]: size + 'px' }} aria-hidden="true">
+      <svg viewBox="0 0 32 32"><circle cx="16" cy="12.5" r="5.6" /><path d="M5.5 32c0-6.4 4.7-10.6 10.5-10.6S26.5 25.6 26.5 32z" /></svg>
+    </span>
+  );
 }
 
 /** Wer du bist: mit Anmeldung aus der Mitgliederliste, sonst aus den persönlichen Einstellungen. */
