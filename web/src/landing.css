@@ -113,8 +113,11 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
   .hero .frame { max-width: 1300px; padding-top: 40px; padding-bottom: 56px; }
   .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 600px); gap: 48px; align-items: end; }
   .hero-head { text-align: left; margin: 0; padding-bottom: 40px; }
-  .hero h1 { font-size: clamp(42px, 3.5vw, 52px); }
-  .hero .lede { margin-left: 0 !important; }
+  .hero h1 { font-size: clamp(52px, 4.4vw, 64px); }
+  .hero .lede { margin-left: 0 !important; font-size: 20px; line-height: 1.55; }
+  .hero .kicker { font-size: 15px; margin-bottom: 18px !important; }
+  .hero .cta { margin-top: 36px; }
+  .hero .cta .btn { height: 48px; padding: 0 22px; font-size: 16px; }
   .hero .cta { justify-content: flex-start; }
   .hero .stage { --s: 150px; max-width: none; margin: calc(var(--s) * 0.55 + 16px) 0 0; }
 }
