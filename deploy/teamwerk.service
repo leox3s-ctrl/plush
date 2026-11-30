@@ -14,6 +14,9 @@ Environment=NODE_ENV=production HOST=127.0.0.1 PORT=4321 TEAMWERK_DATA=/var/lib/
 Environment=TEAMWERK_MAX_TEAMS=5
 # Schedules ("08:00") and dates use German time, not the server's UTC.
 Environment=TZ=Europe/Berlin
+# Egress lock for the agents' computers (deploy/computer-egress.sh), as root (+); the rules don't survive a reboot.
+# "-": if Docker isn't up yet, Plush still starts (the script logs a warning).
+ExecStartPre=-+/usr/local/sbin/teamwerk-computer-egress
 ExecStart=/opt/teamwerk/node_modules/.bin/tsx server/gateway.ts
 # On stop, the gateway shuts down all team processes itself.
 KillMode=mixed
@@ -22,6 +25,21 @@ Restart=on-failure
 RestartSec=3
 ProtectSystem=full
 PrivateTmp=true
+# Hardening. HOME is /home/teamwerk (~/.claude, ~/.ssh deploy key): writable, all other homes read-only.
+ProtectHome=read-only
+ReadWritePaths=/home/teamwerk
+NoNewPrivileges=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+# Deliberately NOT set (would break the command sandbox, bubblewrap from the Agent SDK):
+#   ProtectKernelTunables / ProtectKernelLogs: read-only overmounts in /proc, then bwrap can't mount a fresh /proc in its user namespace.
+#   RestrictNamespaces: bwrap needs user, mount, pid and net namespaces.
+#   MemoryDenyWriteExecute: Node's JIT needs writable+executable memory.
 
 [Install]
 WantedBy=multi-user.target

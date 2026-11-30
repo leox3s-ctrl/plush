@@ -4,6 +4,11 @@
 # The repo lives under leox3s-ctrl (Vercel Hobby doesn't deploy private org repos), the images in the useplush org.
 # That's why the workflow needs the GHCR_TOKEN secret: a classic GitHub token with write:packages (account leox3s-ctrl, admin in useplush).
 # The packages are public (org setting Packages → Public allowed).
+# GITHUB_TOKEN can't replace the PAT: it may only write packages of the repo's own owner (leox3s-ctrl), not of useplush.
+#
+# Every pushed image is signed keyless with cosign (Sigstore, OIDC identity of this workflow, no key to keep).
+# server/update.ts only installs images whose signature comes from exactly this workflow on main.
+# Actions are pinned to commit SHAs (tag in the comment), so a moved tag can't inject code.
 name: images
 on:
   push:
@@ -13,6 +18,7 @@ on:
 permissions:
   contents: read
   packages: write
+  id-token: write # keyless cosign signature (OIDC token from GitHub for Sigstore)
 concurrency:
   group: images
   cancel-in-progress: false # many pushes a day: otherwise no image would ever finish
@@ -29,15 +35,19 @@ jobs:
           - name: plush-computer
             context: computer
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        with:
+          cosign-release: v3.1.4 # same version as in the Dockerfile (verify in server/update.ts)
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GHCR_TOKEN }}
-      - uses: docker/build-push-action@v6
+      - id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: ${{ matrix.context }}
           platforms: linux/amd64,linux/arm64
@@ -49,3 +59,12 @@ jobs:
             ghcr.io/useplush/${{ matrix.name }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+      # Signs the manifest list by digest, --recursive also each platform image in it.
+      # server/update.ts checks the list digest (that of the tag) before it pulls exactly that digest.
+      - name: Sign image
+        env:
+          IMAGE: ghcr.io/useplush/${{ matrix.name }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          test -n "$DIGEST"
+          cosign sign --yes --recursive "$IMAGE@$DIGEST"

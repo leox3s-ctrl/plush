@@ -22,6 +22,18 @@ final class AppModel: ObservableObject {
     @Published var chrome = Chrome()
     /// Error while connecting via QR code (shown in setup or as a notice above the page).
     @Published var pairError: String?
+    /// Open question "Connect to <host>?" before a link or the page switches to another server (RootView shows it).
+    @Published private(set) var confirm: ServerConfirm?
+
+    struct ServerConfirm: Identifiable {
+        let id = UUID()
+        let host: String
+        let message: String
+        fileprivate let answer: (Bool) -> Void
+    }
+
+    /// Who wants to switch the server: a teamwerk://connect link (from outside) or the server page via the bridge.
+    enum SwitchSource { case link, page }
 
     let web = WebController()
 
@@ -91,9 +103,12 @@ final class AppModel: ObservableObject {
 
     // MARK: Connect
 
+    /// confirm: the switch doesn't come from the app's own setup (link from outside, server page).
+    /// Then a different server than the current one is only taken after a native confirmation.
     @discardableResult
-    func connect(_ input: String, pair: String? = nil) async throws -> URL {
+    func connect(_ input: String, pair: String? = nil, confirm source: SwitchSource? = nil) async throws -> URL {
         let base = try Self.normalize(input)
+        if let source, base != server, !(await confirmSwitch(to: base, source: source)) { throw CancellationError() }
         try await Self.probe(base)
         if base != server { LiveActivities.shared.endAll() }
         server = base
@@ -105,6 +120,29 @@ final class AppModel: ObservableObject {
         pairError = nil
         web.load(base, pair: pair)
         return base
+    }
+
+    /// Asks "Connect to <host>?". Only one question at a time; a second one is rejected right away.
+    private func confirmSwitch(to base: URL, source: SwitchSource) async -> Bool {
+        guard confirm == nil else { return false }
+        let host = base.host.map { h in base.port.map { "\(h):\($0)" } ?? h } ?? base.absoluteString
+        let message = source == .link
+            ? L("Nur bestätigen, wenn du diesen Link gerade selbst geöffnet hast.", "Only confirm if you just opened this link yourself.")
+            : L("Die Seite möchte die App auf diesen Server umstellen. Nur bestätigen, wenn du das gerade selbst ausgelöst hast.",
+                "The page wants to switch the app to this server. Only confirm if you just did this yourself.")
+        return await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+            confirm = ServerConfirm(host: host, message: message) { [weak self] ok in
+                self?.confirm = nil
+                c.resume(returning: ok)
+            }
+        }
+    }
+
+    /// Answer from the dialog in RootView. Each question is answered exactly once.
+    func answerConfirm(_ ok: Bool) {
+        guard let q = confirm else { return }
+        confirm = nil
+        q.answer(ok)
     }
 
     /// Back to setup. The sign-in to the server stays in the WebView's storage.
@@ -144,7 +182,8 @@ final class AppModel: ObservableObject {
     /// teamwerk://open just opens the app (Live Activity without a specific target).
     func open(url: URL) {
         guard url.scheme == "teamwerk" else { return }
-        if url.host == "connect" { pair(url); return }
+        // From outside (Camera app, any website): switching to a different server needs confirmation.
+        if url.host == "connect" { pair(url, confirm: true); return }
         guard server != nil, let host = url.host, host != "open" else { return }
         web.navigate(([host] + url.pathComponents.filter { $0 != "/" }).joined(separator: "/"))
     }
@@ -159,11 +198,12 @@ final class AppModel: ObservableObject {
         return (server, code.flatMap { $0.range(of: "^[A-Za-z0-9._-]{16,120}$", options: .regularExpression) != nil ? $0 : nil })
     }
 
-    /// From the Camera app (link) or the scanner in setup: take over the server and sign in with the code.
-    func pair(_ url: URL) {
+    /// From the Camera app (link, confirm: true) or the scanner in setup: take over the server and sign in with the code.
+    func pair(_ url: URL, confirm: Bool = false) {
         guard let p = Self.pairLink(url.absoluteString) else { pairError = L("Das ist kein QR-Code von Plush.", "That's not a Plush QR code."); return }
         Task {
-            do { try await connect(p.server, pair: p.code) }
+            do { try await connect(p.server, pair: p.code, confirm: confirm ? .link : nil) }
+            catch is CancellationError {}
             catch { pairError = error.localizedDescription }
         }
     }

@@ -50,7 +50,10 @@ enum Bridge {
             try await AppIcons.set(a["id"] as? String ?? "")
             return nil
         case "connect_server":
-            let u = try await m.connect(a["url"] as? String ?? "")
+            // The page may only switch servers after a native confirmation (an XSS on the server would be enough otherwise).
+            let u: URL
+            do { u = try await m.connect(a["url"] as? String ?? "", confirm: .page) }
+            catch is CancellationError { throw AppError(L("Abgebrochen.", "Cancelled.")) }
             return ["url": u.absoluteString]
         case "forget_server":
             m.forget(a["url"] as? String ?? "")

@@ -63,6 +63,8 @@ ln -sfn "ggml-$WHISPER_MODEL.bin" "$W/models/current.bin"
 
 echo "== Benutzer und Ordner"
 id teamwerk >/dev/null 2>&1 || useradd --system --create-home --home-dir /home/teamwerk --shell /usr/sbin/nologin teamwerk
+# Docker group = root-equivalent. Needed because server/computer.ts drives the agents' computers via the docker CLI.
+# Better later: rootless Docker or a socket proxy that only allows the endpoints computer.ts uses.
 usermod -aG docker teamwerk
 mkdir -p "$DATA" && chown teamwerk:teamwerk "$DATA" && chmod 700 "$DATA"
 # Other teams (separate accounts): one folder each here; the gateway creates them (server/gateway.ts).
@@ -92,12 +94,23 @@ fi
 cd "$APP"
 sudo -u teamwerk npm ci --no-audit --no-fund
 # VITE_* are baked into the UI at build time.
-# The file belongs to root (600), so read it here as root and pass it on to the build.
-( set -a; . "$ENVFILE"; set +a; sudo --preserve-env -u teamwerk npm run build )
+# The file belongs to root (600), so read it here as root and pass ONLY the VITE_* values on to the build
+# (no secrets in the build process, its child processes or npm scripts).
+(
+  set -a; . "$ENVFILE"; set +a
+  vite=()
+  for n in $(compgen -e | grep '^VITE_' || true); do vite+=("$n=${!n}"); done
+  sudo -u teamwerk env -i PATH="$PATH" HOME=/home/teamwerk ${vite[@]+"${vite[@]}"} npm run build
+)
 grep -qs supabase.co web/dist/assets/*.js || { echo "Build ohne Supabase-Werte, VITE_* in $ENVFILE prüfen."; exit 1; }
 
 echo "== Rechner-Image"
 docker build -q -t teamwerk-computer computer/ >/dev/null
+
+echo "== Netz der Rechner (kein Zugriff auf Metadaten-Dienst und Host)"
+# Root-owned copy: the service runs it as root (ExecStartPre=+), so it must not live in the teamwerk-owned /opt/teamwerk.
+install -m 755 -o root -g root deploy/computer-egress.sh /usr/local/sbin/teamwerk-computer-egress
+/usr/local/sbin/teamwerk-computer-egress || echo "Warnung: Netzsperre der Rechner nicht gesetzt."
 
 echo "== Dienste"
 install -m 644 deploy/teamwerk.service /etc/systemd/system/teamwerk.service

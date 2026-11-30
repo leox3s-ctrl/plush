@@ -27,6 +27,17 @@ struct RootView: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
+        content
+            // Before a link or the page switches to another server (AppModel.confirmSwitch).
+            .alert(Text(model.confirm.map { L("Mit \($0.host) verbinden?", "Connect to \($0.host)?") } ?? ""),
+                   // Only the buttons answer (the setter would also run after "Verbinden").
+                   isPresented: Binding(get: { model.confirm != nil }, set: { _ in })) {
+                Button(L("Abbrechen", "Cancel"), role: .cancel) { model.answerConfirm(false) }
+                Button(L("Verbinden", "Connect")) { model.answerConfirm(true) }
+            } message: { Text(model.confirm?.message ?? "") }
+    }
+
+    @ViewBuilder private var content: some View {
         if model.server != nil {
             ZStack {
                 // Behind the status bar and home indicator: the colors at the top and bottom of the page.

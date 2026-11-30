@@ -53,6 +53,7 @@ const en: Dict = {
   'Datenschutz': 'Privacy',
   'Die neue Version ließ sich nicht laden.': 'The new version couldn’t be downloaded.',
   'Der Neustart ließ sich nicht anstoßen.': 'The restart couldn’t be started.',
+  'Die neue Version ist nicht gültig signiert und wurde nicht installiert.': 'The new version isn’t validly signed and wasn’t installed.',
   'Plush startet neu … gleich geht es weiter.': 'Plush is restarting … back in a moment.',
   'Neue Version wird geladen … das kann ein paar Minuten dauern.': 'Downloading the new version … this can take a few minutes.',
   'Plush wird aktualisiert.': 'Updating Plush.',

@@ -29,6 +29,17 @@ COPY --from=docker:28-cli /usr/local/bin/docker /usr/local/bin/docker
 # Compose plugin: one-click update starts a helper container from this image that runs docker compose (server/update.ts).
 COPY --from=docker:28-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 COPY --from=whisper /whisper-cli /opt/whisper/bin/whisper-cli
+# cosign: server/update.ts checks the signature of a new image before installing it (same version as in images.yml).
+ARG TARGETARCH
+ARG COSIGN_VERSION=v3.1.4
+RUN case "$TARGETARCH" in \
+      amd64) sum=424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa ;; \
+      arm64) sum=ade83b7aac62e131cacfe96d958948b2150cc9efec46a570a2649b8e27dedad2 ;; \
+      *) echo "cosign: unbekannte Architektur $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+ && curl -fsSL --retry 3 -o /usr/local/bin/cosign "https://github.com/sigstore/cosign/releases/download/$COSIGN_VERSION/cosign-linux-$TARGETARCH" \
+ && echo "$sum  /usr/local/bin/cosign" | sha256sum -c - \
+ && chmod 755 /usr/local/bin/cosign
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/web/dist ./web/dist

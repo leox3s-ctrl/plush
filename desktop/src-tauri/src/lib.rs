@@ -685,9 +685,27 @@ fn get_status(state: State<AppState>) -> Status {
 }
 
 /// Check, save and connect to a server (new or from the list).
+///
+/// The app's own pages (setup, settings window) switch directly. The server page (web app settings,
+/// "Desktop-App") may only switch after a native confirmation: otherwise an XSS on the server would be
+/// enough to move the app permanently to a foreign origin (with bridge rights and microphone).
 #[tauri::command]
-async fn connect_server(app: AppHandle, url: String) -> Result<ServerInfo, String> {
+async fn connect_server(app: AppHandle, webview: tauri::Webview<Wry>, url: String) -> Result<ServerInfo, String> {
     let base = normalize(&url)?;
+    let from_local = webview.url().map(|u| is_local(&app, &u)).unwrap_or(false);
+    let current = app.state::<AppState>().cfg.lock().unwrap().server.as_deref().and_then(|s| normalize(s).ok());
+    if !from_local && current.as_ref() != Some(&base) {
+        let host = match (base.host_str(), base.port()) {
+            (Some(h), Some(p)) => format!("{h}:{p}"),
+            (Some(h), None) => h.to_string(),
+            _ => base.as_str().to_string(),
+        };
+        let a = app.clone();
+        let ok = tauri::async_runtime::spawn_blocking(move || confirm_switch(&a, &host)).await.map_err(|e| e.to_string())?;
+        if !ok {
+            return Err(l("Abgebrochen.", "Cancelled.").into());
+        }
+    }
     let info = tauri::async_runtime::spawn_blocking(move || probe(&base)).await.map_err(|e| e.to_string())??;
     {
         let st = app.state::<AppState>();
@@ -699,6 +717,26 @@ async fn connect_server(app: AppHandle, url: String) -> Result<ServerInfo, Strin
     }
     connect(&app);
     Ok(info)
+}
+
+/// Native question before the server page switches the app to another server. Blocking: not on the main thread.
+fn confirm_switch(app: &AppHandle, host: &str) -> bool {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    let (title, text) = if german() {
+        (format!("Mit {host} verbinden?"), format!("Die Seite möchte die App auf den Server {host} umstellen. Nur bestätigen, wenn du das gerade selbst ausgelöst hast."))
+    } else {
+        (format!("Connect to {host}?"), format!("The page wants to switch the app to the server {host}. Only confirm if you just did this yourself."))
+    };
+    let mut d = app
+        .dialog()
+        .message(text)
+        .title(title)
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(l("Verbinden", "Connect").into(), l("Abbrechen", "Cancel").into()));
+    if let Some(w) = app.get_webview_window("main") {
+        d = d.parent(&w);
+    }
+    d.blocking_show()
 }
 
 /// Disconnect: the server stays in the list, the app shows setup again.
@@ -871,6 +909,8 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        // Only used from Rust (confirm_switch); the pages get no dialog permissions.
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()

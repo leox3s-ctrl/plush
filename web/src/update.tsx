@@ -8,7 +8,7 @@ import { Toggle } from './settings';
 /** Self-hosted: state of the update check (server/update.ts). canRun: update by click is possible (installed via install.sh). */
 export type UpdateT = {
   on: boolean; current: string; latest?: string; latestAt?: string; available: boolean; canRun?: boolean;
-  run?: { step: 'pull' | 'restart' | 'error'; failed?: 'pull' | 'restart'; error?: string };
+  run?: { step: 'pull' | 'restart' | 'error'; failed?: 'pull' | 'verify' | 'restart'; error?: string };
   /** auto: installs new versions by itself; autoLocked: turned off on the server (PLUSH_AUTO_UPDATE=0). */
   auto?: boolean; autoLocked?: boolean;
 };
@@ -65,7 +65,7 @@ function useUpdateRunner(s: State) {
     call<UpdateT>('POST', '/update').then((r) => setU(r), (e: Error) => { setErr(e.message); setBusy(false); });
   };
   const check = () => { setChecking(true); call<UpdateT>('POST', '/update/check').then((r) => setU(r), () => {}).finally(() => setChecking(false)); };
-  const failed = u?.run?.step === 'error' ? (u.run.failed === 'pull' ? t('Die neue Version ließ sich nicht laden.') : t('Der Neustart ließ sich nicht anstoßen.')) : '';
+  const failed = u?.run?.step === 'error' ? (u.run.failed === 'pull' ? t('Die neue Version ließ sich nicht laden.') : u.run.failed === 'verify' ? t('Die neue Version ist nicht gültig signiert und wurde nicht installiert.') : t('Der Neustart ließ sich nicht anstoßen.')) : '';
   const problem = failed || err ? `${failed || err}${u?.run?.error ? ` (${u.run.error.slice(0, 160)})` : ''}` : '';
   const step = u?.run?.step === 'restart' ? t('Plush startet neu … gleich geht es weiter.') : t('Neue Version wird geladen … das kann ein paar Minuten dauern.');
   return { u, setU, running, step, problem, go, check, checking };
