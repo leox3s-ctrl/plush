@@ -316,20 +316,25 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 .price .note { margin-inline: auto; text-align: center; }
 .price-stage { position: relative; }
 .price-stage .plan { position: relative; z-index: 1; height: 100%; }
-/* Plüsch-Hülle: Fellwurst in der Farbe des Plüschs darüber, gerendert im Format der Karte (scripts/render-fell-rahmen.py,
-   Bild 45 px pro Seite größer als die Karte). Als border-image: die äußeren 60 px (120 Bild-px, Fell + Innenkante) werden um --fk
-   verkleinert, so wird die Wurst dünner, ohne neu zu rendern; die Ecken bleiben rund, die Mitte bleibt leer. */
-.price-stage { --fk: 0.62; margin: 24px 0; }
-.price-stage::before { content: ''; position: absolute; z-index: 2; pointer-events: none; inset: calc(-45px * var(--fk));
-  border: calc(60px * var(--fk)) solid transparent; border-image: url('/fell/rose-fluffy-rahmen-breit.webp') 120 / calc(60px * var(--fk)) stretch; }
-@media (max-width: 640px) { .price-stage { margin: 24px 12px; } .price-stage::before { border-image-source: url('/fell/rose-fluffy-rahmen-hoch.webp'); } }
-/* Karte im Fellrahmen zart rosa statt reinweiß, passend zum Fell (TINT rose #f6d8e0 aus landing.tsx). */
+/* Open-Source-Karte zart rosa statt reinweiß (TINT rose #f6d8e0 aus landing.tsx). */
 .price-stage .plan { --line: #f0d6dd; background: #fdf5f7; border-color: #ecc9d2; box-shadow: 0 18px 40px -22px rgba(120, 30, 60, 0.28); }
 .price-stage .plan-incl { background: #f9e8ed; }
 .price-stage .btn.light { background: #fffafb; border-color: #efd3da; }
 /* AGPL-Abzeichen in der Karte: kräftiges Rosa wie das Fell, weiße Schrift, weißer Live-Punkt. */
 .price-stage .amt .beta { --b: 214 84 122; --b-ink: #fff; --b-bg1: #e2789a; --b-bg2: #c94e74; }
 .price-stage .amt .beta::before { background: #fff; }
+/* Installieren-Knopf in der Karte: Rosa wie das Abzeichen, alle 4,5 s ein Lichtstreif mit kurzem Leuchten (gleicher Takt wie .beta).
+   Ruhig-Modus und reduzierte Bewegung: steht still. */
+.price-stage .btn.dark { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(180deg, #e2789a, #c94e74);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 6px 16px -8px rgb(201 78 116 / 0.7); animation: btn-glow 4.5s ease-in-out 1.2s infinite; transition: transform 150ms, filter 150ms; }
+.price-stage .btn.dark:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.price-stage .btn.dark::after { content: ''; position: absolute; inset: -2px -40%; z-index: -1; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.35) 45%, rgb(255 255 255 / 0.7) 50%, rgb(255 255 255 / 0.35) 55%, transparent 65%);
+  transform: translateX(-100%); animation: beta-sheen 4.5s cubic-bezier(0.45, 0, 0.2, 1) 1.2s infinite; }
+@keyframes btn-glow { 0%, 60%, 100% { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 6px 16px -8px rgb(201 78 116 / 0.7); }
+  72% { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 0 0 4px rgb(214 84 122 / 0.18), 0 8px 22px -6px rgb(201 78 116 / 0.8); } }
+@media (prefers-reduced-motion: reduce) { .price-stage .btn.dark, .price-stage .btn.dark::after { animation: none; } }
+:root[data-motion='calm'] .price-stage .btn.dark, :root[data-motion='calm'] .price-stage .btn.dark::after { animation: none; }
 .plans.one .plan { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 0; }
 .plan-main { display: flex; flex-direction: column; padding: 28px 28px 24px; }
 .plan-main .btn { margin-top: auto; }
