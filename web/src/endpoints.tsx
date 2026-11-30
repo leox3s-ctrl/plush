@@ -19,7 +19,7 @@ export function EndpointForm({ s, preset, ep, onDone, onCancel }: { s: State; pr
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   /* Modelle des Anbieters zum Anklicken (OpenCode-Liste oder GET /models). */
-  const [avail, setAvail] = useState<{ id: string; name?: string; free?: boolean }[] | 'run' | null>(null);
+  const [avail, setAvail] = useState<{ id: string; name?: string }[] | 'run' | null>(null);
   const [filter, setFilter] = useState('');
   const tail = ep ? s.settings.endpointKeys?.[ep.id] : '';
   const picked = models.split(/[\s,]+/).filter(Boolean);
@@ -27,7 +27,7 @@ export function EndpointForm({ s, preset, ep, onDone, onCancel }: { s: State; pr
   const load = () => {
     if (api === 'openai' && !url.trim()) return toast(t('Trag die Adresse des Anbieters ein.'));
     setAvail('run');
-    call<{ models: { id: string; name?: string; free?: boolean }[] }>('POST', '/provider/models', { api, baseUrl: url, key, id: ep?.id })
+    call<{ models: { id: string; name?: string }[] }>('POST', '/provider/models', { api, baseUrl: url, key, id: ep?.id })
       .then((r) => setAvail(r.models), (er) => { setAvail(null); toast(er.message); });
   };
   useEffect(() => { if (api === 'opencode') load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -61,7 +61,7 @@ export function EndpointForm({ s, preset, ep, onDone, onCancel }: { s: State; pr
           <div className="pv-chips">
             {shownList.slice(0, 80).map((m) => (
               <button type="button" key={m.id} className={'pv-chip' + (picked.includes(m.id) ? ' on' : '')} aria-pressed={picked.includes(m.id)} title={m.name ?? m.id} onClick={() => toggle(m.id)}>
-                {picked.includes(m.id) && <Icon n="check" size={12} />}<span className="mono">{m.id}</span>{m.free && <em>{t('kostenlos')}</em>}
+                {picked.includes(m.id) && <Icon n="check" size={12} />}<span className="mono">{m.id}</span>
               </button>
             ))}
             {!shownList.length && <span className="mut small">{t('Keine Modelle gefunden.')}</span>}

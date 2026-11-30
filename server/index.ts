@@ -974,7 +974,7 @@ async function fillRoutes(e: Endpoint): Promise<string | null> {
 api.post('/provider/models', async (c) => {
   const b = await c.req.json().catch(() => ({}));
   try {
-    if (b.api === 'opencode') return c.json({ models: (await opencodeModels()).map(({ id, name, free }) => ({ id, name, free })) });
+    if (b.api === 'opencode') return c.json({ models: (await opencodeModels()).map(({ id, name }) => ({ id, name })) });
     if (b.api !== 'openai') return c.json({ error: tr('Für diese Schnittstelle kann Plush keine Modelle laden. Trag sie selbst ein.') }, 400);
     let url: URL; try { url = new URL(String(b.baseUrl ?? '')); } catch { return c.json({ error: tr('Bitte gib die Adresse vollständig an, mit https:// am Anfang.') }, 400); }
     if (apiKeyOnly && PRIVATE_HOST.test(url.hostname)) return c.json({ error: tr('Adressen im eigenen Netz (localhost, 192.168 …) gehen auf diesem Server nicht.') }, 400);

@@ -1,6 +1,6 @@
 /**
  * Übersetzer zwischen der Claude-Schnittstelle (/v1/messages, die Claude Code spricht) und den Schnittstellen anderer
- * Anbieter: OpenAI Chat Completions und OpenAI Responses. So laufen Modelle wie die kostenlosen von OpenCode Zen, GPT oder
+ * Anbieter: OpenAI Chat Completions und OpenAI Responses. So laufen Modelle von OpenCode Zen, GPT oder
  * DeepSeek mit allen Werkzeugen der Agenten, ohne eine zweite Agenten-Maschine.
  *
  * Claude Code bekommt als ANTHROPIC_BASE_URL http://127.0.0.1:<port>/llm/<anbieter> und als Schlüssel LLM_TOKEN.
@@ -28,8 +28,9 @@ export function routeOf(ep: Endpoint, model: string): EndpointRoute {
 }
 
 /* ---------------- Modell-Listen ---------------- */
-export type ModelInfo = { id: string; name?: string; free?: boolean; route?: EndpointRoute };
-/** Modelle eines OpenCode-Kontos: nur Text-Modelle mit Werkzeugen über eine Schnittstelle, die wir übersetzen können. */
+export type ModelInfo = { id: string; name?: string; route?: EndpointRoute };
+/** Modelle eines OpenCode-Kontos: nur Text-Modelle mit Werkzeugen über eine Schnittstelle, die wir übersetzen können.
+ * Ohne die kostenlosen: Die gibt OpenCode nur in seinem eigenen Programm frei, andere bekommen 400. */
 export async function opencodeModels(): Promise<ModelInfo[]> {
   const r = await fetch('https://opencode.ai/zen/v1/models', { headers: UA, signal: AbortSignal.timeout(15_000) });
   if (!r.ok) throw new Error(`OpenCode antwortet mit ${r.status}.`);
@@ -42,9 +43,10 @@ export async function opencodeModels(): Promise<ModelInfo[]> {
       ?? (['messages', 'chat-completions', 'responses'] as const).find((k) => api[k]?.base_url);
     if (!pick) continue;
     const free = m?.cost?.text?.input?.price === 0 && m?.cost?.text?.output?.price === 0;
-    out.push({ id: m.id, name: m.name, free, route: { api: pick === 'chat-completions' ? 'chat' : pick, base: String(api[pick].base_url).replace(/\/+$/, '') } });
+    if (free) continue;
+    out.push({ id: m.id, name: m.name, route: { api: pick === 'chat-completions' ? 'chat' : pick, base: String(api[pick].base_url).replace(/\/+$/, '') } });
   }
-  return out.sort((a, b) => Number(!!b.free) - Number(!!a.free));
+  return out.sort((a, b) => a.id.localeCompare(b.id));
 }
 /** Modelle einer OpenAI-kompatiblen Schnittstelle (GET /models). */
 export async function openaiModels(base: string, key?: string): Promise<ModelInfo[]> {
