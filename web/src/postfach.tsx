@@ -309,7 +309,7 @@ function Calm({ s, cleared, boxRef }: { s: State; cleared: boolean; boxRef: Reac
   const mode = s.settings.mode;
   return (
     <div ref={boxRef} className={'ib-calm pf-calm' + (cleared ? ' cleared' : '')}>
-      <div className="ib-crew">{crew.map((a, i) => <span key={a.id} title={a.name} style={cssVars({ '--i': i })}><Bot color={a.color} seed={a.id} size={34} /></span>)}</div>
+      <div className="ib-crew">{crew.map((a, i) => <span key={a.id} title={a.name} style={cssVars({ '--i': i })}><Bot color={a.color} seed={a.id} size={44} /></span>)}</div>
       <b className="ib-head">
         <span className="ib-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} /></svg></span>
         {cleared ? t('Alles erledigt.') : t('Postfach ist leer')}

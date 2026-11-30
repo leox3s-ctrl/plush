@@ -2,7 +2,7 @@
    Nur die gemeinsamen Variablen (--fg, --line …), die in der breiten Ansicht auf die G2-Werte zeigen. */
 
 .pf { display: grid; grid-template-columns: minmax(340px, 480px) minmax(0, 1fr); gap: 0; height: calc(100dvh - 68px); min-height: 420px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--card); }
-.pf.pf-empty { display: grid; place-items: center; background: none; border: 0; }
+.pf.pf-empty { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 0 24px; background: none; border: 0; }
 .pf.pf-narrow { display: block; height: auto; border: 0; background: none; border-radius: 0; overflow: visible; }
 
 /* ---------- Liste ---------- */
@@ -62,7 +62,9 @@
 .pf-result p { width: 100%; margin: 2px 0 0; color: var(--fg2); font-size: 14px; }
 .pf-chat { align-self: flex-start; }
 .pf-calm { max-width: 520px; margin: 8vh auto 0; }
-.pf-empty .pf-calm { margin: 0 auto; }
+.pf-empty .pf-calm { width: 100%; max-width: 600px; margin: 0 auto; padding: 52px 32px 32px; gap: 10px; }
+.pf-empty .pf-calm .ib-head { font-size: 22px; }
+.pf-empty .pf-calm > p { font-size: 15px; }
 
 /* ---------- Pop-ups ---------- */
 .pf-pops { position: fixed; right: 18px; bottom: 18px; z-index: 85; display: flex; flex-direction: column-reverse; gap: 10px; width: min(380px, calc(100vw - 24px)); pointer-events: none; }
