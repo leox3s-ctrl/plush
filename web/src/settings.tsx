@@ -169,7 +169,7 @@ export function WorkspaceMenu({ s, close, part }: { s: State; close: () => void;
       </div>}
       <div className="wsm-group">
         {/* Breit: alles Weitere liegt in einem Fenster, den Einstellungen (früher „Verwaltung“). */}
-        {item('gear', t('Einstellungen'), () => to(slim ? 'settings' : 'settings/team'), upd ? <><small>{t('Update da')}</small><i className="dot upd" title={t('Neue Plush-Version verfügbar')} /></> : slim ? undefined : <small>{t('Agenten, Modelle, Regeln …')}</small>)}
+        {item('gear', t('Einstellungen'), () => to(slim ? 'settings' : 'settings/team'), upd ? <><small>{t('Update da')}</small><i className="dot upd" title={t('Neue Plush-Version verfügbar')} /></> : slim ? undefined : <small>{t('Modelle, Regeln, Profil …')}</small>)}
         {item('user', t('Mitglieder'), () => to('mitglieder'), s.members.length ? <span className="wsm-faces">{s.members.slice(0, 3).map((m) => <Face key={m.id} m={m} size={18} />)}{s.members.length > 3 && <small>+{s.members.length - 3}</small>}</span> : undefined)}
         {item('plug', t('Verbindungen'), () => to('connections'), <>{s.connectors.some((c) => (c.status ?? 'ready') !== 'ready') ? <i className="dot warn" title={t('Eine Verbindung braucht eine Anmeldung')} /> : null}{s.connectors.length ? <small>{s.connectors.length}</small> : null}</>)}
         {item('clock', t('Automationen'), () => to('routines'), s.routines.some((r) => r.enabled) ? <small>{t('{n} aktiv', { n: s.routines.filter((r) => r.enabled).length })}</small> : undefined)}

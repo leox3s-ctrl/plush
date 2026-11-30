@@ -49,7 +49,7 @@ const en: Dict = {
   "Läufe heute": "runs today",
   "Kosten heute": "cost today",
   "API-Wert heute": "API value today",
-  "Agenten, Modelle, Regeln …": "Agents, models, rules …",
+  "Modelle, Regeln, Profil …": "Models, rules, profile …",
   "Mitglieder": "Members",
   "Verbindungen": "Connections",
   "Eine Verbindung braucht eine Anmeldung": "A connection needs you to sign in",

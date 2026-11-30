@@ -4,7 +4,6 @@ import type { Dict } from "../core";
 const en: Dict = {
   'Team': 'Team',
   'Allgemein': 'General',
-  'Agenten': 'Agents',
   'Gruppenchats': 'Group chats',
   'Modelle': 'Models',
   'Regeln': 'Rules',
@@ -50,7 +49,6 @@ const en: Dict = {
   'Agenten mit Rollen miteinander reden lassen': 'Let agents with roles talk to each other',
   '{name} ansehen und bearbeiten': 'View and edit {name}',
   'Werkzeuge, Freiraum, Modell, E-Mail, Tresor': 'Tools, Autonomy, model, email, Vault',
-  'Agenten ansehen und bearbeiten': 'View and edit agents',
   'Rechner von {name}': "{name}'s computer",
   'Live zusehen oder eingreifen': 'Watch live or step in',
   'Einrichtung wiederholen': 'Redo setup',

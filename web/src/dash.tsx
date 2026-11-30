@@ -4,11 +4,11 @@ import { softDelete, usePending } from './softdel';
 import { Bot, Icon, SearchField, matches } from './ui';
 import { go, act, agentName, toast } from './bus';
 import { openTask } from './task';
-import { lookOf, nowOf, StateTag, toolsOf, approveNow, modelName, shortRole } from './shell';
+import { approveNow } from './shell';
 import { useNarrow } from './home';
 import { t, tn, locale } from './i18n';
 
-/* Seiten in der Verwaltung: Agenten, Aufgaben, Aktivität, Gruppenchats. Alles Tabellen im selben Raster. */
+/* Seiten in der Verwaltung: Aufgaben, Aktivität, Gruppenchats. Alles Tabellen im selben Raster. */
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
 const RUN: Record<RunT['status'], { label: string; icon: string; tone: string }> = {
@@ -29,57 +29,7 @@ function Head({ h, p, children }: { h: string; p?: ReactNode; children?: ReactNo
 function MHead({ h, p, children }: { h: string; p?: ReactNode; children?: ReactNode }) {
   return <div className="m-tasks-head"><div className="grow"><h1>{h}</h1>{p && <p>{p}</p>}</div>{children}</div>;
 }
-const agentLook = (look: string) => (look === 'running' ? 'running' : look === 'waiting' ? 'waiting' : 'idle') as 'running' | 'waiting' | 'idle';
 
-
-/* ---------------- Agenten ---------------- */
-export function AgentsPage({ s }: { s: State }) {
-  const narrow = useNarrow();
-  const list = [...s.agents].sort((x, y) => Number(!!y.isChief) - Number(!!x.isChief));
-  if (narrow) return (
-    <div className="m-tasks">
-      <MHead h={t('Agenten')} p={tn(list.length, '{n} Agent', '{n} Agenten')}><button className="m-ib" onClick={() => go('hire')} aria-label={t('Agent einstellen')}><Icon n="plus" size={21} /></button></MHead>
-      <div className="m-group m-tasks-first">
-        {list.map((a) => {
-          const look = lookOf(s, a);
-          return (
-            <button key={a.id} className="m-grow m-task" onClick={() => go('a/' + a.id)}>
-              <Bot color={a.color} seed={a.id} status={agentLook(look)} size={32} />
-              <span className="m-grow-t">
-                <b>{a.name}</b>
-                <small className={look === 'running' ? 'live' : look === 'waiting' ? 'warn' : look === 'error' ? 'bad' : ''}>{look === 'idle' ? (a.isChief ? t('bereit, verteilt deine Aufträge') : shortRole(a) ? t('bereit · {role}', { role: shortRole(a) }) : t('bereit')) : nowOf(s, a, look)}</small>
-                <small>{modelName(s, a.model)}{toolsOf(s, a).length ? ' · ' + toolsOf(s, a).join(' · ') : ''}</small>
-              </span>
-              <Icon n="chev" size={14} />
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-  return (
-    <div className="au-page">
-      <Head h={t('Agenten')} p={tn(list.length, '{n} Agent · Modell und Werkzeuge stellst du pro Agent ein', '{n} Agenten · Modell und Werkzeuge stellst du pro Agent ein')}>
-        <button className="au-btn" onClick={() => go('hire')}><Icon n="plus" size={14} />{t('Agent einstellen')}</button>
-      </Head>
-      <table className="au-table big">
-        <thead><tr><th style={{ width: '28%' }}>{t('Agent')}</th><th style={{ width: '14%' }}>{t('Zustand')}</th><th>{t('Jetzt')}</th><th style={{ width: '13%' }}>{t('Modell')}</th><th style={{ width: '18%' }}>{t('Werkzeuge')}</th></tr></thead>
-        <tbody>{list.map((a) => {
-          const look = lookOf(s, a);
-          return (
-            <tr key={a.id} onClick={() => go('a/' + a.id)}>
-              <td><span className="au-who lg"><Bot color={a.color} seed={a.id} status={look === 'running' ? 'running' : look === 'waiting' ? 'waiting' : 'idle'} size={24} /><b>{a.name}</b><small>{a.isChief ? t('Koordination') : shortRole(a)}</small></span></td>
-              <td><StateTag look={look} /></td>
-              <td className="ell">{look === 'idle' ? t('Wartet auf einen Auftrag') : nowOf(s, a, look)}</td>
-              <td className="num">{modelName(s, a.model)}</td>
-              <td className="ell dim">{toolsOf(s, a).join(' · ') || '–'}</td>
-            </tr>
-          );
-        })}</tbody>
-      </table>
-    </div>
-  );
-}
 
 /* ---------------- Aufgaben ---------------- */
 /** Eine Aufgabe = ein Gespräch, das über „Neue Aufgabe“ entstanden ist. Chats, Automationen und Postfach-Läufe stehen unter „Läufe & Statistik“. */

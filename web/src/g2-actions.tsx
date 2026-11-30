@@ -15,7 +15,7 @@ import { t } from './i18n';
 /** Bereiche des Einstellungen-Fensters (Adresse weiter #/verwaltung/…), in der Reihenfolge der Unterleiste.
     Was schon im Plush-Menü oben links steht (Mitglieder, Verbindungen, Tresor, Tastenkürzel), fehlt hier absichtlich. */
 export const VW: { g: string; items: [string, string, string][] }[] = [
-  { g: t('Team'), items: [['allgemein', 'board', t('Allgemein')], ['agenten', 'smile', t('Agenten')], ['gruppen', 'chat', t('Gruppenchats')], ['modelle', 'cpu', t('Modelle')]] },
+  { g: t('Team'), items: [['allgemein', 'board', t('Allgemein')], ['gruppen', 'chat', t('Gruppenchats')], ['modelle', 'cpu', t('Modelle')]] },
   { g: t('Regeln'), items: [['freiraum', 'shield', t('Freiraum')], ['benachrichtigungen', 'bell', t('Benachrichtigungen')], ['daten', 'runs', t('Daten & Nutzung')]] },
   { g: t('Für mich'), items: [['profil', 'user', t('Profil')], ['darstellung', 'sun', t('Darstellung')], ...(inDesktop || inIOS ? [['desktop', 'cloud', inIOS ? t('iPhone-App') : t('Mac-App')] as [string, string, string]] : []), ...(!inIOS ? [['handy', 'phone', t('Handy verbinden')] as [string, string, string]] : []), ['claude', 'link', t('Claude verbinden')]] },
 ];
@@ -39,7 +39,6 @@ export function legacyRoute(route: string, arg?: string): [string, string?] | nu
     case 'runs': return ['laeufe', arg];
     case 'routines': return ['automationen'];
     case 'brain': return ['wissen'];
-    case 'agents': return ['agenten'];
     case 'groups': return ['gruppen'];
     case 'mitglieder': return ['mitglieder'];
     case 'connections': return ['verbindungen', arg];
@@ -95,8 +94,7 @@ export function actionGroups(s: State, o: { agent?: AgentT; chats?: boolean } = 
   out.push({ title: t('Team'), items: [
     { id: 'hire', icon: 'plus', label: t('Agent einstellen'), sub: t('Aus einer Vorlage oder als eigene Stelle'), run: () => go('hire') },
     { id: 'group', icon: 'chat', label: t('Gruppenchat starten'), sub: t('Agenten mit Rollen miteinander reden lassen'), run: () => go('g/new') },
-    a ? { id: 'agent', icon: 'user', label: t('{name} ansehen und bearbeiten', { name: a.name }), sub: t('Werkzeuge, Freiraum, Modell, E-Mail, Tresor'), run: () => go(`a/${a.id}/setup`) }
-      : { id: 'agent', icon: 'user', label: t('Agenten ansehen und bearbeiten'), sub: t('Werkzeuge, Freiraum, Modell, E-Mail, Tresor'), run: () => vw('agenten') },
+    ...(a ? [{ id: 'agent', icon: 'user', label: t('{name} ansehen und bearbeiten', { name: a.name }), sub: t('Werkzeuge, Freiraum, Modell, E-Mail, Tresor'), run: () => go(`a/${a.id}/setup`) }] : []),
     ...screens.map((x) => ({ id: 'scr:' + x.id, icon: 'laptop', label: t('Rechner von {name}', { name: x.name }), sub: t('Live zusehen oder eingreifen'), run: () => go(`a/${x.id}/screen`) })),
     { id: 'setup', icon: 'shuffle', label: t('Einrichtung wiederholen'), sub: t('Business, Vorschläge und Einstellungen'), run: () => restartSetup(s) },
   ] });

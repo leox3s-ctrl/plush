@@ -195,7 +195,7 @@ function TeamLine({ s }: { s: State }) {
   return (
     <p className="g2-greet-sub">
       {shown.map(([id, t, to], i) => <Fragment key={id}>{i > 0 && ' · '}<button onClick={() => go(to)}>{t}</button></Fragment>)}
-      {parts.length > 3 && <> · <button onClick={() => vw('agenten')}>+{parts.length - 3}</button></>}
+      {parts.length > 3 && <> · <button onClick={() => vw('aufgaben')}>+{parts.length - 3}</button></>}
     </p>
   );
 }

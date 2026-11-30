@@ -32,7 +32,7 @@ import { inIOS } from './desktop';
 import { useNativeSync } from './native-sync';
 import { Setup, useSetupNeeded, restartSetup } from './onboarding';
 import { Home, useNarrow, NARROW } from './home';
-import { AgentsPage, TasksPage, ActivityPage, GroupsPage } from './dash';
+import { TasksPage, ActivityPage, GroupsPage } from './dash';
 import { softDelete, usePending } from './softdel';
 import { MHome, MTeam, MAgentView, MGroupView, MPage, MTabs, tabOf, backOf, navKind, useSwipeBack, takeQuiet } from './g2-mobile';
 import { flushSync } from 'react-dom';
@@ -66,7 +66,7 @@ function useStoredFlag(key: string, def: boolean): [boolean, (v: boolean) => voi
   return [v, (n) => { setV(n); try { localStorage.setItem(key, n ? '1' : '0'); } catch {} }];
 }
 /** Seiten, die die App kennt; alles andere führt zu den Chats. */
-const KNOWN = new Set(['team', 'verwaltung', 'arbeit', 'home', 'agents', 'tasks', 'activity', 'groups', 'a', 'g', 'chats', 'inbox', 'routines', 'mitglieder', 'brain', 'runs', 'connections', 'settings', 'provider', 'freiraum', 'autopilot', 'vault']);
+const KNOWN = new Set(['team', 'verwaltung', 'arbeit', 'home', 'tasks', 'activity', 'groups', 'a', 'g', 'chats', 'inbox', 'routines', 'mitglieder', 'brain', 'runs', 'connections', 'settings', 'provider', 'freiraum', 'autopilot', 'vault']);
 const STATUS: Record<Status, string> = { running: t('arbeitet'), waiting: t('wartet auf dich'), idle: t('bereit') };
 const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose', 'clay', 'slate'];
 
@@ -187,7 +187,7 @@ export function App() {
   useEffect(() => { if (s && (!location.hash || location.hash === '#/')) location.replace(matchMedia(NARROW).matches ? '#/chats' : '#/home'); }, [!!s]);
   // Unbekannte Adressen (auch die frühere Werkstatt, #/werkstatt) und gelöschte Agenten oder Gruppen führen zu den Chats.
   const lost = !!s && !bare && !hiring && !grouping && (!KNOWN.has(route) || (route === 'a' && !agent) || (route === 'g' && !s.groups?.some((g) => g.id === arg)) || (route === 'arbeit' && !ARBEIT_IDS.has(arg ?? '')) || (managing && !VW_IDS.has(arg0 ?? '')));
-  useEffect(() => { if (lost) location.replace(managing ? '#/verwaltung/agenten' : route === 'arbeit' ? '#/arbeit/postfach' : '#/chats'); }, [lost]);
+  useEffect(() => { if (lost) location.replace(managing ? '#/verwaltung/allgemein' : route === 'arbeit' ? '#/arbeit/postfach' : '#/chats'); }, [lost]);
   // Die Chatliste gibt es nur schmal; im breiten Fenster führt #/chats zur Koordination (z. B. nach dem Drehen eines Tablets).
   useEffect(() => { if (s && !narrow && route === 'chats') location.replace('#/home'); }, [narrow, route, !!s]);
   if (!s) return <div className="boot"><AppMark size={52} /><p>{offline ? t('Der Server ist gerade nicht erreichbar. Plush verbindet sich automatisch neu.') : t('Plush startet …')}</p></div>;
@@ -200,7 +200,6 @@ export function App() {
   if (home) view = <Home s={s} menuOpen={wsm} onMenu={() => setWsm(!wsm)} />;
   else if (agent) view = <AgentView s={s} agent={agent} tab={sub === 'setup' ? 'setup' : sub === 'screen' && agent.tools.includes('computer') ? 'screen' : 'chat'} thread={sub && sub !== 'setup' && sub !== 'screen' ? sub : undefined} key={agent.id} />;
   else if (route === 'g' && s.groups?.some((g) => g.id === arg)) { const g = s.groups.find((x) => x.id === arg)!; view = <GroupView s={s} g={g} key={g.id} />; }
-  else if (route === 'agents') view = <AgentsPage s={s} />;
   else if (route === 'tasks') view = <TasksPage s={s} />;
   else if (route === 'activity') view = <ActivityPage s={s} />;
   else if (route === 'groups') view = <GroupsPage s={s} />;
@@ -300,7 +299,6 @@ function VwPage({ s, sec, arg, onKeys }: { s: State; sec: string; arg?: string; 
     case 'laeufe': return <Runs s={s} id={arg} key={arg ?? 'list'} />;
     case 'automationen': return <Routines s={s} />;
     case 'wissen': return <Brain s={s} id={arg} key={arg ?? 'list'} />;
-    case 'agenten': return <AgentsPage s={s} />;
     case 'gruppen': return <GroupsPage s={s} />;
     case 'mitglieder': return <Members s={s} />;
     case 'verbindungen': return <Connections s={s} focus={arg} />;
