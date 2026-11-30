@@ -19,6 +19,8 @@ const DEF: Phone = { on: false, to: '', mode: 'delay', delayMin: 10, maxPerHour:
 const phoneOf = (s: State): Phone => ({ ...DEF, ...(s.settings as { phone?: Phone }).phone });
 /** Twilio-Zugang komplett: SID, Token, Nummer und die Adresse, unter der Twilio diesen Server erreicht. */
 const twilioReady = (p: Phone) => !!p.sid && p.hasToken && !!p.from && !!p.base;
+/** Für die Kopfzeile „Kanäle“ in den Verbindungen: Twilio-Zugang vollständig? */
+export const phoneReady = (s: State) => twilioReady(phoneOf(s));
 const savePhone = (b: Record<string, unknown>, ok?: string) => call<Phone>('PATCH', '/settings/phone', b).then(() => { if (ok) toast(ok); return true; }, (e) => { toast(e.message); return false; });
 
 /** Link aus einer Einstellung zu dem, was erst eingerichtet werden muss: Verbindungen, Eintrag aufgeklappt. */

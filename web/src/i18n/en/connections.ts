@@ -103,6 +103,6 @@ const en: Dict = {
   'Entferne…': 'Removing…',
   'Wirklich?': 'Sure?',
   'Entfernen': 'Remove',
-  'Telegram & Anrufe': 'Telegram & calls',
+  'Kanäle': 'Channels',
 };
 export default en;

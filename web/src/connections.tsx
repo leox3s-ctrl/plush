@@ -3,7 +3,7 @@ import { call, type State, type ConnectorT, type CatalogT } from './api';
 import { Bot, Icon } from './ui';
 import { act, go, toast } from './bus';
 import { TelegramCard } from './telegram';
-import { PhoneCard } from './phone';
+import { PhoneCard, phoneReady } from './phone';
 import { MailForm } from './mailbox';
 import { LinkedInPanel } from './linkedin';
 import { t, tn } from './i18n';
@@ -122,6 +122,7 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
   // Telegram und Anrufe: keine Composio-Dienste, sondern eingebaute Wege zu dir (und zu deinem Team).
   const tg = !n || 'telegram chat bot messenger handy freigaben'.includes(n);
   const tel = !n || `twilio telefon anrufe anruf handy freigaben ${t('Anrufe über Twilio')}`.toLowerCase().includes(n);
+  const chanWaiting = (tg && !s.settings.hasTelegramToken ? 1 : 0) + (tel && !phoneReady(s) ? 1 : 0);
 
   useEffect(() => {
     if (!add) return;
@@ -185,6 +186,20 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
         </section>
       )}
 
+      {/* Kanäle: eingebaute Wege zu dir und deinem Team (Telegram, Anrufe), eigener Bereich vor dem Katalog. */}
+      {(tg || tel) && (
+        <section className="cx-block">
+          <div className="cx-sh">
+            <h2>{t('Kanäle')}<small>{Number(tg) + Number(tel)}</small></h2>
+            <span className={'cx-sh-note ' + (chanWaiting ? 'warn' : 'ok')}>{chanWaiting ? tn(chanWaiting, '{n} braucht noch Einrichtung', '{n} brauchen noch Einrichtung') : t('alle bereit')}</span>
+          </div>
+          <div className="cx-own-list">
+            {tg && <TelegramCard s={s} focus={focus === 'telegram'} />}
+            {tel && <PhoneCard s={s} focus={focus === 'telefon'} />}
+          </div>
+        </section>
+      )}
+
       <section className="cx-block">
         <div className="cx-sh">
           <h2>{t('Hinzufügen')}<small>{list.length}</small></h2>
@@ -204,16 +219,6 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
           <section className="cx-group" id="cx-setup">
             <h3 className="cx-gh"><span className={`cx-ghic c-${area(setup.cat)[0]}`}><Icon n={area(setup.cat)[1]} size={13} /></span>{t('{name} einrichten', { name: setup.name })}</h3>
             <Setup key={setup.id + setup.auth} entry={setup} done={created} cancel={() => setSetup(null)} />
-          </section>
-        )}
-
-        {(tg || tel) && (
-          <section className="cx-group">
-            <h3 className="cx-gh"><span className="cx-ghic c-sky"><Icon n="phone" size={13} /></span>{t('Telegram & Anrufe')}</h3>
-            <div className="cx-own-list">
-              {tg && <TelegramCard s={s} focus={focus === 'telegram'} />}
-              {tel && <PhoneCard s={s} focus={focus === 'telefon'} />}
-            </div>
           </section>
         )}
 

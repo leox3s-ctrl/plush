@@ -163,7 +163,7 @@ export const GUIDES: Entry[] = [
       need: ['Telegram auf dem Handy oder Rechner', 'Admin-Rechte in Plush'],
       steps: [
         { h: 'Bot anlegen', p: ['Schreib in Telegram @BotFather an und schick ihm /newbot. Er fragt nach einem Namen und einem Benutzernamen, der auf „bot“ endet. Danach bekommst du einen Token, der etwa so aussieht: 123456:ABC….'] },
-        { h: 'Token in Plush eintragen', p: ['In Plush auf Verbindungen, bei Telegram & Anrufe die Telegram-Karte öffnen, den Token eintragen und speichern. Dann „Chat über Telegram“ einschalten.'] },
+        { h: 'Token in Plush eintragen', p: ['In Plush auf Verbindungen, unter Kanäle die Telegram-Karte öffnen, den Token eintragen und speichern. Dann „Chat über Telegram“ einschalten.'] },
         { h: 'Dich selbst verbinden', p: ['Unter „Person verbinden“ erzeugt Plush einen Befehl. Such in Telegram deinen Bot und schick ihm genau diese Nachricht. Der Befehl gilt nur kurz und nur einmal. Für jede weitere Person erzeugst du einen neuen.', 'Nur verbundene Personen können dem Bot schreiben, alle anderen weist er ab.'] },
         { h: 'Freigaben aufs Handy', p: ['In der Telegram-Karte unter „Freigaben aufs Handy“ dem Bot schreiben und „Chat finden“. Dann unter Einstellungen → Benachrichtigungen „Freigaben per Telegram“ einschalten. Ja und Nein kommen dann direkt in Telegram. In Gruppen kann jedes Mitglied freigeben.'] },
       ],
@@ -181,7 +181,7 @@ export const GUIDES: Entry[] = [
       need: ['Telegram on your phone or computer', 'Admin rights in Plush'],
       steps: [
         { h: 'Create a bot', p: ['Message @BotFather in Telegram and send /newbot. It asks for a name and a username ending in “bot”. Then you get a token that looks like 123456:ABC….'] },
-        { h: 'Add the token in Plush', p: ['In Plush, open Connections, find the Telegram card under Telegram & calls, paste the token, and save. Then turn on “Chat via Telegram”.'] },
+        { h: 'Add the token in Plush', p: ['In Plush, open Connections, find the Telegram card under Channels, paste the token, and save. Then turn on “Chat via Telegram”.'] },
         { h: 'Connect yourself', p: ['Under “Connect a person”, Plush generates a command. Find your bot in Telegram and send it exactly that message. The command works only briefly and only once. Generate a new one for each person.', 'Only connected people can message the bot, everyone else is turned away.'] },
         { h: 'Approvals on your phone', p: ['In the Telegram card under “Approvals on your phone”, message the bot and click “Find chat”. Then turn on “Approvals via Telegram” under Settings → Notifications. Yes and no then come straight to Telegram. In groups, any member can approve.'] },
       ],
