@@ -22,7 +22,7 @@ command -v docker >/dev/null || { echo "computer-egress: docker fehlt, keine Spe
 
 # Create the network up front (same options as ensureNetwork() in server/computer.ts) so its subnet is known.
 if ! docker network inspect "$NET" >/dev/null 2>&1; then
-  docker network create --driver bridge -o com.docker.network.bridge.enable_icc=false "$NET" >/dev/null
+  docker network create --driver bridge -o com.docker.network.bridge.enable_icc=false -o com.docker.network.bridge.name=tw-computers "$NET" >/dev/null
 fi
 SUBNETS="$(docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' "$NET")"
 
