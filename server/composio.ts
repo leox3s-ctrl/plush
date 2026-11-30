@@ -2,8 +2,9 @@
  * Services via Composio (composio.dev): Google without our own Google client (GOOGLE_CLIENT_ID) and every service
  * for which you would otherwise have to create your own OAuth app (Slack, Outlook, HubSpot …, see server/catalog.ts).
  *
- * Composio has its own verified apps for these services. Whoever runs Plush enters COMPOSIO_API_KEY once in
- * /etc/teamwerk.env; users click "Verbinden", sign in with the service and are done.
+ * Composio has its own verified apps for these services. Whoever runs Plush pastes their own Composio API key once
+ * under Connections (saved in secrets.json) or sets COMPOSIO_API_KEY in the environment; users click "Verbinden",
+ * sign in with the service and are done.
  * They see nothing of Composio.
  *
  * Flow: tile → POST /connectors → connection link from Composio → Google sign-in → back to
@@ -23,8 +24,29 @@ import { t } from './i18n/index.ts';
 
 const BASE = (process.env.COMPOSIO_BASE_URL || 'https://backend.composio.dev/api/v3.1').replace(/\/+$/, '');
 const TIMEOUT = 20_000;
-export const composioKey = () => process.env.COMPOSIO_API_KEY?.trim() || '';
+const envKey = () => process.env.COMPOSIO_API_KEY?.trim() || '';
+/** Key from the app (secrets.json) first, then the environment. */
+export const composioKey = () => secrets().composioKey?.trim() || envKey();
 export const composioConfigured = () => !!composioKey();
+/** For the settings: is Composio on, and where does the key come from ('app' can be changed in the UI, 'env' only on the server). */
+export function composioState(): { on: boolean; source?: 'app' | 'env'; tail?: string } {
+  const app = secrets().composioKey?.trim();
+  if (app) return { on: true, source: 'app', tail: '…' + app.slice(-4) };
+  return envKey() ? { on: true, source: 'env' } : { on: false };
+}
+/** Checks a key with Composio before it is saved. Returns an error sentence, or null if Composio accepts it. */
+export async function checkComposioKey(key: string): Promise<string | null> {
+  let r: Response;
+  try {
+    r = await fetch(`${BASE}/auth_configs?limit=1`, { signal: AbortSignal.timeout(TIMEOUT), headers: { 'x-api-key': key, accept: 'application/json' } });
+  } catch { return t('Composio ist gerade nicht erreichbar. Versuch es gleich noch einmal.'); }
+  if (r.ok) return null;
+  if (r.status === 401 || r.status === 403) return t('Composio kennt diesen Schlüssel nicht. Kopier ihn bitte vollständig aus deinem Composio-Projekt (Settings → API Keys).');
+  console.error(`[composio] key check → ${r.status}`);
+  return t('Composio hat die Anfrage abgelehnt. Die Details stehen im Server-Log.');
+}
+/** After a key change: auth configs belong to the old Composio project, so forget them. */
+export function forgetComposioConfigs() { configs.clear(); }
 /** Old connection with its own app (created before Composio) whose service is now available via Composio: signs in through it. */
 export const composioReplaces = (con?: Connector) => con?.auth === 'app' && !!catalogEntry(con.catalogId ?? '')?.composio && composioConfigured();
 export const isComposio = (con?: Connector) => con?.auth === 'composio';
@@ -62,7 +84,7 @@ async function api(method: string, p: string, body?: unknown): Promise<any> {
   if (!r.ok) {
     console.error(`[composio] ${method} ${p.split('?')[0]} → ${r.status}`, JSON.stringify(j).slice(0, 500));
     throw new Error(r.status === 401 || r.status === 403
-      ? t('Composio lehnt den Schlüssel dieses Servers ab (COMPOSIO_API_KEY).')
+      ? t('Composio lehnt den Schlüssel ab. Trag unter Verbindungen einen neuen ein.')
       : t('Composio hat die Anfrage abgelehnt. Die Details stehen im Server-Log.'));
   }
   return j;

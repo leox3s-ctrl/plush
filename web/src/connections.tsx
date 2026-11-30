@@ -8,6 +8,7 @@ import { MailForm } from './mailbox';
 import { QuietSection } from './settings';
 import { LinkedInPanel } from './linkedin';
 import { t, tn } from './i18n';
+import { canAdmin } from './members';
 import './connections.css';
 
 const AUD = [['all', t('Alle')], ['business', t('Unternehmen')], ['creator', t('Creator')], ['life', t('Alltag')]] as const;
@@ -218,6 +219,8 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
             {AUD.map(([id, label]) => <button key={id} role="radio" aria-checked={aud === id} className={aud === id ? 'on' : ''} onClick={() => setAud(id)}>{label}</button>)}
           </div>
         </div>
+
+        <ComposioCard s={s} />
 
         {mailNew && (
           <section className="cx-group" id="cx-mailnew">
@@ -463,5 +466,56 @@ function Row({ s, c, open, toggle }: { s: State; c: ConnectorT; open: boolean; t
         </div>
       )}
     </div>
+  );
+}
+
+const COMPOSIO_KEYS = 'https://platform.composio.dev/';
+/** Composio: one free account, one key, and Gmail, Outlook, Slack and about 170 more become a one-click login.
+ *  Shown above the catalog while Composio is missing; once connected (in the app) it shrinks to one line. A key from the
+ *  server environment (shared server) is not shown here. */
+function ComposioCard({ s }: { s: State }) {
+  const st = s.settings.composio;
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [edit, setEdit] = useState(false);
+  if (!st || st.source === 'env' || !canAdmin(s)) return null;
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (!key.trim() || busy) return;
+    setBusy(true);
+    act(call('PATCH', '/settings', { composioKey: key.trim() })).then((r) => { if (r) { setKey(''); setEdit(false); toast(t('Composio ist verbunden. Gmail, Slack und die anderen Dienste gehen jetzt mit einem Klick.')); } }).finally(() => setBusy(false));
+  };
+  const drop = () => { if (confirm(t('Composio trennen? Dienste, die darüber verbunden sind, funktionieren dann nicht mehr.'))) act(call('PATCH', '/settings', { composioKey: '' })).then((r) => r && toast(t('Composio ist getrennt.'))); };
+  if (st.on && !edit) return (
+    <div className="card cx-mine cx-composio on">
+      <div className="cx-line">
+        <Glyph name="Composio" tone="violet" logo="composio" />
+        <span className="grow cx-name"><b>Composio</b><small className="faint">{t('Verbunden, Schlüssel {tail}. Darüber laufen die Ein-Klick-Anmeldungen.', { tail: st.tail ?? '' })}</small></span>
+        <button className="btn ghost sm" onClick={() => setEdit(true)}>{t('Schlüssel ändern')}</button>
+        <button className="btn ghost sm" onClick={drop}>{t('Trennen')}</button>
+      </div>
+    </div>
+  );
+  return (
+    <form className="card cx-composio" onSubmit={save}>
+      <div className="cx-composio-head">
+        <Glyph name="Composio" tone="violet" logo="composio" />
+        <div>
+          <b>{t('Gmail, Outlook, Slack und 170 weitere mit einem Klick')}</b>
+          <p className="faint">{t('Dafür verbindest du Plush einmal mit Composio. Das Konto ist kostenlos und gehört dir, Plush schickt nichts über uns.')}</p>
+        </div>
+      </div>
+      <ol className="cx-composio-steps">
+        <li>{t('Bei Composio kostenlos anmelden')} <a href={COMPOSIO_KEYS} target="_blank" rel="noopener">{t('composio.dev öffnen')}</a></li>
+        <li>{t('Im Projekt unter Settings → API Keys einen Schlüssel erstellen und kopieren')}</li>
+        <li>{t('Hier einfügen')}</li>
+      </ol>
+      <div className="cx-composio-row">
+        <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="ak_…" autoComplete="off" spellCheck={false} aria-label={t('Composio-Schlüssel')} />
+        <button className="btn dark" disabled={!key.trim() || busy} aria-busy={busy || undefined}>{busy ? t('Wird geprüft …') : t('Verbinden')}</button>
+        {edit && <button type="button" className="btn ghost" onClick={() => { setEdit(false); setKey(''); }}>{t('Abbrechen')}</button>}
+      </div>
+      <p className="faint cx-composio-note">{t('Der Schlüssel bleibt auf deinem Server. Zugriffe auf die Dienste laufen über Composio (USA).')}</p>
+    </form>
   );
 }

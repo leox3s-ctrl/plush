@@ -105,5 +105,22 @@ const en: Dict = {
   'Entfernen': 'Remove',
   'Kanäle': 'Channels',
   "Der Dienst nennt eine unsichere Anmeldeadresse (nur https ist erlaubt).": "The service names an unsafe sign-in address (only https is allowed).",
+  // Composio card
+  'Composio ist verbunden. Gmail, Slack und die anderen Dienste gehen jetzt mit einem Klick.': 'Composio is connected. Gmail, Slack and the other services now work with one click.',
+  'Composio trennen? Dienste, die darüber verbunden sind, funktionieren dann nicht mehr.': 'Disconnect Composio? Services connected through it will stop working.',
+  'Composio ist getrennt.': 'Composio is disconnected.',
+  'Verbunden, Schlüssel {tail}. Darüber laufen die Ein-Klick-Anmeldungen.': 'Connected, key {tail}. One-click sign-ins run through it.',
+  'Schlüssel ändern': 'Change key',
+  'Trennen': 'Disconnect',
+  'Gmail, Outlook, Slack und 170 weitere mit einem Klick': 'Gmail, Outlook, Slack and 170 more with one click',
+  'Dafür verbindest du Plush einmal mit Composio. Das Konto ist kostenlos und gehört dir, Plush schickt nichts über uns.': 'Connect Plush to Composio once. The account is free and yours; Plush sends nothing through us.',
+  'Bei Composio kostenlos anmelden': 'Sign up at Composio for free',
+  'composio.dev öffnen': 'Open composio.dev',
+  'Im Projekt unter Settings → API Keys einen Schlüssel erstellen und kopieren': 'In your project, create a key under Settings → API Keys and copy it',
+  'Hier einfügen': 'Paste it here',
+  'Composio-Schlüssel': 'Composio key',
+  'Wird geprüft …': 'Checking …',
+  'Verbinden': 'Connect',
+  'Der Schlüssel bleibt auf deinem Server. Zugriffe auf die Dienste laufen über Composio (USA).': 'The key stays on your server. Access to the services goes through Composio (USA).',
 };
 export default en;

@@ -39,7 +39,7 @@ export const suggestKey = (name: string) =>
 export type ProviderT = 'subscription' | 'token' | 'apikey' | 'custom';
 export type CustomT = { baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer' };
 export type EndpointT = { id: string; preset: string; name: string; baseUrl: string; models: string[]; auth: 'x-api-key' | 'bearer'; api?: 'anthropic' | 'openai' | 'opencode' };
-export type SettingsT = { workspace: string; /** Team picture (data: URL) for invitations, '' = none */ picture?: string; provider: ProviderT; apiKeyOnly?: boolean; /** Self-hosted (server/selfhost.ts) */ selfhost?: boolean; defaultModel: string; custom?: CustomT; endpoints?: EndpointT[]; endpointKeys?: Record<string, string>; mode: ModeT; rules: string; boxes: string[]; leads?: Record<string, string>; hasApiKey: boolean; apiKeyTail: string; hasToken: boolean; tokenTail: string; notify?: { telegram: boolean; chatId: string }; quiet?: { on: boolean; from: string; to: string }; hasTelegramToken?: boolean; telegramTokenTail?: string; telegramConflict?: number; telegramChat?: { on: boolean; links: TgLinkT[] }; agentMailDomain?: string; agentMailSuffix?: string };
+export type SettingsT = { workspace: string; /** Team picture (data: URL) for invitations, '' = none */ picture?: string; provider: ProviderT; apiKeyOnly?: boolean; /** Self-hosted (server/selfhost.ts) */ selfhost?: boolean; defaultModel: string; custom?: CustomT; endpoints?: EndpointT[]; endpointKeys?: Record<string, string>; mode: ModeT; rules: string; boxes: string[]; leads?: Record<string, string>; hasApiKey: boolean; apiKeyTail: string; hasToken: boolean; tokenTail: string; notify?: { telegram: boolean; chatId: string }; quiet?: { on: boolean; from: string; to: string }; hasTelegramToken?: boolean; telegramTokenTail?: string; telegramConflict?: number; telegramChat?: { on: boolean; links: TgLinkT[] }; agentMailDomain?: string; agentMailSuffix?: string; /** Composio: on, and whether the key was entered in the app or comes from the server environment. */ composio?: { on: boolean; source?: 'app' | 'env'; tail?: string } };
 export type TgLinkT = { chatId: string; name: string; username?: string; agentId: string; linkedAt: number; lastAt?: number };
 export type LogT = { id: string; ts: number; who: string; what: string };
 export type GroupMemberT = { agentId: string; role: string; brief: string };
@@ -112,6 +112,10 @@ function apply(ev: any) {
     const live = { ...state.live };
     if (now === undefined) delete live[ev.agentId]; else live[ev.agentId] = now;
     state = { ...state, live };
+  } else if (ev.type === 'reload') {
+    // Something changed that the whole state depends on (e.g. the Composio key → catalog): fetch it again.
+    void load().catch(() => {});
+    return;
   } else if (ev.type === 'reset') {
     state = { ...state, messages: state.messages.filter((m) => ev.groupId ? m.groupId !== ev.groupId : ev.threadId ? threadOf(m) !== ev.threadId : m.agentId !== ev.agentId || !!m.groupId) };
   } else return;

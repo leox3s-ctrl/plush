@@ -26,7 +26,7 @@ import { remove as removeComputer, status as computerStatus, stop as stopCompute
 import { handleUpgrade } from './vnc.ts';
 import { plan } from './onboarding.ts';
 import { saveVoice, MAX_VOICE_MS } from './voice.ts';
-import { startComposioLogin, finishComposioLogin, isComposioState, isComposio, composioReplaces, disconnectComposio, withComposio } from './composio.ts';
+import { startComposioLogin, finishComposioLogin, isComposioState, isComposio, composioReplaces, disconnectComposio, withComposio, composioState, checkComposioKey, forgetComposioConfigs } from './composio.ts';
 import { startLogin, finishLogin, setClient, forget, originOf, parseTokenHeader, clientMetadata } from './oauth.ts';
 import { parseSettings, testMail, setMailPassword, mailPassword, mailUrl, sender, mailAuth } from './mail.ts';
 import { parseCookieInput, connectSession, checkSession, applySettings, forgetSession, liSettings, LiError } from './linkedin.ts';
@@ -91,7 +91,7 @@ api.use('*', async (c, next) => {
 const publicSettings = () => {
   const s = secrets();
   return { ...db.settings, ...(apiKeyOnly ? { apiKeyOnly: true } : {}), ...(SELFHOST ? { selfhost: true } : {}), hasApiKey: !!s.anthropicKey, apiKeyTail: tail(s.anthropicKey), hasToken: !!s.oauthToken, tokenTail: tail(s.oauthToken),
-    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, endpointKeys: Object.fromEntries((db.settings.endpoints ?? []).map((e) => [e.id, tail(s.endpointKeys?.[e.id])])), agentMailDomain: agentMailDomain(), agentMailSuffix: agentMailSuffix() || undefined, phone: phonePublic(), picture: db.settings.picture ?? '' };
+    hasTelegramToken: !!s.telegramToken, telegramTokenTail: tail(s.telegramToken), telegramConflict: telegramConflict() || undefined, endpointKeys: Object.fromEntries((db.settings.endpoints ?? []).map((e) => [e.id, tail(s.endpointKeys?.[e.id])])), agentMailDomain: agentMailDomain(), agentMailSuffix: agentMailSuffix() || undefined, phone: phonePublic(), picture: db.settings.picture ?? '', composio: composioState() };
 };
 /** Webhook addresses are a secret that starts runs from outside: only admins see them (members still see the automation). */
 const publicRoutine = (r: Routine, admin = isAdmin()) => { if (admin) return r; const { token, ...rest } = r; return rest; };
@@ -937,6 +937,13 @@ api.patch('/settings', async (c) => {
     if (t && !tokenOk(t)) return bad(tr('Das sieht nicht wie ein Bot-Token aus. Du findest ihn in der Nachricht von @BotFather, er sieht so aus: 123456789:ABC…'));
     s.telegramToken = t || undefined; saveSecrets(s);
   }
+  // Composio: checked with Composio before saving. Afterwards the catalog changes, so every open window reloads its state.
+  let reloadCatalog = false;
+  if (b.composioKey !== undefined) {
+    const k = String(b.composioKey).replace(/\s+/g, '');
+    if (k) { const err = await checkComposioKey(k); if (err) return bad(err); }
+    if (k !== (s.composioKey ?? '')) { s.composioKey = k || undefined; saveSecrets(s); forgetComposioConfigs(); reloadCatalog = true; log('Du', k ? tr('verbindet Composio') : tr('trennt Composio')); }
+  }
   if (b.notify && typeof b.notify === 'object') {
     if (b.notify.telegram !== undefined) db.settings.notify.telegram = !!b.notify.telegram;
     if (b.notify.chatId !== undefined) db.settings.notify.chatId = String(b.notify.chatId).trim().slice(0, 40);
@@ -947,6 +954,7 @@ api.patch('/settings', async (c) => {
     db.settings.telegramChat.on = on;
   }
   pushSettings();
+  if (reloadCatalog) emit({ type: 'reload' });
   syncTelegram();
   ensureCommands();
   return c.json(publicSettings());

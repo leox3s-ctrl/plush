@@ -23,7 +23,7 @@ function aiPrompt() {
     `- ${t('Ohne Terminal geht es auch per Klick bei Hetzner direkt auf der Anleitungsseite, dafür reicht ein Hetzner-API-Token.')}`,
     `- ${t('Danach im Browser: erstes Konto anlegen (wird Admin), Claude verbinden mit dem Token aus „claude setup-token“ auf meinem eigenen Rechner oder mit einem API-Key von console.anthropic.com.')}`,
     `- ${t('Bedienen auf dem Server: sudo plush update | logs | restart | passwort <E-Mail>. Einstellungen stehen in /opt/plush/.env.')}`,
-    `- ${t('Optional: COMPOSIO_API_KEY für Apps, RESEND_API_KEY + AGENT_MAIL_DOMAIN + RESEND_WEBHOOK_SECRET für Agenten-Mail. Twilio für Anrufe wird in Plush selbst eingetragen.')}`,
+    `- ${t('Optional: RESEND_API_KEY + AGENT_MAIL_DOMAIN + RESEND_WEBHOOK_SECRET für Agenten-Mail. Composio (Apps wie Gmail und Slack) und Twilio (Anrufe) werden in Plush selbst unter Verbindungen eingetragen.')}`,
     '',
     t('So gehst du vor:'),
     `1. ${t('Frag mich zuerst, ob ich schon einen Server habe (und wie ich mich per SSH anmelde) oder einen Mac nutzen will. Wenn ich keinen Server habe, hilf mir, einen bei Hetzner anzulegen.')}`,

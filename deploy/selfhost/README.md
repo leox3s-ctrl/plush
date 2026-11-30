@@ -37,7 +37,7 @@ The guide lives at https://useplush.com/install (`web/src/site.tsx`).
 - **Agent mail:** your own Resend account, values `RESEND_API_KEY`, `AGENT_MAIL_DOMAIN`, `RESEND_WEBHOOK_SECRET` in `/opt/plush/.env`
   (install.sh creates them empty and passes them on to Plush). Unless all three are set, it stays off. Nothing goes through our Resend.
 - **Calls:** your own Twilio account, entered in Plush itself (Settings, "call me for approvals"). Only on a server, not on localhost.
-- **Apps:** your own `COMPOSIO_API_KEY`.
+- **Apps:** your own Composio account. The admin pastes the key in Plush under Connections (stored in `secrets.json`); `COMPOSIO_API_KEY` in `.env` still works as a fallback.
 
 ## One-time setup
 

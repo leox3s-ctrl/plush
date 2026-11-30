@@ -140,7 +140,9 @@ OneDrive, HubSpot, Salesforce, Instagram or Google Sheets (entries with `auth: '
 these entries are hidden.
 
 1. At [composio.dev](https://composio.dev), create an account and generate an API key in the project.
-2. Add it to `/etc/teamwerk.env`: `COMPOSIO_API_KEY=…`, then run `sudo systemctl restart teamwerk`.
+2. Paste it in Plush under Connections (box at the top, admins only). Plush checks it with Composio and stores it
+   in `data/secrets.json` (`composioKey`); no restart needed. Alternatively set `COMPOSIO_API_KEY` in the environment
+   (e.g. `/etc/teamwerk.env`); a key entered in the app wins.
 
 - If `GOOGLE_CLIENT_ID` is set, your own client wins. Composio is only used without it.
 - The key stays on the server. It only goes to Composio as a header, never to the browser or the agents.

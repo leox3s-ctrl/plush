@@ -20,5 +20,7 @@ const en: Dict = {
   'Composio war nicht erreichbar, der Zugriff ist dort noch nicht entfernt. Du kannst ihn unter myaccount.google.com/permissions selbst entziehen.': 'Composio couldn\'t be reached, so access hasn\'t been removed there yet. You can revoke it yourself at myaccount.google.com/permissions.',
   'Composio war nicht erreichbar, der Zugriff ist dort noch nicht entfernt. Du kannst ihn in den Kontoeinstellungen von {name} selbst entziehen.': 'Composio couldn\'t be reached, so access hasn\'t been removed there yet. You can revoke it yourself in your {name} account settings.',
   'Composio war nicht erreichbar, der Zugriff ist dort noch nicht entfernt. Du kannst ihn in den Kontoeinstellungen des Dienstes selbst entziehen.': 'Composio couldn\'t be reached, so access hasn\'t been removed there yet. You can revoke it yourself in the service\'s account settings.',
+  'Composio kennt diesen Schlüssel nicht. Kopier ihn bitte vollständig aus deinem Composio-Projekt (Settings → API Keys).': "Composio doesn't recognise this key. Copy it in full from your Composio project (Settings → API Keys).",
+  'Composio lehnt den Schlüssel ab. Trag unter Verbindungen einen neuen ein.': 'Composio rejects the key. Enter a new one under Connections.',
 };
 export default en;

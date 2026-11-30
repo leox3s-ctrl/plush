@@ -559,6 +559,8 @@ export type Secrets = {
   googleTokens?: Record<string, GoogleGrant>;
   /** Google services via Composio (server/composio.ts): fixed user ID of this installation and account ID per connection. */
   composioUser?: string; composioAccounts?: Record<string, string>;
+  /** Composio API key entered in the app (Connections). Wins over COMPOSIO_API_KEY from the environment. */
+  composioKey?: string;
   /** LinkedIn account: session cookie (li_at, JSESSIONID) per connection. Never goes to the UI. */
   linkedinCookies?: Record<string, LiSession>;
   /** Calls (server/calls.ts): Twilio auth token and the PIN you enter on the phone. */

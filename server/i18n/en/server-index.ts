@@ -169,5 +169,7 @@ const en: Dict = {
   'Öffne bitte den Einladungslink, den du bekommen hast, und registrier dich darüber.': 'Please open the invite link you received and sign up through it.',
   'Das Bild ließ sich nicht malen.': 'The picture could not be drawn.',
   "Zu viele Aufrufe. Versuch es in einer Minute noch einmal.": "Too many calls. Try again in a minute.",
+  'verbindet Composio': 'connects Composio',
+  'trennt Composio': 'disconnects Composio',
 };
 export default en;
