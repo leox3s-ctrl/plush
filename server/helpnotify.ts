@@ -15,7 +15,7 @@ const EVERY = 60_000;
 
 type Req = { id: number; created_at: string; name: string | null; email: string; topic: string | null; message: string; lang: string | null; page: string | null };
 
-const TOPICS: Record<string, string> = { frage: 'Frage zu Plush', einrichtung: 'Hilfe bei der Einrichtung', lizenz: 'Lizenz und Bezahlung', fehler: 'Etwas funktioniert nicht', sonstiges: 'Etwas anderes' };
+const TOPICS: Record<string, string> = { frage: 'Frage zu Plush', einrichtung: 'Hilfe bei der Einrichtung', fehler: 'Etwas funktioniert nicht', sonstiges: 'Etwas anderes' };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const oneLine = (s: string) => s.replace(/[\r\n]+/g, ' ').trim();
 

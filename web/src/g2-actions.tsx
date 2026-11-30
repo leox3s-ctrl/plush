@@ -23,9 +23,9 @@ export const VW: { g: string; items: [string, string, string][] }[] = [
 const VW_MENU = ['mitglieder', 'verbindungen', 'tresor'];
 /** Für die Suche im Einstellungen-Fenster: Menü-Bereiche tauchen nur als Treffer auf. */
 export const VW_EXTRA: [string, string, string][] = [['mitglieder', 'user', t('Mitglieder')], ['verbindungen', 'plug', t('Verbindungen')], ['tresor', 'lock', t('Tresor')]];
-/** Suchwörter pro Bereich: was darin steht, damit die Suche auch „Telegram“ oder „Lizenz“ findet. */
+/** Suchwörter pro Bereich: was darin steht, damit die Suche auch „Telegram“ oder „Updates“ findet. */
 export const VW_WORDS: Record<string, string> = {
-  allgemein: t('Firma Projekt Name Teambild Logo Lizenz Lizenzschlüssel Updates Version aktualisieren'),
+  allgemein: t('Firma Projekt Name Teambild Logo Updates Version aktualisieren'),
   gruppen: t('Gruppen Gruppenchat Teams Leitung'),
   modelle: t('Modell Anbieter Claude Abo API-Key Schlüssel Anthropic OpenAI OpenRouter Ollama Endpunkt'),
   freiraum: t('Freiraum Autonomie Freigabe erlauben Regeln Prüfer automatisch'),

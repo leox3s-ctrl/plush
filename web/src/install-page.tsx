@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ProviderLogo } from './provider-logo';
 import { t } from './i18n';
-import { Cmd, INSTALL_CMD, INSTALL_CMD_MAC, Plushie } from './site';
+import { Cmd, INSTALL_CMD, INSTALL_CMD_MAC, Plushie, REPO } from './site';
 import { GUIDES, guideTitle } from './guides';
 import { HetznerSetup } from './hetzner';
 
@@ -14,21 +14,21 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || doc
 /** Prompt für ChatGPT, Claude & Co.: genug Wissen, um durch die Installation zu führen, und klare Grenzen. */
 function aiPrompt() {
   return [
-    t('Hilf mir, Plush selbst zu hosten (Anleitung: https://useplush.com/install). Plush ist ein KI-Team, das auf meinem eigenen Server oder Mac läuft.'),
+    t('Hilf mir, Plush selbst zu hosten (Anleitung: https://useplush.com/install). Plush ist ein KI-Team, das auf meinem eigenen Server oder Mac läuft. Es ist Open Source (AGPL-3.0) und kostenlos, der Code liegt auf {repo}.', { repo: REPO }),
     '',
     t('Was du wissen musst:'),
     `- ${t('Server mit Ubuntu 24.04 oder Debian 12, mindestens 2 Kerne und 4 GB RAM:')} ${INSTALL_CMD}`,
     `- ${t('Mac mit Docker Desktop:')} ${INSTALL_CMD_MAC}`,
     `- ${t('Das Skript installiert Docker, fragt nach der Adresse (ohne eigene Domain gibt es eine <IP>.sslip.io-Adresse) und startet Plush mit HTTPS.')}`,
     `- ${t('Ohne Terminal geht es auch per Klick bei Hetzner direkt auf der Anleitungsseite, dafür reicht ein Hetzner-API-Token.')}`,
-    `- ${t('Danach im Browser: erstes Konto anlegen (wird Admin), Lizenzschlüssel eintragen (kaufen auf https://useplush.com/license), Claude verbinden mit dem Token aus „claude setup-token“ auf meinem eigenen Rechner oder mit einem API-Key von console.anthropic.com.')}`,
+    `- ${t('Danach im Browser: erstes Konto anlegen (wird Admin), Claude verbinden mit dem Token aus „claude setup-token“ auf meinem eigenen Rechner oder mit einem API-Key von console.anthropic.com.')}`,
     `- ${t('Bedienen auf dem Server: sudo plush update | logs | restart | passwort <E-Mail>. Einstellungen stehen in /opt/plush/.env.')}`,
     `- ${t('Optional: COMPOSIO_API_KEY für Apps, RESEND_API_KEY + AGENT_MAIL_DOMAIN + RESEND_WEBHOOK_SECRET für Agenten-Mail. Twilio für Anrufe wird in Plush selbst eingetragen.')}`,
     '',
     t('So gehst du vor:'),
     `1. ${t('Frag mich zuerst, ob ich schon einen Server habe (und wie ich mich per SSH anmelde) oder einen Mac nutzen will. Wenn ich keinen Server habe, hilf mir, einen bei Hetzner anzulegen.')}`,
     `2. ${t('Führ mich Schritt für Schritt durch, ein Befehl nach dem anderen, und warte jeweils auf meine Rückmeldung. Wenn du selbst Befehle ausführen kannst, frag mich vor jedem Befehl auf meinem Server.')}`,
-    `3. ${t('Frag mich nie nach Passwörtern. Lizenzschlüssel und Tokens trage ich selbst in Plush ein.')}`,
+    `3. ${t('Frag mich nie nach Passwörtern. Tokens und API-Keys trage ich selbst in Plush ein.')}`,
     `4. ${t('Wenn etwas hakt, lass dir die Ausgabe von „sudo plush logs“ zeigen.')}`,
   ].join('\n');
 }
@@ -141,7 +141,7 @@ export function InstallPage() {
     if (calm() || !('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('in')); return; }
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
     els.forEach((e) => io.observe(e));
-    // Link mit Anker (#paths, #update-year …; alte deutsche lenkt landing.tsx vorher um): Karte aufklappen und hinscrollen.
+    // Link mit Anker (#paths, #open-source …; alte deutsche lenkt landing.tsx vorher um): Karte aufklappen und hinscrollen.
     const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
     if (target) { target.classList.add('in'); if (target instanceof HTMLDetailsElement) target.open = true; // sofort statt weich: scroll-behavior: smooth bricht den Sprung beim Seitenwechsel sonst oft ab; nach Schriften nochmal nachziehen.
       const jump = () => target.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -156,7 +156,7 @@ export function InstallPage() {
         <div className="ip-hero-copy">
           <p className="kicker ip-rise" style={{ '--i': 0 } as CSSProperties}>{t('Anleitung')}</p>
           <h1 className="ip-rise" style={{ '--i': 1 } as CSSProperties}>{t('Plush installieren')}<br /><em>{t('in 15 Minuten.')}</em></h1>
-          <p className="lede ip-rise" style={{ '--i': 2 } as CSSProperties}>{t('Plush läuft bei dir, nicht bei uns: auf einem eigenen Server, der rund um die Uhr läuft, oder auf deinem Mac. Deine Daten und dein Claude-Abo bleiben dort.')}</p>
+          <p className="lede ip-rise" style={{ '--i': 2 } as CSSProperties}>{t('Plush ist Open Source und kostenlos. Es läuft bei dir, nicht bei uns: auf einem eigenen Server, der rund um die Uhr läuft, oder auf deinem Mac. Deine Daten und dein Claude-Abo bleiben dort.')}</p>
           <div className="cta ip-rise" style={{ '--i': 3 } as CSSProperties}>
             <AiButton big />
             <a className="btn light" href="#paths">{t('Selbst Schritt für Schritt')}</a>
@@ -170,9 +170,9 @@ export function InstallPage() {
         <Reveal className="sec-head"><p className="kicker">{t('So läuft’s')}</p><h2>{t('Drei Schritte, dann arbeitet dein Team')}</h2></Reveal>
         <ol className="ip-flow">
           {[
-            { c: 'amber', h: t('Lizenz holen'), p: t('Einmal 10 €, lebenslang. Der Schlüssel kommt sofort.'), a: <a href="/license">{t('Zur Lizenz')}</a> },
-            { c: 'sky', h: t('Installieren'), p: t('Per Klick bei Hetzner, mit einem Befehl auf deinem Server oder auf dem Mac.'), a: <a href="#paths">{t('Weg wählen')}</a> },
-            { c: 'mint', h: t('Einrichten'), p: t('Konto anlegen, Schlüssel eintragen, Claude verbinden. Plush schlägt dir passende Agenten vor.'), a: <a href="#setup">{t('Was dich erwartet')}</a> },
+            { c: 'amber', h: t('Server besorgen'), p: t('Ein kleiner Server ab etwa 5 € im Monat, zum Beispiel bei Hetzner. Oder einfach dein Mac.'), a: <a href="#paths">{t('Weg wählen')}</a> },
+            { c: 'sky', h: t('Installieren'), p: t('Per Klick bei Hetzner, mit einem Befehl auf deinem Server oder auf dem Mac. Kostenlos, der Code liegt offen.'), a: <a href={REPO} target="_blank" rel="noopener">{t('Code auf GitHub')}</a> },
+            { c: 'mint', h: t('Einrichten'), p: t('Konto anlegen, Claude verbinden. Plush schlägt dir passende Agenten vor.'), a: <a href="#setup">{t('Was dich erwartet')}</a> },
           ].map((s, i) => (
             <li key={s.h}><Reveal delay={i * 120} className="ip-flow-card">
               <span className="ip-flow-n">{i + 1}</span>
@@ -183,7 +183,7 @@ export function InstallPage() {
         </ol>
         <Reveal className="ip-need">
           <b>{t('Du brauchst:')}</b>
-          <span>{t('einen Lizenzschlüssel')}</span><span>{t('ein Claude-Abo (Pro oder Max) oder einen API-Key')}</span><span>{t('einen Server ab etwa 5 € im Monat oder einen Mac')}</span><span>{t('keine eigene Domain')}</span>
+          <span>{t('ein Claude-Abo (Pro oder Max) oder einen API-Key')}</span><span>{t('einen Server ab etwa 5 € im Monat oder einen Mac')}</span><span>{t('keine eigene Domain')}</span>
         </Reveal>
       </div></section>
 
@@ -232,7 +232,7 @@ export function InstallPage() {
           {[
             t('Die Adresse öffnen, die das Skript am Ende zeigt.'),
             t('Das erste Konto anlegen. Es bekommt Admin-Rechte. Weitere Leute lädst du später unter „Mitglieder“ ein.'),
-            t('Den Lizenzschlüssel eintragen.'),
+            t('Claude verbinden, so wie unten beschrieben.'),
             t('Die Einrichtung beantworten: Was macht dein Business, wobei soll das Team helfen? Daraus schlägt Plush passende Agenten vor.'),
           ].map((s, i) => <li key={s}><Reveal delay={i * 90}><span className="ip-dot">{i + 1}</span><p>{s}</p></Reveal></li>)}
         </ol>
@@ -283,12 +283,12 @@ export function InstallPage() {
             ['sudo plush logs', t('Protokoll ansehen, wenn etwas hakt')],
             ['sudo plush passwort name@firma.de', t('Passwort zurücksetzen (Plush verschickt keine Mails)')],
             ['sudo plush restart', t('Neu starten, z. B. nach Änderungen an /opt/plush/.env')],
-            ['sudo plush version <commit>', t('Auf eine bestimmte Version wechseln, z. B. zurück auf die letzte aus deinem Update-Jahr')],
+            ['sudo plush version <commit>', t('Auf eine bestimmte Version wechseln, z. B. zurück, wenn ein Update hakt')],
           ].map(([c, d], i) => <Reveal key={c} delay={i * 60} className="ip-cmd-card"><code>{c}</code><span>{d}</span></Reveal>)}
         </div>
         <Reveal><p className="note ip-sub">{t('Gibt es eine neue Version, zeigt Plush Admins oben einen Hinweis. Dort reicht ein Klick auf „Jetzt aktualisieren“, der Befehl ist nur der Weg von Hand.')}</p></Reveal>
         <Reveal className="ip-faq">
-          <details id="update-year"><summary>{t('Update-Jahr')}</summary><p>{t('Im Kauf ist ein Jahr Updates enthalten, gerechnet ab dem Kauf. Danach läuft deine Version unbefristet weiter, nur neue Versionen gibt es nicht mehr. Plush bietet sie dann nicht mehr an, und sudo plush update bleibt auf deiner Version. Mit einem neuen Schlüssel gibt es ein weiteres Jahr.')}</p></details>
+          <details id="open-source"><summary>{t('Open Source und Lizenz')}</summary><p>{t('Plush steht unter der AGPL-3.0. Du darfst es kostenlos nutzen, anpassen und weitergeben, auch in deiner Firma. Bietest du eine veränderte Fassung anderen über das Netz an, legst du deinen Code ebenfalls offen. Updates sind kostenlos, so lange es Plush gibt.')} <a href={REPO} target="_blank" rel="noopener">{t('Code auf GitHub')}</a></p></details>
           <details><summary>{t('Daten und Sicherung')}</summary><p>{t('Alles liegt auf deinem Server in /var/lib/plush. Eine Sicherung lädst du in Plush unter Einstellungen → Allgemein herunter. Zusätzlich lohnen sich die automatischen Backups deines Server-Anbieters.')}</p></details>
           <details><summary>{t('Sicherheit')}</summary><p>{t('Nach außen offen sind nur die Ports 80 und 443 für HTTPS. Plush selbst hört nur auf dem Server. Hinein kommt nur, wen ein Admin einlädt.')}</p></details>
           <details><summary>{t('Häufige Probleme')}</summary><ul className="doc-list">

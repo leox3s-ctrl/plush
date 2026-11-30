@@ -1,5 +1,5 @@
 # Plush zum Selbst-Hosten (deploy/selfhost/README.md). Gebaut von .github/workflows/images.yml nach ghcr.io.
-# Eine Installation = ein Team, Anmeldung mit eigenen Konten, Lizenzschlüssel statt Testzeit (server/selfhost.ts).
+# Eine Installation = ein Team, Anmeldung mit eigenen Konten (server/selfhost.ts). Open Source (AGPL-3.0), ohne Schlüssel.
 
 FROM debian:bookworm-slim AS whisper
 ARG WHISPER_VERSION=v1.9.6
@@ -37,12 +37,10 @@ COPY package.json ./
 RUN npm pkg set scripts.passwort="node dist/passwort.js" scripts.start="node dist/index.js"
 COPY deploy/selfhost/entrypoint.sh /entrypoint.sh
 ARG PLUSH_VERSION=dev
-# Erscheinungsdatum (Commit-Zeit in Sekunden) für das Update-Jahr der Lizenz (server/selfhost.ts). 0: ohne Grenze.
-ARG PLUSH_BUILT=0
 # Version für den Hinweis „Neue Version verfügbar“ (server/update.ts): als Env und als Label, das ghcr.io zeigt.
-LABEL org.opencontainers.image.revision=$PLUSH_VERSION plush.built=$PLUSH_BUILT
+LABEL org.opencontainers.image.revision=$PLUSH_VERSION
 ENV NODE_ENV=production TEAMWERK_SELFHOST=1 PORT=4321 HOST=0.0.0.0 TZ=Europe/Berlin \
     TEAMWERK_DATA=/var/lib/plush TEAMWERK_COMPUTER_IMAGE=ghcr.io/useplush/plush-computer:latest \
-    PLUSH_VERSION=$PLUSH_VERSION PLUSH_BUILT=$PLUSH_BUILT
+    PLUSH_VERSION=$PLUSH_VERSION
 EXPOSE 4321
 ENTRYPOINT ["tini", "--", "/entrypoint.sh"]

@@ -37,9 +37,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GHCR_TOKEN }}
-      # Erscheinungsdatum für das Update-Jahr der Lizenz: Commit-Zeit, damit ein Neubau desselben Stands nichts verschiebt.
-      - id: built
-        run: echo "at=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
@@ -47,7 +44,6 @@ jobs:
           push: true
           build-args: |
             PLUSH_VERSION=${{ github.sha }}
-            PLUSH_BUILT=${{ steps.built.outputs.at }}
           tags: |
             ghcr.io/useplush/${{ matrix.name }}:latest
             ghcr.io/useplush/${{ matrix.name }}:${{ github.sha }}

@@ -5,27 +5,19 @@ import '@fontsource-variable/eb-garamond';
 import '@fontsource-variable/caveat';
 import './landing.css';
 import './analytics';
-import { authEnabled, authMessage, redirectTo, sb } from './auth';
+import { sb } from './auth';
 import { t, lang, locale, LANGS, type Lang } from './i18n';
-import { Connect, LicensePage, buyLicense } from './site';
+import { Connect, REPO } from './site';
 import { InstallPage } from './install-page';
 import { BlogPage } from './blog';
 import { GuidesPage } from './guides';
 import { Datenschutz, Impressum, Lizenzbedingungen, legalReady } from './legal';
 
 /* Öffentliche Startseite (seit 29.11. heller Stil mit Haarlinien und Kreuzen, EB Garamond + Geist, beide lokal):
-   Freigabe-Karte mit Plüsch-Agent, Warum, Freiraum, Abläufe, Start, Datenschutz, Preise, FAQ.
-   Seit 29.11. hosten Kunden Plush selbst: „Loslegen“ führt zur Anleitung (/install), „Verbinden“ zum eigenen Server,
-   der Kauf läuft über /license (site.tsx, api/license.ts). Die Supabase-Anmeldung (Auth) bleibt nur für alte Links. */
+   Freigabe-Karte mit Plüsch-Agent, Warum, Freiraum, Abläufe, Start, Datenschutz, Open Source, FAQ.
+   Seit 30.11. ist Plush Open Source (AGPL-3.0) und kostenlos: „Installieren“ führt zur Anleitung (/install),
+   „Code auf GitHub“ zum Repo, „Verbinden“ (Fußzeile) zum eigenen Server. Kein Kauf, keine Lizenz, keine Anmeldung auf useplush.com. */
 
-const APP = '/app';
-const MIN = 8;
-const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
-/** Text mit <b>/<em> aus dem Wörterbuch in JSX zerlegen: die Wortstellung ist je Sprache anders. */
-const rich = (s: string) => s.split(/(<(?:b|em)>.*?<\/(?:b|em)>)/).map((p, i) => {
-  const m = p.match(/^<(b|em)>(.*)<\/\1>$/);
-  return !m ? p : m[1] === 'b' ? <b key={i}>{m[2]}</b> : <em key={i}>{m[2]}</em>;
-});
 
 
 /* ---------- Inhalte ---------- */
@@ -33,10 +25,10 @@ const rich = (s: string) => s.split(/(<(?:b|em)>.*?<\/(?:b|em)>)/).map((p, i) =>
 
 
 /** Harte Fakten unter dem Hero statt Kundenlogos (noch keine zahlenden Kunden, also nichts erfinden). */
-const FACTS = [t('Läuft auf deinem eigenen Server'), t('Freigabe pro Aktion'), t('Mit deinem Claude-Abo oder API-Key'), t('10 € einmalig, 1 Jahr Updates')];
+const FACTS = [t('Läuft auf deinem eigenen Server'), t('Freigabe pro Aktion'), t('Mit deinem Claude-Abo oder API-Key'), t('Open Source und kostenlos')];
 
-/** Ein Preis: die Lizenz für eine eigene Installation, einmalig über Polar (api/license.ts). */
-const LICENSE_ITEMS = [t('Läuft auf deinem Server oder Mac'), t('Alle Funktionen ohne Aufpreis'), t('Unbefristet, kein Abo'), t('Mit deinem Claude-Abo oder API-Key'), t('Sichere Zahlung über Polar')];
+/** Was man bekommt: alles, kostenlos, Code offen (AGPL-3.0). */
+const OPEN_ITEMS = [t('Läuft auf deinem Server oder Mac'), t('Alle Funktionen, kein Abo'), t('Updates kostenlos'), t('Mit deinem Claude-Abo oder API-Key'), t('Code offen auf GitHub')];
 
 const FAQ = [
   [t('Was passiert, wenn ein Agent einen Fehler macht?'), t('Alles, was nach außen geht oder etwas verändert, braucht anfangs deine Freigabe. Jede Aktion steht im Protokoll. Macht ein Agent einen Fehler, fällt er in der Probezeit eine Stufe zurück.')],
@@ -44,7 +36,8 @@ const FAQ = [
   [t('Brauche ich dafür technisches Wissen?'), t('Ein bisschen. Du mietest einen Server (ab etwa 5 € im Monat) und kopierst einen Befehl, die Anleitung führt dich durch. Danach gibst du Aufträge im Chat oder per Sprachnachricht.')],
   [t('Wo liegen meine Daten?'), t('Auf deinem eigenen Server oder Mac. Wir sehen sie nie. Nach außen gehen nur die Anfragen an Claude und an die Dienste, die du verbindest.')],
   [t('Kann ich mein Claude-Abo nutzen?'), t('Ja. Plush läuft mit deinem Claude-Abo (Pro oder Max) oder mit einem API-Key von Anthropic. Die Kosten dafür zahlst du direkt dort.')],
-  [t('Was kostet Plush?'), t('Einmalig 10 € für die Lizenz. Ein Jahr Updates ist inklusive, deine Version läuft danach unbefristet weiter. Es gibt kein Abo, also auch nichts zu kündigen. Dazu kommen nur dein Server und deine Claude-Kosten.')],
+  [t('Was kostet Plush?'), t('Nichts. Plush ist Open Source. Du zahlst nur deinen Server und deine Claude-Kosten, und zwar direkt bei deinem Anbieter, nicht bei uns.')],
+  [t('Unter welcher Lizenz steht Plush?'), t('AGPL-3.0. Du darfst Plush nutzen, anpassen und weitergeben. Wenn du eine veränderte Fassung anderen über das Netz anbietest, musst du deinen Code ebenfalls offenlegen.')],
 ];
 
 
@@ -111,6 +104,12 @@ function FloatingLogos() {
   );
 }
 
+/** GitHub-Zeichen als Inline-SVG (keine Abhängigkeit, färbt sich mit dem Text). */
+const GitHubMark = () => (
+  <svg className="gh-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor">
+    <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+  </svg>
+);
 const Brand = () => <span className="brand"><Mark />{'plush'}</span>;
 
 /** Sprachwahl auf der Startseite. Ohne Anmeldung gibt es nichts zu synchronisieren: nur tw-prefs ergänzen und neu laden
@@ -126,166 +125,6 @@ const LangSwitch = () => (
     {LANGS.map((l, i) => <span key={l.id}>{i > 0 && <i aria-hidden="true">·</i>}<button className={l.id === lang ? 'on' : ''} aria-pressed={l.id === lang} title={l.label} onClick={() => pickLang(l.id)}>{l.id.toUpperCase()}</button></span>)}
   </div>
 );
-
-/* ---------- Anmelden / Registrieren ---------- */
-
-type View = 'login' | 'register' | 'forgot' | 'sent';
-type Sent = { email: string; kind: 'signup' | 'recovery' };
-type Note = { kind: 'ok' | 'err'; text: string } | null;
-
-function Auth({ view, setView, close }: { view: View; setView: (v: View) => void; close: () => void }) {
-  const [email, setEmail] = useState('');
-  const [pw, setPw] = useState('');
-  const [name, setName] = useState('');
-  const [company, setCompany] = useState('');
-  const [show, setShow] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<Note>(null);
-  const [unconfirmed, setUnconfirmed] = useState(false);
-  const [sent, setSent] = useState<Sent | null>(null);
-  const [wait, setWait] = useState(0);
-  const card = useRef<HTMLDivElement>(null);
-
-  useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(t); }, [wait]);
-  useEffect(() => { setNote(null); setUnconfirmed(false); setTimeout(() => card.current?.querySelector<HTMLInputElement>('input:not([value]), input')?.focus(), 60); }, [view]);
-
-  const run = async (f: () => Promise<void>) => { setBusy(true); setNote(null); try { await f(); } catch (e) { setNote({ kind: 'err', text: authMessage(e as Error) }); } finally { setBusy(false); } };
-
-  const login = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    // Passwort-Manager füllen manchmal aus, ohne dass React davon erfährt: deshalb die Felder selbst lesen.
-    const f = e.currentTarget.elements;
-    const em = ((f.namedItem('email') as HTMLInputElement | null)?.value ?? email).trim();
-    const pass = (f.namedItem('password') as HTMLInputElement | null)?.value ?? pw;
-    if (!emailOk(em) || !pass) return setNote({ kind: 'err', text: t('Gib deine E-Mail-Adresse und dein Passwort ein.') });
-    void run(async () => {
-      const { error } = await sb!.auth.signInWithPassword({ email: em, password: pass });
-      if (error) { setUnconfirmed(error.code === 'email_not_confirmed'); return setNote({ kind: 'err', text: authMessage(error) }); }
-      location.assign(APP);
-    });
-  };
-
-  const register = (e: FormEvent) => {
-    e.preventDefault();
-    if (!emailOk(email)) return setNote({ kind: 'err', text: t('Bitte prüf deine E-Mail-Adresse.') });
-    if (pw.length < MIN) return setNote({ kind: 'err', text: t('Das Passwort braucht mindestens {n} Zeichen.', { n: MIN }) });
-    void run(async () => {
-      const { data, error } = await sb!.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: redirectTo('signup'), data: { name: name.trim(), company: company.trim() } } });
-      if (error) return setNote({ kind: 'err', text: authMessage(error) });
-      if (data.session) return location.assign(APP); // Bestätigung ist im Projekt aus: direkt angemeldet.
-      setPw(''); setSent({ email: email.trim(), kind: 'signup' }); setWait(60); setView('sent');
-    });
-  };
-
-  const forgot = (e: FormEvent) => {
-    e.preventDefault();
-    if (!emailOk(email)) return setNote({ kind: 'err', text: t('Bitte prüf deine E-Mail-Adresse.') });
-    void run(async () => {
-      const { error } = await sb!.auth.resetPasswordForEmail(email.trim(), { redirectTo: redirectTo('recovery') });
-      if (error) return setNote({ kind: 'err', text: authMessage(error) });
-      setSent({ email: email.trim(), kind: 'recovery' }); setWait(60); setView('sent');
-    });
-  };
-
-  const resend = (s: Sent, after?: () => void) => run(async () => {
-    const { error } = s.kind === 'signup'
-      ? await sb!.auth.resend({ type: 'signup', email: s.email, options: { emailRedirectTo: redirectTo('signup') } })
-      : await sb!.auth.resetPasswordForEmail(s.email, { redirectTo: redirectTo('recovery') });
-    if (error) return setNote({ kind: 'err', text: authMessage(error) });
-    setWait(60); setNote({ kind: 'ok', text: t('Wir haben dir den Link noch einmal geschickt.') }); after?.();
-  });
-
-  const Msg = () => note ? <div className={`note ${note.kind}`} role={note.kind === 'err' ? 'alert' : 'status'}>{note.text}</div> : null;
-  const emailField = (
-    <div className="field"><label htmlFor="a-email">{t('E-Mail')}</label>
-      <input id="a-email" name="email" type="email" inputMode="email" placeholder={t('name@beispiel.de')} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete={view === 'login' ? 'username' : 'email'} required /></div>
-  );
-  const pwField = (auto: 'current-password' | 'new-password') => (
-    <div className="field">
-      <label htmlFor="a-pw">{t('Passwort')} {view === 'login' && <button type="button" className="link" onClick={() => setView('forgot')}>{t('Vergessen?')}</button>}</label>
-      <div className="pw">
-        <input id="a-pw" name="password" type={show ? 'text' : 'password'} placeholder={auto === 'new-password' ? t('Mindestens {n} Zeichen', { n: MIN }) : '••••••••'} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={auto} minLength={auto === 'new-password' ? MIN : undefined} required />
-        <button type="button" className="eye" onClick={() => setShow(!show)} aria-pressed={show}>{show ? t('Verbergen') : t('Zeigen')}</button>
-      </div>
-    </div>
-  );
-
-  return (
-    <div className="auth" ref={card} role="dialog" aria-modal="true" aria-labelledby="a-title">
-      <button className="close" onClick={close} aria-label={t('Schließen')}>×</button>
-      <div className="auth-brand"><Brand /></div>
-      {(view === 'login' || view === 'register') && (
-        <div className="tabs" role="tablist">
-          <button role="tab" aria-selected={view === 'login'} className={view === 'login' ? 'on' : ''} onClick={() => setView('login')}>{t('Anmelden')}</button>
-          <button role="tab" aria-selected={view === 'register'} className={view === 'register' ? 'on' : ''} onClick={() => setView('register')}>{t('Registrieren')}</button>
-        </div>
-      )}
-
-      {view === 'login' && (
-        <form onSubmit={login} noValidate>
-          <h3 id="a-title">{t('Willkommen zurück')}</h3>
-          <p className="sub">{t('Melde dich bei Plush an.')}</p>
-          <Msg />
-          {unconfirmed && (
-            <button type="button" className="btn ghost block small-gap" disabled={busy || wait > 0}
-              onClick={() => { const s: Sent = { email: email.trim(), kind: 'signup' }; void resend(s, () => { setSent(s); setView('sent'); }); }}>
-              {wait > 0 ? t('Erneut senden in {n} s', { n: wait }) : t('Bestätigungsmail erneut senden')}
-            </button>
-          )}
-          {emailField}
-          {pwField('current-password')}
-          <button className="btn relief block lg" disabled={busy}>{busy ? t('Wird angemeldet …') : t('Anmelden')}</button>
-          <p className="alt">{t('Noch kein Konto?')} <button type="button" onClick={() => setView('register')}>{t('Konto anlegen')}</button></p>
-        </form>
-      )}
-
-      {view === 'register' && (
-        <form onSubmit={register} noValidate>
-          <h3 id="a-title">{t('Willkommen bei Plush')}</h3>
-          <p className="sub">{t('Leg dein Konto an. Nach der Bestätigung deiner E-Mail richtest du deinen ersten Agenten ein.')}</p>
-          <Msg />
-          <div className="row2">
-            <div className="field"><label htmlFor="a-name">{t('Name')}</label><input id="a-name" placeholder={t('Vor- und Nachname')} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></div>
-            <div className="field"><label htmlFor="a-co">{t('Firma')}</label><input id="a-co" placeholder={t('optional')} value={company} onChange={(e) => setCompany(e.target.value)} autoComplete="organization" /></div>
-          </div>
-          {emailField}
-          {pwField('new-password')}
-          <p className="legal">{t('Mit der Registrierung stimmst du den AGB zu und bestätigst, die Datenschutzerklärung gelesen zu haben.')}</p>
-          <button className="btn relief block lg" disabled={busy || !email || !pw}>{busy ? t('Wird angelegt …') : <>{t('Konto anlegen')} <span className="arrow">→</span></>}</button>
-          <p className="alt">{t('Schon ein Konto?')} <button type="button" onClick={() => setView('login')}>{t('Anmelden')}</button></p>
-        </form>
-      )}
-
-      {view === 'forgot' && (
-        <form onSubmit={forgot} noValidate>
-          <h3 id="a-title">{t('Passwort vergessen')}</h3>
-          <p className="sub">{t('Gib deine E-Mail ein. Wir schicken dir einen Link, mit dem du ein neues Passwort setzt.')}</p>
-          <Msg />
-          {emailField}
-          <button className="btn relief block lg" disabled={busy || !emailOk(email)}>{busy ? t('Wird gesendet …') : t('Link schicken')}</button>
-          <p className="alt"><button type="button" onClick={() => setView('login')}>{t('Zurück zur Anmeldung')}</button></p>
-        </form>
-      )}
-
-      {view === 'sent' && sent && (
-        <div className="done">
-          <div className="ok" aria-hidden="true">✓</div>
-          <h3 id="a-title">{t('Schau in dein Postfach')}</h3>
-          <p className="sub">{rich(t('Wir haben einen Link an <b>{email}</b> geschickt.', { email: sent.email }))} {sent.kind === 'signup' ? t('Klick darauf, um dein Konto zu bestätigen.') : t('Darüber setzt du ein neues Passwort.')}</p>
-          <Msg />
-          <ul className="tips">
-            <li>{t('Die Mail kann ein, zwei Minuten brauchen. Schau auch im Spam-Ordner nach.')}</li>
-            <li>{t('Öffne den Link am besten in diesem Browser.')}</li>
-          </ul>
-          <button className="btn ghost block" disabled={busy || wait > 0} onClick={() => void resend(sent)}>
-            {wait > 0 ? t('Erneut senden in {n} s', { n: wait }) : busy ? t('Wird gesendet …') : t('Mail erneut senden')}
-          </button>
-          <p className="alt"><button type="button" onClick={() => setView(sent.kind === 'signup' ? 'register' : 'forgot')}>{t('Andere E-Mail-Adresse verwenden')}</button></p>
-        </div>
-      )}
-    </div>
-  );
-}
 
 /* ---------- Plüsch-Agent, der hinter einer Karte hervorschaut ----------
    Fell = gerendertes Bild aus /fell (wie Bot in ui.tsx), Augen als SVG in derselben 40er-Box.
@@ -659,8 +498,7 @@ function Help({ close, brand }: { close: () => void; brand: ReactNode }) {
             <select id="h-topic" value={topic} onChange={(e) => setTopic(e.target.value)}>
               <option value="frage">{t('Frage zu Plush')}</option>
               <option value="einrichtung">{t('Hilfe bei der Einrichtung')}</option>
-              <option value="lizenz">{t('Lizenz und Bezahlung')}</option>
-              <option value="fehler">{t('Etwas funktioniert nicht')}</option>
+                            <option value="fehler">{t('Etwas funktioniert nicht')}</option>
               <option value="sonstiges">{t('Etwas anderes')}</option>
             </select>
           </div>
@@ -676,17 +514,12 @@ function Help({ close, brand }: { close: () => void; brand: ReactNode }) {
 
 function Landing() {
   usePeeks();
-  const [view, setView] = useState<View | 'connect' | 'help' | null>(null);
-  const [signedIn, setSignedIn] = useState(false);
-  const [buyErr, setBuyErr] = useState('');
-  const [buying, setBuying] = useState(false);
-  const buy = () => { setBuying(true); setBuyErr(''); buyLicense().catch((e: Error) => { setBuyErr(e.message); setBuying(false); }); };
+  const [view, setView] = useState<'connect' | 'help' | null>(null);
   const page = location.pathname.replace(/\/+$/, '');
   const [endHappy, setEndHappy] = useState(false);
 
   useEffect(() => {
     if (!/^\/(blog|guides)/.test(page)) document.title = `Plush · ${t('KI-Mitarbeiter für Alltag und Arbeit')}`; // Blog setzt Titel selbst
-    void sb?.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
     const h = location.hash;
     if (h === '#login' || h === '#connect') connect();
     if (h === '#signup') location.replace('/install');
@@ -700,15 +533,8 @@ function Landing() {
     return () => { document.documentElement.classList.remove('lp-lock'); removeEventListener('keydown', k); };
   }, [view]);
 
-  function open(v: 'login' | 'register') {
-    // Ohne Supabase (lokal) gibt es keine Anmeldung: direkt in die App. Wer schon angemeldet ist, auch.
-    if (!authEnabled || signedIn) return location.assign(APP);
-    setView(v);
-    history.replaceState(null, '', v === 'login' ? '#login' : '#signup');
-  }
   function connect() { setView('connect'); history.replaceState(null, '', '#connect'); }
   function close() { setView(null); history.replaceState(null, '', location.pathname + location.search); }
-  const cta = (v: 'login' | 'register') => ({ type: 'button' as const, onClick: () => open(v) });
 
   return (
     <>
@@ -718,30 +544,28 @@ function Landing() {
           <a href={page ? '/' : '#'} className="home" aria-label={t('Plush, nach oben')}><Brand /></a>
           <nav aria-label={t('Seiten')}>
             <a href="/#features">{t('Funktionen')}</a>
-            <a href="/#pricing">{t('Preise')}</a><a href="/install">{t('Installieren')}</a><a href="/guides">{t('Anleitungen')}</a><a href="/blog">Blog</a>
+            <a href="/#open-source">{t('Open Source')}</a><a href="/install">{t('Installieren')}</a><a href="/guides">{t('Anleitungen')}</a><a href="/blog">Blog</a>
           </nav>
           <div className="top-cta">
             <LangSwitch />
-            {signedIn ? <a className="btn dark sm" href={APP}>{t('Zur App')}</a> : <>
-              <button className="btn light sm" type="button" onClick={connect}>{t('Verbinden')}</button>
-              <a className="btn dark sm" href="/install">{t('Loslegen')}</a>
-            </>}
+            <a className="btn light sm gh" href={REPO} target="_blank" rel="noopener" aria-label={t('Plush auf GitHub')}><GitHubMark /><span>GitHub</span></a>
+            <a className="btn dark sm" href="/install">{t('Installieren')}</a>
           </div>
         </div>
       </header>
 
-      {page === '/blog' || page.startsWith('/blog/') ? <main id="content"><BlogPage path={page} /></main> : page === '/guides' || page.startsWith('/guides/') ? <main id="content"><GuidesPage path={page} /></main> : page === '/license' || page === '/install' || page === '/imprint' || page === '/privacy' || page === '/terms' ? <main id="content">{page === '/license' ? <LicensePage /> : page === '/install' ? <InstallPage /> : page === '/imprint' ? <Impressum /> : page === '/privacy' ? <Datenschutz /> : <Lizenzbedingungen />}</main> : <main id="content">
+      {page === '/blog' || page.startsWith('/blog/') ? <main id="content"><BlogPage path={page} /></main> : page === '/guides' || page.startsWith('/guides/') ? <main id="content"><GuidesPage path={page} /></main> : page === '/install' || page === '/imprint' || page === '/privacy' || page === '/terms' ? <main id="content">{page === '/install' ? <InstallPage /> : page === '/imprint' ? <Impressum /> : page === '/privacy' ? <Datenschutz /> : <Lizenzbedingungen />}</main> : <main id="content">
         <section className="band hero" aria-labelledby="h-hero">
           <div className="frame">
             {/* Breit: Aussage links, Live-Demo rechts, beides im ersten Bildschirm. Schmal: untereinander. */}
             <div className="hero-grid">
               <div className="hero-head">
-                <p className="kicker">{t('Dein eigenes KI-Team, auf deinem Server')}</p>
+                <p className="kicker">{t('Open Source · auf deinem eigenen Server')}</p>
                 <h1 id="h-hero">{t('Du sagst, was zu tun ist.')}<br /><em>{t('Dein Agent erledigt es.')}</em></h1>
                 <p className="lede">{t('Plush gibt dir Agenten, die wie Mitarbeiter arbeiten: Sie lesen Mails, planen Termine und kümmern sich um Verträge, privat genauso wie im Job. Bevor etwas rausgeht, fragen sie dich.')}</p>
                 <div className="cta">
-                  <a className="btn dark" href="/install">{t('Loslegen')}</a>
-                  <a className="btn light" href="#pricing">{t('Preise ansehen')}</a>
+                  <a className="btn dark" href="/install">{t('Installieren')}</a>
+                  <a className="btn light gh" href={REPO} target="_blank" rel="noopener"><GitHubMark />{t('Code auf GitHub')}</a>
                 </div>
                 <ul className="facts" aria-label={t('Auf einen Blick')}>
                   {FACTS.map((f) => <li key={f}>{f}</li>)}
@@ -775,32 +599,32 @@ function Landing() {
           </div>
         </section>
 
-        <section className="band" id="pricing" aria-labelledby="h-price">
+        <section className="band" id="open-source" aria-labelledby="h-price">
           <div className="frame price">
             <div className="price-head">
               <div>
-                <p className="kicker">{t('Preise')}</p>
-                <h2 id="h-price">{t('Scheiß auf Abos. Einmal zahlen, fertig.')}</h2>
+                <p className="kicker">{t('Open Source')}</p>
+                <h2 id="h-price">{t('Kostenlos. Der Code liegt offen.')}</h2>
               </div>
             </div>
             <div className="plans one">
               <div className="price-stage">
               <article className="plan hot">
                 <div className="plan-main">
-                  <h3>{t('Lizenz')}</h3><p className="for">{t('Ein Preis, egal ob für dich allein oder für ein ganzes Team.')}</p>
-                  <p className="amt"><b>{t('10 €')}</b> <span>{t('einmalig')}</span> <span className="beta">{t('Beta-Preis')}</span></p>
-                  <p className="setup">{t('Unbefristet für deine Installation, 1 Jahr Updates inklusive.')}</p>
-                  <button className="btn wide dark" type="button" onClick={buy} disabled={buying}>{buying ? t('Einen Moment …') : t('Lizenz kaufen')}</button>
-                  {buyErr && <p className="setup err-text" role="alert">{buyErr}</p>}
+                  <h3>Plush</h3><p className="for">{t('Für dich allein oder für ein ganzes Team. Kein Konto bei uns, keine Lizenz, kein Abo.')}</p>
+                  <p className="amt"><b>{t('0 €')}</b> <span>{t('für immer')}</span> <span className="beta">AGPL-3.0</span></p>
+                  <p className="setup">{t('Du installierst Plush auf deinem eigenen Server oder Mac. Wir sehen deine Daten nie.')}</p>
+                  <a className="btn wide dark" href="/install">{t('Installieren')}</a>
+                  <a className="btn wide light gh" href={REPO} target="_blank" rel="noopener"><GitHubMark />{t('Code auf GitHub')}</a>
                 </div>
                 <div className="plan-incl">
                   <p className="incl-h">{t('Drin ist')}</p>
-                  <ul>{LICENSE_ITEMS.map((it, i) => <li key={it} style={{ '--i': i } as CSSProperties}>{it}</li>)}</ul>
+                  <ul>{OPEN_ITEMS.map((it, i) => <li key={it} style={{ '--i': i } as CSSProperties}>{it}</li>)}</ul>
                 </div>
               </article>
               </div>
             </div>
-            <p className="note">{t('Den Lizenzschlüssel bekommst du direkt nach dem Kauf. Server und Claude zahlst du direkt bei deinem Anbieter.')}</p>
+            <p className="note">{t('Server und Claude zahlst du direkt bei deinem Anbieter. Plush selbst kostet nichts.')}</p>
           </div>
         </section>
 
@@ -821,7 +645,7 @@ function Landing() {
                 <h2 id="h-end">{t('Fang mit einer Sache an,')}<br /><em>{t('die dich nervt.')}</em></h2>
                 <p>{t('Ein Agent, ein Ablauf: Kündigungen, Termine, Anfragen. Du gibst frei, und er lernt mit jeder Antwort dazu.')}</p>
                 <a className="btn" href="/install" onPointerEnter={() => setEndHappy(true)} onPointerLeave={() => setEndHappy(false)}
-                  onFocus={() => setEndHappy(true)} onBlur={() => setEndHappy(false)}>{t('Loslegen')}</a>
+                  onFocus={() => setEndHappy(true)} onBlur={() => setEndHappy(false)}>{t('Installieren')}</a>
               </div>
             </div>
           </div>
@@ -830,11 +654,11 @@ function Landing() {
 
       <footer className="foot">
         <div className="foot-in">
-          <span className="foot-brand">{'plush'} · © {new Date().getFullYear()}</span>
+          <span className="foot-brand">{'plush'} · © {new Date().getFullYear()} · <a href={`${REPO}/blob/main/LICENSE`} target="_blank" rel="noopener">AGPL-3.0</a></span>
           <nav aria-label={t('Fußzeile')}>
-            <a href="/#features">{t('Funktionen')}</a><a href="/#pricing">{t('Preise')}</a><a href="/install">{t('Installieren')}</a><a href="/guides">{t('Anleitungen')}</a><a href="/blog">Blog</a><a href="/license">{t('Lizenz')}</a>
-            {legalReady && <><a href="/imprint">{t('Impressum')}</a><a href="/privacy">{t('Datenschutz')}</a><a href="/terms">{t('Lizenzbedingungen')}</a></>}
-            {signedIn ? <a href={APP}>{t('Zur App')}</a> : <button type="button" className="foot-link" onClick={connect}>{t('Verbinden')}</button>}
+            <a href="/#features">{t('Funktionen')}</a><a href="/install">{t('Installieren')}</a><a href="/guides">{t('Anleitungen')}</a><a href="/blog">Blog</a><a href={REPO} target="_blank" rel="noopener">GitHub</a>
+            {legalReady && <><a href="/imprint">{t('Impressum')}</a><a href="/privacy">{t('Datenschutz')}</a><a href="/terms">{t('Nutzungsbedingungen')}</a></>}
+            <button type="button" className="foot-link" onClick={connect}>{t('Verbinden')}</button>
           </nav>
         </div>
       </footer>
@@ -844,7 +668,7 @@ function Landing() {
       </button>
 
       <div className={`modal ${view ? 'open' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} aria-hidden={!view}>
-        {view === 'connect' ? <Connect close={close} brand={<Brand />} /> : view === 'help' ? <Help close={close} brand={<Brand />} /> : view && <Auth view={view} setView={setView} close={close} />}
+        {view === 'connect' ? <Connect close={close} brand={<Brand />} /> : view === 'help' && <Help close={close} brand={<Brand />} />}
       </div>
     </>
   );
@@ -852,8 +676,8 @@ function Landing() {
 
 /** Seit 30.11. sind alle Anker englisch. Alte Links (Mails, Lesezeichen, install.sh) auf den neuen Anker umlenken. */
 const OLD_HASH: Record<string, string> = {
-  funktionen: 'features', preise: 'pricing', warum: 'why', inhalt: 'content', anmelden: 'login', verbinden: 'connect', registrieren: 'signup',
-  wege: 'paths', einrichten: 'setup', bedienen: 'updates', 'update-jahr': 'update-year', 'apps-mobil': 'phone-and-mac',
+  funktionen: 'features', preise: 'open-source', pricing: 'open-source', warum: 'why', inhalt: 'content', anmelden: 'login', verbinden: 'connect', registrieren: 'signup',
+  wege: 'paths', einrichten: 'setup', bedienen: 'updates', 'update-jahr': 'open-source', 'update-year': 'open-source', 'apps-mobil': 'phone-and-mac',
 };
 const OLD_GUIDE_HASH: Record<string, string> = { apps: 'connect-apps', mail: 'agent-email', anrufe: 'phone-calls' };
 (() => {

@@ -3,14 +3,11 @@ import { call, type State } from './api';
 import { canAdmin } from './members';
 import { Icon } from './ui';
 import { t, locale } from './i18n';
-import { BUY_URL, date } from './license';
 import { Toggle } from './settings';
 
 /** Selbst gehostet: Stand der Update-Prüfung (server/update.ts). canRun: Update per Klick möglich (Installation über install.sh). */
 export type UpdateT = {
   on: boolean; current: string; latest?: string; latestAt?: string; available: boolean; canRun?: boolean;
-  /** expired: neuere Version erschienen, aber nach dem Update-Jahr (updatesUntil) – wird nicht angeboten. */
-  expired?: boolean; updatesUntil?: number;
   run?: { step: 'pull' | 'restart' | 'error'; failed?: 'pull' | 'restart'; error?: string };
   /** auto: spielt neue Versionen selbst ein; autoLocked: auf dem Server abgeschaltet (PLUSH_AUTO_UPDATE=0). */
   auto?: boolean; autoLocked?: boolean;
@@ -84,14 +81,6 @@ export function UpdateBanner({ s }: { s: State }) {
   const { u, running, step, problem, go } = useUpdateRunner(s);
   const [hidden, setHidden] = useState(() => localStorage.getItem(KEY) ?? '');
   const [copied, copy] = useCopy();
-  if (u?.expired && u.latest && hidden !== u.latest && !running) return (
-    <div className="upd-banner" role="status">
-      <span className="upd-dot" />
-      <span className="upd-text"><b>{t('Neue Plush-Version erschienen.')}</b> {t('Dein Update-Jahr ist am {date} abgelaufen, deine Version läuft unbefristet weiter. Für neue Versionen brauchst du einen neuen Schlüssel.', { date: u.updatesUntil ? date(u.updatesUntil) : '' })}</span>
-      <a className="upd-btn upd-go" href={BUY_URL} target="_blank" rel="noopener">{t('Neuer Schlüssel')}</a>
-      <button type="button" className="upd-x" onClick={() => { localStorage.setItem(KEY, u.latest!); setHidden(u.latest!); }} aria-label={t('Ausblenden')} title={t('Bis zur nächsten Version ausblenden')}><Icon n="x" size={14} /></button>
-    </div>
-  );
   if (!u?.available || !u.latest || (hidden === u.latest && !running)) return null;
   const close = () => { localStorage.setItem(KEY, u.latest!); setHidden(u.latest!); };
   if (running) return (
@@ -128,14 +117,12 @@ export function UpdateCard({ s }: { s: State }) {
       <h3>{t('Updates')}</h3>
       <div className="prow"><div className="prow-main static">
         <span className="grow">
-          <b>{running ? t('Plush wird aktualisiert.') : u.available ? t('Neue Version verfügbar') : u.expired ? t('Neue Version erschienen') : t('Plush ist aktuell')}</b>
+          <b>{running ? t('Plush wird aktualisiert.') : u.available ? t('Neue Version verfügbar') : t('Plush ist aktuell')}</b>
           <small>{running ? step
-            : u.expired ? t('Dein Update-Jahr ist am {date} abgelaufen, deine Version läuft unbefristet weiter. Für neue Versionen brauchst du einen neuen Schlüssel.', { date: u.updatesUntil ? date(u.updatesUntil) : '' })
             : u.available ? t('Installiert: {cur} · Neu: {new}{date}', { cur: short(u.current), new: short(u.latest), date: u.latestAt ? ` (${dayOf(u.latestAt)})` : '' })
             : t('Version {cur}', { cur: short(u.current) })}</small>
         </span>
         {running ? <i className="spin" />
-          : u.expired ? <a className="btn small" href={BUY_URL} target="_blank" rel="noopener">{t('Neuer Schlüssel')}</a>
           : u.available && u.canRun ? <button className="btn small" onClick={go}>{problem ? t('Nochmal versuchen') : t('Jetzt aktualisieren')}</button>
           : <button className="btn small ghost" onClick={check} disabled={checking}>{checking ? <i className="spin" /> : null}{t('Nach Updates suchen')}</button>}
       </div></div>

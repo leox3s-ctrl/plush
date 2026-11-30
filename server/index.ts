@@ -1,5 +1,4 @@
 import './env.ts';
-import { createHash, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
@@ -7,7 +6,7 @@ import { issuePair, redeemPair, devicesOf } from './pair.ts';
 import { savePhone, phonePublic, testCall, hookAllowed, callHook } from './calls.ts';
 import { requireAuth, assertSafeBind, authOn, localAuth, isFixed, emailOk, nameFrom, deleteAuthUser } from './auth.ts';
 import { startUpdateCheck, updateState, startUpdate, checkUpdate, setAutoUpdate } from './update.ts';
-import { SELFHOST, needsLicense, currentLicense, setLicenseKey, outdated, updatesUntil, builtAt, lastCoveredVersion, hasAccounts, accountExists, createAccount, checkPassword, setPassword, issueToken, tooMany, noteFail, MIN_PASSWORD } from './selfhost.ts';
+import { SELFHOST, hasAccounts, accountExists, createAccount, checkPassword, setPassword, issueToken, tooMany, noteFail, MIN_PASSWORD } from './selfhost.ts';
 import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
@@ -1320,7 +1319,7 @@ mountLlmProxy(app);
 mountMcp(app, api);
 app.use('/api/*', requireAuth);
 
-// ---- Selbst gehostet: eigene Konten (selfhost.ts) und Lizenzschlüssel ----
+// ---- Selbst gehostet: eigene Konten (selfhost.ts) ----
 if (localAuth) {
   const ipOf = (c: { req: { header: (k: string) => string | undefined } }) => (c.req.header('x-forwarded-for') ?? '').split(',')[0].trim() || 'direkt';
   /** setup: noch kein Konto, das erste wird Admin. */
@@ -1352,20 +1351,8 @@ if (localAuth) {
     if (!checkPassword(email, password)) { noteFail(keys); return c.json({ error: tr('E-Mail oder Passwort stimmt nicht.'), code: 'invalid_credentials' }, 400); }
     return c.json({ session: await issueToken(email) });
   });
-  /** Passwort vergessen ohne Mail: Wer den Lizenzschlüssel dieses Servers hat, ist der Betreiber und darf ein neues setzen. */
-  api.post('/auth/reset', async (c) => {
-    const b = await c.req.json().catch(() => ({}));
-    const email = String(b.email ?? '').trim().toLowerCase(), password = String(b.password ?? ''), key = String(b.key ?? '').replace(/\s+/g, '');
-    const keys = [`r:${email}`, `ip:${ipOf(c)}`];
-    if (tooMany(keys)) return c.json({ error: tr('Zu viele Versuche. Warte kurz und versuch es dann noch einmal.'), code: 'over_request_rate_limit' }, 429);
-    const lic = currentLicense();
-    if (!lic) return c.json({ error: tr('Auf diesem Server ist noch kein Lizenzschlüssel hinterlegt. Setz das Passwort im Terminal zurück.'), code: 'no_license' }, 400);
-    const a = createHash('sha256').update(key).digest(), z = createHash('sha256').update(lic.key.replace(/\s+/g, '')).digest();
-    if (!key || !timingSafeEqual(a, z)) { noteFail(keys); return c.json({ error: tr('Der Lizenzschlüssel passt nicht zu diesem Server.'), code: 'bad_license' }, 400); }
-    if (password.length < MIN_PASSWORD) return c.json({ error: tr('Das Passwort braucht mindestens {n} Zeichen.', { n: MIN_PASSWORD }), code: 'weak_password' }, 400);
-    if (!accountExists(email) || !setPassword(email, password)) { noteFail(keys); return c.json({ error: tr('Für {who} gibt es auf diesem Server kein Konto.', { who: email || '?' }), code: 'no_account' }, 400); }
-    return c.json({ session: await issueToken(email) });
-  });
+  /** Passwort vergessen: Ohne Mailversand setzt der Betreiber ein neues Passwort im Terminal (scripts/passwort.ts). */
+  api.post('/auth/reset', (c) => c.json({ error: tr('Ein neues Passwort setzt der Betreiber im Terminal: docker compose exec plush npm run passwort -- <email>'), code: 'use_command' }, 400));
   api.post('/auth/password', async (c) => {
     const m = actor();
     const b = await c.req.json().catch(() => ({}));
@@ -1377,16 +1364,6 @@ if (localAuth) {
   });
 }
 if (SELFHOST) {
-  const licenseInfo = () => {
-    const l = currentLicense();
-    const old = !!l && outdated();
-    return {
-      selfhost: true, on: true, exempt: false, licensed: !!l && !old, paid: !!l, paidAt: l?.info.issuedAt || undefined, email: l?.info.email, price: 10, currency: 'eur' as const, admin: !authOn || isAdmin(),
-      // Update-Jahr: bis wann erscheinende Versionen laufen; outdated: diese Version ist danach erschienen (Rückweg: lastVersion).
-      updatesUntil: l ? updatesUntil(l.info) : undefined, builtAt: builtAt(), outdated: old || undefined, lastVersion: old ? lastCoveredVersion() : undefined,
-    };
-  };
-  api.get('/license', (c) => c.json(licenseInfo()));
   /** Neue Version auf ghcr.io? (server/update.ts) Nur Admins sehen den Hinweis, beantwortet wird es allen. */
   api.get('/update', async (c) => c.json(await updateState()));
   /** Update per Klick (nur Admins): neues Image laden, Plush ersetzt sich selbst (server/update.ts). */
@@ -1405,18 +1382,6 @@ if (SELFHOST) {
     return c.json(await updateState());
   });
   startUpdateCheck();
-  api.post('/license/key', async (c) => {
-    if (authOn && !isAdmin()) return c.json({ error: tr('Den Lizenzschlüssel tragen nur Admins ein.'), code: 'forbidden' }, 403);
-    const b = await c.req.json().catch(() => ({}));
-    if (!setLicenseKey(String(b.key ?? ''))) return c.json({ error: tr('Dieser Lizenzschlüssel ist ungültig. Kopier ihn bitte vollständig von der Seite nach dem Kauf (er beginnt mit PLUSH1.).') }, 400);
-    return c.json(licenseInfo());
-  });
-  // Ohne Lizenz geht nur Anmelden (samt Einladungslink) und Schlüssel eintragen. Webhooks und Co. ruhen ebenfalls.
-  app.use('/api/*', async (c, next) => {
-    if (!needsLicense() || /^\/api\/(auth\/|invite\/[^/]+(\/card\.png)?$|license(\/key)?$|me$)/.test(c.req.path)) return next();
-    const msg = currentLicense() ? 'Diese Plush-Version ist nach deinem Update-Jahr erschienen.' : 'Für dieses Plush fehlt noch der Lizenzschlüssel.';
-    return c.json({ error: tr(msg), code: 'license', license: licenseInfo() }, 402);
-  });
 }
 // Erst nach der Anmeldung: nur Mitglieder bestimmen die Sprache des Teams.
 app.use('/api/*', async (c, next) => {

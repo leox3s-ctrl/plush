@@ -33,9 +33,11 @@
 .auth-tips { margin: 0; padding-left: 18px; color: var(--mut); font-size: 13.5px; display: flex; flex-direction: column; gap: 6px; }
 @media (max-width: 420px) { .auth-card { padding: 22px 18px; border-radius: var(--r-card); } }
 .wsm-item small.wsm-mail { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Selbst gehostet: Befehl zum Zurücksetzen, Feld für den Lizenzschlüssel */
+/* Selbst gehostet: Befehl zum Zurücksetzen, mit Knopf zum Kopieren */
 .auth-code { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--bg2, rgba(127,127,127,.12)); font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-all; user-select: all; }
-.auth-key { font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; resize: vertical; }
+.auth-codebox { display: flex; flex-direction: column; gap: 6px; }
+.auth-copy { align-self: flex-end; display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: var(--mut); font: inherit; font-size: 12.5px; cursor: pointer; }
+.auth-copy:hover { color: var(--fg); background: var(--bg2, rgba(127,127,127,.12)); }
 
 /* Passwort vergessen (selbst gehostet): zwei Wege */
 .auth-step { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--mut); }

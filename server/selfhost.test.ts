@@ -26,29 +26,10 @@ test('Konten: anlegen, anmelden, Passwort ändern meldet alte Sitzungen ab', asy
   assert.equal(await s.verifyLocalToken(fresh.access_token), undefined);
 });
 
-test('Lizenzschlüssel: kaputte und fremde Schlüssel werden abgelehnt', () => {
-  assert.equal(s.checkLicenseKey(''), undefined);
-  assert.equal(s.checkLicenseKey('PLUSH1.abc.def'), undefined);
-  const data = Buffer.from(JSON.stringify({ v: 1, id: 'x', iat: 1 })).toString('base64url');
-  assert.equal(s.checkLicenseKey(`PLUSH1.${data}.${Buffer.alloc(64).toString('base64url')}`), undefined);
-  assert.equal(s.setLicenseKey('PLUSH1.abc.def'), undefined);
-});
-
 test('Bremse: zehn Fehlversuche sperren', () => {
   const k = ['e:test@firma.de'];
   for (let i = 0; i < 9; i++) s.noteFail(k);
   assert.equal(s.tooMany(k), false);
   s.noteFail(k);
   assert.equal(s.tooMany(k), true);
-});
-
-test('Update-Jahr: Versionen bis ein Jahr nach dem Kauf sind gedeckt, spätere nicht', () => {
-  const bought = Date.parse('2026-12-01T00:00:00Z');
-  const info = { id: 'x', issuedAt: bought };
-  assert.equal(s.updatesUntil(info), bought + 365 * 86400_000);
-  assert.equal(s.covers(info, bought - 86400_000), true, 'ältere Version');
-  assert.equal(s.covers(info, bought + 364 * 86400_000), true, 'innerhalb des Jahres');
-  assert.equal(s.covers(info, bought + 366 * 86400_000), false, 'nach dem Jahr');
-  assert.equal(s.covers(info, 0), true, 'ohne Erscheinungsdatum keine Grenze');
-  assert.equal(s.covers({ id: 'x', issuedAt: 0 }, Date.now()), true, 'Schlüssel ohne Kaufdatum: keine Grenze');
 });

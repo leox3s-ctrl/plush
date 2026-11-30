@@ -4,5 +4,5 @@
     "strict": true, "noEmit": true, "skipLibCheck": true, "allowImportingTsExtensions": true,
     "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"]
   },
-  "include": ["server", "web/src", "api", "scripts/passwort.ts"]
+  "include": ["server", "web/src", "scripts/passwort.ts"]
 }

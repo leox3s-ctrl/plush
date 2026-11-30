@@ -4,13 +4,11 @@ import { t, lang } from './i18n';
 
 /* Weg B beim Selbst-Hosten: Plush per Klick auf einem Hetzner-Server im Konto des Kunden anlegen.
    Alles läuft im Browser: Die Hetzner-API erlaubt Aufrufe von useplush.com (CORS), der Token geht nie über unsere Server
-   und wird nicht gespeichert. Der Server bekommt per cloud-init install.sh mit Lizenzschlüssel, Hetzner rechnet direkt
+   und wird nicht gespeichert. Der Server bekommt per cloud-init install.sh (Plush ist Open Source, kein Schlüssel nötig), Hetzner rechnet direkt
    mit dem Kunden ab. Fertig ist er, sobald https://<ip>.sslip.io/app-icon.png lädt (Bild = kein CORS nötig). */
 
 const API = 'https://api.hetzner.cloud/v1';
 const SAVED = 'plush-hetzner';
-export const KEY_HANDOFF = 'plush-key'; // /license legt den frisch gekauften Schlüssel hier ab (sessionStorage)
-const KEY_RE = /^PLUSH1\.[A-Za-z0-9._~-]+$/;
 
 type Loc = { name: string; city: string; country: string };
 type Type = { name: string; cores: number; memory: number; disk: number; architecture: 'x86' | 'arm'; cpu_type: string; deprecated?: boolean | null; prices: { location: string; price_monthly: { gross: string } }[] };
@@ -39,19 +37,17 @@ const hostFor = (ip: string) => `${ip.replace(/\./g, '-')}.sslip.io`;
 const load = (): Saved | null => { try { return JSON.parse(localStorage.getItem(SAVED) || 'null') as Saved | null; } catch { return null; } };
 
 /** Server-Einrichtung per cloud-init: keine Passwort-Anmeldung per SSH, dann install.sh ohne Rückfragen. */
-function userData(key: string) {
-  const env = key ? `PLUSH_LICENSE_KEY='${key}' ` : '';
+function userData() {
   return `#cloud-config
 ssh_pwauth: false
 runcmd:
-  - [bash, -c, "curl -fsSL https://useplush.com/install.sh | ${env}bash > /var/log/plush-install.log 2>&1"]
+  - [bash, -c, "curl -fsSL https://useplush.com/install.sh | bash > /var/log/plush-install.log 2>&1"]
 `;
 }
 
 export function HetznerSetup() {
   const [saved, setSaved] = useState<Saved | null>(load);
   const [token, setToken] = useState('');
-  const [key, setKey] = useState(() => { try { return sessionStorage.getItem(KEY_HANDOFF) || ''; } catch { return ''; } });
   const [locs, setLocs] = useState<Loc[] | null>(null);
   const [types, setTypes] = useState<Type[]>([]);
   const [loc, setLoc] = useState('nbg1');
@@ -93,8 +89,7 @@ export function HetznerSetup() {
   };
 
   const create = async () => {
-    const tk = token.trim(), k = key.trim();
-    if (k && !KEY_RE.test(k)) { setErr(t('Das sieht nicht nach einem Plush-Lizenzschlüssel aus (beginnt mit PLUSH1.).')); return; }
+    const tk = token.trim();
     setBusy(true); setErr('');
     try {
       // Firewall: nur HTTPS (und SSH, wenn ein Schlüssel hinterlegt ist). Plush selbst hört ohnehin nur auf dem Server.
@@ -110,7 +105,7 @@ export function HetznerSetup() {
       const fw = fws.firewalls[0]?.id ?? (await hz<{ firewall: { id: number } }>(tk, '/firewalls', { name: fwName, labels: { app: 'plush' }, rules })).firewall.id;
 
       const body = (name: string, ty: string, at: string) => ({
-        name, server_type: ty, location: at, image: 'ubuntu-24.04', ssh_keys: keys, user_data: userData(k),
+        name, server_type: ty, location: at, image: 'ubuntu-24.04', ssh_keys: keys, user_data: userData(),
         firewalls: [{ firewall: fw }], labels: { app: 'plush' }, public_net: { enable_ipv4: true, enable_ipv6: true },
       });
       // Hetzner hat oft an einem Standort keinen Platz für eine Größe („error during placement“). Dann der Reihe nach:
@@ -139,7 +134,6 @@ export function HetznerSetup() {
       const where = (locs || []).find((x) => x.name === used[1])?.city || used[1];
       const s: Saved = { id: res.server.id, ip, host: hostFor(ip), at: Date.now(), type: used[0].name, ssh: keys.length > 0, where: t('{city}, {cores} Kerne, {ram} GB, {price} im Monat', { city: where, cores: used[0].cores, ram: used[0].memory, price: eur(price(used[0], used[1])!) }) };
       localStorage.setItem(SAVED, JSON.stringify(s));
-      try { sessionStorage.removeItem(KEY_HANDOFF); } catch { /* egal */ }
       setRootPw(res.root_password || '');
       try { if (res.root_password) sessionStorage.setItem(ROOT_PW, JSON.stringify({ id: s.id, pw: res.root_password })); } catch { /* egal */ }
       setToken('');
@@ -173,7 +167,7 @@ export function HetznerSetup() {
 
       {locs && existing && (
         <div className="hz-box">
-          <p>{t('In diesem Projekt gibt es schon einen Plush-Server ({name}). Eine Lizenz gilt für eine Installation.', { name: existing.name })}</p>
+          <p>{t('In diesem Projekt gibt es schon einen Plush-Server ({name}).', { name: existing.name })}</p>
           <div className="cta"><button type="button" className="btn dark" onClick={watchOld} disabled={!existing.ip}>{t('Diesen Server öffnen')}</button><button type="button" className="btn light" onClick={() => setExisting(null)}>{t('Trotzdem einen neuen anlegen')}</button></div>
         </div>
       )}
@@ -191,9 +185,6 @@ export function HetznerSetup() {
             </div>
           </div>
           {!fit.length && <p className="note err-text">{t('An diesem Standort gibt es gerade keine passende Größe. Nimm einen anderen.')}</p>}
-          <div className="field"><label htmlFor="hz-key">{t('Lizenzschlüssel (optional, geht auch später in Plush)')}</label>
-            <input id="hz-key" value={key} onChange={(e) => { setKey(e.target.value); setErr(''); }} placeholder="PLUSH1.…" autoComplete="off" spellCheck={false} />
-          </div>
           <p className="note">{keys.length
             ? t('Deine {n} SSH-Schlüssel aus dem Projekt kommen mit auf den Server. Anmelden per Passwort geht nicht.', { n: keys.length })
             : t('Ohne SSH-Schlüssel ist der Server nur über die Hetzner-Konsole erreichbar. Für Plush brauchst du das nicht.')}</p>
@@ -240,7 +231,7 @@ function Progress({ s, rootPw, reset }: { s: Saved; rootPw: string; reset: () =>
       ...(s.where ? [`${t('Server:')} ${s.where}`] : []),
       `${t('Hetzner-Server-ID:')} ${s.id}`,
       rootPw ? `${t('Root-Passwort (nur für die Hetzner-Konsole):')} ${rootPw}` : noPw,
-      '', t('Erste Schritte: Adresse öffnen, erstes Konto anlegen (wird Admin), Lizenzschlüssel eintragen, Claude verbinden.'),
+      '', t('Erste Schritte: Adresse öffnen, erstes Konto anlegen (wird Admin), Claude verbinden.'),
       t('Server verwalten oder löschen: https://console.hetzner.cloud'),
       t('Anleitung: {url}', { url: 'https://useplush.com/install' }), '',
     ];
@@ -263,7 +254,7 @@ function Progress({ s, rootPw, reset }: { s: Saved; rootPw: string; reset: () =>
       <ol className="hz-steps">{steps.map((x, i) => <li key={x} style={{ '--i': i } as CSSProperties} data-state={i < step || ready ? 'done' : i === step ? 'now' : 'next'}>{x}</li>)}</ol>
       {!ready && <p className="note">{t('Das dauert meist 3 bis 6 Minuten. Du kannst die Seite offen lassen oder später wiederkommen.')}</p>}
       {!ready && min >= 15 && <p className="note err-text">{t('Das dauert ungewöhnlich lange. In der Hetzner-Konsole zeigt /var/log/plush-install.log, woran es hängt.')}</p>}
-      {ready && <p className="hz-done">{t('Öffne die Adresse, leg das erste Konto an (es wird Admin) und verbinde deine KI. Heb die Adresse und deinen Lizenzschlüssel gut auf: Mit dem Schlüssel setzt du dein Passwort zurück, falls du es vergisst.')}</p>}
+      {ready && <p className="hz-done">{t('Öffne die Adresse, leg das erste Konto an (es wird Admin) und verbinde deine KI. Heb die Adresse gut auf. Passwort vergessen? Auf dem Server setzt du es mit „sudo plush passwort <E-Mail>“ zurück.')}</p>}
       <div className="cta">
         {ready && <a className="btn dark" href={url} target="_blank" rel="noreferrer">{t('Plush öffnen')} <span className="arrow">→</span></a>}
         <button type="button" className="btn light" onClick={save}>{t('Zugangsdaten speichern')}</button>

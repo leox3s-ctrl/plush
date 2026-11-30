@@ -71,7 +71,12 @@
     },
     {
       "source": "/lizenz",
-      "destination": "/license",
+      "destination": "/install",
+      "permanent": true
+    },
+    {
+      "source": "/license",
+      "destination": "/install",
       "permanent": true
     }
   ],
@@ -86,10 +91,6 @@
     },
     {
       "source": "/imprint",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/license",
       "destination": "/index.html"
     },
     {

@@ -1,5 +1,7 @@
 # Teamwerk: Was uns wirklich abhebt (Brainstorm, Runde 1, 26.11.2026)
 
+> **Seit 30.11.2026: Open Source (AGPL-3.0), kein Verkauf, kein Hosting-Angebot.** Wer Plush nutzen will, hostet es selbst, ohne Schlüssel und mit allen Updates. Preis- und Lizenzideen weiter unten sind damit überholt.
+
 ## Ausgangslage, ehrlich
 
 - **Rerun:** Cloud, 29 $/Monat für 5 Coworker, eigenes Abo nutzbar, Freigaben, Routinen, eigener Rechner, Vorlagen, Telegram/WhatsApp. AGPL, Self-Hosting mit Einschränkungen. Hat Geld und Tempo.

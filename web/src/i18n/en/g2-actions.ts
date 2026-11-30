@@ -81,7 +81,7 @@ const en: Dict = {
   'Neue Anfragen und Nachrichten deiner Agenten': 'New requests and messages from your agents',
   'Mitglieder': 'Members',
   'Verbindungen': 'Connections',
-  'Firma Projekt Name Teambild Logo Lizenz Lizenzschlüssel Updates Version aktualisieren': 'company project name team picture logo license key updates version update',
+  'Firma Projekt Name Teambild Logo Updates Version aktualisieren': 'company project name team picture logo updates version update',
   'Gruppen Gruppenchat Teams Leitung': 'groups group chat teams lead',
   'Modell Anbieter Claude Abo API-Key Schlüssel Anthropic OpenAI OpenRouter Ollama Endpunkt': 'model provider Claude subscription API key Anthropic OpenAI OpenRouter Ollama endpoint',
   'Freiraum Autonomie Freigabe erlauben Regeln Prüfer automatisch': 'autonomy approval allow rules reviewer automatic',

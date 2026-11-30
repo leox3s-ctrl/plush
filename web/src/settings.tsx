@@ -10,7 +10,6 @@ import { go, toast, act, typing } from './bus';
 import { usePrefs, setPrefs, setLang, ACCENTS, chime, confetti, askDesktop, type Theme } from './prefs';
 import { lang, LANGS, t, tn, locale, type Lang } from './i18n';
 import { authEnabled, setMode as setAuthMode, signOut, useAuth, withToken } from './auth';
-import { LicenseCard } from './license';
 import { UpdateCard, useUpdateDot } from './update';
 import { AdminOnly, Face, canAdmin, useMe, saveMe, squareImage } from './members';
 
@@ -481,7 +480,6 @@ function TeamSection({ s }: { s: State }) {
       </div>
     </section>
     <TeamPicture s={s} />
-    <LicenseCard />
     <UpdateCard s={s} />
     </>
   );

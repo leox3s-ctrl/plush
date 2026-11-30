@@ -10,15 +10,6 @@ const en: Dict = {
   'Fehler beim Weiterreichen.': 'Error while forwarding.',
   'Dein Team startet gerade. Versuch es in ein paar Sekunden noch einmal.': 'Your team is starting. Try again in a few seconds.',
   'Dein Team startet gerade neu. Versuch es in ein paar Sekunden noch einmal.': 'Your team is restarting. Try again in a few seconds.',
-  'Die Testzeit ist vorbei. Mit einer Lizenz geht es sofort weiter.': 'Your trial is over. Buy a license to carry on right away.',
-  'Danke, deine Lizenz ist aktiv.': 'Thanks, your license is active.',
-  'Du kannst dieses Fenster schließen und in Plush weitermachen.': 'You can close this window and carry on in Plush.',
-  'Zu Plush': 'Open Plush',
-  'Die Zahlung ist noch nicht bestätigt.': "The payment isn't confirmed yet.",
-  'Sobald Polar sie bestätigt, wird deine Lizenz von selbst aktiv. Du kannst dieses Fenster schließen.': 'As soon as Polar confirms it, your license activates on its own. You can close this window.',
   'Bitte melde dich an.': 'Please sign in.',
-  'Dieses Team braucht keine Lizenz.': "This team doesn't need a license.",
-  'Die Bezahlseite ließ sich gerade nicht öffnen. Versuch es gleich noch einmal.': "Couldn't open the payment page right now. Try again in a moment.",
-  'Nicht gefunden.': 'Not found.',
 };
 export default en;

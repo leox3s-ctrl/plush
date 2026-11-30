@@ -1,21 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { t, lang } from './i18n';
-import { legalReady } from './legal';
-import { KEY_HANDOFF } from './hetzner';
+import { t } from './i18n';
 
-/* Selbst hosten auf useplush.com: Lizenz kaufen (/license), Anleitung (/install) und „Mit deinem Plush verbinden“.
-   Plush läuft beim Kunden (Docker-Image, web/public/install.sh), diese Seiten verkaufen nur den Schlüssel und zeigen den Weg. */
+/* Selbst hosten auf useplush.com: Anleitung (/install) und „Mit deinem Plush verbinden“.
+   Plush ist Open Source (AGPL-3.0) und läuft beim Nutzer (Docker-Image, web/public/install.sh); diese Seiten zeigen nur den Weg.
+   /license gibt es seit der Umstellung auf Open Source nicht mehr (vercel.json leitet auf /install um). */
+
+/** Öffentliches Repo (heißt noch teamwerk, sichtbar heißt die App Plush). */
+export const REPO = 'https://github.com/leox3s-ctrl/teamwerk';
 
 export const INSTALL_CMD = 'curl -fsSL https://useplush.com/install.sh | sudo bash';
 export const INSTALL_CMD_MAC = 'curl -fsSL https://useplush.com/install.sh | bash';
-
-/** Polar-Bezahlseite öffnen (api/license.ts). */
-export async function buyLicense(): Promise<void> {
-  const r = await fetch('/api/license', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lang }) });
-  const j = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
-  if (!r.ok || !j.url) throw new Error(j.error || t('Der Kauf ist gerade nicht möglich. Versuch es später noch einmal.'));
-  location.href = j.url;
-}
 
 /** Code zum Kopieren. */
 export function Cmd({ children }: { children: string }) {
@@ -92,7 +86,7 @@ export function Plushie({ color = 'amber', size = 40, wave = true, mood = 'idle'
   );
 }
 
-// ---------- Konfetti nach dem Kauf: ein Canvas über der Seite, fällt einmal und räumt sich selbst weg ----------
+// ---------- Konfetti (Hetzner-Server fertig): ein Canvas über der Seite, fällt einmal und räumt sich selbst weg ----------
 const CONFETTI = ['#fc964c', '#f6d8e0', '#d6e7f7', '#d3efe2', '#f7e5c6', '#cfece8', '#e3efca', '#8a3d0c'];
 export function Confetti() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -130,133 +124,6 @@ export function Confetti() {
     return () => { cancelAnimationFrame(raf); removeEventListener('resize', size); };
   }, []);
   return done ? null : <canvas ref={ref} className="confetti" aria-hidden="true" />;
-}
-
-// ---------- /license: kaufen und Schlüssel abholen ----------
-
-type KeyState = { state: 'paid'; key: string; email?: string } | { state: 'open' | 'expired' } | { error: string };
-
-export function LicensePage() {
-  const session = new URLSearchParams(location.search).get('checkout_id');
-  const [res, setRes] = useState<KeyState | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  useEffect(() => {
-    if (!session) return;
-    let n = 0, off = false;
-    // Polar meldet die Zahlung manchmal erst Sekunden nach der Rückkehr: kurz nachfragen.
-    const load = () => void fetch(`/api/license?checkout_id=${encodeURIComponent(session)}`).then((r) => r.json()).then((j: KeyState) => {
-      if (off) return;
-      setRes(j);
-      if ('state' in j && j.state === 'paid') try { sessionStorage.setItem(KEY_HANDOFF, j.key); } catch { /* privat-modus */ }
-      if ('state' in j && j.state === 'open' && ++n < 20) setTimeout(load, 3000);
-    }, () => !off && setRes({ error: t('Der Schlüssel ließ sich gerade nicht laden. Lade die Seite neu.') }));
-    load();
-    return () => { off = true; };
-  }, [session]);
-  const buy = () => { setBusy(true); setErr(''); buyLicense().catch((e: Error) => { setErr(e.message); setBusy(false); }); };
-  const save = (key: string) => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([`${t('Plush-Lizenzschlüssel')}\n\n${key}\n\n${t('Eintragen: Plush öffnen → Lizenzschlüssel eintragen.')}\n${t('Anleitung: {url}', { url: 'https://useplush.com/install' })}\n`], { type: 'text/plain' }));
-    a.download = t('plush-lizenz.txt'); a.click();
-  };
-
-  if (session) return (
-    <section className="band doc"><div className="frame doc-in">
-      <p className="kicker">{t('Lizenz')}</p>
-      {!res && <h1>{t('Einen Moment …')}</h1>}
-      {res && 'error' in res && <><h1>{t('Das hat nicht geklappt')}</h1><p className="note">{res.error}</p></>}
-      {res && 'state' in res && res.state === 'open' && <><h1>{t('Zahlung wird bestätigt …')}</h1><p className="note">{t('Das dauert meist nur ein paar Sekunden. Die Seite aktualisiert sich von selbst.')}</p></>}
-      {res && 'state' in res && res.state === 'expired' && <><h1>{t('Der Kauf ist abgelaufen')}</h1><p className="note">{t('Es wurde nichts abgebucht. Du kannst die Lizenz einfach neu kaufen.')}</p><button className="btn dark" onClick={buy} disabled={busy}>{t('Lizenz kaufen')}</button></>}
-      {res && 'state' in res && res.state === 'paid' && <>
-        <Confetti />
-        <div className="thanks-head">
-          <h1>{t('Danke! Hier ist dein Lizenzschlüssel.')}</h1>
-          <Plushie color="amber" size={92} mood="happy" className="thanks-plush" />
-        </div>
-        <p className="lede">{t('Er gilt unbefristet für eine Plush-Installation, Updates sind ein Jahr lang inklusive. Speicher ihn gut ab: Diese Seite ist der einzige Ort, an dem er steht.')}</p>
-        <Cmd>{res.key}</Cmd>
-        <div className="cta"><button className="btn light" onClick={() => save(res.key)}>{t('Als Datei speichern')}</button><a className="btn dark" href="/install">{t('Weiter zur Installation')}</a></div>
-        {res.email && <p className="note">{t('Gekauft mit {email}. Die Quittung kommt von Polar per Mail.', { email: res.email })}</p>}
-      </>}
-    </div></section>
-  );
-
-  return (
-    <section className="band doc lic"><div className="frame doc-in lic-in">
-      <div className="lic-hero">
-        <div className="lic-copy">
-          <p className="kicker lic-rise" style={{ '--i': 0 } as CSSProperties}>{t('Lizenz')}</p>
-          <h1 className="lic-rise" style={{ '--i': 1 } as CSSProperties}>{t('Einmal 10 €,')}<br /><em>{t('für immer deins.')}</em></h1>
-          <p className="lede lic-rise" style={{ '--i': 2 } as CSSProperties}>{t('Mit der Lizenz läuft Plush auf deinem eigenen Server oder Mac, für dich allein oder dein ganzes Team. Kein Abo, ein Jahr Updates inklusive.')}</p>
-          {err && <p className="note err-text">{err}</p>}
-          <div className="cta lic-rise" style={{ '--i': 3 } as CSSProperties}>
-            <button className="btn dark lic-buy" onClick={buy} disabled={busy}>{busy ? t('Einen Moment …') : <>{t('Lizenz für 10 € kaufen')} <span className="arrow">→</span></>}</button>
-            <a className="btn light" href="/install">{t('Erst die Anleitung lesen')}</a>
-          </div>
-          <p className="lic-safe lic-rise" style={{ '--i': 4 } as CSSProperties}>{t('Sicher bezahlt über Polar · Schlüssel sofort auf dieser Seite')}</p>
-          {legalReady && <p className="lic-safe lic-terms">{t('Mit dem Kauf gelten unsere')} <a href="/terms">{t('Lizenzbedingungen')}</a>. {t('Verkäufer und Rechnungssteller ist Polar.')}</p>}
-        </div>
-        <LicenseCard />
-      </div>
-
-      <ul className="lic-perks">
-        {[
-          ['∞', t('Einmal zahlen'), t('Kein Abo, nichts zu kündigen. Ein Jahr Updates ist dabei, deine Version läuft danach unbefristet weiter.')],
-          ['✦', t('Dein Claude-Abo'), t('Die KI läuft mit deinem Claude Pro oder Max oder einem API-Key. Das zahlst du direkt bei Anthropic.')],
-          ['⌂', t('Dein Server oder Mac'), t('Deine Daten bleiben bei dir. Ein kleiner Server kostet ab etwa 5 € im Monat, ein Mac geht auch.')],
-        ].map(([icon, h, p], i) => (
-          <li key={h} className="lic-perk" style={{ '--i': i } as CSSProperties}><span className="lic-icon" aria-hidden="true">{icon}</span><h3>{h}</h3><p>{p}</p></li>
-        ))}
-      </ul>
-
-      <div className="lic-steps">
-        <h2>{t('So geht es weiter')}</h2>
-        <ol>
-          <li style={{ '--i': 0 } as CSSProperties}><b>{t('Bezahlen')}</b><span>{t('Kurz und sicher über Polar.')}</span></li>
-          <li style={{ '--i': 1 } as CSSProperties}><b>{t('Schlüssel abholen')}</b><span>{t('Er erscheint direkt danach hier. Speicher ihn als Datei.')}</span></li>
-          <li style={{ '--i': 2 } as CSSProperties}><b>{t('Plush einrichten')}</b><span>{t('Installieren, Schlüssel eintragen, fertig. Etwa 15 Minuten.')}</span></li>
-        </ol>
-      </div>
-    </div></section>
-  );
-}
-
-/** Die Lizenz als Karte: schwebt, kippt mit dem Zeiger, ein Glanz läuft darüber, oben schaut ein Plüsch drüber und winkt. */
-function LicenseCard() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches || !matchMedia('(hover: hover)').matches) return;
-    const move = (e: PointerEvent) => {
-      const r = el.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-      el.style.setProperty('--rx', `${(-y * 10).toFixed(2)}deg`); el.style.setProperty('--ry', `${(x * 14).toFixed(2)}deg`);
-      el.style.setProperty('--gx', `${((x + 0.5) * 100).toFixed(1)}%`);
-    };
-    const leave = () => { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); };
-    el.addEventListener('pointermove', move); el.addEventListener('pointerleave', leave);
-    return () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerleave', leave); };
-  }, []);
-  return (
-    <div className="lic-stage" aria-hidden="true">
-      <div className="lic-float">
-        <div className="lic-card" ref={ref}>
-          <Plushie color="amber" size={92} className="lic-peeker" />
-          <div className="lic-card-top"><span className="lic-mark"><img src="/app-icon.png" alt="" width={22} height={22} />plush</span><span className="lic-chip">{t('Beta-Preis')}</span></div>
-          <div className="lic-price"><span className="lic-cur">€</span><span className="lic-num">10</span><span className="lic-once">{t('einmalig')}</span></div>
-          <dl className="lic-rows">
-            <div><dt>{t('Laufzeit')}</dt><dd>{t('lebenslang')}</dd></div>
-            <div><dt>{t('Updates')}</dt><dd>{t('1 Jahr inklusive')}</dd></div>
-            <div><dt>{t('Nutzer')}</dt><dd>{t('du oder dein ganzes Team')}</dd></div>
-            <div><dt>{t('Installation')}</dt><dd>{t('eine')}</dd></div>
-          </dl>
-          <div className="lic-key"><span>PLSH</span><span>••••</span><span>••••</span><span>••••</span></div>
-          <span className="lic-shine" />
-        </div>
-      </div>
-    </div>
-  );
 }
 
 // /install steht in install-page.tsx.
