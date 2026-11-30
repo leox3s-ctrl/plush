@@ -5,20 +5,33 @@
  * Label org.opencontainers.image.revision. Hier wird jede Stunde das Label von :latest gelesen (ohne Anmeldung,
  * die Pakete sind öffentlich). Unterscheidet es sich, gibt es ein Update. Es geht nichts über den Kunden nach außen
  * außer dieser Abfrage bei ghcr.io. Ohne Image-Version (lokal, gemeinsamer Server) ist alles aus.
+ *
+ * Automatisch (Standard, abschaltbar unter Einstellungen → Allgemein → Updates oder mit PLUSH_AUTO_UPDATE=0):
+ * Ist eine gedeckte neue Version da, spielt Plush sie selbst ein wie per Klick. Aber erst, wenn sie mindestens
+ * 30 Minuten alt ist (mehrere Veröffentlichungen kurz hintereinander lösen nur einen Neustart aus) und gerade kein
+ * Agent arbeitet. Scheitert ein Versuch, bleibt es bis zum nächsten Neustart oder Klick dabei.
  */
 import { spawn } from 'node:child_process';
 import { SELFHOST, currentLicense, covers, updatesUntil } from './selfhost.ts';
+import { db, save } from './store.ts';
 
 const REPO = process.env.PLUSH_UPDATE_REPO || 'useplush/plush';
 export const VERSION = (process.env.PLUSH_VERSION ?? '').trim();
 const ON = SELFHOST && !!VERSION && VERSION !== 'dev' && process.env.PLUSH_UPDATE_CHECK !== '0';
 const ARCH = process.arch === 'arm64' ? 'arm64' : 'amd64';
+/** Auto-Update: Einstellung des Teams, außer der Betreiber hat es per Umgebung abgeschaltet. */
+const AUTO_ENV = process.env.PLUSH_AUTO_UPDATE !== '0';
+export const autoOn = () => AUTO_ENV && db.settings.autoUpdate !== false;
+/** So alt muss eine Version sein, bevor sie automatisch kommt (Minuten, PLUSH_AUTO_UPDATE_MIN). */
+const SETTLE_MS = (Number(process.env.PLUSH_AUTO_UPDATE_MIN) || 30) * 60_000;
 const ACCEPT = ['application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json', 'application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json'].join(', ');
 
 /** run: Update per Klick läuft (Schritt) oder ist gescheitert (error). canRun: über install.sh installiert, Klick möglich. */
 export type UpdateRun = { step: 'pull' | 'restart' | 'error'; failed?: 'pull' | 'restart'; error?: string; startedAt: number };
 /** expired: es gibt eine neuere Version, die erst nach dem Update-Jahr erschienen ist (updatesUntil); sie wird nicht angeboten. */
-export type UpdateInfo = { on: boolean; current: string; latest?: string; latestAt?: string; latestBuilt?: number; available: boolean; expired?: boolean; updatesUntil?: number; checkedAt?: number; canRun?: boolean; run?: UpdateRun };
+export type UpdateInfo = { on: boolean; current: string; latest?: string; latestAt?: string; latestBuilt?: number; available: boolean; expired?: boolean; updatesUntil?: number; checkedAt?: number; canRun?: boolean; run?: UpdateRun;
+  /** auto: spielt neue Versionen selbst ein; autoLocked: per PLUSH_AUTO_UPDATE=0 aus, in der Oberfläche nicht änderbar. */
+  auto?: boolean; autoLocked?: boolean };
 let info: UpdateInfo = { on: ON, current: VERSION, available: false };
 /** Neuere Version gefunden: Deckt das Update-Jahr sie? Wird bei jeder Abfrage neu bewertet (Schlüssel kann sich ändern). */
 function judged(i: UpdateInfo): UpdateInfo {
@@ -28,7 +41,7 @@ function judged(i: UpdateInfo): UpdateInfo {
   const ok = !l || covers(l.info, i.latestBuilt ?? (i.latestAt ? Date.parse(i.latestAt) || 0 : 0));
   return { ...i, available: newer && ok, expired: newer && !ok ? true : undefined, updatesUntil: until };
 }
-export const updateInfo = (): UpdateInfo => ({ ...judged(info), ...(run ? { run } : {}) });
+export const updateInfo = (): UpdateInfo => ({ ...judged(info), auto: autoOn(), autoLocked: !AUTO_ENV || undefined, ...(run ? { run } : {}) });
 
 async function latestRevision(): Promise<{ revision?: string; created?: string; built?: number }> {
   const get = (url: string, headers: Record<string, string> = {}) => fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
@@ -64,8 +77,34 @@ export async function checkUpdate() {
 
 export function startUpdateCheck() {
   if (!ON) return;
-  setTimeout(() => void checkUpdate(), 30_000);
-  setInterval(() => void checkUpdate(), 3600_000).unref();
+  setTimeout(() => void checkUpdate().then(autoUpdate), 30_000);
+  setInterval(() => void checkUpdate().then(autoUpdate), 3600_000).unref();
+  // Wartet eine Version nur auf ihr Mindestalter oder auf ruhige Agenten, nicht erst die nächste Stunde abwarten.
+  setInterval(() => void autoUpdate(), 10 * 60_000).unref();
+}
+
+/** Auto-Update an- oder abschalten (Einstellungen → Allgemein → Updates). */
+export function setAutoUpdate(on: boolean) {
+  db.settings.autoUpdate = on;
+  save();
+  if (on) void autoUpdate();
+  return updateInfo();
+}
+
+/** Neue, gedeckte Version da? Dann selbst einspielen, sobald sie alt genug ist und kein Agent arbeitet. */
+async function autoUpdate() {
+  const i = updateInfo();
+  // run: ein Update läuft schon oder ist gescheitert; dann nicht stündlich weiter probieren.
+  if (!ON || !autoOn() || !i.available || !i.latest || run) return;
+  const born = i.latestBuilt ?? (Date.parse(i.latestAt ?? '') || 0);
+  if (born && Date.now() - born < SETTLE_MS) return;
+  if (!(await canRun())) return;
+  // Laufende Agenten nicht mitten in der Arbeit abschneiden. Dynamisch geladen: runtime.ts hängt am ganzen Server.
+  const { liveText } = await import('./runtime.ts');
+  if (Object.keys(liveText()).length) return void console.log('Auto-Update wartet, bis kein Agent mehr arbeitet.');
+  console.log(`Auto-Update auf ${i.latest.slice(0, 7)} …`);
+  const r = await startUpdate();
+  if ('error' in r) console.warn('Auto-Update:', r.error);
 }
 
 // ---------- Update per Klick ----------

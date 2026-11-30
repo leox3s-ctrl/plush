@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import { issuePair, redeemPair, devicesOf } from './pair.ts';
 import { savePhone, phonePublic, testCall, hookAllowed, callHook } from './calls.ts';
 import { requireAuth, assertSafeBind, authOn, localAuth, isFixed, emailOk, nameFrom, deleteAuthUser } from './auth.ts';
-import { startUpdateCheck, updateState, startUpdate, checkUpdate } from './update.ts';
+import { startUpdateCheck, updateState, startUpdate, checkUpdate, setAutoUpdate } from './update.ts';
 import { SELFHOST, needsLicense, currentLicense, setLicenseKey, outdated, updatesUntil, builtAt, lastCoveredVersion, hasAccounts, accountExists, createAccount, checkPassword, setPassword, issueToken, tooMany, noteFail, MIN_PASSWORD } from './selfhost.ts';
 import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
@@ -1397,6 +1397,13 @@ if (SELFHOST) {
   });
   /** Jetzt prüfen statt auf die nächste Runde zu warten. */
   api.post('/update/check', async (c) => { await checkUpdate(); return c.json(await updateState()); });
+  /** Automatisch aktualisieren an/aus (nur Admins). */
+  api.post('/update/auto', async (c) => {
+    if (authOn && !isAdmin()) return c.json({ error: tr('Aktualisieren dürfen nur Admins.'), code: 'forbidden' }, 403);
+    const b = await c.req.json().catch(() => ({})) as { on?: boolean };
+    setAutoUpdate(b.on !== false);
+    return c.json(await updateState());
+  });
   startUpdateCheck();
   api.post('/license/key', async (c) => {
     if (authOn && !isAdmin()) return c.json({ error: tr('Den Lizenzschlüssel tragen nur Admins ein.'), code: 'forbidden' }, 403);

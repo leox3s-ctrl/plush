@@ -201,6 +201,10 @@ const en: Dict = {
   'Update-Jahr': 'Update year',
   'Im Kauf ist ein Jahr Updates enthalten, gerechnet ab dem Kauf. Danach läuft deine Version unbefristet weiter, nur neue Versionen gibt es nicht mehr. Plush bietet sie dann nicht mehr an, und sudo plush update bleibt auf deiner Version. Mit einem neuen Schlüssel gibt es ein weiteres Jahr.': 'One year of updates is included, counted from your purchase. After that your version keeps running indefinitely; you just don’t get new versions. Plush stops offering them and sudo plush update stays on your version. A new key gives you another year.',
   'Auf eine bestimmte Version wechseln, z. B. zurück auf die letzte aus deinem Update-Jahr': 'Switch to a specific version, e.g. back to the last one from your update year',
+  'Kommt von selbst, sobald gerade kein Agent arbeitet. Oder jetzt, Plush startet dabei kurz neu.': 'Installs on its own as soon as no agent is working. Or now; Plush restarts briefly.',
+  'Automatisch aktualisieren': 'Update automatically',
+  'Neue Versionen kommen von selbst, sobald sie eine halbe Stunde alt sind und gerade kein Agent arbeitet. Plush startet dabei kurz neu, deine Daten bleiben erhalten.': 'New versions install on their own once they’re half an hour old and no agent is working. Plush restarts briefly; your data stays.',
+  'Plush sucht jede Stunde selbst nach Updates.': 'Plush checks for updates every hour.',
 };
 
 export default en;

@@ -4,6 +4,7 @@ import { canAdmin } from './members';
 import { Icon } from './ui';
 import { t, locale } from './i18n';
 import { BUY_URL, date } from './license';
+import { Toggle } from './settings';
 
 /** Selbst gehostet: Stand der Update-Prüfung (server/update.ts). canRun: Update per Klick möglich (Installation über install.sh). */
 export type UpdateT = {
@@ -11,6 +12,8 @@ export type UpdateT = {
   /** expired: neuere Version erschienen, aber nach dem Update-Jahr (updatesUntil) – wird nicht angeboten. */
   expired?: boolean; updatesUntil?: number;
   run?: { step: 'pull' | 'restart' | 'error'; failed?: 'pull' | 'restart'; error?: string };
+  /** auto: spielt neue Versionen selbst ein; autoLocked: auf dem Server abgeschaltet (PLUSH_AUTO_UPDATE=0). */
+  auto?: boolean; autoLocked?: boolean;
 };
 const CMD = 'sudo plush update';
 const KEY = 'tw-update-dismissed';
@@ -100,7 +103,7 @@ export function UpdateBanner({ s }: { s: State }) {
       <span className="upd-text">
         <b>{t('Neue Plush-Version verfügbar.')}</b>{' '}
         {problem ? <span className="upd-err">{problem} {t('Alternativ auf dem Server:')}</span>
-          : u.canRun ? t('Aktualisieren dauert ein paar Minuten, Plush startet dabei kurz neu.') : t('Auf dem Server ausführen:')}
+          : u.canRun ? (u.auto ? t('Kommt von selbst, sobald gerade kein Agent arbeitet. Oder jetzt, Plush startet dabei kurz neu.') : t('Aktualisieren dauert ein paar Minuten, Plush startet dabei kurz neu.')) : t('Auf dem Server ausführen:')}
       </span>
       {(!u.canRun || problem) && <><code>{CMD}</code><button type="button" className="upd-btn" onClick={copy}>{copied ? t('Kopiert') : t('Kopieren')}</button></>}
       {u.canRun && <button type="button" className="upd-btn upd-go" onClick={go}>{problem ? t('Nochmal versuchen') : t('Jetzt aktualisieren')}</button>}
@@ -114,9 +117,11 @@ const dayOf = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(locale, 
 
 /** Karte „Updates“ in Einstellungen → Allgemein (Web, Mac- und iPhone-App teilen diese Seite). Nur selbst gehostet, nur Admins. */
 export function UpdateCard({ s }: { s: State }) {
-  const { u, running, step, problem, go, check, checking } = useUpdateRunner(s);
+  const { u, setU, running, step, problem, go, check, checking } = useUpdateRunner(s);
   const [copied, copy] = useCopy();
+  const [autoBusy, setAutoBusy] = useState(false);
   if (!u?.on) return null;
+  const toggleAuto = () => { setAutoBusy(true); call<UpdateT>('POST', '/update/auto', { on: !u.auto }).then((r) => setU(r), () => {}).finally(() => setAutoBusy(false)); };
   const showCmd = !!u.available && (!u.canRun || !!problem) && !running;
   return (
     <section className="card upd-card">
@@ -138,7 +143,11 @@ export function UpdateCard({ s }: { s: State }) {
       {showCmd && (
         <div className="upd-card-cmd"><span>{t('Auf dem Server ausführen:')}</span><code>{CMD}</code><button className="btn small ghost" onClick={copy}>{copied ? t('Kopiert') : t('Kopieren')}</button></div>
       )}
-      {!running && !showCmd && <p className="upd-card-note">{u.canRun ? t('Plush sucht jede Stunde selbst nach Updates. Beim Aktualisieren startet es kurz neu, deine Daten bleiben erhalten.') : t('Plush sucht jede Stunde selbst nach Updates. Aktualisiert wird auf dem Server mit {cmd}.', { cmd: CMD })}</p>}
+      {u.canRun && !u.autoLocked && (
+        <Toggle on={!!u.auto} title={t('Automatisch aktualisieren')} disabled={autoBusy} onClick={toggleAuto}
+          sub={t('Neue Versionen kommen von selbst, sobald sie eine halbe Stunde alt sind und gerade kein Agent arbeitet. Plush startet dabei kurz neu, deine Daten bleiben erhalten.')} />
+      )}
+      {!running && !showCmd && <p className="upd-card-note">{u.canRun ? (u.auto && !u.autoLocked ? t('Plush sucht jede Stunde selbst nach Updates.') : t('Plush sucht jede Stunde selbst nach Updates. Beim Aktualisieren startet es kurz neu, deine Daten bleiben erhalten.')) : t('Plush sucht jede Stunde selbst nach Updates. Aktualisiert wird auf dem Server mit {cmd}.', { cmd: CMD })}</p>}
     </section>
   );
 }

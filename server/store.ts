@@ -192,6 +192,8 @@ export type Settings = {
   picture?: string;
   /** Sprache des Teams für alles ohne Browser dahinter (server/i18n). Fehlt = Deutsch. */
   lang?: 'de' | 'en';
+  /** Selbst gehostet: neue Versionen von selbst einspielen (server/update.ts). Fehlt = an. */
+  autoUpdate?: boolean;
   /** Kürzel in den Mail-Adressen der Agenten eines weiteren Teams (server/agentmail.ts), einmal vergeben. */
   mailTeam?: string;
   /** Eigener Endpunkt (provider 'custom'): Anthropic-kompatible Schnittstelle, z. B. LiteLLM oder ein Anbieter mit /v1/messages.
