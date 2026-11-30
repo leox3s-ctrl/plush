@@ -3,8 +3,9 @@
  *
  * noVNC listens in the container and is only bound to the host's 127.0.0.1; from outside it is only reachable through this
  * proxy, so behind sign-in. As with EventSource, the token comes as ?access_token= (a WebSocket can't
- * set a header). The Origin must match the server's address, otherwise a foreign web page in the
- * browser could reach a local Plush without sign-in and remote-control the computer.
+ * set a header). The Origin must be there and match the server's address, otherwise a foreign web page in the
+ * browser could reach a local Plush without sign-in and remote-control the computer. The only client is the
+ * web UI (also inside the Mac and iPhone app, which load it from the server), and a browser always sends Origin.
  */
 import net from 'node:net';
 import type { IncomingMessage } from 'node:http';
@@ -21,10 +22,10 @@ function refuse(socket: Duplex, code: number, text: string) {
   socket.end(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
 }
 
-/** Same host as the request, or no Origin at all (non-browser client). Behind a proxy, X-Forwarded-Host counts. */
-function originOk(req: IncomingMessage): boolean {
+/** Same host as the request. Without an Origin: refused. Behind a proxy, X-Forwarded-Host counts. */
+export function originOk(req: Pick<IncomingMessage, 'headers'>): boolean {
   const origin = req.headers.origin;
-  if (!origin) return true;
+  if (!origin) return false;
   let host: string;
   try { host = new URL(origin).host; } catch { return false; }
   const fwd = String(req.headers['x-forwarded-host'] ?? '').split(',')[0].trim();

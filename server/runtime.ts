@@ -9,7 +9,7 @@ import { DATA, db, modelFor, parseRef, availableModels, save, emit, upsert, remo
 import { notifyApproval, notifyDecision } from './notify.ts';
 import { agentCall } from './calls.ts';
 import { chatRunEnded, agentSend, telegramPeople } from './telegram.ts';
-import { promptSection, referenced, wrapCommand, redactor, redactDeep, scrub, markUsed } from './vault.ts';
+import { promptSection, referenced, wrapCommand, redactor, redactDeep, scrub, markUsed, secretIn } from './vault.ts';
 import { connectorHeaders } from './oauth.ts';
 import { isComposio, composioMcp } from './composio.ts';
 import { catalogEntry } from './catalog.ts';
@@ -18,16 +18,19 @@ import { nativeServer } from './native.ts';
 import { linkedinPromptLine } from './linkedin.ts';
 import { mailServer, mailPromptLine, mailReady, MAIL_TOOLS } from './mail.ts';
 import { agentMailOn, agentMailServer, agentMailPromptLine, agentMailChannel, ensureMailName, AGENT_MAIL_KEY, AGENT_MAIL_LABELS } from './agentmail.ts';
-import { humanize, toolInfo, readableInput } from './toolinfo.ts';
+import { humanize, toolInfo, readableInput, readOnlyByName } from './toolinfo.ts';
 import { stepCard, finishCard, scrubCard } from './stepcard.ts';
 import { TENANT, apiKeyOnly } from './tenant.ts';
 import { LLM_TOKEN, proxyBase } from './llmproxy.ts';
-import { computerServer, computerPrompt, setBusyCheck, adoptRunning, isPcTool, PC, PC_SHELL, PC_SAFE } from './computer.ts';
+import { computerServer, computerPrompt, setBusyCheck, adoptRunning, isPcTool, grantVault, PC, PC_SHELL, PC_SAFE } from './computer.ts';
+import { fileAccess, protectedPaths, sessionDirs, realish, READ_TOOLS, type Guard } from './pathguard.ts';
 
 /** inject: hands a message from the human to the running query (between two steps); false once the run is winding down. */
 type Live = { runId: string; threadId: string; abort: AbortController; text: string; attachments: Attachment[]; inject?: (text: string) => boolean };
 const running = new Map<string, Live>();
 const queues = new Map<string, Array<() => Run | null>>();
+/** Orders that may wait per agent while it works (TEAMWERK_MAX_QUEUE). */
+const MAX_QUEUE = Math.max(1, Number(process.env.TEAMWERK_MAX_QUEUE) || 50);
 const waiters = new Map<string, (a: Approval) => void>();
 
 /** Set by server/groups.ts: the group section of the system prompt, and what happens when a member's turn ends. */
@@ -291,7 +294,8 @@ export function splitReaction(raw: string): { text: string; reaction?: string } 
 }
 
 // ToolSearch only loads tool descriptions on demand, it does nothing itself.
-const SAFE = new Set(['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'ToolSearch']);
+// Read/Glob/Grep are free only inside the own workspace (pathguard.ts); WebSearch/WebFetch only without a secret in the request (leakOf).
+const SAFE = new Set(['WebSearch', 'WebFetch', 'ToolSearch']);
 const short = (s: unknown, n = 70) => { const v = String(s ?? '').replace(/\s+/g, ' ').trim(); return v.length > n ? v.slice(0, n) + '…' : v; };
 const bare = (name: string) => name.replace(/^mcp__team__/, '');
 /** mcp__<key>__<tool> → key and tool. The key itself may contain single underscores. */
@@ -433,19 +437,6 @@ export function decide(id: string, decision: 'approve' | 'deny', o: { answer?: s
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 export const workspaceOf = (agentId: string) => path.join(DATA, 'workspaces', agentId);
 
-/** Resolves symlinks of the deepest existing ancestor, so a link inside the workspace can't point outside. */
-function realish(p: string): string {
-  const rest: string[] = [];
-  let cur = p;
-  for (;;) {
-    try { return path.join(fs.realpathSync(cur), ...rest); } catch {}
-    const parent = path.dirname(cur);
-    if (parent === cur) return p;
-    rest.unshift(path.basename(cur));
-    cur = parent;
-  }
-}
-
 /**
  * Shell commands run in the OS sandbox of Claude Code (Seatbelt on macOS, bubblewrap on Linux): they read and write
  * only in the agent's own workspace, never Plush's files (secrets.json, db.json, auth.env, other workspaces) or the
@@ -455,11 +446,17 @@ function realish(p: string): string {
  */
 export function shellSandbox(agentId: string) {
   const home = os.homedir(), ws = realish(path.resolve(workspaceOf(agentId)));
-  const denyRead = [realish(path.resolve('.')), realish(DATA), process.env.CLAUDE_CONFIG_DIR,
-    ...['.ssh', '.claude', '.config', '.aws', '.docker', '.kube', '.gnupg', '.netrc', '.npmrc', '.git-credentials', '.pgpass'].map((p) => path.join(home, p))];
+  // Plush's code and data, other teams, the server's env file and the logins of this machine.
+  // /proc needs no entry: on Linux the sandbox gets its own PID namespace and a fresh /proc (only its own processes).
+  const denyRead = [...protectedPaths(DATA).filter((p) => !['/proc', '/sys', '/dev'].includes(p)),
+    ...['.ssh', '.claude', '.claude.json', '.config', '.aws', '.docker', '.kube', '.gnupg', '.netrc', '.npmrc', '.git-credentials', '.pgpass'].map((p) => path.join(home, p))];
+  // The Docker socket is root on the host. Unix sockets are blocked anyway (seccomp on Linux, Seatbelt on macOS); if that
+  // filter is missing, the socket file itself is still off limits.
+  const sockets = ['/var/run/docker.sock', '/run/docker.sock'].filter((p) => fs.existsSync(p));
   return {
     enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: false, allowUnsandboxedCommands: false,
-    filesystem: { denyRead: denyRead.filter((p): p is string => !!p), allowRead: [ws], allowWrite: [ws] },
+    filesystem: { denyRead: [...new Set(denyRead.map((p) => realish(p)))], denyWrite: sockets, allowRead: [ws], allowWrite: [ws] },
+    network: { allowUnixSockets: [] as string[], allowAllUnixSockets: false },
     credentials: { envVars: ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'].map((name) => ({ name, mode: 'deny' as const })) },
   };
 }
@@ -519,23 +516,26 @@ export const modeOf = (agent: Pick<Agent, 'mode'> | undefined): Mode => agent?.m
 
 /**
  * What a request is, for the Freiraum table. Decided from the tool input, never from agent text.
- * files: write/edit inside the own workspace · outside: write/edit elsewhere · tool: commands, connectors, everything else
- * outward: request_approval (sends, posts, books) · hire · question · vault: a command with Tresor variables.
+ * files: write/edit inside the own workspace · outside: read/write/edit elsewhere · tool: commands, everything else
+ * outward: request_approval (sends, posts, books) and connection tools that don't only read · hire · question · vault: a command with Tresor variables.
  */
 type Cat = 'files' | 'outside' | 'tool' | 'outward' | 'hire' | 'question' | 'vault';
-function catOf(ap: Pick<Approval, 'kind' | 'toolName' | 'payload' | 'vault' | 'agentId'>): Cat {
+type RouteFields = Pick<Approval, 'kind' | 'toolName' | 'payload' | 'vault' | 'agentId' | 'conId' | 'effect'>;
+function catOf(ap: RouteFields): Cat {
   if (ap.kind === 'question') return 'question';
   if (ap.kind === 'action') return 'outward';
   if (ap.kind === 'hire') return 'hire';
   if (ap.vault?.length) return 'vault';
-  if (ap.toolName && WRITE_TOOLS.has(ap.toolName)) return insideWorkspace(ap.agentId, ap.payload?.filePath) ? 'files' : 'outside';
+  if (ap.toolName && (WRITE_TOOLS.has(ap.toolName) || READ_TOOLS.has(ap.toolName))) return insideWorkspace(ap.agentId, ap.payload?.filePath) ? 'files' : 'outside';
+  // A connection tool can send, post or delete in your name: unless it clearly only reads, a human decides (not the Prüfer).
+  if (ap.conId && ap.effect !== 'read') return 'outward';
   return 'tool';
 }
 
 /**
  * The Freiraum table, enforced in code. allow = runs without you · review = the Prüfer decides by your rules, else it waits ·
  * human = waits for you. Each mode allows everything the one before it does.
- * Fixed in every mode: Tresor commands wait for you; Plush's own data is off limits (touchesData, denied before this).
+ * Fixed in every mode: Tresor commands wait for you; Plush's own data is off limits (fileGate, denied before this).
  */
 const TABLE: Record<Cat, Record<Mode, 'allow' | 'review' | 'human'>> = {
   files:    { ask: 'human', edits: 'allow', auto: 'allow',  full: 'allow' },
@@ -546,7 +546,7 @@ const TABLE: Record<Cat, Record<Mode, 'allow' | 'review' | 'human'>> = {
   hire:     { ask: 'human', edits: 'human', auto: 'human',  full: 'allow' },
   vault:    { ask: 'human', edits: 'human', auto: 'human',  full: 'human' },
 };
-export function routeOf(ap: Pick<Approval, 'kind' | 'toolName' | 'payload' | 'vault' | 'agentId' | 'strict'>): 'allow' | 'review' | 'human' {
+export function routeOf(ap: RouteFields & Pick<Approval, 'strict'>): 'allow' | 'review' | 'human' {
   // The human set "always ask" for this action: takes precedence over the Freiraum.
   if (ap.strict) return 'human';
   return TABLE[catOf(ap)][modeOf(db.agents.find((a) => a.id === ap.agentId))];
@@ -556,31 +556,23 @@ const KIND_LABEL: Record<Approval['kind'], string> = {
   question: 'Frage', action: 'Freigabe für einen Schritt nach außen', tool: 'Werkzeug', hire: 'Einstellung eines neuen Agenten',
 };
 /**
- * File tools must never reach Plush's own data (secrets.json, db.json, other agents' workspaces),
- * neither directly nor by searching a folder that contains it.
+ * File tools must never reach Plush's own data and code, other teams, the server's environment or its logins
+ * (pathguard.ts), neither directly nor by searching a folder that contains them. Not even with an approval.
+ * Outside the own workspace everything else goes through the Freiraum, reading included.
  */
-function touchesData(agentId: string, toolName: string, input: Record<string, unknown>): boolean {
-  if (!['Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Glob', 'Grep'].includes(toolName)) return false;
-  const ws = realish(path.resolve(workspaceOf(agentId)));
-  const data = realish(path.resolve(DATA));
-  const cands: string[] = [];
-  for (const k of ['file_path', 'notebook_path', 'path']) if (typeof input[k] === 'string' && input[k]) cands.push(input[k] as string);
-  if (typeof input.pattern === 'string' && toolName === 'Glob') {
-    const fixed = (input.pattern as string).split(/[*?[{]/)[0];
-    cands.push(path.join(typeof input.path === 'string' ? input.path : '.', fixed || '.'));
-  }
-  if (toolName === 'Grep' && typeof input.path !== 'string') cands.push('.');
-  for (const c of cands) {
-    const t = realish(path.resolve(ws, c));
-    const inWs = t === ws || !path.relative(ws, t).startsWith('..') && !path.isAbsolute(path.relative(ws, t));
-    if (inWs) continue;
-    const relToData = path.relative(data, t);
-    const inData = t === data || (!relToData.startsWith('..') && !path.isAbsolute(relToData));
-    const relFromT = path.relative(t, data);
-    const ancestor = !relFromT.startsWith('..') && !path.isAbsolute(relFromT);
-    if (inData || ancestor) return true;
-  }
-  return false;
+function guardOf(agentId: string): Guard {
+  const ws = workspaceOf(agentId);
+  // Where Claude Code keeps this agent's sessions (same rule as childEnv): large tool outputs land there and are read back.
+  const config = TENANT ? path.join(DATA, 'claude') : process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+  return { ws, deny: protectedPaths(DATA), home: os.homedir(), readable: sessionDirs(config, ws) };
+}
+const fileGate = (agentId: string, toolName: string, input: Record<string, unknown>) => fileAccess(guardOf(agentId), toolName, input ?? {});
+const NO_DATA = 'Auf die eigenen Daten und den Code von Plush, andere Teams, die Umgebung und die Zugangsdaten dieses Servers haben Agenten keinen Zugriff, auch nicht mit Freigabe.';
+/** Name of a secret a web request would carry out (WebFetch address/prompt, WebSearch query, the computer's open_url), or null. */
+function leakOf(agentId: string, toolName: string, input: Record<string, unknown>): string | null {
+  const fields = toolName === 'WebFetch' ? [input.url, input.prompt] : toolName === 'WebSearch' ? [input.query, ...(Array.isArray(input.allowed_domains) ? input.allowed_domains : [])] : toolName === `mcp__${PC}__open_url` ? [input.url] : [];
+  for (const f of fields) { const hit = typeof f === 'string' ? secretIn(agentId, f) : null; if (hit) return hit; }
+  return null;
 }
 
 const fence = (s: unknown, n: number) => String(s ?? '').slice(0, n).replace(/<<<|>>>/g, '');
@@ -717,7 +709,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         if (old && !found) return text(`Notiert auf der Seite „${p.title}“, als Ergänzung: Die Stelle „${short(old, 80)}“ steht so nicht (in einer Zeile) auf der Seite.`);
         return text(found ? `Korrektur auf der Seite „${p.title}“ vorgeschlagen. Der Mensch sieht sie an der Stelle im Text.` : `Notiert auf der Seite „${p.title}“.`);
       }),
-    tool('create_routine', 'Legt eine Automation an, die regelmäßig (oder per Webhook) automatisch läuft. Nur verwenden, wenn der Mensch ausdrücklich etwas Wiederkehrendes möchte. Eine Aufgabe = genau eine Automation: für „alle 3 Stunden“ kind hourly mit everyHours 3, nie mehrere Automationen mit verschiedenen Uhrzeiten. Soll sie nur zu bestimmten Zeiten laufen (z. B. „von 8 bis 18 Uhr“), setz time und until, statt die Uhrzeit im prompt prüfen zu lassen.',
+    tool('create_routine', 'Legt eine Automation an, die regelmäßig (oder per Webhook) automatisch läuft. Nur verwenden, wenn der Mensch ausdrücklich etwas Wiederkehrendes möchte. Der Mensch bestätigt sie per Knopf. Eine Aufgabe = genau eine Automation: für „alle 3 Stunden“ kind hourly mit everyHours 3, nie mehrere Automationen mit verschiedenen Uhrzeiten. Soll sie nur zu bestimmten Zeiten laufen (z. B. „von 8 bis 18 Uhr“), setz time und until, statt die Uhrzeit im prompt prüfen zu lassen.',
       { name: z.string().describe('Kurzer Name, z. B. „Branchen-News“ (höchstens 80 Zeichen)'),
         prompt: z.string().describe('Was bei jedem Lauf zu tun ist, vollständig und ohne Rückfragen ausführbar'),
         kind: z.enum(['hourly', 'daily', 'weekdays', 'weekly', 'monthly', 'webhook']).describe('hourly = jede volle Stunde oder mit everyHours alle N Stunden, daily = täglich, weekdays = Mo–Fr, weekly = einmal pro Woche, monthly = am letzten Tag des Monats, webhook = wenn eine App ihn aufruft'),
@@ -739,13 +731,18 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
         const twin = db.routines.find((x) => x.enabled && x.agentId === who.id && norm(x.prompt) === norm(a.prompt));
         if (twin) return text(`Es gibt schon eine Automation mit genau diesem Auftrag: „${twin.name}“ (${cadence(twin)}, id ${twin.id}). Leg keine zweite an, sondern ändere sie mit update_routine.`);
+        // An automation keeps running with its prompt long after this conversation: a human confirms it, in every Freiraum.
+        const draft = { name: a.name.trim() || 'Automation', kind: a.kind, time, weekday: a.kind === 'weekly' ? a.weekday : 1, every: a.everyHours, until: a.until?.trim() } as Routine;
+        const ok = await ask(agent, run, { kind: 'action', strict: true, title: t('Automation „{name}“ anlegen?', { name: draft.name }), detail: '', verb: t('Anlegen'), channel: t('Plush · Automationen'),
+          draft: `**${draft.name}** · ${cadence(draft)} · ${t('führt {name} aus', { name: who.name })}\n\n${a.prompt.trim().slice(0, 6000)}` }, signal);
+        if (ok.status !== 'approved') return text(`Nicht angelegt, der Mensch hat nicht zugestimmt.${ok.answer ? ' Hinweis: ' + ok.answer : ''}`);
         const r = createRoutine({ name: a.name.trim() || 'Automation', agentId: who.id, ...(who.id !== agent.id ? { createdBy: agent.id } : {}), prompt: a.prompt.trim(), kind: a.kind, time, weekday: a.kind === 'weekly' ? a.weekday : 1, every: a.everyHours, until: a.until?.trim() }, agent.name);
         live()?.attachments.push({ kind: 'routine', id: r.id, text: `${r.name} · ${cadence(r)}`, name: r.name, cadence: cadence(r), ...(r.nextAt ? { nextAt: r.nextAt } : {}), agentId: who.id });
         const when = r.nextAt ? `Nächster Lauf: ${new Date(r.nextAt).toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Er läuft, wenn eine App den Webhook aufruft. Die Adresse steht in Plush unter Automationen.';
         return text(`Automation „${r.name}“ angelegt für ${who.id === agent.id ? 'dich' : who.name}: ${cadence(r)}. ${when}`);
       }),
     ...(routineTools(agent, run, signal, text, live) as any[]),
-    ...(scheduleTools(agent, run, text) as any[]),
+    ...(scheduleTools(agent, run, signal, text) as any[]),
     // Call to the mobile phone (server/calls.ts), only if calls are switched on.
     ...(db.settings.phone?.on ? [tool('call_me', 'Ruft den Menschen auf seinem Handy an und liest ihm deine Nachricht vor (er gibt vorher seinen PIN ein). Deine offenen Freigaben liest der Anruf danach vor, er kann sie per Taste beantworten. Nur nutzen, wenn der Mensch es ausdrücklich will (z. B. „ruf mich an, wenn …“) oder wenn etwas wirklich dringend ist und sonst eine Frist verstreicht. Nie für Routine-Updates. In den Ruhezeiten ruft Plush nicht an.',
       { message: z.string().describe('Was du sagen willst: ein bis drei kurze, gesprochene Sätze ohne Formatierung, Links oder Aufzählungen.') },
@@ -804,7 +801,7 @@ function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
         return text(ap.status === 'approved' ? `${a.name} ist eingestellt und kann ab sofort Aufgaben per hand_off bekommen.` : 'Die Einstellung wurde nicht bestätigt.');
       }) as any,
   );
-  if (agent.isChief) tools.push(...(chiefTools(agent, text) as any[]));
+  if (agent.isChief) tools.push(...(chiefTools(agent, run, signal, text) as any[]));
   return createSdkMcpServer({ name: 'team', version: '1.0.0', tools, alwaysLoad: true });
 }
 
@@ -829,11 +826,11 @@ function whenOf(minutes?: number, at?: string): number | string {
   return ms;
 }
 
-function scheduleTools(agent: Agent, run: Run, text: ToolText) {
+function scheduleTools(agent: Agent, run: Run, signal: AbortSignal, text: ToolText) {
   const threadId = run.threadId ?? mainThread(agent.id).id;
   const mine = () => (db.scheduled ?? []).filter((m) => m.agentId === agent.id).sort((a, b) => a.at - b.at);
   return [
-    tool('schedule_message', 'Plant eine Nachricht von dir in diesem Chat für später, z. B. wenn der Mensch sagt „schreib mir in einer Minute“, „erinnere mich um 15 Uhr an …“ oder „sag mir morgen früh Bescheid“. Ohne wake erscheint dein Text zum Zeitpunkt genau so im Chat (mit Mitteilung auf Mac und iPhone). Mit wake: true wirst du zum Zeitpunkt selbst geweckt, kannst erst etwas tun (nachsehen, prüfen, recherchieren) und schreibst dann frisch; das kostet einen Lauf. Für Wiederkehrendes nimm stattdessen eine Automation.',
+    tool('schedule_message', 'Plant eine Nachricht von dir in diesem Chat für später, z. B. wenn der Mensch sagt „schreib mir in einer Minute“, „erinnere mich um 15 Uhr an …“ oder „sag mir morgen früh Bescheid“. Ohne wake erscheint dein Text zum Zeitpunkt genau so im Chat (mit Mitteilung auf Mac und iPhone). Mit wake: true wirst du zum Zeitpunkt selbst geweckt, kannst erst etwas tun (nachsehen, prüfen, recherchieren) und schreibst dann frisch; das kostet einen Lauf und braucht je nach Freiraum ein Ja des Menschen. Für Wiederkehrendes nimm stattdessen eine Automation.',
       { text: z.string().describe('Ohne wake: die Nachricht, wie sie im Chat erscheinen soll. Mit wake: was du dann tun willst, als Notiz an dich selbst.'),
         minutes: z.number().optional().describe('In wie vielen Minuten (Kommazahl erlaubt, 0.5 = 30 Sekunden)'),
         at: z.string().optional().describe('Oder Uhrzeit "HH:MM" (heute, sonst morgen) bzw. Datum "2026-12-01T09:00"'),
@@ -843,6 +840,12 @@ function scheduleTools(agent: Agent, run: Run, text: ToolText) {
         const at = whenOf(a.minutes, a.at);
         if (typeof at === 'string') return text(at);
         if (mine().length >= 20) return text('Du hast schon 20 geplante Nachrichten. Lösch erst welche mit scheduled_messages.');
+        // Without wake the text only appears in the chat. With wake it becomes a new run with this text as its order, later and
+        // without anyone watching (and it can plan the next one): that goes through the Freiraum like a step outward.
+        if (a.wake) {
+          const ok = await ask(agent, run, { kind: 'action', title: t('Sich um {when} wecken lassen?', { when: fmtAt(at) }), detail: '', verb: t('Planen'), channel: t('Plush · Erinnerung'), draft: a.text.trim().slice(0, 4000) }, signal);
+          if (ok.status !== 'approved') return text(`Nicht geplant, der Mensch hat nicht zugestimmt.${ok.answer ? ' Hinweis: ' + ok.answer : ''} Ohne wake kannst du eine reine Erinnerung im Chat planen.`);
+        }
         const m = { id: uid('sm_'), agentId: agent.id, threadId, text: a.text.trim().slice(0, 4000), at, ...(a.wake ? { wake: true } : {}) };
         db.scheduled = [...(db.scheduled ?? []), m];
         save();
@@ -913,7 +916,7 @@ function routineTools(agent: Agent, run: Run, signal: AbortSignal, text: ToolTex
           naechsterLauf: r.enabled ? dateDe(r.nextAt) : null, letzterLauf: dateDe(r.lastRunAt), auftrag: r.prompt.slice(0, 6000),
         }))));
       }),
-    tool('update_routine', 'Ändert eine bestehende Automation: Name, Auftrag, Rhythmus, Uhrzeit, Zeitfenster, wer sie ausführt, oder pausiert sie bzw. schaltet sie wieder ein (enabled). Gib nur die Felder an, die sich ändern. Für einen neuen Rhythmus änderst du die vorhandene Automation, statt eine zweite anzulegen.',
+    tool('update_routine', 'Ändert eine bestehende Automation: Name, Auftrag, Rhythmus, Uhrzeit, Zeitfenster, wer sie ausführt, oder pausiert sie bzw. schaltet sie wieder ein (enabled). Gib nur die Felder an, die sich ändern. Außer beim Pausieren bestätigt der Mensch die Änderung per Knopf. Für einen neuen Rhythmus änderst du die vorhandene Automation, statt eine zweite anzulegen.',
       { routine: z.string().describe('id (aus list_routines) oder genauer Name der Automation'),
         name: z.string().optional().describe('Neuer Name (höchstens 80 Zeichen)'),
         prompt: z.string().optional().describe('Neuer vollständiger Auftrag. Ersetzt den bisherigen ganz; hol ihn vorher mit list_routines, wenn du nur etwas ergänzt.'),
@@ -941,21 +944,32 @@ function routineTools(agent: Agent, run: Run, signal: AbortSignal, text: ToolTex
           who = findAgent(a.agent);
           if (!who) return text(`Kein eindeutiger Agent „${a.agent}“. Vorhanden: ${db.agents.map((x) => x.name).join(', ')}`);
         }
-        const paused = () => (r.enabled ? '' : ' · ' + t('pausiert'));
-        const before = `${r.name} · ${cadence(r)}${paused()}`;
-        if (a.name?.trim()) r.name = a.name.trim().slice(0, 80);
-        if (a.prompt !== undefined) r.prompt = a.prompt.trim();
-        if (a.enabled !== undefined) r.enabled = a.enabled;
-        r.kind = kind; r.time = time; r.weekday = weekday ?? r.weekday;
-        if (kind === 'hourly') { if (a.everyHours !== undefined) r.every = a.everyHours; if (until !== undefined) { if (until) r.until = until; else delete r.until; } }
-        else { delete r.every; delete r.until; }
-        if (who) r.agentId = who.id;
-        upsert('routines', fixRoutine(r));
-        const after = `${r.name} · ${cadence(r)}${paused()}`;
+        const paused = (x: Routine) => (x.enabled ? '' : ' · ' + t('pausiert'));
+        const before = `${r.name} · ${cadence(r)}${paused(r)}`;
+        const n: Routine = { ...r };
+        if (a.name?.trim()) n.name = a.name.trim().slice(0, 80);
+        if (a.prompt !== undefined) n.prompt = a.prompt.trim();
+        if (a.enabled !== undefined) n.enabled = a.enabled;
+        n.kind = kind; n.time = time; n.weekday = weekday ?? n.weekday;
+        if (kind === 'hourly') { if (a.everyHours !== undefined) n.every = a.everyHours; if (until !== undefined) { if (until) n.until = until; else delete n.until; } }
+        else { delete n.every; delete n.until; }
+        if (who) n.agentId = who.id;
+        // Pausing is always free. Every other change keeps working after this conversation (new prompt, rhythm, who runs it): a human confirms it.
+        const onlyPause = a.enabled === false && [a.name, a.prompt, a.kind, a.everyHours, a.time, a.until, a.weekday, a.agent].every((x) => x === undefined);
+        if (!onlyPause) {
+          const ok = await ask(agent, run, { kind: 'action', strict: true, title: t('Automation „{name}“ ändern?', { name: r.name }), detail: before, verb: t('Ändern'), channel: t('Plush · Automationen'),
+            draft: `**${n.name}** · ${cadence(n)}${paused(n)} · ${t('führt {name} aus', { name: nameOf(n.agentId) })}\n\n${n.prompt.slice(0, 6000)}` }, signal);
+          if (ok.status !== 'approved') return text(`Nicht geändert, der Mensch hat nicht zugestimmt.${ok.answer ? ' Hinweis: ' + ok.answer : ''}`);
+          if (!db.routines.some((x) => x.id === r.id)) return text(`„${r.name}“ gibt es nicht mehr.`);
+        }
+        // The card showed exactly n; that is what gets saved.
+        const saved = fixRoutine({ ...n });
+        upsert('routines', saved);
+        const after = `${saved.name} · ${cadence(saved)}${paused(saved)}`;
         log(agent.name, t('ändert Automation: {before} → {after}', { before, after }));
-        live()?.attachments.push(routineCard(r));
-        const next = r.enabled && r.nextAt ? ` Nächster Lauf: ${dateDe(r.nextAt)}.` : r.enabled ? '' : ' Sie ist pausiert und läuft erst wieder, wenn sie eingeschaltet wird.';
-        return text(`Automation geändert: ${after}${r.agentId !== agent.id ? ` (führt ${nameOf(r.agentId)} aus)` : ''}.${next}`);
+        live()?.attachments.push(routineCard(saved));
+        const next = saved.enabled && saved.nextAt ? ` Nächster Lauf: ${dateDe(saved.nextAt)}.` : saved.enabled ? '' : ' Sie ist pausiert und läuft erst wieder, wenn sie eingeschaltet wird.';
+        return text(`Automation geändert: ${after}${saved.agentId !== agent.id ? ` (führt ${nameOf(saved.agentId)} aus)` : ''}.${next}`);
       }),
     tool('run_routine', 'Startet eine Automation sofort einmal, zusätzlich zum Plan (wie „Jetzt ausführen“). Das Ergebnis erscheint in ihrem eigenen Gespräch.',
       { routine: z.string().describe('id (aus list_routines) oder genauer Name der Automation') },
@@ -984,10 +998,10 @@ function routineTools(agent: Agent, run: Run, signal: AbortSignal, text: ToolTex
 }
 
 /** What only the Koordination may do about the team itself: change a colleague's job, stop work in progress. */
-function chiefTools(agent: Agent, text: ToolText) {
+function chiefTools(agent: Agent, run: Run, signal: AbortSignal, text: ToolText) {
   const others = () => db.agents.map((x) => x.name).join(', ');
   return [
-    tool('update_agent', 'Ändert einen Agenten (auch dich selbst): Name, Aufgabe (role), Arbeitsanweisung oder Modell. Freiraum, Werkzeuge, Verbindungen und das Entfernen eines Agenten stellt der Mensch selbst in Plush ein.',
+    tool('update_agent', 'Ändert einen Agenten (auch dich selbst): Name, Aufgabe (role), Arbeitsanweisung oder Modell. Der Mensch bestätigt die Änderung per Knopf. Freiraum, Werkzeuge, Verbindungen und das Entfernen eines Agenten stellt der Mensch selbst in Plush ein.',
       { agent: z.string().describe('Name des Agenten'),
         name: z.string().optional().describe('Neuer Name (höchstens 40 Zeichen)'),
         role: z.string().optional().describe('Neue Aufgabe in einem Satz'),
@@ -998,24 +1012,35 @@ function chiefTools(agent: Agent, text: ToolText) {
         const target = n === agent.name.toLowerCase() ? agent : findAgent(a.agent);
         if (!target) return text(`Kein eindeutiger Agent „${a.agent}“. Vorhanden: ${others()}`);
         const changed: string[] = [];
+        const staged: Partial<Agent> = {};
         if (a.model?.trim()) {
           const w = a.model.trim().toLowerCase();
           const list = availableModels();
           const hit = list.find((m) => m.id.toLowerCase() === w || m.label.toLowerCase() === w || (!m.ep && m.label.toLowerCase().split(' ')[0] === w));
           if (!hit) return text(`Unbekanntes Modell „${a.model}“. Möglich: ${list.map((m) => m.ep ? `${m.label} (${m.ep.name})` : m.label).join(', ')}`);
-          target.model = hit.id; changed.push(t('Modell {model}', { model: hit.label }));
+          staged.model = hit.id; changed.push(t('Modell {model}', { model: hit.label }));
         }
         if (a.name?.trim()) {
           const nn = a.name.trim().slice(0, 40);
           if (db.agents.some((x) => x.id !== target.id && x.name.toLowerCase() === nn.toLowerCase())) return text(`Den Namen „${nn}“ hat schon ein anderer Agent.`);
-          changed.push(t('Name „{name}“', { name: nn })); target.name = nn;
+          changed.push(t('Name „{name}“', { name: nn })); staged.name = nn;
         }
-        if (a.role?.trim()) { target.role = a.role.trim().slice(0, 200); changed.push(t('Aufgabe')); }
-        if (a.instructions?.trim()) { target.instructions = a.instructions.trim(); changed.push(t('Arbeitsanweisung')); }
+        if (a.role?.trim()) { staged.role = a.role.trim().slice(0, 200); changed.push(t('Aufgabe')); }
+        if (a.instructions?.trim()) { staged.instructions = a.instructions.trim(); changed.push(t('Arbeitsanweisung')); }
         if (!changed.length) return text('Nichts zu ändern. Gib mindestens ein Feld an.');
-        upsert('agents', target);
-        log(agent.name, t('ändert {name}: {what}', { name: target.name, what: changed.join(', ') }));
-        return text(`${target.name} geändert: ${changed.join(', ')}. Gilt ab dem nächsten Auftrag.`);
+        // Instructions are what an agent does from now on, in every run: a human confirms the change, in every Freiraum.
+        const ok = await ask(agent, run, { kind: 'action', strict: true, title: t('{name} ändern: {what}?', { name: target.name, what: changed.join(', ') }), detail: '', verb: t('Ändern'), channel: t('Plush · Agenten'),
+          draft: [a.name?.trim() ? `**${t('Name')}:** ${a.name.trim().slice(0, 40)}` : '', a.role?.trim() ? `**${t('Aufgabe')}:** ${a.role.trim().slice(0, 200)}` : '', a.model?.trim() ? `**${t('Modell')}:** ${a.model.trim()}` : '',
+            a.instructions?.trim() ? `**${t('Arbeitsanweisung')}:**\n\n${a.instructions.trim().slice(0, 12000)}` : ''].filter(Boolean).join('\n\n') }, signal);
+        if (ok.status !== 'approved') return text(`Nicht geändert, der Mensch hat nicht zugestimmt.${ok.answer ? ' Hinweis: ' + ok.answer : ''}`);
+        // Read fresh: the human may have changed the agent in Plush while the card was open.
+        const now = db.agents.find((x) => x.id === target.id);
+        if (!now) return text(`${target.name} gibt es nicht mehr.`);
+        if (staged.name && db.agents.some((x) => x.id !== now.id && x.name.toLowerCase() === staged.name!.toLowerCase())) return text(`Den Namen „${staged.name}“ hat inzwischen ein anderer Agent.`);
+        Object.assign(now, staged);
+        upsert('agents', now);
+        log(agent.name, t('ändert {name}: {what}', { name: now.name, what: changed.join(', ') }));
+        return text(`${now.name} geändert: ${changed.join(', ')}. Gilt ab dem nächsten Auftrag.`);
       }),
     tool('stop_agent', 'Hält die laufende Arbeit eines Agenten an und verwirft Aufträge, die bei ihm noch warten (wie „Anhalten“).',
       { agent: z.string().describe('Name des Agenten') },
@@ -1061,7 +1086,15 @@ export function startRun(agentId: string, prompt: string, o: { trigger: Run['tri
   };
   if (running.has(agentId)) {
     if (o.trigger === 'chat' && !o.queue) return null;
-    const q = queues.get(agentId) ?? []; q.push(go); queues.set(agentId, q);
+    const q = queues.get(agentId) ?? [];
+    // A runaway loop (hand-offs, webhooks, reminders) must not pile up work without end: new orders are refused, visibly.
+    if (q.length >= MAX_QUEUE) {
+      const thread = db.threads.find((t) => t.id === o.threadId && t.agentId === agentId) ?? mainThread(agentId);
+      post({ agentId, threadId: thread.id, from: 'system', text: t('{name} hat schon {n} wartende Aufträge. Dieser wurde verworfen: {text}', { name: agent.name, n: q.length, text: short(prompt, 120) }), error: true });
+      log(agent.name, t('Warteschlange voll, Auftrag verworfen: {text}', { text: short(prompt, 120) }));
+      return null;
+    }
+    q.push(go); queues.set(agentId, q);
     return null;
   }
   return go();
@@ -1193,7 +1226,13 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
     permissionMode: 'default', mcpServers, mcpServersDelivery: 'initialize',
     ...(builtin.includes('Bash') ? { sandbox: shellSandbox(agent.id) } : {}),
     canUseTool: async (toolName: string, input: Record<string, unknown>, ctx: any) => {
-      if (touchesData(agent.id, toolName, input)) return { behavior: 'deny', message: 'Auf die eigenen Daten von Plush (Schlüssel, Datenbank, andere Arbeitsordner) haben Agenten keinen Zugriff.' };
+      const fa = fileGate(agent.id, toolName, input);
+      if (fa.verdict === 'deny') return { behavior: 'deny', message: NO_DATA };
+      // Reading in the own workspace is free; outside it goes through the Freiraum below like writing does.
+      if (fa.verdict === 'inside' && READ_TOOLS.has(toolName)) return { behavior: 'allow', updatedInput: input };
+      // A web request must not carry a secret out (in the address, the search or the page to open).
+      const leak = leakOf(agent.id, toolName, input);
+      if (leak) return { behavior: 'deny', message: `Abgelehnt: Die Anfrage enthält einen geheimen Wert (${leak}). Geheime Werte gehen nur per Befehl mit $NAME an den Dienst, zu dem sie gehören.` };
       // Tresor: a command with $NAME always waits for a human, even if Bash is always allowed.
       const isShell = toolName === 'Bash' || toolName === PC_SHELL;
       const vars = isShell ? referenced(agent.id, input.command) : [];
@@ -1209,41 +1248,56 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
       const names = [...new Set(vars.map((v) => v.name))];
       const req = {
         kind: 'tool' as const, toolName, agentId: agent.id,
-        // The path the tool will really write to (taken from the tool input, not from agent text). The table and the Prüfer check it.
-        ...(WRITE_TOOLS.has(toolName) ? { payload: { filePath: String(input.file_path ?? input.notebook_path ?? '') } } : {}),
+        // The path the tool will really reach (resolved from the tool input, not from agent text). The table and the Prüfer check it.
+        ...(fa.verdict !== 'none' ? { payload: { filePath: fa.path ?? String(input.file_path ?? input.notebook_path ?? input.path ?? '') } } : {}),
         ...(names.length ? { vault: names } : {}),
       };
-      // Allowed by the Freiraum: runs without an approval record (the step still shows in the run).
-      if (routeOf(req) === 'allow') return { behavior: 'allow', updatedInput: input };
       // Connector tools: name and description from the server, so the card says what the call does (and whether it only reads).
+      // Known before routing: a connection tool that doesn't clearly only read counts as "outward" (catOf).
       const c = m ? cons.get(m.key) : undefined;
       const conId = mc?.id ?? c?.con.id;
       const info = mc ? { title: MAIL_TOOLS[m!.tool] ? t(MAIL_TOOLS[m!.tool].label) : humanize(m!.tool), description: '', readOnly: MAIL_TOOLS[m!.tool]?.effect === 'read', destructive: false }
         : m && c ? await toolInfo(c.con, c.headers, m.tool) : undefined;
-      const effect = info?.readOnly ? 'read' as const : info?.destructive ? 'destructive' as const : undefined;
+      // The server's readOnlyHint counts; without one, a clearly reading name (get_…, LIST_…, search…) does.
+      const readOnly = mc ? !!info?.readOnly : info?.readOnly ?? (!!m && !info?.destructive && readOnlyByName(m.tool));
+      const effect = readOnly ? 'read' as const : info?.destructive ? 'destructive' as const : undefined;
+      const routed = { ...req, ...(conId ? { conId } : {}), ...(effect ? { effect } : {}) };
+      // Allowed by the Freiraum: runs without an approval record (the step still shows in the run).
+      if (routeOf(routed) === 'allow') return { behavior: 'allow', updatedInput: input };
       // "Immer erlauben" for a whole connection, stored per agent (not per tool, so a new chat using another tool of it doesn't ask again).
       if (!vars.length && conId && conAllowed(allow, conId, effect)) return { behavior: 'allow', updatedInput: input };
       const ap = await ask(agent, run, {
-        ...req,
-        ...(conId ? { conId } : {}),
+        ...routed,
         title: isPcTool(toolName) ? stepLabel(toolName, input) : m ? `${mc?.name ?? c?.con.name ?? humanize(m.key)}: ${info?.title || humanize(m.tool)}` : ctx?.title || stepLabel(toolName, input),
         detail: isShell ? String(input.command ?? '') : readableInput(input),
         ...(info?.description ? { about: info.description } : {}),
-        ...(effect ? { effect } : {}),
       }, ctx?.signal);
       if (ap.status !== 'approved') return { behavior: 'deny', message: `Der Mensch hat das nicht freigegeben.${ap.answer ? ' Hinweis: ' + ap.answer : ''}` };
       if (!vars.length) return { behavior: 'allow', updatedInput: input };
       // Values are inserted only now, after the approval, and only for this command.
       const fresh = referenced(agent.id, input.command);
       markUsed(fresh, agent);
+      // Own computer: the values go to docker exec as environment (-e NAME), never into the command line (computer.ts).
+      if (toolName === PC_SHELL) { grantVault(agent.id, String(input.command), fresh.map((v) => ({ name: v.name, value: v.value }))); return { behavior: 'allow', updatedInput: input }; }
       return { behavior: 'allow', updatedInput: { ...input, command: wrapCommand(String(input.command), fresh) } };
     },
     hooks: {
       // Forces the permission check for commands with Tresor variables, so canUseTool always sees them.
       PreToolUse: [
         { matcher: `Bash|${PC_SHELL}`, hooks: [async (h: any) => (referenced(agent.id, h?.tool_input?.command).length ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: 'Nutzt den Tresor' } } : {})] },
-        // Plush's own data stays off limits, whether or not Claude Code would ask first.
-        { matcher: 'Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep', hooks: [async (h: any) => (touchesData(agent.id, h?.tool_name, h?.tool_input ?? {}) ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'Auf die eigenen Daten von Plush (Schlüssel, Datenbank, andere Arbeitsordner) haben Agenten keinen Zugriff.' } } : {})] },
+        // Plush's own data stays off limits, whether or not Claude Code would ask first. Anything else outside the
+        // workspace is forced through canUseTool, so the Freiraum decides even where Claude Code would read on its own.
+        { matcher: 'Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep', hooks: [async (h: any) => {
+          const fa = fileGate(agent.id, h?.tool_name, h?.tool_input ?? {});
+          if (fa.verdict === 'deny') return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: NO_DATA } };
+          if (fa.verdict === 'outside') return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: 'Außerhalb des Arbeitsordners' } };
+          return {};
+        }] },
+        // A secret in a web request is refused even if WebFetch would run without asking.
+        { matcher: 'WebFetch|WebSearch', hooks: [async (h: any) => {
+          const leak = leakOf(agent.id, h?.tool_name, h?.tool_input ?? {});
+          return leak ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `Die Anfrage enthält einen geheimen Wert (${leak}).` } } : {};
+        }] },
       ],
       // Plush's own data stays off limits even where Claude Code would not ask (e.g. inside cwd).
       // Every tool output is redacted before the model sees it.

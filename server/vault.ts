@@ -59,11 +59,7 @@ export function wrapCommand(command: string, vars: VaultVar[]): string {
  *  Plush's own keys (API key, subscription token, bot token, connection tokens) are always redacted too. */
 export function redactor(agentId: string): ((s: string) => string) | null {
   const pairs: [string, string][] = [];
-  const s = secrets();
-  const own: [string | undefined, string][] = [[s.anthropicKey, 'API-Key'], [s.oauthToken, 'Abo-Token'], [s.telegramToken, 'Bot-Token'], ...Object.values(s.connectorTokens ?? {}).map((t): [string, string] => [t, 'Verbindungs-Token']),
-    ...Object.values(s.mailPasswords ?? {}).map((t): [string, string] => [t, 'Postfach-Passwort']),
-    ...Object.values(s.connectorOAuth ?? {}).flatMap((g): [string | undefined, string][] => [[g.accessToken, 'Verbindungs-Token'], [g.refreshToken, 'Verbindungs-Token'], [g.clientSecret, 'Client-Secret']])];
-  const items = [...varsFor(agentId).filter((v) => v.secret).map((v) => ({ value: v.value, tag: `[Tresor: ${v.name}]` })), ...own.filter(([v]) => v).map(([v, n]) => ({ value: v!, tag: `[geheim: ${n}]` }))];
+  const items = secretValues(agentId).map((x) => ({ value: x.value, tag: `[${x.tag}]` }));
   for (const { value, tag } of items) {
     if (value.length < MIN_LEN) continue;
     const v = { value };
@@ -76,6 +72,45 @@ export function redactor(agentId: string): ((s: string) => string) | null {
   if (!pairs.length) return null;
   pairs.sort((a, b) => b[0].length - a[0].length);
   return (s: string) => { let t = s; for (const [v, tag] of pairs) if (t.includes(v)) t = t.split(v).join(tag); return t; };
+}
+
+/**
+ * Name of the first secret (Tresor value of the agent or one of Plush's own keys) that s contains, or null.
+ * Also finds it URL-encoded (once or twice), as base64/base64url, hex, reversed and with case changed.
+ * For requests that would carry a value out (WebFetch address, WebSearch query).
+ */
+export function secretIn(agentId: string, s: string): string | null {
+  const f = redactor(agentId);
+  if (!f || !s) return null;
+  const forms = new Set([s, s.toLowerCase(), s.split('').reverse().join('')]);
+  for (const x of [...forms]) {
+    let d = x;
+    for (let i = 0; i < 2; i++) { try { d = decodeURIComponent(d.replace(/\+/g, ' ')); forms.add(d); } catch { break; } }
+  }
+  // base64url → base64, so the redactor's base64 form matches too.
+  for (const x of [...forms]) forms.add(x.replace(/-/g, '+').replace(/_/g, '/'));
+  for (const x of forms) {
+    const r = f(x);
+    if (r !== x) return r.match(/\[(?:Tresor|geheim): [^\]]+\]/)?.[0].slice(1, -1) ?? 'Tresor';
+  }
+  // Hex and lowercase forms of the values themselves (the redactor compares exactly).
+  const low = s.toLowerCase();
+  for (const v of secretValues(agentId)) {
+    const hex = Buffer.from(v.value).toString('hex');
+    if (v.value.length >= 8 && (low.includes(v.value.toLowerCase()) || low.includes(hex))) return v.tag;
+  }
+  return null;
+}
+
+/** The values the redactor knows, with their tag (never leaves the process). */
+function secretValues(agentId: string): { value: string; tag: string }[] {
+  const s = secrets();
+  const own: [string | undefined, string][] = [[s.anthropicKey, 'geheim: API-Key'], [s.oauthToken, 'geheim: Abo-Token'], [s.telegramToken, 'geheim: Bot-Token'],
+    ...Object.values(s.connectorTokens ?? {}).map((t): [string, string] => [t, 'geheim: Verbindungs-Token']),
+    ...Object.values(s.mailPasswords ?? {}).map((t): [string, string] => [t, 'geheim: Postfach-Passwort']),
+    ...Object.values(s.connectorOAuth ?? {}).flatMap((g): [string | undefined, string][] => [[g.accessToken, 'geheim: Verbindungs-Token'], [g.refreshToken, 'geheim: Verbindungs-Token'], [g.clientSecret, 'geheim: Client-Secret']])];
+  return [...varsFor(agentId).filter((v) => v.secret).map((v) => ({ value: v.value, tag: `Tresor: ${v.name}` })), ...own.filter(([v]) => v).map(([v, n]) => ({ value: v!, tag: n }))]
+    .filter((x) => x.value.length >= MIN_LEN);
 }
 
 /** Deep-redacts strings in any JSON-like value. Returns the same object if nothing changed. */

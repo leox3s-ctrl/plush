@@ -9,5 +9,6 @@ const en: Dict = {
   'Das Image „{image}“ fehlt. Bauen mit: docker build -t {image} computer/': 'The image "{image}" is missing. Build it with: docker build -t {image} computer/',
   'Der Rechner des Agenten ließ sich nicht anlegen: {err}': "Couldn't create the agent's computer: {err}",
   'Der Bildschirm des Rechners ist nicht hochgefahren.': "The computer's screen didn't come up.",
+  'Es laufen schon {n} Rechner in diesem Team (höchstens {max} gleichzeitig). Halte unter „Bildschirm“ einen anderen an oder warte, bis einer nach {min} Minuten ohne Arbeit von selbst ausgeht.': '{n} computers are already running in this team (at most {max} at a time). Stop another one under "Screen", or wait until one shuts down by itself after {min} idle minutes.',
 };
 export default en;

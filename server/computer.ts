@@ -26,6 +26,12 @@ const IDLE_MIN = Number(process.env.TEAMWERK_COMPUTER_IDLE_MIN) || 10;
 const MEMORY = process.env.TEAMWERK_COMPUTER_MEMORY || '1g';
 const CPUS = process.env.TEAMWERK_COMPUTER_CPUS || '1';
 const NETWORK = 'teamwerk-computers';
+/** Fixed name of the network's bridge on the host, so a firewall rule can name it (DOCKER-USER/INPUT -i tw-computers). */
+const BRIDGE = 'tw-computers';
+/** At most this many computers of one team run at the same time (memory and CPU of the server are shared). */
+const MAX_RUNNING = Math.max(1, Number(process.env.TEAMWERK_MAX_COMPUTERS) || 3);
+/** PATH for commands without a login shell; ~/.local/bin is where pip install --user puts programs. */
+const PLAIN_PATH = '/home/agent/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
 export const WORKDIR = '/home/agent/work';
 export const SCREEN = { width: 1280, height: 800 };
 /** Tool names as Claude Code sees them; the server key is fixed. */
@@ -43,9 +49,10 @@ const homeOf = (agentId: string) => path.join(DATA, 'computers', safeId(agentId)
 const MAX_OUT = 20 * 1024 * 1024;
 
 type Out = { code: number; stdout: Buffer; stderr: string };
-function docker(args: string[], o: { stdin?: string | Buffer; timeoutMs?: number; signal?: AbortSignal } = {}): Promise<Out> {
+function docker(args: string[], o: { stdin?: string | Buffer; timeoutMs?: number; signal?: AbortSignal; env?: Record<string, string> } = {}): Promise<Out> {
   return new Promise((resolve, reject) => {
-    const p = spawn('docker', args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    // env: values for docker exec -e NAME (taken from this process's environment, so they never show in the command line).
+    const p = spawn('docker', args, { stdio: ['pipe', 'pipe', 'pipe'], ...(o.env ? { env: { ...process.env, ...o.env } } : {}) });
     const chunks: Buffer[] = []; let size = 0, stderr = '', done = false;
     const kill = () => { try { p.kill('SIGKILL'); } catch {} };
     const timer = o.timeoutMs ? setTimeout(() => { stderr += `\n(Abgebrochen nach ${Math.round(o.timeoutMs! / 1000)} s)`; kill(); }, o.timeoutMs) : null;
@@ -95,7 +102,7 @@ function userArg(): string {
 async function ensureNetwork() {
   if ((await docker(['network', 'inspect', NETWORK])).code === 0) return;
   // Containers on this network can't talk to each other (icc off); each agent only reaches the internet.
-  const r = await docker(['network', 'create', '--driver', 'bridge', '-o', 'com.docker.network.bridge.enable_icc=false', NETWORK]);
+  const r = await docker(['network', 'create', '--driver', 'bridge', '-o', 'com.docker.network.bridge.enable_icc=false', '-o', `com.docker.network.bridge.name=${BRIDGE}`, NETWORK]);
   if (r.code !== 0 && /Cannot connect to the Docker daemon|docker daemon/i.test(r.stderr)) throw new Error(t('Docker läuft gerade nicht.'));
   if (r.code !== 0 && !/already exists/.test(r.stderr)) throw new Error(t('Docker-Netz für die Agenten-Rechner ließ sich nicht anlegen: {err}', { err: r.stderr.trim() }));
 }
@@ -121,6 +128,7 @@ export function ensure(agentId: string, workspace: string): Promise<void> {
       const [have, want] = await Promise.all([docker(['inspect', '-f', '{{.Image}}', name]), docker(['image', 'inspect', '-f', '{{.Id}}', IMAGE])]);
       if (want.code === 0 && have.stdout.toString().trim() !== want.stdout.toString().trim()) { await docker(['rm', '-f', name]); s = 'none'; }
     }
+    if (s !== 'running') await roomFor(agentId);
     current.add(agentId);
     if (s === 'running') return;
     if (s === 'stopped') {
@@ -152,6 +160,16 @@ export function ensure(agentId: string, workspace: string): Promise<void> {
   })().finally(() => starting.delete(agentId));
   starting.set(agentId, p);
   return p;
+}
+
+/** Refuses to start one more computer when the team already has MAX_RUNNING running (or starting). */
+async function roomFor(agentId: string) {
+  const r = await docker(['ps', '--filter', 'label=teamwerk.agent', '--format', '{{.Label "teamwerk.agent"}} {{.Label "teamwerk.tenant"}}']);
+  if (r.code !== 0) return;
+  const mine = new Set(r.stdout.toString().split('\n').map((x) => x.trim().split(' ')).filter(([id, t]) => id && (t ?? '') === TENANT).map(([id]) => id));
+  for (const id of starting.keys()) mine.add(id);
+  mine.delete(agentId);
+  if (mine.size >= MAX_RUNNING) throw new Error(t('Es laufen schon {n} Rechner in diesem Team (höchstens {max} gleichzeitig). Halte unter „Bildschirm“ einen anderen an oder warte, bis einer nach {min} Minuten ohne Arbeit von selbst ausgeht.', { n: mine.size, max: MAX_RUNNING, min: IDLE_MIN }));
 }
 
 function startReaper() {
@@ -196,10 +214,36 @@ export async function status(agentId: string): Promise<{ state: 'none' | 'stoppe
   } catch { return { state: 'unavailable' }; }
 }
 
-/** Runs a shell command on the agent's computer, in its workspace. */
+/**
+ * Tresor values approved for one command (runtime.ts, after the human's yes), until that command runs.
+ * Keyed by agent and the exact command text; a grant is used once and expires after GRANT_TTL.
+ */
+const grants = new Map<string, { command: string; env: Record<string, string>; at: number }[]>();
+const GRANT_TTL = 5 * 60_000;
+export function grantVault(agentId: string, command: string, vars: { name: string; value: string }[]) {
+  const list = (grants.get(agentId) ?? []).filter((g) => Date.now() - g.at < GRANT_TTL);
+  list.push({ command, env: Object.fromEntries(vars.map((v) => [v.name, v.value])), at: Date.now() });
+  grants.set(agentId, list);
+}
+function takeVault(agentId: string, command: string): Record<string, string> | null {
+  const list = (grants.get(agentId) ?? []).filter((g) => Date.now() - g.at < GRANT_TTL);
+  const i = list.findIndex((g) => g.command === command);
+  const hit = i >= 0 ? list.splice(i, 1)[0] : null;
+  if (list.length) grants.set(agentId, list); else grants.delete(agentId);
+  return hit?.env ?? null;
+}
+
+/**
+ * Runs a shell command on the agent's computer, in its workspace.
+ * With Tresor values: they go in as environment (docker exec -e NAME, value from the docker process's environment, not
+ * its arguments), and bash starts without ~/.profile and ~/.bashrc, which the agent can write and so could read the values.
+ */
 async function sh(agentId: string, command: string, o: { timeoutMs?: number; signal?: AbortSignal; stdin?: string } = {}) {
   lastUsed.set(agentId, Date.now());
-  const r = await docker(['exec', '-i', '-w', WORKDIR, '-e', 'DISPLAY=:99', nameOf(agentId), 'bash', '-lc', command], o);
+  const vault = takeVault(agentId, command);
+  const r = vault
+    ? await docker(['exec', '-i', '-w', WORKDIR, '-e', 'DISPLAY=:99', '-e', `PATH=${PLAIN_PATH}`, ...Object.keys(vault).flatMap((k) => ['-e', k]), nameOf(agentId), 'bash', '--noprofile', '--norc', '-c', command], { ...o, env: vault })
+    : await docker(['exec', '-i', '-w', WORKDIR, '-e', 'DISPLAY=:99', nameOf(agentId), 'bash', '-lc', command], o);
   lastUsed.set(agentId, Date.now());
   return r;
 }

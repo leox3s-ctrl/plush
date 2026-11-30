@@ -120,5 +120,19 @@ const en: Dict = {
   '{name} ist fertig, hat aber keinen Text zurückgegeben. Dateien liegen in {name}s Arbeitsordner.': '{name} is done but didn\'t return any text. Files are in {name}\'s work folder.',
   'Schon {n} Rückmeldungen in dieser Aufgabe. {name} macht erst weiter, wenn du schreibst.': 'Already {n} updates in this task. {name} will only continue once you write.',
   'Neues Gespräch': "New chat",
+  // Approvals for lasting changes and the queue limit
+  'Automation „{name}“ anlegen?': 'Create automation "{name}"?',
+  'Automation „{name}“ ändern?': 'Change automation "{name}"?',
+  'Anlegen': 'Create',
+  'Ändern': 'Change',
+  'Planen': 'Schedule',
+  'Name': 'Name',
+  'Modell': 'Model',
+  'Plush · Agenten': 'Plush · Agents',
+  'Plush · Erinnerung': 'Plush · Reminder',
+  '{name} ändern: {what}?': 'Change {name}: {what}?',
+  'Sich um {when} wecken lassen?': 'Wake up at {when}?',
+  '{name} hat schon {n} wartende Aufträge. Dieser wurde verworfen: {text}': '{name} already has {n} orders waiting. This one was dropped: {text}',
+  'Warteschlange voll, Auftrag verworfen: {text}': 'Queue full, order dropped: {text}',
 };
 export default en;

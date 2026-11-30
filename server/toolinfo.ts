@@ -2,10 +2,12 @@
  * Readable names for connector tools (mcp__<key>__<tool>).
  * Titles and descriptions come from the server's tools/list, cached per connection. Without them a
  * name like list_available_accounts_or_orgs becomes "List available accounts or orgs".
- * What the server says about a tool is display text only, it never decides whether a call needs a yes.
+ * Title and description are display text only. Whether a tool only reads (readOnlyHint, else readOnlyByName) decides
+ * how strict the Freiraum is: a connection tool that may send, post or delete always waits for a human in mode "auto".
  */
 import type { Connector } from './store.ts';
 
+/** readOnly: the server's readOnlyHint as given (undefined = the server didn't say). */
 export type ToolInfo = { title?: string; description?: string; readOnly?: boolean; destructive?: boolean };
 type Cached = { at: number; tools: Map<string, ToolInfo> };
 
@@ -21,6 +23,20 @@ const clean = (s: unknown, n: number) => { const t = String(s ?? '').replace(/\s
 export function humanize(tool: string): string {
   const w = tool.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_\-.]+/g, ' ').trim().toLowerCase();
   return w ? w[0].toUpperCase() + w.slice(1) : tool;
+}
+
+const READ_WORDS = new Set(['get', 'list', 'fetch', 'search', 'find', 'read', 'retrieve', 'describe', 'view', 'show', 'lookup', 'count', 'info', 'details']);
+const WRITE_WORDS = new Set(['send', 'create', 'delete', 'remove', 'update', 'post', 'reply', 'forward', 'draft', 'add', 'insert', 'upload', 'write', 'set', 'patch', 'put', 'move', 'archive', 'invite', 'share', 'publish', 'schedule', 'cancel', 'approve', 'reject', 'execute', 'exec', 'run', 'trigger', 'modify', 'edit', 'mark', 'star', 'label', 'assign', 'merge', 'close', 'open', 'start', 'stop', 'like', 'follow', 'comment', 'book', 'buy', 'pay', 'transfer', 'submit', 'save', 'copy', 'rename', 'enable', 'disable', 'trash', 'restore', 'import', 'sync', 'connect', 'call', 'message', 'email', 'tweet', 'react', 'subscribe', 'unsubscribe', 'grant', 'revoke', 'replace', 'clear', 'reset', 'generate', 'make', 'new', 'apply', 'accept', 'decline', 'confirm', 'notify', 'manage', 'multi', 'proxy', 'bash', 'workbench']);
+/**
+ * Whether a tool name clearly only reads: "get_user", "GMAIL_FETCH_EMAILS", "listRepos", "COMPOSIO_SEARCH_TOOLS".
+ * A reading verb must come first (after a service prefix in capitals) and no writing word may appear anywhere.
+ * In doubt false: then the call counts as one that may send or change something.
+ */
+export function readOnlyByName(tool: string): boolean {
+  const words = tool.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  if (!words.length || words.some((w) => WRITE_WORDS.has(w))) return false;
+  // Composio style SERVICE_VERB_OBJECT: the verb may follow one or two prefix words.
+  return words.slice(0, 3).some((w) => READ_WORDS.has(w));
 }
 
 /** Answer of a streamable-HTTP MCP call: plain JSON or an SSE stream with the result in a data line. */
@@ -57,7 +73,7 @@ async function load(con: Connector, headers: Record<string, string>): Promise<Ma
         tools.set(String(t.name), {
           title: clean(t.annotations?.title || t.title, 80) || undefined,
           description: clean(t.description, 240) || undefined,
-          readOnly: t.annotations?.readOnlyHint === true || undefined,
+          readOnly: typeof t.annotations?.readOnlyHint === 'boolean' ? t.annotations.readOnlyHint : undefined,
           destructive: t.annotations?.destructiveHint === true && t.annotations?.readOnlyHint !== true || undefined,
         });
       }
