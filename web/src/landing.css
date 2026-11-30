@@ -1225,3 +1225,17 @@ body.nw { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.
 @media (max-width: 640px) { .gs { zoom: .88; } }
 @media (prefers-reduced-motion: reduce) { .gs *, .gs-type.on { animation: none !important; transition: none !important; } }
 :root[data-motion='calm'] .gs * { animation: none !important; transition: none !important; }
+
+/* KI-Anbieter-Band unter dem Einstieg: flacher Bogen, Ränder weich ausgeblendet, Logos grau, beim Zeigen farbig */
+.models .frame { padding-top: 40px; padding-bottom: 34px; overflow: hidden; }
+.models-h { margin: 0 0 18px; text-align: center; font-size: 13px; color: var(--muted); }
+.models-track { position: relative; height: 72px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+.model { position: absolute; left: 0; top: 8px; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap;
+  font-size: 17px; font-weight: 500; letter-spacing: -0.01em; color: var(--muted); will-change: transform; transform-origin: 50% 100%; }
+.model-logo { display: inline-flex; width: 26px; height: 26px; font-size: 26px; filter: grayscale(1); opacity: 0.75; transition: filter 300ms, opacity 300ms; }
+.model-logo svg { width: 100%; height: 100%; }
+.model { transition: color 300ms; }
+.model:hover { color: var(--ink); }
+.model:hover .model-logo { filter: none; opacity: 1; }

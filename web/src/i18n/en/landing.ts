@@ -137,6 +137,8 @@ const en: Dict = {
   'Do': 'Thu',
   'Fr': 'Fri',
   'nicht gesendet': 'not sent',
+  'Über 15 KI-Anbieter, mit Abo, API-Key oder lokal': '15+ AI providers, with a plan, API key or locally',
+  'Läuft mit der KI deiner Wahl': 'Runs on the AI of your choice',
   'Was kostet Plush?': 'What does Plush cost?',
   /* App-Abschnitte Start + Datenkarte (29.11.) */
   'verbunden': 'connected',
@@ -227,7 +229,7 @@ const en: Dict = {
   'Alle Funktionen, kein Abo': 'Every feature, no subscription',
   'Updates kostenlos': 'Free updates',
   'Code offen auf GitHub': 'Code open on GitHub',
-  'Nichts. Plush ist Open Source. Du zahlst nur deinen Server und deine Claude-Kosten, und zwar direkt bei deinem Anbieter, nicht bei uns.': 'Nothing. Plush is open source. You only pay for your server and Claude, directly to those providers, not to us.',
+  'Nichts. Plush ist Open Source. Du zahlst nur deinen Server und deine KI-Kosten, und zwar direkt bei deinem Anbieter, nicht bei uns.': 'Nothing. Plush is open source. You only pay for your server and your AI, directly to those providers, not to us.',
   'Unter welcher Lizenz steht Plush?': 'What license is Plush under?',
   'AGPL-3.0. Du darfst Plush nutzen, anpassen und weitergeben. Wenn du eine veränderte Fassung anderen über das Netz anbietest, musst du deinen Code ebenfalls offenlegen.': 'AGPL-3.0. You may use, change and share Plush. If you offer a modified version to others over a network, you have to publish your code too.',
   'Open Source': 'Open source',
@@ -238,7 +240,7 @@ const en: Dict = {
   'Für dich allein oder für ein ganzes Team. Kein Konto bei uns, keine Lizenz, kein Abo.': 'For just you or a whole team. No account with us, no license key, no subscription.',
   'für immer': 'for good',
   'Du installierst Plush auf deinem eigenen Server oder Mac. Wir sehen deine Daten nie.': 'You install Plush on your own server or Mac. We never see your data.',
-  'Server und Claude zahlst du direkt bei deinem Anbieter. Plush selbst kostet nichts.': 'You pay for your server and Claude directly to the providers. Plush itself costs nothing.',
+  'Server und KI zahlst du direkt bei deinem Anbieter. Plush selbst kostet nichts.': 'You pay for your server and AI directly to the providers. Plush itself costs nothing.',
   'Nutzungsbedingungen': 'Terms of use',
 };
 export default en;

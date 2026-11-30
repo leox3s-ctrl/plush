@@ -69,12 +69,12 @@ const en: Dict = {
   'Plush sucht jede Stunde selbst nach Updates. Aktualisiert wird auf dem Server mit {cmd}.': 'Plush checks for updates every hour by itself. Update on the server with {cmd}.',
   // landing.tsx
   'Läuft auf deinem eigenen Server': 'Runs on your own server',
-  'Mit deinem Claude-Abo oder API-Key': 'With your Claude plan or API key',
+  'Mit Claude, GPT, Gemini und mehr': 'With Claude, GPT, Gemini and more',
   'Läuft auf deinem Server oder Mac': 'Runs on your server or Mac',
   'Ein bisschen. Du mietest einen Server (ab etwa 5 € im Monat) und kopierst einen Befehl, die Anleitung führt dich durch. Danach gibst du Aufträge im Chat oder per Sprachnachricht.': 'A little. You rent a server (from about €5 a month) and copy one command; the guide walks you through it. After that you give tasks in chat or by voice message.',
-  'Auf deinem eigenen Server oder Mac. Wir sehen sie nie. Nach außen gehen nur die Anfragen an Claude und an die Dienste, die du verbindest.': 'On your own server or Mac. We never see it. Only requests to Claude and to the services you connect leave it.',
-  'Kann ich mein Claude-Abo nutzen?': 'Can I use my Claude plan?',
-  'Ja. Plush läuft mit deinem Claude-Abo (Pro oder Max) oder mit einem API-Key von Anthropic. Die Kosten dafür zahlst du direkt dort.': 'Yes. Plush runs on your Claude plan (Pro or Max) or an Anthropic API key, paid directly to Anthropic.',
+  'Auf deinem eigenen Server oder Mac. Wir sehen sie nie. Nach außen gehen nur die Anfragen an deinen KI-Anbieter und an die Dienste, die du verbindest.': 'On your own server or Mac. We never see it. Only requests to your AI provider and to the services you connect leave it.',
+  'Welche KI kann ich nutzen?': 'Which AI can I use?',
+  'Fast jede. Claude geht mit deinem Abo (Pro oder Max) oder einem API-Key, GLM von Z.ai auch mit dem Coding Plan. GPT, Gemini, Grok, Mistral, DeepSeek, Kimi, MiniMax und Qwen verbindest du per API-Key, über OpenRouter oder Vercel kommst du mit einem Schlüssel an Hunderte Modelle. Mit Ollama läuft alles lokal und kostenlos. Bezahlt wird direkt beim Anbieter.': 'Almost any. Claude works with your plan (Pro or Max) or an API key, GLM from Z.ai also with the Coding Plan. GPT, Gemini, Grok, Mistral, DeepSeek, Kimi, MiniMax and Qwen connect with an API key; OpenRouter or Vercel give you hundreds of models with one key. With Ollama everything runs locally for free. You pay the provider directly.',
   // login.tsx, license.tsx, auth.ts, tray.tsx
   'Plush einrichten': 'Set up Plush',
   'deine@adresse.de': 'you@example.com',

@@ -11,6 +11,21 @@ import { Connect, REPO } from './site';
 import { InstallPage } from './install-page';
 import { BlogPage } from './blog';
 import { GuidesPage } from './guides';
+import lg_claude from './logos/claude.svg?raw';
+import lg_openai from './logos/openai.svg?raw';
+import lg_gemini from './logos/gemini.svg?raw';
+import lg_xai from './logos/xai.svg?raw';
+import lg_mistral from './logos/mistral.svg?raw';
+import lg_deepseek from './logos/deepseek.svg?raw';
+import lg_zai from './logos/zai.svg?raw';
+import lg_kimi from './logos/kimi.svg?raw';
+import lg_minimax from './logos/minimax.svg?raw';
+import lg_qwen from './logos/qwen.svg?raw';
+import lg_groq from './logos/groq.svg?raw';
+import lg_openrouter from './logos/openrouter.svg?raw';
+import lg_vercel from './logos/vercel.svg?raw';
+import lg_opencode from './logos/opencode.svg?raw';
+import lg_ollama from './logos/ollama.svg?raw';
 import { Datenschutz, Impressum, Lizenzbedingungen, legalReady } from './legal';
 
 /* Öffentliche Startseite (seit 29.11. heller Stil mit Haarlinien und Kreuzen, EB Garamond + Geist, beide lokal):
@@ -25,18 +40,18 @@ import { Datenschutz, Impressum, Lizenzbedingungen, legalReady } from './legal';
 
 
 /** Harte Fakten unter dem Hero statt Kundenlogos (noch keine zahlenden Kunden, also nichts erfinden). */
-const FACTS = [t('Läuft auf deinem eigenen Server'), t('Freigabe pro Aktion'), t('Mit deinem Claude-Abo oder API-Key'), t('Open Source und kostenlos')];
+const FACTS = [t('Läuft auf deinem eigenen Server'), t('Freigabe pro Aktion'), t('Mit Claude, GPT, Gemini und mehr'), t('Open Source und kostenlos')];
 
 /** Was man bekommt: alles, kostenlos, Code offen (AGPL-3.0). */
-const OPEN_ITEMS = [t('Läuft auf deinem Server oder Mac'), t('Alle Funktionen, kein Abo'), t('Updates kostenlos'), t('Mit deinem Claude-Abo oder API-Key'), t('Code offen auf GitHub')];
+const OPEN_ITEMS = [t('Läuft auf deinem Server oder Mac'), t('Alle Funktionen, kein Abo'), t('Updates kostenlos'), t('Über 15 KI-Anbieter, mit Abo, API-Key oder lokal'), t('Code offen auf GitHub')];
 
 const FAQ = [
   [t('Was passiert, wenn ein Agent einen Fehler macht?'), t('Alles, was nach außen geht oder etwas verändert, braucht anfangs deine Freigabe. Jede Aktion steht im Protokoll. Macht ein Agent einen Fehler, fällt er in der Probezeit eine Stufe zurück.')],
   [t('Ist Plush nur für Firmen?'), t('Nein. Plush hilft genauso im Alltag: Verträge kündigen, Treffen planen, Pakete zurückschicken. Wer eine Firma hat, nimmt es für Angebote, Rechnungen und Bewerbungen.')],
   [t('Brauche ich dafür technisches Wissen?'), t('Ein bisschen. Du mietest einen Server (ab etwa 5 € im Monat) und kopierst einen Befehl, die Anleitung führt dich durch. Danach gibst du Aufträge im Chat oder per Sprachnachricht.')],
-  [t('Wo liegen meine Daten?'), t('Auf deinem eigenen Server oder Mac. Wir sehen sie nie. Nach außen gehen nur die Anfragen an Claude und an die Dienste, die du verbindest.')],
-  [t('Kann ich mein Claude-Abo nutzen?'), t('Ja. Plush läuft mit deinem Claude-Abo (Pro oder Max) oder mit einem API-Key von Anthropic. Die Kosten dafür zahlst du direkt dort.')],
-  [t('Was kostet Plush?'), t('Nichts. Plush ist Open Source. Du zahlst nur deinen Server und deine Claude-Kosten, und zwar direkt bei deinem Anbieter, nicht bei uns.')],
+  [t('Wo liegen meine Daten?'), t('Auf deinem eigenen Server oder Mac. Wir sehen sie nie. Nach außen gehen nur die Anfragen an deinen KI-Anbieter und an die Dienste, die du verbindest.')],
+  [t('Welche KI kann ich nutzen?'), t('Fast jede. Claude geht mit deinem Abo (Pro oder Max) oder einem API-Key, GLM von Z.ai auch mit dem Coding Plan. GPT, Gemini, Grok, Mistral, DeepSeek, Kimi, MiniMax und Qwen verbindest du per API-Key, über OpenRouter oder Vercel kommst du mit einem Schlüssel an Hunderte Modelle. Mit Ollama läuft alles lokal und kostenlos. Bezahlt wird direkt beim Anbieter.')],
+  [t('Was kostet Plush?'), t('Nichts. Plush ist Open Source. Du zahlst nur deinen Server und deine KI-Kosten, und zwar direkt bei deinem Anbieter, nicht bei uns.')],
   [t('Unter welcher Lizenz steht Plush?'), t('AGPL-3.0. Du darfst Plush nutzen, anpassen und weitergeben. Wenn du eine veränderte Fassung anderen über das Netz anbietest, musst du deinen Code ebenfalls offenlegen.')],
 ];
 
@@ -233,6 +248,68 @@ const SCENES: Scene[] = [
 type Phase = 'ask' | 'work' | 'wait' | 'done';
 const PAUSE = 'M8 5v14M16 5v14', PLAY = 'M8 5v14l11-7z';
 const Fur = ({ c, lg }: { c: string; lg?: boolean }) => <span className={lg ? 'aw-fur lg' : 'aw-fur'} style={{ backgroundImage: `url(/fell/${c}-fluffy.webp)` }} aria-hidden="true" />;
+
+/* ---------- KI-Anbieter als Band unter dem Einstieg ----------
+   Die Logos laufen langsam nach links über einen flachen Bogen: in der Mitte oben und voll groß, zu den Rändern
+   leicht abgesenkt, kleiner und gekippt, wie auf einer gewölbten Fläche. Eine Schleife aus zwei Kopien,
+   Position pro Bild aus der Zeit berechnet (kein Ruckeln beim Umbruch). Ohne Bewegungswunsch: steht still. */
+const MODELS: [string, string][] = [
+  ['Claude', lg_claude], ['OpenAI', lg_openai], ['Gemini', lg_gemini], ['Grok', lg_xai], ['Mistral', lg_mistral],
+  ['DeepSeek', lg_deepseek], ['GLM', lg_zai], ['Kimi', lg_kimi], ['MiniMax', lg_minimax], ['Qwen', lg_qwen],
+  ['Groq', lg_groq], ['OpenRouter', lg_openrouter], ['Vercel AI', lg_vercel], ['OpenCode', lg_opencode], ['Ollama', lg_ollama],
+];
+function ModelBand() {
+  const track = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = track.current; if (!el) return;
+    const items = Array.from(el.children) as HTMLElement[];
+    const GAP = 56, SPEED = 26, LIFT = 22, TILT = 7; // px, px/s, Bogenhöhe px, Kippen am Rand in Grad
+    let widths: number[] = [], offs: number[] = [], loop = 1, W = 1;
+    const measure = () => {
+      W = el.clientWidth; widths = items.map((it) => it.offsetWidth);
+      let x = 0; offs = widths.map((w) => { const o = x; x += w + GAP; return o; }); loop = x;
+    };
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let raf = 0, last = performance.now(), shift = 0, speed = SPEED, want = SPEED, seen = true;
+    const place = () => {
+      for (let i = 0; i < items.length; i++) {
+        const w = widths[i];
+        let x = (offs[i] - shift) % loop; if (x < -w) x += loop;
+        const u = Math.max(-1.2, Math.min(1.2, ((x + w / 2) / W) * 2 - 1)); // -1 links, 0 Mitte, 1 rechts
+        const y = LIFT * u * u, sc = 1 - 0.14 * u * u;
+        items[i].style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${u * TILT}deg) scale(${sc})`;
+      }
+    };
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      speed += (want - speed) * Math.min(1, dt * 3); shift = (shift + speed * dt) % loop;
+      place(); raf = seen ? requestAnimationFrame(tick) : 0;
+    };
+    measure(); place();
+    const ro = new ResizeObserver(() => { measure(); place(); }); ro.observe(el);
+    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && !raf && !still) { last = performance.now(); raf = requestAnimationFrame(tick); } });
+    io.observe(el);
+    const slow = () => { want = SPEED * 0.25; }, fast = () => { want = SPEED; };
+    el.addEventListener('pointerenter', slow); el.addEventListener('pointerleave', fast);
+    if (!still) raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); el.removeEventListener('pointerenter', slow); el.removeEventListener('pointerleave', fast); };
+  }, []);
+  const all = [...MODELS, ...MODELS];
+  return (
+    <section className="band models" aria-labelledby="h-models">
+      <div className="frame">
+        <p className="models-h" id="h-models">{t('Läuft mit der KI deiner Wahl')}</p>
+        <div className="models-track" ref={track}>
+          {all.map(([name, svg], i) => (
+            <span className="model" key={i} aria-hidden={i >= MODELS.length || undefined}>
+              <span className="model-logo" dangerouslySetInnerHTML={{ __html: svg }} />{name}
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 function AppDemo() {
   const calm = useRef(still()).current;
@@ -576,6 +653,8 @@ function Landing() {
           </div>
         </section>
 
+        <ModelBand />
+
         <section className="band" id="features" aria-labelledby="h-feat">
           <div className="frame feat-sec">
             <div className="sec-head">
@@ -624,7 +703,7 @@ function Landing() {
               </article>
               </div>
             </div>
-            <p className="note">{t('Server und Claude zahlst du direkt bei deinem Anbieter. Plush selbst kostet nichts.')}</p>
+            <p className="note">{t('Server und KI zahlst du direkt bei deinem Anbieter. Plush selbst kostet nichts.')}</p>
           </div>
         </section>
 
