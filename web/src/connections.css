@@ -23,7 +23,13 @@
 .cx-sh h2 small { font: 500 11.5px var(--mono); color: var(--dim); }
 .cx-sh-note { display: inline-flex; align-items: center; gap: 7px; font: 500 12px var(--mono); color: var(--mut); }
 .cx-sh-note::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.cx-sh-note.warn { color: var(--warn); }
+.cx-sh-note.warn {
+  color: var(--bad); padding: 5px 11px 5px 10px; border-radius: 8px;
+  background: var(--bad-soft);
+  border: 1px solid color-mix(in srgb, var(--bad) 32%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 6%, transparent), 0 2px 14px -4px color-mix(in srgb, var(--bad) 35%, transparent);
+}
+.cx-sh-note.warn::before { box-shadow: 0 0 6px color-mix(in srgb, var(--bad) 70%, transparent); animation: pulse 2.4s ease-in-out infinite; }
 .cx-sh-note.ok { color: var(--ok); }
 .cx-search { position: relative; display: flex; align-items: center; width: min(280px, 40%); flex: none; color: var(--dim); }
 .cx-search svg { position: absolute; left: 11px; pointer-events: none; }
@@ -41,7 +47,7 @@
 .cx-light { display: inline-flex; align-items: center; gap: 7px; font: 500 11.5px var(--mono); white-space: nowrap; color: var(--mut); }
 .cx-light i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .cx-light.ok { color: var(--ok); } .cx-light.ok i { animation: pv-ping 2.2s ease-out infinite; }
-.cx-light.warn { color: var(--warn); } .cx-light.warn i { animation: pulse 1.6s ease-in-out infinite; }
+.cx-light.warn { color: var(--bad); } .cx-light.warn i { animation: pulse 1.6s ease-in-out infinite; }
 .cx-chev svg { transition: transform 0.2s var(--ease); }
 .cx-row.open .cx-chev svg { transform: rotate(90deg); }
 .cx-more { display: flex; flex-direction: column; gap: 12px; padding: 0 0 14px 46px; animation: rise 0.22s var(--ease); }
