@@ -1217,6 +1217,12 @@ async function exec(agent: Agent, run: Run, prompt: string, depth: number, threa
   if (thread.groupId && groupHooks.system) sys += groupHooks.system(agent, thread);
   if (thread.task) sys += taskSection(thread.task);
   if (offline.length) sys += `\n\nGerade nicht verfügbar (Anmeldung fehlt oder ist abgelaufen): ${offline.join(', ')}. Brauchst du sie, sag dem Menschen, dass er sie unter „Verbindungen“ neu anmelden muss.`;
+  // Connected in the team, but not given to this agent: say so instead of guessing or claiming there is no access at all.
+  const notMine = db.connectors.filter((c) => !agent.connectors.includes(c.id)).map((c) => {
+    const holders = db.agents.filter((a) => a.id !== agent.id && a.connectors.includes(c.id)).map((a) => a.name);
+    return `- ${c.name}${holders.length ? ` (hat: ${holders.join(', ')})` : ' (noch keinem Agenten freigegeben)'}`;
+  });
+  if (notMine.length) sys += `\n\nIM TEAM VERBUNDEN, ABER NICHT FÜR DICH FREIGEGEBEN\n${notMine.join('\n')}\nDiese Werkzeuge hast du nicht. Geht es um einen dieser Dienste, sag dem Menschen klar: Die Verbindung besteht im Team, ist dir aber nicht freigegeben; ein Admin kann sie dir unter „Verbindungen“ freigeben. Hat ein Kollege sie, nenn ihn als Alternative. Behaupte nicht, der Dienst sei gar nicht verbunden, und erfinde keine Daten.`;
   const options: any = {
     systemPrompt: sys, cwd, ...callModel(agent.model),
     settingSources: [], tools: builtin, includePartialMessages: true, abortController: abort,
