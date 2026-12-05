@@ -1,0 +1,105 @@
+/* Plush · slim chat (wide view): agent replies as calm cards, your messages as a pill on the right, tool steps as
+   one line each, centred time labels instead of a time per message, and the input field as one single pill.
+   Loaded right after g2.css (main.tsx). Message looks are scoped to the wide view (:not(.g2m)); the new building
+   blocks (time label, step lines, live line, answer rows, the pill) get a base look for the narrow view too. */
+
+/* ---------------- Messages (wide view) ---------------- */
+:root.g2:not(.g2m) .g2-chatbox .msgs-in { padding: var(--s5) var(--s4) var(--s6); }
+:root.g2:not(.g2m) .g2-chatbox .msgs-in > * + * { margin-top: 18px; }
+/* Consecutive agent answers stack close together. */
+:root.g2:not(.g2m) .g2-chatbox .msgs-in > .msg.agent + .msg.agent { margin-top: 8px; }
+:root.g2:not(.g2m) .g2-chatbox .msg { gap: 8px; }
+:root.g2:not(.g2m) .g2-chatbox .msg.agent .bub:not(.ghost) {
+  background: var(--g-surf2); border: 0; border-radius: 16px; padding: 12px 14px; max-width: min(100%, 620px);
+  font-size: 15px; line-height: 1.6; color: var(--g-text); box-shadow: none;
+}
+:root.g2:not(.g2m) .g2-chatbox .msg.agent .bub.streaming { border: 0; }
+:root.g2:not(.g2m) .g2-chatbox .msg.agent .bub > :first-child { margin-top: 0; }
+:root.g2:not(.g2m) .g2-chatbox .msg.agent .bub > :last-child { margin-bottom: 0; }
+:root.g2:not(.g2m) .g2-chatbox .msg.me .bub {
+  background: var(--g-surf3); border: 0; border-radius: 18px; padding: 10px 14px; max-width: 70%;
+  font-size: 15px; line-height: 1.5; color: var(--g-text); box-shadow: none;
+}
+:root.g2:not(.g2m) .g2-chatbox .msg.agent .files, :root.g2:not(.g2m) .g2-chatbox .msg.agent .wgs { max-width: 620px; width: 100%; }
+/* Reply / copy only on hover (keyboard: on focus). */
+:root.g2:not(.g2m) .g2-chatbox .msg .meta { min-height: 18px; margin-top: -2px; }
+:root.g2:not(.g2m) .g2-chatbox .msg .meta a { color: var(--g-faint); text-decoration: none; font-size: 12px; }
+:root.g2:not(.g2m) .g2-chatbox .msg .meta a:hover { color: var(--g-text); }
+
+/* ---------------- Time labels between messages ---------------- */
+:root.g2 .g2-chatbox .msg-time { align-self: center; text-align: center; font-size: 13px; color: var(--g-faint); padding: 4px 0 0; user-select: none; }
+:root.g2 .g2-chatbox .msgs-in > .msg-time + * { margin-top: 10px; }
+:root.g2 .msgs-in > .msg-time { width: 100%; }
+
+/* ---------------- Tool steps: one line per step ---------------- */
+:root.g2 .step-lines { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 620px; }
+:root.g2 .step-line {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px; border-radius: 14px;
+  background: var(--g-surf2); color: var(--g-text); font-size: 14px; text-align: left; min-width: 0; border: 0;
+}
+:root.g2 button.step-line { cursor: pointer; transition: background 0.12s; }
+:root.g2 button.step-line:hover { background: color-mix(in srgb, var(--g-surf2) 70%, var(--g-surf3)); }
+:root.g2 .step-line .sl-ic { width: 18px; height: 18px; display: grid; place-items: center; color: var(--g-mut); flex: none; }
+:root.g2 .step-line .sl-ic.no { color: var(--g-bad); }
+:root.g2 .step-line .sl-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root.g2 .step-line .sl-t b { font-weight: 500; }
+:root.g2 .step-line .sl-m { color: var(--g-faint); }
+:root.g2 .step-line .sl-chev { color: var(--g-faint); display: grid; place-items: center; flex: none; transform: rotate(90deg); transition: transform 0.15s; }
+:root.g2 .step-line.open .sl-chev { transform: rotate(-90deg); }
+:root.g2 .sl-foot { display: flex; align-items: center; gap: 14px; padding: 0 4px; font-size: 12.5px; }
+:root.g2 .sl-foot :is(button, a) { color: var(--g-faint); text-decoration: none; background: none; border: 0; padding: 2px 0; font: inherit; cursor: pointer; }
+:root.g2 .sl-foot :is(button, a):hover { color: var(--g-text); }
+:root.g2 .step-lines > .wgs { margin-top: 2px; }
+
+/* ---------------- Live: one quiet line at the bottom ---------------- */
+:root.g2 .live-line { display: inline-flex; align-items: center; gap: 10px; max-width: min(100%, 620px); padding: 4px 4px 4px 0; font-size: 14px; color: var(--g-mut); text-align: left; background: none; border: 0; cursor: pointer; min-width: 0; }
+:root.g2 .live-line .ll-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root.g2 .live-line:hover .ll-t { color: var(--g-text); }
+:root.g2 .live-line .bot { flex: none; }
+
+/* ---------------- Reply suggestions: small and quiet ---------------- */
+:root.g2 .g2-chatbox .msgs .replies { gap: 6px; }
+:root.g2 .g2-chatbox .msgs .chip.reply { height: auto; min-height: 30px; padding: 4px 12px; border: 1px solid var(--g-line); border-radius: 999px; background: none; color: var(--g-text2); font-size: 13px; font-weight: 400; box-shadow: none; }
+:root.g2 .g2-chatbox .msgs .chip.reply:hover:not(:disabled) { background: var(--g-hover); border-color: var(--g-line2); color: var(--g-text); box-shadow: none; transform: none; }
+
+/* ---------------- Questions and approvals ---------------- */
+/* The question itself is the quiet header, the options are rows with a letter. */
+:root.g2 .approval.q h3 { font-size: 13.5px; font-weight: 400; color: var(--g-mut); line-height: 1.45; }
+:root.g2 .approval .ap-opts { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
+:root.g2 .approval .ap-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 6px 10px; border-radius: 10px; background: none; border: 0; color: var(--g-text); font-size: 14px; text-align: left; cursor: pointer; }
+:root.g2 .approval .ap-opt:hover:not(:disabled), :root.g2 .approval .ap-opt:focus-visible { background: var(--g-hover); }
+:root.g2 .approval .ap-opt:disabled { opacity: 0.5; cursor: default; }
+:root.g2 .approval .ap-key { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; flex: none; background: var(--g-surf3); color: var(--g-mut); font: 500 11.5px var(--ui); }
+:root.g2 .approval .ap-opt:hover:not(:disabled) .ap-key { color: var(--g-text); }
+:root.g2 .approval .ap-row { display: flex; justify-content: flex-end; }
+:root.g2 .g2-askbox .approval-head { font-size: 12.5px; }
+:root.g2 .g2-askbox .approval-head .bot { display: none; }
+:root.g2:not(.g2m) .g2-askbox { padding: 4px 4px 8px; }
+
+/* ---------------- Input field: one pill ---------------- */
+:root.g2:not(.g2m) .g2-chatbox .g2-dock, :root.g2:not(.g2m) .g2-dock:not(.start) { padding: 0 var(--s4) var(--s4); }
+:root.g2 .g2-composer.slim { background: var(--g-surf2); border: 1px solid transparent; border-radius: 22px; padding: 6px; min-height: 48px; }
+:root.g2 .g2-composer.slim:focus-within { border-color: var(--g-line2); }
+:root.g2 .g2-composer.slim.is-ask { border-color: var(--g-acc); }
+:root.g2 .g2-composer.slim.is-drag { border-color: var(--g-acc); border-style: dashed; }
+:root.g2 .g2-composer.slim .g2-drop { border-radius: 22px; background: var(--g-surf2); }
+:root.g2 .g2-composer.slim .g2-tags { padding: 4px 6px 6px; }
+:root.g2 .g2-composer.slim .reply-bar { margin: 0 0 6px; }
+:root.g2 .g2-row { display: flex; align-items: flex-end; gap: 4px; min-width: 0; }
+:root.g2 .g2-row textarea { flex: 1; min-width: 0; padding: 7px 6px; min-height: 36px; line-height: 1.45; }
+:root.g2 .g2-row > :is(.g2-plus, .g2-ib, .g2-send, .g2-chipwrap) { flex: none; margin-bottom: 0; }
+:root.g2 .g2-row .g2-chipwrap { align-self: flex-end; }
+:root.g2 .g2-row .g2-chip { height: 36px; }
+:root.g2 .g2-plus { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--g-mut); background: none; border: 0; cursor: pointer; transition: background 0.12s, color 0.12s; }
+:root.g2 .g2-plus:hover, :root.g2 .g2-plus.on { background: var(--g-hover); color: var(--g-text); }
+:root.g2 .g2-plus.on .ic { transform: rotate(45deg); }
+:root.g2 .g2-plus .ic { transition: transform 0.15s; }
+:root.g2 .g2-row .g2-ib.g2-mic { width: 36px; height: 36px; border-radius: 50%; }
+:root.g2 .g2-row .g2-send { width: 36px; height: 36px; margin-left: 2px; }
+:root.g2 .g2-row .g2-send.on { background: var(--g-acc); color: var(--g-acc-ink); }
+:root.g2 .g2-row .g2-send.on:hover:not(:disabled) { background: color-mix(in srgb, var(--g-acc) 88%, var(--g-text)); }
+:root.g2 .g2-row .g2-send.stop { background: var(--g-text); color: var(--g-bg); }
+:root.g2 .g2-row .g2-send:not(.on):not(.stop) { background: var(--g-surf3); color: var(--g-faint); }
+:root.g2 .g2-composer.slim .rec-bar { padding: 2px; }
+:root.g2 .g2-oic.g2-slash { font: 600 15px var(--ui); color: var(--g-mut); }
+:root.g2 .g2-composer.slim .g2-trace rect { stroke-width: 1.4; }

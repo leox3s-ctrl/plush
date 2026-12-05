@@ -198,9 +198,9 @@ const SECTIONS: Section[] = [
   // Plush: applies to everyone on the team.
   { id: 'team', label: t('Allgemein'), icon: 'board', scope: t('Gilt für alle, die dieses Plush benutzen.'), group: 'team' },
   { id: 'modelle', label: t('Modelle'), icon: 'cpu', scope: t('Worauf deine Agenten laufen. Gilt für das ganze Team.'), group: 'team' },
-  { id: 'freiraum', label: t('Freiraum'), icon: 'shield', scope: t('Wie viel deine Agenten ohne dich tun dürfen.'), group: 'team' },
+  { id: 'freiraum', label: t('Berechtigungen'), icon: 'shield', scope: t('Wie viel deine Agenten ohne dich tun dürfen.'), group: 'team' },
   { id: 'benachrichtigungen', label: t('Benachrichtigungen'), icon: 'inbox', scope: inIOS ? t('Ton und Konfetti gelten nur hier, Telegram und Ruhezeiten für das ganze Team.') : t('Browser-Hinweise gelten nur hier, Telegram und Ruhezeiten für das ganze Team.'), group: 'team' },
-  { id: 'daten', label: t('Daten & Nutzung'), icon: 'runs', scope: t('Verbrauch, Speicher und Sicherung.'), group: 'team' },
+  { id: 'daten', label: t('Daten'), icon: 'folder', scope: t('Verbrauch, Speicher und Sicherung.'), group: 'team' },
 ];
 const GROUPS: [Section['group'], string][] = [['me', t('Dein Profil')], ['team', t('Plush')]];
 
@@ -395,19 +395,16 @@ function ProfileSection({ s }: { s: State }) {
       </section>
       <section className="card">
         <h3>{t('Angaben')}</h3>
-        <div className="form flat">
-          <label>{t('Dein Name')}<input key={me.name} defaultValue={(me.name === 'Du' || me.name === t('Du')) && !s.me.id ? '' : me.name} placeholder={t('Dein Vorname')} maxLength={40} onBlur={(e) => saveName(e.target)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
-          {account && <label>{t('E-Mail')}<input value={account} readOnly disabled /></label>}
-        </div>
-        {!s.me.id && <p className="mut small">{t('Die Anmeldung ist aus. Name und Bild gelten nur für dich auf diesem Plush.')}</p>}
+        <Row title={t('Dein Name')} sub={!s.me.id ? t('Die Anmeldung ist aus. Name und Bild gelten nur für dich auf diesem Plush.') : undefined}>
+          <input className="set-in" aria-label={t('Dein Name')} key={me.name} defaultValue={(me.name === 'Du' || me.name === t('Du')) && !s.me.id ? '' : me.name} placeholder={t('Dein Vorname')} maxLength={40} onBlur={(e) => saveName(e.target)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        </Row>
+        {account && <Row title={t('E-Mail')}><span className="set-val">{account}</span></Row>}
       </section>
       {authEnabled && (
         <section className="card">
           <h3>{t('Konto')}</h3>
-          <div className="prof-actions">
-            <button className="btn" onClick={() => setAuthMode('change')}><Icon n="key" size={14} />{t('Passwort ändern')}</button>
-            <button className="btn danger" onClick={() => void signOut()}><Icon n="arrow" size={14} />{t('Abmelden')}</button>
-          </div>
+          <Row title={t('Passwort')}><button className="btn" onClick={() => setAuthMode('change')}><Icon n="key" size={14} />{t('Passwort ändern')}</button></Row>
+          <Row title={t('Abmelden')} sub={account || undefined}><button className="btn danger" onClick={() => void signOut()}><Icon n="arrow" size={14} />{t('Abmelden')}</button></Row>
         </section>
       )}
       {authEnabled && s.me.id && <DeleteAccount s={s} />}
@@ -473,11 +470,10 @@ function TeamSection({ s }: { s: State }) {
   return (
     <>
     <section className="card">
-      <h3>{t('Allgemein')}</h3>
       <AdminOnly s={s} what="den Namen" />
-      <div className="form flat">
-        <label>{t('Firma oder Projekt')}<input key={s.settings.workspace} defaultValue={s.settings.workspace} placeholder={t('z. B. Beispiel GmbH')} maxLength={60} disabled={!admin} onBlur={(e) => saveWorkspace(e.target)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
-      </div>
+      <Row title={t('Firma oder Projekt')}>
+        <input className="set-in" aria-label={t('Firma oder Projekt')} key={s.settings.workspace} defaultValue={s.settings.workspace} placeholder={t('z. B. Beispiel GmbH')} maxLength={60} disabled={!admin} onBlur={(e) => saveWorkspace(e.target)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+      </Row>
     </section>
     <TeamPicture s={s} />
     <UpdateCard s={s} />

@@ -63,4 +63,6 @@ export const unreadOf = (s: State, map: Record<string, number>, agentId: string)
 /** Opens a sub-view in the agent panel right away (e.g. connections), even if the panel is already open. */
 let panelView: { id: string; view: string } | null = null;
 export function openPanelView(id: string, view: string) { panelView = { id, view }; dispatchEvent(new CustomEvent('tw-panel-view', { detail: panelView })); }
+/** Whether a sub-view is waiting for this agent's panel (without taking it). */
+export const hasPanelView = (id: string) => panelView?.id === id;
 export function takePanelView(id: string) { if (panelView?.id !== id) return null; const v = panelView.view; panelView = null; return v; }

@@ -36,8 +36,8 @@ import { TasksPage, ActivityPage, GroupsPage } from './dash';
 import { softDelete, usePending } from './softdel';
 import { MHome, MTeam, MAgentView, MGroupView, MPage, MTabs, tabOf, backOf, navKind, useSwipeBack, takeQuiet } from './g2-mobile';
 import { flushSync } from 'react-dom';
-import { AgentTabs, G2Side, G2Home, G2AgentView, G2GroupView, G2Page, CommandPalette, Verwaltung } from './g2';
-import { legacyRoute, VW_IDS, ARBEIT_IDS } from './g2-actions';
+import { G2Side, G2Empty, G2AgentView, G2GroupView, G2Page, CommandPalette, Verwaltung } from './g2';
+import { legacyRoute, VW_IDS, ARBEIT_IDS, ARBEIT_PAGES } from './g2-actions';
 import { Postfach, PostfachPop } from './postfach';
 import { t, tn, locale, lang } from './i18n';
 
@@ -73,7 +73,7 @@ const COLORS = ['ember', 'amber', 'lime', 'mint', 'teal', 'sky', 'violet', 'rose
 const cycleTheme = () => setPrefs({ theme: nextTheme(getPrefs().theme) });
 
 /* Sidebar width: drag the edge, arrow keys when focused, double-click resets. Stored per browser. */
-const SIDE = { def: 264, min: 200, max: 480 };
+const SIDE = { def: 300, min: 220, max: 480 };
 const clampW = (w: number) => Math.round(Math.min(SIDE.max, Math.max(SIDE.min, w)));
 function useSideWidth(): [number, (w: number) => void] {
   const [w, setW] = useState(() => { try { const v = Number(localStorage.getItem('tw-side-w')); return v ? clampW(v) : SIDE.def; } catch { return SIDE.def; } });
@@ -186,7 +186,7 @@ export function App() {
   // Without an address, Plush opens the chat with the coordinator.
   useEffect(() => { if (s && (!location.hash || location.hash === '#/')) location.replace(matchMedia(NARROW).matches ? '#/chats' : '#/home'); }, [!!s]);
   // Unknown addresses (including the former Werkstatt, #/werkstatt) and deleted agents or groups lead to the chats.
-  const lost = !!s && !bare && !hiring && !grouping && (!KNOWN.has(route) || (route === 'a' && !agent) || (route === 'g' && !s.groups?.some((g) => g.id === arg)) || (route === 'arbeit' && !ARBEIT_IDS.has(arg ?? '')) || (managing && !VW_IDS.has(arg0 ?? '')));
+  const lost = !!s && !bare && !hiring && !grouping && (!KNOWN.has(route) || (route === 'a' && !agent) || (route === 'g' && !s.groups?.some((g) => g.id === arg)) || (route === 'arbeit' && !ARBEIT_PAGES.has(arg ?? '')) || (managing && !VW_IDS.has(arg0 ?? '')));
   useEffect(() => { if (lost) location.replace(managing ? '#/verwaltung/allgemein' : route === 'arbeit' ? '#/arbeit/postfach' : '#/chats'); }, [lost]);
   // The chat list only exists when narrow; in a wide window #/chats leads to the coordinator (e.g. after rotating a tablet).
   useEffect(() => { if (s && !narrow && route === 'chats') location.replace('#/home'); }, [narrow, route, !!s]);
@@ -218,27 +218,28 @@ export function App() {
   else view = <MHome s={s} menu={wsm} onMenu={() => setWsm(!wsm)} />;
   if (!narrow) {
     const close = () => go(behind.current.filter(Boolean).join('/') || 'home');
+    // No separate start page any more: #/home (and anything unknown) shows the chat with the coordinator.
+    const chiefA = s.agents.find((a) => a.isChief) ?? s.agents[0];
+    const grp = route === 'g' ? s.groups?.find((g) => g.id === arg) : undefined;
     const wide = agent ? <G2AgentView s={s} agent={agent} rest={managing || hiring || grouping ? behind.current : raw} key={agent.id} />
-      : route === 'g' && s.groups?.some((g) => g.id === arg) ? <G2GroupView s={s} g={s.groups.find((x) => x.id === arg)!} key={arg} />
+      : grp ? <G2GroupView s={s} g={grp} key={grp.id} />
         : route === 'arbeit' ? <G2Page><VwPage s={s} sec={arg!} arg={sub} onKeys={() => setKeys(true)} key={arg} /></G2Page>
-          : <G2Home s={s} />;
+          : chiefA ? <G2AgentView s={s} agent={chiefA} rest={['a', chiefA.id]} key={chiefA.id} />
+            : <G2Empty s={s} />;
     return (
-      <div className={'app g2' + (sideOn ? '' : ' g2-col')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
-        <AgentTabs s={s} route={route} arg={arg} />
+      <div className="app g2 sl" ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
         <div className="g2-body">
-          <G2Side s={s} route={route} arg={arg} sub={sub} collapsed={!sideOn} toggle={() => setSideOn(!sideOn)} onSearch={() => setPal(true)} menu={wsm} onMenu={() => { setTm(false); setWsm(!wsm); }} teamMenu={tm} onTeamMenu={() => { setWsm(false); setTm(!tm); }} />
-          {sideOn && <Resizer width={sideW} set={setSideW} app={appRef} />}
+          <G2Side s={s} route={route} arg={arg} onSearch={() => setPal(true)} />
+          <Resizer width={sideW} set={setSideW} app={appRef} />
           <main className="g2-main">
             {offline && <div className="banner" role="status"><span className="bn-dot" />{t('Verbindung unterbrochen · verbinde neu …')}</div>}
             <UpdateBanner s={s} />
             {wide}
           </main>
         </div>
-        {wsm && <WorkspaceMenu s={s} part={sideOn ? 'me' : undefined} close={() => setWsm(false)} />}
-        {tm && sideOn && <WorkspaceMenu s={s} part="team" close={() => setTm(false)} />}
         {managing && <Verwaltung s={s} sec={arg0!} arg={sub0} close={close} render={(sec, a) => <VwPage s={s} sec={sec} arg={a} onKeys={() => setKeys(true)} />} />}
         {keys && <Shortcuts close={() => setKeys(false)} />}
-        {pal && <CommandPalette s={s} agent={agent} close={() => setPal(false)} />}
+        {pal && <CommandPalette s={s} agent={agent ?? (route === 'home' ? chiefA : undefined)} close={() => setPal(false)} />}
         {hiring && <HireDialog s={s} team={arg0 ? decodeURIComponent(arg0) : undefined} close={() => go(behind.current.filter(Boolean).join('/'))} />}
         {grouping && <GroupSheet s={s} close={() => go(behind.current.filter(Boolean).join('/'))} />}
         <TaskHost s={s} />

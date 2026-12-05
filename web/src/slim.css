@@ -1,0 +1,103 @@
+/* Plush · slim shell for the wide view (g2.tsx): sidebar with agents, floating pill above the chat, details drawer.
+   Loaded after g2.css; colours only from the --g-* tokens. */
+
+/* ---------------- Sidebar ---------------- */
+.app.g2.sl .g2-side { padding: 0 10px 10px; gap: 0; overflow: visible; position: relative; z-index: 5; }
+.sl-side-top { height: 56px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 2px 0 6px; user-select: none; -webkit-user-select: none; }
+:root.tw-glass .sl-side-top { padding-left: 80px; }
+.sl-rb { position: relative; width: 36px; height: 36px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; background: var(--g-surf); color: var(--g-mut); transition: background 0.12s, color 0.12s; }
+.sl-rb:hover, .sl-rb.on { background: var(--g-surf2); color: var(--g-text); }
+.sl-rb > .sl-dot { position: absolute; top: 3px; right: 3px; box-shadow: 0 0 0 2px var(--g-side); }
+.sl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--g-acc); flex: none; display: inline-block; }
+
+.sl-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 2px; padding: 2px 0 8px; scrollbar-width: thin; }
+
+/* Coordinator as a large tile */
+.sl-chief-wrap { display: flex; justify-content: center; padding: 4px 0 12px; }
+.sl-chief { width: 110px; padding: 12px 8px 10px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--g-text); transition: background 0.12s; }
+.sl-chief:hover, .sl-chief.on { background: var(--g-surf); }
+.sl-chief b { font-weight: 500; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-chief.hot b { font-weight: 650; }
+.sl-chief-av { position: relative; display: inline-flex; }
+.sl-chief-av .bot .ring { display: none; }
+.sl-star { position: absolute; right: -3px; bottom: -3px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--g-acc); color: var(--g-acc-ink); box-shadow: 0 0 0 3px var(--g-side); }
+.sl-chief:hover .sl-star, .sl-chief.on .sl-star { box-shadow: 0 0 0 3px var(--g-surf); }
+.sl-chief-av > .sl-dot { position: absolute; top: 0; right: -6px; }
+
+/* The other agents: face, name, one line of the latest message */
+.sl-agent { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 10px; border-radius: 12px; text-align: left; color: var(--g-text); flex: none; }
+.sl-agent:hover { background: var(--g-hover); }
+.sl-agent.on { background: var(--g-surf); }
+.sl-agent .g2-av { --dotbg: var(--g-side); }
+.sl-agent.on .g2-av { --dotbg: var(--g-surf); }
+.sl-agent-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sl-agent-t b { font-size: 15px; font-weight: 450; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-agent.hot .sl-agent-t b { font-weight: 650; }
+.sl-agent-t small { font-size: 13px; color: var(--g-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-agent.hot .sl-agent-t small, .sl-agent.run .sl-agent-t small { color: var(--g-mut); }
+
+/* Bottom: you (menu) and connections */
+.sl-side-foot { flex: none; display: flex; align-items: center; gap: 8px; padding-top: 8px; }
+.sl-me-wrap { position: relative; flex: 1; min-width: 0; }
+.sl-me { display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px 10px 4px 4px; border-radius: 999px; color: var(--g-text); text-align: left; }
+.sl-me:hover, .sl-me.on { background: var(--g-hover); }
+.sl-me .face { border-radius: 50%; flex: none; }
+.sl-me b { flex: 1; min-width: 0; font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-me .g2-upd { margin-left: 0; }
+.app.g2.sl .g2-menu.sl-menu { left: 0; bottom: calc(100% + 8px); min-width: 240px; }
+.app.g2.sl .g2-menu.sl-ctx { min-width: 200px; z-index: 60; }
+.g2-menu .g2-mi .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------------- Chat column: strip with the floating pill ---------------- */
+.sl-col { position: relative; }
+.sl-strip { height: 56px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px; position: relative; z-index: 6; user-select: none; -webkit-user-select: none; }
+.sl-strip-side { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 8px; }
+.sl-strip-side.r { justify-content: flex-end; }
+.sl-pill-wrap { position: relative; flex: 0 1 auto; min-width: 0; max-width: min(520px, 60%); }
+.sl-pill { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 14px 6px 6px; border-radius: 999px; background: var(--g-surf); color: var(--g-text); font-size: 14px; box-shadow: 0 0 0 1px var(--g-line); transition: background 0.12s; }
+.sl-pill .g2-av { --dotbg: var(--g-surf); }
+.sl-pill:hover, .sl-pill.on { background: var(--g-surf2); }
+.sl-pill:hover .g2-av, .sl-pill.on .g2-av { --dotbg: var(--g-surf2); }
+.sl-pill-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-pill-t b { font-weight: 500; }
+.sl-pill-t span { color: var(--g-mut); }
+.sl-pill > .ic { color: var(--g-faint); transform: rotate(90deg); flex: none; }
+.app.g2.sl .g2-menu.sl-threads { left: 50%; transform: translateX(-50%); min-width: 280px; max-width: 360px; max-height: min(520px, 70vh); }
+.sl-threads-list { max-height: min(340px, 50vh); overflow-y: auto; }
+.sl-threads .g2-mi.sel { background: var(--g-hover); color: var(--g-text); }
+.sl-threads .g2-mi > .ic { flex: none; }
+.sl-empty { justify-content: center; padding-bottom: 12vh; }
+
+/* ---------------- Details drawer ---------------- */
+:root.g2 .g2-drawer.sl-drawer { width: 360px; }
+.sl-dr { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sl-dr-top { height: 56px; flex: none; display: flex; align-items: center; padding: 0 14px; }
+.sl-dr-hero { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 20px 16px; text-align: center; }
+.sl-dr-hero b { margin-top: 10px; font-size: 20px; font-weight: 550; letter-spacing: -0.01em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-dr-hero small { font-size: 13.5px; color: var(--g-mut); }
+.sl-seg { flex: none; display: flex; gap: 2px; margin: 0 20px 14px; padding: 3px; border-radius: 10px; background: var(--g-surf); }
+.sl-seg button { flex: 1; height: 28px; border-radius: 8px; font-size: 13px; color: var(--g-mut); }
+.sl-seg button:hover { color: var(--g-text); }
+.sl-seg button.on { background: var(--g-surf3); color: var(--g-text); }
+.sl-dr-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 24px; }
+.sl-dr-body section + section { margin-top: 18px; }
+.sl-dr-body h3 { margin: 6px 4px 8px; font-size: 12.5px; font-weight: 500; color: var(--g-faint); }
+.sl-card { background: var(--g-surf2); border-radius: 12px; overflow: hidden; }
+.sl-crow { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 14px; text-align: left; font-size: 14px; color: var(--g-text); }
+.sl-crow + .sl-crow { border-top: 1px solid var(--g-line); }
+.sl-crow:hover { background: var(--g-hover); }
+.sl-crow > .ic { color: var(--g-mut); flex: none; }
+.sl-crow .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-crow small { flex: none; font-size: 12.5px; color: var(--g-faint); }
+.sl-crow small.on { color: var(--g-acc); }
+.sl-rst { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--g-line2); }
+.sl-rst.running { background: var(--g-text); animation: g2-pulse 1.4s ease-in-out infinite; }
+.sl-rst.waiting { background: var(--g-acc); }
+.sl-rst.error { background: var(--g-bad); }
+.sl-none { margin: 0 4px; font-size: 13px; color: var(--g-faint); }
+/* Settings: the existing AgentPanel; its own top bar (status + X) is redundant here, the back bar of sub-views stays. */
+.sl-dr-set { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sl-dr-set .apanel { flex: 1; min-height: 0; }
+.sl-dr-set .ap-bar:has(.ap-crumb) { display: none; }
+@media (prefers-reduced-motion: reduce) { .sl-rst.running { animation: none; } }
+:root[data-motion='calm'] .sl-rst.running { animation: none; }

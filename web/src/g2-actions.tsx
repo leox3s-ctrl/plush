@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import './slim-settings.css';
 import { openAsks, statusOf, threadsOf, threadOf, type State, type AgentT } from './api';
 import { Bot, Icon } from './ui';
 import { go } from './bus';
@@ -12,18 +13,33 @@ import { t } from './i18n';
 /* The action list of the wide view: the same list behind „/“ in the input field and behind ⌘K.
    Plus the admin sections, so menu, list and window use the same names. */
 
-/** Sections of the settings window (address still #/verwaltung/…), in the order of the sub-bar.
-    What's already in the Plush menu at the top left (members, connections, vault, keyboard shortcuts) is left out on purpose. */
-export const VW: { g: string; items: [string, string, string][] }[] = [
-  { g: t('Team'), items: [['allgemein', 'board', t('Allgemein')], ['gruppen', 'chat', t('Gruppenchats')], ['modelle', 'cpu', t('Modelle')]] },
-  { g: t('Regeln'), items: [['freiraum', 'shield', t('Freiraum')], ['benachrichtigungen', 'bell', t('Benachrichtigungen')], ['daten', 'runs', t('Daten & Nutzung')]] },
-  { g: t('Für mich'), items: [['profil', 'user', t('Profil')], ['darstellung', 'sun', t('Darstellung')], ...(inDesktop || inIOS ? [['desktop', 'cloud', inIOS ? t('iPhone-App') : t('Mac-App')] as [string, string, string]] : []), ...(!inIOS ? [['handy', 'phone', t('Handy verbinden')] as [string, string, string]] : []), ['claude', 'link', t('Claude verbinden')]] },
+type Sec = [string, string, string];
+/** Sections of the settings window (address still #/verwaltung/…): one flat list, in the order of the nav.
+    Holds everything that left the sidebar (runs, automations, knowledge) as well. */
+export const VW_NAV: Sec[] = [
+  ['allgemein', 'gear', t('Allgemein')],
+  ['modelle', 'cpu', t('Modelle')],
+  ['freiraum', 'shield', t('Berechtigungen')],
+  ['verbindungen', 'plug', t('Verbindungen')],
+  ['tresor', 'lock', t('Tresor')],
+  ['automationen', 'clock', t('Automationen')],
+  ['wissen', 'book', t('Wissen')],
+  ['laeufe', 'trend', t('Nutzung')],
+  ['daten', 'folder', t('Daten')],
+  ['benachrichtigungen', 'bell', t('Benachrichtigungen')],
+  ['profil', 'user', t('Profil')],
+  ['darstellung', 'sun', t('Darstellung')],
+  ...(inDesktop || inIOS ? [['desktop', inIOS ? 'phone' : 'laptop', inIOS ? t('iPhone-App') : t('Mac-App')] as Sec] : []),
+  ...(!inIOS ? [['handy', 'phone', t('Handy verbinden')] as Sec] : []),
+  ['claude', 'link', t('Claude verbinden')],
 ];
-/** Sections only reachable through the Plush menu, but which still open in the admin window. */
-const VW_MENU = ['mitglieder', 'verbindungen', 'tresor'];
-/** For search in the settings window: menu sections only show up as results. */
-export const VW_EXTRA: [string, string, string][] = [['mitglieder', 'user', t('Mitglieder')], ['verbindungen', 'plug', t('Verbindungen')], ['tresor', 'lock', t('Tresor')]];
-/** Search words per section: what's in it, so the search also finds „Telegram“ or „Updates“. */
+/** Kept for older callers: the nav as one group. */
+export const VW: { g: string; items: Sec[] }[] = [{ g: t('Einstellungen'), items: VW_NAV }];
+/** Sections that still open in the settings window but have no entry in the nav (members via „Teamkollegen einladen“, group chats only via old links). */
+const VW_MENU = ['mitglieder', 'gruppen'];
+/** Former search hits outside the nav; kept so older imports still resolve. */
+export const VW_EXTRA: Sec[] = [['mitglieder', 'user', t('Mitglieder')]];
+/** Search words per section: what's in it, so a search also finds „Telegram“ or „Updates“. */
 export const VW_WORDS: Record<string, string> = {
   allgemein: t('Firma Projekt Name Teambild Logo Updates Version aktualisieren'),
   gruppen: t('Gruppen Gruppenchat Teams Leitung'),
@@ -31,6 +47,9 @@ export const VW_WORDS: Record<string, string> = {
   freiraum: t('Freiraum Autonomie Freigabe erlauben Regeln Prüfer automatisch'),
   benachrichtigungen: t('Benachrichtigungen Ton Konfetti Browser Telegram Anruf Telefon Twilio Ruhezeiten'),
   daten: t('Daten Nutzung Verbrauch Kosten Speicher Sicherung Backup Export löschen'),
+  laeufe: t('Läufe Statistik Kosten Arbeitsstunden Stundenzettel Aktivität'),
+  automationen: t('Automationen Zeitplan Webhook wiederkehrend'),
+  wissen: t('Wissen Seiten Notizen Betrieb'),
   profil: t('Profil Name Profilbild Foto Passwort Abmelden Konto'),
   darstellung: t('Darstellung Sprache Deutsch Englisch Design hell dunkel Akzentfarbe Bewegung'),
   desktop: t('App Server Autostart Symbol Menüleiste'),
@@ -40,15 +59,19 @@ export const VW_WORDS: Record<string, string> = {
   verbindungen: t('Verbindungen Dienste Gmail Kalender Notion Slack Composio Mail'),
   tresor: t('Tresor Logins Passwörter Schlüssel'),
 };
-/** Work lives in the sidebar and opens as its own page (#/arbeit/<bereich>), not in the admin window. */
-export const ARBEIT: [string, string, string][] = [['postfach', 'soft-postfach', t('Postfach')], ['aufgaben', 'soft-aufgaben', t('Aufgaben')], ['laeufe', 'soft-laeufe', t('Läufe & Statistik')], ['automationen', 'soft-automationen', t('Automationen')], ['wissen', 'soft-wissen', t('Wissen')]];
-/** Activity is no longer in the sidebar, but still opens as a page (command palette, old links). */
-export const ARBEIT_IDS = new Set([...ARBEIT.map((x) => x[0]), 'aktivitaet', 'freigaben']);
-export const VW_IDS = new Set([...VW.flatMap((g) => g.items.map((x) => x[0])), ...VW_MENU]);
-/** Opens a section: work as a page, everything else in the admin window. */
+/** Work pages (#/arbeit/<bereich>): kept for older callers (mobile list). Runs, automations and knowledge now open in the settings window. */
+export const ARBEIT: Sec[] = [['postfach', 'soft-postfach', t('Postfach')], ['aufgaben', 'soft-aufgaben', t('Aufgaben')], ['laeufe', 'soft-laeufe', t('Läufe & Statistik')], ['automationen', 'soft-automationen', t('Automationen')], ['wissen', 'soft-wissen', t('Wissen')]];
+/** Moved from the work pages into the settings window. */
+export const VW_MOVED = new Set(['laeufe', 'automationen', 'wissen']);
+/** What still opens as its own page (command palette, old links). */
+export const ARBEIT_IDS = new Set(['postfach', 'aufgaben', 'aktivitaet', 'freigaben']);
+/** Every section a #/arbeit/… address can show (narrow has no settings window, there the moved ones stay pages). */
+export const ARBEIT_PAGES = new Set([...ARBEIT_IDS, ...VW_MOVED]);
+export const VW_IDS = new Set([...VW_NAV.map((x) => x[0]), ...VW_MENU]);
+/** Opens a section: work as a page, everything else in the settings window. */
 export const vw = (sec: string) => go((ARBEIT_IDS.has(sec.split('/')[0]) ? 'arbeit/' : 'verwaltung/') + sec);
 
-/** Old addresses lead into the admin window: [section, sub-address]. */
+/** Old addresses lead into the settings window: [section, sub-address]. */
 const SETTINGS: Record<string, string> = { team: 'allgemein', profil: 'profil', darstellung: 'darstellung', modelle: 'modelle', freiraum: 'freiraum', benachrichtigungen: 'benachrichtigungen', daten: 'daten', desktop: 'desktop' };
 export function legacyRoute(route: string, arg?: string): [string, string?] | null {
   switch (route) {
@@ -65,6 +88,9 @@ export function legacyRoute(route: string, arg?: string): [string, string?] | nu
     case 'provider': return ['modelle'];
     case 'freiraum': case 'autopilot': return ['freiraum'];
     case 'settings': return [SETTINGS[arg ?? ''] ?? 'allgemein'];
+    // #/arbeit/laeufe|automationen|wissen[/…] (older links inside pages) now open in the settings window.
+    // The caller only passes two parts, so the sub-address (run, knowledge page) comes from the address itself.
+    case 'arbeit': return arg && VW_MOVED.has(arg) ? [arg, location.hash.replace(/^#\/?/, '').split('/')[2] || undefined] : null;
     default: return null;
   }
 }
@@ -121,7 +147,7 @@ export function actionGroups(s: State, o: { agent?: AgentT; chats?: boolean } = 
     { id: 'postfach', icon: 'inbox', label: t('Postfach'), sub: t('Neue Anfragen und Nachrichten deiner Agenten'), badge: open ? t('{n} offen', { n: open }) : undefined, tone: open ? 'acc' : undefined, run: () => vw('postfach') },
     { id: 'aufgaben', icon: 'task', label: t('Aufgaben'), sub: t('Was läuft, was fertig ist'), run: () => vw('aufgaben') },
     { id: 'aktivitaet', icon: 'pulse', label: t('Aktivität'), sub: t('Alles, was dein Team getan hat'), run: () => vw('aktivitaet') },
-    { id: 'laeufe', icon: 'play', label: t('Läufe & Statistik'), sub: t('Kosten, Arbeitsstunden, Stundenzettel'), run: () => vw('laeufe') },
+    { id: 'laeufe', icon: 'trend', label: t('Nutzung'), sub: t('Läufe & Statistik: Kosten, Arbeitsstunden, Stundenzettel'), run: () => vw('laeufe') },
     { id: 'automationen', icon: 'clock', label: t('Automationen'), sub: t('{n} aktiv · Zeitpläne und Webhooks', { n: s.routines.filter((r) => r.enabled).length }), run: () => vw('automationen') },
     { id: 'wissen', icon: 'book', label: t('Wissen'), sub: t('Was das Team über deinen Betrieb weiß'), run: () => vw('wissen') },
     { id: 'gruppen', icon: 'chat', label: t('Gruppenchats'), sub: t('Alle Runden mit Rollen'), run: () => vw('gruppen') },
@@ -130,10 +156,16 @@ export function actionGroups(s: State, o: { agent?: AgentT; chats?: boolean } = 
     { id: 'verbindungen', icon: 'plug', label: t('Dienst verbinden'), sub: t('Gmail, Kalender, Drive und rund 170 weitere'), run: () => vw('verbindungen') },
     { id: 'tresor', icon: 'lock', label: t('Tresor'), sub: t('Logins und Schlüssel für Agenten'), run: () => vw('tresor') },
     { id: 'modelle', icon: 'cpu', label: t('Modelle'), sub: t('Abo, Token, API-Key oder eigener Endpunkt'), run: () => vw('modelle') },
-    { id: 'freiraum', icon: 'shield', label: t('Freiraum'), sub: t('Wie viel Agenten ohne dich dürfen'), run: () => vw('freiraum') },
-    { id: 'mitglieder', icon: 'user', label: t('Mitglieder einladen'), sub: t('Menschen in dein Plush holen'), run: () => vw('mitglieder') },
+    { id: 'freiraum', icon: 'shield', label: t('Berechtigungen'), sub: t('Freiraum: wie viel Agenten ohne dich dürfen'), run: () => vw('freiraum') },
+    { id: 'mitglieder', icon: 'user', label: t('Teamkollegen einladen'), sub: t('Mitglieder: Menschen in dein Plush holen'), run: () => vw('mitglieder') },
     { id: 'benachrichtigungen', icon: 'bell', label: t('Benachrichtigungen'), sub: t('Browser, Telegram, Ruhezeiten'), run: () => vw('benachrichtigungen') },
-    { id: 'allgemein', icon: 'gear', label: t('Einstellungen'), sub: t('Profil, Darstellung, Daten und Nutzung'), kbd: '⌘,', run: () => vw('allgemein') },
+    { id: 'allgemein', icon: 'gear', label: t('Einstellungen'), sub: t('Allgemein, Firma, Teambild und Updates'), kbd: '⌘,', run: () => vw('allgemein') },
+    { id: 'daten', icon: 'folder', label: t('Daten'), sub: t('Verbrauch, Speicher und Sicherung'), run: () => vw('daten') },
+    { id: 'profil', icon: 'user', label: t('Profil'), sub: t('Name, Profilbild, Passwort'), run: () => vw('profil') },
+    { id: 'darstellung', icon: 'sun', label: t('Darstellung'), sub: t('Sprache, Design, Akzentfarbe'), run: () => vw('darstellung') },
+    ...(inDesktop || inIOS ? [{ id: 'desktop', icon: inIOS ? 'phone' : 'laptop', label: inIOS ? t('iPhone-App') : t('Mac-App'), sub: t('Server und App-Einstellungen'), run: () => vw('desktop') }] : []),
+    ...(!inIOS ? [{ id: 'handy', icon: 'phone', label: t('Handy verbinden'), sub: t('QR-Code für die Plush-App'), run: () => vw('handy') }] : []),
+    { id: 'claude', icon: 'link', label: t('Claude verbinden'), sub: t('Plush als Konnektor in Claude'), run: () => vw('claude') },
     { id: 'keys', icon: 'term', label: t('Tastenkürzel'), run: openKeys },
     { id: 'theme', icon: 'moon', label: t('Hell / Dunkel umschalten'), run: toggleTheme },
   ] });

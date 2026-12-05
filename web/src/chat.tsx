@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject, type KeyboardEvent as RKE } from 'react';
-import { call, callWithProgress, clock, dur, ago, type State, type AgentT, type MessageT, type ApprovalT, type RunT, type ThreadT, type Attachment, threadOf, useLiveText } from './api';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject, type KeyboardEvent as RKE } from 'react';
+import { call, callWithProgress, clock, dur, ago, type State, type AgentT, type MessageT, type ApprovalT, type RunT, type ThreadT, type Attachment, type Step, threadOf, useLiveText } from './api';
 import { Bot, BotLink, Icon, Md, Sheet, Fold } from './ui';
 import { Select } from './select';
 import { go, act, toast, modelOpts, modelShown, typing, calm, markSeen, openPanelView } from './bus';
@@ -212,7 +212,7 @@ function Trigger({ m }: { m: MessageT }) {
     <div className="msg trig">
       <button className={'trig-line' + (open ? ' open' : '')} onClick={() => setOpen(!open)} aria-expanded={open} title={open ? t('Auftrag ausblenden') : t('Auftrag der Automation anzeigen')}>
         <i aria-hidden="true" />
-        <span className="trig-chip"><Icon n="clock" size={12} /><span>{t(kind)}</span>{name && <b>{name}</b>}<time>{clock(m.ts)}</time><Icon n="chev" size={11} /></span>
+        <span className="trig-chip"><Icon n="clock" size={12} /><span>{t(kind)}</span>{name && <b>{name}</b>}<Icon n="chev" size={11} /></span>
         <i aria-hidden="true" />
       </button>
       {open && <div className="trig-body">{m.text}</div>}
@@ -232,6 +232,80 @@ export function systemEvent(m: MessageT, s?: State) {
   if (/^Abgelehnt/.test(t)) return <Event key={m.id} icon="x" tone="warn">{t}</Event>;
   if (/antwortet:/.test(t)) return <Event key={m.id} icon="chat">{t}</Event>;
   return <Event key={m.id} icon="dot">{t}</Event>;
+}
+
+/* ---------------- time dividers ---------------- */
+/** A centred time label goes between two messages when more than this lies between them (or the day changes). */
+const GAP = 15 * 60_000;
+const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+/** „Heute 21:40“, „Gestern 09:12“, otherwise „5. Dez., 21:40“ (with the year if it is not this year). */
+export function stampLabel(ts: number, now = Date.now()) {
+  const d = new Date(ts), n = new Date(now);
+  const hm = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  if (sameDay(ts, now)) return `${t('Heute')} ${hm}`;
+  const y = new Date(n); y.setDate(n.getDate() - 1);
+  if (sameDay(ts, y.getTime())) return `${t('Gestern')} ${hm}`;
+  const date = d.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(d.getFullYear() !== n.getFullYear() ? { year: 'numeric' as const } : {}) });
+  return `${date}, ${hm}`;
+}
+const needsStamp = (m: MessageT, prev?: MessageT) => !prev || m.ts - prev.ts > GAP || !sameDay(m.ts, prev.ts);
+
+/* ---------------- tool steps as compact lines ---------------- */
+const STEP_HEAD: Record<string, string> = {
+  WebSearch: t('Websuche'), WebFetch: t('Webseite'), Read: t('Dateien'), Glob: t('Dateien'), Grep: t('Dateien'),
+  Write: t('Datei'), Edit: t('Datei'), MultiEdit: t('Datei'), NotebookEdit: t('Datei'), Bash: t('Befehl'),
+  hand_off: t('Übergabe'), ask_human: t('Rückfrage'), request_approval: t('Freigabe'), remember: t('Wissen'), set_plan: t('Plan'),
+  create_routine: t('Automation'), list_routines: t('Automation'), update_routine: t('Automation'), run_routine: t('Automation'), delete_routine: t('Automation'),
+  team_status: t('Team'), update_agent: t('Team'), stop_agent: t('Team'), send_telegram: 'Telegram', hire_agent: t('Einstellung'),
+  schedule_message: t('Geplante Nachricht'), scheduled_messages: t('Geplante Nachricht'), call_me: t('Anruf'), offer_connection: t('Verbindung'),
+};
+const baseName = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+/** A step with its own rich card below the answer (mail, message, research): the line opens it. */
+const richStep = (x: Step) => !!x.card && x.card.kind !== 'file';
+/** „E-Mail · E-Mail verschickt · name@x.de“: what was used (normal), then status and detail (muted). */
+function stepParts(x: Step): { head: string; bits: string[] } {
+  const c = x.card, no = x.ok === false, label = x.label || x.tool;
+  const colon = label.indexOf(': ');
+  const after = colon > 0 ? label.slice(colon + 2) : label;
+  let head: string, bits: string[];
+  if (c?.kind === 'mail') { head = c.via || t('E-Mail'); bits = [c.op === 'draft' ? (no ? t('Entwurf nicht angelegt') : t('E-Mail-Entwurf')) : no ? t('E-Mail nicht verschickt') : c.reply ? t('Antwort verschickt') : t('E-Mail verschickt'), c.to ?? '']; }
+  else if (c?.kind === 'message') { head = c.channel; bits = [no ? t('nicht gesendet') : t('Gesendet'), c.to ?? '']; }
+  else if (c?.kind === 'search') { head = STEP_HEAD.WebSearch; bits = [c.query]; }
+  else if (c?.kind === 'web') { head = STEP_HEAD.WebFetch; bits = [t('gelesen'), c.title || hostOf(c.url)]; }
+  else if (c?.kind === 'file') { head = STEP_HEAD.Write; bits = [c.op === 'write' ? t('Neu') : t('Geändert'), baseName(c.path)]; }
+  else if (x.tool.startsWith('mcp__') && colon > 0) { head = label.slice(0, colon); bits = [after]; }
+  else if (STEP_HEAD[x.tool]) { head = STEP_HEAD[x.tool]; bits = [after]; }
+  else { head = label; bits = []; }
+  if (no && !(c && (c.kind === 'mail' || c.kind === 'message'))) bits.unshift(t('Nicht ausgeführt'));
+  return { head, bits: bits.filter((b) => b && b !== head) };
+}
+/** Finished steps of an answer: the last three as one line each, the rest behind „＋ N weitere“. Mail and research cards open from their line. */
+function StepLines({ s, m, r }: { s: State; m: MessageT; r?: RunT }) {
+  const [all, setAll] = useState(false);
+  const [rich, setRich] = useState(false);
+  const steps = m.steps ?? [];
+  if (!steps.length) return null;
+  const shown = all ? steps : steps.slice(-3);
+  const more = steps.length - shown.length;
+  return (
+    <div className="step-lines">
+      {shown.map((x, i) => {
+        const p = stepParts(x), open = richStep(x);
+        const body = <><span className={'sl-ic' + (x.ok === false ? ' no' : '')}><Icon n={stepIcon(x)} size={14} /></span><span className="sl-t"><b>{p.head}</b>{p.bits.length > 0 && <span className="sl-m"> · {p.bits.join(' · ')}</span>}</span>{open && <span className="sl-chev"><Icon n="chev" size={12} /></span>}</>;
+        return open
+          ? <button key={x.ts + ':' + i} className={'step-line' + (rich ? ' open' : '')} title={x.label} aria-expanded={rich} onClick={() => setRich(!rich)}>{body}</button>
+          : <div key={x.ts + ':' + i} className="step-line" title={x.label}>{body}</div>;
+      })}
+      {(steps.length > 3 || r) && (
+        <div className="sl-foot">
+          {steps.length > 3 && <button onClick={() => setAll(!all)} aria-expanded={all}>{all ? t('Weniger') : '＋ ' + t('{n} weitere', { n: more })}</button>}
+          {r && <a href={'#/runs/' + r.id} title={r.endedAt ? dur(r.endedAt - r.startedAt) : undefined}>{t('Lauf ansehen')}</a>}
+        </div>
+      )}
+      {rich && <ActionCards s={s} m={{ ...m, attachments: [] }} handoffs={false} />}
+    </div>
+  );
 }
 
 /** Hand-offs started from one run, live: who works on what, what is done. */
@@ -378,7 +452,7 @@ export function ApprovalCard({ s, a, compact, active, onPick, inline, nav, onEdi
   const kb = !compact || !!inline;
   const draft = a.draft?.trim() || (a.kind === 'action' && a.detail.length > 140 ? a.detail.trim() : '');
   return (
-    <div ref={box} className={'approval' + (compact ? ' compact' : '') + (inline ? ' inline' : '') + (active && !inline ? ' active' : '') + (stamp ? ' stamped' : '')} onMouseDown={onPick}>
+    <div ref={box} className={'approval' + (a.kind === 'question' ? ' q' : '') + (compact ? ' compact' : '') + (inline ? ' inline' : '') + (active && !inline ? ' active' : '') + (stamp ? ' stamped' : '')} onMouseDown={onPick}>
       <div className="approval-head">
         {ag && <Bot color={ag.color} seed={ag.id} status={inline ? 'idle' : 'waiting'} size={inline ? 24 : 30} />}
         <span><b>{ag?.name ?? t('Agent')}</b> {KIND}{a.channel && <span className="chan"><Icon n="arrow" size={11} />{a.channel}</span>}</span>{nav}<time>{ago(a.ts)}</time>
@@ -399,12 +473,20 @@ export function ApprovalCard({ s, a, compact, active, onPick, inline, nav, onEdi
         : <p className="hint">{a.note}</p>)}
       {a.kind === 'question' ? (
         <>
+          {!!a.options?.length && (
+            <div className="ap-opts" role="group" aria-label={t('Antworten')}>
+              {a.options.map((o, i) => (
+                <button key={o} className="ap-opt" disabled={!!stamp} title={kb ? t('Taste {n}', { n: i + 1 }) : undefined} onClick={() => answer('approve', o)}>
+                  <span className="ap-key" aria-hidden="true">{String.fromCharCode(65 + i)}</span><span className="grow">{o}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {inline ? (
-            <div className="replies">
-              {a.options?.map((o, i) => <button key={o} className="chip reply" disabled={!!stamp} onClick={() => answer('approve', o)}>{kb && <kbd>{i + 1}</kbd>}{o}</button>)}
+            <div className="ap-row">
               <button className="ap-skip" disabled={!!stamp} title={t('Der Agent arbeitet ohne diese Angabe weiter')} onClick={() => answer('deny', '')}>{t('Überspringen')}{kb && <kbd>R</kbd>}</button>
             </div>
-          ) : <>{!!a.options?.length && <div className="replies">{a.options.map((o, i) => <button key={o} className="chip reply" disabled={!!stamp} onClick={() => answer('approve', o)}>{kb && <kbd>{i + 1}</kbd>}{o}</button>)}</div>}<form className="answer" onSubmit={(e) => { e.preventDefault(); if (note.trim()) answer('approve'); }}>
+          ) : <><form className="answer" onSubmit={(e) => { e.preventDefault(); if (note.trim()) answer('approve'); }}>
             <input ref={field} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()} placeholder={a.options?.length ? t('Oder eigene Antwort …') : t('Deine Antwort …')} aria-label={t('Antwort')} />
             <button className="btn" disabled={!note.trim() || !!stamp}>{t('Antworten')}</button>
             <button type="button" className="btn ghost" disabled={!!stamp} title={t('Der Agent arbeitet ohne diese Angabe weiter')} onClick={() => answer('deny', '')}>{t('Überspringen')}{kb && <kbd>R</kbd>}</button>
@@ -749,7 +831,7 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
       return (
         <div key={m.id} className="msg" data-mid={m.id} data-reply="">
           <SwipeIc />
-          <span className="who-line">{src ? <BotLink agent={src} size={26} /> : <Icon n="arrow" size={14} />}<b>{m.by}</b><time>{clock(m.ts)}</time></span>
+          <span className="who-line">{src ? <BotLink agent={src} size={26} /> : <Icon n="arrow" size={14} />}<b>{m.by}</b></span>
           <Fold className="bub ghost" text={m.text} />
           <span className="meta">{replyBtn(m)}<CopyBtn text={m.text} /></span>
         </div>
@@ -763,16 +845,15 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
     return (
       <div key={m.id} className="msg agent" data-mid={m.id} {...(text ? { 'data-reply': '' } : {})}>
         {text && <SwipeIc />}
-        <span className="who-line"><BotLink agent={agent} size={26} /><b>{agent.name}</b><time>{clock(m.ts)}</time>
-          {m.steps?.length ? <details className="steps"><summary><Icon n="chev" size={12} />{tn(m.steps.length, '{n} Schritt', '{n} Schritte')}{r?.endedAt ? ` · ${dur(r.endedAt - r.startedAt)}` : ''}</summary><ol>{m.steps.map((x, i) => <li key={i}><time>{r ? plus(x.ts - r.startedAt) : ''}</time><span><span className={'st-ic' + (x.ok === false ? ' no' : '')} title={x.ok === false ? t('Nicht ausgeführt') : undefined}><Icon n={stepIcon(x)} size={12} /></span>{x.label}</span></li>)}</ol></details> : null}
-        </span>
+        {/* 1:1 chat: the agent is already named above the chat, so no name or time per message. */}
+        <StepLines s={s} m={m} r={r} />
         {text && <div className="bub"><Md text={text} /></div>}
         {fs.length > 0 && <div className="files">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} note={fileNote(m.steps, f.path)} />)}</div>}
-        <ActionCards s={s} m={m} handoffs={!children.length} />
+        <ActionCards s={s} m={{ ...m, steps: [] }} handoffs={!children.length} />
         <ConnectCards s={s} agent={agent} atts={m.attachments} last={isLast} busy={agentBusy} send={send} />
         <TeamBlock s={s} runs={children} />
         {isLast && options.length > 0 && <div className="replies">{options.map((o) => <button key={o} className="chip reply" disabled={agentBusy} title={agentBusy ? t('Erst wenn {name} fertig ist', { name: agent.name }) : undefined} onClick={() => send(o)}>{o}</button>)}</div>}
-        <span className="meta">{text ? <>{replyBtn(m)}<CopyBtn text={text} /></> : null}{r ? <a href={'#/runs/' + r.id}>{t('Lauf ansehen')}</a> : null}</span>
+        <span className="meta">{text ? <>{replyBtn(m)}<CopyBtn text={text} /></> : null}{r && !m.steps?.length ? <a href={'#/runs/' + r.id}>{t('Lauf ansehen')}</a> : null}</span>
       </div>
     );
   };
@@ -794,14 +875,26 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
             </div>
           )}
           {win.hidden > 0 && <button className="msgs-more" onClick={win.more}>{t('Ältere Nachrichten ({n})', { n: win.hidden })}</button>}
-          {win.shown.map(bubble)}
+          {win.shown.map((m, i) => (
+            <Fragment key={m.id}>
+              {needsStamp(m, i ? win.shown[i - 1] : msgs[win.hidden - 1]) && <div className="msg-time" role="separator">{stampLabel(m.ts)}</div>}
+              {bubble(m)}
+            </Fragment>
+          ))}
           {busy && (
             <div className="msg agent live">
-              <span className="who-line"><BotLink agent={agent} size={26} status={openAp.length ? 'waiting' : 'running'} /><b>{agent.name}</b>{!openAp.length && <span className="typing" aria-label={t('arbeitet')}><i /><i /><i /></span>}</span>
+              {!g2 && <span className="who-line"><BotLink agent={agent} size={26} status={openAp.length ? 'waiting' : 'running'} /><b>{agent.name}</b>{!openAp.length && <span className="typing" aria-label={t('arbeitet')}><i /><i /><i /></span>}</span>}
               {!g2 && (steps.length > 0 || !live || openAp.length > 0) && <LiveNow steps={steps} elapsed={cur ? plus(Date.now() - cur.startedAt) : '0 s'} since={cur?.startedAt} waiting={openAp.length ? (openAp[0].kind === 'question' ? t('wartet auf deine Antwort') : t('wartet auf dein Ja')) : undefined} />}
               {cur && <LiveCards run={cur} hold={openAp.length > 0} />}
               <TeamBlock s={s} runs={kids(cur?.id)} />
               <LiveBubble agentId={agent.id} onGrow={stickEnd} />
+              {/* Wide view: one quiet line at the bottom says what is happening; a click opens the details above the input field. */}
+              {g2 && (
+                <button className="live-line" aria-live="polite" title={t('Details')} onClick={() => dispatchEvent(new window.Event('tw-live-panel'))}>
+                  <Bot color={agent.color} seed={agent.id} size={22} status={openAp.length ? 'waiting' : 'running'} />
+                  <span className={'ll-t' + (openAp.length ? '' : ' wg-shim')}>{openAp.length ? (openAp[0].kind === 'question' ? t('Wartet auf deine Antwort') : t('Wartet auf dein Ja')) : steps.at(-1)?.label ?? t('fängt an …')}</span>
+                </button>
+              )}
             </div>
           )}
           {g2 ? openAp.length > 0 && <div className="ev-line wait-here"><span className="ev-ic"><Icon n="inbox" size={13} /></span><span className="ev-tx">{openAp.length === 1 ? (openAp[0].kind === 'question' ? t('Wartet auf deine Antwort') : t('Wartet auf dein Ja')) : t('{n} Anfragen warten auf dich', { n: openAp.length })} · {t('unten im Eingabefeld')}</span></div>

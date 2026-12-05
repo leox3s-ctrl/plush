@@ -141,5 +141,16 @@ const en: Dict = {
   'Nach unten': 'Scroll down',
   '{name} arbeitet gerade in {chat}. Neue Aufträge hier gehen, sobald das fertig ist.': "{name} is working in {chat} right now. New tasks here will go out once that's done.",
   '„{title}“': '"{title}"',
+  'Websuche': 'Web search',
+  'Webseite': 'Web page',
+  'Datei': 'File',
+  'Befehl': 'Command',
+  'Rückfrage': 'Question',
+  'Plan': 'Plan',
+  'Geplante Nachricht': 'Scheduled message',
+  'Anruf': 'Call',
+  'Verbindung': 'Connection',
+  'Gesendet': 'Sent',
+  'Taste {n}': 'Key {n}',
 };
 export default en;

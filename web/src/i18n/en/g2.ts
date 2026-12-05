@@ -92,5 +92,18 @@ const en: Dict = {
   'Einstellungen durchsuchen': 'Search settings',
   'Plush-Menü': 'Plush menu',
   'Nichts gefunden.': 'Nothing found.',
+  'Teamkollegen einladen': 'Invite teammates',
+  'Mitglieder': 'Members',
+  // Slim shell (sidebar, chat pill, details drawer)
+  'Automation erstellen': 'Create automation',
+  'Computer': 'Computer',
+  'Computer von {name}': "{name}'s computer",
+  'Du: {text}': 'You: {text}',
+  'Noch nichts gelaufen.': 'Nothing has run yet.',
+  'Nutzung, Einstellungen, Abmelden': 'Usage, settings, sign out',
+  'Richte eine Automation ein: ': 'Set up an automation: ',
+  'Suchen (⌘K)': 'Search (⌘K)',
+  'nicht erreichbar': 'unreachable',
+  'startet …': 'starting …',
 };
 export default en;

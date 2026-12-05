@@ -219,5 +219,8 @@ const en: Dict = {
   "Steht in jeder Einladung: auf der Seite hinter dem Link und als Vorschau im Messenger, umringt von euren Plüschfiguren.": "Shown in every invitation: on the page behind the link and in the messenger preview, surrounded by your plush figures.",
   "Ohne Teambild zeigen Einladungen die Koordination. Ein Logo oder Teamfoto macht sie persönlicher.": "Without a team picture, invitations show the Coordinator. A logo or team photo makes them more personal.",
   "das Teambild": "the team picture",
+  'Berechtigungen': 'Permissions',
+  'Daten': 'Data',
+  'Passwort': 'Password',
 };
 export default en;

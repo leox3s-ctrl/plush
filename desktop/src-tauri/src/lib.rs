@@ -407,7 +407,7 @@ fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title(app_name())
         // Glass look: the window is transparent with the macOS sidebar material behind it, the title bar
-        // is gone and the web app draws its agent tabs there (traffic lights stay on top).
+        // is gone and the sidebar's top row takes its place (traffic lights centred in its 56 px).
         // The page sees __PLUSH_GLASS__ and only then lets its background through.
         .transparent(true)
         .background_color(tauri::window::Color(0, 0, 0, 0))
@@ -419,7 +419,7 @@ fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         )
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(14.0, 13.0))
+        .traffic_light_position(tauri::LogicalPosition::new(18.0, 22.0))
         .initialization_script("window.__PLUSH_GLASS__ = 1;")
         .inner_size(1280.0, 840.0)
         .min_inner_size(820.0, 560.0)

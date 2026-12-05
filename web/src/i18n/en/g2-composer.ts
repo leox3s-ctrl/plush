@@ -98,5 +98,8 @@ const en: Dict = {
   "{n} Modell": "{n} model",
   "{n} Modelle": "{n} models",
   "Zurück zu den Anbietern": "Back to providers",
+  "Dateien, Dienste und Aktionen": "Files, services and actions",
+  "Vorlagen, Automationen und mehr · oder / tippen": "Templates, automations and more · or type /",
+  "＋ für Dateien und Dienste": "＋ for files and services",
 };
 export default en;

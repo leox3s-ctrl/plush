@@ -1,0 +1,124 @@
+/* Plush · settings window, slim version (Verwaltung in g2.tsx, sections from settings.tsx and the pages it embeds).
+   Centered window over the dimmed app, a flat nav on the left, one calm column on the right:
+   rows as soft cards (title and description left, control right), secondary buttons as quiet pills.
+   Everything is scoped to the window (:root.g2 body .g2-vw …) so it wins over g2.css without touching it,
+   and only uses the --g-* theme variables, so dark and light both work. */
+
+/* ---------------- Window ---------------- */
+:root.g2 body .g2-veil.vw { place-items: center; padding: var(--s5); }
+:root.g2 body .g2-vw {
+  width: min(1040px, 100%); height: min(800px, 100%);
+  background: var(--g-bg); border: 1px solid var(--g-line); border-radius: 16px;
+  display: flex; overflow: hidden; box-shadow: var(--g-shadow);
+}
+
+/* ---------------- Nav: flat list, invite pinned at the bottom ---------------- */
+:root.g2 body .g2-vw .g2-vw-nav {
+  width: 220px; flex: none; display: flex; flex-direction: column; gap: var(--s2);
+  background: var(--g-side); padding: 20px 10px 12px; overflow: hidden;
+}
+:root.g2 body .g2-vw .g2-vw-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
+:root.g2 body .g2-vw .g2-vw-nav button {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; flex: none;
+  padding: 0 10px; border-radius: 8px; font-size: 14px; color: var(--g-mut); text-align: left;
+}
+:root.g2 body .g2-vw .g2-vw-nav button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root.g2 body .g2-vw .g2-vw-nav button .ic { flex: none; }
+:root.g2 body .g2-vw .g2-vw-nav button:hover { background: var(--g-hover); color: var(--g-text); }
+:root.g2 body .g2-vw .g2-vw-nav button.on { background: var(--g-surf2); color: var(--g-text); }
+:root.g2 body .g2-vw .g2-vw-nav button .g2-rt { flex: none; margin-left: auto; font-size: 11px; font-weight: 600; background: var(--g-acc); color: var(--g-acc-ink); border-radius: 9px; padding: 0 6px; line-height: 17px; }
+:root.g2 body .g2-vw .g2-vw-nav button .g2-warn { flex: none; }
+:root.g2 body .g2-vw .g2-vw-invite { color: var(--g-faint); font-size: 13.5px; }
+:root.g2 body .g2-vw .g2-vw-invite .ic { opacity: 0.8; }
+
+/* ---------------- Content: fixed head (title + X), scrolling section below ---------------- */
+:root.g2 body .g2-vw .g2-vw-content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+:root.g2 body .g2-vw .g2-vw-head { flex: none; display: flex; align-items: center; gap: var(--s3); padding: 22px 20px 6px 32px; }
+:root.g2 body .g2-vw .g2-vw-head h1 { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; color: var(--g-text); margin: 0; line-height: 32px; }
+:root.g2 body .g2-vw .g2-vw-main { flex: 1; min-height: 0; overflow-y: auto; position: relative; padding: 6px 32px 32px; }
+:root.g2 body .g2-vw .g2-vw-main.g2-page { padding: 6px 32px 32px; }
+
+/* Pages bring their own heading; the window already shows the name of the section, so only the description stays. */
+:root.g2 body .g2-vw .g2-vw-main > :is(.page, .au-page) > :is(header.title, header.au-head, header.act-head) h1,
+:root.g2 body .g2-vw .g2-vw-main > .settings.bare > .set-head h2 { display: none; }
+:root.g2 body .g2-vw .g2-vw-main > :is(.page, .au-page) > :is(header.title, header.au-head, header.act-head) { min-height: 0; align-items: center; }
+:root.g2 body .g2-vw .g2-vw-main > :is(.page, .au-page) > :is(header.title, header.au-head, header.act-head) p,
+:root.g2 body .g2-vw .g2-vw-main > .settings.bare > .set-head p { font-size: 13px; color: var(--g-mut); margin: 0; }
+/* Run detail and other sub-pages keep their own heading, just calmer. */
+:root.g2 body .g2-vw .g2-vw-main .run-head h1 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+
+:root.g2 body .g2-vw .g2-vw-main :is(.page, .au-page) { max-width: none; padding: 0; margin: 0; gap: var(--s4); }
+:root.g2 body .g2-vw .g2-vw-main .settings.bare { display: flex; flex-direction: column; gap: 12px; }
+:root.g2 body .g2-vw .g2-vw-main .settings.bare > .set-head { margin: 0 0 4px; padding: 0; }
+:root.g2 body .g2-vw .g2-vw-main .pv-embed { display: flex; flex-direction: column; gap: 12px; }
+
+/* ---------------- Cards and rows ---------------- */
+:root.g2 body .g2-vw .g2-vw-main .card {
+  background: var(--g-surf2); border: 0; border-radius: 12px; padding: 16px 18px; gap: 8px; box-shadow: none;
+}
+:root.g2 body .g2-vw .g2-vw-main .card > h3 { font-size: 14px; font-weight: 600; color: var(--g-text); letter-spacing: 0; margin: 0 0 2px; display: flex; align-items: baseline; gap: 8px; }
+:root.g2 body .g2-vw .g2-vw-main .card > h3 small { font-size: 12px; font-weight: 400; }
+:root.g2 body .g2-vw .g2-vw-main .card > p.mut,
+:root.g2 body .g2-vw .g2-vw-main .card .mut { font-size: 13px; color: var(--g-mut); }
+
+/* A row: title + description left, control right. Rows inside one card are split by a hairline. */
+:root.g2 body .g2-vw .g2-vw-main .prow { border-top: 1px solid var(--g-line); padding: 12px 0; gap: 10px; }
+:root.g2 body .g2-vw .g2-vw-main .card > .prow:first-child,
+:root.g2 body .g2-vw .g2-vw-main .card > h3 + .prow,
+:root.g2 body .g2-vw .g2-vw-main .card > :is(.mem-off, p) + .prow { border-top: 0; padding-top: 2px; }
+:root.g2 body .g2-vw .g2-vw-main .card > .prow:last-child { padding-bottom: 0; }
+:root.g2 body .g2-vw .g2-vw-main .card > .prow:only-child { padding: 0; }
+:root.g2 body .g2-vw .g2-vw-main .prow-main { gap: 16px; }
+:root.g2 body .g2-vw .g2-vw-main .prow-main > span.grow { gap: 2px; min-width: 0; }
+:root.g2 body .g2-vw .g2-vw-main .prow-main b { font-size: 14px; font-weight: 500; color: var(--g-text); }
+:root.g2 body .g2-vw .g2-vw-main .prow-main small { font-size: 13px; color: var(--g-mut); line-height: 1.4; }
+:root.g2 body .g2-vw .g2-vw-main .prow-main > .prow-ic { background: var(--g-surf3); box-shadow: none; border-radius: 8px; }
+:root.g2 body .g2-vw .g2-vw-main .prow-extra { padding-left: 0; }
+:root.g2 body .g2-vw .g2-vw-main .prow-main:has(.prow-ic) + .prow-extra { padding-left: 44px; }
+
+/* Field in a row (name, company): fixed width on the right. */
+:root.g2 body .g2-vw .g2-vw-main .set-in { width: 240px; flex: none; height: 32px; padding: 0 10px; font-size: 13.5px; background: var(--g-bg); border: 1px solid var(--g-line); border-radius: 8px; }
+:root.g2 body .g2-vw .g2-vw-main .set-in:focus { border-color: var(--g-line2); }
+:root.g2 body .g2-vw .g2-vw-main .set-val { font-size: 13.5px; color: var(--g-mut); max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root.g2 body .g2-vw .g2-vw-main .card :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not(.set-in) { background: var(--g-bg); border-color: var(--g-line); }
+
+/* Stat tiles inside cards sit on the card colour, a step lighter. */
+:root.g2 body .g2-vw .g2-vw-main .card .stat { background: var(--g-surf3); border-color: transparent; }
+
+/* ---------------- Controls ---------------- */
+/* Secondary buttons: quiet pills. */
+:root.g2 body .g2-vw .g2-vw-main :is(.btn, .au-btn, .g2-btn):not(.danger):not(.primary):not(.shine) {
+  background: var(--g-surf3); border: 0; box-shadow: none; color: var(--g-text);
+  border-radius: 999px; height: 30px; padding: 0 14px; font-size: 13px; font-weight: 500;
+}
+:root.g2 body .g2-vw .g2-vw-main :is(.btn, .au-btn, .g2-btn):not(.danger):not(.primary):not(.shine):hover { background: color-mix(in srgb, var(--g-text) 10%, var(--g-surf3)); }
+:root.g2 body .g2-vw .g2-vw-main :is(.btn, .au-btn, .g2-btn):disabled { opacity: 0.45; }
+:root.g2 body .g2-vw .g2-vw-main .btn.small { height: 28px; padding: 0 12px; font-size: 12.5px; }
+:root.g2 body .g2-vw .g2-vw-main .btn.danger { border-radius: 999px; height: 30px; padding: 0 14px; font-size: 13px; font-weight: 500; border: 0; background: color-mix(in srgb, var(--g-bad) 12%, transparent); color: var(--g-bad); }
+:root.g2 body .g2-vw .g2-vw-main .au-btn.primary { border-radius: 999px; }
+
+/* Segmented control: a soft track with the selected option lifted. */
+:root.g2 body .g2-vw .g2-vw-main .seg { background: var(--g-surf3); border: 0; border-radius: 999px; padding: 2px; }
+:root.g2 body .g2-vw .g2-vw-main .seg button { border-radius: 999px; padding: 4px 12px; color: var(--g-mut); }
+:root.g2 body .g2-vw .g2-vw-main .seg button:hover { color: var(--g-text); }
+:root.g2 body .g2-vw .g2-vw-main .seg button.on { background: var(--g-bg); color: var(--g-text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+:root.g2:not([data-theme='light']) body .g2-vw .g2-vw-main .seg button.on { background: color-mix(in srgb, var(--g-text) 14%, var(--g-surf3)); box-shadow: none; }
+:root.g2 body .g2-vw .g2-vw-main .seg.seg-icons button { padding: 4px 8px; }
+
+/* Switch in the accent colour, track a step off the card. */
+:root.g2 body .g2-vw .g2-vw-main .switch { background: var(--g-surf3); }
+:root.g2 body .g2-vw .g2-vw-main .switch.on { background: var(--g-acc); }
+:root.g2 body .g2-vw .g2-vw-main .switch.on::after { background: var(--g-acc-ink); }
+:root.g2 body .g2-vw .g2-vw-main .prow-main:has(.switch) > .switch { margin-left: auto; }
+
+/* Narrow windows (still wide layout): nav gets slimmer. */
+@media (max-width: 900px) {
+  :root.g2 body .g2-vw .g2-vw-nav { width: 190px; }
+  :root.g2 body .g2-vw .g2-vw-main, :root.g2 body .g2-vw .g2-vw-main.g2-page { padding: 6px 20px 24px; }
+  :root.g2 body .g2-vw .g2-vw-head { padding-left: 20px; }
+  :root.g2 body .g2-vw .g2-vw-main .set-in { width: 180px; }
+}
+
+/* Row fields outside the window too (narrow settings page): keep the title readable next to the field. */
+.prow-main .set-in { width: min(240px, 50%); flex: none; }
+.prow-main .set-val { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mut); font-size: 13.5px; }

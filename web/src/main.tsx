@@ -17,6 +17,8 @@ import './fields.css';
 import './mobile.css';
 import './aurora.css';
 import './g2.css';
+import './slim.css';
+import './slim-chat.css';
 import './pluesch.css';
 import './sparkle';
 import { t } from './i18n';

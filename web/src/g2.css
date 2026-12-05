@@ -195,7 +195,7 @@
 .app.g2 .wsm { top: auto; bottom: 64px; left: 10px; transform-origin: bottom left; background: var(--g-surf); border-color: var(--g-line); box-shadow: var(--g-shadow); max-height: calc(100vh - 90px); }
 .app.g2.g2-col .wsm { left: 64px; bottom: 12px; }
 /* Plush menu folds out at the top below the logo */
-.app.g2 .wsm.wsm-only-team { top: calc(54px + var(--tabs-h));  bottom: auto; transform-origin: top left; max-height: calc(100vh - 66px); }
+.app.g2 .wsm.wsm-only-team { top: 54px; bottom: auto; transform-origin: top left; max-height: calc(100vh - 66px); }
 .g2-brand { padding: 4px 8px 4px 4px; margin-left: -4px; border-radius: 9px; }
 .g2-brand:hover, .g2-brand.on { background: var(--g-hover); }
 .g2-brand > .ic { color: var(--g-faint); transform: rotate(90deg); transition: transform 0.15s; }
@@ -617,35 +617,16 @@
 .g2-vw-nav .pg-search button { flex: none; width: 20px; height: 20px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--g-hover); color: var(--g-mut); }
 .g2-vw-nav .pg-search button:hover { color: var(--g-text); }
 
-/* ---------------- Agent tabs across the top ---------------- */
-.app.g2 { --tabs-h: 40px; }
 .g2-body { flex: 1; min-height: 0; display: flex; position: relative; }
-.g2-tabs { height: var(--tabs-h); flex: none; display: flex; align-items: flex-end; gap: 2px; padding: 0 var(--s2); background: var(--g-side); border-bottom: 1px solid var(--g-line); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; user-select: none; -webkit-user-select: none; }
-.g2-tabs::-webkit-scrollbar { display: none; }
-.g2-tab { position: relative; flex: 0 1 190px; min-width: 96px; height: 32px; margin-bottom: -1px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 8px; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; color: var(--g-mut); font-size: 13px; --dotbg: var(--g-side); transition: background 0.12s, color 0.12s; }
-.g2-tab .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-.g2-tab:hover { background: var(--g-hover); color: var(--g-text2); }
-.g2-tab.on { background: var(--g-bg); color: var(--g-text); border-color: var(--g-line); --dotbg: var(--g-bg); }
-.g2-tab.unread .t { color: var(--g-text); font-weight: 600; }
-/* Thin separators between inactive tabs, like browser tabs. */
-.g2-tab:not(.on) + .g2-tab:not(.on)::before { content: ''; position: absolute; left: -2px; top: 9px; bottom: 9px; width: 1px; background: var(--g-line); }
-.g2-tab:hover::before, .g2-tab:hover + .g2-tab::before { opacity: 0; }
-.g2-tab-add { flex: none; width: 28px; height: 28px; margin: 0 0 3px 4px; display: grid; place-items: center; border-radius: 8px; color: var(--g-faint); }
-.g2-tab-add:hover { background: var(--g-hover); color: var(--g-text); }
-.g2-tabs-fill { flex: 1; align-self: stretch; min-width: 24px; }
-/* The sidebar no longer starts at the window edge: its own header moves up a bit. */
-.app.g2 .g2-side { padding-top: var(--s2); }
 
 /* ---------------- Mac app with transparent window (tw-glass) ----------------
    The window has the macOS material behind it; shell surfaces become slightly translucent so it shows through.
    Cards, menus and dialogs stay opaque so text keeps its contrast. */
 :root.tw-glass, :root.tw-glass body { background: transparent !important; }
 :root.tw-glass .app.g2 { background: transparent; }
-:root.tw-glass .g2-tabs { padding-left: 84px; background: color-mix(in srgb, var(--g-side) 58%, transparent); }
 :root.tw-glass .g2-side { background: color-mix(in srgb, var(--g-side) 58%, transparent); }
 :root.tw-glass .g2-main { background: color-mix(in srgb, var(--g-bg) 86%, transparent); }
-:root.tw-glass .g2-tab { --dotbg: transparent; }
-:root.tw-glass .g2-tab.on { background: color-mix(in srgb, var(--g-bg) 86%, transparent); }
 :root.tw-glass .g2-tree .thr::before { background: var(--g-side); }
 .tw-drag { position: fixed; top: 0; left: 0; right: 0; height: 30px; z-index: 1000; }
-:root:has(.g2-tabs) .tw-drag { display: none; }
+/* The wide view's sidebar and chat strip carry their own drag regions. */
+:root:has(.g2-side) .tw-drag { display: none; }
