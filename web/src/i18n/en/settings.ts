@@ -160,7 +160,7 @@ const en: Dict = {
   "Ruhig schaltet Animationen und Übergänge ab.": "Calm turns off animations and transitions.",
   "Ruhig": "Calm",
   "Nachtruhe für Agenten": "Bedtime for agents",
-  "Zwischen 22 und 6 Uhr schließen freie Agenten die Augen. Wer arbeitet, bleibt wach.": "Between 10 pm and 6 am, idle agents close their eyes. Anyone working stays awake.",
+  "Zwischen 22 und 6 Uhr bewegen sich freie Agenten ruhiger. Wer arbeitet, bleibt wach.": "Between 10 pm and 6 am, idle agents move more calmly. Anyone working stays awake.",
   "Dieser Browser kann keine Benachrichtigungen.": "This browser doesn't support notifications.",
   "Benachrichtigungen sind im Browser blockiert. Erlaub sie in den Website-Einstellungen.": "Notifications are blocked in the browser. Allow them in the site settings.",
   "In dieser App": "In this app",

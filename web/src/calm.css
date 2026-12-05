@@ -1,0 +1,192 @@
+/* Plush · calm pass. Brings the leftovers of the older looks (Glut, Aurora, styles.css) in line with the
+   slim G2 look: neutral surfaces, thin lines, quiet pills, no glow, no gradients. The accent (--g-acc)
+   stays for the send button and tiny status dots. Loaded last (main.tsx); every rule sits under
+   :root.g2 body so it also wins over page styles that load later with a lazy chunk. Only --g-* tokens,
+   so dark and light both work. */
+
+/* ---------------- One switch for the whole app ----------------
+   Markup everywhere: <button role="switch"> … <i class="switch sm [on]" /> (onboarding: .su-tg > .su-sw).
+   Off: track --g-surf3, knob --g-mut. On: track --g-text, knob --g-bg. The :is() lists keep the
+   specificity above glut.css (:root:not([data-theme='light']) :is(.switch.on, .su-tg.on .su-sw)). */
+:root.g2 body :is(.switch, .switch.sm, .su-tg .su-sw) {
+  position: relative; flex: none; width: 34px; height: 20px; border-radius: 999px;
+  background: var(--g-surf3); box-shadow: none; opacity: 1;
+  transition: background-color 0.15s ease;
+}
+:root.g2 body :is(.switch, .switch.sm, .su-tg .su-sw)::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--g-mut); box-shadow: none; transform: none;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+:root.g2 body :is(.switch.on, .switch.sm.on, .su-tg.on .su-sw) { background: var(--g-text); }
+:root.g2 body :is(.switch.on, .switch.sm.on, .su-tg.on .su-sw)::after { background: var(--g-bg); transform: translateX(14px); }
+:root.g2 body :is(button:disabled .switch, .switchrow:disabled .switch) { opacity: 0.4; }
+/* Focus: a neutral ring around the track instead of the accent outline around the whole row. */
+:root.g2 body [role='switch']:focus-visible { outline: none; }
+:root.g2 body [role='switch']:focus-visible :is(.switch, .su-sw) { outline: 2px solid color-mix(in srgb, var(--g-text) 55%, transparent); outline-offset: 2px; }
+:root.g2 body .tg-onoff { padding: 4px; }
+/* Routine cards: the state label next to the switch, without the breathing ring. */
+:root.g2 body .rt-toggle.on .rt-state { color: var(--g-text2); }
+:root.g2 body .rt-toggle.on .rt-state::before { background: var(--g-text); animation: none; }
+@media (prefers-reduced-motion: reduce) { :root.g2 body :is(.switch, .su-sw), :root.g2 body :is(.switch, .su-sw)::after { transition: none; } }
+
+/* ---------------- Usage / runs (activity.tsx, stats.tsx) ----------------
+   Monochrome: the old colours that mean "working" (--signal) become the text colour, finished runs grey.
+   Waiting stays on the accent (--warn = --g-acc), errors on --g-bad, both only as small dots. */
+:root.g2 body :is(.act, .rw) {
+  --signal: var(--g-text); --signal-hi: var(--g-text); --signal-soft: color-mix(in srgb, var(--g-text) 6%, transparent); --on-signal: var(--g-bg);
+  --ok: var(--g-mut); --ok-soft: color-mix(in srgb, var(--g-text) 6%, transparent);
+  --warn: var(--g-acc); --bad: var(--g-bad);
+}
+/* Tabs Live / Statistik: thin underline in the text colour. */
+:root.g2 body .act-views { border-bottom-color: var(--g-line); }
+:root.g2 body .act-views button { color: var(--g-mut); font-weight: 500; }
+:root.g2 body .act-views button:hover { color: var(--g-text); }
+:root.g2 body .act-views button.on { color: var(--g-text); border-bottom-color: var(--g-text); }
+:root.g2 body .act-views button:focus-visible { outline: 2px solid color-mix(in srgb, var(--g-text) 55%, transparent); }
+/* Range picker: the quiet pill segmented control (same as slim-settings.css, also outside the window). */
+:root.g2 body .act-head .seg { display: inline-flex; gap: 2px; background: var(--g-surf3); border: 0; border-radius: 999px; padding: 2px; }
+:root.g2 body .act-head .seg button { border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--g-mut); background: none; box-shadow: none; }
+:root.g2 body .act-head .seg button:hover { color: var(--g-text); }
+:root.g2 body .act-head .seg button.on { background: var(--g-bg); color: var(--g-text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+:root.g2:not([data-theme='light']) body .act-head .seg button.on { background: color-mix(in srgb, var(--g-text) 14%, var(--g-surf3)); box-shadow: none; }
+/* "Live" dot: text colour, a soft blink instead of the ping ring. */
+:root.g2 body .act-live { color: var(--g-mut); }
+:root.g2 body .act-live i { background: var(--g-line2); }
+:root.g2 body .act-live.on i { background: var(--g-text); box-shadow: none; animation: g2-pulse 1.6s ease-in-out infinite; }
+:root.g2 body .act-live span { color: var(--g-faint); }
+
+/* Heatmap: grey steps of the text colour on the card, no agent colours, no glow. */
+:root.g2 body .hm.card { --cell0: color-mix(in srgb, var(--g-text) 5%, transparent); }
+:root.g2 body .g2-vw .hm.card { background: var(--g-surf2); }
+:root.g2 body :is(.hm-cells, .hm-total .hm-cells, .hm-legend) { --c: var(--g-text); }
+:root.g2 body .hm-cell { background: color-mix(in srgb, var(--g-text) calc(var(--p, 0%) * 0.72), var(--cell0)); transition: transform 0.12s ease, box-shadow 0.12s ease; }
+:root.g2 body .hm-cell.off { background: var(--cell0); }
+:root.g2 body :is(button.hm-cell:hover, .hm-cell.hot) { transform: scale(1.08); box-shadow: 0 0 0 1.5px var(--g-mut); }
+:root.g2 body button.hm-cell:focus-visible { outline: 2px solid color-mix(in srgb, var(--g-text) 55%, transparent); }
+:root.g2 body .hm-cell.err::after { width: 5px; height: 5px; top: 3px; right: 3px; background: var(--g-bad); box-shadow: none; }
+:root.g2 body .hm-cell.live-running { box-shadow: 0 0 0 1.5px var(--g-text); animation: g2-pulse 1.6s ease-in-out infinite; }
+:root.g2 body .hm-cell.live-waiting { box-shadow: 0 0 0 1.5px var(--g-acc); animation: none; }
+:root.g2 body .hm-axis time { color: var(--g-faint); }
+:root.g2 body .hm-now-lbl { font: 500 11px var(--ui); letter-spacing: 0; text-transform: none; color: var(--g-mut); }
+:root.g2 body .hm-total { border-top-color: var(--g-line); }
+:root.g2 body :is(.hm-total-lbl, .hm-foot, .hm-tip-hint) { color: var(--g-faint); }
+:root.g2 body .hm-legend i { background: color-mix(in srgb, var(--g-text) calc(var(--p, 0%) * 0.72), var(--cell0)); }
+:root.g2 body .hm-legend i.off { background: var(--cell0); }
+/* Removed agent: a plain grey circle instead of a dashed box. */
+:root.g2 body .tl-gone { border: 0; border-radius: 50%; background: var(--g-surf3); }
+:root.g2 body .tl-name { color: var(--g-text2); }
+:root.g2 body .tl-name:hover { background: var(--g-hover); color: var(--g-text); }
+:root.g2 body .tl-name.on { background: var(--g-surf3); color: var(--g-text); }
+:root.g2 body .tl-name.idle { color: var(--g-faint); }
+:root.g2 body .tl-tip { background: var(--g-surf); border-color: var(--g-line); box-shadow: var(--g-shadow); }
+/* Totals: one card with thin dividers, also outside the settings window. */
+:root.g2 body .act-sum { background: var(--g-surf2); border: 0; border-radius: 12px; overflow: hidden; }
+:root.g2 body .act-sum > div { border-color: var(--g-line); padding: 14px 16px; }
+:root.g2 body .act-sum b { color: var(--g-text); }
+:root.g2 body .act-sum span { color: var(--g-mut); }
+/* Run list: no tinted rows, no ringing badge. */
+:root.g2 body .rl-new { background: var(--g-surf3); color: var(--g-text); animation: none; }
+:root.g2 body .rl-new .ic { animation: none; }
+:root.g2 body :is(.rl-row.new, .rl-row.st-running) { background: color-mix(in srgb, var(--g-text) 4%, transparent); }
+:root.g2 body .rl-row.st-running:hover { background: var(--g-hover); }
+:root.g2 body .rl-row.new .rl-main b::after { background: var(--g-surf3); color: var(--g-mut); }
+:root.g2 body :is(.st-waiting, .st-running) .rl-dot { animation: g2-pulse 1.6s ease-in-out infinite; }
+:root.g2 body .rl-fill { background: var(--g-line2); animation: none; }
+:root.g2 body .rl-strip::before { background: var(--g-line); }
+:root.g2 body .rl-step { background: var(--g-mut); }
+:root.g2 body :is(.rl-agent, .rl-rows) { background: var(--g-surf2); border-color: transparent; }
+/* Statistik: the "hot" icon was the last orange bit. */
+:root.g2 body .st-ico.hot { color: var(--g-text); }
+:root.g2 body .st-ico.hot .ic { animation: none; }
+:root.g2 body .pc.card { --c: var(--g-text); }
+:root.g2 body button.pc-cell:hover, :root.g2 body .pc-cell.hot { box-shadow: 0 0 0 1.5px var(--g-mut); }
+@media (prefers-reduced-motion: reduce) { :root.g2 body :is(.hm-cell.live-running, .act-live.on i, .st-waiting .rl-dot, .st-running .rl-dot) { animation: none; } }
+:root[data-motion='calm'].g2 body :is(.hm-cell.live-running, .act-live.on i, .st-waiting .rl-dot, .st-running .rl-dot) { animation: none; }
+
+/* ---------------- Vault (vault.tsx) ---------------- */
+.vault-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vault-bar .pg-search { width: min(240px, 100%); height: 32px; }
+.vault-new { position: relative; flex: none; }
+.vault-chev { display: inline-flex; transform: rotate(90deg); opacity: 0.7; }
+.vault-menu { min-width: 240px; }
+.vault-none { margin: 0; padding: 16px 18px; border-radius: 12px; background: var(--g-surf2, var(--card2)); color: var(--g-mut, var(--mut)); font-size: 14px; line-height: 1.5; }
+:root.g2 body .vault-seg { display: inline-flex; gap: 2px; background: var(--g-surf3); border: 0; border-radius: 999px; padding: 2px; }
+:root.g2 body .vault-seg button { border-radius: 999px; padding: 4px 12px; gap: 6px; font-size: 13px; color: var(--g-mut); background: none; box-shadow: none; }
+:root.g2 body .vault-seg button:hover { color: var(--g-text); }
+:root.g2 body .vault-seg button.on { background: var(--g-bg); color: var(--g-text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+:root.g2:not([data-theme='light']) body .vault-seg button.on { background: color-mix(in srgb, var(--g-text) 14%, var(--g-surf3)); box-shadow: none; }
+:root.g2 body .vault-seg em { font: 500 12px var(--ui); color: var(--g-faint); font-variant-numeric: tabular-nums; }
+:root.g2 body .vault-seg button.on em { color: var(--g-mut); }
+:root.g2 body .vault-bar .pg-search { background: var(--g-surf2); box-shadow: none; border-radius: 999px; color: var(--g-mut); }
+:root.g2 body .vault-bar .pg-search:focus-within { box-shadow: inset 0 0 0 1px var(--g-line2); }
+:root.g2 body .vault-bar .vault-new .btn { background: var(--g-surf3); border: 0; box-shadow: none; color: var(--g-text); border-radius: 999px; height: 32px; padding: 0 12px 0 14px; font-size: 13px; font-weight: 500; gap: 6px; }
+:root.g2 body .vault-bar .vault-new .btn:hover { background: color-mix(in srgb, var(--g-text) 10%, var(--g-surf3)); }
+/* Key tiles in the rows and the dialog: neutral tile, no gradient, no glow. */
+:root.g2 body .vd-safe { background: var(--g-surf3); color: var(--g-text2); box-shadow: none; filter: none; opacity: 1; animation: none; }
+:root.g2 body .vd-safe.done { background: var(--g-text); color: var(--g-bg); }
+@media (max-width: 640px) { .vault-bar > .grow { display: none; } .vault-bar .pg-search { flex: 1 1 auto; width: auto; } }
+
+/* ---------------- Empty states: plain cards instead of dashed boxes with dot patterns ---------------- */
+:root.g2 body :is(.blank, .rt-empty, .vd-empty) { border: 0; border-radius: 12px; background: var(--g-surf2); box-shadow: none; animation: none; color: var(--g-mut); }
+:root.g2 body :is(.rt-empty, .vd-empty)::before { content: none; }
+:root.g2 body :is(.rt-empty, .vd-empty) > b { font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--g-text); }
+:root.g2 body .blank b { color: var(--g-text); font-weight: 500; }
+:root.g2 body .blank.cleared { border: 0; }
+:root.g2 body .rt-clock { width: 44px; height: 44px; border-radius: 12px; background: var(--g-surf3); color: var(--g-text2); box-shadow: none; animation: none; }
+:root.g2 body .rt-clock svg { width: 28px; height: 28px; }
+:root.g2 body .rt-add:hover { border-color: var(--g-line2); background: var(--g-hover); }
+:root.g2 body .rt-add:hover > span { background: var(--g-surf3); color: var(--g-text); }
+
+/* ---------------- Buttons ---------------- */
+/* No running light over the main buttons, in light either (glut.css removes it only in dark). */
+:root.g2 body :is(.relief, .shine)::after { content: none !important; }
+/* Update button: filled like the other main buttons, not in the accent. */
+:root.g2 body .upd-go { background: var(--g-text); color: var(--g-bg); filter: none; }
+:root.g2 body .upd-go:hover { background: color-mix(in srgb, var(--g-text) 88%, var(--g-bg)); filter: none; }
+/* Agent details drawer: secondary buttons as quiet pills, like the settings window. */
+:root.g2 body .g2-drawer :is(.btn, .au-btn):not(.danger):not(.relief):not(.shine) {
+  background: var(--g-surf2); border: 0; box-shadow: none; color: var(--g-text);
+  border-radius: 999px; height: 30px; padding: 0 14px; font-size: 13px; font-weight: 500;
+}
+:root.g2 body .g2-drawer :is(.btn, .au-btn):not(.danger):not(.relief):not(.shine):hover { background: color-mix(in srgb, var(--g-text) 10%, var(--g-surf2)); }
+:root.g2 body .g2-drawer .btn.small { height: 28px; padding: 0 12px; font-size: 12.5px; }
+:root.g2 body :is(.g2-drawer, .g2-vw) .btn.danger { border: 0; border-radius: 999px; background: color-mix(in srgb, var(--g-bad) 12%, transparent); color: var(--g-bad); box-shadow: none; }
+/* Chat: "jump to the end" and stop are neutral; only send carries the accent. */
+:root.g2 body .to-end button.on { background: var(--g-text); color: var(--g-bg); border-color: transparent; box-shadow: none; }
+:root.g2 body .round.stop { background: var(--g-text); color: var(--g-bg); border-color: transparent; box-shadow: none; }
+
+/* ---------------- Switch rows in the agent drawer (agent-setup.tsx SwitchRow) ---------------- */
+:root.g2 body .ap-sw { background: var(--g-surf2); border: 0; border-radius: 12px; box-shadow: none; }
+:root.g2 body .ap-sw:hover:not(:disabled) { background: color-mix(in srgb, var(--g-text) 5%, var(--g-surf2)); }
+:root.g2 body .ap-sw.on { border: 0; }
+:root.g2 body .ap-sw .ap-ic { background: var(--g-surf3); color: var(--g-mut); box-shadow: none; border: 0; }
+:root.g2 body .ap-sw.on .ap-ic { background: var(--g-surf3); color: var(--g-text); box-shadow: none; }
+:root.g2 body .ap-sw small { color: var(--g-mut); }
+:root.g2 body .li-watch .tg-switch { color: var(--g-text); }
+
+/* ---------------- Chips, hints, pills, badges: no orange edges, no glow ---------------- */
+:root.g2 body .chip { border-radius: 999px; background: transparent; border: 1px solid var(--g-line2); color: var(--g-text2); box-shadow: none; }
+:root.g2 body .chip:hover { background: var(--g-hover); border-color: var(--g-line2); color: var(--g-text); box-shadow: none; }
+:root.g2 body .empty-starters .chip:hover { transform: none; box-shadow: none; border-color: var(--g-line2); }
+:root.g2 body .hint { background: var(--g-surf2); color: var(--g-text2); box-shadow: none; border-radius: 10px; }
+:root.g2 body .hint a:not(.btn) { color: var(--g-text); text-decoration: underline; text-decoration-color: var(--g-line2); text-underline-offset: 2px; }
+:root.g2 body .pill.waiting { background: var(--g-surf2); color: var(--g-text2); box-shadow: none; }
+:root.g2 body .pill.waiting::before { background: var(--g-acc); box-shadow: none; }
+:root.g2 body .pill.running { background-image: none; animation: none; }
+:root.g2 body .pill.running::before { box-shadow: none; }
+:root.g2 body :is(.badge.warn, .av-badge.ask, .home-badge) { box-shadow: 0 0 0 2px var(--g-bg); }
+:root.g2 body .side-pulse.warn .dot { box-shadow: none; }
+:root.g2 body .vn-play { background: var(--g-surf3); color: var(--g-text); box-shadow: none; }
+:root.g2 body :is(.vn-fill i, .vn-head) { background: var(--g-text); }
+:root.g2 body .approval { border-color: var(--g-line); }
+:root.g2 body :is(.approval.active, .pchip.warn) { background: var(--g-surf2); border-color: var(--g-line); }
+:root.g2 body .tabs { background: var(--g-surf); border-color: var(--g-line); }
+:root.g2 body .tabs button[aria-selected='true'] { background: var(--g-surf3); box-shadow: none; }
+/* Icon tiles that used to glow from below in the agent colour. */
+:root.g2 body :is(.kb-item.on .kb-ic, .kb-badge, .ob-ic) { background: var(--g-surf3); color: var(--g-text); box-shadow: none; }
+:root.g2 body :is(.kb-item.on::before, .agent-row.tint .agent.on::before) { box-shadow: none; }
+:root.g2 body .kb-note { background: var(--g-surf2); border-color: transparent; }
+:root.g2 body .kb-empty { background: var(--g-surf2); }
+:root.g2 body .chief-card.warn { background: var(--g-surf2); }
+:root.g2 body .chief-card.warn .cc-t .dot { box-shadow: none; }

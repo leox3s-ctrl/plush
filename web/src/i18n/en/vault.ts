@@ -67,5 +67,14 @@ const en: Dict = {
   'alle Agenten': 'all agents',
   'Noch nichts im Tresor.': 'Nothing in the Vault yet.',
   'Braucht das Werkzeug „Befehle“.': 'Needs the “Commands” tool.',
+  'Alle': 'All',
+  'Logins': 'Logins',
+  'Einträge filtern': 'Filter entries',
+  'Tresor durchsuchen': 'Search the Vault',
+  'Neues Element': 'New item',
+  'API-Key, Token oder Adresse': 'API key, token or address',
+  'Nichts gefunden.': 'Nothing found.',
+  'Noch nichts gespeichert.': 'Nothing saved yet.',
+  'Noch nichts gespeichert. Füge über „Neues Element“ ein Login oder einen Schlüssel hinzu.': 'Nothing saved yet. Add a login or a key with “New item”.',
 };
 export default en;

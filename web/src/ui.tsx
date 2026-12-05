@@ -1,27 +1,34 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Status } from './api';
 import { gazeRef, tempo } from './lebendig';
-import { useLook } from './api';
+import { useAgentColor, useLook } from './api';
 import { type Look } from './look';
 import { t } from './i18n';
 
-/** Flat agent figures: one silhouette, two eye slits. The star belongs only to the coordinator. */
-export const SHAPES = ['circle', 'blob', 'square', 'flower5', 'heart', 'scallop', 'drop', 'pill', 'triangle', 'pentagon', 'flower6', 'hex'] as const;
-export type Shape = (typeof SHAPES)[number] | 'star';
+/** Flat agent figures: one silhouette in the agent's colour, two dark eyes. Every agent picks its own, the coordinator too. */
+export const SHAPES = ['circle', 'blob', 'square', 'flower5', 'heart', 'scallop', 'drop', 'pill', 'triangle', 'pentagon', 'flower6', 'hex', 'star'] as const;
+export type Shape = (typeof SHAPES)[number];
 export const CHIEF_ID = 'chief';
-export const shapeOf = (seed: string): Shape => { let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return SHAPES[h % SHAPES.length]; };
+/** Shapes handed out when an agent has chosen none. Without the star, so existing agents keep the shape they had. */
+const AUTO = SHAPES.filter((s) => s !== 'star');
+export const shapeOf = (seed: string): Shape => { let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AUTO[h % AUTO.length]; };
+const isShape = (s: unknown): s is Shape => typeof s === 'string' && (SHAPES as readonly string[]).includes(s);
+/** Shape of an agent without a saved choice: the coordinator starts as the star, everyone else gets one from the id. */
+export const defaultShape = (id: string): Shape => (id === CHIEF_ID ? 'star' : shapeOf(id));
 
-/** Flat fill of each agent colour. Same hues as the old fur, without the gradient. */
+/** Flat fill of each agent colour. */
 export const FACE: Record<string, string> = {
   sun: '#e8b23c', amber: '#e9a23a', ember: '#e2733f', clay: '#c9805c', rose: '#e2587a',
   violet: '#8a7be0', sky: '#4d97d6', teal: '#2fa7a3', mint: '#41ae84', lime: '#93b83d', slate: '#8d96a3',
 };
+/** Unknown colours get the agent's default colour, never white. */
+export const faceOf = (color?: string) => FACE[color ?? ''] ?? FACE.ember;
 
 export const eyePos = (shape: string): [number, number] => EYE[shape] ?? [32, 32];
 const EYE: Record<string, [number, number]> = {
-  circle: [32, 32], blob: [33, 34], square: [32, 32], star: [32, 32],
-  flower5: [32, 33], heart: [32, 30], scallop: [32, 33], drop: [32, 38],
-  pill: [32, 32], triangle: [32, 36], pentagon: [32, 34], flower6: [32, 33], hex: [32, 32],
+  circle: [32, 31], blob: [34, 31], square: [32, 31], star: [32, 31],
+  flower5: [32, 32], heart: [32, 29], scallop: [32, 32], drop: [32, 38],
+  pill: [32, 32], triangle: [32, 36], pentagon: [32, 33], flower6: [32, 32], hex: [32, 31],
 };
 
 function Petals({ n, orbit, r }: { n: number; orbit: number; r: number }) {
@@ -57,57 +64,63 @@ function ShapeBody({ shape }: { shape: string }) {
     default: return <circle cx="32" cy="32" r="22" />;
   }
 }
+/** Two small dark upright ovals. */
 function EyeMarks({ x, y }: { x: number; y: number }) {
-  const w = 5.4, h = 12.5, g = 4.6, y0 = y - h / 2;
-  return <g className="eyes"><rect x={x - g - w} y={y0} width={w} height={h} rx={w / 2} /><rect x={x + g} y={y0} width={w} height={h} rx={w / 2} /></g>;
+  const rx = 2.7, ry = 4.9, g = 5.6;
+  return <g className="eyes"><ellipse cx={x - g} cy={y} rx={rx} ry={ry} /><ellipse cx={x + g} cy={y} rx={rx} ry={ry} /></g>;
+}
+
+/** The figure itself: silhouette, fill, eyes. Bot, the look editor and the static places all draw through this, so they can't drift apart. */
+function Figure({ shape, color, eyes = true, live }: { shape: string; color?: string; eyes?: boolean; live?: boolean }) {
+  const [x, y] = eyePos(shape);
+  const face = eyes && <EyeMarks x={x} y={y} />;
+  return (
+    <>
+      <g className="body" fill="currentColor" stroke="none" style={{ color: faceOf(color) }}><ShapeBody shape={shape} /></g>
+      {live ? <g className="gaze"><g className="glance">{face}</g></g> : face}
+    </>
+  );
 }
 
 /** The silhouette on its own, for places that are not the live agent figure (landing, invite, blog). */
 export function AgentShape({ shape, color, className, eyes = true }: { shape: string; color?: string; className?: string; eyes?: boolean }) {
-  const [x, y] = EYE[shape] ?? [32, 32];
   return (
     <svg className={className ? `${className} fig` : 'fig'} viewBox="0 0 64 64" aria-hidden="true">
-      <g className="body" fill="currentColor" stroke="none" style={{ color: FACE[color ?? ''] ?? 'var(--p, currentColor)' }}><ShapeBody shape={shape} /></g>
-      {eyes && <EyeMarks x={x} y={y} />}
+      <Figure shape={shape} color={color} eyes={eyes} />
     </svg>
   );
 }
 
-
-/* One flat shape per agent, two eye slits on top. Blink, glance and the mouse gaze stay
-   (lebendig.ts). Without `look` the shape comes from the state (useLook), else from the id. */
 /** The app's mark: a red hex, the same figure as an agent. */
 export function AppMark({ size = 22 }: { size?: number }) {
   return (
     <svg className="app-mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" style={{ borderRadius: Math.round(size * 0.22), display: 'block', flex: 'none', background: '#161616' }}>
-      <g className="body" style={{ color: FACE.ember }}><ShapeBody shape="hex" /></g>
-      <EyeMarks x={32} y={32} />
+      <Figure shape="hex" color="ember" />
     </svg>
   );
 }
 
+/* The live agent figure. Blink, glance and the mouse gaze stay (lebendig.ts).
+   Without `look` the shape and colour come from the saved agent (useLook, useAgentColor), so every place in the app
+   shows the figure from the look editor; with `look` (editor previews) exactly what is passed is drawn. */
 export function Bot({ color, status = 'idle', size = 36, seed, look, shape: shapeProp }: { color: string; status?: Status; size?: number; seed?: string; look?: Look; shape?: Shape }) {
-  const chief = seed === CHIEF_ID;
   const el = useRef<HTMLElement | null>(null);
   useEffect(() => () => gazeRef(null, el), []);
   const stored = useLook(look ? undefined : seed);
+  const savedColor = useAgentColor(look ? undefined : seed);
   const chosen = shapeProp ?? look?.shape ?? stored?.shape;
-  const shape = chief ? 'star' : (chosen && (SHAPES as readonly string[]).includes(chosen) ? chosen : shapeOf(seed ?? color));
-  const [ex, ey] = EYE[shape] ?? [32, 32];
-  const t = tempo(seed ?? color);
+  const shape: Shape = isShape(chosen) ? chosen : seed ? defaultShape(seed) : shapeOf(color);
+  const c = savedColor || color;
+  const t = tempo(seed ?? c);
   return (
-    <span ref={(n) => gazeRef(n, el)} className={`bot plush face-${chief ? 'sun' : color} s-${status}` + (chief ? ' is-chief' : '')}
+    <span ref={(n) => gazeRef(n, el)} className={`bot plush face-${c} s-${status}`}
       style={{ ['--s' as any]: `${size}px`, ['--d' as any]: `${t.delay}s`, ['--k' as any]: t.speed }} aria-hidden="true">
       {status === 'waiting' && <svg className="pl-ring" viewBox="0 0 64 64"><circle className="ring" cx="32" cy="32" r="30" /></svg>}
       <span className="pl-tile">
         <span className="part">
           <span className="pl-in">
             <span className="pl-fig">
-              <svg className="pl-shape" viewBox="0 0 64 64">
-                {chief && <circle className="chip" cx="32" cy="32" r="31" />}
-                <g className="body" fill="currentColor" stroke="none"><ShapeBody shape={shape} /></g>
-                <g className="gaze"><g className="glance"><EyeMarks x={ex} y={ey} /></g></g>
-              </svg>
+              <svg className="pl-shape" viewBox="0 0 64 64"><Figure shape={shape} color={c} live /></svg>
             </span>
           </span>
         </span>

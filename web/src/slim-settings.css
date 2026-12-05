@@ -106,10 +106,7 @@
 :root.g2:not([data-theme='light']) body .g2-vw .g2-vw-main .seg button.on { background: color-mix(in srgb, var(--g-text) 14%, var(--g-surf3)); box-shadow: none; }
 :root.g2 body .g2-vw .g2-vw-main .seg.seg-icons button { padding: 4px 8px; }
 
-/* Switch in the accent colour, track a step off the card. */
-:root.g2 body .g2-vw .g2-vw-main .switch { background: var(--g-surf3); }
-:root.g2 body .g2-vw .g2-vw-main .switch.on { background: var(--g-acc); }
-:root.g2 body .g2-vw .g2-vw-main .switch.on::after { background: var(--g-acc-ink); }
+/* Switches: the one shared style lives in calm.css. Here only the position in a row. */
 :root.g2 body .g2-vw .g2-vw-main .prow-main:has(.switch) > .switch { margin-left: auto; }
 
 /* Narrow windows (still wide layout): nav gets slimmer. */
@@ -128,12 +125,20 @@
 .gen-face { flex: none; padding: 0; border-radius: 50%; line-height: 0; }
 .gen-face:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
 .gen-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.gen-name { width: 100%; border: 0; background: transparent; padding: 0; margin: 0; height: auto; box-shadow: none !important; font: 600 15px/1.3 var(--ui); color: inherit; }
-.gen-name:focus { outline: none; }
+/* The name reads as plain text; only hover/focus shows a quiet field. Selector is strong enough to beat the
+   app-wide field rules (glut.css/fields.css paint every input with --field). */
+:root.g2 body .gen-acct input.gen-name {
+  width: 100%; max-width: 100%; height: auto; margin: 0 0 0 -6px; padding: 1px 6px; border: 1px solid transparent; border-radius: 7px;
+  background: transparent; box-shadow: none !important; font: 600 15px/1.3 var(--ui); color: var(--g-text);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+@supports (field-sizing: content) { :root.g2 body .gen-acct input.gen-name { width: auto; align-self: flex-start; field-sizing: content; min-width: 8ch; } }
+:root.g2 body .gen-acct input.gen-name:hover:not(:focus) { background: var(--g-hover); }
+:root.g2 body .gen-acct input.gen-name:focus { background: var(--g-bg); border-color: var(--g-line2); outline: none; }
+:root.g2 body .gen-acct input.gen-name::placeholder { color: var(--g-faint); }
 .gen-who small { font-size: 13px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gen-team { display: inline-flex; align-items: center; gap: 8px; }
 :root.g2 body .g2-vw .g2-vw-main .gen-k { color: var(--g-mut); }
-:root.g2 body .g2-vw .g2-vw-main .gen-name { color: var(--g-text); }
 :root.g2 body .g2-vw .g2-vw-main .gen-who small { color: var(--g-mut); }
 :root.g2 body .g2-vw .g2-vw-main .gen .sel-bare .sel-trigger {
   height: 32px; padding: 0 12px; border-radius: 999px; background: var(--g-surf3); color: var(--g-text); font-size: 13px;

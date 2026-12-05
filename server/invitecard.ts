@@ -16,13 +16,15 @@ import { t as tr } from './i18n/index.ts';
 /** This many figures fit around the picture without it looking crowded. */
 const MAX_PLUSH = 5;
 const FUR_COLORS = new Set(['sun', 'amber', 'ember', 'clay', 'rose', 'violet', 'sky', 'teal', 'mint', 'lime', 'slate']);
-export type InvitePlush = { color: string; fur: string; cheeks: boolean };
+export type InvitePlush = { color: string; fur: string; cheeks: boolean; shape?: string };
 export type InviteInfo = { email: string; by?: string; team: string; picture?: string; plush: InvitePlush[] };
 
 /** The link-preview image still uses the fur renders. The page itself draws the flat figures. */
 const plushOf = (a: Agent): InvitePlush => {
-  const color = a.isChief ? 'sun' : FUR_COLORS.has(a.color) ? a.color : 'slate';
-  return { color, fur: 'fluffy', cheeks: false };
+  const color = FUR_COLORS.has(a.color) ? a.color : 'ember';
+  // The invite page draws the agent's own silhouette; without a choice the coordinator is the star.
+  const shape = a.look?.shape ?? (a.isChief ? 'star' : undefined);
+  return { color, fur: 'fluffy', cheeks: false, ...(shape ? { shape } : {}) };
 };
 
 export function inviteInfo(m: Member): InviteInfo {

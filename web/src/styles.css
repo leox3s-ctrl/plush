@@ -899,11 +899,6 @@ button.ev-line:hover .ev-tx { color: var(--fg); }
 /* Calm motion, chosen in settings */
 :root[data-motion='calm'] *, :root[data-motion='calm'] *::before, :root[data-motion='calm'] *::after { animation: none !important; transition: none !important; }
 
-/* Night rest: idle agents close their eyes and a small z rises. */
-:root[data-night] .bot.s-idle .eyes { animation: none; transform: scaleY(0.14); }
-:root[data-night] .bot.s-idle .eyes rect.glint { opacity: 0; }
-:root[data-night] .bot.s-idle::after { content: 'z'; position: absolute; right: -3px; top: -6px; font: 700 calc(var(--s) * 0.3)/1 var(--mono); color: var(--mut); opacity: 0; animation: snooze 3.2s ease-in-out infinite; pointer-events: none; }
-@keyframes snooze { 0% { opacity: 0; transform: translate(0, 4px) scale(0.7); } 30% { opacity: 0.85; } 100% { opacity: 0; transform: translate(5px, -8px) scale(1.1); } }
 
 /* Brand as menu trigger */
 /* Sidebar header: team button (with your face as a badge) and the search right below it, as one block. */

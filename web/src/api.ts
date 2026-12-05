@@ -89,6 +89,8 @@ function splitLive(live: Record<string, string> | undefined) {
 }
 /** An agent's look; the figure only re-renders when exactly this look changes. */
 export const useLook = (id?: string) => useSyncExternalStore(subscribe, () => (id ? state?.agents.find((a) => a.id === id)?.look : undefined));
+/** An agent's saved colour, so every figure of it uses the same one. */
+export const useAgentColor = (id?: string) => useSyncExternalStore(subscribe, () => (id ? state?.agents.find((a) => a.id === id)?.color : undefined));
 export const useOffline = () => useSyncExternalStore(subscribe, () => offline);
 
 function apply(ev: any) {

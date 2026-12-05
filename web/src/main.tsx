@@ -20,6 +20,7 @@ import './g2.css';
 import './slim.css';
 import './slim-chat.css';
 import './pluesch.css';
+import './calm.css';
 import './sparkle';
 import { t } from './i18n';
 

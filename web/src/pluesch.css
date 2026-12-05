@@ -22,11 +22,8 @@
 .bot.plush .body, .fig .body, .app-mark .body { fill: currentColor; stroke: none; }
 .bot.plush .body { color: var(--p); }
 .bot.plush .body .gon, .fig .body .gon, .app-mark .body .gon { stroke: currentColor; stroke-width: 7; stroke-linejoin: round; }
-.bot.plush .eyes rect, .fig .eyes rect, .app-mark .eyes rect { fill: #161616; }
-.bot.plush.is-chief .body { color: #f4f4f5; }
-.bot.plush.is-chief .body :is(circle, path, rect, polygon) { stroke: rgba(0, 0, 0, 0.28); stroke-width: 1.5; }
-.bot.plush .chip { fill: none; }
-:root[data-theme='light'] .bot.plush.is-chief .chip { fill: #242424; }
+/* Eyes: two small dark ovals, the same in every place (ui.tsx Figure). The coordinator has no white special look any more. */
+.bot.plush .eyes ellipse, .fig .eyes ellipse, .app-mark .eyes ellipse { fill: #161616; }
 .bot.plush::before { display: none; }
 
 /* ---------- On the head ---------- */
@@ -50,7 +47,6 @@
 .bot.plush .ring { fill: none; stroke: var(--warn); stroke-width: 1.6; opacity: 1; }
 /* Fine border so the dark tile doesn't blur into a dark background */
 .bot.plush::before { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 29%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); pointer-events: none; }
-:is(.chief-card, .agent-head, .ap-id) .bot.plush.is-chief::before { inset: 0; border-radius: 29%; }
 
 /* ---------- Alive: every agent has its own rhythm (--k tempo, --d offset, from the ID) ---------- */
 .bot.plush { --k: 1; --d: 0s; --eye-x: 0; --eye-y: 0; }
@@ -80,8 +76,7 @@
 .bot.plush:hover .part, :is(a, button, [role='button'], .g2-chat, .g2-who):hover .bot.plush .part { animation: tw-hop 0.62s cubic-bezier(0.3, 1.3, 0.5, 1); }
 .bot.plush:active .pl-tile, :is(a, button):active .bot.plush .pl-tile { transform: scale(0.9); }
 
-/* Night rest: eyes almost closed, deeper and slower breathing, no looking around */
-:root[data-night] .bot.plush.s-idle:not(.e-happy, .e-sleepy) .eyes { animation: none; transform: scaleY(0.16); }
+/* Night rest: calmer, slower breathing, no looking around. The eyes stay open (no slits, no z). */
 :root[data-night] .bot.plush.s-idle .glance { animation: none; }
 :root[data-night] .bot.plush.s-idle .gaze { transform: none; }
 :root[data-night] .bot.plush.s-idle .pl-fig { animation-duration: calc(7.5s * var(--k)); }

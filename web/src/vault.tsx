@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { call, ago, varNames, suggestKey, type State, type VaultT, type AgentT } from './api';
-import { Bot, Icon, fitPop } from './ui';
+import { Bot, Icon, SearchField, fitPop, matches } from './ui';
 import { act, toast, go, calm } from './bus';
 import { AdminOnly, canAdmin } from './members';
 import { t, locale } from './i18n';
@@ -31,20 +31,54 @@ function Safe({ kind, empty, done, size = 64 }: { kind: Form['kind']; empty?: bo
 
 export function Vault({ s }: { s: State }) {
   const [f, setF] = useState<Form | null>(null);
+  const [q, setQ] = useState('');
+  const [kind, setKind] = useState<'all' | Form['kind']>('all');
+  const [menu, setMenu] = useState(false);
+  const newRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const m = (e: MouseEvent) => { if (!newRef.current?.contains(e.target as Node)) setMenu(false); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(false); } };
+    addEventListener('mousedown', m); addEventListener('keydown', k, true);
+    return () => { removeEventListener('mousedown', m); removeEventListener('keydown', k, true); };
+  }, [menu]);
   const admin = canAdmin(s);
   const list = [...s.vault].sort((a, b) => a.name.localeCompare(b.name, locale));
+  const nLogin = list.filter((e) => e.kind === 'login').length;
+  const shown = list.filter((e) => (kind === 'all' || e.kind === kind) && matches(q, e.name, e.key, e.description, e.url, e.username));
+  const create = (k: Form['kind']) => { setMenu(false); setF(blank(k)); };
+  const FILTERS: ['all' | Form['kind'], string, number][] = [['all', t('Alle'), list.length], ['login', t('Logins'), nLogin], ['secret', t('Schlüssel'), list.length - nLogin]];
   return (
     <div className="page">
       <header className="title">
         <div className="grow"><h1>{t('Tresor')}</h1><p>{t('Agenten nutzen {var}, nie den Wert.', { var: '§' }).split('§').map((x, k) => (k ? [<code key={k}>$NAME</code>, x] : x))}</p></div>
-        {admin && list.length > 0 && <button className="btn" onClick={() => setF(blank())}><Icon n="plus" size={15} />{t('Neuer Eintrag')}</button>}
       </header>
       <AdminOnly s={s} what="den Tresor" />
-      <h3 className="gen-k">{t('Einträge')}</h3>
 
-      {list.length ? (
+      <div className="vault-bar">
+        <div className="seg vault-seg" role="tablist" aria-label={t('Einträge filtern')}>
+          {FILTERS.map(([k, label, n]) => (
+            <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{label}<em>{n}</em></button>
+          ))}
+        </div>
+        <span className="grow" />
+        <SearchField q={q} setQ={setQ} label={t('Tresor durchsuchen')} />
+        {admin && (
+          <div className="vault-new" ref={newRef}>
+            <button className="btn" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>{t('Neues Element')}<span className="vault-chev"><Icon n="chev" size={13} /></span></button>
+            {menu && (
+              <div className="g2-menu below right vault-menu" role="menu">
+                <button className="g2-mi" role="menuitem" onClick={() => create('login')}><Icon n="user" size={15} /><span className="grow">{t('Login')}<small>{t('Benutzername und Passwort')}</small></span></button>
+                <button className="g2-mi" role="menuitem" onClick={() => create('secret')}><Icon n="key" size={15} /><span className="grow">{t('Schlüssel')}<small>{t('API-Key, Token oder Adresse')}</small></span></button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {shown.length ? (
         <div className="vault-list">
-          {list.map((e) => {
+          {shown.map((e) => {
             const who = holders(s, e);
             // Members see the entries; only an admin can change them.
             const Row: any = admin ? 'button' : 'div';
@@ -63,14 +97,10 @@ export function Vault({ s }: { s: State }) {
             );
           })}
         </div>
-      ) : admin ? (
-        <button className="vd-empty" onClick={() => setF(blank())}>
-          <Safe kind="secret" empty />
-          <b>{t('Der Tresor ist leer')}</b>
-          <span className="btn relief"><Icon n="plus" size={15} />{t('Ersten Eintrag anlegen')}</span>
-        </button>
       ) : (
-        <div className="vd-empty"><Safe kind="secret" empty /><b>{t('Der Tresor ist leer')}</b></div>
+        <p className="vault-none">
+          {list.length ? t('Nichts gefunden.') : admin ? t('Noch nichts gespeichert. Füge über „Neues Element“ ein Login oder einen Schlüssel hinzu.') : t('Noch nichts gespeichert.')}
+        </p>
       )}
 
       {f && admin && <VaultDialog s={s} f={f} setF={setF} />}

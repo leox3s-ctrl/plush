@@ -6,7 +6,7 @@
 import { useEffect, useRef } from 'react';
 import { call, currentStep, liveTextOf, type AgentT, type ApprovalT, type State } from './api';
 import { desk, inIOS } from './desktop';
-import { shapeOf, CHIEF_ID } from './ui';
+import { defaultShape } from './ui';
 import { t } from './i18n';
 
 export const KIND: Record<ApprovalT['kind'], string> = { tool: t('möchte ein Werkzeug benutzen'), action: t('braucht dein Ja'), question: t('hat eine Frage'), hire: t('schlägt eine Einstellung vor') };
@@ -17,7 +17,7 @@ const hex = (c?: string) => HEX[c ?? ''] ?? HEX.ember;
 /** Shape of the figure as in the bot (ui.tsx), so the Dynamic Island and lock screen show the same agents. */
 /** Look of the native figure (AgentFigure in ios/Shared/TeamwerkActivity.swift). The fur stays a gradient there. */
 const lookOf = (_a?: AgentT) => undefined;
-const shape = (a?: { id: string; look?: { shape?: string } }) => (!a ? 'hex' : a.id === CHIEF_ID ? 'star' : (a.look?.shape || shapeOf(a.id)));
+const shape = (a?: { id: string; look?: { shape?: string } }) => (!a ? 'hex' : (a.look?.shape || defaultShape(a.id)));
 
 /** Approve is only offered when nothing gets deleted or overwritten: otherwise look at it first. */
 const approveVerb = (a: ApprovalT) => a.kind === 'question' || a.effect === 'destructive' ? undefined : a.verb?.trim() || (a.kind === 'hire' ? t('Einstellen') : t('Freigeben'));
@@ -36,14 +36,14 @@ function activityOf(s: State, offline: boolean) {
   const top = open[0];
   const ag = top && s.agents.find((x) => x.id === top.agentId);
   const working = s.agents.filter((a) => a.id in s.live).slice(0, 3).map((a) => ({
-    id: a.id, name: a.name, color: hex(a.isChief ? 'sun' : a.color), shape: shape(a), look: lookOf(a),
+    id: a.id, name: a.name, color: hex(a.color), shape: shape(a), look: lookOf(a),
     step: (currentStep(s, a.id) ?? (liveTextOf(a.id) || t('arbeitet …'))).replace(/\s+/g, ' ').slice(0, 90),
   }));
   return {
     workspace: s.settings.workspace,
     online: !offline,
     open: open.length,
-    top: top ? { id: top.id, agent: ag?.name ?? t('Ein Agent'), color: hex(ag?.isChief ? 'sun' : ag?.color), kind: KIND[top.kind], title: top.title.slice(0, 120), approve: approveVerb(top) ?? null, question: top.kind === 'question', shape: shape(ag), look: lookOf(ag) } : null,
+    top: top ? { id: top.id, agent: ag?.name ?? t('Ein Agent'), color: hex(ag?.color), kind: KIND[top.kind], title: top.title.slice(0, 120), approve: approveVerb(top) ?? null, question: top.kind === 'question', shape: shape(ag), look: lookOf(ag) } : null,
     working,
   };
 }

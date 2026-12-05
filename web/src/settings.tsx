@@ -597,7 +597,7 @@ function LookSection() {
       <Row title={t('Textgröße')} sub={t('Wie groß die Nachrichten im Chat sind.')}><Seg label={t('Textgröße')} value={p.textSize} options={[['s', t('Klein')], ['m', t('Normal')], ['l', t('Groß')], ['xl', t('Sehr groß')]]} onChange={(textSize) => setPrefs({ textSize })} /></Row>
       <Row title={t('Dichte')} sub={t('Kompakt zeigt mehr auf einmal.')}><Seg label={t('Dichte')} value={p.density} options={[['cozy', t('Bequem')], ['compact', t('Kompakt')]]} onChange={(density) => setPrefs({ density })} /></Row>
       <Row title={t('Bewegung')} sub={t('Ruhig schaltet Animationen und Übergänge ab.')}><Seg label={t('Bewegung')} value={p.motion} options={[['auto', t('Normal')], ['calm', t('Ruhig')]]} onChange={(motion) => setPrefs({ motion })} /></Row>
-      <Toggle on={p.sleepy} title={t('Nachtruhe für Agenten')} sub={t('Zwischen 22 und 6 Uhr schließen freie Agenten die Augen. Wer arbeitet, bleibt wach.')} onClick={() => setPrefs({ sleepy: !p.sleepy })} />
+      <Toggle on={p.sleepy} title={t('Nachtruhe für Agenten')} sub={t('Zwischen 22 und 6 Uhr bewegen sich freie Agenten ruhiger. Wer arbeitet, bleibt wach.')} onClick={() => setPrefs({ sleepy: !p.sleepy })} />
     </section>
     </div>
   );

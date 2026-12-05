@@ -19,6 +19,5 @@ const en: Dict = {
   "Bäckchen": "Cheeks",
   "Rosa Wangen unter den Augen": "Pink cheeks under the eyes",
   "Form": "Shape",
-  "Die Koordination ist der helle Stern, damit man sie im Team sofort erkennt.": "The Coordinator is the light star, so you can spot it in the team right away.",
 };
 export default en;

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { call, type AgentT, type Status } from './api';
-import { Bot, Icon, SHAPES, shapeOf } from './ui';
+import { Bot, Icon, SHAPES, defaultShape } from './ui';
 import { act } from './bus';
 import { SHAPE_NAMES, randomLook, type Look } from './look';
 import { t, lang } from './i18n';
@@ -19,8 +19,7 @@ export function LookEditor({ agent, status }: { agent: AgentT; status: Status })
   const color = mine?.color ?? agent.color;
   const latest = useRef({ look, color });
   latest.current = mine ?? { look, color };
-  const chief = !!agent.isChief;
-  const shape = look.shape ?? shapeOf(agent.id);
+  const shape = look.shape ?? defaultShape(agent.id);
 
   const save = (next: Look, nextColor = latest.current.color) => {
     const m = { look: next, color: nextColor };
@@ -30,18 +29,18 @@ export function LookEditor({ agent, status }: { agent: AgentT; status: Status })
     if (nextColor !== agent.color) body.color = nextColor;
     void act(call('PATCH', `/agents/${agent.id}`, body)).then(() => setMine((cur) => (cur === m ? null : cur)));
   };
-  const shuffle = () => save(randomLook(), chief ? color : COLORS[Math.floor(Math.random() * COLORS.length)]);
+  const shuffle = () => save(randomLook(), COLORS[Math.floor(Math.random() * COLORS.length)]);
 
   return (
     <div className="lk">
       <div className="lk-stage">
-        <Bot color={color} seed={agent.id} look={chief ? undefined : { shape }} status={status} size={148} />
-        {!chief && <div className="lk-stage-act">
+        <Bot color={color} seed={agent.id} look={{ shape }} status={status} size={148} />
+        <div className="lk-stage-act">
           <button className="btn ghost small" onClick={shuffle} title={t('Zufälliges Aussehen')}><Icon n="shuffle" size={14} />{t('Würfeln')}</button>
-        </div>}
+        </div>
       </div>
 
-      {!chief && <section className="lk-sec">
+      <section className="lk-sec">
         <small>{t('Farbe')}</small>
         <div className="lk-opts" role="radiogroup" aria-label={t('Farbe')}>
           {COLORS.map((c) => (
@@ -50,9 +49,9 @@ export function LookEditor({ agent, status }: { agent: AgentT; status: Status })
             </button>
           ))}
         </div>
-      </section>}
+      </section>
 
-      {!chief && <section className="lk-sec">
+      <section className="lk-sec">
         <small>{t('Form')}</small>
         <div className="lk-opts" role="radiogroup" aria-label={t('Form')}>
           {SHAPES.map((s) => (
@@ -61,9 +60,7 @@ export function LookEditor({ agent, status }: { agent: AgentT; status: Status })
             </button>
           ))}
         </div>
-      </section>}
-
-      {chief && <p className="ap-hint">{t('Die Koordination ist der helle Stern, damit man sie im Team sofort erkennt.')}</p>}
+      </section>
     </div>
   );
 }

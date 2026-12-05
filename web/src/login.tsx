@@ -146,13 +146,13 @@ if (setupParam !== null) { const q = new URLSearchParams(location.search); q.del
 try { if (setupParam) sessionStorage.setItem(SETUP_KEY, setupParam.trim()); } catch { /* private mode */ }
 
 /** What /api/invite/<code> reveals about the invite (server/invitecard.ts). */
-type InviteInfo = { email: string; by?: string; team?: string; picture?: string; plush?: { color: string; fur: string; cheeks: boolean }[] };
+type InviteInfo = { email: string; by?: string; team?: string; picture?: string; plush?: { color: string; fur: string; cheeks: boolean; shape?: string }[] };
 
-/** Plush figure like on the home page: fur render, with eyes (and cheeks) as SVG on top. */
-function InvitePlush({ p, size, x, i }: { p: { color: string; fur: string; cheeks: boolean }; size: number; x: string; i: number }) {
+/** The agent's flat figure, same drawing as in the app (ui.tsx). */
+function InvitePlush({ p, size, x, i }: { p: { color: string; fur: string; cheeks: boolean; shape?: string }; size: number; x: string; i: number }) {
   return (
     <span className="ib-plush" style={{ '--s': `${size}px`, '--x': x, '--i': i } as CSSProperties} aria-hidden="true">
-      <AgentShape shape={shapeOf(p.color + i)} color={p.color} />
+      <AgentShape shape={p.shape ?? shapeOf(p.color + i)} color={p.color} />
     </span>
   );
 }

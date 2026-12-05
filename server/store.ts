@@ -47,12 +47,12 @@ export type Agent = {
   mode?: Mode;
   /** Part before the @ of its own e-mail address (server/agentmail.ts). Missing while agent e-mail is off. */
   mailName?: string;
-  /** Silhouette of the figure (web/src/look.ts). Missing = derived from the id. The coordinator is always the star. */
+  /** Silhouette of the figure (web/src/look.ts). Missing = derived from the id; the coordinator then starts as the star. */
   look?: Look;
 };
-/** Selectable silhouettes. The list matches SHAPES in web/src/ui.tsx. The star is not in here: only the coordinator wears it. */
+/** Selectable silhouettes. The list matches SHAPES in web/src/ui.tsx. Every agent may pick any of them, the coordinator too. */
 export const LOOK_OPTS = {
-  shape: ['circle', 'blob', 'square', 'flower5', 'heart', 'scallop', 'drop', 'pill', 'triangle', 'pentagon', 'flower6', 'hex'],
+  shape: ['circle', 'blob', 'square', 'flower5', 'heart', 'scallop', 'drop', 'pill', 'triangle', 'pentagon', 'flower6', 'hex', 'star'],
 } as const;
 export type Look = { shape?: (typeof LOOK_OPTS.shape)[number] };
 /** Only accept a known silhouette. */
