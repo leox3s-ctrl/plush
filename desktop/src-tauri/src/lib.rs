@@ -89,6 +89,9 @@ const TRAY_PERMISSIONS: &[&str] = &[
 /// What the server page in the main window may call: the "Desktop-App" section in settings
 /// (read status and server list, switch, remove, disconnect, the two toggles).
 const MAIN_PERMISSIONS: &[&str] = &[
+    // Agent tabs in the title bar: drag the window by the empty strip, double-click to zoom.
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
     "allow-get-status",
     "allow-connect-server",
     "allow-forget-server",
@@ -403,9 +406,21 @@ fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let (h1, h2, h3, h4) = (app.clone(), app.clone(), app.clone(), app.clone());
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title(app_name())
-        // g2 look: dark title bar and the same background as the app (#0f0f10), no white flash while loading.
-        .theme(Some(tauri::Theme::Dark))
-        .background_color(tauri::window::Color(15, 15, 16, 255))
+        // Glass look: the window is transparent with the macOS sidebar material behind it, the title bar
+        // is gone and the web app draws its agent tabs there (traffic lights stay on top).
+        // The page sees __PLUSH_GLASS__ and only then lets its background through.
+        .transparent(true)
+        .background_color(tauri::window::Color(0, 0, 0, 0))
+        .effects(
+            tauri::window::EffectsBuilder::new()
+                .effect(tauri::window::Effect::UnderWindowBackground)
+                .state(tauri::window::EffectState::FollowsWindowActiveState)
+                .build(),
+        )
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .traffic_light_position(tauri::LogicalPosition::new(14.0, 13.0))
+        .initialization_script("window.__PLUSH_GLASS__ = 1;")
         .inner_size(1280.0, 840.0)
         .min_inner_size(820.0, 560.0)
         // Otherwise Tauri catches dragged-in files itself and the web app gets no drop (dragging files into the chat wouldn't work).

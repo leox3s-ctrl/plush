@@ -9,6 +9,8 @@
   "local": true,
   "permissions": [
     "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
     "allow-get-config",
     "allow-get-status",
     "allow-check-server",

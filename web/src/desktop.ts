@@ -14,6 +14,19 @@ export const inDesktop = !!T?.core;
 /** iPhone app (ios/). */
 export const inIOS = !inDesktop && !!I;
 if (inIOS) document.documentElement.classList.add('tw-ios');
+/** Mac app with the transparent window (build from 2026-12): the page lets the macOS material shine through and draws the title bar itself. */
+export const glass = inDesktop && !!(globalThis as { __PLUSH_GLASS__?: number }).__PLUSH_GLASS__;
+if (glass) {
+  document.documentElement.classList.add('tw-glass');
+  // Without a title bar the window needs something to drag by on pages without the agent tabs (sign-in, setup).
+  const add = () => {
+    const d = document.createElement('div');
+    d.className = 'tw-drag';
+    d.setAttribute('data-tauri-drag-region', '');
+    document.body.appendChild(d);
+  };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', add); else add();
+}
 
 const invoke = (cmd: string, args?: Record<string, unknown>): Promise<unknown> | null =>
   T?.core ? T.core.invoke(cmd, args) : I ? I.postMessage({ cmd, args: args ?? {} }) : null;

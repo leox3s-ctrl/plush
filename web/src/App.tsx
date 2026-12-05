@@ -36,7 +36,7 @@ import { TasksPage, ActivityPage, GroupsPage } from './dash';
 import { softDelete, usePending } from './softdel';
 import { MHome, MTeam, MAgentView, MGroupView, MPage, MTabs, tabOf, backOf, navKind, useSwipeBack, takeQuiet } from './g2-mobile';
 import { flushSync } from 'react-dom';
-import { G2Side, G2Home, G2AgentView, G2GroupView, G2Page, CommandPalette, Verwaltung } from './g2';
+import { AgentTabs, G2Side, G2Home, G2AgentView, G2GroupView, G2Page, CommandPalette, Verwaltung } from './g2';
 import { legacyRoute, VW_IDS, ARBEIT_IDS } from './g2-actions';
 import { Postfach, PostfachPop } from './postfach';
 import { t, tn, locale, lang } from './i18n';
@@ -224,13 +224,16 @@ export function App() {
           : <G2Home s={s} />;
     return (
       <div className={'app g2' + (sideOn ? '' : ' g2-col')} ref={appRef} style={{ '--side-w': sideW + 'px' } as React.CSSProperties}>
-        <G2Side s={s} route={route} arg={arg} sub={sub} collapsed={!sideOn} toggle={() => setSideOn(!sideOn)} onSearch={() => setPal(true)} menu={wsm} onMenu={() => { setTm(false); setWsm(!wsm); }} teamMenu={tm} onTeamMenu={() => { setWsm(false); setTm(!tm); }} />
-        {sideOn && <Resizer width={sideW} set={setSideW} app={appRef} />}
-        <main className="g2-main">
-          {offline && <div className="banner" role="status"><span className="bn-dot" />{t('Verbindung unterbrochen · verbinde neu …')}</div>}
-          <UpdateBanner s={s} />
-          {wide}
-        </main>
+        <AgentTabs s={s} route={route} arg={arg} />
+        <div className="g2-body">
+          <G2Side s={s} route={route} arg={arg} sub={sub} collapsed={!sideOn} toggle={() => setSideOn(!sideOn)} onSearch={() => setPal(true)} menu={wsm} onMenu={() => { setTm(false); setWsm(!wsm); }} teamMenu={tm} onTeamMenu={() => { setWsm(false); setTm(!tm); }} />
+          {sideOn && <Resizer width={sideW} set={setSideW} app={appRef} />}
+          <main className="g2-main">
+            {offline && <div className="banner" role="status"><span className="bn-dot" />{t('Verbindung unterbrochen · verbinde neu …')}</div>}
+            <UpdateBanner s={s} />
+            {wide}
+          </main>
+        </div>
         {wsm && <WorkspaceMenu s={s} part={sideOn ? 'me' : undefined} close={() => setWsm(false)} />}
         {tm && sideOn && <WorkspaceMenu s={s} part="team" close={() => setTm(false)} />}
         {managing && <Verwaltung s={s} sec={arg0!} arg={sub0} close={close} render={(sec, a) => <VwPage s={s} sec={sec} arg={a} onKeys={() => setKeys(true)} />} />}

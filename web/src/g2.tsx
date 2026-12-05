@@ -36,6 +36,35 @@ export function ThemeBtn() {
   return <button className="g2-ib" onClick={toggleTheme} title={light ? t('Dunkel') : t('Hell')} aria-label={light ? t('Dunkle Darstellung') : t('Helle Darstellung')}><Icon n={light ? 'moon' : 'sun'} size={17} /></button>;
 }
 
+/** Agents as tabs across the top (like browser tabs). In the Mac app the strip is the title bar: empty space drags the window. */
+export function AgentTabs({ s, route, arg }: { s: State; route: string; arg?: string }) {
+  const seen = useSeen();
+  const gone = usePending();
+  const asks = openAsks(s);
+  const chief = s.agents.find((a) => a.isChief);
+  const team = s.agents.filter((a) => !a.isChief && !gone(a.id));
+  const agents = [...(chief && !gone(chief.id) ? [chief] : []), ...team.filter((a) => a.pinned), ...team.filter((a) => !a.pinned)];
+  return (
+    <div className="g2-tabs" role="tablist" aria-label={t('Agenten')} data-tauri-drag-region>
+      {agents.map((a) => {
+        const look = lookOf(s, a);
+        const on = route === 'a' && arg === a.id;
+        const n = asks.filter((x) => x.a.agentId === a.id && !x.groupId).length;
+        const unread = on ? 0 : unreadOf(s, seen, a.id);
+        return (
+          <button key={a.id} role="tab" aria-selected={on} className={'g2-tab' + (on ? ' on' : '') + (n || unread ? ' unread' : '')} title={`${a.name} · ${STL[look]}`} onClick={() => go(on ? 'a/' + a.id : agentPath(s, a.id))}>
+            <Av a={a} look={look} size={18} />
+            <span className="t">{a.name}</span>
+            {n ? <span className="g2-badge">{n}</span> : unread ? <span className="g2-n">{unread}</span> : null}
+          </button>
+        );
+      })}
+      <button className="g2-tab-add" title={t('Agent einstellen')} aria-label={t('Agent einstellen')} onClick={() => go('hire')}><Icon n="plus" size={14} /></button>
+      <span className="g2-tabs-fill" data-tauri-drag-region />
+    </div>
+  );
+}
+
 /* ---------------- Sidebar ---------------- */
 /** Drop-down menu on a chat row (…): pin, details, new conversation, delete with undo. */
 function RowMenu({ close, children }: { close: () => void; children: ReactNode }) {
