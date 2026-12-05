@@ -1,7 +1,18 @@
-/* Connections: same language as the Modelle page. Tinted parts per area, a status strip, cards that slide in. */
-/* The catalog uses the full width next to the sidebar instead of the centred 1180px of the other pages. */
-.page.cx { gap: 18px; max-width: 1600px; margin: 0; }
+/* Connections: a short catalog. Two columns, a chip bar, one button per app. */
+.page.cx { gap: 18px; max-width: 760px; margin: 0 auto; }
 .cx code { font: 12px var(--mono); color: var(--dim); }
+
+.cx-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; }
+.cx-top h1 { font-size: 17px; font-weight: 650; letter-spacing: -0.02em; }
+.cx-linked { display: inline-flex; align-items: center; gap: 8px; color: var(--fg2); font-size: 13px; font-weight: 500; padding: 3px 2px 3px 3px; border-radius: 999px; }
+.cx-linked:hover { color: var(--fg); }
+.cx-linked .ic { color: var(--dim); transition: transform 0.15s var(--ease); }
+.cx-linked.on .ic { transform: rotate(90deg); }
+.cx-faces { display: flex; align-items: center; }
+.cx-face { display: flex; border-radius: 6px; box-shadow: 0 0 0 2px var(--bg); }
+.cx-face + .cx-face { margin-left: -7px; }
+.cx-face .cx-glyph { --g: 18px; border-radius: 5px; font-size: 8px; }
+.cx-face .cx-glyph.logo { padding: 2px; }
 
 /* glyph: a tinted chip in the area's colour; filled and glossy once connected */
 .cx-glyph { --g: 34px; width: var(--g); height: var(--g); flex: none; border-radius: calc(var(--g) * 0.3); display: grid; place-items: center;
@@ -15,12 +26,12 @@
 :root:not([data-theme='light']) .cx-glyph.logo { background: #f1eee9; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
 @media (prefers-color-scheme: light) { :root:not([data-theme]) .cx-glyph.logo { background: #fbfaf8; box-shadow: inset 0 0 0 1px rgba(30, 25, 20, 0.08), 0 1px 2px rgba(0, 0, 0, 0.18); } }
 
-/* page sections: "Verbunden" and "Hinzufügen", each with a quiet heading row */
-.cx-block { display: flex; flex-direction: column; gap: 14px; }
-.cx-block + .cx-block { margin-top: 10px; }
-.cx-sh { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 34px; }
-.cx-sh h2 { display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 650; letter-spacing: -0.015em; }
-.cx-sh h2 small { font: 500 11.5px var(--mono); color: var(--dim); }
+/* section title, with „Alle anzeigen“ on the right of the recommended block */
+.cx-sec { display: flex; flex-direction: column; gap: 4px; }
+.cx-sec > h2, .cx-sh h2 { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: var(--fg2); }
+.cx-sh { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
+.cx-all { font-size: 12.5px; color: var(--dim); }
+.cx-all:hover { color: var(--fg); }
 .cx-sh-note { display: inline-flex; align-items: center; gap: 7px; font: 500 12px var(--mono); color: var(--mut); }
 .cx-sh-note::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .cx-sh-note.warn {
@@ -32,9 +43,23 @@
 .cx-sh-note.warn { padding-left: 11px; }
 .cx-sh-note.warn::before { display: none; }
 .cx-sh-note.ok { color: var(--ok); }
-.cx-search { position: relative; display: flex; align-items: center; width: min(280px, 40%); flex: none; color: var(--dim); }
-.cx-search svg { position: absolute; left: 11px; pointer-events: none; }
-.cx-search input { padding-left: 34px; background: color-mix(in srgb, var(--field) 80%, transparent); }
+.cx-search { position: relative; display: flex; align-items: center; width: 100%; color: var(--dim); }
+.cx-search svg { position: absolute; left: 12px; pointer-events: none; }
+.cx-search input { height: 36px; padding: 0 12px 0 36px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--fg) 6%, transparent); box-shadow: none; }
+.cx-search input:focus { border: 0; box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 16%, transparent); }
+
+.cx-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cx-chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: 999px; font-size: 13px; color: var(--fg2); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.cx-chip:hover { background: color-mix(in srgb, var(--fg) 12%, transparent); color: var(--fg); }
+.cx-chip.on { background: var(--fg); color: var(--bg); font-weight: 600; }
+.cx-chip.on:hover { background: var(--fg); color: var(--bg); }
+.cx-chip .ic { opacity: 0.7; }
+.cx-morebox { position: relative; }
+.cx-morebox .cx-chip .ic { transition: transform 0.15s var(--ease); transform: rotate(90deg); }
+.cx-morebox .cx-chip[aria-expanded='true'] .ic { transform: rotate(-90deg); }
+.cx-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 6; min-width: 196px; padding: 6px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); }
+.cx-menu button { display: block; width: 100%; text-align: left; padding: 7px 10px; border-radius: 8px; font-size: 13px; color: var(--fg2); }
+.cx-menu button:hover, .cx-menu button.on { background: var(--hover); color: var(--fg); }
 
 /* connected */
 .cx-mine { gap: 0; padding: 4px 16px; animation: pv-in 0.45s var(--ease) both; animation-delay: 60ms; }
@@ -80,7 +105,14 @@
 .cx-gh { display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 600; letter-spacing: -0.005em; }
 .cx-gh small { font: 500 11px var(--mono); color: var(--dim); }
 .cx-ghic { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: color-mix(in oklab, var(--c), var(--fg) 20%); background: color-mix(in srgb, var(--c) 15%, transparent); }
-.cx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 8px; }
+.cx-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
+.cx-item { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 0; }
+.cx-item .cx-glyph { --g: 28px; border-radius: 8px; }
+.cx-connect { flex: none; min-width: 92px; padding: 5px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.cx-connect:hover { background: color-mix(in srgb, var(--fg) 14%, transparent); }
+.cx-connect:disabled { opacity: 0.45; cursor: default; }
+.cx-item.soon .cx-glyph, .cx-item.soon .cx-tt { opacity: 0.55; }
+.cx-grid > .cx-span { grid-column: 1 / -1; }
 .cx-tile { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border-radius: var(--r-card); background: var(--card); border: 1px solid var(--line); text-align: left; min-width: 0;
   transition: border-color 0.2s var(--ease), background 0.2s var(--ease), transform 0.15s var(--ease);
   animation: pv-in 0.4s var(--ease) both; animation-delay: calc(var(--i, 0) * 28ms); }
@@ -88,8 +120,8 @@
 .cx-tile:active { transform: scale(0.985); }
 .cx-tile:hover .cx-glyph { transform: translateY(-1px) rotate(-5deg); }
 .cx-tt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.cx-tt b { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
-.cx-tt small { font-size: 12.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-tt b { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 550; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-tt small { font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cx-key { display: inline-grid; color: var(--dim); font-style: normal; }
 .cx-go { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--dim); opacity: 0; transform: scale(0.85);
   transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), background 0.2s, color 0.2s; }
@@ -135,10 +167,11 @@
 
 @media (max-width: 720px) {
   .tg-person { flex-wrap: wrap; } .tg-agent { order: 3; width: 100%; padding-left: 38px; }
-  .cx-search { width: 100%; }
   .cx-more { padding-left: 0; }
   .cx-pair { grid-template-columns: 1fr; }
   .cx-go { opacity: 1; transform: none; }
+  .cx-grid { grid-template-columns: 1fr; }
+  .cx-top { align-items: flex-start; }
 }
 @media (hover: none) { .cx-go { opacity: 1; transform: none; } }
 
