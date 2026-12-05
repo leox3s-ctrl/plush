@@ -14,7 +14,7 @@ import { softDelete, usePending } from './softdel';
 import { useUpdateDot } from './update';
 import { authEnabled, signOut } from './auth';
 import { t, tn } from './i18n';
-import { VW, VW_EXTRA, VW_WORDS, actionGroups, filterGroups, flat, ActionList, toggleTheme, isLight, vw, type Act } from './g2-actions';
+import { VW, VW_MORE, VW_EXTRA, VW_WORDS, actionGroups, filterGroups, flat, ActionList, toggleTheme, isLight, vw, type Act } from './g2-actions';
 
 // noVNC only loads when someone opens an agent's computer.
 const Screen = lazy(() => import('./screen').then((m) => ({ default: m.Screen })));
@@ -419,7 +419,7 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
   useEffect(() => { body.current?.scrollTo(0, 0); }, [sec]);
   /* One flat list without title, search or headings (VW_NAV in g2-actions.tsx). Members open through the button at the bottom. */
   const nav = VW.flatMap((g) => g.items);
-  const title = nav.find((x) => x[0] === sec)?.[2] ?? (sec === 'mitglieder' ? t('Mitglieder') : sec === 'gruppen' ? t('Gruppenchats') : t('Einstellungen'));
+  const title = nav.find((x) => x[0] === sec)?.[2] ?? VW_MORE.find((x) => x[0] === sec)?.[2] ?? (sec === 'mitglieder' ? t('Mitglieder') : sec === 'gruppen' ? t('Gruppenchats') : t('Einstellungen'));
   return (
     <div className="g2-veil vw" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="g2-vw" role="dialog" aria-modal="true" aria-label={t('Einstellungen')}>
@@ -430,7 +430,7 @@ export function Verwaltung({ s, sec, arg, close, render }: { s: State; sec: stri
                 <Icon n={ic} size={16} /><span>{label}</span>
                 {id === 'freigaben' && open > 0 && <span className="g2-rt">{open}</span>}
                 {id === 'verbindungen' && conWarn && <i className="g2-warn" title={t('Eine Verbindung braucht eine Anmeldung')} />}
-                {id === 'allgemein' && upd && <i className="g2-warn" title={t('Neue Plush-Version verfügbar')} />}
+                {id === 'updates' && upd && <i className="g2-warn" title={t('Neue Plush-Version verfügbar')} />}
               </button>
             ))}
           </div>

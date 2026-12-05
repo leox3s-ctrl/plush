@@ -7,10 +7,11 @@ import { deskTry, inDesktop, inIOS } from './desktop';
 import './desktopset.css';
 import { AppMark, Bot, Icon, Sheet } from './ui';
 import { go, toast, act, typing } from './bus';
+import { Select } from './select';
 import { usePrefs, setPrefs, setLang, ACCENTS, chime, confetti, askDesktop, type Theme } from './prefs';
 import { lang, LANGS, t, tn, locale, type Lang } from './i18n';
 import { authEnabled, setMode as setAuthMode, signOut, useAuth, withToken } from './auth';
-import { UpdateCard, useUpdateDot } from './update';
+import { useUpdateDot } from './update';
 import { AdminOnly, Face, canAdmin, useMe, saveMe, squareImage } from './members';
 
 const money = (c: number) => lang === 'en' ? `$${c < 0.1 ? c.toFixed(3) : c.toFixed(2)}` : `${c < 0.1 ? c.toFixed(3) : c.toFixed(2)} $`.replace('.', ',');
@@ -196,7 +197,7 @@ const SECTIONS: Section[] = [
   // Claude (claude.ai, app, Claude Code) as a connector: MCP under /api/mcp (claude.tsx, server/mcp.ts).
   { id: 'claude', label: t('Claude verbinden'), icon: 'link', scope: t('Gib Claude Zugriff auf Plush: Agenten beauftragen, Gespräche lesen, Postfach und Wissen. Claude handelt dabei als du.'), group: 'me' },
   // Plush: applies to everyone on the team.
-  { id: 'team', label: t('Allgemein'), icon: 'board', scope: t('Gilt für alle, die dieses Plush benutzen.'), group: 'team' },
+  { id: 'team', label: t('Allgemein'), icon: 'board', scope: '', group: 'team' },
   { id: 'modelle', label: t('Modelle'), icon: 'cpu', scope: t('Worauf deine Agenten laufen. Gilt für das ganze Team.'), group: 'team' },
   { id: 'freiraum', label: t('Berechtigungen'), icon: 'shield', scope: t('Wie viel deine Agenten ohne dich tun dürfen.'), group: 'team' },
   { id: 'benachrichtigungen', label: t('Benachrichtigungen'), icon: 'inbox', scope: inIOS ? t('Ton und Konfetti gelten nur hier, Telegram und Ruhezeiten für das ganze Team.') : t('Browser-Hinweise gelten nur hier, Telegram und Ruhezeiten für das ganze Team.'), group: 'team' },
@@ -211,7 +212,7 @@ export function Settings({ s, section, onKeys, models, freiraum, bare }: { s: St
   const body = (
     <>
       {cur.id === 'profil' && <ProfileSection s={s} />}
-      {cur.id === 'team' && <TeamSection s={s} />}
+      {cur.id === 'team' && <GeneralSection s={s} />}
       {cur.id === 'modelle' && models}
       {cur.id === 'freiraum' && freiraum}
       {cur.id === 'darstellung' && <LookSection />}
@@ -222,7 +223,8 @@ export function Settings({ s, section, onKeys, models, freiraum, bare }: { s: St
       {cur.id === 'claude' && <ClaudeSection />}
     </>
   );
-  if (bare) return <div className="page settings bare" key={cur.id}><header className="set-head"><h2>{cur.label}</h2><p className="mut">{cur.scope}</p></header>{body}</div>;
+  const head = (!bare || cur.scope) ? <header className="set-head"><h2>{cur.label}</h2>{cur.scope ? <p className="mut">{cur.scope}</p> : null}</header> : null;
+  if (bare) return <div className="page settings bare" key={cur.id}>{head}{body}</div>;
   return (
     // Narrow (iPhone): without a section in the address the page shows only the list, with a section only the section (mobile.css).
     <div className={'page settings' + (section && SECTIONS.some((x) => x.id === section) ? ' has-sec' : '')}>
@@ -241,7 +243,7 @@ export function Settings({ s, section, onKeys, models, freiraum, bare }: { s: St
         </nav>
         <div className="set-body" key={cur.id}>
           <button className="set-back" onClick={() => go('settings')}><span><Icon n="chev" size={16} /></span>{t('Einstellungen')}</button>
-          <header className="set-head"><h2>{cur.label}</h2><p className="mut">{cur.scope}</p></header>
+          <header className="set-head"><h2>{cur.label}</h2>{cur.scope ? <p className="mut">{cur.scope}</p> : null}</header>
           {body}
         </div>
       </div>
@@ -309,48 +311,47 @@ function DesktopSection() {
     deskTry('save_prefs', { autostart: p.autostart ?? st.autostart, keepInTray: p.keepInTray ?? st.keepInTray }).then(load, (e) => toast(e.message));
 
   return (
-    <>
-      <section className={'card dconn' + (live ? ' live' : ' off')}>
-        <div className="dconn-main">
-          <span className="dconn-ic" aria-hidden="true"><Icon n="server" size={18} /><i className="dconn-dot" /></span>
-          <span className="grow dconn-text">
-            <b className="mono">{location.host}</b>
+    <div className="gen">
+      <h3 className="gen-k">{inIOS ? t('Dieses iPhone') : t('Dieser Mac')}</h3>
+      <section className="card">
+        <div className="prow"><div className="prow-main static">
+          <span className="grow">
+            <b>{location.host}</b>
             <small>{live ? t('Verbunden, Live-Verbindung steht') : t('Getrennt, neuer Versuch läuft …')}</small>
           </span>
-          <button className="btn ghost small" onClick={() => void deskTry('disconnect').catch((e) => toast(e.message))}>{t('Trennen')}</button>
-        </div>
+          <button className="btn ghost" onClick={() => void deskTry('disconnect').catch((e) => toast(e.message))}>{t('Trennen')}</button>
+        </div></div>
+        {st && inDesktop && <>
+          <Toggle on={st.autostart} title={t('Beim Anmelden am Mac starten')} sub={t('Freigaben kommen auch an, wenn du Plush nicht geöffnet hast.')} onClick={() => void prefs({ autostart: !st.autostart })} />
+          <Toggle on={st.keepInTray} title={t('In der Menüleiste bleiben')} sub={t('Fenster schließen versteckt es nur, das Symbol oben bleibt.')} onClick={() => void prefs({ keepInTray: !st.keepInTray })} />
+        </>}
       </section>
 
+      <h3 className="gen-k">{t('Server')}</h3>
       <section className="card">
-        <h3>Server</h3>
-        <p className="mut">{t('Wechseln lädt den anderen Server hier im Fenster. Deine Agenten laufen auf jedem Server weiter.')}</p>
-        <ul className="dsrv">
-          <li className="on"><span className="dsrv-dot" /><code className="grow">{location.host}</code><small className="faint">{t('aktiv')}</small></li>
+        <ul className="set-devs">
+          <li className="on">
+            <Icon n={inIOS ? 'phone' : 'laptop'} size={16} />
+            <span className="grow"><b>{location.host}</b><small><i className="dot" />{t('aktiv')}</small></span>
+          </li>
           {others.map((u) => (
             <li key={u}>
-              <span className="dsrv-dot" /><code className="grow" title={u}>{hostOf(u)}</code>
-              <button className="btn ghost small" disabled={!!busy} onClick={() => void connect(u)}>{busy === u ? t('Wechsle …') : t('Wechseln')}</button>
+              <Icon n="server" size={16} />
+              <span className="grow" title={u}><b>{hostOf(u)}</b><small>{t('gespeichert')}</small></span>
+              <button className="btn ghost" disabled={!!busy} onClick={() => void connect(u)}>{busy === u ? t('Wechsle …') : t('Wechseln')}</button>
               <button className="mini" aria-label={t('{name} entfernen', { name: hostOf(u) })} title={t('Aus der Liste entfernen')} onClick={() => void forget(u)}><Icon n="trash" size={14} /></button>
             </li>
           ))}
         </ul>
-        <form className="keyrow flat" onSubmit={(e) => { e.preventDefault(); if (url.trim()) void connect(url.trim()); }}>
+        <form className="set-add" onSubmit={(e) => { e.preventDefault(); if (url.trim()) void connect(url.trim()); }}>
           <input value={url} onChange={(e) => { setUrl(e.target.value); setNote(null); }} placeholder={t('Weiterer Server, z. B. https://teamwerk.firma.de')} aria-label={t('Server-Adresse')} spellCheck={false} autoCapitalize="off" />
-          <button className="btn small" disabled={!url.trim() || !!busy}>{busy && busy === url.trim() ? t('Prüfe …') : t('Hinzufügen')}</button>
+          <button className="btn" disabled={!url.trim() || !!busy}>{busy && busy === url.trim() ? t('Prüfe …') : t('Hinzufügen')}</button>
         </form>
         {note && <p className={note.ok ? 'dnote ok' : 'dnote err'} role={note.ok ? 'status' : 'alert'}><Icon n={note.ok ? 'check' : 'x'} size={14} />{note.text}</p>}
       </section>
 
       {st?.icons && inIOS && <IconPicker st={st} reload={() => void load()} />}
-
-      {st && inDesktop && (
-        <section className="card">
-          <h3>{t('App auf diesem Mac')}</h3>
-          <Toggle on={st.autostart} icon="laptop" title={t('Beim Anmelden am Mac starten')} sub={t('Freigaben kommen auch an, wenn du Plush nicht geöffnet hast.')} onClick={() => void prefs({ autostart: !st.autostart })} />
-          <Toggle on={st.keepInTray} icon="board" title={t('In der Menüleiste bleiben')} sub={t('Fenster schließen versteckt es nur, das Symbol oben bleibt.')} onClick={() => void prefs({ keepInTray: !st.keepInTray })} />
-        </section>
-      )}
-    </>
+    </div>
   );
 }
 
@@ -376,9 +377,9 @@ function ProfileSection({ s }: { s: State }) {
     void saveMe(s, { name: v }).then((ok) => ok && toast(t('Gespeichert.')));
   };
   return (
-    <>
+    <div className="gen">
+      <h3 className="gen-k">{t('Profilbild')}</h3>
       <section className="card prof">
-        <h3>{t('Profilbild')}</h3>
         <div className="prof-pic">
           <button className="prof-face" onClick={() => file.current?.click()} disabled={busy} aria-label={t('Profilbild ändern')} title={t('Profilbild ändern')}>
             <Face m={me} size={72} /><span className="prof-edit"><Icon n="edit" size={14} /></span>
@@ -393,22 +394,22 @@ function ProfileSection({ s }: { s: State }) {
           <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
         </div>
       </section>
+      <h3 className="gen-k">{t('Angaben')}</h3>
       <section className="card">
-        <h3>{t('Angaben')}</h3>
         <Row title={t('Dein Name')} sub={!s.me.id ? t('Die Anmeldung ist aus. Name und Bild gelten nur für dich auf diesem Plush.') : undefined}>
           <input className="set-in" aria-label={t('Dein Name')} key={me.name} defaultValue={(me.name === 'Du' || me.name === t('Du')) && !s.me.id ? '' : me.name} placeholder={t('Dein Vorname')} maxLength={40} onBlur={(e) => saveName(e.target)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
         </Row>
         {account && <Row title={t('E-Mail')}><span className="set-val">{account}</span></Row>}
       </section>
-      {authEnabled && (
+      {authEnabled && (<>
+        <h3 className="gen-k">{t('Konto')}</h3>
         <section className="card">
-          <h3>{t('Konto')}</h3>
           <Row title={t('Passwort')}><button className="btn" onClick={() => setAuthMode('change')}><Icon n="key" size={14} />{t('Passwort ändern')}</button></Row>
           <Row title={t('Abmelden')} sub={account || undefined}><button className="btn danger" onClick={() => void signOut()}><Icon n="arrow" size={14} />{t('Abmelden')}</button></Row>
         </section>
-      )}
+      </>)}
       {authEnabled && s.me.id && <DeleteAccount s={s} />}
-    </>
+    </div>
   );
 }
 
@@ -437,8 +438,9 @@ function DeleteAccount({ s }: { s: State }) {
     } catch (er) { toast((er as Error).message); setBusy(false); }
   };
   return (
-    <section className="card">
-      <h3>{t('Konto löschen')}</h3>
+    <>
+      <h3 className="gen-k">{t('Konto löschen')}</h3>
+      <section className="card">
       <div className="prow"><div className="prow-main static">
         <span className="grow"><b>{t('Aus diesem Plush austreten')}</b><small>{blocked || t('Dein Zugang, dein Profilbild und deine persönlichen Einstellungen werden gelöscht. Agenten, Chats und Wissen bleiben beim Team.')}</small></span>
         <button className="btn danger" disabled={!!blocked} onClick={() => setOpen(true)}><Icon n="trash" size={14} />{t('Konto löschen')}</button>
@@ -457,10 +459,82 @@ function DeleteAccount({ s }: { s: State }) {
         </Sheet>
       )}
     </section>
+    </>
   );
 }
 
-function TeamSection({ s }: { s: State }) {
+/** Allgemein: one account row, appearance as plain rows, the team name. Same calm shape as a settings app. */
+function GeneralSection({ s }: { s: State }) {
+  return (
+    <div className="gen">
+      <h3 className="gen-k">{t('Konto')}</h3>
+      <AccountCard s={s} />
+      <h3 className="gen-k">{t('Erscheinungsbild')}</h3>
+      <AppearanceCard />
+      <h3 className="gen-k">{t('Team')}</h3>
+      <TeamCard s={s} />
+    </div>
+  );
+}
+
+function AccountCard({ s }: { s: State }) {
+  const me = useMe(s);
+  const account = useAuth().session?.user.email || me.email;
+  const file = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const blank = (me.name === 'Du' || me.name === t('Du')) && !s.me.id;
+  const pick = async (f?: File) => {
+    if (!f) return;
+    setBusy(true);
+    try {
+      const avatar = await squareImage(f);
+      if (await saveMe(s, { avatar })) toast(t('Profilbild gespeichert.'));
+    } catch (e) { toast((e as Error).message); }
+    setBusy(false);
+  };
+  const saveName = (el: HTMLInputElement) => {
+    const v = el.value.trim();
+    if (v === (blank ? '' : me.name)) return;
+    if (!v && s.me.id) { el.value = me.name; return; }
+    void saveMe(s, { name: v }).then((ok) => ok && toast(t('Gespeichert.')));
+  };
+  return (
+    <section className="card gen-acct">
+      <button className="gen-face" onClick={() => file.current?.click()} disabled={busy} aria-label={t('Profilbild ändern')} title={t('Profilbild ändern')}>
+        <Face m={me} size={40} />
+      </button>
+      <span className="gen-who">
+        <input className="gen-name" aria-label={t('Dein Name')} key={me.name} defaultValue={blank ? '' : me.name} placeholder={t('Dein Vorname')} maxLength={40} onBlur={(e) => saveName(e.target)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        {account && <small>{account}</small>}
+      </span>
+      {authEnabled && <button className="btn ghost" onClick={() => setAuthMode('change')}>{t('Passwort ändern')}</button>}
+      {authEnabled && <button className="btn ghost" onClick={() => void signOut()}>{t('Abmelden')}</button>}
+      <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
+    </section>
+  );
+}
+
+function AppearanceCard() {
+  const p = usePrefs();
+  const themeLabel = (id: string) => (id === 'system' ? t('System folgen') : THEMES.find(([v]) => v === id)?.[2] ?? id);
+  return (
+    <section className="card">
+      <Row title={t('Sprache')}>
+        <Select label={t('Sprache')} variant="bare" value={lang} options={LANGS.map((l) => ({ value: l.id, label: l.label }))} onChange={(v) => setLang(v as Lang)} />
+      </Row>
+      <Row title={t('Design')}>
+        <Select label={t('Design')} variant="bare" value={p.theme} options={THEMES.map(([id]) => ({ value: id, label: themeLabel(id) }))} onChange={(theme) => setPrefs({ theme: theme as Theme })} />
+      </Row>
+      <Row title={t('Akzent')}>
+        <div className="dots" role="group" aria-label={t('Akzent')}>{ACCENTS.map((a) => (
+          <button key={a.id} aria-label={a.label} title={a.label} aria-pressed={p.accent === a.id} className={p.accent === a.id ? 'on' : ''} style={{ ['--a' as any]: a.hex }} onClick={() => setPrefs({ accent: a.id })} />))}
+        </div>
+      </Row>
+    </section>
+  );
+}
+
+function TeamCard({ s }: { s: State }) {
   const admin = canAdmin(s);
   const saveWorkspace = (el: HTMLInputElement) => {
     const v = el.value.trim();
@@ -468,20 +542,17 @@ function TeamSection({ s }: { s: State }) {
     if (v !== s.settings.workspace) act(call('PATCH', '/settings', { workspace: v })).then((r) => r && toast(t('Gespeichert.')));
   };
   return (
-    <>
     <section className="card">
       <AdminOnly s={s} what="den Namen" />
       <Row title={t('Firma oder Projekt')}>
         <input className="set-in" aria-label={t('Firma oder Projekt')} key={s.settings.workspace} defaultValue={s.settings.workspace} placeholder={t('z. B. Beispiel GmbH')} maxLength={60} disabled={!admin} onBlur={(e) => saveWorkspace(e.target)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
       </Row>
+      <TeamPicture s={s} />
     </section>
-    <TeamPicture s={s} />
-    <UpdateCard s={s} />
-    </>
   );
 }
 
-/* Team picture: shown in invitations, on the page behind the link and in the messenger preview (server/invitecard.ts). */
+/* Team picture on invitations (server/invitecard.ts): one row, the picture itself is the button. */
 function TeamPicture({ s }: { s: State }) {
   const admin = canAdmin(s);
   const pic = s.settings.picture || '';
@@ -498,32 +569,24 @@ function TeamPicture({ s }: { s: State }) {
     try { await save(await squareImage(f, 320), t('Teambild gespeichert.')); } catch (e) { toast((e as Error).message); setBusy(false); }
   };
   return (
-    <section className="card prof">
-      <h3>{t('Teambild')}</h3>
-      <AdminOnly s={s} what="das Teambild" />
-      <div className="prof-pic">
-        <button className="prof-face" onClick={() => file.current?.click()} disabled={busy || !admin} aria-label={t('Teambild ändern')} title={admin ? t('Teambild ändern') : undefined}>
-          {pic ? <Face m={{ name: s.settings.workspace, email: '', avatar: pic }} size={72} /> : <Bot color="sun" seed="chief" size={72} />}
-          {admin && <span className="prof-edit"><Icon n="edit" size={14} /></span>}
+    <Row title={t('Teambild')}>
+      <span className="gen-team">
+        <button className="gen-face" onClick={() => file.current?.click()} disabled={busy || !admin} aria-label={t('Teambild ändern')} title={admin ? t('Teambild ändern') : undefined}>
+          {pic ? <Face m={{ name: s.settings.workspace, email: '', avatar: pic }} size={28} /> : <Bot color="sun" seed="chief" size={28} />}
         </button>
-        <div className="grow">
-          <p className="mut">{pic ? t('Steht in jeder Einladung: auf der Seite hinter dem Link und als Vorschau im Messenger, umringt von euren Plüschfiguren.') : t('Ohne Teambild zeigen Einladungen die Koordination. Ein Logo oder Teamfoto macht sie persönlicher.')}</p>
-          {admin && <div className="prof-actions">
-            <button className="btn" onClick={() => file.current?.click()} disabled={busy}><Icon n="plus" size={14} />{pic ? t('Anderes Bild') : t('Bild hochladen')}</button>
-            {pic && <button className="btn ghost" disabled={busy} onClick={() => void save('', t('Teambild entfernt.'))}>{t('Entfernen')}</button>}
-          </div>}
-        </div>
+        {admin && pic && <button className="btn ghost" disabled={busy} onClick={() => void save('', t('Teambild entfernt.'))}>{t('Entfernen')}</button>}
         <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
-      </div>
-    </section>
+      </span>
+    </Row>
   );
 }
 
 function LookSection() {
   const p = usePrefs();
   return (
-    <section className="card">
-      <h3>{t('Aussehen')}</h3>
+    <div className="gen">
+      <h3 className="gen-k">{t('Aussehen')}</h3>
+      <section className="card">
       <Row title={t('Sprache')} sub={lang === 'en' ? 'Sprache' : 'Language'}><Seg label={t('Sprache')} value={lang} options={LANGS.map((l) => [l.id, l.label] as [Lang, string])} onChange={setLang} /></Row>
       <Row title={t('Design')} sub={t('Folgt sonst dem Betriebssystem.')}><Seg label={t('Design')} value={p.theme} options={THEMES.map(([th, ic, l]) => [th, l, ic])} onChange={(theme) => setPrefs({ theme })} /></Row>
       <Row title={t('Akzentfarbe')} sub={t('Für Fokus, Links und alles, was gerade arbeitet.')}>
@@ -536,6 +599,7 @@ function LookSection() {
       <Row title={t('Bewegung')} sub={t('Ruhig schaltet Animationen und Übergänge ab.')}><Seg label={t('Bewegung')} value={p.motion} options={[['auto', t('Normal')], ['calm', t('Ruhig')]]} onChange={(motion) => setPrefs({ motion })} /></Row>
       <Toggle on={p.sleepy} title={t('Nachtruhe für Agenten')} sub={t('Zwischen 22 und 6 Uhr schließen freie Agenten die Augen. Wer arbeitet, bleibt wach.')} onClick={() => setPrefs({ sleepy: !p.sleepy })} />
     </section>
+    </div>
   );
 }
 
@@ -551,9 +615,10 @@ function AlertsSection() {
   };
   const btn = useRef<HTMLButtonElement>(null);
   return (
-    <section className="card">
+    <div className="gen">
       {/* In the iPhone app, notifications and the badge number come natively (ios/Notifier.swift): hide the browser toggles. */}
-      <h3>{inIOS ? t('In dieser App') : t('In diesem Browser')}</h3>
+      <h3 className="gen-k">{inIOS ? t('In dieser App') : t('In diesem Browser')}</h3>
+      <section className="card">
       {!inIOS && <Toggle on={p.desktop && perm === 'granted'} title={t('Desktop-Benachrichtigungen')} onClick={toggleDesktop}
         sub={perm === 'denied' ? t('Im Browser blockiert. Erlaub sie in den Website-Einstellungen.') : t('Neue Freigaben, fertige Läufe und Fehler, solange Plush im Hintergrund ist.')} />}
       <Toggle on={p.sound} title={t('Ton bei neuer Freigabe')} sub={t('Ein kurzer, leiser Zweiklang.')} onClick={() => { setPrefs({ sound: !p.sound }); if (!p.sound) chime(); }}>
@@ -564,6 +629,7 @@ function AlertsSection() {
         <button ref={btn} className="btn ghost small" onClick={() => confetti(btn.current)}>{t('Ausprobieren')}</button>
       </Toggle>
     </section>
+    </div>
   );
 }
 
@@ -574,13 +640,15 @@ export function TelegramApprovals({ s }: { s: State }) {
   const admin = canAdmin(s);
   const ready = has && !!n.chatId;
   return (
-    <section className="card tg-ap">
-      <h3>{t('Freigaben per Telegram')}</h3>
+    <div className="gen">
+      <h3 className="gen-k">{t('Freigaben per Telegram')}</h3>
+      <section className="card tg-ap">
       <AdminOnly s={s} what="Telegram" />
       <Toggle on={ready && n.telegram} disabled={!ready || !admin} title={t('Freigaben aufs Handy')} onClick={() => act(call('PATCH', '/settings', { notify: { telegram: !n.telegram } }))}
         sub={ready ? t('Ja und Nein direkt in Telegram. In Gruppen kann jedes Mitglied freigeben.') : has ? t('Erst deinen Chat mit dem Bot verbinden.') : t('Erst den Telegram-Bot und deinen Chat verbinden.')} />
       {!ready && <div className="set-need"><SetupLink to="telegram" /></div>}
     </section>
+    </div>
   );
 }
 
@@ -599,8 +667,9 @@ export function QuietSection({ s }: { s: State }) {
   const [f, to] = [q.from, q.to].map((x) => { const [h, mm] = x.split(':').map(Number); return h * 60 + mm; });
   const now = q.on && f !== to && (f < to ? m >= f && m < to : m >= f || m < to);
   return (
-    <section className="card">
-      <h3>{t('Ruhezeiten für Telegram und Anrufe')}</h3>
+    <div className="gen">
+      <h3 className="gen-k">{t('Ruhezeiten für Telegram und Anrufe')}</h3>
+      <section className="card">
       <AdminOnly s={s} what="die Ruhezeiten" />
       <Toggle on={q.on} title={t('Nachts stumm')} disabled={!admin} onClick={() => set({ on: !q.on })}
         sub={!tg ? t('Gilt für Freigaben per Telegram und für Anrufe.') : t('Freigaben warten im Postfach und kommen gesammelt aufs Handy, sobald die Ruhezeit endet. Angerufen wird in der Ruhezeit nie.')}>
@@ -612,6 +681,7 @@ export function QuietSection({ s }: { s: State }) {
       </Toggle>
       <p className="mut small">{t('Die Agenten arbeiten weiter. Der Freiraum gilt wie immer. Uhrzeit des Servers.')}</p>
     </section>
+    </div>
   );
 }
 
@@ -628,8 +698,9 @@ function DataSection({ s }: { s: State }) {
   const api = s.settings.provider === 'apikey';
   const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`);
   return (
-    <section className="card">
-      <h3>{t('Nutzung')} <small className="faint">{t('letzte 30 Tage')}</small></h3>
+    <div className="gen">
+      <h3 className="gen-k">{t('letzte 30 Tage')}</h3>
+      <section className="card">
       <div className="stats facts">
         <div className="stat"><b>{runs.length}</b><span>{t('Läufe')}</span></div>
         <div className="stat"><b>{compact(tokens)}</b><span>Tokens</span></div>
@@ -651,5 +722,6 @@ function DataSection({ s }: { s: State }) {
       </div>
       <p className="faint small">{canAdmin(s) ? <>{t('Die Sicherung enthält Agenten, Gespräche, Automationen und Wissen. Schlüssel und Token bleiben in dieser Datei:')} <code>data/secrets.json</code></> : t('Sicherungen laden nur Admins herunter.')}</p>
     </section>
+    </div>
   );
 }

@@ -38,12 +38,13 @@
 :root.g2 body .g2-vw .g2-vw-main { flex: 1; min-height: 0; overflow-y: auto; position: relative; padding: 6px 32px 32px; }
 :root.g2 body .g2-vw .g2-vw-main.g2-page { padding: 6px 32px 32px; }
 
-/* Pages bring their own heading; the window already shows the name of the section, so only the description stays. */
+/* The window header already names the section. Page titles and their blurbs stay out of the column. */
 :root.g2 body .g2-vw .g2-vw-main > :is(.page, .au-page) > :is(header.title, header.au-head, header.act-head) h1,
-:root.g2 body .g2-vw .g2-vw-main > .settings.bare > .set-head h2 { display: none; }
+:root.g2 body .g2-vw .g2-vw-main > .settings.bare > .set-head { display: none; }
+:root.g2 body .g2-vw .g2-vw-main > .page > header.title .grow { display: none; }
+:root.g2 body .g2-vw .g2-vw-main > .page > header.title:not(:has(button, .cx-search, label)) { display: none; }
 :root.g2 body .g2-vw .g2-vw-main > :is(.page, .au-page) > :is(header.title, header.au-head, header.act-head) { min-height: 0; align-items: center; }
-:root.g2 body .g2-vw .g2-vw-main > :is(.page, .au-page) > :is(header.title, header.au-head, header.act-head) p,
-:root.g2 body .g2-vw .g2-vw-main > .settings.bare > .set-head p { font-size: 13px; color: var(--g-mut); margin: 0; }
+:root.g2 body .g2-vw .g2-vw-main > .page > header.act-head p { font-size: 13px; color: var(--g-mut); margin: 0; }
 /* Run detail and other sub-pages keep their own heading, just calmer. */
 :root.g2 body .g2-vw .g2-vw-main .run-head h1 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
 
@@ -80,7 +81,7 @@
 :root.g2 body .g2-vw .g2-vw-main .set-in { width: 240px; flex: none; height: 32px; padding: 0 10px; font-size: 13.5px; background: var(--g-bg); border: 1px solid var(--g-line); border-radius: 8px; }
 :root.g2 body .g2-vw .g2-vw-main .set-in:focus { border-color: var(--g-line2); }
 :root.g2 body .g2-vw .g2-vw-main .set-val { font-size: 13.5px; color: var(--g-mut); max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root.g2 body .g2-vw .g2-vw-main .card :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not(.set-in) { background: var(--g-bg); border-color: var(--g-line); }
+:root.g2 body .g2-vw .g2-vw-main .card :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not(.set-in):not(.gen-name) { background: var(--g-bg); border-color: var(--g-line); }
 
 /* Stat tiles inside cards sit on the card colour, a step lighter. */
 :root.g2 body .g2-vw .g2-vw-main .card .stat { background: var(--g-surf3); border-color: transparent; }
@@ -119,6 +120,121 @@
   :root.g2 body .g2-vw .g2-vw-main .set-in { width: 180px; }
 }
 
+/* Allgemein: section label, then one card. Account is a single row, like a settings app. */
+.gen { display: flex; flex-direction: column; gap: 8px; }
+.gen-k { margin: 14px 2px 0; font-size: 13px; font-weight: 500; color: var(--mut); letter-spacing: 0; }
+.gen > .gen-k:first-child { margin-top: 2px; }
+.card.gen-acct { flex-direction: row; align-items: center; gap: 14px; padding: 12px 16px; }
+.gen-face { flex: none; padding: 0; border-radius: 50%; line-height: 0; }
+.gen-face:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+.gen-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.gen-name { width: 100%; border: 0; background: transparent; padding: 0; margin: 0; height: auto; box-shadow: none !important; font: 600 15px/1.3 var(--ui); color: inherit; }
+.gen-name:focus { outline: none; }
+.gen-who small { font-size: 13px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gen-team { display: inline-flex; align-items: center; gap: 8px; }
+:root.g2 body .g2-vw .g2-vw-main .gen-k { color: var(--g-mut); }
+:root.g2 body .g2-vw .g2-vw-main .gen-name { color: var(--g-text); }
+:root.g2 body .g2-vw .g2-vw-main .gen-who small { color: var(--g-mut); }
+:root.g2 body .g2-vw .g2-vw-main .gen .sel-bare .sel-trigger {
+  height: 32px; padding: 0 12px; border-radius: 999px; background: var(--g-surf3); color: var(--g-text); font-size: 13px;
+}
+:root.g2 body .g2-vw .g2-vw-main .gen .sel-bare .sel-trigger:hover,
+:root.g2 body .g2-vw .g2-vw-main .gen .sel-bare.sel-open .sel-trigger { background: color-mix(in srgb, var(--g-text) 10%, var(--g-surf3)); color: var(--g-text); }
+
 /* Row fields outside the window too (narrow settings page): keep the title readable next to the field. */
 .prow-main .set-in { width: min(240px, 50%); flex: none; }
 .prow-main .set-val { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mut); font-size: 13.5px; }
+
+/* ---------------- The other sections, same shape as Allgemein ---------------- */
+
+/* Dropdowns in a row are pills, like the reference. */
+:root.g2 body .g2-vw .g2-vw-main .sel { width: auto; flex: none; max-width: 280px; }
+:root.g2 body .g2-vw .g2-vw-main .sel-field .sel-trigger {
+  width: auto; min-width: 148px; max-width: 280px; height: 32px; border-radius: 999px;
+  background: var(--g-surf3); border: 0; box-shadow: none; padding: 0 28px 0 12px; font-size: 13px; color: var(--g-text);
+}
+:root.g2 body .g2-vw .g2-vw-main .sel-field .sel-trigger:hover,
+:root.g2 body .g2-vw .g2-vw-main .sel-field.sel-open .sel-trigger { background: color-mix(in srgb, var(--g-text) 10%, var(--g-surf3)); }
+
+/* Computer: this Mac, then the server list as device rows. */
+:root.g2 body .g2-vw .set-devs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+:root.g2 body .g2-vw .set-devs li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--g-line); }
+:root.g2 body .g2-vw .set-devs li:first-child { border-top: 0; padding-top: 2px; }
+:root.g2 body .g2-vw .set-devs li:last-child { padding-bottom: 2px; }
+:root.g2 body .g2-vw .set-devs .grow { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+:root.g2 body .g2-vw .set-devs b { font-size: 14px; font-weight: 500; color: var(--g-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root.g2 body .g2-vw .set-devs small { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--g-mut); }
+:root.g2 body .g2-vw .set-devs .dot { width: 7px; height: 7px; border-radius: 50%; background: #4fd69c; flex: none; }
+:root.g2[data-theme='light'] body .g2-vw .set-devs .dot { background: #12875a; }
+@media (prefers-color-scheme: light) {
+  :root.g2:not([data-theme='dark']) body .g2-vw .set-devs .dot { background: #12875a; }
+}
+:root.g2 body .g2-vw .set-devs .ic { color: var(--g-mut); flex: none; }
+:root.g2 body .g2-vw .set-add { display: flex; gap: 8px; align-items: center; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--g-line); }
+:root.g2 body .g2-vw .set-add input { flex: 1; min-width: 0; height: 32px; border-radius: 8px; padding: 0 10px; background: var(--g-bg); border: 1px solid var(--g-line); color: var(--g-text); font-size: 13.5px; }
+
+/* Berechtigungen: radio rows and per-agent rows inside the one card. */
+:root.g2 body .g2-vw .fr-mode,
+:root.g2 body .g2-vw .fr-row { border-top-color: var(--g-line); }
+:root.g2 body .g2-vw .fr-mode b,
+:root.g2 body .g2-vw .fr-row b { font-weight: 500; font-size: 14px; color: var(--g-text); }
+:root.g2 body .g2-vw .fr-mode small,
+:root.g2 body .g2-vw .fr-row small { font-size: 13px; color: var(--g-mut); }
+:root.g2 body .g2-vw .card > p.faint { margin: 8px 0 0; font-size: 12.5px; color: var(--g-faint); }
+
+/* Modelle: provider tiles sit in the card, quieter. */
+:root.g2 body .g2-vw .pv-cat-i { background: var(--g-surf3); box-shadow: none; border-radius: 10px; }
+:root.g2 body .g2-vw .pv-cat-i b { font-weight: 500; color: var(--g-text); }
+:root.g2 body .g2-vw .pv-cat-i small,
+:root.g2 body .g2-vw .pv-now small { color: var(--g-mut); }
+:root.g2 body .g2-vw .pv-ep { border-top-color: var(--g-line); }
+
+/* Tresor: the list is one card of rows. */
+:root.g2 body .g2-vw .vault-list { background: var(--g-surf2); border-radius: 12px; padding: 2px 8px; }
+:root.g2 body .g2-vw .vault-row { background: transparent; box-shadow: none; border-radius: 0; }
+:root.g2 body .g2-vw .vault-row + .vault-row { border-top-color: var(--g-line); }
+:root.g2 body .g2-vw .vault-row:hover { background: color-mix(in srgb, var(--g-text) 4%, transparent); }
+:root.g2 body .g2-vw .vd-empty { background: var(--g-surf2); border: 0; border-radius: 12px; box-shadow: none; }
+
+/* Mitglieder: one card of people, the day-strip and the quotes stay out. */
+:root.g2 body .g2-vw .mem-day,
+:root.g2 body .g2-vw .mem-page .rt-add,
+:root.g2 body .g2-vw .rt.mem .rt-prompt,
+:root.g2 body .g2-vw .rt.mem .rt-time { display: none; }
+:root.g2 body .g2-vw .g2-vw-main .mem-page .rt-grid {
+  display: flex; flex-direction: column; gap: 0;
+  background: var(--g-surf2); border-radius: 12px; padding: 2px 14px;
+}
+:root.g2 body .g2-vw .g2-vw-main .rt.mem.card {
+  background: transparent; box-shadow: none; border: 0; border-radius: 0; padding: 10px 0;
+  border-top: 1px solid var(--g-line);
+  display: flex; flex-direction: row; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+:root.g2 body .g2-vw .g2-vw-main .rt-grid > .rt.mem.card:first-child { border-top: 0; }
+:root.g2 body .g2-vw .rt.mem .rt-head { flex: 1; min-width: 160px; margin: 0; }
+:root.g2 body .g2-vw .rt.mem .rt-when,
+:root.g2 body .g2-vw .rt.mem .rt-foot { margin: 0; padding: 0; border: 0; }
+
+/* Verbindungen: section labels outside, the connected list is one card. The catalog stays. */
+:root.g2 body .g2-vw .cx-sh h2,
+:root.g2 body .g2-vw .cx-gh { font-size: 13px; font-weight: 500; color: var(--g-mut); letter-spacing: 0; }
+:root.g2 body .g2-vw .cx-sh h2 small,
+:root.g2 body .g2-vw .cx-gh small { font-size: 12px; font-weight: 500; color: var(--g-faint); }
+:root.g2 body .g2-vw .cx-mine { background: var(--g-surf2); border: 0; border-radius: 12px; box-shadow: none; }
+:root.g2 body .g2-vw .cx-row + .cx-row { border-top-color: var(--g-line); }
+
+/* Nutzung: the four numbers are one card. The heatmap stays. */
+:root.g2 body .g2-vw .act-sum { background: var(--g-surf2); border: 0; border-radius: 12px; overflow: hidden; }
+:root.g2 body .g2-vw .act-sum > div { border-color: var(--g-line); padding: 14px 16px; }
+:root.g2 body .g2-vw .act-sum > div:first-child { padding-left: 16px; }
+:root.g2 body .g2-vw .act-sum b { color: var(--g-text); }
+:root.g2 body .g2-vw .act-sum span { color: var(--g-mut); }
+
+/* Updates: the toggle already explains itself. */
+:root.g2 body .g2-vw .upd-card-note:not(.err) { display: none; }
+
+/* Handy and Claude: device rows, same rhythm. */
+:root.g2 body .g2-vw .pair-devs-h,
+:root.g2 body .g2-vw .claude-grants-h { font-size: 13px; font-weight: 500; color: var(--g-mut); }
+:root.g2 body .g2-vw .pair-dev,
+:root.g2 body .g2-vw .claude-grant { border-top: 1px solid var(--g-line); }

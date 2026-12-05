@@ -119,7 +119,7 @@ export function ClaudeForm({ s, mode: start, onDone, onCancel }: { s: State; mod
 }
 
 /** All providers in one list: Claude sits next to OpenRouter & co., below it the catalog to add from. */
-export function Endpoints({ s, onAdded }: { s: State; onAdded?: (x: 'claude' | EndpointT) => void }) {
+export function Endpoints({ s, onAdded, heading = true }: { s: State; onAdded?: (x: 'claude' | EndpointT) => void; heading?: boolean }) {
   const p = s.settings;
   const list = p.endpoints ?? [];
   /* Claude only counts as connected once something is filled in too (self-hosted there is no subscription „auf diesem Rechner“). */
@@ -170,8 +170,9 @@ export function Endpoints({ s, onAdded }: { s: State; onAdded?: (x: 'claude' | E
   };
   const any = claudeOn || list.length > 0;
   return (
+    <>
+    {heading && <h3 className="gen-k" title={t('Schlüssel und Token werden nie an die Oberfläche zurückgegeben.')}>{t('Anbieter')}</h3>}
     <section className="card">
-      <h3>{t('Anbieter')}<small className="faint" title={t('Schlüssel und Token werden nie an die Oberfläche zurückgegeben.')}>{t('Mehrere gleichzeitig · Schlüssel bleiben auf dem Server')}</small></h3>
       {any && (
         <div className="pv-eps">
           {claudeOn && row('claude', 'claude', 'Claude', claudeSub, () => { setClaudeMode(undefined); setEdit(edit === 'claude' ? null : 'claude'); }, removeClaude,
@@ -205,6 +206,7 @@ export function Endpoints({ s, onAdded }: { s: State; onAdded?: (x: 'claude' | E
           </div>
         </>}
     </section>
+    </>
   );
 }
 

@@ -272,7 +272,7 @@ function ProviderStep({ s, next, back }: { s: State; next: () => void; back: () 
     <div className="su-card ob-prov">
       <Head kicker={t('Damit deine Agenten denken können')} title={t('Verbinde deine KI')}
         sub={s.settings.apiKeyOnly ? t('Mit deinem eigenen Schlüssel: Claude, GPT, Gemini, DeepSeek und viele mehr. Die Vorschläge im nächsten Schritt brauchen das schon.') : t('Claude mit Abo oder Schlüssel, GPT, Gemini, DeepSeek, lokale Modelle und viele mehr. Die Vorschläge im nächsten Schritt brauchen das schon.')} />
-      <Endpoints s={s} onAdded={(x) => void added(x)} />
+      <Endpoints s={s} heading={false} onAdded={(x) => void added(x)} />
       {ready === 'ok' && <p className="ob-result ok"><Icon n="check" size={14} />{t('Verbunden · {model}', { model })}</p>}
       {ready === 'bad' && <p className="ob-result bad"><Icon n="x" size={14} />{t('Der Standard-Anbieter antwortet noch nicht. Prüf ihn oben oder füg einen weiteren hinzu.')}</p>}
       <Foot back={back} note={<small className="faint"><Icon n="lock" size={12} /> {t('Schlüssel bleiben auf dem Server.')}</small>}>

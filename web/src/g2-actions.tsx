@@ -14,22 +14,26 @@ import { t } from './i18n';
    Plus the admin sections, so menu, list and window use the same names. */
 
 type Sec = [string, string, string];
-/** Sections of the settings window (address still #/verwaltung/…): one flat list, in the order of the nav.
-    Holds everything that left the sidebar (runs, automations, knowledge) as well. */
+/** Sections of the settings window (address still #/verwaltung/…): one short list, in nav order.
+    Same shape as a calm settings app: general, subscription, permissions, connections, vault, usage, this computer, updates. */
 export const VW_NAV: Sec[] = [
   ['allgemein', 'gear', t('Allgemein')],
   ['modelle', 'cpu', t('Modelle')],
   ['freiraum', 'shield', t('Berechtigungen')],
   ['verbindungen', 'plug', t('Verbindungen')],
   ['tresor', 'lock', t('Tresor')],
+  ['laeufe', 'trend', t('Nutzung')],
+  ...(inDesktop || inIOS ? [['desktop', inIOS ? 'phone' : 'laptop', inIOS ? t('iPhone-App') : t('Computer')] as Sec] : []),
+  ['updates', 'refresh', t('Updates')],
+];
+/** Still open in the window from search and old links, just not listed in the nav. */
+export const VW_MORE: Sec[] = [
   ['automationen', 'clock', t('Automationen')],
   ['wissen', 'book', t('Wissen')],
-  ['laeufe', 'trend', t('Nutzung')],
   ['daten', 'folder', t('Daten')],
   ['benachrichtigungen', 'bell', t('Benachrichtigungen')],
   ['profil', 'user', t('Profil')],
   ['darstellung', 'sun', t('Darstellung')],
-  ...(inDesktop || inIOS ? [['desktop', inIOS ? 'phone' : 'laptop', inIOS ? t('iPhone-App') : t('Mac-App')] as Sec] : []),
   ...(!inIOS ? [['handy', 'phone', t('Handy verbinden')] as Sec] : []),
   ['claude', 'link', t('Claude verbinden')],
 ];
@@ -52,7 +56,8 @@ export const VW_WORDS: Record<string, string> = {
   wissen: t('Wissen Seiten Notizen Betrieb'),
   profil: t('Profil Name Profilbild Foto Passwort Abmelden Konto'),
   darstellung: t('Darstellung Sprache Deutsch Englisch Design hell dunkel Akzentfarbe Bewegung'),
-  desktop: t('App Server Autostart Symbol Menüleiste'),
+  desktop: t('App Computer Server Autostart Symbol Menüleiste'),
+  updates: t('Updates Version aktualisieren'),
   handy: t('Handy iPhone QR-Code App verbinden'),
   claude: t('Claude MCP Konnektor claude.ai Claude Code'),
   mitglieder: t('Mitglieder einladen Einladung Rollen Admin Team'),
@@ -67,7 +72,7 @@ export const VW_MOVED = new Set(['laeufe', 'automationen', 'wissen']);
 export const ARBEIT_IDS = new Set(['postfach', 'aufgaben', 'aktivitaet', 'freigaben']);
 /** Every section a #/arbeit/… address can show (narrow has no settings window, there the moved ones stay pages). */
 export const ARBEIT_PAGES = new Set([...ARBEIT_IDS, ...VW_MOVED]);
-export const VW_IDS = new Set([...VW_NAV.map((x) => x[0]), ...VW_MENU]);
+export const VW_IDS = new Set([...VW_NAV.map((x) => x[0]), ...VW_MORE.map((x) => x[0]), ...VW_MENU]);
 /** Opens a section: work as a page, everything else in the settings window. */
 export const vw = (sec: string) => go((ARBEIT_IDS.has(sec.split('/')[0]) ? 'arbeit/' : 'verwaltung/') + sec);
 
@@ -159,11 +164,12 @@ export function actionGroups(s: State, o: { agent?: AgentT; chats?: boolean } = 
     { id: 'freiraum', icon: 'shield', label: t('Berechtigungen'), sub: t('Freiraum: wie viel Agenten ohne dich dürfen'), run: () => vw('freiraum') },
     { id: 'mitglieder', icon: 'user', label: t('Teamkollegen einladen'), sub: t('Mitglieder: Menschen in dein Plush holen'), run: () => vw('mitglieder') },
     { id: 'benachrichtigungen', icon: 'bell', label: t('Benachrichtigungen'), sub: t('Browser, Telegram, Ruhezeiten'), run: () => vw('benachrichtigungen') },
-    { id: 'allgemein', icon: 'gear', label: t('Einstellungen'), sub: t('Allgemein, Firma, Teambild und Updates'), kbd: '⌘,', run: () => vw('allgemein') },
+    { id: 'allgemein', icon: 'gear', label: t('Einstellungen'), sub: t('Allgemein, Konto, Erscheinungsbild, Firma'), kbd: '⌘,', run: () => vw('allgemein') },
+    { id: 'updates', icon: 'refresh', label: t('Updates'), sub: t('Version prüfen und aktualisieren'), run: () => vw('updates') },
     { id: 'daten', icon: 'folder', label: t('Daten'), sub: t('Verbrauch, Speicher und Sicherung'), run: () => vw('daten') },
     { id: 'profil', icon: 'user', label: t('Profil'), sub: t('Name, Profilbild, Passwort'), run: () => vw('profil') },
     { id: 'darstellung', icon: 'sun', label: t('Darstellung'), sub: t('Sprache, Design, Akzentfarbe'), run: () => vw('darstellung') },
-    ...(inDesktop || inIOS ? [{ id: 'desktop', icon: inIOS ? 'phone' : 'laptop', label: inIOS ? t('iPhone-App') : t('Mac-App'), sub: t('Server und App-Einstellungen'), run: () => vw('desktop') }] : []),
+    ...(inDesktop || inIOS ? [{ id: 'desktop', icon: inIOS ? 'phone' : 'laptop', label: inIOS ? t('iPhone-App') : t('Computer'), sub: t('Server und App-Einstellungen'), run: () => vw('desktop') }] : []),
     ...(!inIOS ? [{ id: 'handy', icon: 'phone', label: t('Handy verbinden'), sub: t('QR-Code für die Plush-App'), run: () => vw('handy') }] : []),
     { id: 'claude', icon: 'link', label: t('Claude verbinden'), sub: t('Plush als Konnektor in Claude'), run: () => vw('claude') },
     { id: 'keys', icon: 'term', label: t('Tastenkürzel'), run: openKeys },

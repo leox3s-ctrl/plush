@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { UpdateBanner } from './update';
+import { UpdateBanner, UpdateCard } from './update';
 import { useStore, useOffline, call, ago, agoShort, clock, when, dur, cadence, everyOf, lastStarts, statusOf, currentStep, DAYS, type State, type AgentT, type MessageT, type ApprovalT, type RoutineT, type RunT, type Status, type ProviderT, type EndpointT, threadsOf, openAsks } from './api';
 import { ProviderLogo } from './provider-logo';
 import { Endpoints, type ClaudeMode, type ProviderStatusT } from './endpoints';
@@ -307,6 +307,7 @@ function VwPage({ s, sec, arg, onKeys }: { s: State; sec: string; arg?: string; 
     case 'mitglieder': return <Members s={s} />;
     case 'verbindungen': return <Connections s={s} focus={arg} />;
     case 'tresor': return <Vault s={s} />;
+    case 'updates': return <UpdateCard s={s} page />;
     default: return <Settings s={s} bare section={SET_SEC[sec] ?? 'team'} onKeys={onKeys} models={<Provider s={s} />} freiraum={<Freiraum s={s} />} />;
   }
 }
@@ -1057,7 +1058,8 @@ function Provider({ s }: { s: State }) {
         text: p.hasApiKey ? t('Prüf in der Anthropic Console, ob der Key noch gilt und Guthaben da ist.') : t('Einen Key legst du in der Anthropic Console an.'),
         act: t('Neuen Key eintragen'), run: () => openClaude('apikey') };
   return (
-    <div className="pv-embed">
+    <div className="pv-embed gen">
+      <h3 className="gen-k">{t('Verbindung')}</h3>
       <section className={'card pv-now s-' + state}>
         <div className="pv-now-row">
           <span className="grow pv-now-t">
@@ -1082,8 +1084,8 @@ function Provider({ s }: { s: State }) {
         )}
       </section>
       <Endpoints s={s} />
+      <h3 className="gen-k">{t('Standard-Modell')}</h3>
       <section className="card">
-        <h3>{t('Standard-Modell')}</h3>
         <div className="prow"><div className="prow-main static pv-default">
           <span className="grow"><b>{t('Modell')}</b><small>{t('Gilt für neue Agenten, Entwürfe und den Prüfer. Pro Agent änderbar.')}</small></span>
           <Select label={t('Standard-Modell')} value={shown} options={modelOpts(s, true)} onChange={(v) => set({ defaultModel: v })} />

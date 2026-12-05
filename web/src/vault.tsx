@@ -40,6 +40,7 @@ export function Vault({ s }: { s: State }) {
         {admin && list.length > 0 && <button className="btn" onClick={() => setF(blank())}><Icon n="plus" size={15} />{t('Neuer Eintrag')}</button>}
       </header>
       <AdminOnly s={s} what="den Tresor" />
+      <h3 className="gen-k">{t('Einträge')}</h3>
 
       {list.length ? (
         <div className="vault-list">

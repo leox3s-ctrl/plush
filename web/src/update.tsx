@@ -104,17 +104,17 @@ export function UpdateBanner({ s }: { s: State }) {
 const short = (v?: string) => (v ? v.slice(0, 7) : '–');
 const dayOf = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '');
 
-/** „Updates“ card in Einstellungen → Allgemein (web, Mac and iPhone app share this page). Self-hosted only, admins only. */
-export function UpdateCard({ s }: { s: State }) {
+/** „Updates“ in the settings window. Self-hosted only, admins only; otherwise a single quiet line. */
+export function UpdateCard({ s, page }: { s: State; page?: boolean }) {
   const { u, setU, running, step, problem, go, check, checking } = useUpdateRunner(s);
   const [copied, copy] = useCopy();
   const [autoBusy, setAutoBusy] = useState(false);
-  if (!u?.on) return null;
+  if (!u?.on) return page ? <p className="mut">{t('Updates gibt es nur, wenn Plush auf deinem eigenen Server läuft.')}</p> : null;
   const toggleAuto = () => { setAutoBusy(true); call<UpdateT>('POST', '/update/auto', { on: !u.auto }).then((r) => setU(r), () => {}).finally(() => setAutoBusy(false)); };
   const showCmd = !!u.available && (!u.canRun || !!problem) && !running;
   return (
     <section className="card upd-card">
-      <h3>{t('Updates')}</h3>
+      {!page && <h3>{t('Updates')}</h3>}
       <div className="prow"><div className="prow-main static">
         <span className="grow">
           <b>{running ? t('Plush wird aktualisiert.') : u.available ? t('Neue Version verfügbar') : t('Plush ist aktuell')}</b>

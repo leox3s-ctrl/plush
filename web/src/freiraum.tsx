@@ -36,9 +36,9 @@ export function Freiraum({ s }: { s: State }) {
   const crew = [...s.agents].sort((a, b) => Number(b.isChief) - Number(a.isChief));
 
   return (
-    <>
+    <div className="gen">
+      <h3 className="gen-k">{t('Für das ganze Team')}</h3>
       <section className="card">
-        <h3>{t('Für das ganze Team')}</h3>
         <AdminOnly s={s} what="den Freiraum" />
         <div className="fr-modes" role="radiogroup" aria-label={t('Freiraum des Teams')}>
           {MODES.map((m) => (
@@ -51,8 +51,8 @@ export function Freiraum({ s }: { s: State }) {
         <p className="faint small">{t('Die eigenen Daten von Plush (Schlüssel, Datenbank, andere Arbeitsordner) sind für Agenten in jedem Modus gesperrt.')}</p>
       </section>
 
+      <h3 className="gen-k">{t('Pro Agent')}</h3>
       <section className="card">
-        <h3>{t('Pro Agent')} <small className="faint">{t('Ohne eigene Wahl gilt der Freiraum des Teams.')}</small></h3>
         {!crew.length && <p className="faint small">{t('Noch keine Agenten im Team.')}</p>}
         <div className="fr-list">
           {crew.map((a) => (
@@ -65,9 +65,9 @@ export function Freiraum({ s }: { s: State }) {
         </div>
       </section>
 
-      {onAuto.length > 0 && (
+      {onAuto.length > 0 && (<>
+        <h3 className="gen-k">{t('Regeln für den Prüfer')}</h3>
         <section className="card">
-          <h3>{t('Regeln für den Prüfer')} <small className="faint">{t('gilt für {who}', { who: onAuto.length === s.agents.length ? t('alle Agenten') : onAuto.map((a) => a.name).join(', ') })}</small></h3>
           <div className="form flat">
             <label>{t('Was darf der Prüfer ohne dich freigeben?')}
               <textarea key={s.settings.rules} rows={4} defaultValue={s.settings.rules} readOnly={!admin} placeholder={t('z. B. Mails an Bestandskunden ja, Zahlungen nie')} onBlur={(e) => admin && saveRules(e.target.value)} />
@@ -75,7 +75,7 @@ export function Freiraum({ s }: { s: State }) {
           </div>
           <p className="faint small">{t('Was die Regeln nicht eindeutig abdecken, wartet im Postfach auf dich.')}</p>
         </section>
-      )}
-    </>
+      </>)}
+    </div>
   );
 }
