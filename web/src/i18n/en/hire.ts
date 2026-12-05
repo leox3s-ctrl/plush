@@ -2,6 +2,11 @@ import type { Dict } from "../core";
 
 /** English for web/src/hire.tsx. Key = German text exactly as in the code. */
 const en: Dict = {
+  'Neuer Bot': 'New bot',
+  'Name des Bots': 'Bot name',
+  'Zum Beispiel „YouTube-Skripte“ oder „Rechnungen“. Er stellt sich vor und fragt dich, wobei er helfen soll.': 'For example “YouTube scripts” or “Invoices”. It introduces itself and asks what it should help with.',
+  'Wird erstellt …': 'Creating …',
+  'Erstellen': 'Create',
   'Nur auf Zuruf': 'Only when asked',
   'Zeitplan': 'Schedule',
   'Werktags': 'Weekdays',

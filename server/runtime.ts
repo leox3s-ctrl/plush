@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { DATA, db, modelFor, parseRef, availableModels, save, emit, upsert, remove, log, uid, secrets, publicAgent, createRoutine, cadence, fixRoutine, mainThread, type Routine, type Thread, type Step, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message, type PlanStep, type Task } from './store.ts';
+import { DATA, db, modelFor, parseRef, availableModels, save, emit, upsert, remove, log, uid, secrets, publicAgent, createRoutine, cadence, fixRoutine, mainThread, type Routine, type Thread, type Step, type Agent, type Mode, type Approval, type Attachment, type Connector, type Run, type Message, type PlanStep, type Task, cleanLook } from './store.ts';
 import { notifyApproval, notifyDecision } from './notify.ts';
 import { agentCall } from './calls.ts';
 import { chatRunEnded, agentSend, telegramPeople } from './telegram.ts';
@@ -625,9 +625,11 @@ Antworte nur mit JSON: {"entscheidung":"freigeben"|"ablehnen"|"warten","antwort"
 }
 
 const COLORS = ['ember', 'violet', 'mint', 'sky', 'amber', 'rose', 'lime'];
+/** Every colour the figures know (FACE in web/src/ui.tsx); the creation dialog offers all of them. */
+const ALL_COLORS = [...COLORS, 'teal', 'clay', 'slate', 'sun'];
 export function createAgent(p: Partial<Agent>): Agent {
   const used = db.agents.map((a) => a.color);
-  const color = p.color && COLORS.includes(p.color) ? p.color : COLORS.find((c) => !used.includes(c)) ?? COLORS[db.agents.length % COLORS.length];
+  const color = p.color && ALL_COLORS.includes(p.color) ? p.color : COLORS.find((c) => !used.includes(c)) ?? COLORS[db.agents.length % COLORS.length];
   const want = String(p.box || db.settings.boxes[0] || 'Team').trim().slice(0, 40) || 'Team';
   // "vertrieb" from a hire proposal joins the existing team "Vertrieb" instead of opening a second one.
   const box = db.settings.boxes.find((b) => b.toLowerCase() === want.toLowerCase()) ?? want;
@@ -639,11 +641,26 @@ export function createAgent(p: Partial<Agent>): Agent {
     connectors: Array.isArray(p.connectors) ? p.connectors.filter((id) => db.connectors.some((c) => c.id === id)) : [], alwaysAllow: [],
     starters: (p.starters ?? []).slice(0, 3).map(String), createdAt: Date.now(),
   };
+  const look = cleanLook(p.look);
+  if (look) a.look = look;
   if (agentMailOn()) ensureMailName(a, false);
   upsert('agents', a);
-  post({ agentId: a.id, from: 'system', text: t('{name} ist eingestellt. Auftrag: {role}', { name: a.name, role: a.role }) });
+  post({ agentId: a.id, from: 'system', text: a.role ? t('{name} ist eingestellt. Auftrag: {role}', { name: a.name, role: a.role }) : t('{name} ist eingestellt.', { name: a.name }) });
   log('Team', t('stellt ein: {name} ({box})', { name: a.name, box: a.box }));
   return a;
+}
+
+/** Standing order for a figure that only has a name yet: find out the job in a short interview, then propose it. */
+export const welcomeInstructions = (name: string) => `Du bist neu im Team und heißt „${name}“. Deine genaue Aufgabe steht noch nicht fest. Finde in den ersten Nachrichten heraus, wobei der Mensch dich braucht: immer nur eine kurze Frage auf einmal, mit Antwortvorschlägen als letzte Zeile. Nach höchstens drei Fragen schlägst du mit update_agent für dich selbst eine Aufgabe (role, ein Satz) und eine Arbeitsanweisung (instructions, drei bis fünf Sätze in Du-Form) vor. Bekommst du vorher schon einen konkreten Auftrag, erledige ihn.`;
+
+/**
+ * A newly created figure says hello by itself: a short greeting and the first question with answer buttons,
+ * derived from its name. It runs as an ordinary (quiet) run so the question stays in its session and the
+ * answer that follows makes sense to it.
+ */
+export function welcome(a: Agent) {
+  const en = currentLang() === 'en';
+  startRun(a.id, `[Plush: Der Mensch hat dich gerade angelegt und dir nur den Namen „${a.name}“ gegeben. Begrüß ihn in ein, zwei Sätzen (ein passendes Emoji ist in Ordnung) und sag, wobei du ihm deinem Namen nach helfen kannst. Stell dann genau eine Frage, die herausfindet, was er genau braucht, als eigenen letzten Absatz, der mit einem Fragezeichen endet. Schreib danach als allerletzte Zeile drei naheliegende Antworten: [[Antworten: … | … | …]]. Nutze keine Werkzeuge.${en ? ' Schreib auf Englisch.' : ''}]`, { trigger: 'chat', quiet: true });
 }
 
 function teamTools(agent: Agent, run: Run, depth: number, signal: AbortSignal) {
@@ -1062,7 +1079,7 @@ const TZ = process.env.TZ || 'Europe/Berlin';
 /** Date and time for the model; in the message instead of the system prompt so the prompt cache holds. */
 const stamp = () => `[Jetzt: ${new Date().toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ })} Uhr, ${TZ}]`;
 
-export function startRun(agentId: string, prompt: string, o: { trigger: Run['trigger']; by?: string; depth?: number; parentRunId?: string; files?: string[]; threadId?: string; queue?: boolean; tgMsg?: number; skipIf?: () => boolean; voice?: { path: string; ms: number }; context?: string; attach?: Attachment[]; reportTo?: string; reply?: Message['reply'] }): Run | null {
+export function startRun(agentId: string, prompt: string, o: { trigger: Run['trigger']; by?: string; depth?: number; parentRunId?: string; files?: string[]; threadId?: string; queue?: boolean; tgMsg?: number; skipIf?: () => boolean; voice?: { path: string; ms: number }; context?: string; attach?: Attachment[]; reportTo?: string; reply?: Message['reply']; quiet?: boolean }): Run | null {
   const agent = db.agents.find((a) => a.id === agentId);
   if (!agent) return null;
   const files = o.files ?? [];
@@ -1079,8 +1096,9 @@ export function startRun(agentId: string, prompt: string, o: { trigger: Run['tri
     const run: Run = { id: uid('r_'), agentId, threadId: thread.id, trigger: o.trigger, title: short(prompt, 90), status: 'running', startedAt: Date.now(), steps: [], ...(o.parentRunId ? { parentRunId: o.parentRunId } : {}), ...(o.tgMsg ? { tgMsg: o.tgMsg } : {}), ...(o.reportTo ? { reportTo: o.reportTo } : {}) };
     upsert('runs', run);
     // A group turn's prompt is Plush talking to the agent; the group shows the conversation itself.
-    if (o.trigger !== 'group') post({ agentId, threadId: thread.id, from: o.trigger === 'chat' ? 'user' : 'handoff', by: o.by, text: prompt, runId: run.id, ...(attachments.length ? { attachments } : {}), ...(o.reply ? { reply: { ...o.reply, text: short(o.reply.text, 280) } } : {}) });
-    if (o.trigger === 'chat') log(o.by ?? 'Du', t('Auftrag an {name}: {text}', { name: agent.name, text: short(prompt, 120) }));
+    // quiet: Plush itself gives the order (welcome of a new figure); the chat shows only the answer.
+    if (o.trigger !== 'group' && !o.quiet) post({ agentId, threadId: thread.id, from: o.trigger === 'chat' ? 'user' : 'handoff', by: o.by, text: prompt, runId: run.id, ...(attachments.length ? { attachments } : {}), ...(o.reply ? { reply: { ...o.reply, text: short(o.reply.text, 280) } } : {}) });
+    if (o.trigger === 'chat' && !o.quiet) log(o.by ?? 'Du', t('Auftrag an {name}: {text}', { name: agent.name, text: short(prompt, 120) }));
     void exec(agent, run, `${stamp()}\n${full}`, o.depth ?? 0, thread);
     return run;
   };

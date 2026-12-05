@@ -155,3 +155,35 @@
 .ap-log .hd-tpl { color: var(--mut); }
 .ap .hd-compose { position: relative; z-index: 3; }
 .ap .hd-pop { background: linear-gradient(var(--card), var(--card)), var(--bg); }
+
+/* ---------- new figure, slim: figure, name, shape and colour, one button (hire.tsx) ---------- */
+.hs { position: relative; width: min(420px, 100%); max-height: calc(100vh - 56px); overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 24px 22px; text-align: center;
+  background: var(--g-bg, var(--bg)); color: var(--g-text, var(--fg)); border: 1px solid var(--g-line, var(--line2)); border-radius: 16px;
+  box-shadow: var(--g-shadow, var(--shadow-pop)); animation: hd-in 0.24s var(--ease); }
+.hs-x { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: var(--g-mut, var(--mut)); }
+.hs-x:hover { background: var(--g-hover, var(--hover)); color: var(--g-text, var(--fg)); }
+.hs-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--g-text2, var(--fg2)); }
+.hs-figure { display: grid; place-items: center; width: 120px; height: 116px; animation: hd-pop 0.4s var(--ease); }
+.hs-figure.done .bot { animation: hd-hop 0.6s var(--ease); }
+.hs-name { width: 100%; height: 46px; padding: 0 14px; border-radius: 12px; text-align: center; font-size: 18px; font-weight: 600; letter-spacing: -0.01em;
+  background: var(--g-surf, var(--card)); border: 1px solid var(--g-line, var(--line2)); color: var(--g-text, var(--fg)); box-shadow: none; outline: none; transition: border-color 0.12s; }
+.hs-name::placeholder { color: var(--g-faint, var(--dim)); font-weight: 500; }
+.hs-name:focus { border-color: var(--g-line2, var(--signal)); }
+.hs-hint { margin-top: -6px; font-size: 12.5px; line-height: 1.45; color: var(--g-mut, var(--mut)); max-width: 320px; }
+.hs-pick { width: 100%; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 14px; background: var(--g-surf, var(--card)); border: 1px solid var(--g-line, var(--line2)); }
+.hs-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; justify-items: center; }
+.hs-row.dots { grid-template-columns: repeat(10, 1fr); padding-top: 10px; border-top: 1px solid var(--g-line, var(--line2)); }
+.hs-shape { width: 44px; height: 40px; display: grid; place-items: center; border-radius: 10px; opacity: 0.55; transition: opacity 0.12s, background 0.12s, transform 0.12s; }
+.hs-shape:hover { opacity: 1; background: var(--g-hover, var(--hover)); }
+.hs-shape.on { opacity: 1; background: var(--g-surf2, var(--hover)); }
+.hs-shape:active { transform: scale(0.94); }
+.hs-dot { width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 2px var(--g-surf, var(--card)); transition: transform 0.12s, box-shadow 0.12s; }
+.hs-dot:hover { transform: scale(1.1); }
+.hs-dot.on { box-shadow: 0 0 0 2px var(--g-surf, var(--card)), 0 0 0 4px var(--g-text, var(--fg)); }
+.hs-go { width: 100%; height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; font-size: 14px; font-weight: 600;
+  background: var(--g-text, var(--fg)); color: var(--g-bg, var(--bg)); transition: opacity 0.12s, transform 0.12s; }
+.hs-go:disabled { opacity: 0.35; cursor: default; }
+.hs-go:active:not(:disabled) { transform: translateY(1px); }
+.hs-go .spin { border-color: color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; }
+@media (max-width: 480px) { .hs { padding: 20px 16px; } .hs-row.dots { grid-template-columns: repeat(5, 1fr); row-gap: 10px; } }

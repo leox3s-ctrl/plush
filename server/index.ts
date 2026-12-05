@@ -15,7 +15,7 @@ import { HTTPException } from 'hono/http-exception';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { db, save, emit, upsert, remove, log, uid, subscribe, secrets, saveSecrets, tail, publicAgent, publicThread, mainThread, threadOf, MODELS, PROVIDERS, modelRef, type Endpoint, createRoutine, fixRoutine, appendNote, HHMM, DATA, isMode, MODE_LABEL, actor, isAdmin, me, cleanLook, localizeSeed, type Mode, type Routine, type Page, type Connector, type Member } from './store.ts';
-import { startRun, stopRun, instruct, decide, createAgent, liveText, isBusy, quick, parseJson, providerStatus, testProvider, recover, workspaceOf, appHooks, taskBrief } from './runtime.ts';
+import { startRun, stopRun, instruct, decide, createAgent, welcome, welcomeInstructions, liveText, isBusy, quick, parseJson, providerStatus, testProvider, recover, workspaceOf, appHooks, taskBrief } from './runtime.ts';
 import { syncTelegram, testTelegram, findTelegramChat, telegramConflict, onTelegramConflict, tokenOk } from './notify.ts';
 import { createLink, setLinkAgent, unlink, ensureCommands, forgetAgentInTelegram } from './telegram.ts';
 import { createEntry, updateEntry, deleteEntry, forgetAgent } from './vault.ts';
@@ -140,7 +140,12 @@ api.post('/agents', async (c) => {
   if (!b || typeof b !== 'object') return c.json({ error: tr('Ungültige Anfrage.') }, 400);
   // Free rein, tools and connections are admin decisions, same as in PATCH: members get createAgent's defaults.
   if (!isAdmin()) for (const k of ['connectors', 'tools', 'mode', 'alwaysAllow']) delete b[k];
-  return c.json(publicAgent(createAgent(b)));
+  // welcome: only a name was given. The figure gets a standing order to find out its job and says hello by itself.
+  const greet = b.welcome === true && !String(b.instructions ?? '').trim() && !String(b.role ?? '').trim();
+  if (greet) b.instructions = welcomeInstructions(String(b.name ?? '').trim().slice(0, 40) || tr('Neuer Agent'));
+  const a = createAgent(b);
+  if (greet) welcome(a);
+  return c.json(publicAgent(a));
 });
 api.patch('/agents/:id', async (c) => {
   const a = db.agents.find((x) => x.id === c.req.param('id'));

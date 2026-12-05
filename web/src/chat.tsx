@@ -21,9 +21,20 @@ const REPLY = /\n?[ \t]*\[\[Antworten:\s*([^\]]+)\]\]\s*$/;
 /** Agents may end with [[Antworten: A | B]]; the UI turns that into buttons. */
 export function splitReplies(t: string) {
   const m = t.match(REPLY);
-  if (m) return { text: t.slice(0, m.index).trimEnd(), options: m[1].split('|').map((x) => x.trim()).filter(Boolean).slice(0, 3) };
-  return { text: t, options: offered(t) };
+  if (m) return { text: t.slice(0, m.index).trimEnd(), options: m[1].split('|').map((x) => x.trim()).filter(Boolean).slice(0, 3), marked: true };
+  return { text: t, options: offered(t), marked: false };
 }
+/** A message that ends in a question (own paragraph or last sentence) with answer buttons: the question goes on a card. */
+function askOf(t: string): { lead: string; question: string } | null {
+  const paras = t.trim().split(/\n\s*\n/);
+  const last = paras.pop()!.trim();
+  if (!/\?\**\s*$/.test(last) || last.length > 220 || /^\s*(?:[-*•]|\d+[.)])\s/m.test(last) || last.includes('\n')) return null;
+  const split = last.match(/^([\s\S]*?[.!:…])\s+([^.!?:…]+\?)\**\s*$/);
+  const lead = [...paras, ...(split ? [split[1]] : [])].join('\n\n').trim();
+  const question = (split ? split[2] : last).replace(/^\*\*|\*\*$/g, '').trim();
+  return { lead, question };
+}
+const LETTERS = 'ABCD';
 /** Fallback: a closing question followed by 2–3 short list items ("Wie geht es weiter? 1. **Überarbeiten:** …") becomes buttons too. */
 function offered(t: string): string[] {
   const lines = t.trimEnd().split('\n');
@@ -838,7 +849,8 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
       );
     }
     const r = runOf(m.runId);
-    const { text, options } = splitReplies(m.text ?? '');
+    const { text, options, marked } = splitReplies(m.text ?? '');
+    const ask = marked && options.length ? askOf(text) : null;
     const fs = fileRefs(m);
     const children = kids(m.runId);
     const isLast = m === lastAgent && !busy && !openAp.length;
@@ -847,12 +859,13 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
         {text && <SwipeIc />}
         {/* 1:1 chat: the agent is already named above the chat, so no name or time per message. */}
         <StepLines s={s} m={m} r={r} />
-        {text && <div className="bub"><Md text={text} /></div>}
+        {(ask ? ask.lead : text) && <div className="bub"><Md text={ask ? ask.lead : text} /></div>}
+        {ask && <AskCard question={ask.question} options={options} live={isLast} busy={agentBusy} chosen={msgs[msgs.indexOf(m) + 1]?.from === 'user' ? msgs[msgs.indexOf(m) + 1].text : undefined} pick={(o) => send(o)} other={() => composer.current?.focus()} />}
         {fs.length > 0 && <div className="files">{fs.map((f) => <FileCard key={f.path} f={f} open={setPreview} note={fileNote(m.steps, f.path)} />)}</div>}
         <ActionCards s={s} m={{ ...m, steps: [] }} handoffs={!children.length} />
         <ConnectCards s={s} agent={agent} atts={m.attachments} last={isLast} busy={agentBusy} send={send} />
         <TeamBlock s={s} runs={children} />
-        {isLast && options.length > 0 && <div className="replies">{options.map((o) => <button key={o} className="chip reply" disabled={agentBusy} title={agentBusy ? t('Erst wenn {name} fertig ist', { name: agent.name }) : undefined} onClick={() => send(o)}>{o}</button>)}</div>}
+        {!ask && isLast && options.length > 0 && <div className="replies">{options.map((o) => <button key={o} className="chip reply" disabled={agentBusy} title={agentBusy ? t('Erst wenn {name} fertig ist', { name: agent.name }) : undefined} onClick={() => send(o)}>{o}</button>)}</div>}
         <span className="meta">{text ? <>{replyBtn(m)}<CopyBtn text={text} /></> : null}{r && !m.steps?.length ? <a href={'#/runs/' + r.id}>{t('Lauf ansehen')}</a> : null}</span>
       </div>
     );
@@ -870,8 +883,6 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
         <div className="msgs-in">
           {!msgs.length && !busy && (
             <div className="empty"><BotLink agent={agent} size={120} /><h2>{agent.name}</h2><p>{agent.role}</p><p className="mut">{t('Gib den ersten Auftrag. {name} arbeitet selbstständig und fragt, bevor etwas nach außen geht. Mit @ holst du Kollegen dazu.', { name: agent.name })}</p>
-              {agent.starters.length > 0 && <div className="starters empty-starters">{agent.starters.map((t, i) => (
-                <button key={t} className="chip" style={{ '--i': i } as React.CSSProperties} onClick={() => (t.includes('…') ? composer.current?.fill(t.replace(/…\s*$/, '')) : composer.current?.send(t))}>{t}</button>))}</div>}
             </div>
           )}
           {win.hidden > 0 && <button className="msgs-more" onClick={win.more}>{t('Ältere Nachrichten ({n})', { n: win.hidden })}</button>}
@@ -908,5 +919,21 @@ export function Chat({ s, agent, threadId, g2 }: { s: State; agent: AgentT; thre
         : <Composer s={s} agent={agent} busy={agentBusy} elsewhere={elsewhere?.title} waits={busy && openAp.length > 0} api={composer} onSend={send} reply={reply} clearReply={() => setReply(null)} />}
       {preview && <FilePreview f={preview} close={() => setPreview(null)} />}
     </>
+  );
+}
+
+/** The question of a message as a card: lettered answers, the last row lets you write your own. */
+function AskCard({ question, options, live, busy, chosen, pick, other }: { question: string; options: string[]; live: boolean; busy: boolean; chosen?: string; pick: (o: string) => void; other: () => void }) {
+  const done = !live && !!chosen;
+  return (
+    <div className={'askcard' + (live ? '' : ' past')}>
+      <b className="askcard-q">{question}</b>
+      <div className="askcard-opts">
+        {options.map((o, i) => (
+          <button key={o} className={'askcard-opt' + (done && chosen === o ? ' on' : '')} disabled={!live || busy} onClick={() => pick(o)}><kbd>{LETTERS[i]}</kbd><span>{o}</span></button>
+        ))}
+        {live && <button className="askcard-opt other" disabled={busy} onClick={other}><kbd>{LETTERS[options.length]}</kbd><span>{t('Etwas anderes')}</span></button>}
+      </div>
+    </div>
   );
 }

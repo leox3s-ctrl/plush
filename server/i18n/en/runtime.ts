@@ -76,6 +76,7 @@ const en: Dict = {
   'lässt liegen: {title}': 'leaves it for you: {title}',
   'Neuer Agent': 'New agent',
   '{name} ist eingestellt. Auftrag: {role}': '{name} is hired. Job: {role}',
+  '{name} ist eingestellt.': '{name} is hired.',
   'stellt ein: {name} ({box})': 'hires: {name} ({box})',
   'übergibt an {name}: {task}': 'hands off to {name}: {task}',
   '[Teil der Aufgabe „{goal}“ von {name}. Dein Ergebnis geht automatisch an {name} zurück; übergib es nicht selbst zurück.]': '[Part of the task "{goal}" from {name}. Your result goes back to {name} automatically; don\'t hand it back yourself.]',

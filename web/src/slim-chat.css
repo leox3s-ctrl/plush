@@ -103,3 +103,20 @@
 :root.g2 .g2-composer.slim .rec-bar { padding: 2px; }
 :root.g2 .g2-oic.g2-slash { font: 600 15px var(--ui); color: var(--g-mut); }
 :root.g2 .g2-composer.slim .g2-trace rect { stroke-width: 1.4; }
+
+/* ---------------- Question card: a closing question with answers (chat.tsx AskCard) ---------------- */
+.askcard { width: 100%; max-width: min(100%, 620px); display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 10px;
+  border-radius: 16px; background: var(--g-surf2, var(--card)); color: var(--g-text, var(--fg)); }
+.askcard-q { font-size: 15px; font-weight: 600; line-height: 1.45; padding: 0 2px; }
+.askcard-opts { display: flex; flex-direction: column; gap: 2px; }
+.askcard-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 6px 4px; border-radius: 10px; text-align: left;
+  font-size: 15px; color: var(--g-text, var(--fg)); transition: background 0.12s; }
+.askcard-opt kbd { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; border: 0; font: 600 12px/1 inherit;
+  background: var(--g-surf3, var(--hover)); color: var(--g-mut, var(--mut)); }
+.askcard-opt:hover:not(:disabled) { background: var(--g-hover, var(--hover)); }
+.askcard-opt:hover:not(:disabled) kbd { color: var(--g-text, var(--fg)); }
+.askcard-opt:disabled { cursor: default; }
+.askcard-opt.other span { color: var(--g-faint, var(--dim)); }
+.askcard.past .askcard-opt { color: var(--g-mut, var(--mut)); }
+.askcard.past .askcard-opt.on { color: var(--g-text, var(--fg)); }
+.askcard.past .askcard-opt.on kbd { background: var(--g-text, var(--fg)); color: var(--g-bg, var(--bg)); }
