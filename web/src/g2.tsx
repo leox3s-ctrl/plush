@@ -1,11 +1,11 @@
-import { Fragment, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { call, openAsks, when, threadsOf, threadOf, type State, type AgentT, type GroupT, type ThreadT, type MessageT } from './api';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { call, openAsks, threadsOf, threadOf, type State, type AgentT, type GroupT, type ThreadT, type MessageT } from './api';
 import { Bot, Icon, SearchField, matches } from './ui';
-import { go, act, useSeen, unreadOf, hasPanelView } from './bus';
+import { go, act, useSeen, unreadOf, takePanelView } from './bus';
 import { usePrefs } from './prefs';
-import { Chat, type ComposerApi } from './chat';
+import { Chat, FilePreview, type ComposerApi, type FileRef } from './chat';
 import { G2Composer } from './g2-composer';
-import { AgentPanel } from './agent-setup';
+import { AgentSettings, secOfView, type AgentSec } from './agent-settings';
 import { rememberThread, agentPath, startThread } from './threads';
 import { GroupView, GroupSheet, Stack } from './groups';
 import { Face, useMe } from './members';
@@ -13,7 +13,7 @@ import { lookOf, shortRole, type Look } from './shell';
 import { softDelete, usePending } from './softdel';
 import { useUpdateDot } from './update';
 import { authEnabled, signOut } from './auth';
-import { t, tn } from './i18n';
+import { t, tn, locale } from './i18n';
 import { VW, VW_MORE, VW_EXTRA, VW_WORDS, actionGroups, filterGroups, flat, ActionList, toggleTheme, isLight, vw, type Act } from './g2-actions';
 
 // noVNC only loads when someone opens an agent's computer.
@@ -217,15 +217,22 @@ function ThreadPop({ s, agent, current, close, details }: { s: State; agent: Age
 }
 
 type Pc = 'none' | 'stopped' | 'running' | 'unavailable' | 'starting';
+type FileT = { path: string; size: number; mtime: number };
+const SUGG_KEY = 'tw-drawer-suggestions-hidden';
+const suggHidden = () => { try { return localStorage.getItem(SUGG_KEY) === '1'; } catch { return false; } };
+/** Short date for a file row: time today, otherwise day and month (and year if not this year). */
+const dayOf = (ts: number) => {
+  const d = new Date(ts), n = new Date();
+  if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleDateString(locale, d.getFullYear() === n.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+};
+const sizeOf = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024)).toLocaleString(locale)} KB` : `${(n / 1024 / 1024).toLocaleString(locale, { maximumFractionDigits: 1 })} MB`);
 
-/** Drawer on the right: overview (activity) or the full settings (AgentPanel). */
-function AgentDrawer({ s, agent, close, fill, screenPath }: { s: State; agent: AgentT; close: () => void; fill: (x: string) => boolean; screenPath: string }) {
-  // A sub-view requested from elsewhere (e.g. „Verbindungen ansehen“ in the chat) opens the settings right away.
-  const [mode, setMode] = useState<'over' | 'set'>(() => (hasPanelView(agent.id) ? 'set' : 'over'));
-  useEffect(() => {
-    const f = (e: Event) => { if ((e as CustomEvent).detail?.id === agent.id) setMode('set'); };
-    addEventListener('tw-panel-view', f); return () => removeEventListener('tw-panel-view', f);
-  }, [agent.id]);
+/** Drawer on the right: activity (suggestions, computer) or the library (files in the work folder). Settings open as a window (gear). */
+function AgentDrawer({ s, agent, close, fill, screenPath, settings }: { s: State; agent: AgentT; close: () => void; fill: (x: string) => boolean; screenPath: string; settings: () => void }) {
+  const [tab, setTab] = useState<'act' | 'lib'>('act');
+  const [hide, setHide] = useState(suggHidden);
+  const hideSugg = () => { setHide(true); try { localStorage.setItem(SUGG_KEY, '1'); } catch { /* private mode */ } };
   const computer = agent.tools.includes('computer');
   const [pc, setPc] = useState<Pc | null>(null);
   useEffect(() => {
@@ -234,58 +241,78 @@ function AgentDrawer({ s, agent, close, fill, screenPath }: { s: State; agent: A
     call<{ state: Pc }>('GET', `/agents/${agent.id}/computer`).then((r) => live && setPc(r.state)).catch(() => live && setPc('unavailable'));
     return () => { live = false; };
   }, [agent.id, computer]);
-  const PC: Record<Pc, string> = { running: t('läuft'), starting: t('startet …'), stopped: t('aus'), none: t('aus'), unavailable: t('nicht erreichbar') };
-  const runs = s.runs.filter((r) => r.agentId === agent.id && !r.parentRunId).sort((a, b) => b.startedAt - a.startedAt).slice(0, 5);
+  const PC: Record<Pc, string> = { running: t('Läuft'), starting: t('Startet …'), stopped: t('Schläft'), none: t('Schläft'), unavailable: t('Nicht erreichbar') };
+  // Library: loaded each time the tab opens, so new files show up.
+  const [files, setFiles] = useState<FileT[] | null>(null);
+  const [err, setErr] = useState('');
+  const [open, setOpen] = useState<FileRef | null>(null);
+  useEffect(() => {
+    if (tab !== 'lib') return;
+    let live = true;
+    setErr('');
+    call<{ files: FileT[] }>('GET', `/agents/${agent.id}/files`).then((r) => live && setFiles(r.files), (e) => live && setErr((e as Error).message));
+    return () => { live = false; };
+  }, [tab, agent.id]);
   const look = lookOf(s, agent);
   return (
     <aside className="sl-dr" aria-label={t('Details zu {name}', { name: agent.name })}>
       <div className="sl-dr-top">
-        <button className={'sl-rb' + (mode === 'set' ? ' on' : '')} onClick={() => setMode(mode === 'set' ? 'over' : 'set')} title={t('Einstellungen')} aria-label={t('Einstellungen von {name}', { name: agent.name })} aria-pressed={mode === 'set'}><Icon n="gear" size={16} /></button>
+        <button className="sl-rb" onClick={settings} title={t('Einstellungen')} aria-label={t('Einstellungen von {name}', { name: agent.name })}><Icon n="gear" size={16} /></button>
         <span className="grow" />
         <button className="sl-rb" onClick={close} title={t('Schließen')} aria-label={t('Details schließen')}><Icon n="x" size={16} /></button>
       </div>
-      {mode === 'over' && (
-        <header className="sl-dr-hero">
-          <Bot color={agent.color} seed={agent.id} size={84} status={look === 'running' || look === 'waiting' ? look : 'idle'} />
-          <b>{agent.name}</b>
-          <small>{shortRole(agent)}</small>
-        </header>
-      )}
+      <header className="sl-dr-hero">
+        <Bot color={agent.color} seed={agent.id} size={84} status={look === 'running' || look === 'waiting' ? look : 'idle'} />
+        <b>{agent.name}</b>
+      </header>
       <div className="sl-seg" role="tablist" aria-label={t('Ansicht')}>
-        <button role="tab" aria-selected={mode === 'over'} className={mode === 'over' ? 'on' : ''} onClick={() => setMode('over')}>{t('Aktivität')}</button>
-        <button role="tab" aria-selected={mode === 'set'} className={mode === 'set' ? 'on' : ''} onClick={() => setMode('set')}>{t('Einstellungen')}</button>
+        <button role="tab" aria-selected={tab === 'act'} className={tab === 'act' ? 'on' : ''} onClick={() => setTab('act')}>{t('Aktivität')}</button>
+        <button role="tab" aria-selected={tab === 'lib'} className={tab === 'lib' ? 'on' : ''} onClick={() => setTab('lib')}>{t('Bibliothek')}</button>
       </div>
-      {mode === 'set' ? <div className="sl-dr-set"><AgentPanel s={s} agent={agent} close={close} /></div> : (
+      {tab === 'act' ? (
         <div className="sl-dr-body">
-          <section>
-            <h3>{t('Vorschläge')}</h3>
-            <div className="sl-card">
-              <button className="sl-crow" onClick={() => { if (!fill(t('Richte eine Automation ein: '))) vw('automationen'); }}><Icon n="clock" size={15} /><span className="grow">{t('Automation erstellen')}</span><Icon n="chev" size={14} /></button>
-              <button className="sl-crow" onClick={() => startThread(s, agent.id)}><Icon n="chat" size={15} /><span className="grow">{t('Neues Gespräch')}</span><Icon n="chev" size={14} /></button>
-            </div>
-          </section>
-          {computer && (
+          {!hide && (
             <section>
-              <h3>{t('Computer')}</h3>
+              <div className="sl-dr-h"><h3>{t('Vorschläge')}</h3><button className="sl-quiet" onClick={hideSugg}>{t('Ausblenden')}</button></div>
               <div className="sl-card">
-                <button className="sl-crow" onClick={() => go(screenPath)}><Icon n="laptop" size={15} /><span className="grow">{t('Computer von {name}', { name: agent.name })}</span><small className={pc === 'running' ? 'on' : ''}>{pc ? PC[pc] : t('Öffnen')}</small><Icon n="chev" size={14} /></button>
+                <button className="sl-crow" onClick={() => { if (!fill(t('Richte eine Automation ein: '))) vw('automationen'); }}><Icon n="clock" size={15} /><span className="grow">{t('Routine erstellen')}</span><Icon n="chev" size={14} /></button>
+                <button className="sl-crow" onClick={() => startThread(s, agent.id)}><Icon n="cal" size={15} /><span className="grow">{t('Neues Gespräch')}</span><Icon n="chev" size={14} /></button>
               </div>
             </section>
           )}
-          <section>
-            <h3>{t('Zuletzt')}</h3>
-            {runs.length ? (
+          {computer && (
+            <section>
+              <div className="sl-dr-h"><h3>{t('Computer')}</h3></div>
               <div className="sl-card">
-                {runs.map((r) => (
-                  <button key={r.id} className="sl-crow" onClick={() => vw('laeufe/' + r.id)} title={r.title}>
-                    <i className={'sl-rst ' + r.status} aria-hidden="true" /><span className="grow">{r.title || t('Lauf')}</span><small>{when(r.startedAt)}</small>
-                  </button>
-                ))}
+                <button className="sl-crow sl-crow2" onClick={() => go(screenPath)}>
+                  <span className="grow"><b>{t('Computer von {name}', { name: agent.name })}</b><small className={pc === 'running' ? 'on' : ''}>{pc ? PC[pc] : t('Öffnen')}</small></span>
+                  <span className={'sl-thumb' + (pc === 'running' ? ' on' : '')} aria-hidden="true"><Bot color={agent.color} seed={agent.id} size={22} status="idle" /></span>
+                </button>
               </div>
-            ) : <p className="sl-none">{t('Noch nichts gelaufen.')}</p>}
-          </section>
+            </section>
+          )}
+          {hide && <button className="sl-quiet sl-unhide" onClick={() => { setHide(false); try { localStorage.removeItem(SUGG_KEY); } catch { /* private mode */ } }}>{t('Vorschläge einblenden')}</button>}
+        </div>
+      ) : (
+        <div className="sl-dr-body">
+          {err ? <div className="sl-card sl-plain">{err}</div>
+            : !files ? <p className="sl-none">{t('Lädt …')}</p>
+              : !files.length ? <div className="sl-card sl-plain">{t('Noch keine Dateien. Was {name} anlegt, erscheint hier.', { name: agent.name })}</div>
+                : (
+                  <div className="sl-card">
+                    {files.map((f) => {
+                      const name = f.path.split('/').pop() || f.path;
+                      return (
+                        <button key={f.path} className="sl-crow" title={f.path} onClick={() => setOpen({ agentId: agent.id, path: f.path, name })}>
+                          <Icon n="file" size={15} /><span className="grow">{name}</span><small>{sizeOf(f.size)} · {dayOf(f.mtime)}</small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
         </div>
       )}
+      {open && <FilePreview f={open} close={() => setOpen(null)} />}
     </aside>
   );
 }
@@ -310,6 +337,16 @@ export function G2AgentView({ s, agent, rest }: { s: State; agent: AgentT; rest:
   const composer = useRef<RefObject<ComposerApi | null> | null>(null);
   const fill = (x: string) => { const c = composer.current?.current; if (screen || !c) return false; c.fill(x); return true; };
   const look = lookOf(s, agent);
+  // Settings window of this agent (gear in the drawer). Sub-views requested from elsewhere (openPanelView, e.g.
+  // „Verbindungen ansehen“ in the chat) open it on the matching section; automations live in the team settings.
+  const [setSec, setSetSec] = useState<AgentSec | null>(null);
+  useEffect(() => {
+    const open = (v: string | null) => { if (!v) return; const x = secOfView(v); if (x === 'routines') vw('automationen'); else setSetSec(x); };
+    open(takePanelView(agent.id));
+    const f = (e: Event) => { if ((e as CustomEvent).detail?.id === agent.id) open(takePanelView(agent.id)); };
+    addEventListener('tw-panel-view', f); return () => removeEventListener('tw-panel-view', f);
+  }, [agent.id]);
+  const closeSettings = useCallback(() => setSetSec(null), []);
   return (
     <div className="g2-view">
       <div className="g2-col-main sl-col">
@@ -331,7 +368,8 @@ export function G2AgentView({ s, agent, rest }: { s: State; agent: AgentT; rest:
         {screen ? <div className="g2-screen"><Suspense fallback={null}><Screen s={s} agent={agent} /></Suspense></div>
           : <div className={`g2-chatbox c-${agent.isChief ? 'chief' : agent.color}`}><Chat s={s} agent={agent} threadId={th.id} key={th.id} g2={(c) => { composer.current = c.api; return <G2Composer s={s} agent={agent} mode="chat" {...c} />; }} /></div>}
       </div>
-      {panel && <div className="g2-drawer sl-drawer"><AgentDrawer s={s} agent={agent} close={togglePanel} fill={fill} screenPath={screenPath + '/setup'} key={agent.id} /></div>}
+      {panel && <div className="g2-drawer sl-drawer"><AgentDrawer s={s} agent={agent} close={togglePanel} fill={fill} screenPath={screenPath + '/setup'} settings={() => setSetSec('allgemein')} key={agent.id} /></div>}
+      {setSec && <AgentSettings s={s} agent={agent} sec={setSec} setSec={setSetSec} close={closeSettings} />}
     </div>
   );
 }

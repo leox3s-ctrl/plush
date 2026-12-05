@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import './slim-settings.css';
 import { openAsks, statusOf, threadsOf, threadOf, type State, type AgentT } from './api';
 import { Bot, Icon } from './ui';
-import { go } from './bus';
+import { go, openPanelView } from './bus';
 import { setPrefs } from './prefs';
 import { openTask } from './task';
 import { restartSetup } from './onboarding';
@@ -144,7 +144,7 @@ export function actionGroups(s: State, o: { agent?: AgentT; chats?: boolean } = 
   out.push({ title: t('Team'), items: [
     { id: 'hire', icon: 'plus', label: t('Agent einstellen'), sub: t('Aus einer Vorlage oder als eigene Stelle'), run: () => go('hire') },
     { id: 'group', icon: 'chat', label: t('Gruppenchat starten'), sub: t('Agenten mit Rollen miteinander reden lassen'), run: () => go('g/new') },
-    ...(a ? [{ id: 'agent', icon: 'user', label: t('{name} ansehen und bearbeiten', { name: a.name }), sub: t('Werkzeuge, Freiraum, Modell, E-Mail, Tresor'), run: () => go(`a/${a.id}/setup`) }] : []),
+    ...(a ? [{ id: 'agent', icon: 'user', label: t('{name} ansehen und bearbeiten', { name: a.name }), sub: t('Werkzeuge, Freiraum, Modell, E-Mail, Tresor'), run: () => { go(`a/${a.id}/setup`); openPanelView(a.id, 'main'); } }] : []),
     ...screens.map((x) => ({ id: 'scr:' + x.id, icon: 'laptop', label: t('Rechner von {name}', { name: x.name }), sub: t('Live zusehen oder eingreifen'), run: () => go(`a/${x.id}/screen`) })),
     { id: 'setup', icon: 'shuffle', label: t('Einrichtung wiederholen'), sub: t('Business, Vorschläge und Einstellungen'), run: () => restartSetup(s) },
   ] });

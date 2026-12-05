@@ -42,7 +42,7 @@ export function Toggle({ on, title, sub, onClick, disabled, children, icon }: { 
     </div>
   );
 }
-const Row = ({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) => (
+export const Row = ({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) => (
   <div className="prow"><div className="prow-main static"><span className="grow"><b>{title}</b>{sub && <small>{sub}</small>}</span>{children}</div></div>
 );
 

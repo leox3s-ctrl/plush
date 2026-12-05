@@ -243,3 +243,49 @@
 :root.g2 body .g2-vw .claude-grants-h { font-size: 13px; font-weight: 500; color: var(--g-mut); }
 :root.g2 body .g2-vw .pair-dev,
 :root.g2 body .g2-vw .claude-grant { border-top: 1px solid var(--g-line); }
+
+/* ---------------- Settings of one agent (agent-settings.tsx): the same window, scoped with .agw ---------------- */
+:root.g2 body .g2-vw.agw .agw-me { display: flex; align-items: center; gap: 10px; padding: 0 10px 14px; min-width: 0; }
+:root.g2 body .g2-vw.agw .agw-me b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--g-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root.g2 body .g2-vw.agw .agw-me .bot .ring { display: none; }
+:root.g2 body .g2-vw.agw .agw-foot { flex: none; display: flex; flex-direction: column; gap: 1px; padding-top: 8px; border-top: 1px solid var(--g-line); }
+:root.g2 body .g2-vw.agw .g2-vw-nav .agw-foot button { color: var(--g-faint); font-size: 13.5px; }
+:root.g2 body .g2-vw.agw .g2-vw-nav .agw-foot button:hover { color: var(--g-text); }
+:root.g2 body .g2-vw.agw .g2-vw-nav .agw-foot button.agw-bad,
+:root.g2 body .g2-vw.agw .g2-vw-nav .agw-foot button.agw-bad:hover { color: var(--g-bad); }
+:root.g2 body .g2-vw.agw .g2-vw-head .agw-back { margin-left: -8px; }
+
+:root.g2 body .g2-vw.agw .agw-lead { margin: 0 2px; font-size: 13px; line-height: 1.45; color: var(--g-mut); }
+:root.g2 body .g2-vw.agw .agw-note { display: block; margin: 0; padding-top: 8px; font-size: 12.5px; line-height: 1.45; color: var(--g-faint); }
+:root.g2 body .g2-vw.agw .card > .agw-note { border-top: 1px solid var(--g-line); padding-top: 10px; }
+:root.g2 body .g2-vw.agw .card > .prow + .agw-note:last-child { margin-top: 2px; }
+:root.g2 body .g2-vw.agw .agw-more { display: flex; justify-content: flex-start; margin-top: 4px; }
+:root.g2 body .g2-vw.agw .gen-acct .bot .ring { display: none; }
+
+/* Row that opens something (Aussehen): small figure + chevron on the right. */
+:root.g2 body .g2-vw.agw .agw-link { gap: 10px; }
+:root.g2 body .g2-vw.agw .agw-link > .ic { color: var(--g-faint); flex: none; }
+:root.g2 body .g2-vw.agw .agw-link .bot .ring { display: none; }
+
+/* Service logo in a switch row, same footprint as .prow-ic. */
+:root.g2 body .g2-vw.agw .agw-glyph { width: 32px; height: 32px; flex: none; display: grid; place-items: center; }
+:root.g2 body .g2-vw.agw .agw-sw { gap: 12px; }
+:root.g2 body .g2-vw.agw .agw-sw > .switch { margin-left: auto; }
+:root.g2 body .g2-vw.agw .agw-sw .mono { font-size: 12px; }
+
+/* E-Mail: local part as a quiet field, the domain beside it, copy button. */
+:root.g2 body .g2-vw.agw .agw-mail { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 60%; min-width: 0; }
+:root.g2 body .g2-vw.agw .agw-addr { display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 8px; background: var(--g-bg); border: 1px solid var(--g-line); min-width: 0; }
+:root.g2 body .g2-vw.agw .agw-addr:focus-within { border-color: var(--g-line2); }
+:root.g2 body .g2-vw.agw .agw-addr input { width: 11ch; min-width: 4ch; height: 30px; padding: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; font-size: 13.5px; color: var(--g-text); text-align: right; }
+@supports (field-sizing: content) { :root.g2 body .g2-vw.agw .agw-addr input { width: auto; field-sizing: content; } }
+:root.g2 body .g2-vw.agw .agw-addr small { font-size: 13.5px; color: var(--g-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Instructions editor inside its card. */
+:root.g2 body .g2-vw.agw textarea.agw-instr { display: block; width: 100%; min-height: 200px; resize: vertical; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--g-line); background: var(--g-bg); color: var(--g-text); font: 13.5px/1.55 var(--ui); }
+:root.g2 body .g2-vw.agw textarea.agw-instr:focus { border-color: var(--g-line2); }
+:root.g2 body .g2-vw.agw .prow-extra:has(.agw-instr) { padding-top: 2px; }
+
+:root.g2 body .g2-vw.agw .agw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+:root.g2 body .g2-vw.agw .agw-chips .chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; font-size: 12.5px; }
+:root.g2 body .g2-vw.agw .agw-look .lk { max-width: 560px; }

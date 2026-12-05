@@ -74,14 +74,19 @@
 .sl-dr-top { height: 56px; flex: none; display: flex; align-items: center; padding: 0 14px; }
 .sl-dr-hero { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 20px 16px; text-align: center; }
 .sl-dr-hero b { margin-top: 10px; font-size: 20px; font-weight: 550; letter-spacing: -0.01em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sl-dr-hero small { font-size: 13.5px; color: var(--g-mut); }
-.sl-seg { flex: none; display: flex; gap: 2px; margin: 0 20px 14px; padding: 3px; border-radius: 10px; background: var(--g-surf); }
-.sl-seg button { flex: 1; height: 28px; border-radius: 8px; font-size: 13px; color: var(--g-mut); }
+.sl-seg { flex: none; align-self: center; display: flex; gap: 2px; margin: 0 20px 16px; padding: 3px; border-radius: 999px; background: var(--g-surf); }
+.sl-seg button { height: 26px; padding: 0 14px; border-radius: 999px; font-size: 13px; color: var(--g-mut); }
 .sl-seg button:hover { color: var(--g-text); }
 .sl-seg button.on { background: var(--g-surf3); color: var(--g-text); }
 .sl-dr-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 24px; }
 .sl-dr-body section + section { margin-top: 18px; }
 .sl-dr-body h3 { margin: 6px 4px 8px; font-size: 12.5px; font-weight: 500; color: var(--g-faint); }
+/* Section head: label left, a quiet text button right („Ausblenden“). */
+.sl-dr-h { display: flex; align-items: center; gap: 8px; margin: 6px 4px 8px; }
+.sl-dr-h h3 { flex: 1; min-width: 0; margin: 0; font-size: 13px; color: var(--g-mut); }
+.sl-quiet { font-size: 12.5px; color: var(--g-faint); padding: 2px 6px; margin-right: -6px; border-radius: 6px; }
+.sl-quiet:hover { color: var(--g-text); background: var(--g-hover); }
+.sl-unhide { display: block; margin: 14px auto 0; }
 .sl-card { background: var(--g-surf2); border-radius: 12px; overflow: hidden; }
 .sl-crow { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 14px; text-align: left; font-size: 14px; color: var(--g-text); }
 .sl-crow + .sl-crow { border-top: 1px solid var(--g-line); }
@@ -90,14 +95,19 @@
 .sl-crow .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sl-crow small { flex: none; font-size: 12.5px; color: var(--g-faint); }
 .sl-crow small.on { color: var(--g-acc); }
+/* Two-line row with a thumbnail on the right (the agent's computer). */
+.sl-crow.sl-crow2 { height: auto; min-height: 60px; padding: 10px 10px 10px 14px; }
+.sl-crow2 > .grow { display: flex; flex-direction: column; gap: 2px; }
+.sl-crow2 b { font-weight: 450; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-crow2 small { font-size: 12.5px; }
+.sl-thumb { flex: none; width: 64px; height: 40px; border-radius: 8px; background: var(--g-surf3); display: grid; place-items: center; }
+.sl-thumb .bot { filter: grayscale(1); opacity: 0.5; }
+.sl-thumb.on .bot { filter: none; opacity: 0.9; }
+.sl-card.sl-plain { padding: 14px 16px; font-size: 13.5px; line-height: 1.45; color: var(--g-mut); }
 .sl-rst { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--g-line2); }
 .sl-rst.running { background: var(--g-text); animation: g2-pulse 1.4s ease-in-out infinite; }
 .sl-rst.waiting { background: var(--g-acc); }
 .sl-rst.error { background: var(--g-bad); }
 .sl-none { margin: 0 4px; font-size: 13px; color: var(--g-faint); }
-/* Settings: the existing AgentPanel; its own top bar (status + X) is redundant here, the back bar of sub-views stays. */
-.sl-dr-set { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.sl-dr-set .apanel { flex: 1; min-height: 0; }
-.sl-dr-set .ap-bar:has(.ap-crumb) { display: none; }
 @media (prefers-reduced-motion: reduce) { .sl-rst.running { animation: none; } }
 :root[data-motion='calm'] .sl-rst.running { animation: none; }

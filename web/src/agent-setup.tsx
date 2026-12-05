@@ -8,7 +8,8 @@ import { MODES, modeOf, agentModeOpts, setAgentMode } from './freiraum';
 import { LookEditor } from './look-editor';
 import { t, tn } from './i18n';
 
-const TOOLS: [string, string, string, string][] = [
+/** The switchable tools: id, name, explanation, icon. Also used by the agent settings window (agent-settings.tsx). */
+export const TOOLS: [string, string, string, string][] = [
   ['web', t('Web'), t('Suchen und Seiten lesen.'), 'globe'],
   ['files', t('Dateien'), t('Im eigenen Arbeitsordner lesen und schreiben.'), 'file'],
   ['shell', t('Befehle'), t('Programme ausführen. Ob er vorher fragt, regelt der Freiraum.'), 'term'],
@@ -28,7 +29,7 @@ function SwitchRow({ icon, glyph, name, hint, on, warn, disabled, onClick }: { i
 }
 
 /** Label for an alwaysAllow entry: a single tool, or a whole connection (con:<id> / con:<id>:read). */
-function allowLabel(key: string, cons: { id: string; name: string }[]): string {
+export function allowLabel(key: string, cons: { id: string; name: string }[]): string {
   const m = /^con:([^:]+)(:read)?$/.exec(key);
   if (!m) return key.replace(/^mcp__/, '').replace(/__/g, ' · ');
   const name = cons.find((c) => c.id === m[1])?.name ?? t('Entfernte Verbindung');
