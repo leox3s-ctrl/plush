@@ -13,28 +13,21 @@
 .bot.plush.face-lime  { --p: #93b83d; --p-hi: #d9f09a; --p-lo: #4c6a12; }
 .bot.plush.face-slate { --p: #8d96a3; --p-hi: #d9dee5; --p-lo: #4a525e; }
 
-/* Structure: tile (round, clips) > .part (hover/working) > .pl-in (appearing) > .pl-fig (breathing) > fur SVG + eyes SVG.
-   Fur and eyes sit on their own layers (will-change) so blinking and looking only redraw the eyes. The fur is a finished image (web/public/fell). */
+/* The figure is the silhouette itself: no dark tile, no fur. .part still hops and breathes. */
 .bot.plush svg { overflow: visible; }
-.bot.plush .pl-tile { position: absolute; inset: 0; border-radius: 29%; overflow: hidden; background: var(--tile); transition: transform 0.18s var(--ease); }
+.bot.plush .pl-tile { position: absolute; inset: 0; overflow: visible; background: none; transition: transform 0.18s var(--ease); }
 .bot.plush :is(.part, .pl-in, .pl-fig) { position: absolute; inset: 0; display: block; transform-origin: 50% 100%; }
-.bot.plush :is(.pl-fur, .pl-eyes, .pl-extra, .pl-ring) { position: absolute; inset: 0; }
-.bot.plush :is(.pl-fur, .pl-eyes, .pl-extra) { will-change: transform; }
-.bot.plush img.pl-fur { width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; }
-/* Tile: dark, but with a glow in the fur colour behind the head so the fluffy outline stands out */
-.bot.plush .pl-tile { background: radial-gradient(120% 90% at 50% 38%, color-mix(in srgb, var(--p) 30%, var(--tile)) 0%, var(--tile) 72%); }
-
-/* ---------- Face ---------- */
-.bot.plush .eyes .white { fill: #f6f2ea; }
-.bot.plush .eyes .pupil { fill: #1d1512; }
-.bot.plush .eyes .shine { fill: #fff; }
-.bot.plush .eyes .lid { fill: none; stroke: #1d1512; stroke-width: 1.5; stroke-linecap: round; }
-.bot.plush.e-button .eyes .pupil { fill: #1a1310; }
-.bot.plush .cheeks ellipse { fill: #ff8fab; opacity: 0.62; }
-.bot.plush .mouth { fill: none; stroke: #2a1913; stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
-.bot.plush .mouth-o { fill: #2a1913; }
-/* Closed eyes don't blink */
-.bot.plush:is(.e-happy, .e-sleepy) .eyes { animation: none !important; transform: none !important; }
+.bot.plush .pl-ring { position: absolute; inset: -8%; width: 116%; height: 116%; }
+.bot.plush .pl-shape { position: absolute; inset: 0; overflow: visible; }
+.bot.plush .body, .fig .body, .app-mark .body { fill: currentColor; stroke: none; }
+.bot.plush .body { color: var(--p); }
+.bot.plush .body .gon, .fig .body .gon, .app-mark .body .gon { stroke: currentColor; stroke-width: 7; stroke-linejoin: round; }
+.bot.plush .eyes rect, .fig .eyes rect, .app-mark .eyes rect { fill: #161616; }
+.bot.plush.is-chief .body { color: #f4f4f5; }
+.bot.plush.is-chief .body :is(circle, path, rect, polygon) { stroke: rgba(0, 0, 0, 0.28); stroke-width: 1.5; }
+.bot.plush .chip { fill: none; }
+:root[data-theme='light'] .bot.plush.is-chief .chip { fill: #242424; }
+.bot.plush::before { display: none; }
 
 /* ---------- On the head ---------- */
 .bot.plush .x-bow path { fill: #ff7aa2; stroke: #c4436c; stroke-width: 0.5; }

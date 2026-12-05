@@ -6,6 +6,7 @@ import '@fontsource-variable/caveat';
 import './landing.css';
 import './analytics';
 import { sb } from './auth';
+import { AgentShape, AppMark, FACE, eyePos, shapeOf } from './ui';
 import { t, lang, locale, type Lang } from './i18n';
 import { Connect, REPO } from './site';
 import { InstallPage } from './install-page';
@@ -57,7 +58,7 @@ const FAQ = [
 /* ---------- Brand, language ---------- */
 
 function Mark({ size = 22 }: { size?: number }) {
-  return <img className="mark" src="/app-icon.png" width={size} height={size} alt="" aria-hidden="true" draggable={false} style={{ borderRadius: Math.round(size * 0.24) }} />;
+  return <AppMark size={size} />;
 }
 /* ---------- Floating logos around the Why sentence: as if weightless ----------
    Each tile has a position (x/y in % of the section), size, depth (small = further away = slightly blurred) and its own duration,
@@ -145,14 +146,16 @@ const EY = 22.5, EL = 15.4, ER = 24.6;
 type Mood = 'idle' | 'happy' | 'sad' | 'busy';
 function Peek({ color, side, mood = 'idle', look, ducked, whole }: { color: string; side?: boolean; mood?: Mood; look?: string; ducked?: boolean; whole?: boolean }) {
   // whole: whole ball (render-fell.py --ganz, larger frame); the viewBox moves the face to the same spot
+  const fig = shapeOf(color);
+  const [ex, ey] = eyePos(fig);
   return (
     <div className={(side ? 'peek peek-side' : 'peek peek-top') + (whole ? ' peek-whole' : '')} data-mood={mood} data-ducked={ducked ? '' : undefined} data-look={look} aria-hidden="true">
       <div className="peek-fig">
         <div className="peek-body">
-          <img className="peek-fur" src={`/fell/${color}-fluffy${whole ? '-ganz' : ''}.webp`} alt="" width={256} height={256} draggable={false} loading={side ? 'lazy' : undefined} />
-          <svg className="peek-face" viewBox={whole ? '-6 4.5 52 52' : '0 0 40 40'}>
+          <AgentShape className="peek-fur" shape={fig} color={color} eyes={false} />
+          <svg className="peek-face" viewBox="0 0 64 64">
             <g className="gaze">
-              <g className="eyes-open"><ellipse cx={EL} cy={EY} rx="2.5" ry="3.7" /><ellipse cx={ER} cy={EY} rx="2.5" ry="3.7" /></g>
+              <g className="eyes-open"><rect x={ex - 10} y={ey - 6.25} width="5.4" height="12.5" rx="2.7" /><rect x={ex + 4.6} y={ey - 6.25} width="5.4" height="12.5" rx="2.7" /></g>
               <path className="eyes-happy" d={`M${EL - 2.7} ${EY + 1} q2.7 -3.4 5.4 0 M${ER - 2.7} ${EY + 1} q2.7 -3.4 5.4 0`} />
               <path className="eyes-sad" d={`M${EL - 2.7} ${EY - 0.4} q2.7 2.8 5.4 0 M${ER - 2.7} ${EY - 0.4} q2.7 2.8 5.4 0`} />
               {!side && <g className="cheeks"><ellipse cx="10.6" cy="27.2" rx="2.7" ry="1.7" /><ellipse cx="29.4" cy="27.2" rx="2.7" ry="1.7" /></g>}
@@ -241,7 +244,7 @@ const SCENES: Scene[] = [
 
 type Phase = 'ask' | 'work' | 'wait' | 'done';
 const PAUSE = 'M8 5v14M16 5v14', PLAY = 'M8 5v14l11-7z';
-const Fur = ({ c, lg }: { c: string; lg?: boolean }) => <span className={lg ? 'aw-fur lg' : 'aw-fur'} style={{ backgroundImage: `url(/fell/${c}-fluffy.webp)` }} aria-hidden="true" />;
+const Fur = ({ c, lg }: { c: string; lg?: boolean }) => <span className={lg ? 'aw-fur lg' : 'aw-fur'}><AgentShape shape={shapeOf(c)} color={c} /></span>;
 
 /* ---------- AI providers as a band below the intro ----------
    The logos drift slowly to the left over a flat arc: at the top and full size in the middle, slightly lower,
@@ -326,8 +329,6 @@ function AppDemo() {
   const s = SCENES[i];
   const agent = AGENTS.find((a) => a.id === s.agent)!;
 
-  useEffect(() => { AGENTS.forEach((a) => { new Image().src = `/fell/${a.color}-fluffy.webp`; }); }, []);
-
   const decide = (r: 'ok' | 'edit') => { setResult(r); setPhase('done'); setPressed(false); if (r === 'ok') { setHop((h) => h + 1); setDoneIds((d) => [...new Set([...d, s.agent])]); } };
 
   useEffect(() => {
@@ -356,7 +357,7 @@ function AppDemo() {
   const shown = phase === 'ask' ? 0 : phase === 'work' ? Math.min(n + 1, s.steps.length) : s.steps.length;
 
   return (
-    <div className={`stage ${phase === 'work' ? 'typing' : ''} ${ducked ? 'ducked' : ''}`} ref={fig} style={{ ['--fur' as string]: `url(/fell/${agent.color}-fluffy.webp)` }}>
+    <div className={`stage ${phase === 'work' ? 'typing' : ''} ${ducked ? 'ducked' : ''}`} ref={fig} style={{ ['--fur' as string]: FACE[agent.color] ?? FACE.ember }}>
       <Peek color={agent.color} mood={mood} look={look} ducked={ducked} />
       <span className="paw paw-l" aria-hidden="true" />
       <span className="paw paw-r" aria-hidden="true" />
@@ -418,8 +419,8 @@ function AppDemo() {
 const TINT: Record<string, string> = { sky: '#d6e7f7', mint: '#d3efe2', clay: '#f4ddd2', amber: '#f7e5c6', rose: '#f6d8e0', teal: '#cfece8', lime: '#e3efca' };
 /** Offset per bar of the waveform, so it doesn't pump uniformly. */
 const WAVE = [-0.1, -0.5, -0.2, -0.8, -0.35, -0.65, -0.05, -0.45, -0.9, -0.25, -0.7, -0.15, -0.55, -0.85, -0.3, -0.6, -0.1, -0.75, -0.4, -0.95];
-const furBg = (c: string) => ({ ['--art' as string]: `url(/fell/${c}-fluffy.webp)`, ['--tint' as string]: TINT[c] ?? '#ece9e4' });
-const MiniFur = ({ c }: { c: string }) => <span className="mini-fur" style={{ backgroundImage: `url(/fell/${c}-fluffy.webp)` }} aria-hidden="true" />;
+const furBg = (c: string) => ({ ['--tint' as string]: TINT[c] ?? '#ece9e4' });
+const MiniFur = ({ c }: { c: string }) => <span className="mini-fur"><AgentShape shape={shapeOf(c)} color={c} /></span>;
 
 function Feat({ wide, color, title, soon, text, children }: { wide?: boolean; color: string; title: string; soon?: boolean; text: string; children: ReactNode }) {
   return (

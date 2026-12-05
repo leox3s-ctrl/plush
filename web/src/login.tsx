@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode
 import { authEnabled, authMessage, localAuth, redirectTo, sb, setMode, setNotice, signOut, useAuth, type Notice } from './auth';
 import { boot, useDenied, useDeniedCode } from './api';
 import { toast } from './bus';
-import { Icon, AppMark } from './ui';
+import { AgentShape, AppMark, Icon, shapeOf } from './ui';
 import { setLang } from './prefs';
 import { t, lang } from './i18n';
 import { LangMenu } from './lang-menu';
@@ -152,11 +152,7 @@ type InviteInfo = { email: string; by?: string; team?: string; picture?: string;
 function InvitePlush({ p, size, x, i }: { p: { color: string; fur: string; cheeks: boolean }; size: number; x: string; i: number }) {
   return (
     <span className="ib-plush" style={{ '--s': `${size}px`, '--x': x, '--i': i } as CSSProperties} aria-hidden="true">
-      <img src={`/fell/${p.color}-${p.fur}.webp`} onError={(e) => { const img = e.currentTarget; if (!img.src.includes('-fluffy.')) img.src = `/fell/${p.color}-fluffy.webp`; }} alt="" draggable={false} />
-      <svg viewBox="0 0 40 40">
-        {p.cheeks && <g className="ib-cheeks"><ellipse cx="10.8" cy="26.4" rx="2.6" ry="1.6" /><ellipse cx="29.2" cy="26.4" rx="2.6" ry="1.6" /></g>}
-        <g className="ib-eyes"><ellipse cx="15.4" cy="21" rx="2.5" ry="3.6" /><ellipse cx="24.6" cy="21" rx="2.5" ry="3.6" /></g>
-      </svg>
+      <AgentShape shape={shapeOf(p.color + i)} color={p.color} />
     </span>
   );
 }

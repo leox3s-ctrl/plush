@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { t } from './i18n';
+import { AgentShape, FACE, shapeOf } from './ui';
 
 /* Self-hosting on useplush.com: guide (/install) and „Mit deinem Plush verbinden“.
    Plush is open source (AGPL-3.0) and runs on the user's side (Docker image, web/public/install.sh); these pages only show the way.
@@ -68,17 +69,11 @@ export function Connect({ close, brand }: { close: () => void; brand: ReactNode 
 // ---------- Small plush to stand around: fur from /fell, eyes as SVG, one paw waves ----------
 // mood: idle (blinks) | happy (eyes as arcs). wave: right paw waves. Purely decorative.
 export function Plushie({ color = 'amber', size = 40, wave = true, mood = 'idle', className = '' }: { color?: string; size?: number; wave?: boolean; mood?: 'idle' | 'happy'; className?: string }) {
-  const fur = `/fell/${color}-fluffy.webp`;
   return (
     <span className={`plushie ${wave ? 'waving' : ''} ${className}`} data-mood={mood} aria-hidden="true"
-      style={{ '--size': `${size}px`, '--fur': `url(${fur})` } as CSSProperties}>
+      style={{ '--size': `${size}px`, '--fur': FACE[color] ?? FACE.amber } as CSSProperties}>
       <span className="pl-body">
-        <img src={fur} alt="" draggable={false} />
-        <svg viewBox="0 0 40 40">
-          <g className="pl-open"><ellipse cx="15.4" cy="21" rx="2.5" ry="3.6" /><ellipse cx="24.6" cy="21" rx="2.5" ry="3.6" /></g>
-          <path className="pl-happy" d="M12.7 22 q2.7 -3.4 5.4 0 M21.9 22 q2.7 -3.4 5.4 0" />
-          <g className="pl-cheeks"><ellipse cx="10.8" cy="26.4" rx="2.6" ry="1.6" /><ellipse cx="29.2" cy="26.4" rx="2.6" ry="1.6" /></g>
-        </svg>
+        <AgentShape shape={shapeOf(color)} color={color} />
       </span>
       <span className="pl-paw pl-paw-l" />
       <span className="pl-paw pl-paw-r" />

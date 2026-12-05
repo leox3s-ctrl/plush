@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { call, DAYS, type State, type AgentT } from './api';
-import { Bot, Icon, TEMPLATES, shapeOf, fitPop } from './ui';
+import { Bot, Icon, TEMPLATES, fitPop } from './ui';
 import { go, act, calm, toast } from './bus';
 import { t } from './i18n';
 
@@ -123,7 +123,7 @@ export function HireDialog({ s, close, team }: { s: State; close: () => void; te
 
         <header className="hd-head">
           <div className={'hd-figure' + (empty ? ' empty' : '') + (phase === 'hired' ? ' hired' : '')} key={color + (empty ? 'e' : '')}>
-            <Bot color={color} seed={seed || 'neu'} shape={seed ? shapeOf(seed) : 'nut'} status={status} size={64} />
+            <Bot color={color} seed={seed || 'neu'} status={status} size={64} />
           </div>
           <p className="hd-kicker mono">{t('Stelle Nr. {no}', { no })}{shownName ? ` · ${shownName}` : ''}</p>
           <h1 id="hd-title">{phase === 'hired' ? t('Willkommen im Team') : phase === 'draft' ? t('So würde die Stelle aussehen') : t('Wen holst du ins Team?')}</h1>

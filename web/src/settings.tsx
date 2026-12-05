@@ -257,8 +257,8 @@ type DeskStatus = { server: string | null; servers: string[]; autostart: boolean
 function IconArt({ id }: { id: string }) {
   if (id === 'werkstueck') return <img className="dicon-img" src="/app-icon.png" alt="" />;
   if (id === 'glut') return <svg viewBox="0 0 40 40" className="dicon-flat"><polygon points="11,4.5 29,4.5 37.5,20 29,35.5 11,35.5 2.5,20" /><rect x="13.5" y="14.5" width="4" height="9" rx="2" /><rect x="22.5" y="14.5" width="4" height="9" rx="2" /></svg>;
-  if (id === 'team') return <><span className="dicon-b1"><Bot color="violet" shape="nut" size={22} /></span><span className="dicon-b2"><Bot color="mint" shape="nut" size={22} /></span><span className="dicon-b3"><Bot color="ember" shape="nut" size={30} /></span></>;
-  return <Bot color="ember" shape="nut" size={40} />;
+  if (id === 'team') return <><span className="dicon-b1"><Bot color="violet" shape="hex" size={22} /></span><span className="dicon-b2"><Bot color="mint" shape="hex" size={22} /></span><span className="dicon-b3"><Bot color="ember" shape="hex" size={30} /></span></>;
+  return <Bot color="ember" shape="hex" size={40} />;
 }
 
 /** iPhone app: pick the app icon. iOS confirms the switch with its own notice. */

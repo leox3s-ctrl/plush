@@ -18,6 +18,7 @@ const en: Dict = {
   "Farbe": "Color",
   "Bäckchen": "Cheeks",
   "Rosa Wangen unter den Augen": "Pink cheeks under the eyes",
-  "Die Koordination behält ihr Gelb, damit man sie im Team sofort erkennt.": "The Coordinator keeps its yellow so you can spot it in the team right away.",
+  "Form": "Shape",
+  "Die Koordination ist der helle Stern, damit man sie im Team sofort erkennt.": "The Coordinator is the light star, so you can spot it in the team right away.",
 };
 export default en;

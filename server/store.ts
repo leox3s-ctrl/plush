@@ -47,27 +47,20 @@ export type Agent = {
   mode?: Mode;
   /** Part before the @ of its own e-mail address (server/agentmail.ts). Missing while agent e-mail is off. */
   mailName?: string;
-  /** Look of the plush figure (web/src/look.ts). Missing = default: oval eyes, no mouth. There are deliberately no ears. */
+  /** Silhouette of the figure (web/src/look.ts). Missing = derived from the id. The coordinator is always the star. */
   look?: Look;
 };
-/** Selectable parts of the plush figure. The lists here and in web/src/look.ts belong together. */
+/** Selectable silhouettes. The list matches SHAPES in web/src/ui.tsx. The star is not in here: only the coordinator wears it. */
 export const LOOK_OPTS = {
-  eyes: ['oval', 'button', 'big', 'happy', 'sleepy'],
-  mouth: ['none', 'smile', 'cat', 'o'],
-  extra: ['none', 'bow', 'beanie', 'crown', 'flower', 'glasses', 'phones'],
-  fur: ['fluffy', 'smooth', 'shaggy'],
+  shape: ['circle', 'blob', 'square', 'flower5', 'heart', 'scallop', 'drop', 'pill', 'triangle', 'pentagon', 'flower6', 'hex'],
 } as const;
-export type Look = { [K in keyof typeof LOOK_OPTS]?: (typeof LOOK_OPTS)[K][number] } & { cheeks?: boolean };
-/** Only accept known values; default values are dropped so the stored object stays small. */
+export type Look = { shape?: (typeof LOOK_OPTS.shape)[number] };
+/** Only accept a known silhouette. */
 export function cleanLook(v: unknown): Look | undefined {
   if (!v || typeof v !== 'object') return undefined;
-  const out: Record<string, unknown> = {};
-  for (const [k, list] of Object.entries(LOOK_OPTS)) {
-    const x = (v as any)[k];
-    if (typeof x === 'string' && (list as readonly string[]).includes(x) && x !== list[0]) out[k] = x;
-  }
-  if ((v as any).cheeks === true) out.cheeks = true;
-  return Object.keys(out).length ? (out as Look) : undefined;
+  const x = (v as any).shape;
+  if (typeof x === 'string' && (LOOK_OPTS.shape as readonly string[]).includes(x)) return { shape: x as Look['shape'] };
+  return undefined;
 }
 /**
  * Freiraum: how much an agent may do without you. Each level may do everything the previous one does.

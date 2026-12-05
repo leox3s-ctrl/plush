@@ -16,16 +16,13 @@ import { t as tr } from './i18n/index.ts';
 /** This many figures fit around the picture without it looking crowded. */
 const MAX_PLUSH = 5;
 const FUR_COLORS = new Set(['sun', 'amber', 'ember', 'clay', 'rose', 'violet', 'sky', 'teal', 'mint', 'lime', 'slate']);
-const FURS = new Set(['fluffy', 'smooth', 'shaggy']);
-
 export type InvitePlush = { color: string; fur: string; cheeks: boolean };
 export type InviteInfo = { email: string; by?: string; team: string; picture?: string; plush: InvitePlush[] };
 
-/** Like web/src/ui.tsx (Bot): the coordination always wears Sonne, unknown colors become Schiefer. */
+/** The link-preview image still uses the fur renders. The page itself draws the flat figures. */
 const plushOf = (a: Agent): InvitePlush => {
   const color = a.isChief ? 'sun' : FUR_COLORS.has(a.color) ? a.color : 'slate';
-  const fur = a.look?.fur && FURS.has(a.look.fur) ? a.look.fur : 'fluffy';
-  return { color, fur, cheeks: !!a.look?.cheeks };
+  return { color, fur: 'fluffy', cheeks: false };
 };
 
 export function inviteInfo(m: Member): InviteInfo {

@@ -25,5 +25,17 @@ const en: Dict = {
   "Flauschig": "Fluffy",
   "Kurz": "Short",
   "Zottelig": "Shaggy",
+  "Kreis": "Circle",
+  "Wolke": "Cloud",
+  "Viereck": "Square",
+  "Blüte": "Blossom",
+  "Herz": "Heart",
+  "Zacke": "Scallop",
+  "Tropfen": "Drop",
+  "Kapsel": "Pill",
+  "Dreieck": "Triangle",
+  "Fünfeck": "Pentagon",
+  "Sechseck": "Hexagon",
+  "Stern": "Star",
 };
 export default en;

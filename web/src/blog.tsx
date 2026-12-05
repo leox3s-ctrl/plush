@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { lang, locale } from './i18n';
+import { AgentShape, shapeOf } from './ui';
 
 /* Blog on useplush.com: /blog (list) and /blog/<slug> (article). Since 29.11.
    Articles live here as data, German and English side by side. Add new articles at the top of POSTS.
@@ -158,12 +159,10 @@ function Body({ lines }: { lines: string[] }) {
    No photos, no generated images: small HTML scenes in the landing page style (hairlines, off-white, one colour per article).
    The plush (fur from /fell + eyes like on the landing page) only in the article's header image, never in the list: at most one per screen. */
 
-const EY = 22.5, EL = 15.4, ER = 24.6;
 function Plushie({ color }: { color: string }) {
   return (
     <div className="bp-plush" aria-hidden="true">
-      <img src={`/fell/${color}-fluffy.webp`} alt="" width={256} height={256} draggable={false} />
-      <svg viewBox="0 0 40 40"><ellipse cx={EL} cy={EY} rx="2.5" ry="3.7" /><ellipse cx={ER} cy={EY} rx="2.5" ry="3.7" /></svg>
+      <AgentShape shape={shapeOf(color)} color={color} />
     </div>
   );
 }

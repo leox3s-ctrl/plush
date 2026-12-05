@@ -2,93 +2,112 @@ import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type Reac
 import type { Status } from './api';
 import { gazeRef, tempo } from './lebendig';
 import { useLook } from './api';
-import { fullLook, type Look } from './look';
+import { type Look } from './look';
 import { t } from './i18n';
 
-/** Workshop parts as faces: a hex nut, a washer, a chamfered block. */
-const SHAPES = {
-  nut: (p: any) => <polygon points="11,4.5 29,4.5 37.5,20 29,35.5 11,35.5 2.5,20" {...p} />,
-  washer: (p: any) => <circle cx="20" cy="20" r="16.5" {...p} />,
-  block: (p: any) => <polygon points="11,3.5 29,3.5 36.5,11 36.5,29 29,36.5 11,36.5 3.5,29 3.5,11" {...p} />,
-};
+/** Flat agent figures: one silhouette, two eye slits. The star belongs only to the coordinator. */
+export const SHAPES = ['circle', 'blob', 'square', 'flower5', 'heart', 'scallop', 'drop', 'pill', 'triangle', 'pentagon', 'flower6', 'hex'] as const;
+export type Shape = (typeof SHAPES)[number] | 'star';
 export const CHIEF_ID = 'chief';
-export type Shape = keyof typeof SHAPES;
-const KEYS = Object.keys(SHAPES) as Shape[];
-export const shapeOf = (seed: string) => { let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return KEYS[h % KEYS.length]; };
+export const shapeOf = (seed: string): Shape => { let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return SHAPES[h % SHAPES.length]; };
 
+/** Flat fill of each agent colour. Same hues as the old fur, without the gradient. */
+export const FACE: Record<string, string> = {
+  sun: '#e8b23c', amber: '#e9a23a', ember: '#e2733f', clay: '#c9805c', rose: '#e2587a',
+  violet: '#8a7be0', sky: '#4d97d6', teal: '#2fa7a3', mint: '#41ae84', lime: '#93b83d', slate: '#8d96a3',
+};
 
-/** Plush face: a ball of fur in a strong colour that fills a dark tile and is cut off
- *  at the bottom. The face is just two white ovals, no mouth, no ears. Recognisable by its colour.
- *  The fur is an image rendered in Blender (real hair), eyes & co. sit on top as SVG.
- *  Eyes blink at rest and look around while working; a frame pulses when it needs you. */
-const FUR_COLORS = new Set(['sun', 'amber', 'ember', 'clay', 'rose', 'violet', 'sky', 'teal', 'mint', 'lime', 'slate']);
-/** Rendered 3D fur (scripts/render-fell.py + faerbe-fell.py): one image per colour and fur type under /fell. */
-const furSrc = (color: string, fur: string) => `/fell/${FUR_COLORS.has(color) ? color : 'slate'}-${fur}.webp`;
+export const eyePos = (shape: string): [number, number] => EYE[shape] ?? [32, 32];
+const EYE: Record<string, [number, number]> = {
+  circle: [32, 32], blob: [33, 34], square: [32, 32], star: [32, 32],
+  flower5: [32, 33], heart: [32, 30], scallop: [32, 33], drop: [32, 38],
+  pill: [32, 32], triangle: [32, 36], pentagon: [32, 34], flower6: [32, 33], hex: [32, 32],
+};
 
-/** Eyes in five kinds. All sit on the same line so glasses and gaze fit each of them. */
-const EY = 22.5, EL = 15.2, ER = 24.8;
-function Eyes({ kind }: { kind: string }) {
-  if (kind === 'button') return <>{[EL, ER].map((x) => <Fragment key={x}><circle className="pupil" cx={x} cy={EY} r="2.4" /><circle className="shine" cx={x + 0.85} cy={EY - 0.9} r="0.8" /></Fragment>)}</>;
-  if (kind === 'big') return <>{[EL, ER].map((x) => <Fragment key={x}><ellipse className="white" cx={x} cy={EY} rx="3.3" ry="3.9" /><circle className="pupil" cx={x} cy={EY + 0.7} r="2.3" /><circle className="shine" cx={x + 0.9} cy={EY - 0.3} r="0.9" /><circle className="shine" cx={x - 0.8} cy={EY + 1.8} r="0.4" /></Fragment>)}</>;
-  if (kind === 'happy') return <path className="lid" d={`M${EL - 2.7} ${EY + 1} q2.7 -3.4 5.4 0 M${ER - 2.7} ${EY + 1} q2.7 -3.4 5.4 0`} />;
-  if (kind === 'sleepy') return <path className="lid" d={`M${EL - 2.7} ${EY - 0.4} q2.7 2.8 5.4 0 M${ER - 2.7} ${EY - 0.4} q2.7 2.8 5.4 0`} />;
-  return <><ellipse className="white" cx={EL + 0.2} cy={EY} rx="2.5" ry="3.7" /><ellipse className="white" cx={ER - 0.2} cy={EY} rx="2.5" ry="3.7" /></>;
+function Petals({ n, orbit, r }: { n: number; orbit: number; r: number }) {
+  const dots = [];
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    dots.push(<circle key={i} cx={+(32 + Math.cos(a) * orbit).toFixed(2)} cy={+(32 + Math.sin(a) * orbit).toFixed(2)} r={r} />);
+  }
+  return <g>{dots}<circle cx="32" cy="32" r={+(r * 0.92).toFixed(2)} /></g>;
 }
-function Mouth({ kind }: { kind: string }) {
-  if (kind === 'smile') return <path className="mouth" d="M18.1 27 q1.9 1.9 3.8 0" />;
-  if (kind === 'cat') return <path className="mouth" d="M17.3 26.8 q1.35 1.6 2.7 0 q1.35 1.6 2.7 0" />;
-  if (kind === 'o') return <ellipse className="mouth-o" cx="20" cy="27.6" rx="1.2" ry="1.5" />;
-  return null;
+function Gon({ n, r, rot = -Math.PI / 2 }: { n: number; r: number; rot?: number }) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = rot + (i * 2 * Math.PI) / n;
+    pts.push(`${(32 + Math.cos(a) * r).toFixed(2)},${(32 + Math.sin(a) * r).toFixed(2)}`);
+  }
+  return <polygon className="gon" points={pts.join(' ')} fill="currentColor" stroke="currentColor" strokeWidth={7} strokeLinejoin="round" />;
 }
-/** What sits on the head (bow, cap, crown, flower, headphones). The glasses belong to the face and follow the gaze. */
-function Extra({ kind }: { kind: string }) {
-  switch (kind) {
-    case 'bow': return <g className="x-bow"><path d="M29 12.2c-3-3.6-5.6-2.6-5.3-.1.3 2.6 2.9 2.7 5.3.1zM29 12.2c3-3.6 5.6-2.6 5.3-.1-.3 2.6-2.9 2.7-5.3.1z" /><circle cx="29" cy="12.2" r="1.45" /></g>;
-    case 'beanie': return <g className="x-beanie"><path className="dome" d="M3.6 17.2C4.4 5.6 35.6 5.6 36.4 17.2z" /><path className="rib" d="M10 8.8v7.6M15 7.2v9M20 6.7v9.6M25 7.2v9M30 8.8v7.6" /><rect className="brim" x="2.6" y="14.6" width="34.8" height="4.2" rx="2.1" /><circle className="pom" cx="20" cy="5.4" r="2.8" /></g>;
-    case 'crown': return <g className="x-crown"><path d="M13.6 12.6l.9-6.6 3.1 3.4L20 4.6l2.4 4.8 3.1-3.4.9 6.6z" /><circle cx="20" cy="10.1" r=".9" /><circle cx="16.3" cy="10.9" r=".6" /><circle cx="23.7" cy="10.9" r=".6" /></g>;
-    case 'flower': return <g className="x-flower">{[0, 72, 144, 216, 288].map((a) => <circle key={a} cx={29.5 + 2.2 * Math.cos((a - 90) * Math.PI / 180)} cy={12 + 2.2 * Math.sin((a - 90) * Math.PI / 180)} r="1.9" />)}<circle className="mid" cx="29.5" cy="12" r="1.35" /></g>;
-    case 'phones': return <g className="x-phones"><path className="band" d="M5.2 20C5.2 4.6 34.8 4.6 34.8 20" /><rect x="1.8" y="17" width="5.6" height="9" rx="2.4" /><rect x="32.6" y="17" width="5.6" height="9" rx="2.4" /></g>;
-    default: return null;
+function ShapeBody({ shape }: { shape: string }) {
+  switch (shape) {
+    case 'blob': return <g><circle cx="22" cy="34" r="13" /><circle cx="34" cy="29" r="14" /><circle cx="46" cy="35" r="12" /></g>;
+    case 'square': return <rect x="12" y="12" width="40" height="40" rx="12" transform="rotate(8 32 32)" />;
+    case 'star': return <path d="M32 9C44 16 48 16 55 32C48 48 44 48 32 55C20 48 16 48 9 32C16 16 20 16 32 9Z" />;
+    case 'flower5': return <Petals n={5} orbit={11} r={11} />;
+    case 'heart': return <path d="M32 54C20 44 11 36.5 11 26.5 11 18.5 17 14 23.2 16.2 27.2 17.6 29.6 21 32 24.2 34.4 21 36.8 17.6 40.8 16.2 47 14 53 18.5 53 26.5 53 36.5 44 44 32 54z" />;
+    case 'scallop': return <Petals n={8} orbit={13.2} r={9.4} />;
+    case 'drop': return <path d="M32 10c8 10 16 18 16 30a16 16 0 1 1-32 0c0-12 8-20 16-30z" />;
+    case 'pill': return <rect x="8" y="20" width="48" height="24" rx="12" />;
+    case 'triangle': return <Gon n={3} r={20} />;
+    case 'pentagon': return <Gon n={5} r={20} />;
+    case 'flower6': return <Petals n={6} orbit={13} r={9} />;
+    case 'hex': return <Gon n={6} r={20} />;
+    default: return <circle cx="32" cy="32" r="22" />;
   }
 }
-
-/*  Lebendig (28.11.): fur and face live in separate SVGs. The fur stays unchanged and only moves as a
- *  whole (breathing, hopping), which the browser can shift as a finished image without recomputing the expensive fur filter.
- *  The face has no filter and may move all the time: blink, look around, follow the mouse (lebendig.ts).
- *  Timing per agent from the ID, so they don't all breathe and blink in lockstep.
- *  Süß (28.11.): looks per agent (look.ts): eyes, cheeks, mouth, something on the head, fur type. Without `look` it comes from
- *  the state (useLook), so every place in the app shows the same figure without each one having to pass the looks along.
- *  The head with its fluffy outline sits fully inside the tile instead of being cut off at the top. */
-/** The app's mark: the app icon (yellow plush in 3D fur), the same image everywhere. */
-export function AppMark({ size = 22 }: { size?: number }) {
-  return <img className="app-mark" src="/app-icon.png" width={size} height={size} alt="" aria-hidden="true" draggable={false} style={{ borderRadius: Math.round(size * 0.24), display: 'block', flex: 'none' }} />;
+function EyeMarks({ x, y }: { x: number; y: number }) {
+  const w = 5.4, h = 12.5, g = 4.6, y0 = y - h / 2;
+  return <g className="eyes"><rect x={x - g - w} y={y0} width={w} height={h} rx={w / 2} /><rect x={x + g} y={y0} width={w} height={h} rx={w / 2} /></g>;
 }
 
-export function Bot({ color, status = 'idle', size = 36, seed, look, shape: _shape }: { color: string; status?: Status; size?: number; seed?: string; look?: Look; shape?: Shape }) {
+/** The silhouette on its own, for places that are not the live agent figure (landing, invite, blog). */
+export function AgentShape({ shape, color, className, eyes = true }: { shape: string; color?: string; className?: string; eyes?: boolean }) {
+  const [x, y] = EYE[shape] ?? [32, 32];
+  return (
+    <svg className={className ? `${className} fig` : 'fig'} viewBox="0 0 64 64" aria-hidden="true">
+      <g className="body" fill="currentColor" stroke="none" style={{ color: FACE[color ?? ''] ?? 'var(--p, currentColor)' }}><ShapeBody shape={shape} /></g>
+      {eyes && <EyeMarks x={x} y={y} />}
+    </svg>
+  );
+}
+
+
+/* One flat shape per agent, two eye slits on top. Blink, glance and the mouse gaze stay
+   (lebendig.ts). Without `look` the shape comes from the state (useLook), else from the id. */
+/** The app's mark: a red hex, the same figure as an agent. */
+export function AppMark({ size = 22 }: { size?: number }) {
+  return (
+    <svg className="app-mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" style={{ borderRadius: Math.round(size * 0.22), display: 'block', flex: 'none', background: '#161616' }}>
+      <g className="body" style={{ color: FACE.ember }}><ShapeBody shape="hex" /></g>
+      <EyeMarks x={32} y={32} />
+    </svg>
+  );
+}
+
+export function Bot({ color, status = 'idle', size = 36, seed, look, shape: shapeProp }: { color: string; status?: Status; size?: number; seed?: string; look?: Look; shape?: Shape }) {
   const chief = seed === CHIEF_ID;
   const el = useRef<HTMLElement | null>(null);
   useEffect(() => () => gazeRef(null, el), []);
   const stored = useLook(look ? undefined : seed);
-  const l = fullLook(look ?? stored);
+  const chosen = shapeProp ?? look?.shape ?? stored?.shape;
+  const shape = chief ? 'star' : (chosen && (SHAPES as readonly string[]).includes(chosen) ? chosen : shapeOf(seed ?? color));
+  const [ex, ey] = EYE[shape] ?? [32, 32];
   const t = tempo(seed ?? color);
   return (
-    <span ref={(n) => gazeRef(n, el)} className={`bot plush face-${chief ? 'sun' : color} s-${status} e-${l.eyes}` + (chief ? ' is-chief' : '')}
+    <span ref={(n) => gazeRef(n, el)} className={`bot plush face-${chief ? 'sun' : color} s-${status}` + (chief ? ' is-chief' : '')}
       style={{ ['--s' as any]: `${size}px`, ['--d' as any]: `${t.delay}s`, ['--k' as any]: t.speed }} aria-hidden="true">
-      {status === 'waiting' && <svg className="pl-ring" viewBox="0 0 40 40"><rect className="ring" x="-2" y="-2" width="44" height="44" rx="13.5" vectorEffect="non-scaling-stroke" /></svg>}
+      {status === 'waiting' && <svg className="pl-ring" viewBox="0 0 64 64"><circle className="ring" cx="32" cy="32" r="30" /></svg>}
       <span className="pl-tile">
         <span className="part">
           <span className="pl-in">
             <span className="pl-fig">
-              <img className="pl-fur" src={furSrc(chief ? 'sun' : color, l.fur)} alt="" draggable={false} decoding="async" />
-              <svg className="pl-eyes" viewBox="0 0 40 40">
-                <g className="gaze"><g className="glance">
-                  {l.cheeks && <g className="cheeks"><ellipse cx="10.6" cy="27.2" rx="2.7" ry="1.7" /><ellipse cx="29.4" cy="27.2" rx="2.7" ry="1.7" /></g>}
-                  <g className="eyes"><Eyes kind={l.eyes} /></g>
-                  <Mouth kind={l.mouth} />
-                  {l.extra === 'glasses' && <g className="x-glasses"><circle cx={EL} cy={EY} r="4" /><circle cx={ER} cy={EY} r="4" /><path d={`M${EL + 4} ${EY - 0.6} q${(ER - EL - 8) / 2} -1.4 ${ER - EL - 8} 0`} /></g>}
-                </g></g>
+              <svg className="pl-shape" viewBox="0 0 64 64">
+                {chief && <circle className="chip" cx="32" cy="32" r="31" />}
+                <g className="body" fill="currentColor" stroke="none"><ShapeBody shape={shape} /></g>
+                <g className="gaze"><g className="glance"><EyeMarks x={ex} y={ey} /></g></g>
               </svg>
-              {l.extra !== 'none' && l.extra !== 'glasses' && <svg className="pl-extra" viewBox="0 0 40 40"><Extra kind={l.extra} /></svg>}
             </span>
           </span>
         </span>

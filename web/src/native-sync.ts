@@ -16,8 +16,8 @@ const HEX: Record<string, string> = { ember: '#e2733f', sun: '#e8b23c', amber: '
 const hex = (c?: string) => HEX[c ?? ''] ?? HEX.ember;
 /** Shape of the figure as in the bot (ui.tsx), so the Dynamic Island and lock screen show the same agents. */
 /** Look of the native figure (AgentFigure in ios/Shared/TeamwerkActivity.swift). The fur stays a gradient there. */
-const lookOf = (a?: AgentT) => (a?.look ? { eyes: a.look.eyes, mouth: a.look.mouth, extra: a.look.extra, cheeks: a.look.cheeks } : undefined);
-const shape = (a?: { id: string }) => (!a ? 'nut' : a.id === CHIEF_ID ? 'star' : shapeOf(a.id));
+const lookOf = (_a?: AgentT) => undefined;
+const shape = (a?: { id: string; look?: { shape?: string } }) => (!a ? 'hex' : a.id === CHIEF_ID ? 'star' : (a.look?.shape || shapeOf(a.id)));
 
 /** Approve is only offered when nothing gets deleted or overwritten: otherwise look at it first. */
 const approveVerb = (a: ApprovalT) => a.kind === 'question' || a.effect === 'destructive' ? undefined : a.verb?.trim() || (a.kind === 'hire' ? t('Einstellen') : t('Freigeben'));
