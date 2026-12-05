@@ -127,6 +127,47 @@
 :root.g2 body .vd-safe.done { background: var(--g-text); color: var(--g-bg); }
 @media (max-width: 640px) { .vault-bar > .grow { display: none; } .vault-bar .pg-search { flex: 1 1 auto; width: auto; } }
 
+/* Entry window (VaultDialog): same frame as the new-bot window (.hs in hire.css), but left-aligned,
+   because it is a form. Fields are rows in one card: label left, a borderless input right. */
+.vs { position: relative; width: min(480px, 100%); max-height: calc(100vh - 56px); overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 12px; padding: 18px 20px 20px;
+  background: var(--g-bg, var(--bg)); color: var(--g-text, var(--fg)); border: 1px solid var(--g-line, var(--line2)); border-radius: 16px;
+  box-shadow: var(--g-shadow, var(--shadow-pop)); animation: hd-in 0.24s var(--ease); }
+.vs-head { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.vs-head h1 { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--g-text, var(--fg)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-head .hs-x { position: static; flex: none; margin-right: -6px; }
+.vs-kind { align-self: flex-start; }
+.vs-kind button { display: inline-flex; align-items: center; }
+.vs-card { display: flex; flex-direction: column; padding: 0 14px; border-radius: 12px; background: var(--g-surf2, var(--card2)); }
+.vs-row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; width: 100%; text-align: left; color: inherit; }
+.vs-row + .vs-row { border-top: 1px solid var(--g-line, var(--line)); }
+.vs-row > span:first-child:not(.grow) { flex: none; width: 96px; font-size: 13px; color: var(--g-mut, var(--mut)); }
+:root body .vs-row input, :root body .vs-row input:hover, :root body .vs-row input:focus {
+  flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none !important; outline: none;
+  font-size: 14px; color: var(--g-text, var(--fg)); }
+:root body .vs-row input.mono { font: 13.5px var(--mono); letter-spacing: 0.02em; }
+:root body .vs-row input::placeholder { color: var(--g-faint, var(--dim)); font-family: var(--ui); letter-spacing: 0; }
+:root body .vs-row input:disabled { background: transparent; color: var(--g-text2, var(--fg2)); }
+.vs-var { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1px; }
+.vs-var i { font-style: normal; font-size: 13.5px; color: var(--g-faint, var(--dim)); }
+.vs-show { flex: none; font-size: 12.5px; color: var(--g-mut, var(--mut)); padding: 3px 8px; border-radius: 999px; }
+.vs-show:hover { background: var(--g-hover, var(--hover)); color: var(--g-text, var(--fg)); }
+.vs-k { margin: 6px 2px -4px; font-size: 13px; font-weight: 500; color: var(--g-mut, var(--mut)); letter-spacing: 0; }
+.vs-sw { cursor: pointer; }
+.vs-sw:disabled { cursor: default; }
+.vs-sw .grow { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.vs-sw b { font-size: 14px; font-weight: 500; color: var(--g-text, var(--fg)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-sw small { font-size: 12.5px; color: var(--g-mut, var(--mut)); }
+.vs-note { margin: -4px 2px 0; font-size: 12.5px; color: var(--g-faint, var(--dim)); }
+.vs-foot { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.vs-go { width: auto; flex: none; padding: 0 18px; height: 38px; margin-left: auto; }
+.vs-go.wide { width: 100%; margin-left: 0; height: 42px; }
+.vs-del { flex: none; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--g-bad, var(--bad)); background: color-mix(in srgb, var(--g-bad, var(--bad)) 12%, transparent); }
+.vs-del:hover { background: color-mix(in srgb, var(--g-bad, var(--bad)) 18%, transparent); }
+.vs-used { flex: 1; min-width: 0; font-size: 12.5px; color: var(--g-faint, var(--dim)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 860px) { .hd-veil > .vs { place-self: center; } }
+@media (max-width: 480px) { .vs { padding: 16px; } .vs-row > span:first-child:not(.grow) { width: 82px; } .vs-used { display: none; } }
+
 /* ---------------- Empty states: plain cards instead of dashed boxes with dot patterns ---------------- */
 :root.g2 body :is(.blank, .rt-empty, .vd-empty) { border: 0; border-radius: 12px; background: var(--g-surf2); box-shadow: none; animation: none; color: var(--g-mut); }
 :root.g2 body :is(.rt-empty, .vd-empty)::before { content: none; }
