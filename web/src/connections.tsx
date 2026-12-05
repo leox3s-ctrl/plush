@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { call, type State, type ConnectorT, type CatalogT } from './api';
 import { Bot, Icon } from './ui';
 import { act, go, toast } from './bus';
 import { TelegramCard } from './telegram';
-import { PhoneCard, phoneReady } from './phone';
+import { PhoneCard } from './phone';
 import { MailForm } from './mailbox';
 import { QuietSection } from './settings';
 import { LinkedInPanel } from './linkedin';
@@ -11,8 +11,15 @@ import { t, tn } from './i18n';
 import { canAdmin } from './members';
 import './connections.css';
 
-const AUD = [['all', t('Alle')], ['business', t('Unternehmen')], ['creator', t('Creator')], ['life', t('Alltag')]] as const;
-/** Each area gets one colour and one icon, so the catalog reads as sections instead of a rainbow. */
+/** Chips in the bar. The rest of the catalog sits behind „Mehr“. Labels are translated at render. */
+const CHIP_DEFS: [string, string][] = [
+  ['all', 'Alle'], ['Büro & Kalender', 'Büro'], ['Nachrichten', 'Nachrichten'], ['Kunden & Vertrieb', 'Vertrieb'],
+  ['Aufgaben & Projekte', 'Projekte'], ['Finanzen & Verträge', 'Finanzen'], ['Marketing & Newsletter', 'Marketing'],
+];
+const MORE_SHORT: Record<string, string> = { 'Design & Video': 'Design & Medien', 'Gesundheit & Sport': 'Gesundheit' };
+/** Shown first, in this order, as „Für dich empfohlen“. The bar reveals the first six; „Alle anzeigen“ the rest. */
+const FEATURED = ['notion', 'slack', 'gmail-imap', 'outlook', 'gcal', 'teams', 'todoist', 'linear', 'hubspot', 'stripe', 'gdrive', 'whatsapp'];
+/** Each area gets one colour and one icon, so a missing logo still reads as that area. */
 const AREA: Record<string, [string, string]> = {
   'Büro & Kalender': ['sky', 'inbox'], 'Nachrichten': ['mint', 'chat'], 'Kunden & Vertrieb': ['teal', 'user'], 'Recruiting': ['mint', 'user'], 'Finanzen & Verträge': ['amber', 'tag'],
   'Aufgaben & Projekte': ['violet', 'check'], 'Marketing & Newsletter': ['ember', 'send'], 'Social Media': ['rose', 'bell'],
@@ -93,20 +100,35 @@ export function firstLogin(con: ConnectorT, pre?: Window | null): Promise<'ok' |
   });
 }
 
+const isCat = (value: string, id: string) => value === id || value === t(id);
+
 export function Connections({ s, focus }: { s: State; focus?: string }) {
   const [q, setQ] = useState('');
-  const [aud, setAud] = useState<(typeof AUD)[number][0]>('all');
+  const [cat, setCat] = useState('all');
+  const [showAll, setShowAll] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [linkedOpen, setLinkedOpen] = useState(false);
+  const moreBox = useRef<HTMLDivElement>(null);
   // „neu:<Katalog-ID>“ / „neu:eigene“ comes from the connect card in the chat: open the form for this service.
   const add = focus?.startsWith('neu:') ? focus.slice(4) : undefined;
   if (add) focus = undefined;
-  const [open, setOpen] = useState<string | null>(focus ?? null);
+  const [open, setOpen] = useState<string | null>(focus && focus !== 'telegram' && focus !== 'telefon' ? focus : null);
   // Sent here from the agent panel (#/connections/<id>): expand this connection and scroll to it.
   useEffect(() => {
     if (!focus) return;
+    if (focus === 'telegram' || focus === 'telefon') { setCat('Nachrichten'); return; }
+    setLinkedOpen(true);
     setOpen(focus);
-    const t = setTimeout(() => document.getElementById('cx-' + focus)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => document.getElementById('cx-' + focus)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    return () => clearTimeout(timer);
   }, [focus]);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const down = (e: MouseEvent) => { if (!moreBox.current?.contains(e.target as Node)) setMoreOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setMoreOpen(false); };
+    addEventListener('mousedown', down); addEventListener('keydown', key);
+    return () => { removeEventListener('mousedown', down); removeEventListener('keydown', key); };
+  }, [moreOpen]);
   const [custom, setCustom] = useState(false);
   /** Catalog entry of the mailbox being added (imap), or null. */
   const [mailNew, setMailNew] = useState<CatalogT | null>(null);
@@ -123,17 +145,34 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
   const n = q.trim().toLowerCase();
   /** Connected services: the ones that still need something from you come first. */
   const connected = useMemo(() => s.connectors
-    .filter((c) => !n || c.name.toLowerCase().includes(n))
-    .sort((a, b) => Number(ready(a)) - Number(ready(b))), [s.connectors, n]);
-  /** The catalog only offers what is not connected yet; connected services live in the list above. */
-  const list = useMemo(() => s.catalog.filter((e) => (!mine.has(e.id) || e.auth === 'mailbox' || e.auth === 'google' || e.auth === 'composio') // any number of mailboxes
-    && (aud === 'all' || e.for.includes(aud))
-    && (!n || `${e.name} ${e.short} ${e.does} ${e.cat}`.toLowerCase().includes(n))), [s.catalog, s.connectors, n, aud]);
-  const groups = s.categories.map((c) => [c, list.filter((e) => e.cat === c)] as const).filter(([, l]) => l.length);
+    .slice()
+    .sort((a, b) => Number(ready(a)) - Number(ready(b))), [s.connectors]);
+  /** The catalog only offers what is not connected yet. Mail, Google and Composio can be added more than once. */
+  const list = useMemo(() => s.catalog.filter((e) => (!mine.has(e.id) || e.auth === 'mailbox' || e.auth === 'google' || e.auth === 'composio')
+    && (cat === 'all' || isCat(e.cat, cat))
+    && (!n || `${e.name} ${e.short} ${e.does} ${e.cat}`.toLowerCase().includes(n))), [s.catalog, s.connectors, n, cat]);
+  const browsing = cat === 'all' && !n;
+  const featuredAll = FEATURED.map((id) => list.find((e) => e.id === id)).filter((e): e is CatalogT => !!e);
+  const featured = browsing ? featuredAll.slice(0, showAll ? featuredAll.length : 6) : [];
+  const shown = new Set(featured.map((e) => e.id));
+  const rest = browsing ? list.filter((e) => !shown.has(e.id)) : list;
   // Telegram and calls: not Composio services, but built-in ways to reach you (and your team).
-  const tg = !n || 'telegram chat bot messenger handy freigaben'.includes(n);
-  const tel = !n || `twilio telefon anrufe anruf handy freigaben ${t('Anrufe über Twilio')}`.toLowerCase().includes(n);
-  const chanWaiting = (tg && !s.settings.hasTelegramToken ? 1 : 0) + (tel && !phoneReady(s) ? 1 : 0);
+  const tg = (cat === 'all' || isCat(cat, 'Nachrichten')) && (!n || 'telegram chat bot messenger handy freigaben'.includes(n));
+  const tel = (cat === 'all' || isCat(cat, 'Nachrichten')) && (!n || `twilio telefon anrufe anruf handy freigaben ${t('Anrufe über Twilio')}`.toLowerCase().includes(n));
+  const ownHit = !n || 'mcp eigene adresse server token'.includes(n);
+  /** Closed catalog: six recommendations plus Office. Chips, search and „Alle anzeigen“ open the rest. */
+  const expanded = !browsing || showAll;
+  const own = ownHit && (cat === 'eigene' || (expanded && cat === 'all'));
+  const office = s.categories.find((c) => isCat(c, 'Büro & Kalender'));
+  const groups = (expanded ? s.categories.filter((c) => cat === 'all' || isCat(c, cat)) : office ? [office] : [])
+    .map((c) => {
+      const items = rest.filter((e) => e.cat === c);
+      return [c, expanded ? items : items.slice(0, 6)] as const;
+    })
+    .filter(([c, l]) => l.length || (isCat(c, 'Nachrichten') && (tg || tel) && expanded));
+  const moreCats = [...s.categories.filter((c) => !CHIP_DEFS.some(([id]) => isCat(c, id))), 'eigene'];
+  const moreOn = cat !== 'all' && !CHIP_DEFS.some(([id]) => id !== 'all' && (cat === id || isCat(cat, id)));
+  const pickCat = (id: string) => { setCat(id); setMoreOpen(false); setShowAll(false); };
 
   useEffect(() => {
     if (!add) return;
@@ -159,11 +198,12 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
       if (!con) { pre?.close(); return; }
       if (con.status === 'login') {
         const r = await firstLogin(con, pre);
-        if (r === 'ok') setOpen(con.id);
+        if (r === 'ok') { setLinkedOpen(true); setOpen(con.id); scrollTo({ top: 0, behavior: 'smooth' }); }
         else if (r === 'app') { toast(t('{name} erlaubt keine automatische Anmeldung. Trag deine eigene App ein.', { name: e.name })); showSetup({ ...e, auth: 'app' }); }
         return;
       }
       pre?.close();
+      setLinkedOpen(true);
       setOpen(con.id);
       if (con.status === 'setup') scrollTo({ top: 0, behavior: 'smooth' });
       else toast(t('{name} ist verbunden.', { name: e.name }));
@@ -172,104 +212,140 @@ export function Connections({ s, focus }: { s: State; focus?: string }) {
   /** Setup form sent: create the connection with its app or access data in one go, then log in if needed. */
   const created = async (con: ConnectorT) => {
     setSetup(null);
-    if (con.status === 'login') { const r = await firstLogin(con); if (r === 'ok') setOpen(con.id); return; }
+    if (con.status === 'login') { const r = await firstLogin(con); if (r === 'ok') { setLinkedOpen(true); setOpen(con.id); scrollTo({ top: 0, behavior: 'smooth' }); } return; }
+    setLinkedOpen(true);
     setOpen(con.id);
     toast(t('{name} ist eingerichtet. Gib die Verbindung jetzt einem Agenten frei.', { name: con.name }));
     scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const moreLabel = moreOn
+    ? (cat === 'eigene' ? t('Eigene') : (s.categories.find((c) => isCat(c, cat)) ?? t(MORE_SHORT[cat] ?? cat)))
+    : t('Mehr');
+
   return (
     <div className="page cx">
-      <header className="title">
-        <div className="grow"><h1>{t('Verbindungen')}</h1><p>{t('Deine Agenten arbeiten direkt in deinen Tools.')}</p></div>
-        <label className="cx-search"><Icon n="search" size={15} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Dienst suchen')} aria-label={t('Dienst suchen')} /></label>
+      <header className="cx-top">
+        <h1>{t('Apps verbinden')}</h1>
+        {connected.length > 0 && (
+          <button type="button" className={'cx-linked' + (linkedOpen ? ' on' : '')} aria-expanded={linkedOpen} onClick={() => setLinkedOpen((v) => !v)}>
+            <span className="cx-faces">
+              {connected.slice(0, 4).map((c) => {
+                const entry = s.catalog.find((e) => e.id === c.catalogId);
+                return <span key={c.id} className="cx-face"><Glyph name={c.name} tone={area(entry?.cat)[0]} logo={entry?.logo ?? entry?.id} /></span>;
+              })}
+            </span>
+            <span>{t('{n} verbunden', { n: connected.length })}</span>
+            {waiting > 0 && <i className="dot warn" title={tn(waiting, '{n} braucht noch Einrichtung', '{n} brauchen noch Einrichtung')} />}
+            <Icon n="chev" size={13} />
+          </button>
+        )}
       </header>
 
-      {connected.length > 0 && (
-        <section className="cx-block">
-          <div className="cx-sh">
-            <h2>{t('Verbunden')}<small>{connected.length}</small></h2>
-            <span className={'cx-sh-note ' + (waiting ? 'warn' : 'ok')}>{waiting ? tn(waiting, '{n} braucht noch Einrichtung', '{n} brauchen noch Einrichtung') : t('alle bereit')}</span>
-          </div>
-          <div className="card cx-mine">
-            {connected.map((c) => <Row key={c.id} s={s} c={c} open={open === c.id} toggle={() => setOpen(open === c.id ? null : c.id)} />)}
-          </div>
-        </section>
-      )}
-
-      {/* Channels: built-in ways to reach you and your team (Telegram, calls), their own section before the catalog. */}
-      {(tg || tel) && (
-        <section className="cx-block">
-          <div className="cx-sh">
-            <h2>{t('Kanäle')}<small>{Number(tg) + Number(tel)}</small></h2>
-            <span className={'cx-sh-note ' + (chanWaiting ? 'warn' : 'ok')}>{chanWaiting ? tn(chanWaiting, '{n} braucht noch Einrichtung', '{n} brauchen noch Einrichtung') : t('alle bereit')}</span>
-          </div>
-          <div className="cx-own-list">
-            {tg && <TelegramCard s={s} focus={focus === 'telegram'} />}
-            {tel && <PhoneCard s={s} focus={focus === 'telefon'} />}
-          </div>
-          <QuietSection s={s} />
-        </section>
-      )}
-
-      <section className="cx-block">
-        <div className="cx-sh">
-          <h2>{t('Hinzufügen')}<small>{list.length}</small></h2>
-          <div className="cx-seg" role="radiogroup" aria-label={t('Für wen')}>
-            {AUD.map(([id, label]) => <button key={id} role="radio" aria-checked={aud === id} className={aud === id ? 'on' : ''} onClick={() => setAud(id)}>{label}</button>)}
-          </div>
+      {linkedOpen && (
+        <div className="card cx-mine">
+          {connected.map((c) => <Row key={c.id} s={s} c={c} open={open === c.id} toggle={() => setOpen(open === c.id ? null : c.id)} />)}
         </div>
+      )}
 
-        <ComposioCard s={s} />
+      <label className="cx-search"><Icon n="search" size={15} /><input value={q} onChange={(e) => { setQ(e.target.value); if (e.target.value.trim()) setCat('all'); }} placeholder={t('Apps durchsuchen')} aria-label={t('Apps durchsuchen')} /></label>
 
-        {mailNew && (
-          <section className="cx-group" id="cx-mailnew">
-            <h3 className="cx-gh"><span className="cx-ghic c-sky"><Icon n="inbox" size={13} /></span>{t('E-Mail-Postfach verbinden')}</h3>
-            <MailForm key={mailNew.id} entry={mailNew} done={(con) => { setMailNew(null); setOpen(con.id); scrollTo({ top: 0, behavior: 'smooth' }); }} cancel={() => setMailNew(null)} />
-          </section>
-        )}
+      <div className="cx-chips">
+        {CHIP_DEFS.map(([id, label]) => (
+          <button key={id} type="button" className={'cx-chip' + (cat === id || (id !== 'all' && isCat(cat, id)) ? ' on' : '')} aria-pressed={cat === id || (id !== 'all' && isCat(cat, id))} onClick={() => pickCat(id)}>{t(label)}</button>
+        ))}
+        <div className="cx-morebox" ref={moreBox}>
+          <button type="button" className={'cx-chip' + (moreOn ? ' on' : '')} aria-expanded={moreOpen} aria-haspopup="menu" onClick={() => setMoreOpen((v) => !v)}>
+            {moreLabel}<Icon n="chev" size={12} />
+          </button>
+          {moreOpen && (
+            <div className="cx-menu" role="menu">
+              {moreCats.map((c) => (
+                <button key={c} type="button" role="menuitem" className={c === 'eigene' ? (cat === 'eigene' ? 'on' : '') : (isCat(c, cat) || c === cat ? 'on' : '')} onClick={() => pickCat(c === 'eigene' ? 'eigene' : c)}>{c === 'eigene' ? t('Eigene') : t(MORE_SHORT[c] ?? c)}</button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
 
-        {setup && (
-          <section className="cx-group" id="cx-setup">
-            <h3 className="cx-gh"><span className={`cx-ghic c-${area(setup.cat)[0]}`}><Icon n={area(setup.cat)[1]} size={13} /></span>{t('{name} einrichten', { name: setup.name })}</h3>
-            <Setup key={setup.id + setup.auth} entry={setup} done={created} cancel={() => setSetup(null)} />
-          </section>
-        )}
+      <ComposioCard s={s} />
 
-        {groups.map(([cat, items]) => {
-          const [tone, icon] = area(cat);
-          return (
-            <section key={cat} className="cx-group">
-              <h3 className="cx-gh"><span className={`cx-ghic c-${tone}`}><Icon n={icon} size={13} /></span>{t(cat)}<small>{items.length}</small></h3>
-              <div className="cx-grid">
-                {items.map((e, i) => (
-                  e.soon ? (
-                    <div key={e.id} className={`cx-tile c-${tone} soon`} style={{ '--i': Math.min(i, 8) } as any} aria-disabled="true" title={`${e.does}\n${SOON}`}>
-                      <Glyph name={e.name} tone={tone} logo={e.logo ?? e.id} />
-                      <span className="cx-tt"><b>{e.name}</b><small>{e.short}</small></span>
-                      <span className="cx-soon">{t('Bald verfügbar')}</span>
-                    </div>
-                  ) : (
-                  <button key={e.id} className={`cx-tile c-${tone}`} style={{ '--i': Math.min(i, 8) } as any} onClick={() => pick(e)} aria-busy={adding === e.id || undefined}
-                    title={e.does + (e.auth === 'app' ? '\n' + t('Braucht eine eigene OAuth-App.') : e.auth === 'fields' ? '\n' + t('Braucht Zugangsdaten aus dem Entwicklerportal.') : e.auth === 'cookie' ? '\n' + t('Anmeldung mit deinem LinkedIn-Konto (E-Mail-Code).') : '')}>
-                    <Glyph name={e.name} tone={tone} logo={e.logo ?? e.id} />
-                    <span className="cx-tt"><b>{e.name}{(e.auth === 'app' || e.auth === 'fields') && <i className="cx-key" aria-label={t('braucht eigene App')}><Icon n="key" size={11} /></i>}</b><small>{e.short}</small></span>
-                    <span className="cx-go"><Icon n="plus" size={14} /></span>
-                  </button>
-                  )
-                ))}
+      {mailNew && (
+        <section className="cx-sec" id="cx-mailnew">
+          <h2>{t('E-Mail-Postfach verbinden')}</h2>
+          <MailForm key={mailNew.id} entry={mailNew} done={(con) => { setMailNew(null); setLinkedOpen(true); setOpen(con.id); }} cancel={() => setMailNew(null)} />
+        </section>
+      )}
+
+      {setup && (
+        <section className="cx-sec" id="cx-setup">
+          <h2>{t('{name} einrichten', { name: setup.name })}</h2>
+          <Setup key={setup.id + setup.auth} entry={setup} done={created} cancel={() => setSetup(null)} />
+        </section>
+      )}
+
+      {featured.length > 0 && (
+        <section className="cx-sec">
+          <div className="cx-sh">
+            <h2>{t('Für dich empfohlen')}</h2>
+            {featuredAll.length > 6 && <button type="button" className="cx-all" onClick={() => setShowAll((v) => !v)}>{showAll ? t('Weniger') : t('Alle anzeigen')}</button>}
+          </div>
+          <div className="cx-grid">
+            {featured.map((e) => <AppItem key={e.id} e={e} busy={adding === e.id} onPick={pick} />)}
+          </div>
+        </section>
+      )}
+
+      {groups.map(([name, items]) => (
+        <section key={name} className="cx-sec">
+          <h2>{t(name)}</h2>
+          <div className="cx-grid">
+            {items.map((e) => <AppItem key={e.id} e={e} desc busy={adding === e.id} onPick={pick} />)}
+            {isCat(name, 'Nachrichten') && (tg || tel) && (
+              <div className="cx-span">
+                <div className="cx-own-list">
+                  {tg && <TelegramCard s={s} focus={focus === 'telegram'} />}
+                  {tel && <PhoneCard s={s} focus={focus === 'telefon'} />}
+                </div>
+                <QuietSection s={s} />
               </div>
-            </section>
-          );
-        })}
-        {!groups.length && !(n && (tg || tel)) && <p className="mut cx-none">{n ? `${connected.length ? t('Im Katalog nichts weiter gefunden.') : t('Nichts gefunden.')} ${t('Probier Zapier oder trag unten eine eigene Adresse ein.')}` : t('Alles aus dieser Auswahl ist schon verbunden.')}</p>}
-      </section>
+            )}
+          </div>
+        </section>
+      ))}
 
-      <section className="cx-group">
-        <h2 className="cx-gh"><span className="cx-ghic c-slate"><Icon n="term" size={13} /></span>{t('Eigene')}</h2>
-        {custom ? <Custom done={(con) => { setCustom(false); setOpen(con.id); scrollTo({ top: 0, behavior: 'smooth' }); }} cancel={() => setCustom(false)} />
-          : <button className="cx-tile cx-own" onClick={() => setCustom(true)}><span className="cx-glyph c-slate"><Icon n="plus" size={15} /></span><span className="cx-tt"><b>{t('MCP-Adresse eintragen')}</b><small>{t('Jeder Server, mit Token oder Anmeldung')}</small></span></button>}
-      </section>
+      {own && (
+        <section className="cx-sec">
+          <h2>{t('Eigene')}</h2>
+          {custom ? <Custom done={(con) => { setCustom(false); setLinkedOpen(true); setOpen(con.id); }} cancel={() => setCustom(false)} />
+            : (
+              <div className="cx-grid">
+                <div className="cx-item">
+                  <span className="cx-glyph c-slate"><Icon n="plus" size={15} /></span>
+                  <span className="cx-tt"><b>{t('MCP-Adresse')}</b><small>{t('Jeder Server, mit Token oder Anmeldung')}</small></span>
+                  <button type="button" className="cx-connect" onClick={() => setCustom(true)}>{t('Eintragen')}</button>
+                </div>
+              </div>
+            )}
+        </section>
+      )}
+
+      {!featured.length && !groups.length && !own && !mailNew && !setup && <p className="mut cx-none">{n ? t('Nichts gefunden.') : t('Hier ist schon alles verbunden.')}</p>}
+    </div>
+  );
+}
+
+/** One catalog app: icon, name, and a connect button. Category rows also carry the short line. */
+function AppItem({ e, desc, busy, onPick }: { e: CatalogT; desc?: boolean; busy: boolean; onPick: (e: CatalogT) => void }) {
+  const [tone] = area(e.cat);
+  const needs = e.auth === 'app' ? t('Braucht eine eigene OAuth-App.') : e.auth === 'fields' ? t('Braucht Zugangsdaten aus dem Entwicklerportal.') : e.auth === 'cookie' ? t('Anmeldung mit deinem LinkedIn-Konto (E-Mail-Code).') : '';
+  return (
+    <div className={'cx-item' + (e.soon ? ' soon' : '')}>
+      <Glyph name={e.name} tone={tone} logo={e.logo ?? e.id} />
+      <span className="cx-tt"><b>{e.name}</b>{desc && <small>{e.short}</small>}</span>
+      <button type="button" className="cx-connect" disabled={!!e.soon || busy} aria-busy={busy || undefined} title={e.soon ? SOON : [e.does, needs].filter(Boolean).join('\n')} onClick={() => onPick(e)}>
+        {e.soon ? t('Bald') : busy ? t('Verbinde…') : t('Verbinden')}
+      </button>
     </div>
   );
 }
